@@ -524,6 +524,105 @@ describe('ensureFresh', () => {
     })
   })
 
+  describe('when the browser drops the request before any response', () => {
+    const dropped = () => Promise.reject(new TypeError('Failed to fetch'))
+
+    it('retries once and returns the session', async () => {
+      const fetchImpl = okFetch().mockImplementationOnce(dropped)
+      const { client } = makeClient({ fetchImpl })
+
+      const pending = client.ensureFresh(testUser(), {})
+      await vi.advanceTimersByTimeAsync(1000)
+
+      await expect(pending).resolves.toMatchObject({
+        status: 'ok',
+        session: { token: 'workspace-jwt' },
+      })
+      expect(fetchImpl).toHaveBeenCalledTimes(2)
+    })
+
+    it('fails after a second drop', async () => {
+      const fetchImpl = vi.fn<typeof fetch>(dropped)
+      const { client } = makeClient({ fetchImpl })
+
+      const pending = client.ensureFresh(testUser(), {})
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      await expect(pending).resolves.toEqual({
+        status: 'error',
+        code: 'TOKEN_EXCHANGE_FAILED',
+      })
+      expect(fetchImpl).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the retry inside the original timeout', async () => {
+      const fetchImpl = hangingFetch().mockImplementationOnce(dropped)
+      const { client } = makeClient({ fetchImpl })
+      const settled = vi.fn()
+
+      void client.ensureFresh(testUser(), { timeoutMs: 5000 }).then(settled)
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(settled).toHaveBeenCalledExactlyOnceWith({
+        status: 'error',
+        code: 'TOKEN_EXCHANGE_FAILED',
+      })
+      expect(fetchImpl).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not retry once the caller aborts', async () => {
+      const controller = new AbortController()
+      const fetchImpl = okFetch().mockImplementationOnce(dropped)
+      const { client } = makeClient({ fetchImpl })
+
+      const pending = client.ensureFresh(testUser(), {
+        signal: controller.signal,
+      })
+      await vi.advanceTimersByTimeAsync(500)
+      controller.abort()
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      await expect(pending).resolves.toEqual({
+        status: 'error',
+        code: 'TOKEN_EXCHANGE_FAILED',
+      })
+      expect(fetchImpl).toHaveBeenCalledOnce()
+    })
+  })
+
+  it.for([401, 403, 500, 503])(
+    'does not retry an HTTP %i answer',
+    async (status) => {
+      const fetchImpl = okFetch().mockImplementationOnce(async () =>
+        jsonResponse(status, {}),
+      )
+      const { client } = makeClient({ fetchImpl })
+
+      const pending = client.ensureFresh(testUser(), {})
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      await expect(pending).resolves.toMatchObject({
+        status: 'error',
+        httpStatus: status,
+      })
+      expect(fetchImpl).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('does not retry a request that outran the timeout', async () => {
+    const fetchImpl = hangingFetch()
+    const { client } = makeClient({ fetchImpl })
+
+    const pending = client.ensureFresh(testUser(), { timeoutMs: 5000 })
+    await vi.advanceTimersByTimeAsync(15_000)
+
+    await expect(pending).resolves.toEqual({
+      status: 'error',
+      code: 'TOKEN_EXCHANGE_FAILED',
+    })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+  })
+
   it('never shares an in-flight mint across different users', async () => {
     let releaseFirst!: (response: Response) => void
     const fetchImpl = vi

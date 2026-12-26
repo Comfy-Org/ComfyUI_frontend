@@ -34,6 +34,7 @@ function codeForResponse(status: number): SessionErrorCode {
 }
 
 const MAX_REPORTED_ISSUE_PATHS = 5
+const DROPPED_REQUEST_RETRY_DELAY_MS = 1000
 
 function unusableBody(
   httpStatus: number,
@@ -116,6 +117,24 @@ export function abortable<T>(
       },
     )
   })
+}
+
+async function retryOnceIfDropped(
+  send: () => Promise<Response>,
+  signal: AbortSignal,
+): Promise<Response> {
+  try {
+    return await send()
+  } catch (error) {
+    if (signal.aborted || !(error instanceof TypeError)) {
+      return Promise.reject(error)
+    }
+    const retryDelay = new Promise<void>((resolve) => {
+      setTimeout(resolve, DROPPED_REQUEST_RETRY_DELAY_MS)
+    })
+    await abortable(retryDelay, signal)
+    return send()
+  }
 }
 
 function credentialFromBody(
@@ -203,15 +222,19 @@ export async function exchangeToken(
 
     let response: Response
     try {
-      response = await fetchImpl(exchangeUrl, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
+      response = await retryOnceIfDropped(
+        () =>
+          fetchImpl(exchangeUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${idToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          }),
+        controller.signal,
+      )
     } catch {
       return { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
     }

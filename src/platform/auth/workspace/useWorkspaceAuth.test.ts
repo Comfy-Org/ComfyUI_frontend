@@ -2249,7 +2249,10 @@ describe('useWorkspaceAuthStore', () => {
 
         const store = useWorkspaceAuthStore()
 
-        await expect(store.mintAtLogin()).resolves.toBe(false)
+        const minted = store.mintAtLogin()
+        await vi.advanceTimersByTimeAsync(1000)
+
+        await expect(minted).resolves.toBe(false)
         expect(reportError).toHaveBeenCalledWith(
           expect.any(Error),
           expect.objectContaining({
@@ -2266,6 +2269,25 @@ describe('useWorkspaceAuthStore', () => {
         )
       },
     )
+
+    it('signs in without a report when only the first token request is dropped', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      const respond = vi
+        .fn<() => Promise<Response>>()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockImplementation(async () => Response.json(mockTokenResponse))
+      respondToFetch(TOKEN_URL, respond)
+
+      const store = useWorkspaceAuthStore()
+      const minted = store.mintAtLogin()
+      await vi.advanceTimersByTimeAsync(1000)
+
+      await expect(minted).resolves.toBe(true)
+      expect(store.getUnifiedToken()).toBe(mockTokenResponse.token)
+      expect(reportError).not.toHaveBeenCalled()
+    })
 
     it('refuses quietly, without a toast or a report, when the account is scheduled for deletion', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
@@ -2488,6 +2510,37 @@ describe('useWorkspaceAuthStore', () => {
       ).resolves.toBeNull()
       expect(store.getUnifiedToken()).toBe('workspace-b-token')
       expect(fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps re-minting the newer workspace after an older switch waiting to retry is superseded', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      const mintFor = (id: string, token: string) =>
+        Response.json({
+          ...mockTokenResponse,
+          token,
+          workspace: { ...mockWorkspace, id },
+        })
+      vi.mocked(fetch)
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce(mintFor('workspace-b', 'workspace-b-token'))
+        .mockResolvedValueOnce(mintFor('workspace-a', 'workspace-a-token'))
+        .mockResolvedValueOnce(mintFor('workspace-b', 'workspace-b-token-2'))
+
+      const store = useWorkspaceAuthStore()
+      const olderSwitch = store
+        .switchWorkspace('workspace-a')
+        .catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(500)
+      await store.switchWorkspace('workspace-b')
+      await vi.advanceTimersByTimeAsync(500)
+      expect(await olderSwitch).toBeInstanceOf(WorkspaceAuthError)
+
+      expect(store.getUnifiedToken()).toBe('workspace-b-token')
+      await expect(store.remintUnifiedOnce('workspace-b-token')).resolves.toBe(
+        'workspace-b-token-2',
+      )
     })
 
     it('a failed workspace switch does not become the next login mint target', async () => {
