@@ -2,6 +2,7 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027057994
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027270349
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#pullrequestreview-6473235750
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5055777074
 // Pairing a document interior node with a live one needs evidence beyond a
 // matching count and array position.
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
@@ -61,7 +62,22 @@ class PreviewNode extends LGraphNode {
   }
 }
 
+/** Saves its prefix by name only, like an extension that opts out of positions. */
+class SaverNode extends LGraphNode {
+  constructor() {
+    super('saver')
+    this.addInput('in', 'NUMBER')
+    const prefix = this.addWidget('text', 'filename_prefix', '', () => {})
+    prefix.serialize = false
+    this.serialize_widgets = true
+    this.onSerialize = (data) => {
+      data.widgets_values_named = { filename_prefix: prefix.value }
+    }
+  }
+}
+
 beforeEach(() => {
+  LiteGraph.registerNodeType('saver', SaverNode)
   LiteGraph.registerNodeType('preview', PreviewNode)
   LiteGraph.registerNodeType('prompt', PromptNode)
   LiteGraph.registerNodeType('sink', SinkNode)
@@ -72,6 +88,7 @@ const CATALOG: WidgetCatalog = {
     prompt: { widget_order: ['value'] },
     sink: { widget_order: [] },
     preview: { widget_order: [] },
+    saver: { widget_order: ['filename_prefix'] },
   },
 }
 
@@ -222,6 +239,30 @@ function mountPreview(node: LGraphNode, at = node.widgets?.length ?? 0) {
   widget.serialize = false
   node.widgets!.splice(node.widgets!.indexOf(widget), 1)
   node.widgets!.splice(at, 0, widget)
+}
+
+/** A peer adds a saver at the shared position whose prefix is saved by name only. */
+function addSaver(state: State, id: number, prefix: string, version: number) {
+  apply(
+    state,
+    {
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'saver',
+      pos: [400, 400],
+      node: {
+        id,
+        type: 'saver',
+        pos: [400, 400],
+        inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+        outputs: [],
+        widgets_values: [],
+        widgets_values_named: { filename_prefix: prefix },
+      },
+    },
+    version,
+  )
 }
 
 /** Undo re-appends a node at the end of the live node list. */
@@ -791,6 +832,44 @@ describe('subgraph interior identity on reopen', () => {
     send()
     expect(state.subgraph.nodes).toHaveLength(2)
     expect(prompt.widgets?.find((w) => w.name === 'value')?.value).toBe(11)
+  })
+
+  it('keeps same-position named savers apart when a preview sits ahead of the prefix', () => {
+    const state = start(['prompt', 'sink'])
+    const prefixes = ['upper', 'lower']
+    addSaver(state, 60, 'upper', 1)
+    addSaver(state, 61, 'lower', 2)
+    reopen(state)
+    const prefixOf = (n: LGraphNode) =>
+      n.widgets?.find((w) => w.name === 'filename_prefix')?.value
+    const savers = () => state.subgraph.nodes.filter((n) => n.type === 'saver')
+    const expectSavers = () => {
+      const shown = savers().map(prefixOf)
+      expect(shown).toHaveLength(2)
+      expect(shown).toEqual(expect.arrayContaining(prefixes))
+    }
+    expectSavers()
+    const upper = savers().find((n) => prefixOf(n) === 'upper')!
+    mountPreview(upper, 0)
+    const send = reopen(state)
+    expectSavers()
+    apply(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 41,
+        from_node: 7,
+        from_slot: 0,
+        to_node: 60,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      3,
+    )
+    send()
+    const fed = savers().filter((n) => n.inputs[0].link != null)
+    expect(fed.map(prefixOf)).toEqual(['upper'])
   })
 
   describe('with positional widget values only', () => {

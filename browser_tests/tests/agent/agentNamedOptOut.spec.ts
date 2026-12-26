@@ -8,6 +8,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#pullrequestreview-6473235750
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5028052324
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5055777074
 import { AgentSharedHostFixture } from '@e2e/fixtures/agentSharedHostFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -43,6 +44,29 @@ async function installSaver(page: Page) {
       }
     }
   })
+}
+
+// A display-only preview mounted ahead of the saved prefix, like PreviewImage.
+async function mountPreviewAhead(page: Page, prefix: string) {
+  await page.evaluate((prefix) => {
+    const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+    const node = graph.nodes.find(
+      (n) =>
+        n.type === 'AgentLatentSaver' &&
+        n.widgets?.some(
+          (w) => w.name === 'filename_prefix' && w.value === prefix,
+        ),
+    )!
+    const preview = node.addWidget(
+      'text',
+      '$$canvas-image-preview',
+      '',
+      () => {},
+    )
+    preview.serialize = false
+    node.widgets!.splice(node.widgets!.indexOf(preview), 1)
+    node.widgets!.unshift(preview)
+  }, prefix)
 }
 
 test(
@@ -104,6 +128,7 @@ test(
     interiors.reverse()
     await loadIntoBootWorkflow(page, zComfyWorkflow.parse(saved))
     await installSaver(page)
+    await mountPreviewAhead(page, UPPER_PREFIX)
     const panel = new AgentPanel(page)
     await panel.open()
     await panel.sendMessage('Edit inside the subgraph')
