@@ -2949,12 +2949,31 @@ export class LiveGraphApplier {
       (definitionId) =>
         this.interiorPairingRoots.get(definitionId) !== rootGraph,
     )
+    const linkIndex = indexInteriorLinks(readSubgraphInteriorLinks(doc))
     for (const definitionId of stale) {
       this.interiorIds.delete(definitionId)
       const subgraph = rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
-      if (subgraph && types)
-        this.recordInteriorMapping(definitionId, types, subgraph.nodes, doc)
+      if (!subgraph || !types) continue
+      // The reset discarded the load's proof. A link the replacement and the
+      // canvas share still proves a renumbered pair, so pair on it first.
+      const linksById = linkIndex(definitionId)
+      this.setInteriorIds(
+        definitionId,
+        pairInteriors(
+          readDocInteriors(doc, definitionId, types),
+          subgraph.nodes,
+          {
+            evidenceOf: (node) =>
+              linkedInteriors(subgraph, node, {
+                linksById,
+                slotNames: undefined,
+                resolve: (docId) =>
+                  subgraph.getNodeById(toNodeId(docId)) ?? null,
+              }),
+          },
+        ),
+      )
     }
   }
 
@@ -3020,6 +3039,7 @@ export class LiveGraphApplier {
     if (!linkAdds.size) return
     const docLinks = readSubgraphInteriorLinks(doc)
     const slotNames = readSubgraphInteriorSlotNames(doc)
+    this.proveContentPairings(graph, interiorLinkAdds, docLinks, slotNames)
     const failures = this.frameFailures.at(-1)
     forEachInteriorAdd(graph, linkAdds, docLinks, (add) => {
       const before = failures?.count
@@ -3041,6 +3061,39 @@ export class LiveGraphApplier {
       if (failures && failures.count === before)
         addInteriorKey(failures.settledInteriorLinks, add.definitionId, add.key)
     })
+  }
+
+  /**
+   * Clears the content-only mark of a pairing once a document link this
+   * frame adds is one the canvas already held on the paired node, joining
+   * the same document nodes and slots and naming no other interior. It runs
+   * before this frame builds its links, so a link built through the pairing
+   * itself proves nothing.
+   */
+  private proveContentPairings(
+    graph: LGraph,
+    interiorLinkAdds: ReadonlyMap<string, ReadonlySet<string>> | undefined,
+    docLinks: ReturnType<typeof readSubgraphInteriorLinks>,
+    slotNames: ReturnType<typeof readSubgraphInteriorSlotNames>,
+  ): void {
+    for (const [definitionId, keys] of interiorLinkAdds ?? []) {
+      const mapping = this.interiorIds.get(definitionId)
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!mapping?.byContent.size || !subgraph) continue
+      const present = docLinks.get(definitionId)
+      const linksById = linksByLinkId(
+        [...keys].flatMap((key) => present?.get(key) ?? []),
+      )
+      if (!linksById.size) continue
+      const evidence: LinkEvidence = {
+        linksById,
+        slotNames: slotNames.get(definitionId),
+        resolve: (id) => this.liveInteriorNode(subgraph, definitionId, id),
+      }
+      for (const docId of mapping.byContent)
+        if (heldLinksProve(subgraph, mapping.get(docId), docId, evidence))
+          mapping.byContent.delete(docId)
+    }
   }
 
   /**
@@ -4702,11 +4755,19 @@ function widgetsMatch(
 function pairInteriors(
   docInteriors: readonly DocInterior[],
   liveNodes: readonly LGraphNode[],
-  { trustOrder = false }: { trustOrder?: boolean } = {},
+  {
+    trustOrder = false,
+    evidenceOf,
+  }: {
+    trustOrder?: boolean
+    /** Link evidence; when given, a link-proven pair is made first. */
+    evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
+  } = {},
 ): InteriorMapping {
-  const pairing = new InteriorPairing(docInteriors, liveNodes)
+  const pairing = new InteriorPairing(docInteriors, liveNodes, evidenceOf)
   if (trustOrder) pairing.pairInOrder()
   else {
+    if (evidenceOf) pairing.pairByLinks()
     pairing.pairByContent()
     pairing.pairSoleSeeds()
   }
@@ -5273,6 +5334,22 @@ interface LinkEvidence {
   slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
   /** The live node a document interior resolves to, if any. */
   resolve: (docId: string) => LGraphNode | null
+}
+
+/**
+ * Whether live node `liveId` already holds links of `evidence` that name
+ * document interior `docId` and no other.
+ */
+function heldLinksProve(
+  subgraph: LGraph,
+  liveId: NodeId | undefined,
+  docId: string,
+  evidence: LinkEvidence,
+): boolean {
+  const node = liveId === undefined ? null : subgraph.getNodeById(liveId)
+  if (!node) return false
+  const owners = linkedInteriors(subgraph, node, evidence)
+  return owners.size === 1 && owners.has(docId)
 }
 
 /**

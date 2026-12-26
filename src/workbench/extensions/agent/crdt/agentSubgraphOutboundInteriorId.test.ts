@@ -62,17 +62,23 @@ const CATALOG: WidgetCatalog = {
  * A subgraph with interior prompts 7 and 8 under host 1. Root sinks hold
  * each id in `colliding`, so LiteGraph renumbers those interiors on load.
  */
-function workflow(colliding: readonly number[]) {
+function workflow(
+  colliding: readonly number[],
+  { linked = false }: { linked?: boolean } = {},
+) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({ rootGraph: graph })
   graph.subgraphs.set(subgraph.id, subgraph)
-  for (const index of [0, 1]) {
+  const prompts = [0, 1].map((index) => {
     const node = LiteGraph.createNode('prompt')!
     node.id = toNodeId(7 + index)
     node.pos = [100, 100 + index * 200]
     node.widgets![0].value = index + 1
     subgraph.add(node)
-  }
+    return node
+  })
+  // Prompt 7 feeds prompt 8, so the link names both document nodes.
+  if (linked) prompts[0].connect(0, prompts[1], 0)
   graph.add(createTestSubgraphNode(subgraph, { id: 1 }))
   const serialized = graph.serialize()
   for (const id of colliding)
@@ -86,11 +92,15 @@ function workflow(colliding: readonly number[]) {
   return serialized as unknown as WorkflowJSON
 }
 
-function start(colliding: readonly number[] = [7, 8]) {
+function start(
+  colliding: readonly number[] = [7, 8],
+  options: { linked?: boolean } = {},
+) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
-  const hostDoc = mint(workflow(colliding), CATALOG)
-  const state = { graph, hostDoc, ...connect(graph, hostDoc) }
+  const seed = workflow(colliding, options)
+  const hostDoc = mint(structuredClone(seed), CATALOG)
+  const state = { graph, hostDoc, seed, ...connect(graph, hostDoc) }
   const instance = graph.getNodeById(toNodeId(1)) as SubgraphNode
   expect(instance).toBeInstanceOf(SubgraphNode)
   return { ...state, subgraph: instance.subgraph }
@@ -127,7 +137,11 @@ function apply(state: State, payload: GraphOperation, version: number) {
   ])
 }
 
-function setDocValue(state: State, nodeId: string, value: number) {
+function setDocValue(
+  state: Pick<State, 'hostDoc' | 'subgraph'>,
+  nodeId: string,
+  value: number,
+) {
   const definition = state.hostDoc
     .getMap('definitions')
     .get(state.subgraph.id) as Y.Map<unknown>
@@ -188,6 +202,30 @@ function outboundOfContentTwin(state: State) {
   const fresh = connect(state.graph, state.hostDoc)
   expect(fresh.send()).toMatchObject({ applied: true })
   return outbound({ ...fresh, subgraph: state.subgraph }, own)
+}
+
+/**
+ * Resets the lineage to `replacement` and delivers it as the replacement
+ * frame. Returns the follower now bound to the workflow.
+ */
+function resetTo(state: State, replacement: Y.Doc): FollowerDoc {
+  state.projection.replaceOnNextFrame('workflow')
+  state.projection.unbind('workflow')
+  const follower = new FollowerDoc()
+  state.projection.bind('workflow', follower)
+  const update = Y.encodeStateAsUpdate(replacement)
+  follower.applyRemoteUpdate(update)
+  expect(
+    state.projection.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+  ).toMatchObject({ applied: true })
+  return follower
+}
+
+/** Deletes the root sink whose id made LiteGraph renumber interior `id`. */
+function removeCollidingRoot(state: State, id: number): void {
+  const root = state.graph.getNodeById(toNodeId(id))
+  expect(root?.type).toBe('sink')
+  state.graph.remove(root!)
 }
 
 describe('outbound document id of a live interior', () => {
@@ -292,6 +330,119 @@ describe('outbound document id of a live interior', () => {
         seed,
       ),
     ).toBe(String(liveId))
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058253413
+  describe('after a lineage reset to a document that keeps renumbered ids', () => {
+    it.for([
+      { value: 1, label: '' },
+      { value: 70, label: ', with the seed edited' },
+    ])(
+      'keeps a link-proven pairing once the colliding root is deleted$label',
+      ({ value }) => {
+        const state = start([7], { linked: true })
+        const seed = byValue(state, 1)
+        expect(String(seed.id)).not.toBe('7')
+        // The host re-mints the same workflow, so the replacement keeps the
+        // document ids the canvas renumbered.
+        const replacement = mint(structuredClone(state.seed), CATALOG)
+        setDocValue({ ...state, hostDoc: replacement }, '7', value)
+        const follower = resetTo(state, replacement)
+        removeCollidingRoot(state, 7)
+        expect(
+          outbound(
+            {
+              projection: state.projection,
+              follower,
+              subgraph: state.subgraph,
+            },
+            seed,
+          ),
+        ).toBe('7')
+      },
+    )
+
+    it('still refuses a pairing no link proves once the colliding root is deleted', () => {
+      const state = start([7])
+      const seed = byValue(state, 1)
+      const follower = resetTo(
+        state,
+        mint(structuredClone(state.seed), CATALOG),
+      )
+      removeCollidingRoot(state, 7)
+      expect(
+        outbound(
+          { projection: state.projection, follower, subgraph: state.subgraph },
+          seed,
+        ),
+      ).toBeUndefined()
+    })
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058253417
+  describe('a content-only pairing on a fresh subscription', () => {
+    /**
+     * A fresh subscription pairs renumbered seed 7 with its live node on
+     * matching position and widgets alone, then the colliding root is gone.
+     */
+    function contentPaired() {
+      const state = start([7])
+      const seed = byValue(state, 1)
+      expect(String(seed.id)).not.toBe('7')
+      const fresh = {
+        ...connect(state.graph, state.hostDoc),
+        subgraph: state.subgraph,
+      }
+      return { state, seed, fresh }
+    }
+
+    it('translates once a later document link the canvas already held proves it', () => {
+      const { state, seed, fresh } = contentPaired()
+      // The canvas joins the seed to prompt 8, and that link then reaches the
+      // document under its live id.
+      const kept = byValue(state, 2)
+      const link = seed.connect(0, kept, 0)
+      expect(link).toBeTruthy()
+      apply(
+        state,
+        {
+          op: 'connect',
+          path: ['1'],
+          link_id: Number(link!.id),
+          from_node: 7,
+          from_slot: 0,
+          to_node: 8,
+          to_slot: 0,
+          link_type: 'NUMBER',
+        },
+        1,
+      )
+      expect(fresh.send()).toMatchObject({ applied: true })
+      removeCollidingRoot(state, 7)
+      expect(outbound(fresh, seed)).toBe('7')
+    })
+
+    it('stays refused when the only link is one this frame builds through the pairing', () => {
+      const { state, seed, fresh } = contentPaired()
+      apply(
+        state,
+        {
+          op: 'connect',
+          path: ['1'],
+          link_id: 900,
+          from_node: 7,
+          from_slot: 0,
+          to_node: 8,
+          to_slot: 0,
+          link_type: 'NUMBER',
+        },
+        1,
+      )
+      expect(fresh.send()).toMatchObject({ applied: true })
+      expect(seed.outputs[0].links ?? []).toHaveLength(1)
+      removeCollidingRoot(state, 7)
+      expect(outbound(fresh, seed)).toBeUndefined()
+    })
   })
 })
 
