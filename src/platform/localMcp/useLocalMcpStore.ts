@@ -97,8 +97,8 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
     watchStartedAt = Date.now()
     const queueStore = useQueueStore()
     stopQueueWatch = watch(
-      () => queueStore.tasks,
-      (tasks) => {
+      [() => queueStore.tasks, () => queueStore.successfulQueueRefreshes],
+      ([tasks]) => {
         for (const { job, isHistory } of tasks) {
           if (!isHistory) continue
           if (job.create_time < watchStartedAt) continue

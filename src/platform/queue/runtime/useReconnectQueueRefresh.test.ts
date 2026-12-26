@@ -768,6 +768,27 @@ describe('useReconnectQueueRefresh', () => {
     })
 
     describe('when the server cannot say what became of a run', () => {
+      it('does not retry an unreadable Cloud job on ordinary queue updates', async () => {
+        distribution.isCloud = true
+        followRun('missing')
+        const refresh = useReconnectQueueRefresh()
+        const first = refresh()
+        await vi.runAllTimersAsync()
+        await first
+        expect(api.getJobDetail).toHaveBeenCalledTimes(2)
+
+        const queue = useQueueStore()
+        async function updateQueue(times: number) {
+          for (let i = 0; i < times; i++) await queue.update()
+        }
+        await updateQueue(6)
+        await vi.runAllTimersAsync()
+
+        expect(api.getQueue).toHaveBeenCalledTimes(7)
+        expect(api.getJobDetail).toHaveBeenCalledTimes(2)
+        expect(useExecutionStore().activeJobId).toBe('missing')
+      })
+
       it('gives up on a job detail request that never answers', async () => {
         const executionStore = useExecutionStore()
         executionStore.queuedJobs['job-0'] = { nodes: {} }
