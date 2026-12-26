@@ -139,6 +139,64 @@ test.describe(
       await comfyPage.workflow.setupWorkflowsDirectory({})
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5060315445
+    for (const [operation, expectedCount] of [
+      ['unpack', 5],
+      ['delete', 2],
+    ] as const) {
+      test(`refuses ${operation} before changing nodes or links and retries once`, async ({
+        comfyPage,
+      }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'subgraphs/subgraph-with-promoted-preview-and-textarea',
+        )
+        await comfyPage.workflow.waitForWorkflowIdle()
+        const { definitionId } = await enterFromBothViews(comfyPage)
+        const snapshot = () =>
+          comfyPage.page.evaluate(() => {
+            const { nodes, links } = window.app!.graph.serialize()
+            return { types: nodes.map((node) => node.type).sort(), links }
+          })
+        const before = await snapshot()
+        expect(before.links).toHaveLength(3)
+        const attempt = (fail: boolean) =>
+          comfyPage.page.evaluate(
+            ({ operation, definitionId, fail }) => {
+              const { graph, canvas } = window.app!
+              const second = (window as ViewsWindow).__secondView!
+              const host = graph.nodes.find(
+                (node) => node.type === definitionId,
+              )
+              if (!host?.isSubgraphNode()) throw new Error('Missing host')
+              canvas.setGraph(graph)
+              const original = second.setGraph
+              if (fail)
+                second.setGraph = () => {
+                  throw new Error('Cannot leave')
+                }
+              try {
+                if (operation === 'unpack') return graph.unpackSubgraph(host)
+                canvas.selectNode(host)
+                canvas.deleteSelected()
+                return !graph.nodes.includes(host)
+              } finally {
+                second.setGraph = original
+              }
+            },
+            { operation, definitionId, fail },
+          )
+        expect.soft(await attempt(true)).toBe(false)
+        expect(await snapshot()).toEqual(before)
+        expect(await attempt(false)).toBe(true)
+        await comfyPage.page.mouse.click(540, 320)
+        await disposeSecondView(comfyPage)
+        await comfyPage.workflow.waitForWorkflowIdle()
+        await expect(comfyPage.vueNodes.nodes).toHaveCount(expectedCount)
+        await comfyPage.keyboard.undo()
+        await expect.poll(snapshot).toEqual(before)
+      })
+    }
+
     test('preserves the definition and undo history when the second view cannot leave', async ({
       comfyPage,
     }) => {

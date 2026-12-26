@@ -511,7 +511,7 @@ export function findUsedSubgraphIds(
 
 function findLiveSubgraphIds(
   rootGraph: LGraph,
-  removedNode: SubgraphNode,
+  removedNodes: ReadonlySet<LGraphNode>,
 ): Set<SubgraphId> {
   const liveIds = new Set<SubgraphId>()
   const toVisit: GraphOrSubgraph[] = [rootGraph]
@@ -519,7 +519,7 @@ function findLiveSubgraphIds(
   while (toVisit.length > 0) {
     const graph = toVisit.shift()!
     for (const node of graph._nodes) {
-      if (node === removedNode || !node.isSubgraphNode()) continue
+      if (removedNodes.has(node) || !node.isSubgraphNode()) continue
       if (liveIds.has(node.subgraph.id)) continue
       liveIds.add(node.subgraph.id)
       toVisit.push(node.subgraph)
@@ -550,23 +550,24 @@ export function findReleasableSubgraphs(
   rootGraph: LGraph,
   removedNode: SubgraphNode,
 ): Subgraph[] {
-  const liveIds = findLiveSubgraphIds(rootGraph, removedNode)
-  const removedSubtree: Subgraph[] = []
-  collectSubgraphsPostOrder(removedNode.subgraph, new Set(), removedSubtree)
-  return removedSubtree.filter((subgraph) => !liveIds.has(subgraph.id))
+  return findOrphanedSubgraphs(rootGraph, [removedNode])
 }
 
 export function findOrphanedSubgraphs(
   rootGraph: LGraph,
   removedNodes: Iterable<LGraphNode>,
 ): Subgraph[] {
-  const orphaned = new Map<SubgraphId, Subgraph>()
-  for (const node of removedNodes) {
-    if (!node.isSubgraphNode()) continue
-    for (const subgraph of findReleasableSubgraphs(rootGraph, node))
-      orphaned.set(subgraph.id, subgraph)
+  const removed = new Set(removedNodes)
+  const visited = new Set<SubgraphId>()
+  const subtree: Subgraph[] = []
+  for (const node of removed) {
+    if (node.isSubgraphNode())
+      collectSubgraphsPostOrder(node.subgraph, visited, subtree)
   }
-  return [...orphaned.values()]
+  if (!subtree.length) return []
+  // Several selected instances can jointly remove the last reference.
+  const liveIds = findLiveSubgraphIds(rootGraph, removed)
+  return subtree.filter((subgraph) => !liveIds.has(subgraph.id))
 }
 
 function reorderInPlace(arr: unknown[], indices: readonly number[]): void {

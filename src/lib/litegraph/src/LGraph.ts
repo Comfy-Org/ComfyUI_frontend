@@ -1437,10 +1437,15 @@ export class LGraph
     }
   }
 
+  /** Move affected views before callers change links or materialize nodes. */
+  prepareSubgraphRemoval(nodes: readonly LGraphNode[]): boolean {
+    const releasing = findOrphanedSubgraphs(this.rootGraph, nodes)
+    return moveCanvasesOffReleasedSubgraphs(this.rootGraph, releasing)
+  }
+
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
     if (node.isSubgraphNode() && !options.preserveSubgraphDefinitions) {
-      const releasing = findReleasableSubgraphs(this.rootGraph, node)
-      if (!moveCanvasesOffReleasedSubgraphs(this.rootGraph, releasing)) return
+      if (!this.prepareSubgraphRemoval([node])) return
     }
 
     this.beforeChange()
@@ -2498,6 +2503,12 @@ export class LGraph
       )
       return false
     }
+
+    if (
+      subgraphNode.ignore_remove ||
+      !this.prepareSubgraphRemoval([subgraphNode])
+    )
+      return false
 
     this.beforeChange()
 

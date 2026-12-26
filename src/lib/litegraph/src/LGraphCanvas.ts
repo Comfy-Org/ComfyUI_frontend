@@ -4363,14 +4363,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.deselectAll()
   }
 
-  deleteSelected(): void {
+  deleteSelected(): boolean {
     const { graph } = this
     if (!graph) throw new NullGraphError()
+
+    const toDelete = [...this.selectedItems]
+    const nodes = toDelete.filter(
+      (item): item is LGraphNode =>
+        item instanceof LGraphNode && !item.block_delete,
+    )
+    if (
+      nodes.some((node) => node.ignore_remove) ||
+      !graph.prepareSubgraphRemoval(nodes)
+    )
+      return false
 
     this.emitBeforeChange()
     graph.beforeChange()
 
-    const toDelete = [...this.selectedItems]
     this.withSelectionNotificationsSuppressed(() => {
       for (const item of toDelete) {
         if (item instanceof LGraphNode) {
@@ -4394,6 +4404,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.setDirty(true)
     graph.afterChange()
     this.emitAfterChange()
+    return true
   }
 
   /**
