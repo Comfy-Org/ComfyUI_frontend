@@ -552,10 +552,16 @@ class LayoutStoreImpl {
     index: SlotIndex,
     direction: SlotDirection,
   ): Point | undefined {
-    return this.derivedSlotAnchors
-      .get(rootGraphId)
-      ?.get(nodeId)
-      ?.[direction].get(index)
+    return this.derivedSlotAnchorsOf(rootGraphId, nodeId)?.[direction].get(
+      index,
+    )
+  }
+
+  derivedSlotAnchorsOf(
+    rootGraphId: UUID,
+    nodeId: NodeId,
+  ): DerivedSlotAnchors | undefined {
+    return this.derivedSlotAnchors.get(rootGraphId)?.get(nodeId)
   }
 
   /** Forgets everything the DOM measured for an entity. */

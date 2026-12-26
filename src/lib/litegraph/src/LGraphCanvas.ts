@@ -95,6 +95,7 @@ import {
   measureViewportFromElement,
   readBrowserDpr,
 } from '@/renderer/core/canvas/canvasViewport'
+import { arrangeChangedNode } from '@/renderer/core/canvas/litegraph/arrangeChangedNode'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
@@ -5098,16 +5099,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   drawNode(node: LGraphNode, ctx: CanvasRenderingContext2D): void {
     this.current_node = node
 
-    // When Vue nodes mode is enabled, LiteGraph should not draw node chrome or widgets.
-    // We still need to keep slot metrics and layout in sync for hit-testing and links.
-    // Interaction system changes coming later, chances are vue nodes mode will be mostly broken on land
     if (LiteGraph.vueNodesMode) {
-      // Prepare concrete slots and compute layout measures without rendering visuals.
-      node._setConcreteSlots()
-      if (!node.collapsed) {
-        node.arrange()
-      }
-      // Skip all node body/widget/title rendering. Vue overlay handles visuals.
+      arrangeChangedNode(node)
       return
     }
 
@@ -5125,11 +5118,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       ctx.shadowColor = 'transparent'
     }
 
-    // custom draw collapsed method (draw after shadows because they are affected)
     if (node.flags.collapsed && node.onDrawCollapsed?.(ctx, this) == true)
       return
 
-    // clip if required (mask)
     const shape = node.renderingShape
     const size = temp_vec2
     size[0] = node.renderingSize[0]
@@ -5140,7 +5131,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
 
     if (node.clip_area) {
-      // Start clipping
       ctx.save()
       ctx.beginPath()
       if (shape == RenderShape.BOX) {
@@ -5161,13 +5151,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       ctx.clip()
     }
 
-    // draw shape
     this.drawNodeShape(node, ctx, size, color, bgcolor, node.selected)
 
-    // Render title buttons (if not collapsed)
     if (!node.flags.collapsed) {
       const title_height = LiteGraph.NODE_TITLE_HEIGHT
-      let current_x = size[0] // Start flush with right edge
+      let current_x = size[0]
 
       for (let i = 0; i < node.title_buttons.length; i++) {
         const button = node.title_buttons[i]
@@ -5178,7 +5166,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         const button_width = button.getWidth(ctx)
         current_x -= button_width
 
-        // Center button vertically in title bar
         const button_y = -title_height + (title_height - button.height) / 2
 
         button.draw(ctx, current_x, button_y)
@@ -5192,16 +5179,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     ctx.shadowColor = 'transparent'
 
-    // TODO: Legacy behavior: onDrawForeground received ctx in this state
     ctx.strokeStyle = LiteGraph.NODE_BOX_OUTLINE_COLOR
 
-    // Draw Foreground
     node.onDrawForeground?.(ctx, this, this.canvas)
 
-    // connection slots
     ctx.font = this.inner_text_font
 
-    // render inputs and outputs
     node._setConcreteSlots()
     if (!node.collapsed) {
       node.arrange()
