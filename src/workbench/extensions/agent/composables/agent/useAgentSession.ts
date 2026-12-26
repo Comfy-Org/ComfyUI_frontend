@@ -1892,6 +1892,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         try {
           const history = await fetchTranscript(threadId)
           fetched = true
+          conversationStore.forgetInterruptedTurn(threadId)
           if (openThread && isCurrent()) openThread()
           return await applyHydration(
             threadId,
@@ -1930,6 +1931,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): false {
     if (!isCurrent()) return false
     if (error instanceof AgentApiError && error.status === 404) {
+      conversationStore.forgetInterruptedTurn(threadId)
       invalidateChat(threadId)
       deletedThreads.add(threadId)
       if (conversationStore.threadId === threadId)
@@ -1986,6 +1988,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       advanceLoadGeneration()
       turnStartedAt.clear()
       skillTurnUsage.clear()
+      conversationStore.rememberInterruptedTurn()
       conversationStore.abortActiveTurn('panel-teardown')
       conversationStore.dropBackgroundTurns('panel-teardown')
     })
@@ -3713,9 +3716,55 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
   }
 
+  /**
+   * Stops a turn the panel lost track of at teardown and could not re-read
+   * (see `interruptedTurn`). There is no local slot to settle, so the record
+   * itself is the turn: it is released once the server has accepted the
+   * cancel or says the turn is already gone, after one bounded re-read so a
+   * persisted terminal row can replace the failure state.
+   */
+  async function stopInterruptedTurn(
+    threadId: string,
+    turnId: TurnId,
+    method: AgentStopMethod | undefined,
+  ): Promise<void> {
+    const stopMetadata = captureStopMetadata(turnId, method)
+    try {
+      await rest.cancelMessage(threadId, turnId)
+      trackCommittedStop(stopMetadata)
+    } catch (error) {
+      const status = error instanceof AgentApiError ? error.status : undefined
+      if (status !== 404 && status !== 409) {
+        reportStopFailure(
+          error,
+          status === undefined ? true : isRetryableRequestFailure(error, false),
+        )
+        return
+      }
+    }
+    await Promise.race([
+      hydrateFromServer(
+        threadId,
+        () => conversationStore.threadId === threadId,
+        { failureNotice: 'inline_notice' },
+      ),
+      new Promise<void>((resolve) => setTimeout(resolve, RECONCILE_TIMEOUT_MS)),
+    ])
+    conversationStore.forgetInterruptedTurn(threadId, turnId)
+  }
+
   async function stopTurn(method?: AgentStopMethod): Promise<void> {
     const threadId = conversationStore.threadId
     const turnId = conversationStore.activeTurnId
+    const interrupted = conversationStore.interruptedTurn
+    if (
+      threadId !== null &&
+      turnId === null &&
+      interrupted?.threadId === threadId
+    ) {
+      await stopInterruptedTurn(threadId, interrupted.turnId, method)
+      return
+    }
     if (threadId === null || turnId === null) {
       conversationStore.markPendingSendStopped(
         conversationStore.currentOrigin(),
@@ -5014,6 +5063,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  function forgetInterruptedTurnOnDone(event: AgentWsEvent): void {
+    if (event.type !== 'agent_message_done') return
+    conversationStore.forgetInterruptedTurn(
+      event.data.thread_id,
+      toTurnId(event.data.message_id),
+    )
+  }
+
   function onRaw(raw: unknown): void {
     if (typeof raw !== 'object' || raw === null) return
     const type = (raw as { type?: unknown }).type
@@ -5025,6 +5082,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return
     }
     noteTranscriptActivity(type, parsed.data.data.thread_id)
+    forgetInterruptedTurnOnDone(parsed.data)
     onAgentEvent?.(parsed.data)
     handleAgentEvent(parsed.data)
   }
@@ -5989,6 +6047,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     entries: computed(() => conversationStore.entries),
     status: computed(() => conversationStore.status),
     isStreaming: computed(() => conversationStore.isStreaming),
+    /**
+     * A turn was running when the panel was torn down and no transcript read
+     * has confirmed whether it still is. Treat it as running.
+     */
+    isTurnUnconfirmed: computed(
+      () =>
+        conversationStore.activeTurnId === null &&
+        conversationStore.interruptedTurn !== null &&
+        conversationStore.interruptedTurn.threadId ===
+          conversationStore.threadId,
+    ),
     notices: computed(() => notices.value),
     threadId: computed(() => conversationStore.threadId),
   }

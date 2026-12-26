@@ -681,6 +681,42 @@ export const useAgentConversationStore = defineStore(
     >()
     const activeTurnId = computed(() => activeSlot.value?.turnId ?? null)
 
+    /**
+     * The turn that was still running when the panel was torn down. Teardown
+     * settles the local slot, so after a remount the transcript read is the
+     * only thing that can say a turn is still running. If that read fails,
+     * this record is what keeps the panel treating the turn as running: the
+     * prompt queue stays held and Stop still reaches the turn. Cleared by a
+     * successful transcript read, the turn's own `agent_message_done`, a
+     * confirmed Stop, or an account change.
+     */
+    const interruptedTurn = ref<{ threadId: string; turnId: TurnId } | null>(
+      null,
+    )
+
+    function rememberInterruptedTurn(): void {
+      const slot = activeSlot.value
+      if (slot === null || slot.threadId === null) return
+      if (!(messages.value[slot.index]?.streaming ?? false)) return
+      interruptedTurn.value = { threadId: slot.threadId, turnId: slot.turnId }
+    }
+
+    // Any live turn on the same thread now speaks for that thread's state.
+    watch(
+      activeSlot,
+      (slot) => {
+        if (slot?.threadId != null) forgetInterruptedTurn(slot.threadId)
+      },
+      { flush: 'sync' },
+    )
+
+    function forgetInterruptedTurn(threadId: string, turnId?: TurnId): void {
+      const held = interruptedTurn.value
+      if (held === null || held.threadId !== threadId) return
+      if (turnId !== undefined && held.turnId !== turnId) return
+      interruptedTurn.value = null
+    }
+
     function setTurnTabResolver(resolve: () => TurnTab): void {
       resolveTurnTab = resolve
     }
@@ -2829,6 +2865,7 @@ export const useAgentConversationStore = defineStore(
     }
 
     function resetForAccountChange(): void {
+      interruptedTurn.value = null
       tabBlankChatIds.clear()
       blankChatTabs.clear()
       reset({ discardCurrentThread: true })
@@ -4001,6 +4038,9 @@ export const useAgentConversationStore = defineStore(
       messages,
       entries,
       activeTurnId,
+      interruptedTurn,
+      rememberInterruptedTurn,
+      forgetInterruptedTurn,
       activeMessageId,
       activeTurnTabPath,
       turnTabs,

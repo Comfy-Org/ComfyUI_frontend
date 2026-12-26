@@ -646,6 +646,7 @@ const {
   entries,
   editableTurnId,
   isStreaming,
+  isTurnUnconfirmed,
   status,
   notices,
   threadId,
@@ -1603,7 +1604,11 @@ const { handleComposerSend, retryPendingSend: onRetryPendingSend } =
     },
     submitDraft,
     ensureRetryAllowed,
-    isBusy: () => isHydrating.value || isStreaming.value || isSending.value,
+    isBusy: () =>
+      isHydrating.value ||
+      isStreaming.value ||
+      isSending.value ||
+      isTurnUnconfirmed.value,
     currentChatReady,
     selectedTargetPath: () => selectedTarget.value?.path,
     savingReferenceFor,
@@ -2215,7 +2220,7 @@ watch(
       :answering-ask-ids="answeringAskIds"
       :user-name="userName"
       :streaming="isStreaming"
-      :submitting="isSending || status === 'thinking'"
+      :submitting="isSending || status === 'thinking' || isTurnUnconfirmed"
       :can-attach="true"
       :can-open-assets="!isBuilderMode"
       :is-maximized="agentPanelStore.isMaximized"
