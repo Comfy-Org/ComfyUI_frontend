@@ -1,3 +1,4 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
@@ -1492,8 +1493,11 @@ test.describe(
           await new Topbar(page).saveWorkflowAs(name)
           const workflow = (await request).postDataJSON() as {
             nodes: MutableNode[]
-            links: number[][]
+            links: [number, number, number, number, number, string][]
           }
+          expect(workflow.links.filter((l) => l[0] === PEER_LINK_ID)).toEqual([
+            [PEER_LINK_ID, 10, 0, AGENT_SUBGRAPH_HOST_ID, 0, 'CLIP'],
+          ])
           const node = (id: number) => workflow.nodes.find((n) => n.id === id)!
           expect(
             [20, 21].map(
@@ -1511,8 +1515,8 @@ test.describe(
           expect(
             workflow.links
               .filter((l) => l[1] === AGENT_SUBGRAPH_HOST_ID)
-              .map((l) => l.slice(0, 5))
-              .sort((a, b) => a[3] - b[3]),
+              .sort((a, b) => a[3] - b[3])
+              .map((l) => l.slice(0, 5)),
           ).toEqual(
             active.flatMap((id, i) =>
               id === null ? [] : [[id, AGENT_SUBGRAPH_HOST_ID, 1, 20 + i, 3]],
@@ -1520,6 +1524,20 @@ test.describe(
           )
         }
         await disconnect(20)
+        // The CLIP wire already owns 30. A rejected reconnect must leave
+        // consumer 20 detached and consumer 21 on its original wire.
+        await page.evaluate(
+          ({ source, requestedId }) => {
+            const root = window.app!.rootGraph
+            root
+              .getNodeById(source)!
+              .connect(1, 20, 3, undefined, { requestedId })
+          },
+          {
+            source: toNodeId(AGENT_SUBGRAPH_HOST_ID),
+            requestedId: toLinkId(PEER_LINK_ID),
+          },
+        )
         await checkSave('detached-20', [null, ROOT_FANOUT_IDS[1]])
         const first = await reconnect(20)
         await checkSave('connected-20', [first, ROOT_FANOUT_IDS[1]])
