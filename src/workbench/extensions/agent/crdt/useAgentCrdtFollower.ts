@@ -71,6 +71,7 @@ import type {
 } from './followerSessionRegistry'
 import type { GraphOperation } from './graphOperations'
 import {
+  forgetAllHeldHumanOps,
   forgetHeldHumanOpsRecorder,
   recordHeldHumanOps,
   takeHeldHumanOpsAtLoad,
@@ -82,7 +83,7 @@ import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
-import { createOpSender } from './opSender'
+import { admittedWire, createOpSender } from './opSender'
 import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
 import { addressedLinkInputs, linkInputKey } from './rejectedOpChanges'
 import type { OwnsLinkInput } from './rejectedOpChanges'
@@ -1124,9 +1125,16 @@ function startAgentCrdtFollower(
     (senders.get(target)?.pending() ?? 0) > 0 ||
     bridge.lastSequence < (acknowledgedSeqs.get(target) ?? 0)
   // Ops the host never acknowledged, per document, with the lineage they were
-  // minted against. A reload of this tab resends them verbatim; only a host
-  // judgement, a lineage break, an identity change or a deliberate discard
-  // retires them.
+  // minted against, each as the wire snapshot admission measured. A reload of
+  // this tab resends them verbatim; only a host judgement, a lineage break, an
+  // identity change or a deliberate discard retires them. An op admission
+  // refused has no snapshot and is not replayable: it still marks the
+  // document unsynced, but it is never handed to the next page.
+  const replayableOps = (ops: readonly Op[]): Op[] =>
+    ops.flatMap((op) => {
+      const wire = admittedWire(op)
+      return wire ? [wire as unknown as Op] : []
+    })
   const unacknowledgedOps = new Map<string, HeldHumanOps>()
   const mintedLineages = new Map<string, number | null>()
   const forgetUnacknowledgedOps = (workflowId: string | null): void => {
@@ -1146,9 +1154,11 @@ function startAgentCrdtFollower(
       else unacknowledgedOps.set(workflowId, { ...held, ops })
       return
     }
+    const ops = [...(held?.ops ?? []), ...replayableOps(outcome.ops)]
+    if (ops.length === 0) return
     unacknowledgedOps.set(workflowId, {
       lineageSeq: mintedLineages.get(workflowId) ?? null,
-      ops: [...(held?.ops ?? []), ...outcome.ops],
+      ops,
     })
   }
   const heldHumanOps = (): Map<string, HeldHumanOps> => {
@@ -1163,7 +1173,10 @@ function startAgentCrdtFollower(
     for (const [workflowId, entry] of unacknowledgedOps)
       add(workflowId, entry.ops)
     for (const sender of senders.values())
-      for (const group of sender.pendingOps()) add(group.workflowId, group.ops)
+      for (const group of sender.pendingOps())
+        add(group.workflowId, replayableOps(group.ops))
+    for (const [workflowId, entry] of held)
+      if (entry.ops.length === 0) held.delete(workflowId)
     return held
   }
   const recordHeldOps = (): void => recordHeldHumanOps(tabId, heldHumanOps())
@@ -1172,11 +1185,18 @@ function startAgentCrdtFollower(
     acknowledged: { workflowId?: string; lineageSeq?: number },
   ): void => {
     if (workflowId === null || acknowledged.workflowId !== workflowId) return
-    const held = takeHeldHumanOpsAtLoad(workflowId)
+    const entries = takeHeldHumanOpsAtLoad(workflowId)
     const lineageSeq = acknowledged.lineageSeq
-    if (lineageSeq === undefined || held?.lineageSeq !== lineageSeq) return
+    if (lineageSeq === undefined) return
+    const ops = entries
+      .filter((entry) => entry.lineageSeq === lineageSeq)
+      .flatMap((entry) => entry.ops)
+    if (ops.length === 0) return
     mintedLineages.set(workflowId, lineageSeq)
-    senderFor(workflowId).restore(workflowId, held.ops)
+    // Held like any local write until its echo or rejection, so a frame from
+    // another actor arriving before the resend does not overwrite it.
+    projection.noteLocalWrites(ops, workflowId)
+    senderFor(workflowId).restore(workflowId, ops)
   }
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
@@ -1364,6 +1384,7 @@ function startAgentCrdtFollower(
       for (const workflowId of heldSenders.keys()) releaseHeldSender(workflowId)
       unresolvedEdits.clear()
       forgetUnacknowledgedOps(null)
+      forgetAllHeldHumanOps()
       workflowsWithUnsentIntent.clear()
       workflowsWithUnsyncedOps.clear()
       finishRebind()

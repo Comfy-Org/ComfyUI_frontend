@@ -4706,7 +4706,18 @@ class InteriorPairing {
       if (!claimed.has(node.id)) this.mapping.unpaired.add(String(node.id))
     return this.mapping
   }
-  private readonly takenElsewhere: ReadonlySet<string>
+  /**
+   * Whether `node` may hold `interior` under another id. LiteGraph renumbers
+   * an interior whose saved id another graph holds, and the new id stays
+   * after that holder is deleted. On reopen, where the document's deletions
+   * are known, a current collision is therefore not required: an interior
+   * whose id no live node holds may be under a live id no document node
+   * holds, unless a deleted interior could be the one renumbered there.
+   */
+  private readonly renumbered: (
+    interior: DocInterior,
+    node: LGraphNode,
+  ) => boolean
   private docs: DocInterior[]
   private lives: LGraphNode[]
   private readonly evidenceOf: (node: LGraphNode) => ReadonlySet<string>
@@ -4720,11 +4731,24 @@ class InteriorPairing {
     docInteriors: readonly DocInterior[],
     liveNodes: readonly LGraphNode[],
     evidenceOf?: (node: LGraphNode) => ReadonlySet<string>,
+    removed?: ReadonlySet<string>,
   ) {
     const graph = liveNodes[0]?.graph
-    this.takenElsewhere = graph
+    const takenElsewhere = graph
       ? nodeIdsOutside(graph.rootGraph, graph.id)
       : new Set<string>()
+    const docIds = new Set(docInteriors.map((interior) => interior.id))
+    const liveIds = new Set(liveNodes.map((node) => String(node.id)))
+    // A deleted interior no live id holds may be the one renumbered onto
+    // `node`, so its replacement must not take it.
+    const formerIdsKnown =
+      removed !== undefined &&
+      [...removed].every((id) => docIds.has(id) || liveIds.has(id))
+    this.renumbered = (interior, node) =>
+      takenElsewhere.has(interior.id) ||
+      (formerIdsKnown &&
+        !liveIds.has(interior.id) &&
+        !docIds.has(String(node.id)))
     this.evidenceOf = evidenceOf ?? (() => NO_LINK_EVIDENCE)
     const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
     this.docs = []
@@ -4790,17 +4814,10 @@ class InteriorPairing {
       for (const interior of this.docs) {
         const node = only(
           this.open(interior).filter((live) =>
-            hasEvidence(interior, live, minimum, this.takenElsewhere),
+            hasEvidence(interior, live, minimum, this.renumbered),
           ),
         )
-        if (
-          node &&
-          only(
-            this.docs.filter((doc) =>
-              hasEvidence(doc, node, minimum, this.takenElsewhere),
-            ),
-          )
-        ) {
+        if (node && only(this.contenders(node, minimum)) === interior) {
           // Position and widgets together identify the node. One of them
           // alone also fits the user's own copy of it.
           if (interiorEvidence(interior, node) >= 2) this.pair(interior, node)
@@ -4808,6 +4825,25 @@ class InteriorPairing {
         }
       }
     }
+  }
+
+  /**
+   * Document nodes with evidence for `node`. A stamped node that reaches it
+   * only as a possible renumbering yields to an unstamped seed: the seed was
+   * on the canvas when it loaded, and a peer's addition at its position was
+   * not, so the addition is built separately instead of hiding the seed.
+   */
+  private contenders(node: LGraphNode, minimum: number): DocInterior[] {
+    const docs = this.docs.filter((doc) =>
+      hasEvidence(doc, node, minimum, this.renumbered),
+    )
+    if (!docs.some((doc) => !doc.stamped)) return docs
+    return docs.filter(
+      (doc) =>
+        !doc.stamped ||
+        String(node.id) === doc.id ||
+        interiorEvidence(doc, node) === 2,
+    )
   }
 
   /** Pairs an unstamped seed that is the only unpaired node of its type. */
@@ -4895,16 +4931,15 @@ function hasEvidence(
   interior: DocInterior,
   node: LGraphNode,
   minimum: number,
-  takenElsewhere: ReadonlySet<string>,
+  renumbered: (interior: DocInterior, node: LGraphNode) => boolean,
 ): boolean {
   const score = interiorEvidence(interior, node)
   if (score < minimum) return false
   if (!interior.stamped || score === 2) return true
-  // LiteGraph renumbers interiors when another graph holds their saved ID.
   return (
     hasNoWidgets(interior.widgets) &&
     !carriesDocumentWidgets(node) &&
-    (String(node.id) === interior.id || takenElsewhere.has(interior.id))
+    (String(node.id) === interior.id || renumbered(interior, node))
   )
 }
 
@@ -5157,6 +5192,7 @@ function pairRecoveredInteriors({
     docInteriors,
     liveNodes.filter((node) => !deleted(node)),
     evidenceOf,
+    removed,
   )
   pairing.pairByLinks()
   pairing.pairByContent()
