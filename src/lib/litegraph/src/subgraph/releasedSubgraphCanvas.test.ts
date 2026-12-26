@@ -122,4 +122,39 @@ describe('releasing a subgraph the canvas is viewing', () => {
     expect(rootGraph.subgraphs.has(outer.id)).toBe(false)
     expect(canvas.graph).toBe(rootGraph)
   })
+
+  it('retries after ghost cancellation interrupts navigation', () => {
+    const { rootGraph, subgraph, instance, canvas } = createOpenSubgraph()
+    const ghost = new LGraphNode('Ghost')
+    subgraph.add(ghost, { ghost: true, dragEvent: new MouseEvent('click') })
+    expect(canvas.state.ghostNodeId).toBe(ghost.id)
+    canvas.onSelectionChange = () => {
+      if (canvas.graph === subgraph) throw new Error('selection failed')
+    }
+
+    rootGraph.remove(instance)
+
+    expect(canvas.state.ghostNodeId).toBeNull()
+    expect(canvas.graph).toBe(rootGraph)
+    expect(rootGraph.subgraphs.has(subgraph.id)).toBe(false)
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it('does not reattach a view if navigation throws after attachment', () => {
+    const { rootGraph, instance, canvas } = createOpenSubgraph()
+    const attach = rootGraph.attachCanvas.bind(rootGraph)
+    const attachment = vi
+      .spyOn(rootGraph, 'attachCanvas')
+      .mockImplementation((view) => {
+        attach(view)
+        throw new Error('interrupted after attachment')
+      })
+
+    rootGraph.remove(instance)
+
+    expect(canvas.graph).toBe(rootGraph)
+    expect(attachment).toHaveBeenCalledOnce()
+    expect(rootGraph.list_of_graphcanvas).toEqual([canvas])
+    expect(reportError).toHaveBeenCalledOnce()
+  })
 })
