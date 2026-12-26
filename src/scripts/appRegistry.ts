@@ -4,6 +4,7 @@ import type { ComfyApp } from '@/types/comfy'
 interface InternalComfyApp extends ComfyApp {
   hasPendingCamera(graph: LGraph): boolean
   frameNodesArrivingInEmptyWorkflow(graph: LGraph): void
+  disposeCanvasResize(canvas: HTMLCanvasElement): void
 }
 
 let instance: InternalComfyApp | undefined

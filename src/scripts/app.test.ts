@@ -101,11 +101,15 @@ import {
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
+import {
+  getDefaultWorkflow,
+  initDefaultWorkflow,
+} from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
@@ -133,6 +137,7 @@ import {
   setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasResize } from '@/renderer/core/canvas/useCanvasResize'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
   pasteAudioNode,
@@ -244,6 +249,7 @@ vi.mock(import('./pnginfo'), () => ({
   importA1111: mockImportA1111,
 }))
 
+vi.mock(import('@/renderer/core/canvas/useCanvasResize'), { spy: true })
 vi.mock(import('@/platform/workflow/core/services/defaultWorkflowService'), {
   spy: true,
 })
@@ -11213,5 +11219,57 @@ describe('ComfyApp', () => {
       expect(change).toHaveBeenCalledOnce()
       expect(event.defaultPrevented).toBe(false)
     })
+  })
+})
+
+describe('ComfyApp.disposeCanvasResize', () => {
+  it('does not start the canvas after its view unmounts during workflow sync', async () => {
+    const app = new ComfyApp()
+    const canvas = document.createElement('canvas')
+    vi.mocked(initDefaultWorkflow).mockResolvedValueOnce(undefined)
+    const sync = vi
+      .spyOn(bootstrapTracer, 'settle')
+      .mockResolvedValueOnce(undefined)
+    const createGraph = vi.spyOn(app, 'createRootGraph')
+
+    const setup = app.setup(canvas)
+    expect(sync).toHaveBeenCalledWith(
+      'bootstrap/sync-workflows',
+      expect.any(Function),
+    )
+    app.disposeCanvasResize(canvas)
+    await setup
+
+    expect(createGraph).not.toHaveBeenCalled()
+  })
+
+  it('keeps resizing after an unrelated canvas is disposed, then stops for its own canvas', async () => {
+    const app = new ComfyApp()
+    const canvas = document.createElement('canvas')
+    const context = new Proxy({}, { get: () => vi.fn() })
+    vi.spyOn(canvas, 'getContext').mockReturnValue(fromAny(context))
+    const stop = vi.fn()
+    vi.mocked(useCanvasResize).mockReturnValueOnce(stop)
+    vi.mocked(initDefaultWorkflow).mockResolvedValueOnce(undefined)
+    vi.spyOn(bootstrapTracer, 'settle').mockResolvedValueOnce(undefined)
+    const store = useSettingStore()
+    let releaseStartup!: () => void
+    vi.spyOn(store, 'activateExtensionSettingCallbacks').mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        releaseStartup = resolve
+      }),
+    )
+
+    const setup = app.setup(canvas)
+    await vi.waitFor(() => expect(useCanvasResize).toHaveBeenCalledOnce())
+
+    app.disposeCanvasResize(document.createElement('canvas'))
+    expect(stop).not.toHaveBeenCalled()
+
+    app.disposeCanvasResize(canvas)
+    expect(stop).toHaveBeenCalledOnce()
+
+    releaseStartup()
+    await setup.catch(() => {})
   })
 })

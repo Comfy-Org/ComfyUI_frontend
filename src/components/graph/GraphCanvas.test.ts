@@ -186,6 +186,7 @@ vi.mock<unknown>(import('@/scripts/app'), async () => {
       nodePreviewImages: {},
       ui: { settings: { dispatchChange: vi.fn() } },
       setup: vi.fn(),
+      disposeCanvasResize: vi.fn(),
       loadGraphData: vi.fn(),
     },
   }
@@ -533,6 +534,60 @@ describe('GraphCanvas legacy settings bridge', () => {
     await useSettingStore().set('Comfy.Locale', 'zh')
 
     expect(app.ui.settings.dispatchChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphCanvas canvas resize lifetime', () => {
+  function holdSetup() {
+    const pending: {
+      canvas?: HTMLCanvasElement
+      finish: () => void
+      fail: () => void
+    } = { finish: () => {}, fail: () => {} }
+    vi.mocked(app.setup).mockImplementationOnce(
+      (canvas) =>
+        new Promise<void>((resolve, reject) => {
+          pending.canvas = canvas
+          pending.finish = resolve
+          pending.fail = () => reject(new Error('setup failed'))
+        }),
+    )
+    return pending
+  }
+
+  it('stops re-measuring its canvas when the graph view unmounts', async () => {
+    await mountGraphCanvas()
+    const [canvas] = vi.mocked(app.setup).mock.lastCall!
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    cleanup()
+
+    expect(app.disposeCanvasResize).toHaveBeenCalledWith(canvas)
+  })
+
+  it('stops re-measuring its canvas when setup finishes after unmount', async () => {
+    const setup = holdSetup()
+    await mountGraphCanvas()
+    cleanup()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    setup.finish()
+    await vi.waitFor(() => {
+      expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    })
+  })
+
+  it('stops re-measuring its canvas when setup rejects after unmount', async () => {
+    const setup = holdSetup()
+    const errorHandler = vi.fn()
+    await mountGraphCanvas({}, errorHandler)
+    cleanup()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    setup.fail()
+    await vi.waitFor(() => {
+      expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    })
   })
 })
 
