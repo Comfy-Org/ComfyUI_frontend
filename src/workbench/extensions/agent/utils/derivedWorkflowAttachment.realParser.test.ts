@@ -108,6 +108,27 @@ describe('deriveWorkflowFile against a real PNG', () => {
     expect(report).toHaveBeenCalledWith({ outcome: 'unreadable_metadata' })
   })
 
+  it('reports an iTXt chunk missing its language and keyword fields', async () => {
+    const data = Buffer.concat([
+      Buffer.from('workflow\0'),
+      Buffer.from([0, 0]),
+      Buffer.from('\0en'),
+    ])
+    const chunk = Buffer.alloc(data.length + 12)
+    chunk.writeUInt32BE(data.length)
+    chunk.write('iTXt', 4)
+    data.copy(chunk, 8)
+    chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4)
+    const base = createWorkflowBearingPng({})
+    const file = pngFile(
+      Buffer.concat([base.subarray(0, -12), chunk, base.subarray(-12)]),
+    )
+
+    const report = vi.fn()
+    await expect(deriveWorkflowFile(file, report)).resolves.toBeUndefined()
+    expect(report).toHaveBeenCalledWith({ outcome: 'unreadable_metadata' })
+  })
+
   it('rejects a complete PNG carrying an oversized valid workflow', async () => {
     const workflow = {
       ...WORKFLOW,

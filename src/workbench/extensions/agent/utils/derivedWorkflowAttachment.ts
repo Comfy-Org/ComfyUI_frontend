@@ -107,10 +107,14 @@ function preflightPngTextChunk(
     .subarray(chunk.dataStart, chunk.dataEnd)
     .indexOf(0)
   if (keywordLength < 0) return 'unreadable_metadata'
-  return chunk.type === 'iTXt' &&
-    bytes[chunk.dataStart + keywordLength + 1] === 1
-    ? 'unreadable_metadata'
-    : 'ok'
+  if (chunk.type !== 'iTXt') return 'ok'
+  const flagIndex = chunk.dataStart + keywordLength + 1
+  if (bytes[flagIndex] === 1) return 'unreadable_metadata'
+  // Uncompressed iTXt: flag, method, language\0, translated keyword\0, text.
+  const fields = bytes.subarray(flagIndex + 2, chunk.dataEnd)
+  const languageEnd = fields.indexOf(0)
+  if (languageEnd < 0) return 'unreadable_metadata'
+  return fields.indexOf(0, languageEnd + 1) < 0 ? 'unreadable_metadata' : 'ok'
 }
 
 function hasPngSignature(bytes: Uint8Array): boolean {

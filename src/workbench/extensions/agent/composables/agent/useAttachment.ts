@@ -690,7 +690,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (result !== 'uploaded') deriving.value.delete(id)
     // An image the guard turns away never reaches the lift, so its outcome is
     // reported here. Video and audio stay out: they are not lift candidates.
-    else if (!canCarry && file.type.startsWith('image/'))
+    else if (!canCarry && attachmentMediaKind(file) === 'image')
       reportLift(file.name, { outcome: 'unsupported_type' })
     return result
   }

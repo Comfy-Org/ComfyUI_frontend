@@ -120,6 +120,18 @@ describe('useAttachment derived workflows', () => {
     })
   })
 
+  it('reports an untyped image by its file name', async () => {
+    const { addFiles } = harness()
+
+    await addFiles([new File(['image'], 'snapshot.jpg', { type: '' })])
+
+    expect(deriveWorkflowFile).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).toHaveBeenCalledWith({
+      outcome: 'unsupported_type',
+      source_type: 'other',
+    })
+  })
+
   it('does not report a non-image attachment as a lift outcome', async () => {
     const { addFiles } = harness()
 
