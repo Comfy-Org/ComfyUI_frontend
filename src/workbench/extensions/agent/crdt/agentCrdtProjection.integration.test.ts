@@ -73,7 +73,7 @@ function applyHostOp(host: Y.Doc, op: Op) {
 }
 
 type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
-  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
+  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck' | 'opIds'>>
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,
@@ -616,6 +616,46 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     })
     expect(graph._nodes).toEqual([source])
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
+  })
+
+  it('reports which queued frames a retry recovered, once each', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const remove = graph.remove.bind(graph)
+    let sourceFailures = 2
+    vi.spyOn(graph, 'remove').mockImplementation((item) => {
+      if (item === source && sourceFailures-- > 0) throw new Error('refused')
+      if (item === note) throw new Error('stuck remove')
+      remove(item)
+    })
+    const live = { actor: 'agent:comfy:host', catchUp: false }
+
+    hostEdit(() => nodesMap(host).delete(String(source.id)), {
+      ...live,
+      opIds: ['op-delete-source'],
+    })
+    hostEdit(() => nodesMap(host).delete(String(note.id)), {
+      ...live,
+      opIds: ['op-delete-note'],
+    })
+
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 2,
+      recovered: [],
+    })
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 1,
+      recovered: [{ opIds: ['op-delete-source'], catchUp: false }],
+    })
+    expect(graph._nodes).toEqual([note])
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 1,
+      recovered: [],
+    })
   })
 
   it.for([1, 2])(

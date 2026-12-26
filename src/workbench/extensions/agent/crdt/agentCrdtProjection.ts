@@ -94,10 +94,13 @@ interface ProjectedFrame {
   replacementRemovals: ApplyResult['replacementRemovals']
 }
 
-type RetryOutcome = Pick<
+export type RetryOutcome = Pick<
   Extract<FrameOutcome, { applied: true }>,
   'applied' | 'createdNodeIds' | 'failureCount'
->
+> & {
+  /** Contexts of the queued frames this retry projected cleanly, oldest first. */
+  recovered: readonly RemoteApplyContext[]
+}
 
 const EMPTY_DELTA: DocNodeDelta = { added: [], removed: [] }
 
@@ -499,6 +502,7 @@ export class AgentCrdtProjection {
     let failureCount = 0
     let completed = false
     const stillFailing: FailedProjection[] = []
+    const recovered: RemoteApplyContext[] = []
     const queued = target.failedProjections.splice(0)
     let index = 0
     try {
@@ -514,7 +518,10 @@ export class AgentCrdtProjection {
             failed.replacementRemovals,
           )
         createdNodeIds.push(...outcome.createdNodeIds)
-        if (outcome.failureCount === 0) continue
+        if (outcome.failureCount === 0) {
+          recovered.push(failed.context)
+          continue
+        }
         failureCount += outcome.failureCount
         stillFailing.push({
           ...failed,
@@ -527,7 +534,7 @@ export class AgentCrdtProjection {
       if (!completed) target.unreportedCreatedNodeIds.push(...createdNodeIds)
       target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
-    return { applied: true, createdNodeIds, failureCount }
+    return { applied: true, createdNodeIds, failureCount, recovered }
   }
 
   /**

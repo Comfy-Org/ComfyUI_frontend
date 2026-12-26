@@ -1453,13 +1453,14 @@ function startAgentCrdtFollower(
   function onViewDetached(): void {
     queueMicrotask(() => {
       const workflowId = subscribedWorkflowId.value
-      if (
-        !isCurrentWorkflow(workflowId) ||
-        !projection.hasPendingFailure(workflowId)
-      ) {
+      if (workflowId === null || !projection.hasPendingFailure(workflowId)) {
         disarmRefusedDeleteRetry()
         return
       }
+      const refusingGraphIsPresented =
+        isCurrentWorkflow(workflowId) &&
+        getGraph()?.rootGraph === refusedDeleteGraph
+      if (!refusingGraphIsPresented) return
       retryFailedProjection(workflowId)
       if (!projection.hasPendingFailure(workflowId)) disarmRefusedDeleteRetry()
     })
@@ -1586,6 +1587,14 @@ function startAgentCrdtFollower(
       return !pending
     }
     reportMaterialized(workflowId, outcome.createdNodeIds)
+    for (const context of outcome.recovered) {
+      if (context.rollback || context.opIds.length === 0) continue
+      events.onAppliedUpdate?.({
+        workflowId,
+        opIds: context.opIds,
+        isLive: !context.catchUp,
+      })
+    }
     if (outcome.failureCount === 0) {
       clearProjectionStaleness(workflowId)
       return true
@@ -1931,10 +1940,12 @@ function startAgentCrdtFollower(
     if (next !== null) initialBind = false
     const current = subscribedWorkflowId.value
     pausePreviousSender(null)
+    const hasWorkAwaitingReturn = (workflowId: string): boolean =>
+      heldSenders.has(workflowId) || projection.hasPendingFailure(workflowId)
     if (
       current !== null &&
       ((next === previousWorkflowId && next === current) ||
-        (next === null && heldSenders.has(current)))
+        (next === null && hasWorkAwaitingReturn(current)))
     ) {
       if (connected.value || canvasMayBeStale.value) {
         markCanvasStale('tab_inactive')
