@@ -176,14 +176,50 @@ export class HostDoc {
     return this.updateFrame(update, HOST_ACTOR, [])
   }
 
+  /** Whether `apply(operations)` would apply every op, leaving this doc unchanged. */
+  wouldApply(operations: RecordedGraphOperation[]): boolean {
+    const probe = new Y.Doc()
+    try {
+      Y.applyUpdate(probe, Y.encodeStateAsUpdate(this.doc))
+      const { outcomes } = applyOps(probe, this.mint(operations), this.catalog)
+      return outcomes.every(({ outcome }) => outcome === 'applied')
+    } finally {
+      probe.destroy()
+    }
+  }
+
+  /**
+   * Applies `operations` only if every op would apply, judging and applying
+   * the same minted ops so the op ids that order them cannot differ.
+   */
+  applyIfAccepted(operations: RecordedGraphOperation[]): HostFrame | null {
+    const ops = this.mint(operations)
+    const probe = new Y.Doc()
+    try {
+      Y.applyUpdate(probe, Y.encodeStateAsUpdate(this.doc))
+      const { outcomes } = applyOps(probe, ops, this.catalog)
+      if (outcomes.some(({ outcome }) => outcome !== 'applied')) return null
+    } finally {
+      probe.destroy()
+    }
+    return this.applyMinted(ops)
+  }
+
   // The applier below is the only judge of a recorded op; the cast hands it
   // the structural record and nothing reads the ops as typed before it runs.
   apply(operations: RecordedGraphOperation[]): HostFrame {
-    const before = Y.encodeStateVector(this.doc)
-    const ops = mintWireOps(operations as GraphOperation[], {
+    return this.applyMinted(this.mint(operations))
+  }
+
+  private mint(operations: RecordedGraphOperation[]) {
+    return mintWireOps(operations as GraphOperation[], {
       actor: HOST_ACTOR,
       baseVersion: this.seq,
     })
+  }
+
+  private applyMinted(ops: ReturnType<typeof mintWireOps>): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
     const result = applyOps(this.doc, ops, this.catalog)
     const rejected = result.outcomes.filter((o) => o.outcome !== 'applied')
     if (rejected.length > 0)

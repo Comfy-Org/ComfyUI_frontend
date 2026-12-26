@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { isCreditsStopPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
@@ -33,6 +34,7 @@ const {
   paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION,
   editableTurnId = null,
   answeringAskIds = new Set<string>(),
+  creditsStopped = false,
 } = defineProps<{
   entries: ConversationEntry[]
   conversationId?: string | null
@@ -40,6 +42,7 @@ const {
   paywallPresentation?: AgentPaywallPresentation
   editableTurnId?: TurnId | null
   answeringAskIds?: ReadonlySet<string>
+  creditsStopped?: boolean
 }>()
 const emit = defineEmits<{
   feedback: [turnId: string, vote: 'up' | 'down' | null]
@@ -219,6 +222,28 @@ watch(
     pendingConversationId = undefined
     shouldFollowLatest.value = true
     await nextTick()
+    scrollToLatest()
+  },
+)
+
+const latestEntryHasCreditsStop = computed(() => {
+  const last = entries.at(-1)
+  if (!last) return false
+  if ('parts' in last) return last.parts.some(isCreditsStopPart)
+  return (
+    last.pending?.status === 'failed' &&
+    last.pending.failure?.kind === 'paywall' &&
+    !last.pending.paywallResolved
+  )
+})
+watch(
+  () => [creditsStopped, latestEntryHasCreditsStop.value] as const,
+  async ([card, inline], [wasCard, wasInline]) => {
+    const newStop = (card && !wasCard) || (inline && !wasInline)
+    if (!newStop || entries.length === 0) return
+    shouldFollowLatest.value = true
+    await nextTick()
+    if (!shouldFollowLatest.value) return
     scrollToLatest()
   },
 )

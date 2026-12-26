@@ -15,6 +15,12 @@ import type {
 
 export type WorkflowRenameResult = boolean | 'bookmarks-not-updated'
 
+/** Save As wrote `source`'s content to the new file `target`. */
+export interface WorkflowSavedAsEvent {
+  source: ComfyWorkflow
+  target: ComfyWorkflow
+}
+
 export interface WorkflowStore {
   provideChangeTracker: (tracker: ChangeTrackerConstructor) => void
   activeWorkflow: LoadedComfyWorkflow | null

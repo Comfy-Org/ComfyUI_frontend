@@ -4927,11 +4927,6 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/docOpMinter.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/workbench/extensions/agent/crdt/layoutFollowerBridge.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -5014,11 +5009,6 @@
     },
     "vitest/no-conditional-expect": {
       "count": 5
-    }
-  },
-  "src/workbench/extensions/agent/services/agent/agentAuth.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
     }
   },
   "src/workbench/extensions/agent/services/agent/agentEventSource.test.ts": {
@@ -5194,7 +5184,7 @@
       "count": 1
     }
   },
-  "tools/ci/src/cicd/sanitize-fork-storybook-artifact.test.ts": {
+  "tools/ci/src/cicd/sanitize-fork-pages-artifact.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }

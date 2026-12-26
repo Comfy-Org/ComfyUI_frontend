@@ -1,4 +1,4 @@
-import { applyOps, mint } from '@comfyorg/comfy-multi-player'
+import { applyOps, mint, project } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
@@ -19,7 +19,10 @@ import {
 } from 'vitest'
 import * as Y from 'yjs'
 
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
 import {
   LGraph,
   LGraphNode,
@@ -122,6 +125,7 @@ interface WorkflowOptions {
   secondHost?: boolean
   /** Seeds interior source node 8 feeding node 7's `detail` input. */
   seedSource?: boolean
+  seedOutput?: boolean
 }
 
 function workflow(options: WorkflowOptions = {}): WorkflowJSON {
@@ -129,17 +133,20 @@ function workflow(options: WorkflowOptions = {}): WorkflowJSON {
   const subgraph = createTestSubgraph({
     rootGraph: graph,
     inputs: [{ name: 'value', type: 'NUMBER' }],
+    outputs: options.seedOutput ? [{ name: 'result', type: 'NUMBER' }] : [],
   })
   graph.subgraphs.set(subgraph.id, subgraph)
   const interior = LiteGraph.createNode('interior-node')!
   interior.id = toNodeId(7)
   subgraph.add(interior)
   subgraph.inputNode.slots[0].connect(interior.inputs[0], interior)
-  if (options.seedSource) {
+  if (options.seedSource || options.seedOutput) {
     const seed = LiteGraph.createNode('source')!
     seed.id = toNodeId(8)
     subgraph.add(seed)
     seed.connect(0, interior, 1)
+    if (options.seedOutput)
+      subgraph.outputNode.slots[0].connect(seed.outputs[0], seed)
   }
 
   const host = createTestSubgraphNode(subgraph, { id: 1 })
@@ -474,6 +481,31 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 77 })
   })
 
+  it('pairs a restored stamped seed with its remapped live node on reopen', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const follower = new FollowerDoc()
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', follower)
+    state.hostDoc
+      .getMap('__stamps')
+      .set(
+        JSON.stringify([
+          'interior_node_order',
+          state.instance.subgraph.id,
+          '7',
+        ]),
+        [2, 'peer', 'undo'],
+      )
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    expect(
+      fresh.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+    ).toMatchObject({ applied: true })
+    expect(state.instance.subgraph.nodes).toHaveLength(1)
+    expect(interiorOf(state)).toBe(original)
+  })
+
   it('applies an interior edit when a fresh applier meets a pre-existing definition', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const fresh = new AgentCrdtProjection(() => state.graph)
@@ -501,6 +533,222 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     ).toMatchObject({ applied: true })
 
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 88 })
+  })
+
+  function freshDelivery(
+    state: ReturnType<typeof startFollower>,
+    fresh: AgentCrdtProjection,
+    payloads: GraphOperation[],
+    seq: number,
+  ) {
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const ops = payloads.map((payload, index) =>
+      operation(`op-${seq}-${index}`, seq + index, payload),
+    )
+    const result = applyOps(state.hostDoc, ops, CATALOG)
+    expect(result.outcomes.every((o) => o.outcome === 'applied')).toBe(true)
+    const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+    state.follower.applyRemoteUpdate(update)
+    expect(
+      fresh.applyFrame({ workflowId: 'workflow', seq, update }),
+    ).toMatchObject({ applied: true })
+  }
+
+  function freshDeliveries(
+    state: ReturnType<typeof startFollower>,
+    fresh: AgentCrdtProjection,
+    frames: GraphOperation[][],
+    seq: number,
+  ) {
+    for (const [index, payloads] of frames.entries())
+      freshDelivery(state, fresh, payloads, seq + 2 * index)
+  }
+
+  function sinkAdd(id: number): GraphOperation {
+    return {
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'interior-node',
+      pos: [0, 200],
+      node: {
+        id,
+        type: 'interior-node',
+        pos: [0, 200],
+        inputs: [
+          { name: 'value', type: 'NUMBER', link: null },
+          { name: 'detail', type: 'NUMBER', link: null },
+        ],
+        outputs: [],
+        widgets_values: [1, 10],
+      },
+    }
+  }
+
+  function setDetail(id: number, value: number): GraphOperation {
+    return {
+      op: 'set_widget',
+      node_id: id,
+      widget: 'detail',
+      value,
+      path: ['1', String(id)],
+      inner_widget: 'detail',
+    }
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052277999
+  it.for([
+    {
+      delivery: 'in separate frames',
+      frames: (state: ReturnType<typeof startFollower>) => [
+        [interiorDelete(state)],
+        [sinkAdd(51)],
+      ],
+    },
+    {
+      delivery: 'in one frame',
+      frames: (state: ReturnType<typeof startFollower>) => [
+        [interiorDelete(state), sinkAdd(51)],
+      ],
+    },
+  ])(
+    'sends a later edit to a same-type peer node, not the renumbered seed the document deleted, $delivery',
+    ({ frames }) => {
+      const state = startFollower({ rootIdCollidesWithInterior: true })
+      const seed = interiorOf(state)
+      expect(seed.id).not.toBe(toNodeId(7))
+      const fresh = new AgentCrdtProjection(() => state.graph)
+      fresh.bind('workflow', state.follower)
+      freshDeliveries(state, fresh, frames(state), 20)
+      freshDelivery(state, fresh, [setDetail(51, 77)], 30)
+
+      const detail = (node: LGraphNode) =>
+        node.widgets?.find((widget) => widget.name === 'detail')?.value
+      const added = state.instance.subgraph.getNodeById(toNodeId(51))
+      assert.exists(added)
+      expect(added).not.toBe(seed)
+      expect(added.type).toBe('interior-node')
+      expect(detail(added)).toBe(77)
+      expect(detail(seed)).toBe(10)
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052662431
+      expect(state.instance.subgraph.nodes).not.toContain(seed)
+      expect(state.instance.subgraph.nodes).toEqual([added])
+    },
+  )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114892
+  describe('never removes an unrelated local node of the deleted seed type', () => {
+    const detailOf = (node: LGraphNode) =>
+      node.widgets?.find((widget) => widget.name === 'detail')?.value
+
+    function localNode(
+      state: ReturnType<typeof startFollower>,
+      detail: number,
+    ) {
+      const local = LiteGraph.createNode('interior-node')!
+      state.instance.subgraph.add(local)
+      const widget = local.widgets?.find((w) => w.name === 'detail')
+      assert.exists(widget)
+      widget.value = detail
+      return local
+    }
+
+    type State = ReturnType<typeof startFollower>
+    const freshProjection = (state: State) => {
+      const fresh = new AgentCrdtProjection(() => state.graph)
+      fresh.bind('workflow', state.follower)
+      return fresh
+    }
+    const separateFrames = (state: State) => [
+      [interiorDelete(state)],
+      [sinkAdd(51)],
+    ]
+
+    it.for([
+      {
+        delivery: 'in separate frames',
+        projection: freshProjection,
+        frames: separateFrames,
+      },
+      {
+        delivery: 'in one frame',
+        projection: freshProjection,
+        frames: (state: State) => [[interiorDelete(state), sinkAdd(51)]],
+      },
+      {
+        delivery: 'in separate frames to a bound projection',
+        projection: (state: State) => state.adapter,
+        frames: separateFrames,
+      },
+    ])(
+      'keeps a local node when the seed is already gone and the document deletes it, $delivery',
+      ({ projection, frames }) => {
+        const state = startFollower({ rootIdCollidesWithInterior: true })
+        const seed = interiorOf(state)
+        expect(seed.id).not.toBe(toNodeId(7))
+        state.instance.subgraph.remove(seed)
+        const local = localNode(state, 4242)
+        freshDeliveries(state, projection(state), frames(state), 20)
+
+        assert.exists(state.instance.subgraph.getNodeById(toNodeId(51)))
+        expect(state.instance.subgraph.nodes).toContain(local)
+        expect(detailOf(local)).toBe(4242)
+      },
+    )
+
+    it.for([
+      { widgets: 'different widget values', detail: () => 4242 },
+      { widgets: 'the same widget values', detail: () => 10 },
+    ])(
+      'removes the linked seed and keeps an unlinked local node with $widgets',
+      ({ detail }) => {
+        const state = startFollower({ rootIdCollidesWithInterior: true })
+        const seed = interiorOf(state)
+        expect(detailOf(seed)).toBe(10)
+        const local = localNode(state, detail())
+        const fresh = new AgentCrdtProjection(() => state.graph)
+        fresh.bind('workflow', state.follower)
+        freshDeliveries(
+          state,
+          fresh,
+          [[interiorDelete(state)], [sinkAdd(51)]],
+          20,
+        )
+
+        expect(state.instance.subgraph.nodes).toContain(local)
+        expect(detailOf(local)).toBe(detail())
+        expect(state.instance.subgraph.nodes).not.toContain(seed)
+      },
+    )
+  })
+
+  it('keeps a renumbered seed when the document deletes a different interior node', () => {
+    const state = startFollower({
+      rootIdCollidesWithInterior: true,
+      seedSource: true,
+    })
+    const seed = state.instance.subgraph.nodes.find(
+      (node) => node.type === 'interior-node',
+    )
+    assert.exists(seed)
+    expect(seed.id).not.toBe(toNodeId(7))
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(
+      state,
+      fresh,
+      [
+        {
+          op: 'delete_node',
+          path: ['1'],
+          node_id: 8,
+          removed_links: interiorLinksFrom(state, 8),
+        },
+      ],
+      20,
+    )
+
+    expect(state.instance.subgraph.nodes).toEqual([seed])
   })
 
   it('removes a live interior node the document deleted', () => {
@@ -536,6 +784,55 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
 
     expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
     expect(state.instance.subgraph.nodes).toHaveLength(1)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
+  it('builds a same-type peer node instead of adopting a live node the document lacks', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const seed = interiorOf(state)
+    const local = LiteGraph.createNode('interior-node')!
+    local.id = toNodeId(13)
+    state.instance.subgraph.add(local)
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(state, fresh, [sinkAdd(51)], 20)
+    freshDelivery(state, fresh, [setDetail(51, 77)], 22)
+
+    const detail = (node: LGraphNode) =>
+      node.widgets?.find((widget) => widget.name === 'detail')?.value
+    const added = state.instance.subgraph.getNodeById(toNodeId(51))
+    assert.exists(added)
+    expect(added).not.toBe(local)
+    expect(added).not.toBe(seed)
+    expect(detail(added)).toBe(77)
+    expect(detail(local)).not.toBe(77)
+    expect(detail(seed)).toBe(10)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5055097434
+  it('keeps the renumbered seed paired after refusing to adopt a live node the document lacks', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const seed = interiorOf(state)
+    expect(seed.id).not.toBe(toNodeId(7))
+    // The local node differs from the seed in position and widgets. A node
+    // identical to the seed in both is a tie and stays unpaired.
+    const local = LiteGraph.createNode('interior-node')!
+    local.id = toNodeId(13)
+    local.pos = [400, 300]
+    state.instance.subgraph.add(local)
+    local.widgets![1].value = 20
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(state, fresh, [sinkAdd(51)], 20)
+    freshDelivery(state, fresh, [setDetail(7, 88)], 22)
+
+    const detail = (node: LGraphNode) =>
+      node.widgets?.find((widget) => widget.name === 'detail')?.value
+    const added = state.instance.subgraph.getNodeById(toNodeId(51))
+    assert.exists(added)
+    expect(added).not.toBe(local)
+    expect(detail(seed)).toBe(88)
+    expect(detail(local)).not.toBe(88)
   })
 
   it('preserves the remapped node when a later document node claims its live id', () => {
@@ -1834,6 +2131,122 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     expect(adapter.canvasAbsenceFromDocument('workflow')).toBe('removed')
   })
 
+  function peerAddSink(id: number, pos: [number, number]): GraphOperation {
+    return {
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'interior-node',
+      pos,
+      node: {
+        id,
+        type: 'interior-node',
+        pos,
+        inputs: [
+          { name: 'value', type: 'NUMBER', link: null },
+          { name: 'detail', type: 'NUMBER', link: null },
+        ],
+        outputs: [],
+      },
+    }
+  }
+
+  function connectInto(
+    linkId: number,
+    from: number,
+    to: number,
+    toSlot: number,
+  ): GraphOperation {
+    return {
+      op: 'connect',
+      path: ['1'],
+      link_id: linkId,
+      from_node: from,
+      from_slot: 0,
+      to_node: to,
+      to_slot: toSlot,
+      link_type: 'NUMBER',
+    }
+  }
+
+  function inputOrigin(subgraph: LGraph, nodeId: number, slot: number) {
+    const node = subgraph.getNodeById(toNodeId(nodeId))
+    assert.exists(node)
+    const linkId = node.inputs[slot].link
+    return linkId == null
+      ? null
+      : String(subgraph.links.get(linkId)?.origin_id ?? 'dangling')
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5051938229
+  it('recovers a link from a saved added source to a sink a peer added after the save', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    const saved = state.graph.serialize()
+    deliver(state, peerAddSink(51, [0, 200]), 2)
+    deliver(state, connectInto(61, 50, 51, 1), 3)
+
+    const { subgraph } = interiors(reopen(state.hostDoc, saved))
+
+    const ids = subgraph.nodes.map((node) => String(node.id)).sort()
+    expect(ids).toEqual(['50', '51', '7'])
+    expect(inputOrigin(subgraph, 51, 1)).toBe('50')
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'agent_graph_link_unresolved' }),
+    )
+  })
+
+  it('recovers a link from a saved added source to a later sink and keeps the input the user disconnected', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, connectPeer(50), 2)
+    interiorOf(state).disconnectInput(1)
+    const saved = state.graph.serialize()
+    deliver(state, peerAddSink(51, [0, 200]), 3)
+    deliver(state, connectInto(61, 50, 51, 1), 4)
+
+    const { subgraph, sink } = interiors(reopen(state.hostDoc, saved))
+
+    expect(subgraph.nodes).toHaveLength(3)
+    expect(sink.inputs[1].link).toBeNull()
+    expect(inputOrigin(subgraph, 51, 1)).toBe('50')
+  })
+
+  it('recovers a later replacement feed and a later sink of a saved added source', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, connectPeer(50), 2)
+    const saved = state.graph.serialize()
+    deliver(state, peerAdd(52, [0, 400]), 3)
+    deliver(state, connectInto(61, 52, 7, 1), 4)
+    deliver(state, peerAddSink(51, [0, 200]), 5)
+    deliver(state, connectInto(62, 50, 51, 1), 6)
+
+    const { subgraph } = interiors(reopen(state.hostDoc, saved))
+
+    const ids = subgraph.nodes.map((node) => String(node.id)).sort()
+    expect(ids).toEqual(['50', '51', '52', '7'])
+    expect(inputOrigin(subgraph, 7, 1)).toBe('52')
+    expect(inputOrigin(subgraph, 51, 1)).toBe('50')
+  })
+
+  it('keeps a link the user disconnected between two saved added nodes', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, peerAddSink(51, [0, 200]), 2)
+    deliver(state, connectInto(61, 50, 51, 1), 3)
+    const local = state.instance.subgraph.getNodeById(toNodeId(51))
+    assert.exists(local)
+    local.disconnectInput(1)
+    const saved = state.graph.serialize()
+
+    const { subgraph } = interiors(reopen(state.hostDoc, saved))
+
+    expect(subgraph.nodes).toHaveLength(3)
+    expect(inputOrigin(subgraph, 51, 1)).toBeNull()
+  })
+
   it('builds no further copy of an added node whose id a root node holds on each reopen', () => {
     const state = startFollower()
     deliver(state, peerAdd(2, [0, 0]), 1)
@@ -1854,5 +2267,872 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       [2, true],
       [2, true],
     ])
+  })
+
+  function rootDelete(id: number): GraphOperation {
+    return { op: 'delete_node', node_id: id, removed_links: [] }
+  }
+
+  function sourceIds(graph: LGraph): string[] {
+    return interiors(graph)
+      .subgraph.nodes.filter((node) => node.type === 'source')
+      .map((node) => String(node.id))
+  }
+
+  it('builds one copy of a saved added node LiteGraph renumbered after the root node it collided with is deleted', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(2, [0, 0]), 1)
+    const renumbered = sourceIds(state.graph)
+    expect(renumbered).toHaveLength(1)
+    expect(renumbered[0]).not.toBe('2')
+    deliver(state, rootDelete(2), 2)
+    const saved = state.graph.serialize()
+    deliver(state, peerAdd(51, [0, 200]), 3)
+    deliver(state, connectPeer(51), 4)
+
+    const graph = reopen(state.hostDoc, saved)
+
+    const ids = sourceIds(graph)
+    expect(ids).toHaveLength(2)
+    expect(ids).toEqual(expect.arrayContaining([...renumbered, '51']))
+    const { sink, subgraph } = interiors(graph)
+    expect(subgraph.links.get(sink.inputs[1].link!)?.origin_id).toBe(
+      toNodeId(51),
+    )
+  })
+
+  describe('a deleted root node that held an added node id', () => {
+    const LOCAL_POS: [number, number] = [500, 500]
+
+    function rootAdd(id: number): GraphOperation {
+      return {
+        op: 'add_node',
+        node_id: id,
+        class_type: 'source',
+        pos: [0, 400],
+        node: peerNode(id, [0, 400]),
+      }
+    }
+
+    function interiorSourceDelete(id: number): GraphOperation {
+      return { op: 'delete_node', path: ['1'], node_id: id, removed_links: [] }
+    }
+
+    function hostApply(
+      hostDoc: Y.Doc,
+      payloads: GraphOperation[],
+      seq: number,
+    ): Uint8Array {
+      const vector = Y.encodeStateVector(hostDoc)
+      const ops = payloads.map((payload, index) =>
+        operation(`host-${seq}-${index}`, seq, payload),
+      )
+      const result = applyOps(hostDoc, ops, CATALOG)
+      expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(
+        ops.map(() => 'applied'),
+      )
+      return Y.encodeStateAsUpdate(hostDoc, vector)
+    }
+
+    function reopenBesideLocal(
+      hostDoc: Y.Doc,
+      saved: ReturnType<LGraph['serialize']>,
+    ) {
+      const graph = new LGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      graph.configure(saved)
+      const local = LiteGraph.createNode('source')!
+      local.pos = [...LOCAL_POS]
+      interiors(graph).subgraph.add(local)
+      const follower = new FollowerDoc()
+      const adapter = new AgentCrdtProjection(() => graph)
+      adapter.bind('workflow', follower)
+      const update = Y.encodeStateAsUpdate(hostDoc)
+      follower.applyRemoteUpdate(update)
+      expect(
+        adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+      ).toMatchObject({ applied: true })
+      const deliverHere = (payloads: GraphOperation[], seq: number) => {
+        const delta = hostApply(hostDoc, payloads, seq)
+        follower.applyRemoteUpdate(delta)
+        expect(
+          adapter.applyFrame({ workflowId: 'workflow', seq, update: delta }),
+        ).toMatchObject({ applied: true })
+      }
+      return { graph, localId: String(local.id), deliverHere }
+    }
+
+    function expectSources(graph: LGraph, ids: string[]): void {
+      const sources = sourceIds(graph)
+      expect(sources).toHaveLength(ids.length)
+      expect(sources).toEqual(expect.arrayContaining(ids))
+    }
+
+    function localStillThere(graph: LGraph, localId: string): boolean {
+      const node = interiors(graph).subgraph.getNodeById(toNodeId(localId))
+      return node?.pos[0] === LOCAL_POS[0] && node.pos[1] === LOCAL_POS[1]
+    }
+
+    it('builds an added node a canvas saved before the addition never received, beside the local node of its type', () => {
+      const state = startFollower()
+      const saved = state.graph.serialize()
+      hostApply(state.hostDoc, [rootAdd(40)], 1)
+      hostApply(state.hostDoc, [peerAdd(40, [0, 0])], 2)
+      hostApply(state.hostDoc, [rootDelete(40)], 3)
+
+      const reopened = reopenBesideLocal(state.hostDoc, saved)
+
+      expectSources(reopened.graph, ['40', reopened.localId])
+      reopened.deliverHere([interiorSourceDelete(40)], 4)
+      expect(sourceIds(reopened.graph)).toEqual([reopened.localId])
+      expect(localStillThere(reopened.graph, reopened.localId)).toBe(true)
+    })
+
+    it('builds an added node the document added in the frame that deleted the root node holding its id, beside the local node of its type', () => {
+      const state = startFollower()
+      const saved = state.graph.serialize()
+      deliver(state, rootAdd(40), 1)
+      const vector = Y.encodeStateVector(state.hostDoc)
+      const frame = hostApply(
+        state.hostDoc,
+        [peerAdd(40, [0, 0]), rootDelete(40)],
+        2,
+      )
+      expect(Y.encodeStateAsUpdate(state.hostDoc, vector)).toEqual(frame)
+      state.follower.applyRemoteUpdate(frame)
+      expect(
+        state.adapter.applyFrame({
+          workflowId: 'workflow',
+          seq: 3,
+          update: frame,
+        }),
+      ).toMatchObject({ applied: true })
+      expect(sourceIds(state.graph)).toEqual(['40'])
+
+      const reopenedCanvases = [saved, state.graph.serialize()].map(
+        (canvas) => {
+          const { graph, localId } = reopenBesideLocal(state.hostDoc, canvas)
+          const sources = sourceIds(graph)
+          return {
+            sources: sources.length,
+            added: sources.includes('40'),
+            local: localStillThere(graph, localId),
+          }
+        },
+      )
+      expect(reopenedCanvases).toEqual([
+        { sources: 2, added: true, local: true },
+        { sources: 2, added: true, local: true },
+      ])
+    })
+
+    it('pairs an added node LiteGraph renumbered on a held root id collision, not the local node of its type', () => {
+      const state = startFollower()
+      deliver(state, peerAdd(2, [0, 0]), 1)
+      const renumbered = sourceIds(state.graph)
+      expect(renumbered).toHaveLength(1)
+      expect(renumbered[0]).not.toBe('2')
+      deliver(state, rootDelete(2), 2)
+      const saved = state.graph.serialize()
+
+      const reopened = reopenBesideLocal(state.hostDoc, saved)
+
+      expectSources(reopened.graph, [...renumbered, reopened.localId])
+      reopened.deliverHere([interiorSourceDelete(2)], 3)
+      expectSources(reopened.graph, [...renumbered, reopened.localId])
+      expect(localStillThere(reopened.graph, reopened.localId)).toBe(true)
+    })
+
+    it('builds an added node a canvas saved before the addition never received, beside a local node holding its widget values, and deletes only the added node', () => {
+      const VALUES = [3, 4]
+      const state = startFollower()
+      const saved = state.graph.serialize()
+      hostApply(state.hostDoc, [rootAdd(30)], 1)
+      hostApply(
+        state.hostDoc,
+        [
+          {
+            op: 'add_node',
+            path: ['1'],
+            node_id: 30,
+            class_type: 'interior-node',
+            pos: [0, 0],
+            node: {
+              id: 30,
+              type: 'interior-node',
+              pos: [0, 0],
+              inputs: [
+                { name: 'value', type: 'NUMBER', link: null },
+                { name: 'detail', type: 'NUMBER', link: null },
+              ],
+              outputs: [],
+              widgets_values: VALUES,
+            },
+          },
+        ],
+        2,
+      )
+      hostApply(state.hostDoc, [rootDelete(30)], 3)
+
+      const graph = new LGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      graph.configure(saved)
+      const local = LiteGraph.createNode('interior-node')!
+      local.pos = [...LOCAL_POS]
+      const [valueWidget, detailWidget] = local.widgets ?? []
+      assert.exists(valueWidget)
+      assert.exists(detailWidget)
+      valueWidget.value = VALUES[0]
+      detailWidget.value = VALUES[1]
+      interiors(graph).subgraph.add(local)
+      const localId = String(local.id)
+      const follower = new FollowerDoc()
+      const adapter = new AgentCrdtProjection(() => graph)
+      adapter.bind('workflow', follower)
+      const update = Y.encodeStateAsUpdate(state.hostDoc)
+      follower.applyRemoteUpdate(update)
+      expect(
+        adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+      ).toMatchObject({ applied: true })
+      const added = () =>
+        interiors(graph).subgraph.nodes.filter(
+          (node) =>
+            node.type === 'interior-node' &&
+            String(node.id) !== '7' &&
+            String(node.id) !== localId,
+        )
+      expect(added()).toHaveLength(1)
+
+      const delta = hostApply(
+        state.hostDoc,
+        [{ op: 'delete_node', path: ['1'], node_id: 30, removed_links: [] }],
+        4,
+      )
+      follower.applyRemoteUpdate(delta)
+      expect(
+        adapter.applyFrame({ workflowId: 'workflow', seq: 2, update: delta }),
+      ).toMatchObject({ applied: true })
+
+      expect(added()).toHaveLength(0)
+      const kept = interiors(graph).subgraph.getNodeById(toNodeId(localId))
+      expect(kept && [...kept.pos]).toEqual(LOCAL_POS)
+      expect(kept?.widgets?.map((widget) => widget.value)).toEqual(VALUES)
+    })
+  })
+  it('builds an added node whose id a root node the document deleted earlier held, beside a local node of its type', () => {
+    const state = startFollower()
+    deliver(state, rootDelete(2), 1)
+    const saved = state.graph.serialize()
+    deliver(state, peerAdd(2, [0, 0]), 2)
+
+    const graph = new LGraph()
+    onTestFinished(enableSubgraphNodeCreation(graph))
+    graph.configure(saved)
+    const local = LiteGraph.createNode('source')!
+    interiors(graph).subgraph.add(local)
+    const localId = String(local.id)
+    expect(localId).not.toBe('2')
+    const follower = new FollowerDoc()
+    const adapter = new AgentCrdtProjection(() => graph)
+    adapter.bind('workflow', follower)
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    expect(
+      adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+    ).toMatchObject({ applied: true })
+
+    const ids = sourceIds(graph)
+    expect(ids).toHaveLength(2)
+    expect(ids).toEqual(expect.arrayContaining(['2', localId]))
+  })
+})
+
+type ProjectedDefinition = Extract<
+  GraphOperation,
+  { op: 'define_subgraph' }
+>['subgraph_definition']
+
+interface InteriorLinkRecord {
+  origin_id: unknown
+  target_id: unknown
+  target_slot?: unknown
+}
+
+function isProjectedDefinition(value: unknown): value is ProjectedDefinition {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'nodes' in value &&
+    Array.isArray(value.nodes) &&
+    'links' in value &&
+    Array.isArray(value.links)
+  )
+}
+
+function projectedDefinition(doc: Y.Doc): ProjectedDefinition {
+  const [definition] = project(doc, CATALOG).definitions?.subgraphs ?? []
+  const copy: unknown = JSON.parse(JSON.stringify(definition ?? null))
+  if (!isProjectedDefinition(copy))
+    throw new Error('Expected a projected subgraph definition')
+  return copy
+}
+
+function isInteriorLinkRecord(value: unknown): value is InteriorLinkRecord {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'origin_id' in value &&
+    'target_id' in value
+  )
+}
+
+function keepingLinks(
+  definition: ProjectedDefinition,
+  keep: (link: InteriorLinkRecord) => boolean,
+): ProjectedDefinition {
+  return {
+    ...definition,
+    links: definition.links.filter(
+      (link) => isInteriorLinkRecord(link) && keep(link),
+    ),
+  }
+}
+
+describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
+  function deliverBatch(
+    state: ReturnType<typeof startFollower>,
+    payloads: GraphOperation[],
+    seq: number,
+  ) {
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const ops = payloads.map((payload, index) =>
+      operation(`op-${seq}-${index}`, seq, payload),
+    )
+    const result = applyOps(state.hostDoc, ops, CATALOG)
+    expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(
+      ops.map(() => 'applied'),
+    )
+    const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+    state.follower.applyRemoteUpdate(update)
+    expect(
+      state.adapter.applyFrame({
+        workflowId: 'workflow',
+        seq: seq + 1,
+        update,
+        actor: 'agent:test',
+        opIds: ops.map((op) => op.op_id),
+      }),
+    ).toMatchObject({ applied: true })
+  }
+
+  function replaceDefinition(
+    state: ReturnType<typeof startFollower>,
+    edit: (definition: ProjectedDefinition) => ProjectedDefinition = (d) => d,
+  ): GraphOperation {
+    const base = edit(projectedDefinition(state.hostDoc))
+    for (let attempt = 0; attempt < 4096; attempt++) {
+      const define: GraphOperation = {
+        op: 'define_subgraph',
+        subgraph_id: base.id,
+        subgraph_definition: { ...base, name: `replacement ${attempt}` },
+      }
+      const probe = new Y.Doc()
+      Y.applyUpdate(probe, Y.encodeStateAsUpdate(state.hostDoc))
+      const { outcomes } = applyOps(
+        probe,
+        [operation('probe', 99, define)],
+        CATALOG,
+      )
+      probe.destroy()
+      if (outcomes[0]?.outcome === 'applied') return define
+    }
+    throw new Error('No replacement digest ordered after the stored one')
+  }
+
+  function definitionName(define: GraphOperation): string {
+    const name =
+      define.op === 'define_subgraph'
+        ? define.subgraph_definition.name
+        : undefined
+    if (typeof name !== 'string')
+      throw new Error('Expected a named define_subgraph')
+    return name
+  }
+
+  function savedDefinition(state: ReturnType<typeof startFollower>) {
+    const saved = state.graph.serialize()
+    return {
+      name: saved.definitions?.subgraphs?.[0]?.name,
+      title: saved.nodes.find((node) => node.id === 1)?.title,
+    }
+  }
+
+  it('saves the name a peer replacement gave the definition, and an instance showing the old name follows it', () => {
+    const state = startFollower()
+    state.instance.title = state.instance.subgraph.name
+    const define = replaceDefinition(state)
+    const name = definitionName(define)
+
+    deliverBatch(state, [define], 1)
+
+    expect(state.instance.subgraph.name).toBe(name)
+    expect(state.instance.title).toBe(name)
+    expect(savedDefinition(state).name).toBe(name)
+  })
+
+  it('keeps an instance title the user changed when a peer replacement renames the definition', () => {
+    const state = startFollower()
+    state.instance.title = 'Pier instance'
+    const define = replaceDefinition(state)
+    const name = definitionName(define)
+
+    deliverBatch(state, [define], 1)
+
+    expect(savedDefinition(state)).toEqual({ name, title: 'Pier instance' })
+  })
+
+  it('keeps an unsent local definition rename when a frame leaves the document name alone', () => {
+    const state = startFollower()
+    state.instance.subgraph.name = 'Local name'
+
+    deliverBatch(state, [peerAdd(50, [0, 0])], 1)
+
+    expect(state.instance.subgraph.name).toBe('Local name')
+  })
+
+  it('builds a node a peer added inside a definition it replaced in the same frame', () => {
+    const state = startFollower()
+
+    deliverBatch(state, [replaceDefinition(state), peerAdd(50, [0, 0])], 1)
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toHaveLength(2)
+    expect(ids).toEqual(expect.arrayContaining(['50', '7']))
+  })
+
+  function sinkAdd(id: number): GraphOperation {
+    return {
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'interior-node',
+      pos: [0, 400],
+      node: {
+        id,
+        type: 'interior-node',
+        pos: [0, 400],
+        inputs: [
+          {
+            name: 'value',
+            type: 'NUMBER',
+            link: null,
+            widget: { name: 'value' },
+          },
+          {
+            name: 'detail',
+            type: 'NUMBER',
+            link: null,
+            widget: { name: 'detail' },
+          },
+        ],
+        outputs: [],
+        widgets_values: [1, 10],
+      },
+    }
+  }
+
+  function connectInterior(
+    from: number,
+    to: number,
+    slot: number,
+    linkId: number,
+  ): GraphOperation {
+    return {
+      op: 'connect',
+      path: ['1'],
+      link_id: linkId,
+      from_node: from,
+      from_slot: 0,
+      to_node: to,
+      to_slot: slot,
+      link_type: 'NUMBER',
+    }
+  }
+
+  function originInto(
+    state: ReturnType<typeof startFollower>,
+    nodeId: number,
+    slot: number,
+  ) {
+    const { subgraph } = state.instance
+    const node = subgraph.getNodeById(toNodeId(nodeId))
+    assert.exists(node)
+    const linkId = node.inputs[slot].link
+    return linkId == null ? null : subgraph.links.get(linkId)?.origin_id
+  }
+
+  it('wires a held added source to a sink a peer added inside a definition it replaced in the same frame', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+
+    deliverBatch(
+      state,
+      [replaceDefinition(state), sinkAdd(52), connectInterior(50, 52, 0, 61)],
+      2,
+    )
+
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+  })
+
+  it('wires a source a peer added inside a definition it replaced in the same frame to a held added sink', () => {
+    const state = startFollower()
+    deliver(state, sinkAdd(52), 1)
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state),
+        peerAdd(53, [0, 200]),
+        connectInterior(53, 52, 1, 62),
+      ],
+      2,
+    )
+
+    expect(originInto(state, 52, 1)).toBe(toNodeId(53))
+  })
+
+  it('keeps deleted a link the user removed after a replacement frame built it, when the definition is replaced again', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliverBatch(
+      state,
+      [replaceDefinition(state), sinkAdd(52), connectInterior(50, 52, 0, 61)],
+      2,
+    )
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+    state.instance.subgraph.getNodeById(toNodeId(52))!.disconnectInput(0)
+
+    deliverBatch(state, [replaceDefinition(state)], 3)
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toHaveLength(3)
+    expect(ids).toEqual(expect.arrayContaining(['7', '50', '52']))
+    expect(originInto(state, 52, 0)).toBeNull()
+  })
+
+  it('wires two held added nodes a peer linked inside a definition it replaced in the same frame', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, sinkAdd(52), 2)
+
+    deliverBatch(
+      state,
+      [replaceDefinition(state), connectInterior(50, 52, 0, 61)],
+      3,
+    )
+
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+  })
+
+  it('keeps a link the user disconnected between held nodes when a peer replaces the definition', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, sinkAdd(52), 2)
+    deliver(state, connectInterior(50, 52, 0, 61), 3)
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+    state.instance.subgraph.getNodeById(toNodeId(52))!.disconnectInput(0)
+
+    deliverBatch(state, [replaceDefinition(state), peerAdd(53, [0, 200])], 4)
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(53))).toBeDefined()
+    expect(originInto(state, 52, 0)).toBeNull()
+  })
+
+  it('keeps removed a peer-added node the user deleted when a peer replacement that still holds it renames the definition', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    const subgraph = state.instance.subgraph
+    subgraph.remove(subgraph.getNodeById(toNodeId(50))!)
+
+    deliverBatch(state, [replaceDefinition(state)], 2)
+
+    expect(subgraph.getNodeById(toNodeId(50))).toBeNull()
+  })
+
+  function withoutInterior(nodeId: number) {
+    return (definition: ProjectedDefinition): ProjectedDefinition => {
+      const nodes = definition.nodes as { id: unknown }[]
+      return keepingLinks(
+        {
+          ...definition,
+          nodes: nodes.filter((node) => String(node.id) !== String(nodeId)),
+        },
+        (link) =>
+          String(link.origin_id) !== String(nodeId) &&
+          String(link.target_id) !== String(nodeId),
+      )
+    }
+  }
+
+  it('removes an interior node and its link that a peer replacement of the definition drops, keeping the retained node', () => {
+    const state = startFollower({ seedSource: true })
+    expect(originInto(state, 7, 1)).toBe(toNodeId(8))
+
+    deliverBatch(state, [replaceDefinition(state, withoutInterior(8))], 1)
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toEqual(['7'])
+    expect(originInto(state, 7, 1)).toBeNull()
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+  })
+
+  it('removes an interior link a peer replacement drops between two nodes it keeps', () => {
+    const state = startFollower({ seedSource: true })
+    expect(originInto(state, 7, 1)).toBe(toNodeId(8))
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state, (definition) =>
+          keepingLinks(definition, (link) => String(link.origin_id) !== '8'),
+        ),
+      ],
+      1,
+    )
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toEqual(expect.arrayContaining(['7', '8']))
+    expect(ids).toHaveLength(2)
+    expect(originInto(state, 7, 1)).toBeNull()
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+  })
+
+  it('removes a peer-added interior node and link a later replacement drops', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, sinkAdd(52), 2)
+    deliver(state, connectInterior(50, 52, 0, 61), 3)
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+
+    deliverBatch(state, [replaceDefinition(state, withoutInterior(50))], 4)
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toHaveLength(2)
+    expect(ids).toEqual(expect.arrayContaining(['7', '52']))
+    expect(originInto(state, 52, 0)).toBeNull()
+  })
+
+  function isInputWire(link: InteriorLinkRecord) {
+    return String(link.origin_id) === String(SUBGRAPH_INPUT_ID)
+  }
+
+  function servesLinks(state: ReturnType<typeof startFollower>) {
+    return (state.instance.subgraph.asSerialisable().links ?? []).map(
+      (link) => `${link.origin_id}:${link.origin_slot}->${link.target_id}`,
+    )
+  }
+
+  it('removes a subgraph input wire that is the only link a peer replacement drops', () => {
+    const state = startFollower({ seedSource: true })
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state, (definition) =>
+          keepingLinks(definition, (link) => !isInputWire(link)),
+        ),
+      ],
+      1,
+    )
+
+    expect(originInto(state, 7, 0)).toBeNull()
+    expect(originInto(state, 7, 1)).toBe(toNodeId(8))
+    expect(state.instance.subgraph.inputs[0].linkIds).toEqual([])
+    expect(servesLinks(state)).toEqual(['8:0->7'])
+  })
+
+  it('removes a subgraph output wire a peer replacement drops, keeping its sibling link from the same output', () => {
+    const state = startFollower({ seedOutput: true })
+    const { subgraph } = state.instance
+    expect(subgraph.outputs[0].linkIds).toHaveLength(1)
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state, (definition) =>
+          keepingLinks(
+            definition,
+            (link) => String(link.target_id) !== String(SUBGRAPH_OUTPUT_ID),
+          ),
+        ),
+      ],
+      1,
+    )
+
+    expect(subgraph.outputs[0].linkIds).toEqual([])
+    expect(
+      [...subgraph.links.values()].some(
+        (link) => link.target_id === SUBGRAPH_OUTPUT_ID,
+      ),
+    ).toBe(false)
+    expect(originInto(state, 7, 1)).toBe(toNodeId(8))
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+    expect(servesLinks(state)).toEqual(
+      expect.arrayContaining(['-10:0->7', '8:0->7']),
+    )
+    expect(servesLinks(state)).toHaveLength(2)
+  })
+
+  it('removes a dropped subgraph input wire whose document id a root link holds, keeping the root link and the sibling wire', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        op: 'connect',
+        link_id: 2,
+        from_node: 2,
+        from_slot: 0,
+        to_node: 1,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      1,
+    )
+    forwardHostEdit(
+      state,
+      (definition) =>
+        setDocLink(definition, {
+          id: 2,
+          origin_id: SUBGRAPH_INPUT_ID,
+          origin_slot: 0,
+          target_id: 7,
+          target_slot: 1,
+          type: 'NUMBER',
+        }),
+      2,
+    )
+    const isSecondWire = (link: InteriorLinkRecord) =>
+      isInputWire(link) && link.target_slot === 1
+    expect(originInto(state, 7, 1)).toBe(SUBGRAPH_INPUT_ID)
+    expect(state.instance.subgraph.inputs[0].linkIds).toHaveLength(2)
+    expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state, (definition) =>
+          keepingLinks(definition, (link) => !isSecondWire(link)),
+        ),
+      ],
+      3,
+    )
+
+    expect(originInto(state, 7, 1)).toBeNull()
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+    expect(state.instance.subgraph.inputs[0].linkIds).toHaveLength(1)
+    expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
+  })
+})
+
+describe('FE-5428 pending interior widget edit', () => {
+  const LOCAL = 42
+  const STALE = 30
+  const localEdit = (host = '1', value = LOCAL): GraphOperation => ({
+    op: 'set_widget',
+    node_id: 7,
+    widget: 'value',
+    value,
+    path: [host, '7'],
+    inner_widget: 'value',
+  })
+  const typeLocally = (
+    state: ReturnType<typeof startFollower>,
+    edit: GraphOperation,
+  ) => {
+    interiorOf(state).widgets!.find((w) => w.name === 'value')!.value = LOCAL
+    state.instance.widgets[0].value = LOCAL
+    state.adapter.noteLocalWrites([edit], 'workflow')
+  }
+  const echo = (
+    state: ReturnType<typeof startFollower>,
+    edit: GraphOperation,
+  ) => {
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const result = applyOps(state.hostDoc, [operation('own', 9, edit)], CATALOG)
+    expect(result.outcomes).toEqual([{ op_id: 'own', outcome: 'applied' }])
+    state.follower.applyRemoteUpdate(
+      Y.encodeStateAsUpdate(state.hostDoc, vector),
+    )
+    state.adapter.discardPending('workflow')
+  }
+
+  it('keeps the promoted host widget with the held interior, pending and after the own echo', () => {
+    const state = startFollower()
+    const edit = localEdit()
+    typeLocally(state, edit)
+
+    deliver(state, localEdit('1', STALE), 1)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    expect(surfaceWidgets(state)).toEqual({ value: LOCAL })
+
+    echo(state, edit)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    expect(surfaceWidgets(state)).toEqual({ value: LOCAL })
+
+    deliver(state, localEdit('1', 37), 10)
+    expect(interiorWidgets(state)).toMatchObject({ value: 37 })
+    expect(surfaceWidgets(state)).toEqual({ value: 37 })
+  })
+
+  it('keeps holding after the host the edit was routed through is removed', () => {
+    const state = startFollower({ secondHost: true })
+    typeLocally(state, localEdit('1'))
+    const second = state.graph.getNodeById(toNodeId(4)) as SubgraphNode
+
+    deliver(state, { op: 'delete_node', node_id: 1, removed_links: [] }, 1)
+    expect(state.graph.getNodeById(toNodeId(1))).toBeNull()
+    forwardDefinitionEdit(state, 'value', STALE, 2)
+
+    const interior = second.subgraph.nodes.find((n) => String(n.id) === '7')
+    expect(interior?.widgets?.find((w) => w.name === 'value')?.value).toBe(
+      LOCAL,
+    )
+  })
+
+  it('puts the document value back when the host refuses an edit routed through a removed host', () => {
+    const state = startFollower({ secondHost: true })
+    const edit = localEdit('1')
+    typeLocally(state, edit)
+    const second = state.graph.getNodeById(toNodeId(4)) as SubgraphNode
+    const value = () =>
+      second.subgraph.nodes
+        .find((n) => String(n.id) === '7')
+        ?.widgets?.find((w) => w.name === 'value')?.value
+
+    deliver(state, { op: 'delete_node', node_id: 1, removed_links: [] }, 1)
+    forwardDefinitionEdit(state, 'value', STALE, 2)
+    expect(value()).toBe(LOCAL)
+
+    const refused = operation('own', 9, edit)
+    state.adapter.settleLocalWrites({
+      operations: [refused],
+      workflowId: 'workflow',
+    })
+    state.adapter.revertRejected('workflow', [refused])
+    expect(value()).toBe(STALE)
+  })
+
+  it('lets the definition value through once the hold settles against the document', () => {
+    const state = startFollower({ secondHost: true })
+    const edit = localEdit('4')
+    typeLocally(state, edit)
+    forwardDefinitionEdit(state, 'value', STALE, 1)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    forwardDefinitionEdit(state, 'value', LOCAL, 2)
+    forwardDefinitionEdit(state, 'value', STALE, 3)
+    expect(interiorWidgets(state)).toMatchObject({ value: STALE })
   })
 })

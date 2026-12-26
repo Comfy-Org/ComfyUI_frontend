@@ -28,6 +28,7 @@ export type {
   PlatformHandoffDestination,
 } from './platformHandoffEvent'
 export type {
+  LocalHandoffDestination,
   LocalHandoffLaunchResult,
   LocalHandoffSurface,
 } from './localHandoffEvent'
