@@ -55,14 +55,19 @@ test(
       const item = tab.getNode(name)
       await item.click()
       await tab.close()
-      await comfyPage.subgraph.descendSubgraphs(2)
-      await expect(
-        comfyPage.page.getByText('Inner seed', { exact: true }).first(),
-      ).toBeVisible()
-      const row = comfyPage.vueNodes.getWidgetRowByLabel('Inner seed', 'seed')
-      await expect(
-        row.getByRole('spinbutton', { name: 'seed', exact: true }),
-      ).toBeVisible()
+      // Wait for each level to render before activating the next enter button.
+      // https://github.com/Comfy-Org/ComfyUI_frontend/actions/jobs/160721724096
+      const { vueNodes } = comfyPage
+      const enter = vueNodes.getSubgraphEnterButton()
+      await expect(enter).toBeVisible()
+      await enter.press('Enter')
+      await expect(vueNodes.getNodeByTitle('Middle')).toBeVisible()
+      await enter.press('Enter')
+      await expect(vueNodes.getNodeByTitle('Inner seed')).toBeVisible()
+      const row = vueNodes.getWidgetRowByLabel('Inner seed', 'seed')
+      const seed = row.getByRole('spinbutton', { name: 'seed', exact: true })
+      await expect(seed).toBeVisible()
+      await expect(seed).toHaveValue('0')
     }
     await insertAndCheckSeed()
     await comfyPage.workflow.reloadAndWaitForApp()
