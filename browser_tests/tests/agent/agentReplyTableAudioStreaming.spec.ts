@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 
+import { promptHistoryTest } from '@e2e/fixtures/agentPromptHistoryFixture'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   agentMessageDeltaEvent,
@@ -44,6 +45,25 @@ async function tabTo(page: Page, target: Locator) {
   }
 }
 
+async function trackAudio(page: Page) {
+  const players = await page.evaluateHandle(() => {
+    const seen = new Set(document.querySelectorAll('audio'))
+    document.addEventListener(
+      'play',
+      (event) => {
+        if (event.target instanceof HTMLAudioElement) seen.add(event.target)
+      },
+      true,
+    )
+    return seen
+  })
+  const playing = () =>
+    players.evaluate(
+      (seen) => Array.from(seen).filter((el) => !el.paused && !el.ended).length,
+    )
+  return { players, playing }
+}
+
 async function play(scope: Locator, name: string) {
   const row = scope.getByRole('row').filter({ hasText: name })
   await row.getByRole('button', { name: 'Play ' + name + '.wav' }).click()
@@ -54,6 +74,24 @@ async function play(scope: Locator, name: string) {
   const original = await audio.elementHandle()
   assert(original)
   return original
+}
+
+const table = [
+  '| Take | Audio | Delivery | Duration | Sample rate | Recording location |',
+  '| --- | --- | --- | --- | --- | --- |',
+  row('tone1'),
+  row('tone2'),
+].join('\n')
+async function expectStopped(first: Awaited<ReturnType<typeof play>>) {
+  try {
+    await expect
+      .poll(() =>
+        first.evaluate((el: HTMLMediaElement) => el.paused && !el.ended),
+      )
+      .toBe(true)
+  } finally {
+    await first.dispose()
+  }
 }
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26044
@@ -73,27 +111,9 @@ test.describe(
         const socket = await getAgentSocket()
         await agentPanel.sendMessage('Compare these takes')
         await expect.poll(() => postedMessages).toHaveLength(1)
-        const table = [
-          '| Take | Audio | Delivery | Duration | Sample rate | Recording location |',
-          '| --- | --- | --- | --- | --- | --- |',
-          row('tone1'),
-          row('tone2'),
-        ].join('\n')
         socket.send(JSON.stringify(agentMessageDeltaEvent(table)))
       },
     )
-
-    async function expectStopped(first: Awaited<ReturnType<typeof play>>) {
-      try {
-        await expect
-          .poll(() =>
-            first.evaluate((el: HTMLMediaElement) => el.paused && !el.ended),
-          )
-          .toBe(true)
-      } finally {
-        await first.dispose()
-      }
-    }
 
     test('closing the expanded table stops playback', async ({
       agentPanel,
@@ -185,22 +205,7 @@ test.describe('Expanded table draft replacement', { tag: '@cloud' }, () => {
     await expect
       .poll(() => original.evaluate((el: HTMLAudioElement) => el.currentTime))
       .toBeGreaterThan(0)
-    const players = await page.evaluateHandle(() => {
-      const seen = new Set(document.querySelectorAll('audio'))
-      document.addEventListener(
-        'play',
-        (event) => {
-          if (event.target instanceof HTMLAudioElement) seen.add(event.target)
-        },
-        true,
-      )
-      return seen
-    })
-    const playing = () =>
-      players.evaluate(
-        (seen) =>
-          Array.from(seen).filter((el) => !el.paused && !el.ended).length,
-      )
+    const { players, playing } = await trackAudio(page)
     expect(await playing()).toBe(1)
     replaceRows('tone2', 'tone3')
     await expect(
@@ -230,4 +235,68 @@ test.describe('Expanded table draft replacement', { tag: '@cloud' }, () => {
     await original.dispose()
     await players.dispose()
   })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26046
+promptHistoryTest.describe('Interrupted reply table', { tag: '@cloud' }, () => {
+  promptHistoryTest.use({ connectWebSocketToServer: false })
+  promptHistoryTest(
+    'cancelled table audio stays silent with one keyboard target per take after reopening',
+    async ({ agentPanel, page, promptHistory }) => {
+      await page.route('**/api/view?filename=tone*.wav*', (route) =>
+        route.fulfill({ contentType: 'audio/wav', body: tone() }),
+      )
+      await agentPanel.open()
+      await agentPanel.resizeTo(420)
+      await agentPanel.sendMessage('Compare these takes')
+      await expect.poll(() => promptHistory.requests).toHaveLength(1)
+      await promptHistory.streamLatestTurn(table)
+      const first = await play(agentPanel.root, 'tone1')
+      const { players, playing } = await trackAudio(page)
+      expect(await playing()).toBe(1)
+      promptHistory.persistDraft(table)
+      await agentPanel.stopButton.click()
+      await expect(agentPanel.stopButton).toHaveCount(0)
+      // Stop ends generation. A retained player must still be controllable.
+      const active = await playing()
+      expect(active).toBeLessThanOrEqual(1)
+      await expect(
+        agentPanel.root.getByRole('button', { name: 'Pause tone1.wav' }),
+      ).toHaveCount(active)
+      expect(
+        await first.evaluate(
+          (el: HTMLAudioElement) => el.paused || el.isConnected,
+        ),
+      ).toBe(true)
+      await agentPanel.close()
+      await expect.poll(playing).toBe(0)
+      await agentPanel.open()
+      await expectStopped(first)
+      const expand = agentPanel.root.getByRole('button', {
+        name: 'Expand table',
+      })
+      await expect(expand).toBeVisible()
+      await expand.focus()
+      await page.keyboard.press('Enter')
+      const dialog = page.getByRole('dialog', { name: 'Table' })
+      async function expectKeyboardTarget(take: string) {
+        const button = dialog.getByRole('button', {
+          name: 'Play ' + take + '.wav',
+          exact: true,
+        })
+        await expect(button).toHaveCount(1)
+        await tabTo(page, button)
+        await expect(button).toBeFocused()
+      }
+      await expectKeyboardTarget('tone1')
+      await expectKeyboardTarget('tone2')
+      await page.keyboard.press('Escape')
+      await expect(expand).toBeFocused()
+      await expect(
+        agentPanel.root.getByRole('button', { name: /^Play tone/ }),
+      ).toHaveCount(2)
+      expect(await playing()).toBe(0)
+      await players.dispose()
+    },
+  )
 })

@@ -43,6 +43,7 @@ export const promptHistoryTest = base.extend<{
     historyReads: () => number
     historyRequestThreadIds: string[]
     completeLatestTurn: (content: MockAgentMessageContent) => void
+    persistDraft: (text: string) => void
     streamLatestTurn: (reply: string) => Promise<void>
     persistAndFinishLatestTurn: (
       reply: string,
@@ -210,6 +211,9 @@ export const promptHistoryTest = base.extend<{
         const turn = latestAssistantTurn()
         turn.status = 'complete'
         turn.content = content
+      },
+      persistDraft: (text) => {
+        latestAssistantTurn().content = { text }
       },
       streamLatestTurn,
       persistAndFinishLatestTurn,
