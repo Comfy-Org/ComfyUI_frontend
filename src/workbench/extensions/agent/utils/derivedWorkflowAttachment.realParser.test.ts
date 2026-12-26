@@ -172,6 +172,13 @@ describe('what the lift reports about itself', () => {
     expect(await outcomeOf(file)).toMatchObject({ outcome: 'no_workflow' })
   })
 
+  it('does not count a prompt with a non-node entry as prompt_only', async () => {
+    const file = pngFile(
+      createWorkflowBearingPng({ prompt: { ...API_PROMPT, '2': 'junk' } }),
+    )
+    expect(await outcomeOf(file)).toMatchObject({ outcome: 'no_workflow' })
+  })
+
   it('reports a file that could never carry a workflow', async () => {
     const file = new File([new Uint8Array([1, 2, 3])], 'clip.mp4', {
       type: 'video/mp4',

@@ -198,9 +198,14 @@ export async function deriveWorkflowFile(
     return fail(
       looksLikeApiPrompt(metadata?.prompt) ? 'prompt_only' : 'no_workflow',
     )
-  if (typeof raw === 'string' && raw.length > MAX_WORKFLOW_METADATA_BYTES) {
-    report?.({ outcome: 'too_large', workflowBytes: raw.length })
-    return undefined
+  if (typeof raw === 'string') {
+    // The ceiling is in bytes; `raw.length` counts UTF-16 code units, which
+    // undercounts any non-ASCII text.
+    const workflowBytes = new TextEncoder().encode(raw).byteLength
+    if (workflowBytes > MAX_WORKFLOW_METADATA_BYTES) {
+      report?.({ outcome: 'too_large', workflowBytes })
+      return undefined
+    }
   }
 
   let workflow: unknown
