@@ -318,6 +318,28 @@ function wire(
   to.inputs[0].link = link.id
 }
 
+/** Removes interior `id` and its links from a saved definition, as a deletion and autosave would. */
+function removeInterior(
+  definition: (typeof seed)['definitions']['subgraphs'][number],
+  id: number,
+): number[] {
+  const removed = definition.links
+    .filter((l) => l.origin_id === id || l.target_id === id)
+    .map((l) => l.id)
+  const kept = (link: number | null) => link == null || !removed.includes(link)
+  definition.links = definition.links.filter((l) => !removed.includes(l.id))
+  definition.nodes = definition.nodes.filter((n) => n.id !== id)
+  for (const node of definition.nodes) {
+    const { inputs, outputs } = slots(node)
+    for (const input of inputs) if (!kept(input.link)) input.link = null
+    for (const output of outputs)
+      output.links = output.links?.filter(kept) ?? null
+  }
+  for (const input of definition.inputs)
+    input.linkIds = input.linkIds.filter(kept)
+  return removed
+}
+
 function wiredTriple(mode: string) {
   const saved = structuredClone(seed)
   const d = saved.definitions.subgraphs[0]
@@ -692,6 +714,67 @@ test.describe(
         await expectSinks(layout({ seed: true }))
         fresh.broadcast(feedSink(doc, PEER_ID, 41))
         await expectSinks(layout({ seed: true, peer: true }))
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5062424607
+    test('a restored renumbered sink is not duplicated after the prompt and the colliding root node are deleted', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      // Load renumbered restored sink 14 to 15 because root node 14 held its
+      // id. The user then deleted interior prompt 10 and root node 14, and
+      // autosave kept 15 without the prompt.
+      const RENUMBERED_ID = 15
+      const PROMPT_ID = 10
+      const saved = structuredClone(seed)
+      saved.nodes = saved.nodes.filter((n) => n.id !== LOWER_ID)
+      const definition = saved.definitions.subgraphs[0]
+      const promptLinks = removeInterior(definition, PROMPT_ID)
+      definition.nodes.find((n) => n.id === LOWER_ID)!.id = RENUMBERED_ID
+      saved.last_node_id = RENUMBERED_ID
+      definition.state.lastNodeId = RENUMBERED_ID
+      const doc = hostWithRestoredSink(LOWER_ID)
+      doc.apply([
+        {
+          op: 'delete_node',
+          path: [HOST_ID],
+          node_id: PROMPT_ID,
+          removed_links: promptLinks,
+        },
+      ])
+      doc.apply([{ op: 'delete_node', node_id: LOWER_ID, removed_links: [] }])
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      const sinks = (page: Page) =>
+        page.evaluate((renumberedId) => {
+          const graph = window.app!.canvas.graph!
+          return graph.nodes
+            .filter((n) => n.type === 'AgentLatentSink')
+            .map((n) => ({
+              pos: [Math.round(n.pos[0]), Math.round(n.pos[1])],
+              restored: String(n.id) === String(renumberedId),
+              fed: n.inputs[0]?.link != null,
+            }))
+            .sort((a, b) => a.pos[1] - b.pos[1])
+        }, RENUMBERED_ID)
+      const layout = (fed: boolean) => [
+        { pos: round(UPPER_POS), restored: false, fed: false },
+        { pos: round(LOWER_POS), restored: true, fed },
+      ]
+      const expectSinks = (value: unknown) =>
+        Promise.all(
+          fresh.tabs.map(({ page }) =>
+            expect.poll(() => sinks(page), { timeout: 15_000 }).toEqual(value),
+          ),
+        )
+      try {
+        await expectSinks(layout(false))
+        // A fresh host edit to sink 14 lands on the restored sink.
+        fresh.broadcast(feedSink(doc, LOWER_ID, 40))
+        await expectSinks(layout(true))
       } finally {
         await fresh.close()
       }

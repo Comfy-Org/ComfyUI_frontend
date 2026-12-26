@@ -3204,6 +3204,7 @@ export class LiveGraphApplier {
         stampOf: (key) => stampOf('interior_node_order', key),
         takenElsewhere: nodeIdsOutside(graph.rootGraph, definitionId),
         removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
+        removedElsewhere: removedOutside(doc, removed, definitionId),
         evidenceOf: (node) =>
           linkedInteriors(subgraph, node, {
             linksById: linkIndex(definitionId),
@@ -4939,6 +4940,7 @@ class InteriorPairing {
     liveNodes: readonly LGraphNode[],
     evidenceOf?: (node: LGraphNode) => ReadonlySet<string>,
     removed?: ReadonlySet<string>,
+    removedElsewhere?: ReadonlySet<string>,
   ) {
     const graph = liveNodes[0]?.graph
     const takenElsewhere = graph
@@ -4951,8 +4953,17 @@ class InteriorPairing {
     const formerIdsKnown =
       removed !== undefined &&
       [...removed].every((id) => docIds.has(id) || liveIds.has(id))
+    // A node outside the definition the document recorded deleting held this
+    // id, so LiteGraph renumbered the interior itself while that node stood.
+    // That is evidence about the candidate, which an unrelated deletion does
+    // not weaken.
+    const heldElsewhere = (interior: DocInterior, node: LGraphNode) =>
+      removedElsewhere?.has(interior.id) === true &&
+      !liveIds.has(interior.id) &&
+      !docIds.has(String(node.id))
     this.renumbered = (interior, node) =>
       takenElsewhere.has(interior.id) ||
+      heldElsewhere(interior, node) ||
       (formerIdsKnown &&
         !liveIds.has(interior.id) &&
         !docIds.has(String(node.id)))
@@ -5367,6 +5378,11 @@ interface RecoveredPairingInput {
   takenElsewhere: ReadonlySet<string>
   /** Interior ids the document recorded deleting from this definition. */
   removed: ReadonlySet<string>
+  /**
+   * Node ids the document recorded deleting outside this definition: root
+   * nodes and other definitions' interiors.
+   */
+  removedElsewhere?: ReadonlySet<string>
   /** The interiors whose document links a live node holds. */
   evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
 }
@@ -5390,6 +5406,7 @@ function pairRecoveredInteriors({
   stampOf,
   takenElsewhere,
   removed,
+  removedElsewhere,
   evidenceOf,
 }: RecoveredPairingInput): InteriorMapping {
   const docIds = new Set(docInteriors.map((interior) => interior.id))
@@ -5400,6 +5417,7 @@ function pairRecoveredInteriors({
     liveNodes.filter((node) => !deleted(node)),
     evidenceOf,
     removed,
+    removedElsewhere,
   )
   pairing.pairByLinks()
   pairing.pairByContent()
@@ -5612,6 +5630,21 @@ function liveNodeOf(
   return liveId === undefined
     ? undefined
     : (subgraph.getNodeById(liveId) ?? undefined)
+}
+
+/**
+ * Node ids the document recorded deleting outside `definitionId`: root nodes
+ * and the interiors of every other definition.
+ */
+function removedOutside(
+  doc: Y.Doc,
+  removed: ReadonlyMap<string, RemovedInteriors>,
+  definitionId: string,
+): Set<string> {
+  const ids = removedKeys(nodesMap(doc))
+  for (const [id, interiors] of removed)
+    if (id !== definitionId) for (const node of interiors.nodes) ids.add(node)
+  return ids
 }
 
 /** Ids of the workflow's nodes outside subgraph definition `definitionId`. */
