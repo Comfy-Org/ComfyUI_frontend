@@ -37,6 +37,7 @@ export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
       required: {
         samples: ['LATENT', { forceInput: true }],
         filename_prefix: ['STRING', { default: 'saved' }],
+        notes: ['STRING', { default: 'note', multiline: true }],
       },
     },
     output: [],

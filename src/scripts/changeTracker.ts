@@ -870,18 +870,23 @@ export class ChangeTracker implements WorkflowChangeTracker {
 
     // Keyboard focus can enter a widget without a mouseup. End the previous
     // edit before the first keystroke so its delayed squash cannot absorb it.
-    function captureTextBoundary(event: FocusEvent) {
-      if (
-        !(event.target instanceof HTMLInputElement) ||
-        event.target.dataset.part !== 'widget-text-input'
+    function isTextWidget(target: EventTarget | null) {
+      if (target instanceof HTMLInputElement)
+        return target.dataset.part === 'widget-text-input'
+      return (
+        target instanceof HTMLTextAreaElement &&
+        target.closest('[data-part="widget-textarea"]') !== null
       )
-        return
+    }
+    function captureTextBoundary(event: FocusEvent) {
+      if (!isTextWidget(event.target)) return
       const tracker = getCurrentChangeTracker()
-      if (
-        tracker?.captureCanvasState() &&
-        event.type === 'focusin' &&
-        tracker instanceof ChangeTracker
-      ) {
+      const entering =
+        event.type === 'focusin' && tracker instanceof ChangeTracker
+      // A pending squash belongs to the current entry, such as a mounted
+      // layout correction. Commit it there instead of pushing it as new.
+      if (entering) tracker.squashState.flush()
+      if (tracker?.captureCanvasState() && entering) {
         tracker.squashState.cancel()
       }
     }

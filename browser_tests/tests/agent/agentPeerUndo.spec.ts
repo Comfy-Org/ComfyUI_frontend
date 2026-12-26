@@ -16,6 +16,7 @@ import {
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -34,7 +35,7 @@ inner.nodes.push({
   inputs: [{ name: 'samples', type: 'LATENT', link: null }],
   outputs: [],
   properties: {},
-  widgets_values: ['original'],
+  widgets_values: ['original', 'note'],
 } as unknown as typeof sampler)
 saved.last_node_id = inner.state.lastNodeId = 14
 
@@ -74,7 +75,9 @@ async function openSaver(page: Page, agentFlagEnabled: boolean) {
 
   const saver = nodes.getNodeByTitle('Agent Latent Saver')
   const field = saver.locator('input')
+  const notes = saver.locator('textarea')
   await expect(field).toHaveValue('original')
+  await expect(notes).toHaveValue('note')
   const slot = saver.locator('.lg-slot--input[data-slot-type="LATENT"]')
   await expect(slot).toBeVisible()
   await expect(slot).not.toHaveClass(/lg-slot--connected/)
@@ -96,7 +99,7 @@ async function openSaver(page: Page, agentFlagEnabled: boolean) {
     await page.keyboard.press('Control+z')
     await expect(field).toHaveValue('original')
   }
-  return { socket, host, nodes, saver, slot, field, undoPrefix }
+  return { socket, host, nodes, saver, slot, field, notes, undoPrefix }
 }
 const options = { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] }
 
@@ -150,5 +153,77 @@ test(
     await expect(slot).toBeVisible()
     await expect(slot).not.toHaveClass(/lg-slot--connected/)
     await expect(field).toHaveValue('original')
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26100#discussion_r5060885163
+test(
+  'Undo textarea text separately from a preceding text input',
+  options,
+  async ({ page, agentFlagEnabled }) => {
+    const { field, notes } = await openSaver(page, agentFlagEnabled)
+    await field.fill('temporary')
+    // Keyboard-style focus: no mouseup ends the input edit first.
+    await notes.focus()
+    await notes.fill('typed')
+    await notes.blur()
+    await expect(field).toHaveValue('temporary')
+    await expect(notes).toHaveValue('typed')
+
+    await page.keyboard.press('Control+z')
+    await expect(notes).toHaveValue('note')
+    await expect(field).toHaveValue('temporary')
+    await page.keyboard.press('Control+z')
+    await expect(field).toHaveValue('original')
+    await page.keyboard.press('Control+y')
+    await page.keyboard.press('Control+y')
+    await expect(field).toHaveValue('temporary')
+    await expect(notes).toHaveValue('typed')
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26100#discussion_r5060885171
+test(
+  'Text focus keeps a pending layout correction in the current entry',
+  options,
+  async ({ page, agentFlagEnabled }) => {
+    const { saver, field } = await openSaver(page, agentFlagEnabled)
+    await field.fill('temporary')
+    await field.blur()
+    await expect(field).toHaveValue('temporary')
+    const before = (await saver.boundingBox())!
+
+    // Mirror a mounted layout correction (useSubgraphOperations): move a node
+    // and fold it into the current entry with a squash, then move keyboard
+    // focus into a text widget before the squash fires.
+    const saverId = await saver.getAttribute('data-node-id')
+    await page.evaluate((saverId) => {
+      const app = window.app!
+      const node = app.canvas.graph!.nodes.find(
+        (n) => n.type === 'AgentLatentSaver',
+      )!
+      node.pos = [node.pos[0] + 300, node.pos[1]]
+      const { workflow } = app.extensionManager as WorkspaceStore
+      void workflow.activeWorkflow!.changeTracker.squashState()
+      document
+        .querySelector<HTMLInputElement>(
+          `[data-node-id="${saverId}"] [data-part="widget-text-input"]`,
+        )!
+        .focus()
+    }, saverId)
+    await expect(field).toBeFocused()
+    await field.blur()
+    await expect
+      .poll(async () => (await saver.boundingBox())!.x)
+      .toBeGreaterThan(before.x + 100)
+
+    // One Undo reverts the text edit; focus alone must not add an entry.
+    await page.keyboard.press('Control+z')
+    await expect(field).toHaveValue('original')
+    await page.keyboard.press('Control+y')
+    await expect(field).toHaveValue('temporary')
+    await expect
+      .poll(async () => (await saver.boundingBox())!.x)
+      .toBeGreaterThan(before.x + 100)
   },
 )
