@@ -1373,6 +1373,7 @@ test.describe(
       test(`boundary delete with ${mode} after save and reopen`, async ({
         browser,
         agentFlagEnabled,
+        newIsolatedContext,
       }) => {
         test.setTimeout(150000)
         const saved = seedWithTwoOutputsAndFanOut()
@@ -1466,7 +1467,7 @@ test.describe(
             .filter((id) => !persistedIds.has(id)),
         ).toEqual([])
 
-        const context = await browser.newContext()
+        const context = await newIsolatedContext()
         try {
           const page = await context.newPage()
           await page.setViewportSize({ width: 1920, height: 1280 })
