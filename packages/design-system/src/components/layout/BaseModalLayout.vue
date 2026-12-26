@@ -2,7 +2,9 @@
   <div
     :class="
       cn(
-        'relative overflow-hidden rounded-2xl border bg-background shadow-lg',
+        'relative overflow-hidden rounded-2xl border bg-background shadow-lg max-sm:size-full max-sm:h-dvh max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0',
+        isPhoneLayout &&
+          'size-full h-dvh w-screen max-w-none rounded-none border-0',
         sizeClasses,
       )
     "
@@ -147,12 +149,12 @@ import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useBreakpoints } from '@vueuse/core'
+import { useBreakpoints, useMediaQuery } from '@vueuse/core'
 import { computed, ref, useSlots, watch } from 'vue'
 
 const SIZE_CLASSES = {
   md: 'h-[80vh] w-[90vw] max-w-[1400px]',
-  lg: 'h-[80vh] max-h-[1026px] w-[90vw] max-w-[1280px] min-[1450px]:max-w-[1724px] min-[3000px]:max-h-[1320px] min-[3000px]:max-w-[2200px]',
+  lg: 'h-[80vh] max-h-[1026px] w-[90vw] max-w-[1280px] min-[1450px]:max-w-[1724px] min-[3000px]:max-h-[1320px] min-[3000px]:max-w-[2200px] max-sm:max-h-none',
 } as const
 
 type ModalSize = keyof typeof SIZE_CLASSES
@@ -191,7 +193,12 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const sizeClasses = computed(() => SIZE_CLASSES[size])
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+const isPhoneLayout = useMediaQuery(PHONE_LAYOUT_QUERY)
+const sizeClasses = computed(() =>
+  isPhoneLayout.value ? '' : SIZE_CLASSES[size],
+)
 
 const isRightPanelOpen = defineModel<boolean>('rightPanelOpen', {
   default: false,
