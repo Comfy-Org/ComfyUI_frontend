@@ -1625,6 +1625,9 @@ export class ComfyApp implements IComfyApp {
 
           graphData = validatedGraphData ?? graphData
         }
+        if (!Array.isArray(graphData.nodes)) {
+          graphData = { ...graphData, nodes: [] }
+        }
         if (
           checkForRerouteMigration &&
           !useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes') &&
