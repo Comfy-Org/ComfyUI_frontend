@@ -1,7 +1,8 @@
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -100,6 +101,91 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     expect(
       screen.getByRole('textbox', { name: 'Properties draft' }),
     ).toHaveValue('properties value')
+  })
+
+  it.for(['left', 'right'] as const)(
+    'renders the %s sidebar as a full-screen overlay on narrow viewports',
+    async (location) => {
+      vi.mocked(useSettingStore().get).mockImplementation((id) => {
+        if (id === 'Comfy.Sidebar.Location') return location
+        if (id === 'Comfy.RightSidePanel.IsOpen') return false
+        return false
+      })
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        { id: 'probe', title: 'Probe', type: 'custom', render: () => {} },
+      ]
+      sidebarTabStore.activeSidebarTabId = 'probe'
+      const i18n = createI18n({
+        legacy: false,
+        locale: 'en',
+        messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
+      })
+      render(LiteGraphCanvasSplitterOverlay, {
+        slots: { 'side-bar-panel': '<div>Sidebar content</div>' },
+        global: { plugins: [getActivePinia()!, i18n] },
+      })
+
+      expect(
+        screen.getByRole('complementary', { name: 'Sidebar' }),
+      ).toHaveClass(
+        'max-md:absolute',
+        'max-md:inset-0',
+        'max-md:z-50',
+        'max-md:h-full',
+        'max-md:w-full',
+        'max-md:max-w-none',
+      )
+    },
+  )
+
+  it('closes the mobile properties panel when the sidebar opens', async () => {
+    const matchMediaSpy = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query) =>
+        fromPartial<MediaQueryList>({
+          media: query,
+          matches: query.includes('max-width: 767'),
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }),
+      )
+    onTestFinished(() => matchMediaSpy.mockRestore())
+
+    const settingStore = useSettingStore()
+    settingStore.$patch({
+      settingValues: {
+        'Comfy.Sidebar.Location': 'left',
+        'Comfy.UseNewMenu': 'Top',
+        'Comfy.RightSidePanel.IsOpen': false,
+      },
+    })
+    const propertiesPanelStore = usePropertiesPanelStore()
+    const sidebarTabStore = useSidebarTabStore()
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
+    })
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-bar-panel': '<div>Sidebar content</div>',
+        'right-side-panel': '<div>Properties content</div>',
+      },
+      global: { plugins: [getActivePinia()!, i18n] },
+    })
+    expect(propertiesPanelStore.openPanel()).toBe(true)
+    await nextTick()
+
+    sidebarTabStore.sidebarTabs = [PROBE_SIDEBAR_TAB]
+    sidebarTabStore.activeSidebarTabId = 'probe'
+    await nextTick()
+
+    expect(propertiesPanelStore.isOpen).toBe(false)
   })
 
   it('preserves side panel state during Agent node selection', async () => {

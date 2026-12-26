@@ -19,6 +19,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useModelStore } from '@/stores/modelStore'
 import type { ComfyModelDef, ModelFolder } from '@/stores/modelStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type { TreeExplorerNode } from '@/types/treeExplorerTypes'
 
 import ModelLibrarySidebarTab from './ModelLibrarySidebarTab.vue'
@@ -389,6 +390,45 @@ describe('ModelLibrarySidebarTab', () => {
       widgetValues: [{ selector: 'ckpt_name', value: 'model.safetensors' }],
       source: 'sidebar_drag',
     })
+  })
+
+  it('closes the mobile sidebar before starting model placement', async () => {
+    const matchMediaSpy = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query) =>
+        fromPartial<MediaQueryList>({
+          media: query,
+          matches: query.includes('max-width: 767'),
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }),
+      )
+    try {
+      const mockNodeDef = fromPartial<ComfyNodeDefImpl>({
+        name: 'CheckpointLoaderSimple',
+      })
+      vi.mocked(useModelToNodeStore().getNodeProvider).mockReturnValue({
+        nodeDef: mockNodeDef,
+        key: 'ckpt_name',
+      })
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.activeSidebarTabId = 'model-library'
+
+      renderComponent()
+      await nextTick()
+
+      const modelLeaf = getRoot().children?.[0]?.children?.[0]
+      await modelLeaf?.handleClick?.(new MouseEvent('click'))
+
+      expect(sidebarTabStore.activeSidebarTabId).toBeNull()
+      expect(useNodeDragToCanvas().startDrag).toHaveBeenCalled()
+    } finally {
+      matchMediaSpy.mockRestore()
+    }
   })
 
   it('loads model metadata once its folder is expanded', async () => {

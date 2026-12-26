@@ -111,12 +111,21 @@
       />
     </template>
     <template v-if="betaMenuEnabled" #side-bar-panel>
-      <div
-        :inert="canvasStore.isPickingNodes"
-        class="sidebar-content-container size-full overflow-x-hidden overflow-y-auto transition-opacity duration-200 ease-in-out"
-        :class="{ 'opacity-0': canvasStore.isPickingNodes }"
-      >
-        <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
+      <div class="relative size-full">
+        <div
+          :inert="canvasStore.isPickingNodes"
+          class="sidebar-content-container size-full overflow-x-hidden overflow-y-auto transition-opacity duration-200 ease-in-out"
+          :class="{ 'opacity-0': canvasStore.isPickingNodes }"
+        >
+          <ExtensionSlot
+            v-if="activeSidebarTab"
+            :extension="activeSidebarTab"
+          />
+        </div>
+        <SidebarTabCloseButton
+          v-if="isMobileSidebar && activeSidebarTab?.type === 'custom'"
+          class="absolute top-2 right-2 z-10 bg-background/90"
+        />
       </div>
     </template>
     <template v-if="showUI && !isBuilderMode" #topmenu>
@@ -169,7 +178,13 @@ let activeStartup: symbol | undefined
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { cn } from '@comfyorg/tailwind-utils'
-import { until, useEventListener, whenever } from '@vueuse/core'
+import {
+  breakpointsTailwind,
+  until,
+  useBreakpoints,
+  useEventListener,
+  whenever,
+} from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
   computed,
@@ -211,6 +226,7 @@ import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitter
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
+import SidebarTabCloseButton from '@/components/sidebar/tabs/SidebarTabCloseButton.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -443,6 +459,7 @@ const selectionToolboxEnabled = computed(
 const activeSidebarTab = computed(() => {
   return workspaceStore.sidebarTab.activeSidebarTab
 })
+const isMobileSidebar = useBreakpoints(breakpointsTailwind).smaller('md')
 const showUI = computed(
   () => !workspaceStore.focusMode && betaMenuEnabled.value,
 )

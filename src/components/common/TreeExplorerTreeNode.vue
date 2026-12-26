@@ -10,7 +10,9 @@
     :data-testid="`tree-node-${node.key}`"
   >
     <div class="node-content flex min-w-0 flex-1 items-center">
-      <span class="node-label block min-w-0 truncate">
+      <span
+        class="node-label block min-w-0 truncate max-md:line-clamp-2 max-md:wrap-break-word max-md:whitespace-normal"
+      >
         <slot name="before-label" :node="node" />
         <EditableText
           :model-value="node.label"
