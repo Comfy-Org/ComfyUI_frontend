@@ -24,8 +24,8 @@ import type { EffectScope, Ref, ShallowRef } from 'vue'
 import { assert } from '@/base/assert'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { createUuidv4 } from '@/utils/uuid'
-import { reportAgentSocketCredentialRefused } from '@/workbench/extensions/agent/services/agent/agentAuth'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
@@ -1615,6 +1615,9 @@ function startAgentCrdtFollower(
     if (!(event instanceof CustomEvent)) return
     const update = event.detail as ClassifiedDocUpdate
     incrementOutcome('received')
+    // What this tab deleted itself it may restore by undo, so the canvas
+    // holding it again is a local edit, not a canvas older than the delete.
+    if (isOwnEcho(update)) bridge.follower.claimLatestDeletions()
     if (!isCurrentWorkflow(update.workflowId)) {
       incrementOutcome('skipped')
       return
@@ -2036,18 +2039,31 @@ function startAgentCrdtFollower(
      * sequence alone never counts; a canvas older than the ack would be
      * paired with a newer number and defeat the server's stale-draft guard.
      * Local edits not yet echoed back are in the canvas but not in the
-     * sequence, so they withhold it too.
+     * sequence, so they withhold it too. A canvas that still holds something
+     * the document recorded deleting predates that deletion, so it reports
+     * one below the integrated sequence: the server then runs the turn on the
+     * stored document instead of seeding this canvas over the deletion, even
+     * when the canvas also holds a local edit. A canvas holding only
+     * entities the document never recorded deleting may hold a local edit
+     * that has no op (a group, an interior add with no route); it withholds
+     * the sequence so the server seeds it and the Agent sees that edit. A
+     * deletion this tab's own ops made counts as such an edit once the
+     * canvas holds the entity again: undo cannot always re-send it.
      */
-    appliedDocSequence: (target: string): number | null =>
-      connected.value &&
-      !canvasMayBeStale.value &&
-      bridge.subscribedWorkflowId === target &&
-      bridge.isSubscribeBaselineIntegrated &&
-      bridge.lastSequence >= 1 &&
-      !hasUnconfirmedLocalEdits(target) &&
-      !projection.canvasHoldsEntitiesAbsentFromDocument(target)
-        ? bridge.lastSequence
-        : null,
+    appliedDocSequence: (target: string): number | null => {
+      if (
+        !connected.value ||
+        canvasMayBeStale.value ||
+        bridge.subscribedWorkflowId !== target ||
+        !bridge.isSubscribeBaselineIntegrated ||
+        bridge.lastSequence < 1 ||
+        hasUnconfirmedLocalEdits(target)
+      )
+        return null
+      const absence = projection.canvasAbsenceFromDocument(target)
+      if (absence === 'removed') return bridge.lastSequence - 1
+      return absence === 'none' ? bridge.lastSequence : null
+    },
     retrySubscription: () => {
       if (!lifecycle.retry()) return
       credentialReconnectSpent = false
@@ -2127,6 +2143,7 @@ function startAgentCrdtFollower(
               bridge.isSubscribeBaselineIntegrated ||
               bridge.isPreMintBaseline ||
               bridge.lastSchemaError !== null,
+            integrated: bridge.isSubscribeBaselineIntegrated,
           },
     unechoedInteriorAdd: (address: InteriorNodeAddress, take = false) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false

@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="source.phase === 'ready' && isEdit"
-    class="flex flex-col gap-2 px-5 py-3.5 text-xs"
+    class="flex flex-col gap-2.5 text-xs"
   >
     <i18n-t keypath="assetLineage.editedFrom" tag="p" class="m-0 text-white/70">
       <template #file>
@@ -19,7 +19,7 @@
     </i18n-t>
     <LineageNote v-if="editNote">{{ editNote }}</LineageNote>
   </div>
-  <div v-else-if="source.phase === 'ready'" class="px-5 py-3.5">
+  <div v-else-if="source.phase === 'ready'">
     <LineageNote>
       <i18n-t
         :keypath="
@@ -48,11 +48,7 @@
       }}</span>
     </LineageNote>
   </div>
-  <LineageLoadFailure
-    v-else-if="source.phase === 'failed'"
-    class="px-5 py-3.5"
-    @retry="reload"
-  />
+  <LineageLoadFailure v-else-if="source.phase === 'failed'" @retry="reload" />
 </template>
 
 <script setup lang="ts">

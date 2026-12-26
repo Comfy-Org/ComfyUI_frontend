@@ -429,7 +429,7 @@ function storedCallIdOf(
   }
 }
 
-function preserveCanvasVerdicts(
+function preserveToolOutcomes(
   liveParts: AssistantMessage['parts'],
   persistedParts: AssistantMessage['parts'],
   alignedOffset: number | 'exact-ids' = liveToolOffset(
@@ -457,9 +457,17 @@ function preserveCanvasVerdicts(
     liveByStoredCallId.set(storedCallId(part.callId), part)
   }
   return persistedParts.map((part) => {
-    if (part.type !== 'tool' || part.ok !== true) return part
+    if (part.type !== 'tool') return part
     const live = liveByStoredCallId.get(part.callId)
     if (live?.name !== part.name) return part
+    if (part.ok !== true) {
+      return part.ok === false &&
+        live.callId === part.callId &&
+        live.partialEdits &&
+        !part.partialEdits
+        ? { ...part, partialEdits: true }
+        : part
+    }
     const canvasConfirmed = liveCanvasVerdict(live)
     return canvasConfirmed === undefined ? part : { ...part, canvasConfirmed }
   })
@@ -553,7 +561,7 @@ function finishWithPersistedParts(
   )
   message.parts = interleaveLocalParts(
     preserveLiveToolStartTimes(
-      preserveCanvasVerdicts(
+      preserveToolOutcomes(
         message.parts,
         persistedParts,
         alignment.canvasOffset,
@@ -3207,6 +3215,15 @@ export const useAgentConversationStore = defineStore(
       return pendingAskIds.some((askId) => !answeringAskIds.value.has(askId))
     }
 
+    const awaitsRunApproval = computed(
+      () =>
+        activeMessage.value?.parts.some(
+          (part) =>
+            part.type === 'runApproval' &&
+            !answeringAskIds.value.has(part.askId),
+        ) ?? false,
+    )
+
     const activeTurnTabPath = computed(() => {
       const slot = activeSlot.value
       return slot !== null && isStreaming.value ? openPathOf(slot.tab) : null
@@ -3989,6 +4006,7 @@ export const useAgentConversationStore = defineStore(
       turnTabs,
       liveThreadTurns,
       awaitingApproval,
+      awaitsRunApproval,
       pendingAskIds,
       askExpiresAtMs,
       onTurnCompleted: turnCompleted.on,
