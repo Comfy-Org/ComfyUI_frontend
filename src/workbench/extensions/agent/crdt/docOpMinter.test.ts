@@ -26,6 +26,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
+import { placeholderInputSlot } from '@/core/graph/widgets/documentSlots'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   emitGraphIntent,
@@ -121,6 +122,14 @@ class TestEmptyNamedSink extends LGraphNode {
     super('Test Empty Named Sink')
     this.addInput('', '*')
     this.addInput('', '*', { widget: { name: '' } })
+  }
+}
+
+class TestPlaceholderSink extends LGraphNode {
+  constructor() {
+    super('Test Placeholder Sink')
+    this.addInput('', '*')
+    this.addInput('', '*')
   }
 }
 
@@ -3147,7 +3156,67 @@ describe('attachDocOpMinter', () => {
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
       expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(false)
       expect(minted).toContainEqual(
-        expect.objectContaining({ op: 'connect', from_node: sources[2].id }),
+        expect.objectContaining({
+          op: 'connect',
+          from_node: sources[2].id,
+          to_node: sink.id,
+          to_slot: 1,
+        }),
+      )
+    })
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6513476386
+  describe('a link edit after a custom node shifts its unnamed inputs', () => {
+    const DOCUMENT_INPUTS = [undefined, '']
+
+    function shiftedSink() {
+      const sources = [new TestSource(), new TestSource()]
+      const sink = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        for (const source of sources) graph.add(source)
+        graph.add(sink)
+        sources[0].connect(0, sink, 1)
+      })
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? DOCUMENT_INPUTS : []
+      expect(placeholderInputSlot(sink, DOCUMENT_INPUTS, 1)).toBe(1)
+      const surviving = sink.inputs[1]
+      withGraphIntentSource('load', () => {
+        sink.removeInput(0)
+        sink.addInput('', '*')
+      })
+      expect(sink.inputs[0]).toBe(surviving)
+      return { sources, sink }
+    }
+
+    it('addresses the surviving input by the document slot it came from', async () => {
+      const { sources, sink } = shiftedSink()
+
+      sources[1].connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'connect',
+          from_node: sources[1].id,
+          to_node: sink.id,
+          to_slot: 1,
+        }),
+      )
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'connect', to_slot: 0 }),
+      )
+    })
+
+    it('does not send a cable on the appended input onto the surviving one', async () => {
+      const { sources, sink } = shiftedSink()
+
+      sources[1].connect(0, sink, 1)
+      await afterFlush()
+
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'connect', from_node: sources[1].id }),
       )
     })
   })

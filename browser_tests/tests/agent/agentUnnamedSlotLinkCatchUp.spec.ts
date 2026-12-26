@@ -241,6 +241,78 @@ test.describe(
   },
 )
 
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6513476386
+test.describe(
+  'Agent canvas after a custom node shifts its mixed inputs',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: seedGraph([{ link: null }, { name: '', type: '*', link: 1 }]),
+    })
+
+    test('keeps the original cable when a local cable lands on the appended input', async ({
+      agentConversation,
+      page,
+    }) => {
+      const { saves, reopen } = await rebuildTarget(agentConversation, page)
+      agentConversation.pushHostOps([CATCH_UP_BARRIER])
+      await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+      const slotReports: string[] = []
+      page.on('console', (message) => {
+        if (message.text().includes('agent_crdt_link_slot_not_in_doc'))
+          slotReports.push(message.text())
+      })
+      await page.evaluate(() => {
+        const target = window.app!.graph.nodes.find(
+          (node) => Number(node.id) === 2,
+        )!
+        if (target.isSubgraphNode()) throw new Error('node 2 is a subgraph')
+        target.removeInput(0)
+        target.addInput('', '*')
+      })
+      await expect
+        .poll(() => canvas(page))
+        .toEqual({
+          node2: true,
+          inputLinks: [1, null],
+          links: [[1, 1, 0, 2, 0]],
+        })
+
+      const beforeOps = agentConversation.humanOps().length
+      await page.evaluate(() => {
+        const graph = window.app!.graph
+        const target = graph.nodes.find((node) => Number(node.id) === 2)!
+        graph.nodes
+          .find((node) => Number(node.id) === 90)!
+          .connect(0, target, 1)
+      })
+      await expect
+        .poll(
+          () =>
+            slotReports.length +
+            agentConversation.humanOps().length -
+            beforeOps,
+        )
+        .toBeGreaterThan(0)
+
+      const before = saves.length
+      await page.evaluate(() =>
+        window.app!.extensionManager.command.execute('Comfy.SaveWorkflow'),
+      )
+      await expect.poll(() => saves.length).toBeGreaterThan(before)
+      const saved = saves.at(-1)!
+      agentConversation.replaceInSavedWorkflow(saved, withoutNode2(saved))
+      await reopen()
+      await expect
+        .poll(async () => (await canvas(page)).links, { timeout: 15_000 })
+        .toContainEqual([1, 1, 0, 2, 1])
+    })
+  },
+)
+
 const CASES = [
   {
     title: 'an unnamed input followed by an input named empty',

@@ -793,6 +793,47 @@ describe('LiveGraphApplier unnamed slots inside a subgraph', () => {
     return node
   }
 
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6513476386
+  it('confirms an interior cable on an empty-named input after an unnamed one', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+    const source = addInterior(subgraph, 1, 'TestSource')
+    const target = addInterior(subgraph, 2, 'Anything Everywhere')
+    target.inputs[0].name = ''
+    target.addInput('', '*')
+    const link = source.connect(0, target, 1)
+    assert(link)
+    const definition = subgraph.asSerialisable()
+    definition.nodes = definition.nodes.map((node) =>
+      String(node.id) === String(target.id)
+        ? {
+            ...node,
+            inputs: node.inputs?.map((input, index) =>
+              index === 0 ? ({ link: null } as typeof input) : input,
+            ),
+          }
+        : node,
+    )
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: 10, type: subgraph.id }],
+        links: [],
+        definitions: { subgraphs: [definition] },
+      },
+      CATALOG,
+    )
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    expect(target.inputs.map((input) => input.link ?? null)).toEqual([
+      null,
+      link.id,
+    ])
+    expect(applier.absenceFrom(doc)).toBe('none')
+  })
+
   // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059337207
   it('removes an interior cable the document drops from an empty-named input after an unnamed one', () => {
     const graph = new LGraph()

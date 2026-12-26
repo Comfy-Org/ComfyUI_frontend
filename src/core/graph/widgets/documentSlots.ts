@@ -22,31 +22,76 @@ export type DocumentInputSlot =
   | { kind: 'grow'; grow: InputGrow; selection?: DynamicComboSelection }
   | { kind: 'absent' }
 
-/**
- * The live input at a document index when the document holds unnamed inputs
- * and the live inputs start with the document's slots, each unnamed one read
- * as `''`, as the applier configures a tolerated node. Resolving by name would
- * send a link on a `''`-named input to the first `''` live input, which may be
- * the placeholder before it. Undefined when the position is ambiguous.
- */
-export function placeholderInputSlot(
-  target: LGraphNode,
-  documentNames: readonly (string | undefined)[] | null | undefined,
-  documentSlot: number,
-): number | undefined {
-  if (!documentNames?.includes(undefined)) return undefined
-  if (documentSlot < 0 || documentSlot >= documentNames.length) return undefined
-  const live = target.inputs
-  if (live.length < documentNames.length) return undefined
-  const aligned = documentNames.every(
-    (name, index) => live[index].name === (name ?? ''),
+type DocumentInputBinding = {
+  names: DocumentSlotNames
+  inputs: readonly INodeInputSlot[]
+}
+
+const documentInputBindings = new WeakMap<LGraphNode, DocumentInputBinding>()
+
+function sameNames(a: DocumentSlotNames, b: DocumentSlotNames): boolean {
+  return a.length === b.length && a.every((name, index) => name === b[index])
+}
+
+function alignsWithDocument(
+  live: readonly INodeInputSlot[],
+  documentNames: DocumentSlotNames,
+): boolean {
+  return (
+    live.length >= documentNames.length &&
+    documentNames.every((name, index) => live[index].name === (name ?? ''))
   )
-  return aligned ? documentSlot : undefined
 }
 
 /**
- * Prefer aligned placeholders, then match by name. Use the live index while
- * the document holds no such node or the input is unknown.
+ * The live input objects standing for each document input of a node whose
+ * document inputs include unnamed ones, bound while the live inputs line up
+ * with the document and kept while any of them survives a live layout change.
+ */
+function documentInputBinding(
+  node: LGraphNode,
+  documentNames: DocumentSlotNames,
+): readonly INodeInputSlot[] | undefined {
+  if (!documentNames.includes(undefined)) return undefined
+  const live = node.inputs
+  const existing = documentInputBindings.get(node)
+  if (
+    existing &&
+    sameNames(existing.names, documentNames) &&
+    existing.inputs.some((input) => live.includes(input))
+  )
+    return existing.inputs
+  if (!alignsWithDocument(live, documentNames)) {
+    documentInputBindings.delete(node)
+    return undefined
+  }
+  const inputs = live.slice(0, documentNames.length)
+  documentInputBindings.set(node, { names: [...documentNames], inputs })
+  return inputs
+}
+
+/**
+ * The live index of the input bound to a document input of a node with
+ * unnamed document inputs; -1 when that input is gone, undefined when the
+ * node has no binding.
+ */
+export function placeholderInputSlot(
+  target: LGraphNode,
+  documentNames: DocumentSlotNames | null | undefined,
+  documentSlot: number,
+): number | undefined {
+  if (!documentNames) return undefined
+  if (documentSlot < 0 || documentSlot >= documentNames.length) return undefined
+  const bound = documentInputBinding(target, documentNames)
+  if (!bound) return undefined
+  return target.inputs.indexOf(bound[documentSlot])
+}
+
+/**
+ * The document index of a live input: the bound input for a node with
+ * unnamed document inputs, else the same name at the same occurrence. The live
+ * index stands in while the document holds no such node or the input is
+ * unknown.
  */
 export function documentInputIndex(
   documentNames: DocumentSlotNames | null,
@@ -55,13 +100,20 @@ export function documentInputIndex(
   node: LGraphNode | null | undefined,
 ): number | undefined {
   if (documentNames === null || input === undefined) return liveSlot
-  if (
-    node &&
-    input.name === '' &&
-    placeholderInputSlot(node, documentNames, liveSlot) !== undefined
-  )
-    return liveSlot
-  const slot = documentNames.indexOf(input.name)
+  const liveInput = node?.inputs[liveSlot]
+  if (node && liveInput && input.name === '') {
+    const bound = documentInputBinding(node, documentNames)
+    if (bound) {
+      const slot = bound.indexOf(liveInput)
+      return slot === -1 ? undefined : slot
+    }
+  }
+  const occurrence = liveInput
+    ? node.inputs
+        .slice(0, liveSlot)
+        .filter((candidate) => candidate.name === input.name).length
+    : 0
+  const slot = nthIndexOf(documentNames, input.name, occurrence)
   return slot === -1 ? undefined : slot
 }
 
@@ -192,7 +244,7 @@ function liveSlot(
 }
 
 function nthIndexOf(
-  names: readonly string[],
+  names: readonly (string | undefined)[],
   name: string,
   occurrence: number,
 ): number {

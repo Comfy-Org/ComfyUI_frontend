@@ -942,13 +942,6 @@ export function docLinksIncident(doc: Y.Doc, nodeId: string): DocLink[] {
   return links
 }
 
-/**
- * The live input a document input slot lands on: its document index when the
- * node's unnamed inputs make that unambiguous, otherwise the by-name
- * {@link resolveLiveInputSlot}. Every path that connects or matches a link at
- * a document input reads this, so a cable that lands on an input is also
- * found there again.
- */
 function documentInputSlot(
   target: LGraphNode,
   documentNames: readonly (string | undefined)[] | null | undefined,
@@ -957,6 +950,17 @@ function documentInputSlot(
   return (
     placeholderInputSlot(target, documentNames, documentSlot) ??
     resolveLiveInputSlot(target, documentNames, documentSlot)
+  )
+}
+
+function matchedDocumentInputSlot(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null | undefined,
+  documentSlot: number,
+): number {
+  return (
+    placeholderInputSlot(target, documentNames, documentSlot) ??
+    findLiveInputSlot(target, documentNames, documentSlot)
   )
 }
 
@@ -5286,7 +5290,7 @@ function linkedInteriors(
     if (
       String(live.target_id) === liveId &&
       live.target_slot ===
-        documentInputSlot(
+        matchedDocumentInputSlot(
           node,
           slotNames?.get(link.target)?.inputs,
           link.targetSlot,
@@ -5645,7 +5649,7 @@ function joinsInteriorLink(
         link.originSlot,
       ) &&
     live.target_slot ===
-      documentInputSlot(
+      matchedDocumentInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,
@@ -5888,7 +5892,7 @@ function liveJoinOfDocLink(
       )
     : liveIoSlot(subgraph.inputs, names.inputs, link.originSlot)
   const targetSlot = target
-    ? findLiveInputSlot(
+    ? matchedDocumentInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,
