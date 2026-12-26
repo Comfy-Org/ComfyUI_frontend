@@ -522,6 +522,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
         size: -1,
       })
     workflow.initialMode = existingWorkflow.initialMode
+    workflow.searchId = existingWorkflow.searchId
+    workflow.searchSessionId = existingWorkflow.searchSessionId
+    workflow.templateName = existingWorkflow.templateName
     workflow.originalContent = workflow.content = JSON.stringify(state)
     workflowLookup.value[workflow.path] = workflow
     return workflow
