@@ -26,6 +26,9 @@ async function previewAttachment(page: Page, panel: AgentPanel) {
   await page.mouse.click(center.x, center.y)
   const dialog = page.getByRole('dialog')
   await expect(dialog.locator('img').first()).toBeVisible()
+  await expect(
+    dialog.getByRole('region', { name: 'image32x32.webp' }),
+  ).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(tabs.getActiveTab()).toHaveText(blank)

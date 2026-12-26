@@ -1,5 +1,5 @@
 import { useElementBounding } from '@vueuse/core'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -87,6 +87,9 @@ export function useStartScreenArea() {
   const canvas = useElementBounding(() =>
     document.getElementById('graph-workspace'),
   )
+  watch(() => settingStore.get('Comfy.Sidebar.Location'), canvas.update, {
+    flush: 'post',
+  })
   const sidePanel = useElementBounding(() =>
     document.getElementById(
       settingStore.get('Comfy.Sidebar.Location') === 'left'

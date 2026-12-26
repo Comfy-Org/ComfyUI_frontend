@@ -1,4 +1,6 @@
 import { attachmentTest as test } from '@e2e/fixtures/agentStartScreenAttachmentFixture'
+import { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import { requireBox } from '@e2e/fixtures/utils/agentPanelLayout'
 import { expect } from '@playwright/test'
 
 test.use({ connectWebSocketToServer: false })
@@ -11,6 +13,31 @@ for (const width of [1280, 1024]) {
       viewport: { width: 1440, height: 720 },
       reducedMotion: 'no-preference',
     })
+
+    test(
+      'preview an attachment after moving the sidebar without resizing',
+      options,
+      async ({ page, blankStart: start, previewAttachment, promptHistory }) => {
+        const workspace = page.locator('#graph-workspace')
+        const before = await requireBox(workspace)
+        await new SettingsHelper(page).setSetting(
+          'Comfy.Sidebar.Location',
+          'right',
+        )
+        await expect
+          .poll(async () => (await requireBox(workspace)).x)
+          .toBeGreaterThan(before.x)
+        const after = await requireBox(workspace)
+        expect(after.width).toBe(before.width)
+        expect(after.height).toBe(before.height)
+        await expect
+          .poll(async () => (await requireBox(start.root)).x)
+          .toBe(after.x)
+        await expect(start.listHeading('Popular templates')).toBeVisible()
+        await previewAttachment()
+        expect(promptHistory.requests).toHaveLength(0)
+      },
+    )
 
     test(
       'preview an attachment next to Popular templates',
