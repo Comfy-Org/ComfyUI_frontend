@@ -1,0 +1,2017 @@
+[
+  {
+    "name": "AudioEncoderLoader",
+    "display_name": "Load Audio Encoder",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_audio_encoder"
+  },
+  {
+    "name": "BatchMasksNode",
+    "display_name": "Batch Masks",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_post_processing",
+    "search_aliases": [
+      "combine masks",
+      "stack masks",
+      "merge masks"
+    ]
+  },
+  {
+    "name": "BriaUpscaleExact",
+    "display_name": "Bria Upscale Exact",
+    "category": "partner/image/Bria",
+    "python_module": "comfy_api_nodes.nodes_bria"
+  },
+  {
+    "name": "CLIPLoader",
+    "display_name": "Load CLIP",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  },
+  {
+    "name": "CLIPTextEncode",
+    "display_name": "CLIP Text Encode (Prompt)",
+    "category": "model/conditioning",
+    "python_module": "nodes",
+    "search_aliases": [
+      "text",
+      "prompt",
+      "text prompt",
+      "positive prompt",
+      "negative prompt",
+      "encode text",
+      "text encoder",
+      "encode prompt"
+    ]
+  },
+  {
+    "name": "CLIPTextEncodeControlnet",
+    "display_name": "CLIP Text Encode (Controlnet)",
+    "category": "model/conditioning",
+    "python_module": "comfy_extras.nodes_cond",
+    "experimental": true
+  },
+  {
+    "name": "CLIPTextEncodeFlux",
+    "display_name": null,
+    "category": "model/conditioning/flux",
+    "python_module": "comfy_extras.nodes_flux"
+  },
+  {
+    "name": "CLIPTextEncodeHiDream",
+    "display_name": "CLIP Text Encode (HiDream)",
+    "category": "model/conditioning/hidream",
+    "python_module": "comfy_extras.nodes_hidream",
+    "search_aliases": [
+      "hidream prompt"
+    ]
+  },
+  {
+    "name": "CLIPTextEncodeHunyuanDiT",
+    "display_name": "CLIP Text Encode (Hunyuan Image)",
+    "category": "model/conditioning/hunyuan image",
+    "python_module": "comfy_extras.nodes_hunyuan"
+  },
+  {
+    "name": "CLIPTextEncodeKandinsky5",
+    "display_name": "CLIP Text Encode (Kandinsky 5)",
+    "category": "model/conditioning/kandinsky",
+    "python_module": "comfy_extras.nodes_kandinsky5",
+    "search_aliases": [
+      "kandinsky prompt"
+    ]
+  },
+  {
+    "name": "CLIPTextEncodeLumina2",
+    "display_name": "CLIP Text Encode (Lumina 2)",
+    "category": "model/conditioning/lumina",
+    "python_module": "comfy_extras.nodes_lumina2",
+    "search_aliases": [
+      "lumina prompt"
+    ]
+  },
+  {
+    "name": "CLIPTextEncodePixArtAlpha",
+    "display_name": "CLIP Text Encode (PixArt Alpha)",
+    "category": "model/conditioning/pixart",
+    "python_module": "comfy_extras.nodes_pixart",
+    "search_aliases": [
+      "pixart prompt"
+    ]
+  },
+  {
+    "name": "CLIPTextEncodeSD3",
+    "display_name": "CLIP Text Encode (SD3)",
+    "category": "model/conditioning/stable diffusion",
+    "python_module": "comfy_extras.nodes_sd3",
+    "search_aliases": [
+      "sd3 prompt"
+    ]
+  },
+  {
+    "name": "CLIPTextEncodeSDXL",
+    "display_name": "CLIP Text Encode (SDXL)",
+    "category": "model/conditioning/stable diffusion",
+    "python_module": "comfy_extras.nodes_clip_sdxl"
+  },
+  {
+    "name": "CLIPTextEncodeSDXLRefiner",
+    "display_name": "CLIP Text Encode (SDXL Refiner)",
+    "category": "model/conditioning/stable diffusion",
+    "python_module": "comfy_extras.nodes_clip_sdxl"
+  },
+  {
+    "name": "CLIPVisionLoader",
+    "display_name": "Load CLIP Vision",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  },
+  {
+    "name": "CheckpointLoaderSimple",
+    "display_name": "Load Checkpoint",
+    "category": "model/loaders",
+    "python_module": "nodes",
+    "search_aliases": [
+      "load model",
+      "checkpoint",
+      "model loader",
+      "load checkpoint",
+      "ckpt",
+      "model"
+    ]
+  },
+  {
+    "name": "CheckpointSave",
+    "display_name": "Save Checkpoint",
+    "category": "model/merging",
+    "python_module": "comfy_extras.nodes_model_merging",
+    "search_aliases": [
+      "save model",
+      "export checkpoint",
+      "merge save"
+    ]
+  },
+  {
+    "name": "ClarityCrystalUpscaleNode",
+    "display_name": "Clarity AI Crystal Upscale",
+    "category": "partner/image/Clarity AI",
+    "python_module": "comfy_api_nodes.nodes_clarityai"
+  },
+  {
+    "name": "ClarityCrystalVideoUpscaleNode",
+    "display_name": "Clarity AI Crystal Video Upscale",
+    "category": "partner/video/Clarity AI",
+    "python_module": "comfy_api_nodes.nodes_clarityai"
+  },
+  {
+    "name": "ColorToRGBInt",
+    "display_name": "Color Picker",
+    "category": "utilities",
+    "python_module": "comfy_extras.nodes_color"
+  },
+  {
+    "name": "ColorTransfer",
+    "display_name": "Transfer Color",
+    "category": "image/filters",
+    "python_module": "comfy_extras.nodes_post_processing",
+    "search_aliases": [
+      "color match",
+      "color grading",
+      "color correction",
+      "match colors",
+      "color transform",
+      "mkl",
+      "reinhard",
+      "histogram"
+    ]
+  },
+  {
+    "name": "ComfyNumberConvert",
+    "display_name": "Convert Number",
+    "category": "utilities",
+    "python_module": "comfy_extras.nodes_number_convert",
+    "search_aliases": [
+      "int to float",
+      "float to int",
+      "number convert",
+      "int2float",
+      "float2int",
+      "cast",
+      "parse number",
+      "string to number",
+      "bool to int"
+    ]
+  },
+  {
+    "name": "ConditioningLoader",
+    "display_name": "Load Conditioning",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_cond"
+  },
+  {
+    "name": "ConditioningMultiply",
+    "display_name": "Conditioning (Multiply)",
+    "category": "model/conditioning/transform",
+    "python_module": "nodes",
+    "search_aliases": [
+      "scale conditioning",
+      "scale prompt",
+      "multiply conditioning",
+      "multiply prompt"
+    ]
+  },
+  {
+    "name": "ConditioningSetArea",
+    "display_name": "Conditioning (Set Area)",
+    "category": "model/conditioning/transform",
+    "python_module": "nodes",
+    "search_aliases": [
+      "regional prompt",
+      "area prompt",
+      "spatial conditioning",
+      "localized prompt"
+    ]
+  },
+  {
+    "name": "ConditioningSetMask",
+    "display_name": "Conditioning (Set Mask)",
+    "category": "model/conditioning/transform",
+    "python_module": "nodes",
+    "search_aliases": [
+      "masked prompt",
+      "regional inpaint conditioning",
+      "mask conditioning"
+    ]
+  },
+  {
+    "name": "ControlNetApplyAdvanced",
+    "display_name": "Apply ControlNet",
+    "category": "model/conditioning/controlnet",
+    "python_module": "nodes",
+    "search_aliases": [
+      "controlnet",
+      "apply controlnet",
+      "use controlnet",
+      "control net"
+    ]
+  },
+  {
+    "name": "ControlNetInpaintingAliMamaApply",
+    "display_name": "Apply ControlNet Inpainting (AliMama)",
+    "category": "model/conditioning/controlnet",
+    "python_module": "comfy_extras.nodes_controlnet",
+    "search_aliases": [
+      "masked controlnet"
+    ]
+  },
+  {
+    "name": "ControlNetLoader",
+    "display_name": "Load ControlNet Model",
+    "category": "model/loaders",
+    "python_module": "nodes",
+    "search_aliases": [
+      "controlnet",
+      "control net",
+      "cn",
+      "load controlnet",
+      "controlnet loader"
+    ]
+  },
+  {
+    "name": "CreateCameraInfo",
+    "display_name": "Create Camera Info",
+    "category": "3d",
+    "python_module": "comfy_extras.nodes_camera",
+    "search_aliases": [
+      "camera position",
+      "make camera info",
+      "orbit camera",
+      "look at camera"
+    ]
+  },
+  {
+    "name": "CreateHookLora",
+    "display_name": "Create Hook LoRA",
+    "category": "advanced/hooks/create",
+    "python_module": "comfy_extras.nodes_hooks",
+    "experimental": true
+  },
+  {
+    "name": "CreateHookLoraModelOnly",
+    "display_name": "Create Hook LoRA (MO)",
+    "category": "advanced/hooks/create",
+    "python_module": "comfy_extras.nodes_hooks",
+    "experimental": true
+  },
+  {
+    "name": "CreateHookModelAsLora",
+    "display_name": "Create Hook Model as LoRA",
+    "category": "advanced/hooks/create",
+    "python_module": "comfy_extras.nodes_hooks",
+    "experimental": true
+  },
+  {
+    "name": "CreateHookModelAsLoraModelOnly",
+    "display_name": "Create Hook Model as LoRA (MO)",
+    "category": "advanced/hooks/create",
+    "python_module": "comfy_extras.nodes_hooks",
+    "experimental": true
+  },
+  {
+    "name": "CreatifyAurora2AvatarNode",
+    "display_name": "Creatify Aurora 2.0 Avatar",
+    "category": "partner/video/Creatify",
+    "python_module": "comfy_api_nodes.nodes_creatify",
+    "search_aliases": [
+      "aurora",
+      "avatar",
+      "talking head",
+      "lip sync",
+      "photo to video",
+      "singing"
+    ]
+  },
+  {
+    "name": "CropMask",
+    "display_name": "Crop Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "cut mask",
+      "extract mask region",
+      "mask slice"
+    ]
+  },
+  {
+    "name": "DiffControlNetLoader",
+    "display_name": "Load ControlNet Model (diff)",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  },
+  {
+    "name": "DualCLIPLoader",
+    "display_name": "Load CLIP (Dual)",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  },
+  {
+    "name": "EmptyARVideoLatent",
+    "display_name": null,
+    "category": "model/latent/autoregressive",
+    "python_module": "comfy_extras.nodes_ar_video"
+  },
+  {
+    "name": "EmptyAceStep1.5LatentAudio",
+    "display_name": "Empty Ace Step 1.5 Latent Audio",
+    "category": "model/latent/ace",
+    "python_module": "comfy_extras.nodes_ace"
+  },
+  {
+    "name": "EmptyAceStepLatentAudio",
+    "display_name": "Empty Ace Step 1.0 Latent Audio",
+    "category": "model/latent/ace",
+    "python_module": "comfy_extras.nodes_ace"
+  },
+  {
+    "name": "EmptyChromaRadianceLatentImage",
+    "display_name": null,
+    "category": "model/latent/chroma radiance",
+    "python_module": "comfy_extras.nodes_chroma_radiance"
+  },
+  {
+    "name": "EmptyCosmosLatentVideo",
+    "display_name": "Empty Cosmos Latent Video",
+    "category": "model/latent/cosmos",
+    "python_module": "comfy_extras.nodes_cosmos"
+  },
+  {
+    "name": "EmptyFlux2LatentImage",
+    "display_name": "Empty Flux 2 Latent",
+    "category": "model/latent/flux",
+    "python_module": "comfy_extras.nodes_flux"
+  },
+  {
+    "name": "EmptyHiDreamO1LatentImage",
+    "display_name": "Empty HiDream-O1 Latent Image",
+    "category": "model/latent/hidream",
+    "python_module": "comfy_extras.nodes_hidream_o1"
+  },
+  {
+    "name": "EmptyHunyuanImageLatent",
+    "display_name": "Empty Hunyuan Image Latent",
+    "category": "model/latent/hunyuan image",
+    "python_module": "comfy_extras.nodes_hunyuan"
+  },
+  {
+    "name": "EmptyHunyuanLatentVideo",
+    "display_name": "Empty Hunyuan Video 1.0 Latent",
+    "category": "model/latent/hunyuan video",
+    "python_module": "comfy_extras.nodes_hunyuan"
+  },
+  {
+    "name": "EmptyHunyuanVideo15Latent",
+    "display_name": "Empty Hunyuan Video 1.5 Latent",
+    "category": "model/latent/hunyuan video",
+    "python_module": "comfy_extras.nodes_hunyuan"
+  },
+  {
+    "name": "EmptyLTXVLatentVideo",
+    "display_name": "Empty LTXV Latent Video",
+    "category": "model/latent/ltxv",
+    "python_module": "comfy_extras.nodes_lt"
+  },
+  {
+    "name": "EmptyLatentAudio",
+    "display_name": "Empty Latent Audio",
+    "category": "model/latent",
+    "python_module": "comfy_extras.nodes_audio"
+  },
+  {
+    "name": "EmptyLatentHunyuan3Dv2",
+    "display_name": "Empty Hunyuan 3D v2 Latent",
+    "category": "model/latent/hunyuan 3d",
+    "python_module": "comfy_extras.nodes_hunyuan3d"
+  },
+  {
+    "name": "EmptyLatentImage",
+    "display_name": "Empty Latent Image",
+    "category": "model/latent",
+    "python_module": "nodes",
+    "search_aliases": [
+      "empty",
+      "empty latent",
+      "new latent",
+      "create latent",
+      "blank latent",
+      "blank"
+    ]
+  },
+  {
+    "name": "EmptyMiniMaxH3LatentAV",
+    "display_name": "Empty MiniMax H3 AV Latent",
+    "category": "model/latent/minimax",
+    "python_module": "comfy_extras.nodes_minimax_h3"
+  },
+  {
+    "name": "EmptyMiniMaxMusic3LatentAudio",
+    "display_name": "Empty MiniMax Music3 Latent Audio",
+    "category": "model/latent/minimax music",
+    "python_module": "comfy_extras.nodes_minimax_music"
+  },
+  {
+    "name": "EmptyMochiLatentVideo",
+    "display_name": null,
+    "category": "model/latent/mochi",
+    "python_module": "comfy_extras.nodes_mochi"
+  },
+  {
+    "name": "EmptyQwenImageLayeredLatentImage",
+    "display_name": "Empty Qwen Image Layered Latent",
+    "category": "model/latent/qwen",
+    "python_module": "comfy_extras.nodes_qwen"
+  },
+  {
+    "name": "EmptySD3LatentImage",
+    "display_name": null,
+    "category": "model/latent/stable diffusion",
+    "python_module": "comfy_extras.nodes_sd3"
+  },
+  {
+    "name": "EmptyTrellis2LatentStructure",
+    "display_name": "Empty Trellis2 Latent Structure",
+    "category": "model/latent/trellis",
+    "python_module": "comfy_extras.nodes_trellis2"
+  },
+  {
+    "name": "EmptyYuE2LatentAudio",
+    "display_name": "Empty YuE2 Latent Audio",
+    "category": "model/latent/yue2",
+    "python_module": "comfy_extras.nodes_yue2"
+  },
+  {
+    "name": "FeatherMask",
+    "display_name": "Feather Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "soft edge mask",
+      "blur mask edges",
+      "gradient mask edge"
+    ]
+  },
+  {
+    "name": "File3DToSplat",
+    "display_name": "Get Splat",
+    "category": "3d/splat",
+    "python_module": "comfy_extras.nodes_gaussian_splat",
+    "search_aliases": [
+      "load splat",
+      "ply to splat",
+      "import splat",
+      "file to splat"
+    ]
+  },
+  {
+    "name": "FluxVideoUpscaleNodeV2",
+    "display_name": "Flux Video Upscale",
+    "category": "partner/video/BFL",
+    "python_module": "comfy_api_nodes.nodes_bfl"
+  },
+  {
+    "name": "FrameInterpolationModelLoader",
+    "display_name": "Load Frame Interpolation Model",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_frame_interpolation"
+  },
+  {
+    "name": "GLIGENLoader",
+    "display_name": "Load GLIGEN Model",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  },
+  {
+    "name": "Get3DComponents",
+    "display_name": "Get 3D Components",
+    "category": "3d",
+    "python_module": "comfy_extras.nodes_mesh_io",
+    "search_aliases": [
+      "file 3d to mesh",
+      "extract mesh",
+      "convert 3d",
+      "parse glb",
+      "import mesh",
+      "load mesh from file",
+      "file to mesh"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "GetICLoRAParameters",
+    "display_name": "Get IC-LoRA Parameters",
+    "category": "model/conditioning/ltxv",
+    "python_module": "comfy_extras.nodes_lt",
+    "search_aliases": [
+      "ic-lora",
+      "ic lora",
+      "iclora",
+      "downscale factor",
+      "reference downscale"
+    ]
+  },
+  {
+    "name": "GetImageSize",
+    "display_name": "Get Image Size",
+    "category": "image",
+    "python_module": "comfy_extras.nodes_images",
+    "search_aliases": [
+      "dimensions",
+      "resolution",
+      "image info"
+    ]
+  },
+  {
+    "name": "GrowMask",
+    "display_name": "Grow Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "expand mask",
+      "shrink mask"
+    ]
+  },
+  {
+    "name": "HunyuanVideo15LatentUpscaleWithModel",
+    "display_name": "Hunyuan Video 1.5 Latent Upscale With Model",
+    "category": "model/latent/hunyuan video",
+    "python_module": "comfy_extras.nodes_hunyuan"
+  },
+  {
+    "name": "HypernetworkLoader",
+    "display_name": "Load Hypernetwork",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_hypernetwork"
+  },
+  {
+    "name": "ImageBlur",
+    "display_name": "Blur Image/Mask",
+    "category": "image/filters",
+    "python_module": "comfy_extras.nodes_post_processing",
+    "search_aliases": [
+      "blur mask"
+    ]
+  },
+  {
+    "name": "ImageColorToMask",
+    "display_name": "Convert Image Color to Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "color keying",
+      "chroma key"
+    ]
+  },
+  {
+    "name": "ImageCompositeMasked",
+    "display_name": "Image Composite Masked",
+    "category": "image/compositing",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "overlay",
+      "layer",
+      "paste image",
+      "images composition"
+    ]
+  },
+  {
+    "name": "ImageCropToMask",
+    "display_name": "Crop Image to Mask",
+    "category": "image/transform",
+    "python_module": "comfy_extras.nodes_images",
+    "search_aliases": [
+      "crop to mask",
+      "mask crop",
+      "crop mask",
+      "mask crop resize",
+      "crop mask resize",
+      "trellis2",
+      "pixal3d"
+    ]
+  },
+  {
+    "name": "ImageGrid",
+    "display_name": "Make Image Grid",
+    "category": "image/batch",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "grid",
+      "collage",
+      "combine"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "ImageOnlyCheckpointLoader",
+    "display_name": "Load Checkpoint Image Only (img2vid model)",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_video_model"
+  },
+  {
+    "name": "ImageOnlyCheckpointSave",
+    "display_name": "ImageOnlyCheckpointSave",
+    "category": "model/merging",
+    "python_module": "comfy_extras.nodes_video_model",
+    "search_aliases": [
+      "save model",
+      "export checkpoint",
+      "merge save"
+    ]
+  },
+  {
+    "name": "ImageRGBToYUV",
+    "display_name": "Image RGB to YUV",
+    "category": "image/color",
+    "python_module": "comfy_extras.nodes_morphology",
+    "search_aliases": [
+      "color space conversion"
+    ]
+  },
+  {
+    "name": "ImageScale",
+    "display_name": "Upscale Image",
+    "category": "image/upscaling",
+    "python_module": "nodes",
+    "search_aliases": [
+      "resize",
+      "resize image",
+      "scale image",
+      "image resize",
+      "zoom",
+      "zoom in",
+      "change size"
+    ]
+  },
+  {
+    "name": "ImageScaleBy",
+    "display_name": "Upscale Image By",
+    "category": "image/upscaling",
+    "python_module": "nodes"
+  },
+  {
+    "name": "ImageScaleToMaxDimension",
+    "display_name": "Scale Image to Max Dimension",
+    "category": "image/upscaling",
+    "python_module": "comfy_extras.nodes_images"
+  },
+  {
+    "name": "ImageScaleToTotalPixels",
+    "display_name": "Scale Image to Total Pixels",
+    "category": "image/upscaling",
+    "python_module": "comfy_extras.nodes_post_processing"
+  },
+  {
+    "name": "ImageSharpen",
+    "display_name": "Sharpen Image/Mask",
+    "category": "image/filters",
+    "python_module": "comfy_extras.nodes_post_processing",
+    "search_aliases": [
+      "sharpen mask"
+    ]
+  },
+  {
+    "name": "ImageToMask",
+    "display_name": "Convert Image to Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "extract channel",
+      "channel to mask"
+    ]
+  },
+  {
+    "name": "ImageUpscaleWithModel",
+    "display_name": "Upscale Image (using Model)",
+    "category": "image/upscaling",
+    "python_module": "comfy_extras.nodes_upscale_model",
+    "search_aliases": [
+      "upscale",
+      "upscaler",
+      "upsc",
+      "enlarge image",
+      "super resolution",
+      "hires",
+      "superres",
+      "increase resolution"
+    ]
+  },
+  {
+    "name": "ImageYUVToRGB",
+    "display_name": "Image YUV to RGB",
+    "category": "image/color",
+    "python_module": "comfy_extras.nodes_morphology",
+    "search_aliases": [
+      "color space conversion"
+    ]
+  },
+  {
+    "name": "InvertMask",
+    "display_name": "Invert Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "reverse mask",
+      "flip mask"
+    ]
+  },
+  {
+    "name": "KSampler",
+    "display_name": "KSampler",
+    "category": "model/sampling",
+    "python_module": "nodes",
+    "search_aliases": [
+      "sampler",
+      "sample",
+      "generate",
+      "denoise",
+      "diffuse",
+      "txt2img",
+      "img2img"
+    ]
+  },
+  {
+    "name": "KSamplerAdvanced",
+    "display_name": "KSampler (Advanced)",
+    "category": "model/sampling",
+    "python_module": "nodes"
+  },
+  {
+    "name": "KSamplerSelect",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "LTXAVTextEncoderLoader",
+    "display_name": "Load LTXV Audio Text Encoder",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_lt_audio"
+  },
+  {
+    "name": "LTXVAudioVAEDecode",
+    "display_name": "LTXV Audio VAE Decode",
+    "category": "model/latent/ltxv",
+    "python_module": "comfy_extras.nodes_lt_audio"
+  },
+  {
+    "name": "LTXVAudioVAELoader",
+    "display_name": "Load LTXV Audio VAE",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_lt_audio"
+  },
+  {
+    "name": "LTXVEmptyLatentAudio",
+    "display_name": "Empty LTXV Latent Audio",
+    "category": "model/latent/ltxv",
+    "python_module": "comfy_extras.nodes_lt_audio"
+  },
+  {
+    "name": "LTXVFreezeLatent",
+    "display_name": "LTXV Freeze Latent",
+    "category": "model/latent/ltxv",
+    "python_module": "comfy_extras.nodes_lt_keyframes",
+    "search_aliases": [
+      "noise mask",
+      "freeze audio",
+      "freeze video"
+    ]
+  },
+  {
+    "name": "LTXVLatentUpsampler",
+    "display_name": null,
+    "category": "model/latent/ltxv",
+    "python_module": "comfy_extras.nodes_lt_upsampler",
+    "experimental": true
+  },
+  {
+    "name": "LTXVReferenceAudio",
+    "display_name": "LTXV Reference Audio (ID-LoRA)",
+    "category": "model/conditioning/ltxv",
+    "python_module": "comfy_extras.nodes_lt"
+  },
+  {
+    "name": "LatentCompositeMasked",
+    "display_name": "Latent Composite Masked",
+    "category": "model/latent",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "overlay latent",
+      "layer latent",
+      "paste latent",
+      "inpaint latent"
+    ]
+  },
+  {
+    "name": "LatentMultiply",
+    "display_name": null,
+    "category": "model/latent/advanced",
+    "python_module": "comfy_extras.nodes_latent",
+    "search_aliases": [
+      "scale latent",
+      "amplify latent",
+      "latent gain"
+    ]
+  },
+  {
+    "name": "LatentUpscale",
+    "display_name": "Upscale Latent",
+    "category": "model/latent",
+    "python_module": "nodes",
+    "search_aliases": [
+      "enlarge latent",
+      "resize latent"
+    ]
+  },
+  {
+    "name": "LatentUpscaleBy",
+    "display_name": "Upscale Latent By",
+    "category": "model/latent",
+    "python_module": "nodes",
+    "search_aliases": [
+      "enlarge latent",
+      "resize latent",
+      "scale latent"
+    ]
+  },
+  {
+    "name": "LatentUpscaleModelLoader",
+    "display_name": "Load Latent Upscale Model",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_hunyuan"
+  },
+  {
+    "name": "Load3D",
+    "display_name": "Load 3D & Animation",
+    "category": "3d",
+    "python_module": "comfy_extras.nodes_load_3d",
+    "experimental": true
+  },
+  {
+    "name": "Load3DAdvanced",
+    "display_name": "Load 3D (Advanced)",
+    "category": "3d",
+    "python_module": "comfy_extras.nodes_load_3d",
+    "search_aliases": [
+      "load mesh",
+      "load gltf",
+      "load glb",
+      "load obj",
+      "load fbx",
+      "load stl"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "LoadAudio",
+    "display_name": "Load Audio",
+    "category": "audio",
+    "python_module": "comfy_extras.nodes_audio",
+    "search_aliases": [
+      "import audio",
+      "open audio",
+      "audio file"
+    ]
+  },
+  {
+    "name": "LoadBackgroundRemovalModel",
+    "display_name": "Load Background Removal Model",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_bg_removal"
+  },
+  {
+    "name": "LoadDA3Model",
+    "display_name": "Load Depth Anything 3",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_depth_anything_3"
+  },
+  {
+    "name": "LoadImage",
+    "display_name": "Load Image",
+    "category": "image",
+    "python_module": "nodes",
+    "search_aliases": [
+      "load image",
+      "open image",
+      "import image",
+      "image input",
+      "upload image",
+      "read image",
+      "image loader"
+    ]
+  },
+  {
+    "name": "LoadImageDataSetFromFolder",
+    "display_name": "Load Image (from Folder)",
+    "category": "image",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "load folder",
+      "load from folder",
+      "load dataset",
+      "load images",
+      "import dataset"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "LoadImageMask",
+    "display_name": "Load Image (as Mask)",
+    "category": "image",
+    "python_module": "nodes",
+    "search_aliases": [
+      "import mask",
+      "alpha mask",
+      "channel mask"
+    ]
+  },
+  {
+    "name": "LoadImageOutput",
+    "display_name": "Load Image (from Outputs)",
+    "category": "image",
+    "python_module": "nodes",
+    "search_aliases": [
+      "output image",
+      "previous generation"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "LoadImageTextDataSetFromFolder",
+    "display_name": "Load Image-Text (from Folder)",
+    "category": "image",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "load folder",
+      "load from folder",
+      "load dataset",
+      "load images",
+      "import dataset"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "LoadLatent",
+    "display_name": "Load Latent",
+    "category": "model/latent",
+    "python_module": "nodes",
+    "search_aliases": [
+      "import latent",
+      "open latent"
+    ]
+  },
+  {
+    "name": "LoadLoraModel",
+    "display_name": "Load LoRA (Model)",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_lora_stack",
+    "search_aliases": [
+      "lora",
+      "load lora",
+      "apply lora",
+      "lora model",
+      "lora stack"
+    ]
+  },
+  {
+    "name": "LoadLoraTextEncoder",
+    "display_name": "Load LoRA (Text Encoder)",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_lora_stack",
+    "search_aliases": [
+      "lora",
+      "load lora",
+      "apply lora",
+      "clip lora",
+      "lora stack"
+    ]
+  },
+  {
+    "name": "LoadMediaPipeFaceLandmarker",
+    "display_name": "Load Face Detection Model (MediaPipe)",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_mediapipe",
+    "search_aliases": [
+      "face",
+      "facial",
+      "mediapipe",
+      "face landmark",
+      "face mesh",
+      "blazeface",
+      "face detection"
+    ]
+  },
+  {
+    "name": "LoadMoGeModel",
+    "display_name": "Load MoGe Model",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_moge"
+  },
+  {
+    "name": "LoadTrainingDataset",
+    "display_name": "Load Training Dataset",
+    "category": "model/training",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "import dataset",
+      "training data"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "LoadVideo",
+    "display_name": "Load Video",
+    "category": "video",
+    "python_module": "comfy_extras.nodes_video",
+    "search_aliases": [
+      "import video",
+      "open video",
+      "video file"
+    ]
+  },
+  {
+    "name": "LoadVideoDataSetFromFolder",
+    "display_name": "Load Video (from Folder)",
+    "category": "video",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "load folder",
+      "load from folder",
+      "load dataset",
+      "load videos",
+      "import dataset"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "LoadVideoTextDataSetFromFolder",
+    "display_name": "Load Video-Text (from Folder)",
+    "category": "video",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "load folder",
+      "load from folder",
+      "load dataset",
+      "load videos",
+      "import dataset"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "LoraLoader",
+    "display_name": "Load LoRA (Model and CLIP)",
+    "category": "model/loaders",
+    "python_module": "nodes",
+    "search_aliases": [
+      "lora",
+      "load lora",
+      "apply lora",
+      "lora loader",
+      "lora model"
+    ]
+  },
+  {
+    "name": "LoraLoaderBypass",
+    "display_name": "Load LoRA (Bypass) (For debugging)",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_lora_debug",
+    "experimental": true
+  },
+  {
+    "name": "LoraLoaderBypassModelOnly",
+    "display_name": "Load LoRA (Bypass, Model Only) (for debugging)",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_lora_debug",
+    "experimental": true
+  },
+  {
+    "name": "LoraLoaderModelOnly",
+    "display_name": "Load LoRA",
+    "category": "model/loaders",
+    "python_module": "nodes",
+    "search_aliases": [
+      "lora",
+      "load lora",
+      "apply lora",
+      "lora loader",
+      "lora model"
+    ]
+  },
+  {
+    "name": "LoraModelLoader",
+    "display_name": "Load LoRA Model",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_train",
+    "experimental": true
+  },
+  {
+    "name": "LoraSave",
+    "display_name": "Extract and Save Lora",
+    "category": "experimental",
+    "python_module": "comfy_extras.nodes_lora_extract",
+    "search_aliases": [
+      "export lora"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "LtxApiVideoUpscale",
+    "display_name": "LTX Video Upscale",
+    "category": "partner/video/LTXV",
+    "python_module": "comfy_api_nodes.nodes_ltxv"
+  },
+  {
+    "name": "MagnificImageUpscalerCreativeNode",
+    "display_name": "Magnific Image Upscale (Creative)",
+    "category": "partner/image/Magnific",
+    "python_module": "comfy_api_nodes.nodes_magnific"
+  },
+  {
+    "name": "MagnificImageUpscalerPreciseV2Node",
+    "display_name": "Magnific Image Upscale (Precise V2)",
+    "category": "partner/image/Magnific",
+    "python_module": "comfy_api_nodes.nodes_magnific"
+  },
+  {
+    "name": "MakeTrainingDataset",
+    "display_name": "Make Training Dataset",
+    "category": "model/training",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "encode dataset"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "MaskComposite",
+    "display_name": "Combine Masks",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "combine masks",
+      "blend masks",
+      "layer masks",
+      "masks composition"
+    ]
+  },
+  {
+    "name": "MaskPreview",
+    "display_name": "Preview Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "preview",
+      "preview mask",
+      "show mask",
+      "view mask",
+      "inspect mask",
+      "debug mask"
+    ]
+  },
+  {
+    "name": "MaskToImage",
+    "display_name": "Convert Mask to Image",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "convert mask"
+    ]
+  },
+  {
+    "name": "MediaPipeFaceMask",
+    "display_name": "Draw Face Mask (MediaPipe)",
+    "category": "image/detection",
+    "python_module": "comfy_extras.nodes_mediapipe",
+    "search_aliases": [
+      "face",
+      "facial",
+      "mediapipe",
+      "face mask",
+      "blazeface",
+      "face detection",
+      "visualize"
+    ]
+  },
+  {
+    "name": "MiniMaxH3FunControlNetApply",
+    "display_name": "Apply MiniMax H3 Fun ControlNet",
+    "category": "model/patch/minimax",
+    "python_module": "comfy_extras.nodes_minimax_h3",
+    "search_aliases": [
+      "minimax controlnet",
+      "h3 controlnet",
+      "video inpaint controlnet"
+    ]
+  },
+  {
+    "name": "MiniMaxH3LatentUpscaleWithModel",
+    "display_name": "MiniMax H3 Latent Upscale With Model",
+    "category": "model/latent/minimax",
+    "python_module": "comfy_extras.nodes_minimax_h3"
+  },
+  {
+    "name": "MoGePanoramaInference",
+    "display_name": "Run MoGe Panorama Inference",
+    "category": "image/geometry estimation",
+    "python_module": "comfy_extras.nodes_moge",
+    "search_aliases": [
+      "moge",
+      "panorama",
+      "depth",
+      "geometry",
+      "depth estimation",
+      "geometry estimation"
+    ]
+  },
+  {
+    "name": "ModelPatchLoader",
+    "display_name": "Load Model Patch",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_model_patch",
+    "experimental": true
+  },
+  {
+    "name": "ModelSave",
+    "display_name": "ModelSave",
+    "category": "model/merging",
+    "python_module": "comfy_extras.nodes_model_merging",
+    "search_aliases": [
+      "export model",
+      "checkpoint save"
+    ]
+  },
+  {
+    "name": "OpenAIGPTImageGIFNode",
+    "display_name": "OpenAI GPT Image 2.6 GIF",
+    "category": "partner/image/OpenAI",
+    "python_module": "comfy_api_nodes.nodes_openai"
+  },
+  {
+    "name": "OpenAIGPTImageNodeV2",
+    "display_name": "OpenAI GPT Image",
+    "category": "partner/image/OpenAI",
+    "python_module": "comfy_api_nodes.nodes_openai"
+  },
+  {
+    "name": "OpenAIGPTImageNodeV3",
+    "display_name": "OpenAI GPT Image 2.6",
+    "category": "partner/image/OpenAI",
+    "python_module": "comfy_api_nodes.nodes_openai"
+  },
+  {
+    "name": "OpenAIGPTImageSVGNode",
+    "display_name": "OpenAI GPT Image 2.6 SVG",
+    "category": "partner/image/OpenAI",
+    "python_module": "comfy_api_nodes.nodes_openai"
+  },
+  {
+    "name": "OpenModelState",
+    "display_name": "Load or Create Model State",
+    "category": "model_state",
+    "python_module": "comfy_extras.nodes_model_state",
+    "search_aliases": [
+      "KV cache",
+      "conversation",
+      "resume"
+    ]
+  },
+  {
+    "name": "OpticalFlowLoader",
+    "display_name": "Load Optical Flow Model",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_void"
+  },
+  {
+    "name": "PhotoMakerEncode",
+    "display_name": "PhotoMaker Encode",
+    "category": "model/conditioning/photomaker",
+    "python_module": "comfy_extras.nodes_photomaker",
+    "experimental": true
+  },
+  {
+    "name": "PhotoMakerLoader",
+    "display_name": "Load PhotoMaker Model",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_photomaker",
+    "experimental": true
+  },
+  {
+    "name": "PreviewImage",
+    "display_name": "Preview Image",
+    "category": "image",
+    "python_module": "nodes",
+    "search_aliases": [
+      "preview",
+      "preview image",
+      "show image",
+      "view image",
+      "display image",
+      "image viewer"
+    ]
+  },
+  {
+    "name": "PrimitiveFloat",
+    "display_name": "Float",
+    "category": "utilities/primitive",
+    "python_module": "comfy_extras.nodes_primitive"
+  },
+  {
+    "name": "PrunaPVideoUpscaleNode",
+    "display_name": "Pruna P-Video Upscale",
+    "category": "partner/video/Pruna",
+    "python_module": "comfy_api_nodes.nodes_pruna"
+  },
+  {
+    "name": "QuadrupleCLIPLoader",
+    "display_name": "Load CLIP (Quadruple)",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_hidream"
+  },
+  {
+    "name": "QwenImageDiffsynthControlnet",
+    "display_name": "Apply Qwen Image DiffSynth ControlNet",
+    "category": "model/patch/qwen",
+    "python_module": "comfy_extras.nodes_model_patch",
+    "experimental": true
+  },
+  {
+    "name": "RecraftCreativeUpscaleNode",
+    "display_name": "Recraft Creative Upscale Image",
+    "category": "partner/image/Recraft",
+    "python_module": "comfy_api_nodes.nodes_recraft"
+  },
+  {
+    "name": "RecraftCrispUpscaleNode",
+    "display_name": "Recraft Crisp Upscale Image",
+    "category": "partner/image/Recraft",
+    "python_module": "comfy_api_nodes.nodes_recraft"
+  },
+  {
+    "name": "RescaleCFG",
+    "display_name": "RescaleCFG",
+    "category": "model/patch",
+    "python_module": "comfy_extras.nodes_model_advanced"
+  },
+  {
+    "name": "ResizeAndPadImage",
+    "display_name": "Resize And Pad Image",
+    "category": "image/transform",
+    "python_module": "comfy_extras.nodes_images",
+    "search_aliases": [
+      "fit to size"
+    ]
+  },
+  {
+    "name": "ResizeImageMaskNode",
+    "display_name": "Resize Image/Mask",
+    "category": "image/transform",
+    "python_module": "comfy_extras.nodes_post_processing",
+    "search_aliases": [
+      "resize",
+      "resize image",
+      "resize mask",
+      "scale",
+      "scale image",
+      "scale mask",
+      "image resize",
+      "change size",
+      "dimensions",
+      "shrink",
+      "enlarge"
+    ]
+  },
+  {
+    "name": "SAM3DBody_Loader",
+    "display_name": "Load SAM3D Body Model",
+    "category": "image/detection",
+    "python_module": "comfy_extras.nodes_sam3d_body"
+  },
+  {
+    "name": "SAM3_TrackToMask",
+    "display_name": "SAM3 Track to Mask",
+    "category": "image/detection",
+    "python_module": "comfy_extras.nodes_sam3"
+  },
+  {
+    "name": "SCAIL2ColoredMask",
+    "display_name": "Create SCAIL-2 Colored Mask",
+    "category": "model/conditioning/wan/scail",
+    "python_module": "comfy_extras.nodes_scail",
+    "experimental": true
+  },
+  {
+    "name": "SD_4XUpscale_Conditioning",
+    "display_name": null,
+    "category": "model/conditioning/stable diffusion upscaler",
+    "python_module": "comfy_extras.nodes_sdupscale"
+  },
+  {
+    "name": "SamplerARVideo",
+    "display_name": "Sampler AR Video",
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_ar_video"
+  },
+  {
+    "name": "SamplerCustom",
+    "display_name": null,
+    "category": "model/sampling/custom",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerCustomAdvanced",
+    "display_name": null,
+    "category": "model/sampling/custom",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerDPMAdaptative",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerDPMPP_2M_SDE",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerDPMPP_2S_Ancestral",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerDPMPP_3M_SDE",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerDPMPP_SDE",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerER_SDE",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerEulerAncestral",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerEulerAncestralCFGPP",
+    "display_name": "SamplerEulerAncestralCFG++",
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerEulerCFGpp",
+    "display_name": "SamplerEulerCFG++",
+    "category": "experimental",
+    "python_module": "comfy_extras.nodes_advanced_samplers",
+    "experimental": true
+  },
+  {
+    "name": "SamplerLCM",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_advanced_samplers"
+  },
+  {
+    "name": "SamplerLCMUpscale",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_advanced_samplers"
+  },
+  {
+    "name": "SamplerLMS",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler"
+  },
+  {
+    "name": "SamplerSASolver",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler",
+    "search_aliases": [
+      "sde"
+    ]
+  },
+  {
+    "name": "SamplerSEEDS2",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_custom_sampler",
+    "search_aliases": [
+      "sde",
+      "exp heun"
+    ]
+  },
+  {
+    "name": "SaveAnimatedPNG",
+    "display_name": "Save Animated PNG",
+    "category": "image",
+    "python_module": "comfy_extras.nodes_images"
+  },
+  {
+    "name": "SaveAnimatedWEBP",
+    "display_name": "Save Animated WEBP",
+    "category": "image",
+    "python_module": "comfy_extras.nodes_images"
+  },
+  {
+    "name": "SaveImage",
+    "display_name": "Save Image",
+    "category": "image",
+    "python_module": "nodes",
+    "search_aliases": [
+      "save",
+      "save image",
+      "export image",
+      "output image",
+      "write image",
+      "download"
+    ]
+  },
+  {
+    "name": "SaveImageAdvanced",
+    "display_name": "Save Image (Advanced)",
+    "category": "image",
+    "python_module": "comfy_extras.nodes_images",
+    "search_aliases": [
+      "save",
+      "save image",
+      "export image",
+      "output image",
+      "write image"
+    ]
+  },
+  {
+    "name": "SaveImageTextDataSetToFolder",
+    "display_name": "Save Image-Text (to Folder)",
+    "category": "image",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "save folder",
+      "save to folder",
+      "save dataset",
+      "save images",
+      "save text",
+      "export dataset"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "SaveImageWebsocket",
+    "display_name": "Save Image (Websocket)",
+    "category": "image",
+    "python_module": "custom_nodes.websocket_image_save"
+  },
+  {
+    "name": "SaveLoRA",
+    "display_name": "Save LoRA Weights",
+    "category": "model/merging",
+    "python_module": "comfy_extras.nodes_train",
+    "search_aliases": [
+      "export lora"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "ScaleROPE",
+    "display_name": null,
+    "category": "model/patch",
+    "python_module": "comfy_extras.nodes_rope",
+    "experimental": true
+  },
+  {
+    "name": "SeedVR2Conditioning",
+    "display_name": "Apply SeedVR2 Conditioning",
+    "category": "model/conditioning",
+    "python_module": "comfy_extras.nodes_seedvr",
+    "search_aliases": [
+      "seedvr2",
+      "upscale",
+      "conditioning"
+    ]
+  },
+  {
+    "name": "SeedVR2PostProcessing",
+    "display_name": "Post-Process SeedVR2 Output",
+    "category": "image/post-processors",
+    "python_module": "comfy_extras.nodes_seedvr",
+    "search_aliases": [
+      "seedvr2",
+      "upscale",
+      "color correction",
+      "color match",
+      "postprocess"
+    ]
+  },
+  {
+    "name": "SeedVR2Preprocess",
+    "display_name": "Pre-Process SeedVR2 Input",
+    "category": "image/pre-processors",
+    "python_module": "comfy_extras.nodes_seedvr",
+    "search_aliases": [
+      "seedvr2",
+      "upscale",
+      "video upscale",
+      "pad",
+      "preprocess"
+    ]
+  },
+  {
+    "name": "SeedVR2TemporalChunk",
+    "display_name": "Split SeedVR2 Latent",
+    "category": "model/latent/seedvr",
+    "python_module": "comfy_extras.nodes_seedvr",
+    "search_aliases": [
+      "seedvr2",
+      "split",
+      "chunk",
+      "temporal",
+      "video upscale",
+      "rebatch"
+    ]
+  },
+  {
+    "name": "SeedVR2TemporalMerge",
+    "display_name": "Merge SeedVR2 Latents",
+    "category": "model/latent/seedvr",
+    "python_module": "comfy_extras.nodes_seedvr",
+    "search_aliases": [
+      "seedvr2",
+      "merge",
+      "temporal",
+      "hann",
+      "crossfade"
+    ]
+  },
+  {
+    "name": "SetLatentNoiseMask",
+    "display_name": "Set Latent Noise Mask",
+    "category": "model/latent",
+    "python_module": "nodes"
+  },
+  {
+    "name": "SetUnionControlNetType",
+    "display_name": "Set Union ControlNet Type",
+    "category": "model/conditioning/controlnet",
+    "python_module": "comfy_extras.nodes_controlnet",
+    "search_aliases": [
+      "set controlnet type",
+      "union controlnet type"
+    ]
+  },
+  {
+    "name": "SolidMask",
+    "display_name": "Create Solid Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask"
+  },
+  {
+    "name": "StableCascade_EmptyLatentImage",
+    "display_name": "Empty Stable Cascade Latent Image",
+    "category": "model/latent/stable cascade",
+    "python_module": "comfy_extras.nodes_stable_cascade"
+  },
+  {
+    "name": "StableCascade_SuperResolutionControlnet",
+    "display_name": null,
+    "category": "experimental/stable cascade",
+    "python_module": "comfy_extras.nodes_stable_cascade",
+    "experimental": true
+  },
+  {
+    "name": "StyleModelLoader",
+    "display_name": "Load Style Model",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  },
+  {
+    "name": "TemporalScoreRescaling",
+    "display_name": "TSR - Temporal Score Rescaling",
+    "category": "model/patch/unet",
+    "python_module": "comfy_extras.nodes_eps"
+  },
+  {
+    "name": "TextOverlay",
+    "display_name": "Draw Text Overlay",
+    "category": "text",
+    "python_module": "comfy_extras.nodes_text_overlay",
+    "search_aliases": [
+      "text",
+      "label",
+      "caption",
+      "subtitle",
+      "watermark",
+      "title",
+      "addlabel",
+      "overlay"
+    ]
+  },
+  {
+    "name": "ThresholdMask",
+    "display_name": "Threshold Mask",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_mask",
+    "search_aliases": [
+      "binary mask"
+    ]
+  },
+  {
+    "name": "TrainLoraNode",
+    "display_name": "Train LoRA",
+    "category": "model/training",
+    "python_module": "comfy_extras.nodes_train",
+    "experimental": true
+  },
+  {
+    "name": "TransformSplat",
+    "display_name": "Transform Splat",
+    "category": "3d/splat",
+    "python_module": "comfy_extras.nodes_gaussian_splat",
+    "search_aliases": [
+      "move splat",
+      "rotate splat",
+      "scale splat",
+      "gaussian transform"
+    ]
+  },
+  {
+    "name": "TripleCLIPLoader",
+    "display_name": "Load CLIP (Triple)",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_sd3"
+  },
+  {
+    "name": "TypeSafeJevPickImage",
+    "display_name": "TypeSafe Jev (Pick Image)",
+    "category": "partner/text/TypeSafe",
+    "python_module": "comfy_api_nodes.nodes_typesafe",
+    "search_aliases": [
+      "pick best",
+      "best image",
+      "select image",
+      "best of",
+      "rank images"
+    ]
+  },
+  {
+    "name": "UNETLoader",
+    "display_name": "Load Diffusion Model",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  },
+  {
+    "name": "UltraTexConditioning",
+    "display_name": "UltraTex Conditioning",
+    "category": "3d/texturing",
+    "python_module": "comfy_extras.nodes_ultratex"
+  },
+  {
+    "name": "UpscaleModelLoader",
+    "display_name": "Load Upscale Model",
+    "category": "model/loaders",
+    "python_module": "comfy_extras.nodes_upscale_model"
+  },
+  {
+    "name": "VAEDecode",
+    "display_name": "VAE Decode",
+    "category": "model/latent",
+    "python_module": "nodes",
+    "search_aliases": [
+      "decode",
+      "decode latent",
+      "latent to image",
+      "render latent"
+    ]
+  },
+  {
+    "name": "VAEDecodeAudio",
+    "display_name": "VAE Decode Audio",
+    "category": "model/latent",
+    "python_module": "comfy_extras.nodes_audio",
+    "search_aliases": [
+      "latent to audio"
+    ]
+  },
+  {
+    "name": "VAEDecodeAudioTiled",
+    "display_name": "VAE Decode Audio (Tiled)",
+    "category": "model/latent",
+    "python_module": "comfy_extras.nodes_audio",
+    "search_aliases": [
+      "latent to audio"
+    ]
+  },
+  {
+    "name": "VAEDecodeHunyuan3D",
+    "display_name": "Hunyuan 3D VAE Decode",
+    "category": "model/latent/hunyuan 3d",
+    "python_module": "comfy_extras.nodes_hunyuan3d"
+  },
+  {
+    "name": "VAEDecodeTiled",
+    "display_name": "VAE Decode (Tiled)",
+    "category": "model/latent",
+    "python_module": "nodes"
+  },
+  {
+    "name": "VAEDecodeTripoSplat",
+    "display_name": "TripoSplat Decode",
+    "category": "model/latent/triposplat",
+    "python_module": "comfy_extras.nodes_triposplat"
+  },
+  {
+    "name": "VAELoader",
+    "display_name": "Load VAE",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  },
+  {
+    "name": "VOIDQuadmaskPreprocess",
+    "display_name": "VOID Quadmask Preprocessor",
+    "category": "image/mask",
+    "python_module": "comfy_extras.nodes_void"
+  },
+  {
+    "name": "VOIDSampler",
+    "display_name": null,
+    "category": "model/sampling/samplers",
+    "python_module": "comfy_extras.nodes_void"
+  },
+  {
+    "name": "VaeDecodeShapeTrellis",
+    "display_name": "Trellis2 VAE Decode Shape",
+    "category": "model/latent/trellis",
+    "python_module": "comfy_extras.nodes_trellis2"
+  },
+  {
+    "name": "VaeDecodeStructureTrellis2",
+    "display_name": "Trellis2 VAE Decode Structure",
+    "category": "model/latent/trellis",
+    "python_module": "comfy_extras.nodes_trellis2"
+  },
+  {
+    "name": "VaeDecodeTextureTrellis",
+    "display_name": "Trellis2 VAE Decode Texture",
+    "category": "model/latent/trellis",
+    "python_module": "comfy_extras.nodes_trellis2"
+  },
+  {
+    "name": "VideoDeflicker",
+    "display_name": "Video Deflicker",
+    "category": "video",
+    "python_module": "comfy_extras.nodes_video_deflicker",
+    "search_aliases": [
+      "temporal consistency",
+      "flicker",
+      "stabilize"
+    ]
+  },
+  {
+    "name": "VideoFrameSample",
+    "display_name": "Sample Video Frame",
+    "category": "video",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "sample frames",
+      "extract frames"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "VideoRandomTemporalCrop",
+    "display_name": "Crop Video (Temporal Random)",
+    "category": "video/transform",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "crop",
+      "crop video",
+      "temporal crop",
+      "truncate video",
+      "random crop"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "VideoTemporalCrop",
+    "display_name": "Crop Video (Temporal)",
+    "category": "video/transform",
+    "python_module": "comfy_extras.nodes_dataset",
+    "search_aliases": [
+      "crop",
+      "crop video",
+      "temporal crop",
+      "truncate video"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "Wan22FunControlToVideo",
+    "display_name": null,
+    "category": "model/conditioning/wan/fun control",
+    "python_module": "comfy_extras.nodes_wan"
+  },
+  {
+    "name": "WanFunControlToVideo",
+    "display_name": null,
+    "category": "model/conditioning/wan/fun control",
+    "python_module": "comfy_extras.nodes_wan"
+  },
+  {
+    "name": "WanUni3CControlnetApply",
+    "display_name": "Apply Wan Uni3C ControlNet",
+    "category": "model/patch/wan",
+    "python_module": "comfy_extras.nodes_model_patch",
+    "experimental": true
+  },
+  {
+    "name": "WavespeedFlashVSRNode",
+    "display_name": "FlashVSR Video Upscale",
+    "category": "partner/video/WaveSpeed",
+    "python_module": "comfy_api_nodes.nodes_wavespeed"
+  },
+  {
+    "name": "WavespeedImageUpscaleNode",
+    "display_name": "WaveSpeed Image Upscale",
+    "category": "partner/image/WaveSpeed",
+    "python_module": "comfy_api_nodes.nodes_wavespeed"
+  },
+  {
+    "name": "ZImageFunControlnet",
+    "display_name": "Apply Fun ControlNet",
+    "category": "model/patch",
+    "python_module": "comfy_extras.nodes_model_patch",
+    "search_aliases": [
+      "z-image controlnet",
+      "qwen image 2.1 controlnet",
+      "controlnet union",
+      "fun controlnet"
+    ],
+    "experimental": true
+  },
+  {
+    "name": "unCLIPCheckpointLoader",
+    "display_name": "Load unCLIP Checkpoint",
+    "category": "model/loaders",
+    "python_module": "nodes"
+  }
+]
