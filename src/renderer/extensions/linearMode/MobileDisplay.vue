@@ -16,6 +16,7 @@ import { APP_MODE_FEEDBACK_FORM_URL } from '@/platform/surveys/appModeFeedback'
 import { useThemeService } from '@/platform/theme/themeService'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -77,15 +78,28 @@ function onClick(index: number) {
   activeIndex.value = index
 }
 
-const workflowOptions = computed(() =>
-  workflowStore.openWorkflows.map((workflow) => ({
+function isAppWorkflow(workflow: ComfyWorkflow): boolean {
+  return workflow.suffix === 'app.json'
+}
+
+const workflowOptions = computed(() => {
+  const apps = workflowStore.persistedWorkflows
+    .filter(isAppWorkflow)
+    .sort((a, b) => a.filename.localeCompare(b.filename))
+  const active = workflowStore.activeWorkflow
+  const workflows =
+    active && !apps.some((workflow) => workflow.path === active.path)
+      ? [active, ...apps]
+      : apps
+  return workflows.map((workflow) => ({
     value: workflow.path,
     label: workflow.filename,
-    icon: workflow.activeState?.extra?.linearMode
-      ? 'icon-[lucide--panels-top-left]'
-      : undefined,
-  })),
-)
+    icon:
+      isAppWorkflow(workflow) || workflow.activeState?.extra?.linearMode
+        ? 'icon-[lucide--panels-top-left]'
+        : undefined,
+  }))
+})
 const activeWorkflowPath = computed({
   get: () => workflowStore.activeWorkflow?.path ?? '',
   set: (path: string) => {
