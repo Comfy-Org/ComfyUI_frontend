@@ -15,15 +15,18 @@ type GlobalSetupDependencies = {
   warn?: (message: string) => void
 }
 
-/** Asks the backend to upgrade `/ws` the way the app's browser origin would. */
+/**
+ * Asks for a `/ws` upgrade at `socketUrl` with the given Origin, the way the
+ * app's page does.
+ */
 function probeSocketUpgrade(
-  apiUrl: string,
+  socketUrl: string,
   origin: string,
 ): Promise<number | null> {
   return new Promise((resolve) => {
-    // Only plain-HTTP backends are probed; request() throws on any other scheme.
-    if (new URL(apiUrl).protocol !== 'http:') return resolve(null)
-    const upgrade = request(`${apiUrl}/ws`, {
+    // Only plain-HTTP pages are probed; request() throws on any other scheme.
+    if (new URL(socketUrl).protocol !== 'http:') return resolve(null)
+    const upgrade = request(socketUrl, {
       headers: {
         Connection: 'Upgrade',
         Upgrade: 'websocket',
@@ -64,17 +67,20 @@ async function warnIfSocketOriginRefused(
   const apiUrl = resolveLocalSetupApiUrl(env)
   const testUrl = env.PLAYWRIGHT_TEST_URL
   if (!apiUrl || !testUrl) return
-  let origin: string
+  let page: URL
   try {
-    origin = new URL(testUrl).origin
+    page = new URL(testUrl)
   } catch {
     return
   }
-  if (origin === new URL(apiUrl).origin) return
+  // The app opens `/ws` on its own page host (see ComfyApi), so a dev proxy in
+  // front of the backend is part of the route the browser takes.
+  const base = page.pathname.split('/').slice(0, -1).join('/')
+  const socketUrl = `${page.origin}${base}/ws`
 
   let status: number | null
   try {
-    status = await probe(apiUrl, origin)
+    status = await probe(socketUrl, page.origin)
   } catch {
     return
   }
@@ -82,7 +88,7 @@ async function warnIfSocketOriginRefused(
 
   warn(
     [
-      `ComfyUI at ${apiUrl} refused a WebSocket from origin ${origin} (HTTP 403).`,
+      `${socketUrl} refused a WebSocket from origin ${page.origin} (HTTP 403); backend ${apiUrl}.`,
       'The app will not receive feature_flags after its socket is replaced, so',
       'tests that switch accounts lose their server-flag overrides and fail',
       'with a missing Agent panel. Start the backend with',

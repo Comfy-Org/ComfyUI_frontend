@@ -220,7 +220,7 @@ describe('browser test global setup', () => {
       await run({ probeSocket, warn })
 
       expect(probeSocket).toHaveBeenCalledWith(
-        'http://localhost:8199',
+        'http://127.0.0.1:6200/ws',
         'http://127.0.0.1:6200',
       )
       expect(warn).toHaveBeenCalledWith(
@@ -239,15 +239,37 @@ describe('browser test global setup', () => {
       },
     )
 
-    it('does not probe when the app and backend share an origin', async () => {
+    // With only PLAYWRIGHT_TEST_URL set the setup URL falls back to it, and
+    // a proxy that rewrites Host can still refuse the socket.
+    it('probes the app origin when the setup URL falls back to it', async () => {
       const probeSocket = vi.fn(() => Promise.resolve(403))
+      const warn = vi.fn()
 
       await run({
-        env: { CI: '1', PLAYWRIGHT_TEST_URL: 'http://localhost:8188' },
+        env: { CI: '1', PLAYWRIGHT_TEST_URL: 'http://localhost:5173' },
+        probeSocket,
+        warn,
+      })
+
+      expect(probeSocket).toHaveBeenCalledWith(
+        'http://localhost:5173/ws',
+        'http://localhost:5173',
+      )
+      expect(warn).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the page path prefix in the socket URL', async () => {
+      const probeSocket = vi.fn(() => Promise.resolve(101))
+
+      await run({
+        env: { ...env, PLAYWRIGHT_TEST_URL: 'http://127.0.0.1:6200/comfy/' },
         probeSocket,
       })
 
-      expect(probeSocket).not.toHaveBeenCalled()
+      expect(probeSocket).toHaveBeenCalledWith(
+        'http://127.0.0.1:6200/comfy/ws',
+        'http://127.0.0.1:6200',
+      )
     })
 
     it.for([
@@ -261,15 +283,15 @@ describe('browser test global setup', () => {
       ).resolves.toBeUndefined()
     })
 
-    it('leaves an https local backend to the real probe without aborting', async () => {
+    it('leaves an https app page to the real probe without aborting', async () => {
       const warn = vi.fn()
 
       await expect(
         runSetup({
           env: {
             CI: '1',
-            PLAYWRIGHT_SETUP_API_URL: 'https://localhost:8188',
-            PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
+            PLAYWRIGHT_SETUP_API_URL: 'http://localhost:8188',
+            PLAYWRIGHT_TEST_URL: 'https://localhost:5173',
           },
           fetch: vi.fn<typeof fetch>(() => Promise.resolve(response(200))),
           backup: vi.fn(),
