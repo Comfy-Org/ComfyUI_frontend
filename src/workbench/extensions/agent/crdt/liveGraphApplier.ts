@@ -3053,24 +3053,13 @@ export class LiveGraphApplier {
     const holds = this.deps.holdsLocalInteriorDelete
     const nodes = changes.interiorAdds
     if (!holds || !nodes?.size) return changes
-    const dropNodes = new Map<string, Set<string>>()
-    for (const [definitionId, ids] of nodes) {
-      const held = [...ids].filter((id) => holds(definitionId, id))
-      if (held.length) dropNodes.set(definitionId, new Set(held))
-    }
+    const dropNodes = heldInteriorAdds(nodes, holds)
     if (!dropNodes.size) return changes
-    const dropLinks = new Map<string, Set<string>>()
-    const docLinks = readSubgraphInteriorLinks(doc)
-    for (const [definitionId, keys] of changes.interiorLinkAdds ?? []) {
-      const held = dropNodes.get(definitionId)
-      const links = docLinks.get(definitionId)
-      if (!held || !links) continue
-      const dropped = [...keys].filter((key) => {
-        const link = links.get(key)
-        return !!link && (held.has(link.origin) || held.has(link.target))
-      })
-      if (dropped.length) dropLinks.set(definitionId, new Set(dropped))
-    }
+    const dropLinks = linkAddsAt(
+      changes.interiorLinkAdds,
+      readSubgraphInteriorLinks(doc),
+      dropNodes,
+    )
     return {
       interiorAdds: withoutKeys(nodes, dropNodes),
       interiorLinkAdds: withoutKeys(changes.interiorLinkAdds, dropLinks),
@@ -5489,6 +5478,39 @@ function safeCompareStamps(a: StampKey, b: StampKey): -1 | 0 | 1 {
   } catch {
     return 0
   }
+}
+
+/** The interior additions `holds` names, per definition. */
+function heldInteriorAdds(
+  adds: ReadonlyMap<string, ReadonlySet<string>>,
+  holds: (definitionId: string, nodeId: string) => boolean,
+): Map<string, Set<string>> {
+  const held = new Map<string, Set<string>>()
+  for (const [definitionId, ids] of adds) {
+    const named = [...ids].filter((id) => holds(definitionId, id))
+    if (named.length) held.set(definitionId, new Set(named))
+  }
+  return held
+}
+
+/** The link additions with an end at one of `nodes`, per definition. */
+function linkAddsAt(
+  linkAdds: ReadonlyMap<string, ReadonlySet<string>> | undefined,
+  docLinks: ReadonlyMap<string, ReadonlyMap<string, InteriorLink>>,
+  nodes: ReadonlyMap<string, ReadonlySet<string>>,
+): Map<string, Set<string>> {
+  const at = new Map<string, Set<string>>()
+  for (const [definitionId, keys] of linkAdds ?? []) {
+    const ends = nodes.get(definitionId)
+    const links = docLinks.get(definitionId)
+    if (!ends || !links) continue
+    const touching = [...keys].filter((key) => {
+      const link = links.get(key)
+      return !!link && (ends.has(link.origin) || ends.has(link.target))
+    })
+    if (touching.length) at.set(definitionId, new Set(touching))
+  }
+  return at
 }
 
 function withoutKeys(

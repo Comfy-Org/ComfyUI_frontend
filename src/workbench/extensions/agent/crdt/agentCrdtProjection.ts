@@ -199,6 +199,47 @@ function heldDeleteKey(definitionId: string, nodeId: string): string {
   return JSON.stringify([definitionId, nodeId])
 }
 
+/** The hold a restored interior `delete_node` places, if `op` is one. */
+function restoredDeleteHold(root: LGraph, op: Op): HeldInteriorDelete | null {
+  if (op.op !== 'delete_node' || !op.path?.length) return null
+  const definitionId = liveDefinitionAt(root, op.path.map(String))
+  if (definitionId === null) return null
+  return { definitionId, nodeId: String(op.node_id), opId: op.op_id }
+}
+
+function addKeyed(
+  keyed: Map<string, Set<string>>,
+  definitionId: string,
+  id: string,
+): void {
+  const ids = keyed.get(definitionId) ?? new Set<string>()
+  ids.add(id)
+  keyed.set(definitionId, ids)
+}
+
+/**
+ * The frame that builds again each lifted interior the document still holds,
+ * with its links, or null when the document holds none of them.
+ */
+function rebuildChanges(
+  doc: Y.Doc,
+  lifted: readonly InteriorAddress[],
+): FrameChanges | null {
+  const types = readSubgraphInteriorTypes(doc)
+  const docLinks = readSubgraphInteriorLinks(doc)
+  const interiorAdds = new Map<string, Set<string>>()
+  const interiorLinkAdds = new Map<string, Set<string>>()
+  for (const { definitionId, nodeId } of lifted) {
+    if (!types.get(definitionId)?.has(nodeId)) continue
+    addKeyed(interiorAdds, definitionId, nodeId)
+    for (const [key, link] of docLinks.get(definitionId) ?? [])
+      if (link.origin === nodeId || link.target === nodeId)
+        addKeyed(interiorLinkAdds, definitionId, key)
+  }
+  if (!interiorAdds.size) return null
+  return { ...linkChanges(new Set()), interiorAdds, interiorLinkAdds }
+}
+
 function interiorAddressOf(node: LGraphNode): InteriorAddress | null {
   const graph = node.graph
   if (!graph || graph.isRootGraph) return null
@@ -377,15 +418,8 @@ export class AgentCrdtProjection {
     const held =
       this.heldDeletes.get(workflowId) ?? new Map<string, HeldInteriorDelete>()
     for (const op of ops) {
-      if (op.op !== 'delete_node' || !op.path?.length) continue
-      const definitionId = liveDefinitionAt(root, op.path.map(String))
-      if (definitionId === null) continue
-      const nodeId = String(op.node_id)
-      held.set(heldDeleteKey(definitionId, nodeId), {
-        definitionId,
-        nodeId,
-        opId: op.op_id,
-      })
+      const hold = restoredDeleteHold(root, op)
+      if (hold) held.set(heldDeleteKey(hold.definitionId, hold.nodeId), hold)
     }
     if (held.size) this.heldDeletes.set(workflowId, held)
   }
@@ -400,8 +434,27 @@ export class AgentCrdtProjection {
     ops: readonly Op[],
     applied: ReadonlySet<string>,
   ): Extract<FrameOutcome, { applied: true }> | null {
+    const lifted = this.liftRestoredDeletes(workflowId, ops, applied)
+    const target = this.targets.get(workflowId)
+    if (!lifted.length || !target || !this.getGraph()) return null
+    const doc = target.follower.doc
+    if (!hasReadableSchema(doc)) return null
+    const changes = rebuildChanges(doc, lifted)
+    if (!changes) return null
+    return this.apply(workflowId, target, changes, {
+      actor: 'agent:settle',
+      opIds: lifted.map((hold) => hold.opId),
+    })
+  }
+
+  /** Drops the holds `ops` settled; returns those the host did not apply. */
+  private liftRestoredDeletes(
+    workflowId: string,
+    ops: readonly Op[],
+    applied: ReadonlySet<string>,
+  ): HeldInteriorDelete[] {
     const held = this.heldDeletes.get(workflowId)
-    if (!held) return null
+    if (!held) return []
     const settled = new Set(ops.map((op) => op.op_id))
     const lifted: HeldInteriorDelete[] = []
     for (const [key, hold] of Array.from(held)) {
@@ -410,34 +463,7 @@ export class AgentCrdtProjection {
       if (!applied.has(hold.opId)) lifted.push(hold)
     }
     if (held.size === 0) this.heldDeletes.delete(workflowId)
-    const target = this.targets.get(workflowId)
-    if (!lifted.length || !target || !this.getGraph()) return null
-    const doc = target.follower.doc
-    if (!hasReadableSchema(doc)) return null
-    const types = readSubgraphInteriorTypes(doc)
-    const docLinks = readSubgraphInteriorLinks(doc)
-    const interiorAdds = new Map<string, Set<string>>()
-    const interiorLinkAdds = new Map<string, Set<string>>()
-    for (const { definitionId, nodeId } of lifted) {
-      if (!types.get(definitionId)?.has(nodeId)) continue
-      interiorAdds.set(
-        definitionId,
-        new Set([...(interiorAdds.get(definitionId) ?? []), nodeId]),
-      )
-      for (const [key, link] of docLinks.get(definitionId) ?? [])
-        if (link.origin === nodeId || link.target === nodeId)
-          interiorLinkAdds.set(
-            definitionId,
-            new Set([...(interiorLinkAdds.get(definitionId) ?? []), key]),
-          )
-    }
-    if (!interiorAdds.size) return null
-    return this.apply(
-      workflowId,
-      target,
-      { ...linkChanges(new Set()), interiorAdds, interiorLinkAdds },
-      { actor: 'agent:settle', opIds: lifted.map((hold) => hold.opId) },
-    )
+    return lifted
   }
 
   /** Releases the hold on these ops; `readBack` replays turned-away values. */
