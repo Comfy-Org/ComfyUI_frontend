@@ -193,7 +193,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
 }))
 
 vi.mock(import('./crdtLog'), { spy: true })
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: telemetryState.reportError,
@@ -204,8 +204,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { graph: null, canvas: null },
 }))
 
+import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { reportAgentSocketCredentialRefused } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 import { clearDevEvents, devEvents } from './crdtLog'

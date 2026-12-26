@@ -436,6 +436,11 @@ export class AgentFollowerHostSocket {
     return this.heldBatches.flatMap((batch) => batch.ops)
   }
 
+  /** Loses every held batch in transit, so the host never judges it. */
+  dropHeldClientOps(): WireOpEnvelope[] {
+    return this.heldBatches.splice(0).flatMap((batch) => batch.ops)
+  }
+
   /** Judges the oldest held batch exactly as an `apply` host judges a new one. */
   releaseHeldClientOps(): WireOpEnvelope[] {
     const batch = this.heldBatches.shift()
@@ -446,6 +451,11 @@ export class AgentFollowerHostSocket {
       batch.tab,
     )
     return batch.ops
+  }
+
+  /** Judges every held batch, oldest first, as {@link releaseHeldClientOps} would. */
+  releaseEveryHeldClientOp(): void {
+    while (this.heldBatches.length > 0) this.releaseHeldClientOps()
   }
 
   /** Judges held batches then `later` as one step; returns the update and unsent acks. */
