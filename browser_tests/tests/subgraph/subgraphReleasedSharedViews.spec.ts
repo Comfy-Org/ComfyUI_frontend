@@ -44,7 +44,7 @@ function enterFromBothViews(comfyPage: ComfyPage) {
     const interiors = [first, win.__secondView].map((view) => {
       view.openSubgraph(instance.subgraph, instance)
       if (view.graph !== instance.subgraph) return null
-      return view.graph.nodes.map((node) => String(node.type)).sort()
+      return view.graph.nodes.map((node) => node.type).sort()
     })
     const views = instance.subgraph.list_of_graphcanvas
     if (views?.[0] !== first || views[1] !== win.__secondView)
