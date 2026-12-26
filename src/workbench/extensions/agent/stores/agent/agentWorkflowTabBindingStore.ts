@@ -204,6 +204,17 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       }
     }
 
+    // Another tab moved the original. This tab's instance still sits at the
+    // old path, so keeping it would write that path back on the next change.
+    function dropMovedSaveAsSources(next: PersistedBindings): void {
+      for (const [workflowId, tab] of saveAsSources) {
+        const source = Object.hasOwn(next, workflowId)
+          ? next[workflowId].saveAsSource
+          : undefined
+        if (source?.tabPath !== tab.path) saveAsSources.delete(workflowId)
+      }
+    }
+
     function syncFromStorage(event: StorageEvent): void {
       if (!isStorageEventForBindings(event)) return
       const serialized = readStoredBindings(
@@ -215,6 +226,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (stored === undefined) return
       const next = nextBindingsFrom(stored)
       dropChangedOwners(next)
+      dropMovedSaveAsSources(next)
       tabByWorkflow.value = next
       workflows.openWorkflows
         .map((tab) => ({ tab, path: tab.path }))
@@ -339,7 +351,13 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           tab.isTemporary
         )
           continue
+        // An unloaded tab only proves the path. Read its document first, so a
+        // file that replaced the original there is never taken for it.
         const graphId = graphIdOf(tab)
+        if (source.graphId !== null && graphId === undefined) {
+          void tab.load().catch(() => {})
+          continue
+        }
         if (
           source.graphId !== null &&
           graphId !== undefined &&
@@ -443,6 +461,14 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         persistSaveAsSourcePaths()
       },
       { immediate: true },
+    )
+
+    watch(
+      (): string =>
+        workflows.openWorkflows
+          .map((tab) => `${tab.path}\u0000${graphIdOf(tab) ?? ''}`)
+          .join('\n'),
+      () => workflows.openWorkflows.forEach(restoreSaveAsSource),
     )
 
     function followSavedAs({ source, target }: WorkflowSavedAsEvent): void {
