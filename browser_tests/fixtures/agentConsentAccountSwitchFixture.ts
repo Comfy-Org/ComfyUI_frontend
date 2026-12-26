@@ -53,7 +53,7 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
   accountSwitch: AccountSwitch
 }>({
   accountSwitch: [
-    async ({ page }, use) => {
+    async ({ page, agentConsentWebSession }, use) => {
       let account: Account = 'boot'
       let holding = false
       let releaseWorkspaceList = () => {}
@@ -69,10 +69,13 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
         await route.fallback()
       })
       await page.route('**/api/auth/session', async (route) => {
+        // Only the stateful session mock records boot POSTs for later GETs.
+        if (account === 'boot' && !agentConsentWebSession)
+          return route.fallback()
         if (route.request().method() === 'POST')
           return route.fulfill(jsonRoute({ success: true }))
-        if (route.request().method() !== 'GET') return route.fallback()
-        if (account === 'boot') return route.fallback()
+        if (account === 'boot' || route.request().method() !== 'GET')
+          return route.fallback()
         await route.fulfill({
           headers: {
             'set-cookie': `${WEB_SESSION_COOKIE.name}=${SWITCHED_ACCOUNTS[account].uid}; Path=/; HttpOnly`,
