@@ -431,13 +431,15 @@ export function useAttachment(options: UseAttachmentOptions) {
     return (): undefined => {
       const failureCause = uploadFailureCause(cause)
       const unreadable = failureCause === 'file_unreadable'
+      const sessionEnded = failureCause === 'http_401'
       reportError(new Error('Agent attachment upload failed'), {
         surface: 'agent',
         errorType,
-        ...(unreadable && { level: 'warning' as const }),
+        ...((unreadable || sessionEnded) && { level: 'warning' as const }),
+        ...(sessionEnded && { sentryMode: 'never' as const }),
         fingerprint: [errorType, failureCause],
         tags: {
-          failure_kind: 'caught_unexpected',
+          failure_kind: sessionEnded ? 'session_ended' : 'caught_unexpected',
           feature_area: 'agent',
           operation: 'save',
           outcome: 'failed',
@@ -462,7 +464,9 @@ export function useAttachment(options: UseAttachmentOptions) {
           i18n.global.t(
             unreadable
               ? 'agent.attachmentUnreadable'
-              : 'agent.attachmentUploadFailed',
+              : sessionEnded
+                ? 'agent.attachmentSessionEnded'
+                : 'agent.attachmentUploadFailed',
             { name: file.name },
           ),
         )
