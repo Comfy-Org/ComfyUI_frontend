@@ -948,7 +948,7 @@ export function docLinksIncident(doc: Y.Doc, nodeId: string): DocLink[] {
  */
 function placeholderInputSlot(
   target: LGraphNode,
-  documentNames: readonly (string | undefined)[] | null,
+  documentNames: readonly (string | undefined)[] | null | undefined,
   documentSlot: number,
 ): number | undefined {
   if (!documentNames?.includes(undefined)) return undefined
@@ -961,14 +961,30 @@ function placeholderInputSlot(
   return aligned ? documentSlot : undefined
 }
 
+/**
+ * The live input a document input slot lands on: its document index when the
+ * node's unnamed inputs make that unambiguous, otherwise the by-name
+ * {@link resolveLiveInputSlot}. Every path that connects or matches a link at
+ * a document input reads this, so a cable that lands on an input is also
+ * found there again.
+ */
+function documentInputSlot(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null | undefined,
+  documentSlot: number,
+): number {
+  return (
+    placeholderInputSlot(target, documentNames, documentSlot) ??
+    resolveLiveInputSlot(target, documentNames, documentSlot)
+  )
+}
+
 function liveTargetInput(
   target: LGraphNode,
   documentNames: readonly (string | undefined)[] | null,
   documentSlot: number,
 ): { slot: number; name: string | undefined } {
-  const slot =
-    placeholderInputSlot(target, documentNames, documentSlot) ??
-    resolveLiveInputSlot(target, documentNames, documentSlot)
+  const slot = documentInputSlot(target, documentNames, documentSlot)
   return {
     slot,
     name:
@@ -3351,7 +3367,7 @@ export class LiveGraphApplier {
     if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const targetSlot = target
-      ? resolveLiveInputSlot(
+      ? documentInputSlot(
           target,
           slotNames?.get(link.target)?.inputs,
           link.targetSlot,
@@ -3409,11 +3425,7 @@ export class LiveGraphApplier {
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const names = (id: string) => slotNames?.get(id)
     const targetSlot = target
-      ? resolveLiveInputSlot(
-          target,
-          names(link.target)?.inputs,
-          link.targetSlot,
-        )
+      ? documentInputSlot(target, names(link.target)?.inputs, link.targetSlot)
       : -1
     const originSlot = origin
       ? liveOutputSlot(origin, names(link.origin)?.outputs, link.originSlot)
@@ -5289,7 +5301,7 @@ function linkedInteriors(
     if (
       String(live.target_id) === liveId &&
       live.target_slot ===
-        resolveLiveInputSlot(
+        documentInputSlot(
           node,
           slotNames?.get(link.target)?.inputs,
           link.targetSlot,
@@ -5648,7 +5660,7 @@ function joinsInteriorLink(
         link.originSlot,
       ) &&
     live.target_slot ===
-      resolveLiveInputSlot(
+      documentInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,

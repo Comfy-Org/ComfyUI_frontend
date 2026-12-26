@@ -1,5 +1,6 @@
 import {
   applyOps,
+  mint,
   nodesMap,
   OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
@@ -15,6 +16,11 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'
@@ -738,4 +744,77 @@ describe('LiveGraphApplier unnamed slots in a user workflow', () => {
       })
     },
   )
+})
+
+describe('LiveGraphApplier unnamed slots inside a subgraph', () => {
+  function addInterior(subgraph: Subgraph, id: number, type: string) {
+    const node = LiteGraph.createNode(type)
+    assert(node)
+    node.id = toNodeId(id)
+    subgraph.add(node)
+    return node
+  }
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059337207
+  it('removes an interior cable the document drops from an empty-named input after an unnamed one', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+    const source = addInterior(subgraph, 1, 'TestSource')
+    const target = addInterior(subgraph, 2, 'Anything Everywhere')
+    // Live as the applier configures a tolerated node: unnamed reads as ''.
+    target.inputs[0].name = ''
+    target.addInput('', '*')
+    const link = source.connect(0, target, 1)
+    assert(link)
+    const definition = subgraph.asSerialisable()
+    // The document keeps the workflow's unnamed first input.
+    definition.nodes = definition.nodes.map((node) =>
+      String(node.id) === String(target.id)
+        ? {
+            ...node,
+            inputs: node.inputs?.map((input, index) =>
+              index === 0 ? ({ link: null } as typeof input) : input,
+            ),
+          }
+        : node,
+    )
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: 10, type: subgraph.id }],
+        links: [],
+        definitions: { subgraphs: [definition] },
+      },
+      CATALOG,
+    )
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(target.inputs[1].link).toBe(link.id)
+
+    const dropped = {
+      ...definition,
+      links: [],
+      nodes: definition.nodes.map((node) => ({
+        ...node,
+        inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
+      })),
+    }
+    const minted = mint(
+      { nodes: [], links: [], definitions: { subgraphs: [dropped] } },
+      CATALOG,
+    )
+      .getMap<unknown>('definitions')
+      .get(subgraph.id)
+    assert(minted instanceof Y.Map)
+    doc.getMap<unknown>('definitions').set(subgraph.id, minted.clone())
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    expect(target.inputs.map((input) => input.link ?? null)).toEqual([
+      null,
+      null,
+    ])
+    expect(subgraph.links.has(link.id)).toBe(false)
+  })
 })
