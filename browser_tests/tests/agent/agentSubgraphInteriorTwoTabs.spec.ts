@@ -3167,6 +3167,26 @@ test.describe(
         await close()
       }
 
+      // The saved canvas renumbers the seed sampler and includes the peer's
+      // additions. Label only the original pair as seed nodes on both reloads.
+      const seedSampler = zComfyWorkflow
+        .parse(saved)
+        .definitions?.subgraphs[0].nodes.find(
+          (node) => node.type === 'KSampler' && String(node.id) !== sampler,
+        )
+      assert(seedSampler)
+      const seedIds = [INTERIOR_ID, String(seedSampler.id)]
+      async function expectReplacement(peers: Tab[]) {
+        await expectConverged(
+          host,
+          peers.map((tab) => ({ ...tab, seedIds })),
+        )
+        await Promise.all(peers.map(({ page }) => redraw(page)))
+        expect(
+          await Promise.all(peers.map((tab) => feed(tab, sampler))),
+        ).toEqual(['seed encoder', 'seed encoder'])
+      }
+
       const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
       try {
         const [first, second] = reopened.tabs
@@ -3188,26 +3208,31 @@ test.describe(
         })
 
         await test.step('the document then receives the replacement and both tabs still show it', async () => {
-          const { update } = host.coalesce(() => host.applyWire(pending))
+          // The wire already looks correct. Only this frame adds the encoder.
+          const before = documentShape(host).nodes.length
+          const { update } = host.coalesce(() => {
+            assert(host.applyWire(pending).update)
+            host.apply([encoderAdd(host, 51, [100, 1500], true)])
+          })
+          expect(documentShape(host).nodes).toHaveLength(before + 1)
           expect(documentShape(host).links).toEqual([
             'CLIPTextEncode:0->new KSampler:1',
           ])
           sendToAll(reopened.tabs, update)
-          await expect
-            .poll(
-              async () => {
-                await Promise.all(reopened.tabs.map(({ page }) => redraw(page)))
-                return Promise.all(
-                  reopened.tabs.map((tab) => feed(tab, sampler)),
-                )
-              },
-              { timeout: 15_000 },
-            )
-            .toEqual(['seed encoder', 'seed encoder'])
+          await expectReplacement(reopened.tabs)
         })
       } finally {
         await reopened.close()
       }
+
+      await test.step('both fresh tabs recover the replacement and new encoder from the updated document', async () => {
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        try {
+          await expectReplacement(fresh.tabs)
+        } finally {
+          await fresh.close()
+        }
+      })
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26097
