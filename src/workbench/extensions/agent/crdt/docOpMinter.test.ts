@@ -5684,7 +5684,7 @@ describe('attachDocOpMinter', () => {
       return { node, widget }
     }
 
-    it('mints the default of every field of a row added after a removal', async () => {
+    it('mints the default of every field of a row added after a removal, then its continued value', async () => {
       const { node, widget } = seedGroup()
 
       widget('loras.1').callback?.(undefined)
@@ -5703,6 +5703,7 @@ describe('attachDocOpMinter', () => {
         setWidget('loras.1.lora_name', 'A'),
         setWidget('loras.1.seed', 1),
         setWidget('loras.1.seed.0', 'randomize'),
+        setWidget('loras.1.lora_name', 'B'),
       ])
     })
 

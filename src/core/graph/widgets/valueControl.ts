@@ -1,6 +1,9 @@
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
 
-import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
+import {
+  isInDirectory,
+  sortFilenamesCaseInsensitive,
+} from '@/core/graph/widgets/comboValueOrder'
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
@@ -67,10 +70,17 @@ function buildComboFilter(
   return (item: string) => item.toLocaleLowerCase().includes(lower)
 }
 
+interface NextValueOptions {
+  comboFilter?: string
+  nodeId?: unknown
+  directory?: readonly string[]
+  from?: string | number
+}
+
 export function computeNextControlledValue(
   target: IBaseWidget,
   mode: ValueControlMode,
-  options: { comboFilter?: string; nodeId?: unknown } = {},
+  options: NextValueOptions = {},
 ): IBaseWidget['value'] | undefined {
   if (mode === 'fixed') return undefined
 
@@ -84,7 +94,7 @@ export function computeNextControlledValue(
 function computeNextComboValue(
   target: IComboWidget,
   mode: ValueControlMode,
-  { comboFilter, nodeId }: { comboFilter?: string; nodeId?: unknown },
+  { comboFilter, nodeId, directory, from = target.value }: NextValueOptions,
 ): IBaseWidget['value'] | undefined {
   const rawValues = target.options.values
   if (!Array.isArray(rawValues)) return undefined
@@ -94,7 +104,7 @@ function computeNextComboValue(
       (value): value is string | number =>
         typeof value === 'string' || typeof value === 'number',
     ),
-  )
+  ).filter((value) => !directory || isInDirectory(String(value), directory))
   const check = buildComboFilter(comboFilter, nodeId)
   const values = check
     ? allValues.filter((value) => check(String(value)))
@@ -110,7 +120,7 @@ function computeNextComboValue(
     return undefined
   }
 
-  let currentIndex = findComboValueIndex(values, target.value)
+  let currentIndex = findComboValueIndex(values, from)
   const length = values.length
 
   switch (mode) {
