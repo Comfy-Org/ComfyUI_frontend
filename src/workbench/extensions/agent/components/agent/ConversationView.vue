@@ -42,7 +42,6 @@ const {
   paywallPresentation?: AgentPaywallPresentation
   editableTurnId?: TurnId | null
   answeringAskIds?: ReadonlySet<string>
-  /** The standing Out of credits card is up for this chat. */
   creditsStopped?: boolean
 }>()
 const emit = defineEmits<{
@@ -227,11 +226,6 @@ watch(
   },
 )
 
-// A credits stop explains itself at the end of the transcript: the standing
-// card, an inline paywall or no-funds pause, or a send refused for credits.
-// Reveal it once when each stop lands, even if the user had scrolled up to
-// watch the work, and keep following so stop text that arrives later shows
-// too. A stop that just stays up does not pull the user back down.
 const latestEntryHasCreditsStop = computed(() => {
   const last = entries.at(-1)
   if (!last) return false
