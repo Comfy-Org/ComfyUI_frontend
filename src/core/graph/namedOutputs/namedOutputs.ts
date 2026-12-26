@@ -447,9 +447,19 @@ export function connectGetter(
   const current = tracked(output)
   const link = connectFrom(output, input)
   if (!link) return
-  useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
+  presentAsGetter(graph, current(), link.id, label)
+}
+
+/** Hides the link from `output` as a getter labeled `label` and names the output with it. */
+export function presentAsGetter(
+  graph: LGraph,
+  output: SourceRef,
+  linkId: LinkId,
+  label: string,
+): void {
+  useLinkPresentationStore().patch(graphScopeOf(graph), linkId, {
     hidden: true,
-    label: (label && claimName(graph, current(), label)) || undefined,
+    label: (label && claimName(graph, output, label)) || undefined,
   })
 }
 
