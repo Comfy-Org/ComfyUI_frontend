@@ -4812,14 +4812,7 @@ class InteriorPairing {
             hasEvidence(interior, live, minimum, this.renumbered),
           ),
         )
-        if (
-          node &&
-          only(
-            this.docs.filter((doc) =>
-              hasEvidence(doc, node, minimum, this.renumbered),
-            ),
-          )
-        ) {
+        if (node && only(this.contenders(node, minimum)) === interior) {
           // Position and widgets together identify the node. One of them
           // alone also fits the user's own copy of it.
           if (interiorEvidence(interior, node) >= 2) this.pair(interior, node)
@@ -4827,6 +4820,25 @@ class InteriorPairing {
         }
       }
     }
+  }
+
+  /**
+   * Document nodes with evidence for `node`. A stamped node that reaches it
+   * only as a possible renumbering yields to an unstamped seed: the seed was
+   * on the canvas when it loaded, and a peer's addition at its position was
+   * not, so the addition is built separately instead of hiding the seed.
+   */
+  private contenders(node: LGraphNode, minimum: number): DocInterior[] {
+    const docs = this.docs.filter((doc) =>
+      hasEvidence(doc, node, minimum, this.renumbered),
+    )
+    if (!docs.some((doc) => !doc.stamped)) return docs
+    return docs.filter(
+      (doc) =>
+        !doc.stamped ||
+        String(node.id) === doc.id ||
+        interiorEvidence(doc, node) === 2,
+    )
   }
 
   /** Pairs an unstamped seed that is the only unpaired node of its type. */

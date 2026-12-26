@@ -457,6 +457,58 @@ describe('subgraph interior identity on reopen', () => {
     expect(sinks).toContain(seed)
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057807002
+  it('keeps a renumbered seed and a stamped peer sink at its position apart after the colliding root node is deleted', () => {
+    const state = start(['prompt', 'sink'])
+    const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+    const seed = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    apply(state, { op: 'delete_node', node_id: 8, removed_links: [] }, 1)
+    state.graph.remove(state.graph.getNodeById(toNodeId(8))!)
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'sink',
+        pos: [...seed.pos],
+        node: {
+          id: 50,
+          type: 'sink',
+          pos: [...seed.pos],
+          inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      2,
+    )
+    const send = reopen(state)
+    const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+    expect(sinks).toHaveLength(2)
+    expect(sinks).toContain(seed)
+    apply(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 40,
+        from_node: 7,
+        from_slot: 0,
+        to_node: 8,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      3,
+    )
+    send()
+    const links = [...state.subgraph.links.values()].filter(
+      (l) => Number(l.origin_id) >= 0,
+    )
+    expect(links.map((l) => [l.origin_id, l.target_id])).toEqual([
+      [prompt.id, seed.id],
+    ])
+  })
+
   it('builds a widgetless peer replacement elsewhere instead of adopting the stale node', () => {
     const state = start(['prompt', 'sink'])
     const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!

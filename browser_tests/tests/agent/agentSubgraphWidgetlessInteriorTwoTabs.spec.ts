@@ -311,6 +311,67 @@ test.describe(
         }
       })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057807002
+    test('a renumbered seed keeps its links beside a peer sink added at its position after the colliding root node is deleted', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      // Load renumbered sink 14 to 15 because root node 14 held its id, and
+      // autosave kept 15. The user then deleted root node 14.
+      const RENUMBERED_ID = 15
+      const PEER_ID = 50
+      const saved = structuredClone(seed)
+      saved.nodes = saved.nodes.filter((n) => n.id !== LOWER_ID)
+      const definition = saved.definitions.subgraphs[0]
+      const lower = definition.nodes.find((n) => n.id === LOWER_ID)!
+      lower.id = RENUMBERED_ID
+      saved.last_node_id = RENUMBERED_ID
+      definition.state.lastNodeId = RENUMBERED_ID
+      const doc = agentSubgraphHostDocFor(seed)
+      doc.apply([{ op: 'delete_node', node_id: LOWER_ID, removed_links: [] }])
+      const added = addSink(LOWER_ID)
+      doc.apply([
+        { ...added, node_id: PEER_ID, node: { ...added.node, id: PEER_ID } },
+      ])
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      const sinks = (page: Page) =>
+        page.evaluate((renumberedId) => {
+          const graph = window.app!.canvas.graph!
+          return graph.nodes
+            .filter((n) => n.type === 'AgentLatentSink')
+            .map((n) => ({
+              pos: [Math.round(n.pos[0]), Math.round(n.pos[1])],
+              seed: String(n.id) === String(renumberedId),
+              fed: n.inputs[0]?.link != null,
+            }))
+            .sort(
+              (a, b) => a.pos[1] - b.pos[1] || Number(b.seed) - Number(a.seed),
+            )
+        }, RENUMBERED_ID)
+      const layout = (fed: { seed?: boolean; peer?: boolean }) => [
+        { pos: round(UPPER_POS), seed: false, fed: false },
+        { pos: round(LOWER_POS), seed: true, fed: fed.seed ?? false },
+        { pos: round(LOWER_POS), seed: false, fed: fed.peer ?? false },
+      ]
+      const expectSinks = (value: unknown) =>
+        Promise.all(
+          fresh.tabs.map(({ page }) =>
+            expect.poll(() => sinks(page), { timeout: 15_000 }).toEqual(value),
+          ),
+        )
+      try {
+        await expectSinks(layout({}))
+        // A fresh host edit after the reopen binds to the seed, not the peer.
+        fresh.broadcast(feedSink(doc, LOWER_ID, 40))
+        await expectSinks(layout({ seed: true }))
+        fresh.broadcast(feedSink(doc, PEER_ID, 41))
+        await expectSinks(layout({ seed: true, peer: true }))
+      } finally {
+        await fresh.close()
+      }
+    })
+
     test('two added widgetless sinks of one type keep edits on the intended sink after an undo reorders them', async ({
       browser,
       agentFlagEnabled,
