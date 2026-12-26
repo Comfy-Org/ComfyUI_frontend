@@ -23,15 +23,44 @@ export type DocumentInputSlot =
   | { kind: 'absent' }
 
 /**
- * The document index of a live input, by name; the live index stands in while
+ * The live input at a document index when the document holds unnamed inputs
+ * and the live inputs start with the document's slots, each unnamed one read
+ * as `''`, as the applier configures a tolerated node. Resolving by name would
+ * send a link on a `''`-named input to the first `''` live input, which may be
+ * the placeholder before it. Undefined when the position is ambiguous.
+ */
+export function placeholderInputSlot(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null | undefined,
+  documentSlot: number,
+): number | undefined {
+  if (!documentNames?.includes(undefined)) return undefined
+  if (documentSlot < 0 || documentSlot >= documentNames.length) return undefined
+  const live = target.inputs
+  if (live.length < documentNames.length) return undefined
+  const aligned = documentNames.every(
+    (name, index) => live[index].name === (name ?? ''),
+  )
+  return aligned ? documentSlot : undefined
+}
+
+/**
+ * Prefer aligned placeholders, then match by name. Use the live index while
  * the document holds no such node or the input is unknown.
  */
 export function documentInputIndex(
   documentNames: DocumentSlotNames | null,
   input: Pick<INodeInputSlot, 'name'> | undefined,
   liveSlot: number,
+  node: LGraphNode | null | undefined,
 ): number | undefined {
   if (documentNames === null || input === undefined) return liveSlot
+  if (
+    node &&
+    input.name === '' &&
+    placeholderInputSlot(node, documentNames, liveSlot) !== undefined
+  )
+    return liveSlot
   const slot = documentNames.indexOf(input.name)
   return slot === -1 ? undefined : slot
 }
@@ -47,7 +76,7 @@ export function documentInputSlot(
   liveSlot: number,
   isDocumentDeclared: (name: string) => boolean,
 ): DocumentInputSlot {
-  const slot = documentInputIndex(documentNames, input, liveSlot)
+  const slot = documentInputIndex(documentNames, input, liveSlot, node)
   if (slot !== undefined) return { kind: 'slot', slot }
   if (!node || !input) return { kind: 'absent' }
   return inputGrowth(node, input, isDocumentDeclared)

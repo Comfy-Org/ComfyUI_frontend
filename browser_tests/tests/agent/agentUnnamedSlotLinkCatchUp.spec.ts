@@ -133,6 +133,114 @@ function withoutNode2(saved: string): string {
   return JSON.stringify(workflow)
 }
 
+async function rebuildTarget(
+  agentConversation: AgentConversationHarness,
+  page: Page,
+) {
+  test.setTimeout(150_000)
+  const saves: string[] = []
+  page.on('request', (request) => {
+    if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
+  })
+  const reopen = async () => {
+    const before = agentConversation.subscribeCount()
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
+    const tab = agentConversation.topbar.getWorkflowTab(WORKFLOW_NAME)
+    await expect(tab).toBeVisible({ timeout: 30_000 })
+    await tab.click()
+    await agentConversation.sendPrompt()
+    await expect
+      .poll(() => agentConversation.subscribeCount(), { timeout: 30_000 })
+      .toBeGreaterThan(before)
+  }
+
+  await test.step('bind the workflow and save it', async () => {
+    await agentConversation.persistSavedWorkflow()
+    await agentConversation.sendPrompt()
+    await agentConversation.replayResponse()
+    await agentConversation.waitForTurnComplete()
+    await expect
+      .poll(() => agentConversation.subscribeCount())
+      .toBeGreaterThan(0)
+    await expect.poll(() => canvas(page)).toEqual(CABLE_ON_INPUT_1)
+    await agentConversation.topbar.saveWorkflowAs(WORKFLOW_NAME)
+    await expect.poll(() => saves.length).toBeGreaterThan(0)
+  })
+
+  await test.step('the agent canvas rebuilds the node from catch-up', async () => {
+    const original = saves.at(-1)!
+    agentConversation.replaceInSavedWorkflow(original, withoutNode2(original))
+    await reopen()
+    await expect
+      .poll(() => canvas(page), { timeout: 15_000 })
+      .toEqual(CABLE_ON_INPUT_1)
+  })
+
+  return { saves, reopen }
+}
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431151
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431157
+test.describe(
+  'Agent canvas with growing mixed inputs',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: seedGraph([{ link: null }, { name: '', type: '*', link: 1 }]),
+    })
+
+    test('preserves both cables after a local connection grows the node and the workflow reopens', async ({
+      agentConversation,
+      page,
+    }) => {
+      const { saves, reopen } = await rebuildTarget(agentConversation, page)
+      agentConversation.pushHostOps([CATCH_UP_BARRIER])
+      await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+      const beforeOps = agentConversation.humanOps().length
+      await page.evaluate(() => {
+        const graph = window.app!.graph
+        const target = graph.nodes.find((node) => Number(node.id) === 2)!
+        const original = target.onConnectionsChange
+        target.onConnectionsChange = function (...args) {
+          original?.apply(this, args)
+          if (args[2] && this.inputs.length === 2) this.addInput('next', '*')
+        }
+        graph.nodes
+          .find((node) => Number(node.id) === 90)!
+          .connect(0, target, 0)
+      })
+      await agentConversation.waitForHumanOps(beforeOps + 1)
+      const edited = await canvas(page)
+      const local = edited.inputLinks[0]
+      expect(local).toEqual(expect.any(Number))
+      expect(edited.inputLinks).toEqual([local, 1, null])
+      expect(edited.links).toContainEqual([local, 90, 0, 2, 0])
+      expect(edited.links).toContainEqual([1, 1, 0, 2, 1])
+      const before = saves.length
+      await page.evaluate(() =>
+        window.app!.extensionManager.command.execute('Comfy.SaveWorkflow'),
+      )
+      await expect.poll(() => saves.length).toBeGreaterThan(before)
+      const saved = saves.at(-1)!
+      const tuples: unknown[][] = JSON.parse(saved).links
+      expect(tuples.map((tuple) => tuple.slice(0, 5))).toEqual(
+        expect.arrayContaining(edited.links),
+      )
+      await reopen()
+      await expect.poll(() => canvas(page), { timeout: 15_000 }).toEqual(edited)
+      agentConversation.replaceInSavedWorkflow(saved, withoutNode2(saved))
+      await reopen()
+      await expect
+        .poll(async () => (await canvas(page)).links, { timeout: 15_000 })
+        .toEqual(expect.arrayContaining(edited.links))
+    })
+  },
+)
+
 const CASES = [
   {
     title: 'an unnamed input followed by an input named empty',
@@ -167,48 +275,7 @@ for (const { title, inputs } of CASES) {
         agentConversation,
         page,
       }) => {
-        test.setTimeout(150_000)
-        const saves: string[] = []
-        page.on('request', (request) => {
-          if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
-        })
-        const reopen = async () => {
-          const before = agentConversation.subscribeCount()
-          await page.reload({ waitUntil: 'domcontentloaded' })
-          await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
-          const tab = agentConversation.topbar.getWorkflowTab(WORKFLOW_NAME)
-          await expect(tab).toBeVisible({ timeout: 30_000 })
-          await tab.click()
-          await agentConversation.sendPrompt()
-          await expect
-            .poll(() => agentConversation.subscribeCount(), { timeout: 30_000 })
-            .toBeGreaterThan(before)
-        }
-
-        await test.step('bind the workflow and save it', async () => {
-          await agentConversation.persistSavedWorkflow()
-          await agentConversation.sendPrompt()
-          await agentConversation.replayResponse()
-          await agentConversation.waitForTurnComplete()
-          await expect
-            .poll(() => agentConversation.subscribeCount())
-            .toBeGreaterThan(0)
-          await expect.poll(() => canvas(page)).toEqual(CABLE_ON_INPUT_1)
-          await agentConversation.topbar.saveWorkflowAs(WORKFLOW_NAME)
-          await expect.poll(() => saves.length).toBeGreaterThan(0)
-        })
-
-        await test.step('the agent canvas rebuilds the node from catch-up', async () => {
-          const original = saves.at(-1)!
-          agentConversation.replaceInSavedWorkflow(
-            original,
-            withoutNode2(original),
-          )
-          await reopen()
-          await expect
-            .poll(() => canvas(page), { timeout: 15_000 })
-            .toEqual(CABLE_ON_INPUT_1)
-        })
+        const { saves, reopen } = await rebuildTarget(agentConversation, page)
 
         await test.step('the re-saved workflow reopens with the cable on input 1', async () => {
           const before = saves.length

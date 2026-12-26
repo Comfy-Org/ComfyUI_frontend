@@ -1959,7 +1959,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const { target } = entry
     const docNames = deps.docInputNames(target.nodeId)
     if (entry.kind === 'disconnect') {
-      const slot = documentInputIndex(docNames, target.input, target.liveSlot)
+      const slot = documentInputIndex(
+        docNames,
+        target.input,
+        target.liveSlot,
+        target.node,
+      )
       if (slot !== undefined) return [{ ...entry.operation, to_slot: slot }]
     } else {
       const address = addressConnectInput(entry.target, docNames)
@@ -2126,7 +2131,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const toSlot = isInFlight(target.node)
       ? target.liveSlot
       : docNames
-        ? documentInputIndex(docNames, target.input, target.liveSlot)
+        ? documentInputIndex(
+            docNames,
+            target.input,
+            target.liveSlot,
+            target.node,
+          )
         : undefined
     if (toSlot === undefined) return 'input_not_in_doc'
     if (deps.docFeedsInteriorInputFromIo?.(address, toSlot) !== false)
