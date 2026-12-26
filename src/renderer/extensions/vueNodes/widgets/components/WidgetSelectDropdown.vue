@@ -4,6 +4,7 @@ import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
 import { isWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import type { MediaSelectionLimits } from '@comfyorg/object-info-parser'
 import { SUPPORTED_EXTENSIONS_ACCEPT } from '@comfyorg/viewport3d/load3d/constants'
 import { computed, provide, ref, toRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -21,6 +22,7 @@ import {
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { AssetKind } from '@/types/widgetTypes'
+import { toMediaSelection } from '@/utils/mediaUploadUtil'
 import { pagedItems } from '@/utils/pagedList'
 import {
   PANEL_EXCLUDED_PROPS,
@@ -37,6 +39,7 @@ interface Props {
   uploadSubfolder?: string
   isAssetMode?: boolean
   defaultLayoutMode?: LayoutMode
+  selectionLimits?: MediaSelectionLimits
 }
 
 const props = defineProps<Props>()
@@ -56,12 +59,13 @@ const modelValue = defineModel<WidgetValue>({
     return (Array.isArray(values) ? values[0] : undefined) ?? ''
   },
 })
-const stringModelValue = computed({
-  get: () => {
+const selectionModelValue = computed({
+  get: (): string | string[] | undefined => {
     const value = modelValue.value
+    if (props.selectionLimits) return toMediaSelection(value)
     return value == null ? undefined : String(value)
   },
-  set: (value: string | undefined) => {
+  set: (value: string | string[] | undefined) => {
     modelValue.value = value
   },
 })
@@ -94,7 +98,7 @@ const {
   selectedSet: selected,
 } = useWidgetSelectItems({
   getOptionLabel: () => options.value.getOptionLabel,
-  modelValue: stringModelValue,
+  modelValue: selectionModelValue,
   assetKind: () => props.assetKind,
   assetData,
   isAssetMode: () => props.isAssetMode ?? false,
@@ -106,11 +110,12 @@ const {
 const { updateSelectedItems, handleFilesUpdate } = useWidgetSelectActions({
   dropdownItems: () => pagedItems(items.value),
   locatorId: () => widgetNodeLocatorId(props.widgetId),
-  modelValue: stringModelValue,
+  modelValue: selectionModelValue,
   uploadFolder: () => props.uploadFolder,
   uploadSubfolder: () => props.uploadSubfolder,
   widgetId: () => props.widgetId,
   videoOnly: () => props.assetKind === 'video',
+  selectionLimits: () => props.selectionLimits,
 })
 
 const placeholder = computed(() => {
@@ -176,7 +181,8 @@ async function updateFiles(files: File[]) {
       :input-id
       :selected
       :items
-      :multiple="false"
+      :multiple="selectionLimits?.max ?? false"
+      :min-selected="selectionLimits?.min"
       :uploadable
       :accept
       :filter-options
@@ -186,7 +192,12 @@ async function updateFiles(files: File[]) {
       :base-model-options
       :is-uploading
       v-bind="combinedProps"
-      :placeholder="(props.isAssetMode && stringModelValue) || placeholder"
+      :placeholder="
+        (props.isAssetMode &&
+          typeof selectionModelValue === 'string' &&
+          selectionModelValue) ||
+        placeholder
+      "
       class="w-full"
       @update:selected="updateSelectedItems"
       @update:files="updateFiles"
