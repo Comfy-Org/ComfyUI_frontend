@@ -32,6 +32,9 @@
               )
             "
             :preview-url="getAssetPreviewUrl(item.asset)"
+            :jxl-candidates="
+              getLocalJxlImageCandidates(item.asset, 'thumbnail')
+            "
             :preview-alt="getAssetDisplayName(item.asset)"
             :icon-name="iconForMediaType(getAssetMediaType(item.asset))"
             :is-video-preview="isVideoAsset(item.asset)"
@@ -85,7 +88,7 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import {
   getAssetMediaType as getAssetMediaTypeFromFilename,
-  getLocalJxlPreviewUrl,
+  getLocalJxlImageCandidates,
   resolveMediaSrc,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
@@ -147,8 +150,6 @@ function isVideoAsset(asset: AssetItem): boolean {
 }
 
 function getAssetPreviewUrl(asset: AssetItem): string {
-  const jxlPreview = getLocalJxlPreviewUrl(asset)
-  if (jxlPreview) return jxlPreview
   const mediaType = getAssetMediaType(asset)
   if (asset.preview_id && isHdrImageFilename(asset.name))
     return hdrPreviewAssetUrl(asset.preview_id)

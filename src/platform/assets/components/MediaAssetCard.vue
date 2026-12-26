@@ -32,6 +32,25 @@
       <!-- Loading State -->
       <div v-if="loading" class="size-full animate-pulse rounded-lg bg-muted" />
 
+      <div
+        v-else-if="jxlCandidates && asset"
+        class="absolute inset-0 size-full overflow-hidden rounded-sm bg-muted"
+      >
+        <LocalJxlImage
+          :candidates="jxlCandidates"
+          :alt="getAssetDisplayName(asset)"
+          class="size-full object-contain transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105"
+          @image-loaded="handleImageLoaded"
+        >
+          <div
+            role="img"
+            :aria-label="$t('g.imageFailedToLoad')"
+            class="flex size-full items-center justify-center bg-muted"
+          >
+            <i class="icon-[lucide--image] size-7.5 text-muted-foreground" />
+          </div>
+        </LocalJxlImage>
+      </div>
       <!-- Content based on asset type -->
       <component
         :is="getTopComponent(previewKind)"
@@ -169,6 +188,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed, defineAsyncComponent, provide, ref, toRef } from 'vue'
 
 import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import LocalJxlImage from '@/platform/assets/components/LocalJxlImage.vue'
 import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -176,7 +196,7 @@ import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import {
   getAssetInlineMediaUrl,
   getAssetUrl,
-  getLocalJxlPreviewUrl,
+  getLocalJxlImageCandidates,
   resolveMediaSrc,
   getAssetMediaType,
 } from '@/platform/assets/utils/assetUrlUtil'
@@ -274,6 +294,10 @@ function loadsOwnFile(kind: MediaKind) {
   return kind === 'video' || kind === 'audio' || kind === 'text'
 }
 
+const jxlCandidates = computed(
+  () => asset && getLocalJxlImageCandidates(asset, 'thumbnail'),
+)
+
 // Adapt AssetItem to legacy AssetMeta format for existing components
 const adaptedAsset = computed(() => {
   if (!asset) return undefined
@@ -285,8 +309,7 @@ const adaptedAsset = computed(() => {
     src:
       fileKind.value === '3D'
         ? getAssetUrl(asset)
-        : getLocalJxlPreviewUrl(asset) ||
-          resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
+        : resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
           (loadsOwnFile(fileKind.value) ? getAssetInlineMediaUrl(asset) : ''),
     preview_url: asset.preview_url,
     preview_id: asset.preview_id,

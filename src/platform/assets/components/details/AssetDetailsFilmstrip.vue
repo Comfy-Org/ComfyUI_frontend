@@ -7,7 +7,7 @@
     @scroll.passive="measureEdges"
   >
     <li
-      v-for="{ item, thumbnail, videoId } in thumbnails"
+      v-for="{ item, thumbnail, videoId, jxlCandidates } in thumbnails"
       :key="item.id"
       :data-video-thumb="videoId"
       class="shrink-0"
@@ -20,8 +20,18 @@
         class="size-13 overflow-hidden rounded-lg p-0 opacity-55 hover:opacity-90 aria-[current]:opacity-100 aria-[current]:outline-2 aria-[current]:outline-offset-2 aria-[current]:outline-ring"
         @click="emit('select', item)"
       >
+        <LocalJxlImage
+          v-if="jxlCandidates"
+          :candidates="jxlCandidates"
+          alt=""
+          loading="lazy"
+          data-testid="asset-details-thumb-image"
+          class="size-full object-cover"
+        >
+          <AssetFileTile :name="item.name" size="sm" class="absolute inset-0" />
+        </LocalJxlImage>
         <img
-          v-if="thumbnail.kind === 'image'"
+          v-else-if="thumbnail.kind === 'image'"
           :key="thumbnail.src"
           :src="thumbnail.src"
           alt=""
@@ -98,10 +108,11 @@ import { useI18n } from 'vue-i18n'
 
 import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
 import AssetDetailsVideoThumb from '@/platform/assets/components/details/AssetDetailsVideoThumb.vue'
+import LocalJxlImage from '@/platform/assets/components/LocalJxlImage.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import {
   getAssetInlineMediaUrl,
-  getLocalJxlPreviewUrl,
+  getLocalJxlImageCandidates,
   resolveMediaSrc,
   getAssetMediaType,
 } from '@/platform/assets/utils/assetUrlUtil'
@@ -272,12 +283,9 @@ function thumbnailOf(asset: AssetItem): Thumbnail {
   const mediaType = getAssetMediaType(asset.name)
   if (mediaType === 'video') return videoThumbnailOf(asset)
   const failed = failedImageUrls.value.get(asset.id)
-  const src = [
-    getLocalJxlPreviewUrl(asset),
-    resolveMediaSrc(asset.thumbnail_url || asset.preview_url),
-  ].find(
-    (src) => src && !failed?.has(parseUrl(src, location.href)?.href ?? src),
-  )
+  const src = resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
+  if (failed?.has(parseUrl(src, location.href)?.href ?? src))
+    return { kind: 'tile' }
   return mediaType === 'image' && src
     ? { kind: 'image', src }
     : { kind: 'tile' }
@@ -290,7 +298,12 @@ const thumbnails = computed(() =>
       getAssetMediaType(item.name) === 'video' &&
       thumbnail.kind !== 'image' &&
       !failedIds.value.has(item.id)
-    return { item, thumbnail, videoId: loadsInView ? item.id : undefined }
+    return {
+      item,
+      thumbnail,
+      jxlCandidates: getLocalJxlImageCandidates(item, 'thumbnail'),
+      videoId: loadsInView ? item.id : undefined,
+    }
   }),
 )
 

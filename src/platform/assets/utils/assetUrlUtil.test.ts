@@ -11,6 +11,7 @@ import {
   getAssetUrl,
   getAssetViewUrl,
   getLocalJxlPreviewUrl,
+  getLocalJxlImageCandidates,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { api } from '@/scripts/api'
 
@@ -275,6 +276,48 @@ describe('JXL view binding across API mounts', () => {
       expect(getLocalJxlPreviewUrl(asset)).toBe(expected)
     },
   )
+})
+
+describe('local JXL image roles', () => {
+  const asset = createAsset({
+    id: 'group',
+    name: 'Friendly.JXL',
+    loader_path: 'nested/real.JXL',
+    thumbnail_url: '/thumb.png',
+    preview_url: '/preview.png',
+    preview_id: 'thumbnail',
+    user_metadata: { jobId: 'group', subfolder: 'nested', assetId: 'original' },
+  })
+  it('uses only thumbnail sources on thumbnail surfaces and original ID in Inspect', () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    const negotiated =
+      'http://localhost:8188/api/view?filename=real.JXL&type=output&subfolder=nested&preview=webp&prefer_original=jxl'
+    expect(getLocalJxlImageCandidates(asset, 'thumbnail')).toEqual({
+      identity: 'original',
+      urls: [negotiated, '/thumb.png', '/preview.png'],
+    })
+    expect(getLocalJxlImageCandidates(asset, 'inspect')).toEqual({
+      identity: 'original',
+      urls: [
+        negotiated,
+        'http://localhost:8188/api/assets/original/content?disposition=inline',
+      ],
+    })
+  })
+  it('does not use a nominated preview as an original even without the asset API', () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = false
+    expect(
+      getLocalJxlImageCandidates(asset, 'inspect')?.urls[1],
+    ).toBeUndefined()
+  })
+  it('does not change Cloud or non-JXL candidate selection', () => {
+    expect(
+      getLocalJxlImageCandidates({ ...asset, name: 'photo.webp' }, 'thumbnail'),
+    ).toBeUndefined()
+    mockIsCloud.value = true
+    expect(getLocalJxlImageCandidates(asset, 'thumbnail')).toBeUndefined()
+    expect(getLocalJxlImageCandidates(asset, 'inspect')).toBeUndefined()
+  })
 })
 
 describe('getAssetViewUrl', () => {

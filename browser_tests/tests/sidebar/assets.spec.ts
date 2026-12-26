@@ -1048,7 +1048,7 @@ test.describe('JPEG XL filmstrip fallback', () => {
     },
   })
 
-  test('decodes the nominated thumbnail when conversion fails', async ({
+  test('decodes the nominated thumbnail on grid, list and filmstrip when conversion fails', async ({
     assetApi: _,
     comfyPage,
     page,
@@ -1057,25 +1057,176 @@ test.describe('JPEG XL filmstrip fallback', () => {
       assets: true,
       asset_management: true,
     })
-    await page.route(`**${thumbnailUrl}`, (route) =>
-      route.fulfill({ contentType: 'image/png', body: transparentPng }),
-    )
-    const conversionRequests: URL[] = []
+    const requests: string[] = []
+    await page.route(`**${thumbnailUrl}`, (route) => {
+      requests.push('thumbnail')
+      return route.fulfill({ contentType: 'image/png', body: transparentPng })
+    })
     await page.route('**/api/view?**', (route) => {
       const url = new URL(route.request().url())
       if (url.searchParams.get('prefer_original') !== 'jxl')
         return route.fallback()
-      conversionRequests.push(url)
+      requests.push('conversion')
+      return route.fulfill({ status: 422 })
+    })
+
+    const tab = comfyPage.menu.assetsTab
+    await tab.open()
+    const card = tab.getAssetCardByName('Fallback')
+    const gridImage = card.getByRole('img', { name: 'Fallback.JXL' })
+    await expect(gridImage).toHaveAttribute('src', thumbnailUrl)
+    await expect(gridImage).toHaveJSProperty('naturalWidth', 1)
+    expect(requests.slice(0, 2)).toEqual(['conversion', 'thumbnail'])
+
+    requests.length = 0
+    await tab.openSettingsMenu()
+    await tab.listViewOption.click()
+    await tab.closeSettingsMenu()
+    const row = tab.listRowByName('Fallback')
+    const listImage = row.getByRole('img', { name: 'Fallback.JXL' })
+    await expect(listImage).toHaveAttribute('src', thumbnailUrl)
+    await expect(listImage).toHaveJSProperty('naturalWidth', 1)
+    expect(requests[0]).toBe('conversion')
+
+    await row.dblclick()
+    const thumbnail = page.getByTestId('asset-details-thumb-image')
+    await expect(thumbnail).toHaveAttribute('src', thumbnailUrl)
+    await expect(thumbnail).toHaveJSProperty('naturalWidth', 1)
+  })
+
+  test('falls back to the representative original JXL in Inspect, not its nominated thumbnail', async ({
+    assetApi: _,
+    comfyPage,
+    page,
+  }) => {
+    await comfyPage.featureFlags.setServerFlagsPersistent({
+      assets: true,
+      asset_management: true,
+    })
+    // Synthetic 3x2 RGB (40,50,60), encoded losslessly by pillow-jxl-plugin 1.3.8.
+    const encoded =
+      '/woIwAEAE4gCALwAtZ8gAAAVKqOMG7yc6/nyQ4fFtI3rDG21bWEJY7O9MEhIOIGNiw43R+7iARmpJAE='
+    const nativeWidth = await page.evaluate(async (data) => {
+      const image = new Image()
+      image.src = `data:image/jxl;base64,${data}`
+      return image.decode().then(
+        () => image.naturalWidth,
+        () => 0,
+      )
+    }, encoded)
+    const originalUrl = `/api/assets/${fileId}/content?disposition=inline`
+    const originals: string[] = []
+    await page.route(`**${originalUrl}`, (route) => {
+      originals.push(
+        new URL(route.request().url()).pathname +
+          new URL(route.request().url()).search,
+      )
+      return route.fulfill({
+        contentType: 'image/jxl',
+        body: Buffer.from(encoded, 'base64'),
+      })
+    })
+    await page.route(`**${thumbnailUrl}`, (route) =>
+      route.fulfill({ contentType: 'image/png', body: transparentPng }),
+    )
+    await page.route('**/api/view?**', (route) => {
+      const url = new URL(route.request().url())
+      if (url.searchParams.get('prefer_original') !== 'jxl')
+        return route.fallback()
       return route.fulfill({ status: 422 })
     })
 
     const tab = comfyPage.menu.assetsTab
     await tab.open()
     await tab.getAssetCardByName('Fallback').dblclick()
-    const thumbnail = page.getByTestId('asset-details-thumb-image')
-    await expect(thumbnail).toHaveAttribute('src', thumbnailUrl)
-    await expect(thumbnail).toHaveJSProperty('naturalWidth', 1)
-    expect(conversionRequests.length).toBeGreaterThan(0)
+    const viewer = page.getByTestId('asset-details-viewer')
+    await expect.poll(() => originals).toEqual([originalUrl])
+    await expect
+      .poll(() =>
+        viewer.evaluate((element) => {
+          const image = element.querySelector('img')
+          return {
+            src: image?.getAttribute('src') ?? null,
+            width:
+              image?.naturalWidth ||
+              (element.textContent.includes('Image failed to load') ? 0 : -1),
+          }
+        }),
+      )
+      .toEqual(
+        new Map<number, { src: string | null; width: number }>([
+          [0, { src: null, width: 0 }],
+          [3, { src: originalUrl, width: 3 }],
+        ]).get(nativeWidth),
+      )
+  })
+})
+
+test.describe('JPEG XL distinct thumbnail and preview', () => {
+  const name = 'Triple.JXL'
+  const thumbnail = '/api/view?filename=thumbnail.png&type=temp'
+  const preview = '/api/view?filename=Triple.JXL&type=output'
+  test.use({
+    assetMocks: {
+      setup: (assets) =>
+        assets.mockOutputHistory([
+          createMockJob({
+            id: JOB_IDS.alpha,
+            preview_output: {
+              filename: name,
+              subfolder: '',
+              nodeId: '1',
+              mediaType: 'images',
+              type: 'output',
+              previewUrl: thumbnail,
+              url: preview,
+            },
+          }),
+        ]),
+    },
+  })
+
+  test('continues to the independent preview after conversion and thumbnail fail', async ({
+    comfyPage,
+    page,
+  }) => {
+    await comfyPage.featureFlags.setServerFlagsPersistent({
+      assets: false,
+      asset_management: true,
+    })
+    const requests: string[] = []
+    await page.route('**/api/view?**', (route) => {
+      const url = new URL(route.request().url())
+      const filename = url.searchParams.get('filename')
+      if (
+        filename === name &&
+        url.searchParams.get('prefer_original') === 'jxl'
+      ) {
+        requests.push('conversion')
+        return route.fulfill({ status: 422 })
+      }
+      if (filename === 'thumbnail.png') {
+        requests.push('thumbnail')
+        return route.fulfill({ status: 404 })
+      }
+      if (filename === name) {
+        requests.push('preview')
+        return route.fulfill({ contentType: 'image/png', body: transparentPng })
+      }
+      return route.fallback()
+    })
+    const tab = comfyPage.menu.assetsTab
+    await tab.open()
+    const card = tab.getAssetCardByName('Triple')
+    const gridImage = card.getByRole('img', { name })
+    await expect(gridImage).toHaveAttribute('src', preview)
+    await expect(gridImage).toHaveJSProperty('naturalWidth', 1)
+    expect(requests.slice(0, 3)).toEqual(['conversion', 'thumbnail', 'preview'])
+
+    await card.dblclick()
+    const filmstrip = page.getByTestId('asset-details-thumb-image')
+    await expect(filmstrip).toHaveAttribute('src', preview)
+    await expect(filmstrip).toHaveJSProperty('naturalWidth', 1)
   })
 })
 

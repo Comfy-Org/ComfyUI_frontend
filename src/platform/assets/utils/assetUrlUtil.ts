@@ -107,6 +107,33 @@ export function getLocalJxlPreviewUrl(asset: AssetItem): string | undefined {
   return api.apiURL(`/view?${file}`)
 }
 
+export type LocalJxlImageCandidates = {
+  identity: string
+  urls: readonly (string | undefined)[]
+}
+
+export function getLocalJxlImageCandidates(
+  asset: AssetItem,
+  surface: 'thumbnail' | 'inspect',
+): LocalJxlImageCandidates | undefined {
+  if (!isLocalJxl(asset.name)) return
+  const negotiated = getLocalJxlPreviewUrl(asset)
+  const urls =
+    surface === 'thumbnail'
+      ? [
+          negotiated,
+          resolveMediaSrc(asset.thumbnail_url),
+          resolveMediaSrc(asset.preview_url),
+        ]
+      : [
+          negotiated,
+          useFeatureFlags().flags.assetsEnabled || !asset.preview_id
+            ? getAssetInlineMediaUrl(asset)
+            : undefined,
+        ]
+  return { identity: getAssetContentId(asset), urls }
+}
+
 /**
  * Id of the assets-API asset holding this item's own file. A card grouped per
  * job carries the job id as its `id` and keeps its own asset id in metadata.
