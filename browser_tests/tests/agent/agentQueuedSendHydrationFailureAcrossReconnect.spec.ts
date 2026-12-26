@@ -1549,5 +1549,262 @@ test.describe(
         ])
       })
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5059804884
+    test.describe('r5059804884 lost completion', () => {
+      const NEWER_PROMPT = 'Make it black and white'
+      const NEWER_TURN_ID = '9a6c3e1f-2b4d-4f80-8c7e-5d1a0b3f6e29'
+      const HELD_THREAD_ID = (MESSAGE_DONE_EVENT.data as { thread_id: string })
+        .thread_id
+
+      /** The held turn ended with `status`; optionally a newer turn runs. */
+      function endedRows(
+        route: Route,
+        status: 'complete' | 'error',
+        newerRunning: boolean,
+      ): AgentMessage[] {
+        const [user, assistant] = transcriptRows(route, true)
+        const ended: AgentMessage[] = [
+          user,
+          {
+            ...assistant,
+            status,
+            content: {
+              text: status === 'error' ? '' : 'Portrait workflow ready.',
+            },
+          },
+        ]
+        if (!newerRunning) return ended
+        const threadId = assistant.thread_id
+        return [
+          ...ended,
+          {
+            id: 'user-2',
+            thread_id: threadId,
+            turn_id: NEWER_TURN_ID,
+            seq: 3,
+            role: 'user',
+            status: 'complete',
+            content: { text: NEWER_PROMPT },
+          },
+          {
+            id: NEWER_TURN_ID,
+            thread_id: threadId,
+            turn_id: NEWER_TURN_ID,
+            seq: 4,
+            role: 'assistant',
+            status: 'streaming',
+            content: { text: '' },
+          },
+        ]
+      }
+
+      /**
+       * Once `serve` is set, the transcript answers with it instead of the
+       * running turn. Registered after `serveTranscript`, so it runs first.
+       */
+      async function serveEnded(
+        page: Page,
+        turn: TurnState,
+      ): Promise<{ serve: ((route: Route) => AgentMessage[]) | null }> {
+        const state: { serve: ((route: Route) => AgentMessage[]) | null } = {
+          serve: null,
+        }
+        await page.route('**/api/agent/threads/*/messages', (route) => {
+          if (route.request().method() !== 'GET' || state.serve === null)
+            return route.fallback()
+          turn.reads += 1
+          return route.fulfill(jsonRoute(state.serve(route)))
+        })
+        return state
+      }
+
+      async function reconnectSocket(
+        getAgentSocket: () => Promise<WebSocketRoute>,
+        nextAgentSocket: () => Promise<WebSocketRoute>,
+      ): Promise<void> {
+        const reconnected = nextAgentSocket()
+        await (await getAgentSocket()).close()
+        await reconnected
+      }
+
+      /** Remounts into an outage and waits out the remount and reconnect reads. */
+      async function heldThroughOutage(
+        comfyPage: ComfyPage,
+        agentPanel: AgentPanel,
+        page: Page,
+        postedMessages: string[],
+      ) {
+        await acceptConsentForEveryAccount(page)
+        const turn = newTurn()
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        await remountIntoOutage(
+          comfyPage,
+          agentPanel,
+          page,
+          turn,
+          postedMessages,
+          queue,
+        )
+        const ended = await serveEnded(page, turn)
+        // Wait out the remount read and any confirming reads after it.
+        await expectReadsQuiet(turn, FAILED_READ_ATTEMPTS['503'])
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        await expect(agentPanel.stopButton).toBeVisible()
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+        return { turn, queue, ended }
+      }
+
+      test('a turn that fails with no done frame is released by the next reconnect read, and the queued prompt sends once', async ({
+        comfyPage,
+        agentPanel,
+        postedMessages,
+        getAgentSocket,
+        nextAgentSocket,
+        page,
+      }) => {
+        const { turn, queue, ended } = await heldThroughOutage(
+          comfyPage,
+          agentPanel,
+          page,
+          postedMessages,
+        )
+
+        // The turn fails. Only a fail status reaches the panel, no done frame,
+        // and the transcript is still unreadable: nothing says it ended.
+        pushAgentEvent(await getAgentSocket(), {
+          type: 'agent_turn_status',
+          data: {
+            phase: 'fail',
+            reason: 'provider_error',
+            position: 0,
+            wait_seconds: 0,
+            thread_id: HELD_THREAD_ID,
+            message_id: TURN_ID,
+          },
+        })
+        await nextFrames(page)
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+        // The transcript becomes readable with the failed turn, and the
+        // socket reconnects.
+        ended.serve = (route) => endedRows(route, 'error', false)
+        turn.failing = false
+        await reconnectSocket(getAgentSocket, nextAgentSocket)
+
+        await expect
+          .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+        await expect(queue).toHaveCount(0)
+        await expectReadsQuiet(turn, 0)
+        expect(postedContents(postedMessages)).toEqual([
+          RUNNING_PROMPT,
+          QUEUED_PROMPT,
+        ])
+      })
+
+      test('a reconnect read that shows a newer running turn keeps the queued prompt held until that turn is done', async ({
+        comfyPage,
+        agentPanel,
+        postedMessages,
+        getAgentSocket,
+        nextAgentSocket,
+        page,
+      }) => {
+        const { turn, queue, ended } = await heldThroughOutage(
+          comfyPage,
+          agentPanel,
+          page,
+          postedMessages,
+        )
+
+        // While the socket is down the held turn completes (its done frame is
+        // lost) and a newer turn starts on the same chat from elsewhere.
+        ended.serve = (route) => endedRows(route, 'complete', true)
+        turn.failing = false
+        await reconnectSocket(getAgentSocket, nextAgentSocket)
+        await expect(agentPanel.userMessageBubbles.last()).toContainText(
+          NEWER_PROMPT,
+        )
+
+        // The held turn's record is gone, but the newer turn is live: the
+        // queued prompt must not be sent into it.
+        await expectReadsQuiet(turn, 0)
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        await expect(agentPanel.stopButton).toBeVisible()
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+        ended.serve = (route) => endedRows(route, 'complete', false)
+        pushAgentEvent(await getAgentSocket(), doneFrameFor(NEWER_TURN_ID))
+        await expect
+          .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+        await expect(queue).toHaveCount(0)
+      })
+
+      test('a history recheck that shows a newer running turn keeps the queued prompt held until that turn is done', async ({
+        comfyPage,
+        agentPanel,
+        postedMessages,
+        getAgentSocket,
+        page,
+      }) => {
+        const { turn, queue, ended } = await heldThroughOutage(
+          comfyPage,
+          agentPanel,
+          page,
+          postedMessages,
+        )
+        const threadId = HELD_THREAD_ID
+
+        // The held turn's done frame never arrived; it completed and a newer
+        // turn started elsewhere. The user leaves the chat, which warms its
+        // transcript, and reopens it from history.
+        ended.serve = (route) => endedRows(route, 'complete', true)
+        turn.failing = false
+        const threads: AgentThreadListResponse = {
+          threads: [
+            {
+              id: threadId,
+              title: RUNNING_PROMPT,
+              preview: RUNNING_PROMPT,
+              workflow_id: 'a81718a4-02ae-41e6-ae85-c33b7bb880f6',
+              status: 'active',
+              message_count: 4,
+              created_at: '2026-09-09T00:00:00Z',
+              updated_at: '2026-09-09T00:00:00Z',
+              last_message_at: '2026-09-09T00:00:00Z',
+            },
+          ],
+          pagination: { offset: 0, limit: 100, total: 1, has_more: false },
+        }
+        await page.route('**/api/agent/threads?*', (route) =>
+          route.fulfill(jsonRoute(threads)),
+        )
+        const readsBeforeLeaving = turn.reads
+        await agentPanel.newChatButton.click()
+        await expect.poll(() => turn.reads).toBeGreaterThan(readsBeforeLeaving)
+        await nextFrames(page)
+        const readsBeforeReopen = turn.reads
+        await agentPanel.openChatFromHistory(RUNNING_PROMPT)
+        await expect.poll(() => turn.reads).toBeGreaterThan(readsBeforeReopen)
+        await expect(agentPanel.userMessageBubbles.last()).toContainText(
+          NEWER_PROMPT,
+        )
+
+        await expectReadsQuiet(turn, 0)
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        await expect(agentPanel.stopButton).toBeVisible()
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+        ended.serve = (route) => endedRows(route, 'complete', false)
+        pushAgentEvent(await getAgentSocket(), doneFrameFor(NEWER_TURN_ID))
+        await expect
+          .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+        await expect(queue).toHaveCount(0)
+      })
+    })
   },
 )
