@@ -125,13 +125,7 @@ function connect(graph: LGraph, hostDoc: Y.Doc) {
 type State = ReturnType<typeof start>
 
 function apply(state: State, payload: GraphOperation, version: number) {
-  const op: Op = {
-    op_id: `op-${version}`,
-    actor: 'agent:peer',
-    base_version: version,
-    stamp: [version, 'agent:peer'],
-    ...payload,
-  }
+  const op = peerOp(payload, version)
   expect(applyOps(state.hostDoc, [op], CATALOG).outcomes).toEqual([
     { op_id: op.op_id, outcome: 'applied' },
   ])
@@ -187,10 +181,9 @@ function peerPrompt(id: number, value: number): GraphOperation {
 
 /**
  * Offline, the user replaces unlinked seed 7 with their own prompt 42 at the
- * same position and with the same value; a fresh subscription then pairs
- * them on content alone. Returns the document id an op from 42 addresses.
+ * same position and with the same value. Returns prompt 42.
  */
-function outboundOfContentTwin(state: State) {
+function contentTwin(state: State): LGraphNode {
   const seed = byValue(state, 1)
   expect(String(seed.id)).toBe('7')
   state.subgraph.remove(seed)
@@ -199,6 +192,26 @@ function outboundOfContentTwin(state: State) {
   own.pos = [...seed.pos]
   own.widgets![0].value = 1
   state.subgraph.add(own)
+  return own
+}
+
+function peerOp(payload: GraphOperation, version: number): Op {
+  return {
+    op_id: `op-${version}`,
+    actor: 'agent:peer',
+    base_version: version,
+    stamp: [version, 'agent:peer'],
+    ...payload,
+  }
+}
+
+/**
+ * Offline, the user replaces unlinked seed 7 with their own prompt 42 at the
+ * same position and with the same value; a fresh subscription then pairs
+ * them on content alone. Returns the document id an op from 42 addresses.
+ */
+function outboundOfContentTwin(state: State) {
+  const own = contentTwin(state)
   const fresh = connect(state.graph, state.hostDoc)
   expect(fresh.send()).toMatchObject({ applied: true })
   return outbound({ ...fresh, subgraph: state.subgraph }, own)
@@ -361,6 +374,46 @@ describe('outbound document id of a live interior', () => {
         ).toBe('7')
       },
     )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058627620
+    it('refuses a content-only pairing proven only by a link the reset frame built', () => {
+      const state = start([])
+      const own = contentTwin(state)
+      const fresh = connect(state.graph, state.hostDoc)
+      expect(fresh.send()).toMatchObject({ applied: true })
+      // The replacement lineage adds prompt 50 and link 900 from document
+      // node 7 to it. The canvas never held that link: the reset frame builds
+      // it from 42, through the content-only pairing it must not then prove.
+      const replacement = new Y.Doc()
+      Y.applyUpdate(replacement, Y.encodeStateAsUpdate(state.hostDoc))
+      const ops = [
+        peerOp(peerPrompt(50, 5), 1),
+        peerOp(
+          {
+            op: 'connect',
+            path: ['1'],
+            link_id: 900,
+            from_node: 7,
+            from_slot: 0,
+            to_node: 50,
+            to_slot: 0,
+            link_type: 'NUMBER',
+          },
+          2,
+        ),
+      ]
+      expect(
+        applyOps(replacement, ops, CATALOG).outcomes.map((o) => o.outcome),
+      ).toEqual(['applied', 'applied'])
+      const follower = resetTo({ ...state, ...fresh }, replacement)
+      expect(own.outputs[0].links ?? []).toHaveLength(1)
+      expect(
+        outbound(
+          { projection: fresh.projection, follower, subgraph: state.subgraph },
+          own,
+        ),
+      ).toBeUndefined()
+    })
 
     it('still refuses a pairing no link proves once the colliding root is deleted', () => {
       const state = start([7])

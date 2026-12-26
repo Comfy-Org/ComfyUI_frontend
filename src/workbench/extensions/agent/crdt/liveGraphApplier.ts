@@ -1612,6 +1612,10 @@ export class LiveGraphApplier {
       kinds: new Map(),
       settledInteriorLinks: new Map(),
     }
+    // The repair after a replacement frame may only count links the canvas
+    // held before this frame, not links it built through a stale pairing.
+    const heldBefore =
+      mode === 'replace' ? liveInteriorLinkEnds(graph.rootGraph) : undefined
     this.frameFailures.push(failures)
     this.frameDocs.push(doc)
     try {
@@ -1688,7 +1692,7 @@ export class LiveGraphApplier {
         }
       })
       this.noteLinkPairings(graph, doc, ownDeletions)
-      if (mode === 'replace') this.repairInteriorIds(graph.rootGraph, doc)
+      if (heldBefore) this.repairInteriorIds(graph.rootGraph, doc, heldBefore)
       return result
     } finally {
       this.frameFailures.pop()
@@ -2941,9 +2945,15 @@ export class LiveGraphApplier {
   /**
    * After a replacement frame, discards every pairing recorded before the
    * lineage reset and pairs its definition again against the replacement
-   * document and the graph it built.
+   * document and the graph it built. Link evidence counts only links in
+   * `heldBefore`, the canvas links from before the frame: a link the frame
+   * built from a stale pairing would otherwise prove that same pairing.
    */
-  private repairInteriorIds(rootGraph: LGraph, doc: Y.Doc): void {
+  private repairInteriorIds(
+    rootGraph: LGraph,
+    doc: Y.Doc,
+    heldBefore: ReadonlyMap<string, ReadonlyMap<string, string>>,
+  ): void {
     const docTypes = readSubgraphInteriorTypes(doc)
     const stale = [...this.interiorIds.keys()].filter(
       (definitionId) =>
@@ -2956,8 +2966,13 @@ export class LiveGraphApplier {
       const types = docTypes.get(definitionId)
       if (!subgraph || !types) continue
       // The reset discarded the load's proof. A link the replacement and the
-      // canvas share still proves a renumbered pair, so pair on it first.
-      const linksById = linkIndex(definitionId)
+      // canvas already shared still proves a renumbered pair, so pair on it
+      // first.
+      const linksById = linksHeldBefore(
+        subgraph,
+        linkIndex(definitionId),
+        heldBefore.get(definitionId),
+      )
       this.setInteriorIds(
         definitionId,
         pairInteriors(
@@ -5401,6 +5416,48 @@ function linkedInteriors(
       owners.add(link.origin)
   }
   return owners
+}
+
+/** The endpoints of a live link, as one comparable string. */
+function linkEnds(link: LLink): string {
+  return JSON.stringify([
+    String(link.origin_id),
+    link.origin_slot,
+    String(link.target_id),
+    link.target_slot,
+  ])
+}
+
+/** Each definition's live interior links: link id to {@link linkEnds}. */
+function liveInteriorLinkEnds(
+  rootGraph: LGraph,
+): Map<string, Map<string, string>> {
+  const held = new Map<string, Map<string, string>>()
+  for (const [definitionId, subgraph] of rootGraph.subgraphs) {
+    const ends = new Map<string, string>()
+    for (const [id, link] of subgraph.links)
+      ends.set(String(id), linkEnds(link))
+    held.set(definitionId, ends)
+  }
+  return held
+}
+
+/**
+ * The document links whose live link `subgraph` already held, between the
+ * same endpoints, before this frame wrote.
+ */
+function linksHeldBefore(
+  subgraph: LGraph,
+  linksById: ReadonlyMap<string, InteriorLink>,
+  held: ReadonlyMap<string, string> | undefined,
+): Map<string, InteriorLink> {
+  const kept = new Map<string, InteriorLink>()
+  if (!held?.size) return kept
+  for (const [id, link] of linksById) {
+    const live = subgraph.links.get(toLinkId(link.id))
+    if (live && held.get(id) === linkEnds(live)) kept.set(id, link)
+  }
+  return kept
 }
 
 /** Document links keyed by link id, the key {@link linkedInteriors} reads. */
