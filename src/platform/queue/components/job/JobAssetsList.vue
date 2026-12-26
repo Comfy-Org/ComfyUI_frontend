@@ -49,7 +49,7 @@
               :secondary-text="row.job.meta"
               :progress-total-percent="row.job.progressTotalPercent"
               :progress-current-percent="row.job.progressCurrentPercent"
-              @contextmenu.prevent.stop="$emit('menu', row.job, $event)"
+              @contextmenu.prevent.stop="emitMenu(row.job, $event)"
               @dblclick.stop="emitViewItem(row.job)"
               @preview-click="emitViewItem(row.job)"
               @click.stop="focusJob(row.job)"
@@ -101,7 +101,7 @@
                   variant="secondary"
                   size="icon"
                   :aria-label="t('g.more')"
-                  @click.stop="$emit('menu', row.job, $event)"
+                  @click.stop="emitMenu(row.job, $event)"
                 >
                   <i class="icon-[lucide--ellipsis]" />
                 </Button>
@@ -454,6 +454,14 @@ function emitViewItem(job: JobListItem) {
 function emitCompletedViewItem(job: JobListItem) {
   resetActiveDetails()
   emit('viewItem', job)
+}
+
+// The job menu opens beside the row, where the details popover also opens.
+// A show timer still pending from the hover would put the popover over the
+// menu, and the pointer resting on it keeps it open.
+function emitMenu(job: JobListItem, event: MouseEvent) {
+  resetActiveDetails()
+  emit('menu', job, event)
 }
 
 function emitCancelItem(job: JobListItem) {
