@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import type { ServerResponse } from 'node:http'
 import { createServer } from 'node:http'
 
-import { chromium } from '@playwright/test'
+import { chromium, firefox } from '@playwright/test'
 
 process.env.PR_NUMBER = '123'
 process.env.HEAD_SHA = 'a'.repeat(40)
@@ -26,6 +26,7 @@ const form = `
   </form>`
 const member = `
   <script>window.app={extensionManager:{}}</script>
+  <script src="/extensions/fixture/main.js"></script>
   <div hidden data-testid="app-loading-overlay"></div>
   <button data-testid="current-user-button" onclick="this.nextElementSibling.hidden=false">Profile</button>
   <div hidden data-testid="current-user-popover">
@@ -42,6 +43,16 @@ function sessionStatus(cookie: string | undefined) {
 
 const server = createServer((req, res) => {
   const status = sessionStatus(req.headers.cookie)
+  if (req.url === '/api/extensions') {
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(['/extensions/fixture/main.js']))
+    return
+  }
+  if (req.url === '/extensions/fixture/main.js') {
+    res.setHeader('Content-Type', 'text/javascript')
+    res.end('window.fixtureExtensionLoads=(window.fixtureExtensionLoads||0)+1')
+    return
+  }
   if (req.url !== '/api/auth/session') {
     res.writeHead(200, {
       'Content-Type': 'text/html',
@@ -85,22 +96,24 @@ try {
   const address = server.address()
   assert(address && typeof address !== 'string')
   const origin = 'http://localhost:' + address.port
-  const browser = await chromium.launch()
-  try {
-    for (const path of ['/legacy', '/']) {
-      revoked = false
-      events.length = 0
-      await run(browser, { origin, cloud: origin, path }, identity)
-      assert.deepEqual(events, [
-        'no_session',
-        'create',
-        'authenticated',
-        'logout',
-        'session_revoked',
-      ])
+  for (const browserType of [chromium, firefox]) {
+    const browser = await browserType.launch()
+    try {
+      for (const path of ['/legacy', '/']) {
+        revoked = false
+        events.length = 0
+        await run(browser, { origin, cloud: origin, path }, identity)
+        assert.deepEqual(events, [
+          'no_session',
+          'create',
+          'authenticated',
+          'logout',
+          'session_revoked',
+        ])
+      }
+    } finally {
+      await browser.close()
     }
-  } finally {
-    await browser.close()
   }
 } finally {
   server.close()

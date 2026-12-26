@@ -3,11 +3,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type {
   APIResponse,
   Browser,
+  BrowserType,
   BrowserContext,
   Locator,
   Page,
 } from '@playwright/test'
-import { chromium, expect } from '@playwright/test'
+import { chromium, expect, firefox } from '@playwright/test'
 
 type Identity = { email: string; password: string }
 type Site = ReturnType<typeof sites>[number]
@@ -150,10 +151,85 @@ async function restore(
     throw new Error('Missing secure Cloud session cookie')
   await restored.addCookies(cookies)
   const other = await restored.newPage()
+  const extensionFailures: string[] = []
+  other.on('response', (response) => {
+    if (isExtensionUrl(response.url()) && response.status() >= 400)
+      extensionFailures.push(`${response.status()} ${response.url()}`)
+  })
+  other.on('requestfailed', (request) => {
+    if (isExtensionUrl(request.url()))
+      extensionFailures.push(
+        `${request.failure()?.errorText ?? 'request failed'} ${request.url()}`,
+      )
+  })
   await other.goto(url, { waitUntil: 'domcontentloaded' })
   log('Restoring session')
   await signedIn(other, identity.email)
+  const cold = await extensionSnapshot(other)
+  await other.reload({ waitUntil: 'domcontentloaded' })
+  await signedIn(other, identity.email)
+  const warm = await extensionSnapshot(other)
+  if (extensionFailures.length)
+    throw new Error(`Extension request failed: ${extensionFailures[0]}`)
+  log(
+    'Extensions',
+    'manifest',
+    cold.manifestEntries,
+    'cold',
+    cold.resourceEntries,
+    cold.transferBytes,
+    'warm',
+    warm.resourceEntries,
+    warm.transferBytes,
+  )
   return other
+}
+
+function isExtensionUrl(value: string) {
+  try {
+    return new URL(value).pathname.startsWith('/extensions/')
+  } catch {
+    return false
+  }
+}
+
+async function extensionSnapshot(page: Page) {
+  const snapshot = await page.evaluate(async () => {
+    const response = await fetch('/api/extensions', {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!response.ok)
+      throw new Error(`Extension manifest returned HTTP ${response.status}`)
+    const value: unknown = await response.json()
+    const manifest = Array.isArray(value)
+      ? value.filter(
+          (entry): entry is string =>
+            typeof entry === 'string' && entry.startsWith('/extensions/'),
+        )
+      : []
+    const resources = performance
+      .getEntriesByType('resource')
+      .filter(
+        (entry): entry is PerformanceResourceTiming =>
+          entry instanceof PerformanceResourceTiming &&
+          new URL(entry.name).pathname.startsWith('/extensions/'),
+      )
+    return {
+      manifestEntries: manifest.length,
+      resourceEntries: resources.length,
+      transferBytes: resources.reduce(
+        (total, resource) => total + resource.transferSize,
+        0,
+      ),
+    }
+  })
+  if (!snapshot.manifestEntries)
+    throw new Error('Extension manifest contained no custom extension entries')
+  if (!snapshot.resourceEntries)
+    throw new Error('No custom extension resource was loaded by the editor')
+  return snapshot
 }
 async function signOut(other: Page, page: Page, api: string) {
   const ended = new Set<string>()
@@ -188,22 +264,36 @@ if (import.meta.main) await main()
 
 async function main() {
   const identity = account()
-  const browser = await launchBrowser()
-  try {
-    const probe = await browser.newContext()
-    for (const site of sites()) {
-      await ready(probe, site)
+  for (const [name, browserType] of browserTypes()) {
+    log('Browser', name)
+    const browser = await launchBrowser(browserType)
+    try {
+      const probe = await browser.newContext()
+      for (const site of sites()) {
+        await ready(probe, site)
+      }
+      await probe.close()
+      await checkSites(browser, identity)
+    } finally {
+      await browser.close()
     }
-    await probe.close()
-    await checkSites(browser, identity)
-  } finally {
-    await browser.close()
-    if (releaseAfter > Date.now()) await delay(releaseAfter - Date.now())
   }
+  if (releaseAfter > Date.now()) await delay(releaseAfter - Date.now())
 }
 
-function launchBrowser() {
-  return chromium.launch({
+function browserTypes(): Array<[string, BrowserType]> {
+  const requested = (process.env.BROWSERS ?? 'chromium')
+    .split(',')
+    .map((name) => name.trim())
+  const known = { chromium, firefox } as const
+  return requested.map((name) => {
+    if (!(name in known)) throw new Error(`Unsupported browser: ${name}`)
+    return [name, known[name as keyof typeof known]]
+  })
+}
+
+function launchBrowser(browserType: BrowserType) {
+  return browserType.launch({
     env: {
       PATH: process.env.PATH ?? '',
       HOME: process.env.HOME ?? '',
