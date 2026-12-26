@@ -378,10 +378,17 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
           ),
         ).toBeVisible()
         await expect(agentPanel.attachmentChip(expired)).toHaveCount(0)
-        await expect(agentPanel.attachmentChip(sibling)).toBeVisible()
-        await expect(agentPanel.composer).toHaveText(draft)
-        expect(uploads).toHaveLength(2)
+        // The refused response can win the race: its toast may show while the
+        // sibling's request has not reached the route yet. Wait for both.
+        await expect.poll(() => uploads.length).toBe(2)
         expect(uploads).toEqual(expect.arrayContaining([expired, sibling]))
+        await expect(agentPanel.attachmentChip(sibling)).toBeVisible()
+        await expect(
+          agentPanel
+            .attachmentChip(sibling)
+            .getByRole('status', { name: enMessages.agent.uploading }),
+        ).toHaveCount(0)
+        await expect(agentPanel.composer).toHaveText(draft)
 
         await page.context().addCookies([
           {
@@ -401,8 +408,10 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
         await expect(agentPanel.attachmentChips).toHaveCount(2)
         await expect(agentPanel.composer).toHaveText(draft)
         await expect(agentPanel.sendButton).toBeEnabled()
+        await expect
+          .poll(() => uploads.filter((name) => name === expired).length)
+          .toBe(2)
         expect(uploads.filter((name) => name === sibling)).toHaveLength(1)
-        expect(uploads.filter((name) => name === expired)).toHaveLength(2)
         expect(uploads.at(-1)).toBe(expired)
       } finally {
         await page.unroute('**/api/upload/image', answerUpload)
