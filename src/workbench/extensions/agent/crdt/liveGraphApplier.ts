@@ -315,6 +315,8 @@ type DocNode = {
   type: string
   serialised: ISerialisedNode
   modeUnreadable?: true
+  /** Paths of user-workflow slots read with placeholder names. */
+  unnamedSlots?: readonly string[]
 } & (
   | {
       widgets: Record<string, unknown> | unknown[] | undefined
@@ -750,6 +752,51 @@ function dropUnreadableMode(fields: Record<string, unknown>): boolean {
   return true
 }
 
+const SLOT_LISTS = ['inputs', 'outputs'] as const
+const PLACEHOLDER_SLOT_TYPE = '*'
+
+function isUnnamedSlot(slot: unknown): slot is Record<string, unknown> {
+  return isPlainObject(slot) && typeof slot.name !== 'string'
+}
+
+/**
+ * Names the unnamed slots of a node no operation wrote, so it configures as
+ * the workflow loader does instead of being skipped whole. Workflows with a
+ * custom node that grows inputs on connect (cg-use-everywhere's Anything
+ * Everywhere) or an extra input beyond the node's definition carry such slots;
+ * the slot stays at its index so links still address the slots after it. A
+ * slot an operation wrote without a name is a writer bug and stays malformed.
+ */
+function nameUnnamedWorkflowSlots(
+  doc: Y.Doc,
+  id: string,
+  fields: Record<string, unknown>,
+): string[] {
+  const unnamed = SLOT_LISTS.flatMap((list) => {
+    const slots = fields[list]
+    if (!Array.isArray(slots)) return []
+    return slots.flatMap((slot, index) =>
+      isUnnamedSlot(slot) ? [`${list}.${index}`] : [],
+    )
+  })
+  if (unnamed.length === 0 || nodeProducer(doc, id).origin !== 'unstamped')
+    return []
+  for (const list of SLOT_LISTS) {
+    const slots = fields[list]
+    if (!Array.isArray(slots)) continue
+    fields[list] = slots.map((slot) =>
+      isUnnamedSlot(slot)
+        ? {
+            ...slot,
+            name: '',
+            type: slot.type === undefined ? PLACEHOLDER_SLOT_TYPE : slot.type,
+          }
+        : slot,
+    )
+  }
+  return unnamed
+}
+
 function readDocNode(
   doc: Y.Doc,
   id: string,
@@ -774,6 +821,7 @@ function readDocNode(
   if (widgets === undefined && record !== undefined)
     fields[OPAQUE_WIDGETS_KEY] = record
   const modeUnreadable = dropUnreadableMode(fields)
+  const unnamedSlots = nameUnnamedWorkflowSlots(doc, id, fields)
   const parsed = zDocNodeFields.safeParse({
     ...omitDocumentBookkeeping(fields),
     [OPAQUE_WIDGETS_KEY]: fields[OPAQUE_WIDGETS_KEY],
@@ -816,6 +864,7 @@ function readDocNode(
     type: serialized.type,
     serialised: serialized,
     ...(modeUnreadable ? { modeUnreadable: true as const } : {}),
+    ...(unnamedSlots.length > 0 ? { unnamedSlots } : {}),
   }
   return widgetRecord === undefined
     ? { ...node, widgets }
@@ -2604,6 +2653,7 @@ export class LiveGraphApplier {
     const key = `node-shape:${id}`
     if (!('malformed' in read)) {
       this.reported.delete(key)
+      this.reportUnnamedSlots(read)
       return read
     }
     if (this.reported.has(key)) return null
@@ -2623,6 +2673,33 @@ export class LiveGraphApplier {
       },
     )
     return null
+  }
+
+  private reportUnnamedSlots(docNode: DocNode): void {
+    const key = `node-unnamed-slots:${docNode.id}`
+    if (!docNode.unnamedSlots) {
+      this.reported.delete(key)
+      return
+    }
+    if (this.reported.has(key)) return
+    this.reported.add(key)
+    reportError(
+      new Error(
+        `Document node ${docNode.id} (${docNode.type}) has unnamed workflow slots`,
+      ),
+      {
+        surface: 'agent',
+        errorType: 'agent_graph_node_unnamed_slot_tolerated',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { ...AGENT_APPLY_TAGS, outcome: 'tolerated' },
+        context: boundedContext({
+          nodeId: docNode.id,
+          classType: docNode.type,
+          slots: docNode.unnamedSlots.join('; '),
+        }),
+      },
+    )
   }
 
   private syncFields(
