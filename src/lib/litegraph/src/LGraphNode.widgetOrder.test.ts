@@ -1,4 +1,4 @@
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -25,7 +25,7 @@ describe('LGraphNode widget ordering', () => {
       node.addWidget('text', 'prompt', '', null, {})
 
       // Configure with widget values
-      const info: ISerialisedNode = {
+      const info: ISerializedNode = {
         id: 1,
         type: 'TestNode',
         pos: [0, 0],
@@ -52,7 +52,7 @@ describe('LGraphNode widget ordering', () => {
       node.addWidget('number', 'steps', 20, null, {})
 
       // Widget values are in input_order: [steps, seed, prompt]
-      const info: ISerialisedNode = {
+      const info: ISerializedNode = {
         id: 1,
         type: 'TestNode',
         pos: [0, 0],
@@ -83,7 +83,7 @@ describe('LGraphNode widget ordering', () => {
       node.widgets![1].serialize = false // button should not serialize
       node.addWidget('number', 'seed', 0, null, {})
 
-      const info: ISerialisedNode = {
+      const info: ISerializedNode = {
         id: 1,
         type: 'TestNode',
         pos: [0, 0],
@@ -146,7 +146,7 @@ describe('LGraphNode widget ordering', () => {
     function mockNode(
       values?: TWidgetValue[],
       named_values?: Record<string, TWidgetValue>,
-    ): ISerialisedNode {
+    ): ISerializedNode {
       return {
         id: 1,
         type: 'TestNode',

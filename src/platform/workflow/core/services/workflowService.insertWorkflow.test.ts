@@ -1,7 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
-  ISerialisedNode,
-  SerialisableGraph,
+  ISerializedNode,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
@@ -65,7 +65,7 @@ class InsertWorkflowProbeNode extends LGraphNode {
   }
 }
 
-function serializedNode(id: number, widgetValue: number): ISerialisedNode {
+function serializedNode(id: number, widgetValue: number): ISerializedNode {
   return {
     id,
     type: PROBE_NODE_TYPE,
@@ -81,7 +81,7 @@ function serializedNode(id: number, widgetValue: number): ISerialisedNode {
   }
 }
 
-function graphJson(id: UUID, widgetValue: number): SerialisableGraph {
+function graphJson(id: UUID, widgetValue: number): SerializableGraph {
   return {
     id,
     revision: 0,
@@ -95,7 +95,7 @@ function graphJson(id: UUID, widgetValue: number): SerialisableGraph {
   }
 }
 
-function stubWorkflow(initialState: SerialisableGraph): ComfyWorkflow {
+function stubWorkflow(initialState: SerializableGraph): ComfyWorkflow {
   const loaded = fromPartial<LoadedComfyWorkflow>({
     insertionState: zComfyWorkflow1.parse(initialState),
   })

@@ -5,8 +5,8 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExportedSubgraph,
-  ISerialisedNode,
-  SerialisableGraph,
+  ISerializedNode,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -31,7 +31,7 @@ class ReorderTargetNode extends LGraphNode {
     for (const name of DEFINITION_ORDER) this.addInput(name, 'number')
   }
 
-  override configure(data: ISerialisedNode): void {
+  override configure(data: ISerializedNode): void {
     data.inputs = [...(data.inputs ?? [])].sort(
       (a, b) =>
         DEFINITION_ORDER.indexOf(a.name) - DEFINITION_ORDER.indexOf(b.name),
@@ -152,7 +152,7 @@ function duplicateDriftedNodesAndLinks(sourceId: number, targetId: number) {
 function repeatedReferenceWorkflow(
   targetSlot: number,
   referenceSlots: readonly number[],
-): SerialisableGraph {
+): SerializableGraph {
   const workflow = savedWorkflow()
   const source = workflow.nodes![0]
   const target = workflow.nodes![1]
@@ -255,7 +255,7 @@ function savedWorkflow({
   duplicate = false,
   insideSubgraph = false,
   withSubgraphDefinition = false,
-}: WorkflowOptions = {}): SerialisableGraph {
+}: WorkflowOptions = {}): SerializableGraph {
   const id = insideSubgraph
     ? 'ab000000-0000-4000-8000-000000000002'
     : duplicate
@@ -469,7 +469,7 @@ class DroppedInputTargetNode extends LGraphNode {
     for (const name of SHRUNK_DEFINITION_ORDER) this.addInput(name, 'number')
   }
 
-  override configure(data: ISerialisedNode): void {
+  override configure(data: ISerializedNode): void {
     data.inputs = (data.inputs ?? [])
       .filter((input) => SHRUNK_DEFINITION_ORDER.includes(input.name))
       .sort(
@@ -489,7 +489,7 @@ class RenamedInputTargetNode extends LGraphNode {
     for (const name of RENAMED_DEFINITION_ORDER) this.addInput(name, 'number')
   }
 
-  override configure(data: ISerialisedNode): void {
+  override configure(data: ISerializedNode): void {
     super.configure(data)
     for (const input of this.inputs) {
       if (input.name === 'in_c') input.name = 'in_c_v2'
@@ -502,7 +502,7 @@ class RenamedInputTargetNode extends LGraphNode {
   }
 }
 
-function unmatchedInputNameWorkflow(nodeType: string): SerialisableGraph {
+function unmatchedInputNameWorkflow(nodeType: string): SerializableGraph {
   return {
     id: 'ab000000-0000-4000-8000-000000000004',
     version: 1,

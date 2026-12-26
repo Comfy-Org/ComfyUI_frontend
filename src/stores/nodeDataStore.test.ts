@@ -5,7 +5,7 @@ import {
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
@@ -141,7 +141,7 @@ describe('nodeDataStore registration via LGraph', () => {
   function unknownNodeSerialization(
     node: LGraphNode,
     type = 'missing/Node',
-  ): ISerialisedNode {
+  ): ISerializedNode {
     return {
       ...node.serialize(),
       type,

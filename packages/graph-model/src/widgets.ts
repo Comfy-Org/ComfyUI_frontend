@@ -17,7 +17,7 @@ import type {
   CanvasPointer,
 } from './entityRegistry'
 import type { CanvasPointerEvent } from './events'
-import type { CanvasColour, ColorStop, RequiredProps } from './interfaces'
+import type { CanvasColor, ColorStop, RequiredProps } from './interfaces'
 import type { WidgetId } from './widgetId'
 import type { WidgetValue } from './widgetValue'
 import type {
@@ -43,8 +43,8 @@ export interface IWidgetOptions<TValues = unknown> {
   off?: string
   max?: number
   min?: number
-  slider_color?: CanvasColour
-  marker_color?: CanvasColour
+  slider_color?: CanvasColor
+  marker_color?: CanvasColor
   precision?: number
   read_only?: boolean
   /**
@@ -117,8 +117,8 @@ interface IWidgetSliderOptions extends IWidgetOptions<number[]> {
   min: number
   max: number
   step2: number
-  slider_color?: CanvasColour
-  marker_color?: CanvasColour
+  slider_color?: CanvasColor
+  marker_color?: CanvasColor
 }
 
 export interface IWidgetGradientSliderOptions extends IWidgetOptions<number[]> {
@@ -132,8 +132,8 @@ interface IWidgetKnobOptions extends IWidgetOptions<number[]> {
   min: number
   max: number
   step2: number
-  slider_color?: CanvasColour // TODO: Replace with knob color
-  marker_color?: CanvasColour
+  slider_color?: CanvasColor
+  marker_color?: CanvasColor
   gradient_stops?: string
 }
 

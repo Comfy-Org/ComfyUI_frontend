@@ -1,4 +1,4 @@
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -88,7 +88,7 @@ it('connects each link by slot name when its node definition reordered both ends
       this.addOutput('second', '*')
     }
 
-    override configure(info: ISerialisedNode): void {
+    override configure(info: ISerializedNode): void {
       super.configure({ ...info, inputs: undefined, outputs: undefined })
     }
   }

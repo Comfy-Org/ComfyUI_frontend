@@ -1,6 +1,6 @@
 import type {
   ExportedSubgraph,
-  ISerialisedNode,
+  ISerializedNode,
 } from '@comfyorg/graph-model/serialisation'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -125,7 +125,7 @@ describe('subgraphDefinitionCopyItems', () => {
   })
 })
 
-function instanceOf(type: string): ISerialisedNode {
+function instanceOf(type: string): ISerializedNode {
   return {
     id: 1,
     type,

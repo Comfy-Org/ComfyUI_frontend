@@ -6,7 +6,7 @@ import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type {
   ClipboardItems,
-  SerialisableGraph,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -506,7 +506,7 @@ export const useWorkflowService = () => {
   }
 
   function addViewRestore(
-    workflow: Pick<ComfyWorkflowJSON | SerialisableGraph, 'extra'>,
+    workflow: Pick<ComfyWorkflowJSON | SerializableGraph, 'extra'>,
   ) {
     if (!settingStore.get('Comfy.EnableWorkflowViewRestore')) return
 

@@ -14,7 +14,7 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -545,7 +545,7 @@ describe('attachDocOpMinter', () => {
       node.serialize_widgets = true
       node.addWidget('text', 'prompt', 'a', () => {})
       if (appendPositional)
-        node.onSerialize = (data: ISerialisedNode) => {
+        node.onSerialize = (data: ISerializedNode) => {
           data.widgets_values = [...(data.widgets_values ?? []), 'pack-private']
         }
       return node
@@ -605,7 +605,7 @@ describe('attachDocOpMinter', () => {
       'keeps the positional payload and stays silent for $case',
       ({ build }) => {
         const node = build()
-        node.onSerialize = (data: ISerialisedNode) => {
+        node.onSerialize = (data: ISerializedNode) => {
           data.widgets_values = [...(data.widgets_values ?? []), 'pack-private']
         }
         const dropped = vi.fn()
@@ -6365,7 +6365,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     const graph = new LGraph()
     const node = nodeWith('PackPrivate', (n) => {
       n.addWidget('text', 'prompt', 'kept', () => {})
-      n.onSerialize = (data: ISerialisedNode) => {
+      n.onSerialize = (data: ISerializedNode) => {
         data.widgets_values = ['kept', 'pack private state']
       }
     })
@@ -6433,7 +6433,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     class RewritesAfterCore extends LGraphNode {
       override serializeFromStoreState(
         ...args: Parameters<LGraphNode['serializeFromStoreState']>
-      ): ISerialisedNode {
+      ): ISerializedNode {
         const serialized = super.serializeFromStoreState(...args)
         serialized.widgets_values_named = { prompt: 'a' }
         return serialized

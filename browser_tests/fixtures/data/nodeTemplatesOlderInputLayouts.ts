@@ -1,12 +1,12 @@
 import type {
   ClipboardItems,
-  ISerialisedNode,
+  ISerializedNode,
 } from '@comfyorg/graph-model/serialisation'
 
 function templateNode(
-  node: Pick<ISerialisedNode, 'id' | 'type' | 'title' | 'pos'> &
-    Partial<ISerialisedNode>,
-): ISerialisedNode {
+  node: Pick<ISerializedNode, 'id' | 'type' | 'title' | 'pos'> &
+    Partial<ISerializedNode>,
+): ISerializedNode {
   return {
     size: [300, 200],
     flags: {},
@@ -132,7 +132,7 @@ export const linkInputsOnly: ClipboardItems = {
  * address nodes by their index in `nodes`.
  */
 export function toLegacyFormat({ nodes = [], links = [] }: ClipboardItems) {
-  const indexOf = (id: ISerialisedNode['id']) =>
+  const indexOf = (id: ISerializedNode['id']) =>
     nodes.findIndex((node) => node.id === id)
   return {
     nodes,

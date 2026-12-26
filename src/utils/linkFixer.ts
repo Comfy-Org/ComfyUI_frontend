@@ -2,8 +2,8 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
-  ISerialisedGraph,
-  ISerialisedNode,
+  ISerializedGraph,
+  ISerializedNode,
 } from '@comfyorg/graph-model/serialisation'
 /**
  * This code is adapted from rgthree-comfy's link_fixer.ts
@@ -39,7 +39,7 @@ import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
 import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 
-type FixableSerializedGraph = Omit<ISerialisedGraph, 'links'> & {
+type FixableSerializedGraph = Omit<ISerializedGraph, 'links'> & {
   links: (SerializedLLinkArray | null)[]
 }
 
@@ -68,11 +68,11 @@ function getNodeById(
     const parsedNodeId = parseNodeId(id)
     return parsedNodeId ? graph.getNodeById(parsedNodeId) : null
   }
-  return graph.nodes.find((node: ISerialisedNode) => node.id == id)!
+  return graph.nodes.find((node: ISerializedNode) => node.id == id)!
 }
 
 function outputLinkIdsOf(
-  node: ISerialisedNode | LGraphNode,
+  node: ISerializedNode | LGraphNode,
   slot: number,
 ): readonly number[] | undefined {
   const slotData = node.outputs?.[slot]
@@ -142,7 +142,7 @@ export function fixBadLinks(
   } = {}
 
   const data: {
-    patchedNodes: Array<ISerialisedNode | LGraphNode>
+    patchedNodes: Array<ISerializedNode | LGraphNode>
     deletedLinks: number[]
   } = {
     patchedNodes: [],
@@ -153,7 +153,7 @@ export function fixBadLinks(
    * Internal patch node. We keep track of changes in patchedNodeSlots in case we're in a dry run.
    */
   function patchNodeSlot(
-    node: ISerialisedNode | LGraphNode,
+    node: ISerializedNode | LGraphNode,
     ioDir: IoDirection,
     slot: number,
     linkId: number,
@@ -246,7 +246,7 @@ export function fixBadLinks(
    * Internal to check if a node (or patched data) has a linkId.
    */
   function nodeHasLinkId(
-    node: ISerialisedNode | LGraphNode,
+    node: ISerializedNode | LGraphNode,
     ioDir: IoDirection,
     slot: number,
     linkId: number,
@@ -287,7 +287,7 @@ export function fixBadLinks(
    * Internal to check if a node (or patched data) has a linkId.
    */
   function nodeHasAnyLink(
-    node: ISerialisedNode | LGraphNode,
+    node: ISerializedNode | LGraphNode,
     ioDir: IoDirection,
     slot: number,
   ) {

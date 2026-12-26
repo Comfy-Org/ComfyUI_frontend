@@ -1,7 +1,7 @@
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it } from 'vitest'
 
-import type { ISerialisedNode } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedNode } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
 
@@ -9,7 +9,7 @@ function savedNode(widgetHeights: Record<string, number | string>) {
   return {
     ...new LGraphNode('Prompt').serialize(),
     properties: { widgetHeights },
-  } satisfies ISerialisedNode
+  } satisfies ISerializedNode
 }
 
 describe('LGraphNode widget heights', () => {

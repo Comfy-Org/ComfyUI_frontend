@@ -2,8 +2,8 @@ import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   ClipboardItems,
-  ISerialisedNode,
-  SerialisableGraph,
+  ISerializedNode,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -95,8 +95,7 @@ describe('workflow clipboard insertion', () => {
         this.addOutput('output', '*')
       }
 
-      /** Mirrors ComfyUI nodes reordering serialized inputs to definition order. */
-      override configure(info: ISerialisedNode): void {
+      override configure(info: ISerializedNode): void {
         const byName = new Map(info.inputs?.map((input) => [input.name, input]))
         info.inputs = this.inputs.map(({ name }) => byName.get(name)!)
         super.configure(info)
@@ -159,7 +158,7 @@ function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
   })
 }
 
-function workflow(nodeType: string): SerialisableGraph {
+function workflow(nodeType: string): SerializableGraph {
   return {
     id: createUuidv4(),
     revision: 0,
@@ -193,7 +192,7 @@ function serializedNode(
   id: number,
   type: string,
   pos: [number, number],
-): ISerialisedNode {
+): ISerializedNode {
   return {
     id,
     type,

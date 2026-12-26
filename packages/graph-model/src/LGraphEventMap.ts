@@ -11,13 +11,13 @@ import type { NodeSlotType } from './globalEnums'
 import type { SerializedNodeId } from './nodeId'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph,
-  SerialisableGraph,
+  ISerializedGraph,
+  SerializableGraph,
 } from './serialisation'
 
 export interface LGraphEventMap {
   configuring: {
-    data: ISerialisedGraph | SerialisableGraph
+    data: ISerializedGraph | SerializableGraph
 
     clearGraph: boolean
   }

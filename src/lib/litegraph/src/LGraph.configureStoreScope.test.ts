@@ -1,7 +1,7 @@
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { beforeEach, describe, expect, test } from 'vitest'
 
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -36,8 +36,8 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
     return node
   }
 
-  function serializeToJson(graph: LGraph): ISerialisedGraph {
-    return JSON.parse(JSON.stringify(graph.serialize())) as ISerialisedGraph
+  function serializeToJson(graph: LGraph): ISerializedGraph {
+    return JSON.parse(JSON.stringify(graph.serialize())) as ISerializedGraph
   }
 
   test('a reloaded widget label is read from the payload, never inherited from the live store', () => {

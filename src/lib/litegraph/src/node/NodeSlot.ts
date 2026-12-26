@@ -5,7 +5,7 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import { LinkDirection, RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type {
-  CanvasColour,
+  CanvasColor,
   DefaultConnectionColors,
   INodeSlot,
   OptionalProps,
@@ -72,7 +72,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     return this._node
   }
 
-  get highlightColor(): CanvasColour {
+  get highlightColor(): CanvasColor {
     return LiteGraph.NODE_TEXT_HIGHLIGHT_COLOR
   }
 

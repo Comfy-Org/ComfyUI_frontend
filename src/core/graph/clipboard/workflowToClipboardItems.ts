@@ -1,16 +1,16 @@
 import type {
   ClipboardItems,
-  ISerialisedGraph,
-  SerialisableGraph,
+  ISerializedGraph,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 
-type LegacyWorkflowGraph = Omit<ISerialisedGraph, 'links'> & {
-  links?: ISerialisedGraph['links']
+type LegacyWorkflowGraph = Omit<ISerializedGraph, 'links'> & {
+  links?: ISerializedGraph['links']
 }
 
-type WorkflowGraph = LegacyWorkflowGraph | SerialisableGraph | ComfyWorkflowJSON
+type WorkflowGraph = LegacyWorkflowGraph | SerializableGraph | ComfyWorkflowJSON
 
 export function workflowToClipboardItems(
   workflow: WorkflowGraph,

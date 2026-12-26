@@ -1,4 +1,4 @@
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
@@ -8,7 +8,7 @@ import {
   NodeInputSlot,
 } from '@/lib/litegraph/src/litegraph'
 
-function nodeWithNamespacedExtension(): ISerialisedNode {
+function nodeWithNamespacedExtension(): ISerializedNode {
   return {
     id: 1,
     type: 'TestNode',
@@ -63,12 +63,12 @@ describe('LGraphNode.configure onConfigure hook isolation', () => {
     const node = new LGraphNode('TestNode')
     node.addInput('in', 'number')
     const liveSlot = new NodeInputSlot({ name: 'in', type: 'number' }, node)
-    const info: ISerialisedNode = {
+    const info: ISerializedNode = {
       ...nodeWithNamespacedExtension(),
       inputs: [liveSlot],
     }
 
-    let hookArg: ISerialisedNode | undefined
+    let hookArg: ISerializedNode | undefined
     node.onConfigure = (data) => {
       hookArg = data
     }

@@ -2,7 +2,7 @@ import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -183,7 +183,7 @@ function planReplacementTopology(
 }
 
 function savedWidgetValues(
-  serialized: ISerialisedNode,
+  serialized: ISerializedNode,
   replacement: NodeReplacement,
 ): Record<string, TWidgetValue> {
   if (serialized.widgets_values_named) return serialized.widgets_values_named
@@ -199,7 +199,7 @@ function savedWidgetValues(
 }
 
 function soleMappedWidgetName(
-  serialized: ISerialisedNode,
+  serialized: ISerializedNode,
   replacement: NodeReplacement,
   valueCount: number,
 ): string[] {
@@ -254,9 +254,8 @@ function assignMappedInputs(
   return assigned
 }
 
-/** Auto-generates identity mapping by name for same-structure replacements without backend mapping. */
 function generateDefaultMapping(
-  serialized: ISerialisedNode,
+  serialized: ISerializedNode,
   newNode: LGraphNode,
 ): Pick<
   NodeReplacement,

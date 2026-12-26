@@ -7,8 +7,8 @@ import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   ExportedSubgraph,
   ExposedWidget,
-  ISerialisedNode,
-  SerialisableLLink,
+  ISerializedNode,
+  SerializableLLink,
 } from '@comfyorg/graph-model/serialisation'
 
 import {
@@ -33,7 +33,7 @@ import { createUuidv4 } from '@/utils/uuid'
 interface DeduplicationResult<
   Subgraph extends { id: string; nodes?: { type: string }[] } =
     ExportedSubgraph,
-  Node extends { type: string } = ISerialisedNode,
+  Node extends { type: string } = ISerializedNode,
 > {
   subgraphs: Subgraph[]
   rootNodes: Node[] | undefined
@@ -50,7 +50,7 @@ export function normalizeSubgraphDefinitions(
   subgraphs: ExportedSubgraph[],
   reservations: SubgraphNormalizationReservations,
   state: LGraphState,
-  rootNodes?: ISerialisedNode[],
+  rootNodes?: ISerializedNode[],
 ): DeduplicationResult {
   const normalizedIds = normalizeSubgraphDefinitionIds(subgraphs, rootNodes)
   const clonedSubgraphs =
@@ -205,7 +205,7 @@ export function deduplicateSubgraphNodeIds(
   subgraphs: ExportedSubgraph[],
   reservedNodeIds: Set<number>,
   state: LGraphState,
-  rootNodes?: ISerialisedNode[],
+  rootNodes?: ISerializedNode[],
 ): DeduplicationResult {
   const clonedSubgraphs = structuredClone(subgraphs)
   const clonedRootNodes = rootNodes ? structuredClone(rootNodes) : undefined
@@ -224,7 +224,7 @@ function deduplicateClonedSubgraphNodeIds(
   clonedSubgraphs: ExportedSubgraph[],
   reservedNodeIdKeys: Set<NodeId>,
   state: LGraphState,
-  clonedRootNodes?: ISerialisedNode[],
+  clonedRootNodes?: ISerializedNode[],
 ): void {
   const usedNodeIdKeys = new Set(reservedNodeIdKeys)
   const usedNodeIds = collectNumericNodeIds(reservedNodeIdKeys)
@@ -300,7 +300,7 @@ function remapSubgraphNodeIds(
  * @returns A map of old ID → new ID for nodes that were remapped.
  */
 function remapNodeIds(
-  nodes: ISerialisedNode[],
+  nodes: ISerializedNode[],
   usedNodeIdKeys: Set<NodeId>,
   usedNodeIds: Set<number>,
   state: LGraphState,
@@ -343,7 +343,7 @@ function numericSerializedNodeId(id: SerializedNodeId): number | null {
 
 /** Patches origin_id / target_id in serialized links. */
 function patchSerializedLinks(
-  links: SerialisableLLink[],
+  links: SerializableLLink[],
   remappedIds: Map<NodeId, SerializedNodeId>,
 ): void {
   for (const link of links) {
@@ -553,7 +553,7 @@ export function topologicalSortSubgraphs(
 }
 
 function patchSubgraphNodeReferences(
-  rootNodes: ISerialisedNode[],
+  rootNodes: ISerializedNode[],
   subgraphIdSet: Set<string>,
   remapBySubgraph: Map<string, Map<NodeId, SerializedNodeId>>,
 ): void {

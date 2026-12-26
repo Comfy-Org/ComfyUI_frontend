@@ -3,7 +3,7 @@ import type {
   RenderShape,
 } from '@comfyorg/graph-model/globalEnums'
 import type {
-  CanvasColour,
+  CanvasColor,
   DefaultConnectionColors,
   INodeSlot,
   ISlotType,
@@ -23,8 +23,8 @@ export abstract class SlotBase implements INodeSlot {
   dir?: LinkDirection
   removable?: boolean
   shape?: RenderShape
-  color_off?: CanvasColour
-  color_on?: CanvasColour
+  color_off?: CanvasColor
+  color_on?: CanvasColor
   locked?: boolean
   nameLocked?: boolean
   widget?: INodeInputSlot['widget']
@@ -42,7 +42,7 @@ export abstract class SlotBase implements INodeSlot {
 
   abstract get isConnected(): boolean
 
-  renderingColor(colorContext: DefaultConnectionColors): CanvasColour {
+  renderingColor(colorContext: DefaultConnectionColors): CanvasColor {
     return this.isConnected
       ? this.color_on || colorContext.getConnectedColor(this.type)
       : this.color_off || colorContext.getDisconnectedColor(this.type)

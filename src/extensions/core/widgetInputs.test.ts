@@ -16,7 +16,7 @@ import {
 import type {
   INodeInputSlot,
   INodeOutputSlot,
-  ISerialisedNode,
+  ISerializedNode,
 } from '@/lib/litegraph/src/litegraph'
 import { LegacyWidget } from '@/lib/litegraph/src/widgets/LegacyWidget'
 import { assetService } from '@/platform/assets/services/assetService'
@@ -95,8 +95,8 @@ describe('PrimitiveNode', () => {
   function restoreIntPrimitive(
     primitive: InstanceType<typeof PrimitiveNode>,
     target: LGraphNode,
-    values: ISerialisedNode['widgets_values'],
-    named?: ISerialisedNode['widgets_values_named'],
+    values: ISerializedNode['widgets_values'],
+    named?: ISerializedNode['widgets_values_named'],
   ) {
     vi.mocked(app).configuringGraph = true
     primitive.connect(0, target, 0)

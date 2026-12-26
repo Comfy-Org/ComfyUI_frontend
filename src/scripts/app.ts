@@ -62,7 +62,7 @@ import {
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type {
-  ISerialisedGraph,
+  ISerializedGraph,
   Vector2,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
@@ -1833,7 +1833,7 @@ export class ComfyApp implements IComfyApp {
             (contentsBeforeReload &&
             isHeldByAnotherLiveRoot(graphData.id, graph)
               ? { ...graphData, id: contentsBeforeReload.id }
-              : graphData) as ISerialisedGraph,
+              : graphData) as ISerializedGraph,
             undefined,
             { preserveMountedNodeSizes: options.restoreHistory },
           )

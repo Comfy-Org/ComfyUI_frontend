@@ -1,4 +1,4 @@
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -57,7 +57,7 @@ function detachedNodeWith(
 }
 
 /** The post-hook serialization, as `wireNodeSnapshot` reads it. */
-function serializedOf(node: LGraphNode): ISerialisedNode {
+function serializedOf(node: LGraphNode): ISerializedNode {
   return node.serialize()
 }
 
@@ -141,7 +141,7 @@ describe('the proven widget form', () => {
     const node = nodeWith('Uninstalled', (n) => {
       n.addWidget('text', 'UNKNOWN', 'fabricated', () => {})
     })
-    node.last_serialization = fromPartial<ISerialisedNode>({
+    node.last_serialization = fromPartial<ISerializedNode>({
       id: 1,
       type: 'Uninstalled',
       widgets_values: ['real value'],
@@ -162,7 +162,7 @@ describe('invariant 3 — the wire values still fit the live widgets', () => {
       const hidden = n.addWidget('text', 'vhslatentpreview', 'x', () => {})
       hidden.serialize = false
       hidden.options.serialize = false
-      n.onSerialize = (data: ISerialisedNode) => {
+      n.onSerialize = (data: ISerializedNode) => {
         data.widgets_values_named = {
           ...data.widgets_values_named,
           vhslatentpreview: 'x',
@@ -199,7 +199,7 @@ describe('invariant 3 — the wire values still fit the live widgets', () => {
     const node = nodeWith('Reordering', (n) => {
       n.addWidget('text', '2', 'two', () => {})
       n.addWidget('text', '1', 'one', () => {})
-      n.onSerialize = (data: ISerialisedNode) => {
+      n.onSerialize = (data: ISerializedNode) => {
         data.widgets_values_named = { '1': 'one', '2': 'two' }
       }
     })
@@ -215,7 +215,7 @@ describe('the last writer of the payload', () => {
   class RewritesAfterCore extends LGraphNode {
     override serializeFromStoreState(
       ...args: Parameters<LGraphNode['serializeFromStoreState']>
-    ): ISerialisedNode {
+    ): ISerializedNode {
       const serialized = super.serializeFromStoreState(...args)
       serialized.widgets_values_named = { prompt: 'a' }
       return serialized
@@ -241,7 +241,7 @@ describe('positional compatibility data', () => {
     const node = nodeWith('Rewriting', (n) => {
       n.addWidget('text', 'prompt', 'a', () => {})
       n.addWidget('text', 'extra', 'b', () => {})
-      n.onSerialize = (data: ISerialisedNode) => {
+      n.onSerialize = (data: ISerializedNode) => {
         data.widgets_values = ['only one']
       }
     })
@@ -414,7 +414,7 @@ describe('the invariant channel', () => {
     const node = nodeWith('Rewriting', (n) => {
       n.addWidget('text', 'prompt', 'a', () => {})
       n.addWidget('text', 'extra', 'b', () => {})
-      n.onSerialize = (data: ISerialisedNode) => {
+      n.onSerialize = (data: ISerializedNode) => {
         data.widgets_values_named = { prompt: 'a' }
       }
     })
@@ -435,7 +435,7 @@ describe('the invariant channel', () => {
     const node = nodeWith('Shrinking', (n) => {
       n.addWidget('text', 'prompt', 'a', () => {})
       n.addWidget('text', 'extra', 'b', () => {})
-      n.onSerialize = (data: ISerialisedNode) => {
+      n.onSerialize = (data: ISerializedNode) => {
         data.widgets_values_named = { prompt: 'a' }
       }
     })

@@ -70,7 +70,7 @@ export { DragAndScale } from './DragAndScale'
 export { Rectangle } from './infrastructure/Rectangle'
 export type { SubgraphEventMap } from '@comfyorg/graph-model/SubgraphEventMap'
 export type {
-  CanvasColour,
+  CanvasColor,
   ColorOption,
   INodeSlot,
   ISlotType,
@@ -123,9 +123,9 @@ export {
 export type {
   ExportedSubgraph,
   ExportedSubgraphInstance,
-  ISerialisedGraph,
-  ISerialisedNode,
-  SerialisableGraph,
+  ISerializedGraph,
+  ISerializedNode,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 export type { IWidget } from '@comfyorg/graph-model/widgets'
 export { isColorable } from './utils/type'

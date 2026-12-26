@@ -1,6 +1,6 @@
 import type {
   ExportedSubgraph,
-  ISerialisedNode,
+  ISerializedNode,
 } from '@comfyorg/graph-model/serialisation'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -97,7 +97,7 @@ function blueprintItems() {
     ],
     groups: [],
   }
-  const host: ISerialisedNode = {
+  const host: ISerializedNode = {
     id: 2,
     type: definitionId,
     title: 'test blueprint',

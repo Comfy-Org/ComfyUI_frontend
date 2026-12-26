@@ -1,4 +1,4 @@
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { TWidgetValue } from '@/lib/litegraph/src/litegraph'
@@ -15,7 +15,7 @@ const NODE_TYPE = 'test/NullContractNode'
 const DEFAULT_VALUE = 'default'
 
 const nullSlotTypeContract = [30, null, 12345] satisfies NonNullable<
-  ISerialisedNode['widgets_values']
+  ISerializedNode['widgets_values']
 >
 
 function registerNullContractNode(): void {

@@ -1,7 +1,7 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { expect, it, vi } from 'vitest'
 
-import type { ISerialisedNode } from './litegraph'
+import type { ISerializedNode } from './litegraph'
 import { LGraph, LGraphNode } from './litegraph'
 
 const reportError = vi.hoisted(() => vi.fn())
@@ -14,10 +14,10 @@ it('reports a saved mode that matches a widget option as a warning, without the 
     values: ['SRC_OVER', 'DST_PRIVATE_TOKEN'],
   })
   graph.add(node)
-  const info: Partial<ISerialisedNode> = { id: node.id, type: node.type }
+  const info: Partial<ISerializedNode> = { id: node.id, type: node.type }
   Reflect.set(info, 'mode', 'DST_PRIVATE_TOKEN')
 
-  node.configure(info as ISerialisedNode)
+  node.configure(info as ISerializedNode)
 
   expect(node.mode).toBe(LGraphEventMode.ALWAYS)
   expect(reportError).toHaveBeenCalledOnce()

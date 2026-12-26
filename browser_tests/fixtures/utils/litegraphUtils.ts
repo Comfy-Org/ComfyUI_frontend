@@ -1,5 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerialisableLLink } from '@comfyorg/graph-model/serialisation'
+import type { SerializableLLink } from '@comfyorg/graph-model/serialisation'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
@@ -168,7 +168,7 @@ class NodeSlotReference {
     )
   }
 
-  async getLink(): Promise<SerialisableLLink | null> {
+  async getLink(): Promise<SerializableLLink | null> {
     return await this.node.comfyPage.page.evaluate(
       ([type, id, index]) => {
         const graph = window.app!.canvas.graph!

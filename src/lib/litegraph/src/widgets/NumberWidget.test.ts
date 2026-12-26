@@ -1,4 +1,4 @@
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type {
   INumericWidget,
   TWidgetValue,
@@ -62,7 +62,7 @@ function createSteppedWidget(
   return { widget, click, drag, pointerDown, prompts }
 }
 
-function persistedNode(value: TWidgetValue): ISerialisedNode {
+function persistedNode(value: TWidgetValue): ISerializedNode {
   return {
     id: 1,
     type: 'TestNode',

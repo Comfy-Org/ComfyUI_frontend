@@ -107,7 +107,7 @@ handed a raw topology object.
 
 ## Decision 5: Serialization
 
-`SerialisableReroute.linkIds` remains in the wire format, emitted from
+`SerializableReroute.linkIds` remains in the wire format, emitted from
 the derived membership in ascending link-id order. All runtime producers
 append links in ascending id order and the serialization goldens hold
 ascending arrays, so chain-consistent workflows round-trip byte-identical.

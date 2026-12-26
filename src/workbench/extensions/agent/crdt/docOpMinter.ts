@@ -7,7 +7,7 @@ import type {
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
@@ -380,7 +380,7 @@ export function wireNodeSnapshot(
   node: LGraphNode,
   onPositionalDropped?: (counts: { positional: number; named: number }) => void,
 ): WorkflowNode | null {
-  let serialized: ISerialisedNode
+  let serialized: ISerializedNode
   try {
     serialized = node.serialize()
   } catch {

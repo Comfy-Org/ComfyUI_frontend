@@ -1,6 +1,6 @@
 import type {
-  ISerialisedGraph,
-  SerialisableGraph,
+  ISerializedGraph,
+  SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
 // oxlint-disable no-empty-pattern
 import { test as baseTest } from 'vitest'
@@ -15,10 +15,10 @@ import { minimalSerializableGraph, oldSchemaGraph } from './assets/testGraphs'
 
 interface LitegraphFixtures {
   minimalGraph: LGraph
-  minimalSerializableGraph: SerialisableGraph
-  oldSchemaGraph: ISerialisedGraph
-  floatingLinkGraph: ISerialisedGraph
-  linkedNodesGraph: ISerialisedGraph
+  minimalSerializableGraph: SerializableGraph
+  oldSchemaGraph: ISerializedGraph
+  floatingLinkGraph: ISerializedGraph
+  linkedNodesGraph: ISerializedGraph
   floatingBranchGraph: LGraph
   reroutesComplexGraph: LGraph
 }
@@ -36,13 +36,13 @@ export const test = baseTest.extend<LitegraphFixtures>({
   minimalSerializableGraph: structuredClone(minimalSerializableGraph),
   oldSchemaGraph: structuredClone(oldSchemaGraph),
   floatingLinkGraph: structuredClone(
-    floatingLink as unknown as ISerialisedGraph,
+    floatingLink as unknown as ISerializedGraph,
   ),
-  linkedNodesGraph: structuredClone(linkedNodes as unknown as ISerialisedGraph),
+  linkedNodesGraph: structuredClone(linkedNodes as unknown as ISerializedGraph),
 
   floatingBranchGraph: async ({}, use) => {
     const cloned = structuredClone(
-      floatingBranch as unknown as ISerialisedGraph,
+      floatingBranch as unknown as ISerializedGraph,
     )
     const graph = new LGraph(cloned)
     await use(graph)
@@ -50,7 +50,7 @@ export const test = baseTest.extend<LitegraphFixtures>({
 
   reroutesComplexGraph: async ({}, use) => {
     const cloned = structuredClone(
-      reroutesComplex as unknown as ISerialisedGraph,
+      reroutesComplex as unknown as ISerializedGraph,
     )
     const graph = new LGraph(cloned)
     await use(graph)

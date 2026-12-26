@@ -1,16 +1,16 @@
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type {
-  ISerialisedGraph,
-  ISerialisedNode,
+  ISerializedGraph,
+  ISerializedNode,
 } from '@comfyorg/graph-model/serialisation'
 
-function toWorkflowNode({ flags, ...node }: ISerialisedNode) {
+function toWorkflowNode({ flags, ...node }: ISerializedNode) {
   return { ...node, flags: { ...flags } }
 }
 
 export function toWorkflowJson({
   nodes,
   ...rest
-}: ISerialisedGraph): WorkflowJSON {
+}: ISerializedGraph): WorkflowJSON {
   return { ...rest, nodes: nodes.map(toWorkflowNode) }
 }

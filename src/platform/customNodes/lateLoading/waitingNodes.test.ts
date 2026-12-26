@@ -1,4 +1,4 @@
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -16,7 +16,7 @@ class KnownNode extends LGraphNode {
 }
 
 function graphWith(types: string[], title?: string): LGraph {
-  const serialized: ISerialisedGraph = {
+  const serialized: ISerializedGraph = {
     id: createUuidv4(),
     revision: 0,
     version: 0.4,

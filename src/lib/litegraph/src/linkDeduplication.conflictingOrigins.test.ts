@@ -3,9 +3,9 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
-  ISerialisedGraph,
-  SerialisableGraph,
-  SerialisableLLink,
+  ISerializedGraph,
+  SerializableGraph,
+  SerializableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -44,7 +44,7 @@ interface SerializedLinkFields {
 }
 
 function linkFieldsOf(
-  link: SerializedLLinkArray | SerialisableLLink,
+  link: SerializedLLinkArray | SerializableLLink,
 ): SerializedLinkFields {
   if (Array.isArray(link)) {
     const [, origin_id, , target_id, target_slot] = link
@@ -67,7 +67,7 @@ function linksIntoTargetSlot(
   targetSlot: number,
 ): SerializedLinkFields[] {
   const fields = links.map((link) =>
-    linkFieldsOf(link as SerializedLLinkArray | SerialisableLLink),
+    linkFieldsOf(link as SerializedLLinkArray | SerializableLLink),
   )
   return fields.filter(
     ({ target_id, target_slot }) =>
@@ -176,7 +176,7 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
   })
 
   it('drops a losing entry when the survivor already carries presentation', () => {
-    const data = fromPartial<SerialisableGraph>({
+    const data = fromPartial<SerializableGraph>({
       links: [
         {
           id: 1,
@@ -214,7 +214,7 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
         [3, 10, 0, 2, 0, 'number'],
         [2, 11, 0, 2, 0, 'number'],
       ]
-      const data = fromPartial<ISerialisedGraph>({
+      const data = fromPartial<ISerializedGraph>({
         version: 0.4,
         links: reversed ? links.toReversed() : links,
         nodes: [{ id: 2, inputs: [{ link: 2 }] }],
@@ -238,7 +238,7 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
   )
 
   it('preserves presentation when competing links reuse the survivor id', () => {
-    const data = fromPartial<ISerialisedGraph>({
+    const data = fromPartial<ISerializedGraph>({
       version: 0.4,
       links: [
         [1, 10, 0, 2, 0, 'number'],
@@ -255,7 +255,7 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
   })
 
   it('moves a dropped duplicate entry onto the surviving id', () => {
-    const data = fromPartial<SerialisableGraph>({
+    const data = fromPartial<SerializableGraph>({
       links: [
         {
           id: 1,

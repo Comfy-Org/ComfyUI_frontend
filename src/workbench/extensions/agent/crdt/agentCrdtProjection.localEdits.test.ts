@@ -2,7 +2,7 @@ import { SCHEMA_VERSION, applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
@@ -72,7 +72,7 @@ function nodeIds(graph: LGraph) {
  * bind again over the same doc, apply anything collected meanwhile, and
  * deliver the host's catch-up for the follower's state vector.
  */
-function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
+function bindFollower(graph: LGraph, saved: ISerializedGraph) {
   const host = mint(toWorkflowJson(saved), CATALOG)
   const follower = new FollowerDoc()
   let liveGraph: LGraph | null = graph

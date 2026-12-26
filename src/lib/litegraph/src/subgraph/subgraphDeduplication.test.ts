@@ -3,10 +3,10 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   ExportedSubgraph,
-  ISerialisedGroup,
-  ISerialisedNode,
-  SerialisableLLink,
-  SerialisableReroute,
+  ISerializedGroup,
+  ISerializedNode,
+  SerializableLLink,
+  SerializableReroute,
 } from '@comfyorg/graph-model/serialisation'
 import { assert, describe, expect, it } from 'vitest'
 
@@ -33,7 +33,7 @@ type NestedExportedSubgraph = Omit<
   'definitions' | 'nodes'
 > & {
   definitions?: { subgraphs?: NestedExportedSubgraph[] }
-  nodes: ISerialisedNode[]
+  nodes: ISerializedNode[]
 }
 
 function makeSubgraph(
@@ -256,11 +256,11 @@ function reroute(
   id: number,
   parentId?: number,
   linkIds: number[] = [],
-): SerialisableReroute {
+): SerializableReroute {
   return { id, parentId, pos: [0, 0], linkIds }
 }
 
-function chainedLink(id: number, parentId?: number): SerialisableLLink {
+function chainedLink(id: number, parentId?: number): SerializableLLink {
   return {
     id: toLinkId(id),
     origin_id: 1,
@@ -281,7 +281,7 @@ function freshState(lastRerouteId = 0): LGraphState {
   }
 }
 
-function group(id: number): ISerialisedGroup {
+function group(id: number): ISerializedGroup {
   return { id, title: `group-${id}`, bounding: [0, 0, 100, 100] }
 }
 
