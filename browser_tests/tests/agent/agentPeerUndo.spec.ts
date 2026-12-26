@@ -187,7 +187,10 @@ test(
   'Text focus keeps a pending layout correction in the current entry',
   options,
   async ({ page, agentFlagEnabled }) => {
-    const { saver, field } = await openSaver(page, agentFlagEnabled)
+    const { saver, field, notes } = await openSaver(page, agentFlagEnabled)
+    await notes.fill('earlier')
+    await notes.blur()
+    await expect(notes).toHaveValue('earlier')
     await field.fill('temporary')
     await field.blur()
     await expect(field).toHaveValue('temporary')
@@ -219,6 +222,13 @@ test(
 
     // One Undo reverts the text edit; focus alone must not add an entry.
     await page.keyboard.press('Control+z')
+    await expect(field).toHaveValue('original')
+    await expect(notes).toHaveValue('earlier')
+    await page.keyboard.press('Control+z')
+    await expect(notes).toHaveValue('note')
+    await expect(field).toHaveValue('original')
+    await page.keyboard.press('Control+y')
+    await expect(notes).toHaveValue('earlier')
     await expect(field).toHaveValue('original')
     await page.keyboard.press('Control+y')
     await expect(field).toHaveValue('temporary')

@@ -880,6 +880,20 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
     function captureTextBoundary(event: FocusEvent) {
       if (!isTextWidget(event.target)) return
+      if (
+        event.type === 'focusout' &&
+        event.target instanceof HTMLTextAreaElement
+      ) {
+        // A promoted textarea mirrors an inner widget. Blurring its host
+        // must not checkpoint a draft the underlying write may have refused.
+        const id =
+          event.target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId
+        if (
+          id &&
+          useApp().canvas.graph?.getNodeById(toNodeId(id))?.isSubgraphNode()
+        )
+          return
+      }
       const tracker = getCurrentChangeTracker()
       const entering =
         event.type === 'focusin' && tracker instanceof ChangeTracker
