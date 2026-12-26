@@ -2670,9 +2670,12 @@ export const zCccStaffPermissions = z.object({
   display_name: z.string().max(200).optional(),
   updated_at: z.iso.datetime(),
   updated_by: z.string(),
-  version: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  version: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
 })
 
 export const zCccStagingMediaUse = z.object({
@@ -2999,6 +3002,31 @@ export const zCatalogRetryAnswer = z.object({
   retryable: z.boolean(),
 })
 
+/**
+ * One content-addressed immutable file in the coupled search bundle, with primary CDN and optional non-GCS China-reachable mirror HTTPS URLs.
+ */
+export const zCatalogSearchBundleFile = z.object({
+  bytes: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
+  mirror_url: z.url().optional(),
+  path: z.string().min(1).max(256),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  url: z.url(),
+})
+
+/**
+ * Coupled flat-file public search bundle manifest returned by `GET /api/v1/catalog/search-bundle`. Additive only; clients must ignore unknown fields.
+ */
+export const zCatalogSearchBundle = z.object({
+  files: z.array(zCatalogSearchBundleFile).min(1).max(32),
+  model_version: z.string().min(1).max(64),
+  snapshot_id: z.string().min(1).max(128),
+})
+
 export const zCatalogTemplateFacetValues = z.array(
   z.object({
     count: z.int(),
@@ -3039,9 +3067,20 @@ export const zCatalogTemplateFileUrls = z.record(z.string(), z.string())
  * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
  */
 export const zCatalogTemplate = z.object({
+  aliases: z.array(z.string()).optional(),
   date: z.string().optional(),
   description: z.string(),
+  hardware: z
+    .object({
+      provenance: z.enum(['measured', 'estimated', 'unknown']).optional(),
+      resident_gb: z.number().gte(0).lte(512).optional(),
+      vram_bound: z.boolean().optional(),
+    })
+    .optional(),
   includeOnDistributions: z.array(z.string()).optional(),
+  inputModalities: z
+    .array(z.enum(['none', 'text', 'image', 'video', 'audio', '3d', 'mask']))
+    .optional(),
   inputSha256: z.record(z.string(), z.string()),
   inputUrls: zCatalogTemplateFileUrls,
   io: z.record(z.string(), z.unknown()).optional(),
@@ -3059,14 +3098,23 @@ export const zCatalogTemplate = z.object({
   models: z.array(z.string()).optional(),
   name: z.string(),
   openSource: z.boolean().optional(),
+  outputType: z
+    .enum(['image', 'video', 'audio', '3d', 'text', 'mixed'])
+    .optional(),
   requiresCustomNodes: z.array(z.string()).optional(),
+  requiresHfAuth: z.boolean().optional(),
+  sampleSearches: z.array(z.string()).optional(),
   searchRank: z.number().optional(),
+  searchVisibility: z.enum(['generic', 'name_only', 'hidden']).optional(),
   size: z.int().optional(),
   tags: z.array(z.string()).optional(),
+  taskCategory: z.string().optional(),
+  templateKind: z.enum(['workflow', 'app', 'tutorial', 'node_demo']).optional(),
   thumbnailUrls: z.array(z.string()).max(2),
   thumbnailVariant: z.string().optional(),
   title: z.string(),
   tutorialUrl: z.string().optional(),
+  uid: z.string().optional(),
   usage: z.number().optional(),
   workflowSha256: z.string(),
   workflowUrl: z.string(),
@@ -8211,7 +8259,7 @@ export const zCatalogTemplatesComfyuiVersion = z
 export const zCatalogTemplatesCursor = z.string().max(2048)
 
 /**
- * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ * Query mode, `local_templates` only. The modal's distribution filter. When omitted on `local_templates`, templates restricted strictly to `["desktop"]` (Desktop-only) are excluded while unrestricted, `local`, `mac` and `windows` templates remain visible; pass `distribution=desktop` to include Desktop-only templates. 400 on `cloud_templates`.
  */
 export const zCatalogTemplatesDistribution = z
   .array(z.enum(['local', 'desktop', 'mac', 'windows']))
@@ -11349,9 +11397,12 @@ export const zGetCccPublicCacheAuthorityResponse = z.object({
 })
 
 export const zGetCccRevisionItemPath = z.object({
-  rev: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
   uid: z.uuid(),
 })
 
@@ -11426,6 +11477,16 @@ export const zGetCccTypeSchemaQuery = z.object({
  * Build-coupled OpenAPI 3.0 schema object, type, version and API environment
  */
 export const zGetCccTypeSchemaResponse = zCccTypeSchema
+
+export const zGetCatalogSearchBundleHeaders = z.object({
+  'Comfy-Usage-Source': z.string().max(64).optional(),
+  'If-None-Match': z.string().max(512).optional(),
+})
+
+/**
+ * Active coupled flat-file search bundle manifest with `snapshot_id`, `model_version`, `files[]`, optional China-reachable `mirror_url`s, and deterministic strong `ETag`.
+ */
+export const zGetCatalogSearchBundleResponse = zCatalogSearchBundle
 
 export const zListCccWebsiteSectionDirectoryHeaders = z.object({
   'X-Comfy-Catalog-Authority': z.string().optional(),
