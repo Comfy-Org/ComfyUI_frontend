@@ -5,7 +5,7 @@
 @source not '../components/**/*.stories.ts';
 @source not '../components/**/*.md';
 
-@media (max-width: 639px) {
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
   [data-reka-popper-content-wrapper]:has(> [data-menu-mobile-sheet]) {
     /* stylelint-disable-next-line declaration-no-important */
     inset: 0 !important;
