@@ -835,11 +835,10 @@ export const useAssetsStore = defineStore('assets', () => {
       cacheKey?: string,
     ) {
       const originalTags = asset.tags
-      // The server owns category tags (input/output/temp/models) and answers
-      // 422 to any attempt to add or remove them, so never send them.
-      const isUserTag = (tag: string) => !isReservedCategoryTag(tag)
-      const tagsToAdd = difference(newTags, originalTags).filter(isUserTag)
-      const tagsToRemove = difference(originalTags, newTags).filter(isUserTag)
+      const tagsToAdd = difference(newTags, originalTags)
+      const tagsToRemove = difference(originalTags, newTags).filter(
+        (tag) => !isReservedCategoryTag(tag),
+      )
 
       if (tagsToAdd.length === 0 && tagsToRemove.length === 0) return
 
@@ -879,7 +878,15 @@ export const useAssetsStore = defineStore('assets', () => {
 
         if (removedTagsOnServer.length > 0) {
           try {
-            await assetService.addAssetTags(asset.id, removedTagsOnServer)
+            const restored = await assetService.addAssetTags(
+              asset.id,
+              removedTagsOnServer,
+            )
+            updateAssetInCache(
+              asset.id,
+              { tags: restored.total_tags },
+              cacheKey,
+            )
           } catch (compensationError) {
             console.error(
               'Failed to restore tags after partial failure; invalidating cache to force refetch:',
