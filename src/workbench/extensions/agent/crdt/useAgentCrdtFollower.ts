@@ -1243,6 +1243,10 @@ function startAgentCrdtFollower(
   // A restored deletion stays held while it is in doubt and kept for the
   // next resend. It lifts once the host judges it, or once it is discarded
   // or cannot be resent; its interior is then built again from the document.
+  // Only a host result names a sequence of this workflow's document. The
+  // bridge's sequence belongs to whichever workflow it follows now, so an op
+  // settled without a result waits for nothing beyond the rebuild's own
+  // catch-up and baseline gates.
   const settleRestoredDeletes = (
     outcome: BatchOutcome,
     workflowId: string,
@@ -1263,7 +1267,7 @@ function startAgentCrdtFollower(
       projection.liftRestoredDeletes(
         workflowId,
         outcome.ops.filter((op) => !kept.has(op.op_id)),
-        bridge.lastSequence,
+        0,
       )
     }
     drainLiftedDeletes(workflowId)
