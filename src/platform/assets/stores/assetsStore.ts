@@ -2,6 +2,7 @@ import type { AssetSeedCompletedWsMessage } from '@comfyorg/api-client/execution
 import {
   getAssetCategories,
   getAssetFilename,
+  isReservedCategoryTag,
 } from '@comfyorg/assets-core/metadata'
 import type {
   AssetItem,
@@ -834,12 +835,19 @@ export const useAssetsStore = defineStore('assets', () => {
       cacheKey?: string,
     ) {
       const originalTags = asset.tags
-      const tagsToAdd = difference(newTags, originalTags)
-      const tagsToRemove = difference(originalTags, newTags)
+      // The server owns category tags (input/output/temp/models) and answers
+      // 422 to any attempt to add or remove them, so never send them.
+      const isUserTag = (tag: string) => !isReservedCategoryTag(tag)
+      const tagsToAdd = difference(newTags, originalTags).filter(isUserTag)
+      const tagsToRemove = difference(originalTags, newTags).filter(isUserTag)
 
       if (tagsToAdd.length === 0 && tagsToRemove.length === 0) return
 
-      updateAssetInCache(asset.id, { tags: newTags }, cacheKey)
+      updateAssetInCache(
+        asset.id,
+        { tags: difference(originalTags, tagsToRemove).concat(tagsToAdd) },
+        cacheKey,
+      )
 
       let removedTagsOnServer: string[] = []
       try {

@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
-import type { AssetItem } from './schema'
+
 import {
   MISSING_TAG,
   MODELS_TAG,
@@ -29,6 +29,7 @@ import {
   stripModelTypePrefix,
   toModelTypeTag,
 } from './metadata'
+import type { AssetItem } from './schema'
 describe('assetMetadataUtils', () => {
   const mockAsset: AssetItem = {
     id: 'test-id',
@@ -266,6 +267,16 @@ describe('assetMetadataUtils', () => {
       {
         name: 'skips model_type: tags in favour of the bare twin',
         tags: ['models', 'model_type:checkpoints', 'checkpoints'],
+        expected: 'checkpoints',
+      },
+      {
+        name: 'skips server-owned category tags on a generated model output',
+        tags: ['output', 'models', 'loras'],
+        expected: 'loras',
+      },
+      {
+        name: 'skips reserved category tags regardless of case',
+        tags: ['Input', 'MODELS', 'checkpoints'],
         expected: 'checkpoints',
       },
     ])('$name', ({ tags, expected }) => {
@@ -825,6 +836,15 @@ describe('buildModelTypeTagUpdate', () => {
     expect(
       buildModelTypeTagUpdate(asset(['models', 'checkpoints']), 'loras', false),
     ).toEqual(['models', 'loras'])
+  })
+  it('never removes a server-owned category tag when mode is off', () => {
+    expect(
+      buildModelTypeTagUpdate(
+        asset(['output', 'models', 'loras']),
+        'checkpoints',
+        false,
+      ),
+    ).toEqual(['output', 'models', 'checkpoints'])
   })
   it('preserves user labels and swaps only the subtype tag when mode is off', () => {
     expect(

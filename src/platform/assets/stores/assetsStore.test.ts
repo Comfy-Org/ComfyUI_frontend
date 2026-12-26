@@ -1297,6 +1297,60 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
     })
   })
 
+  describe('updateAssetTags reserved category tags', () => {
+    it('never sends server-owned category tags to the tag endpoints', async () => {
+      const store = useAssetsStore()
+      const asset = createMockAsset('tags-reserved', [
+        'output',
+        'models',
+        'loras',
+      ])
+
+      vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
+        makePage([asset]),
+      )
+      await store.updateModelsForNodeType('LoraLoader')
+
+      vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
+        removed: ['loras'],
+        total_tags: ['output', 'models'],
+      })
+      vi.mocked(assetService.addAssetTags).mockResolvedValueOnce({
+        added: ['checkpoints'],
+        total_tags: ['output', 'models', 'checkpoints'],
+      })
+
+      await store.updateAssetTags(
+        asset,
+        ['models', 'checkpoints', 'input'],
+        'LoraLoader',
+      )
+
+      expect(assetService.removeAssetTags).toHaveBeenCalledWith(
+        'tags-reserved',
+        ['loras'],
+      )
+      expect(assetService.addAssetTags).toHaveBeenCalledWith('tags-reserved', [
+        'checkpoints',
+      ])
+    })
+
+    it('skips both endpoints when only reserved tags differ', async () => {
+      const store = useAssetsStore()
+      const asset = createMockAsset('tags-reserved-only', ['output', 'models'])
+
+      vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
+        makePage([asset]),
+      )
+      await store.updateModelsForNodeType('LoraLoader')
+
+      await store.updateAssetTags(asset, ['models'], 'LoraLoader')
+
+      expect(assetService.removeAssetTags).not.toHaveBeenCalled()
+      expect(assetService.addAssetTags).not.toHaveBeenCalled()
+    })
+  })
+
   describe('updateAssetTags partial-failure compensation', () => {
     it('re-adds removed tags when add fails so cache and server converge', async () => {
       const store = useAssetsStore()
