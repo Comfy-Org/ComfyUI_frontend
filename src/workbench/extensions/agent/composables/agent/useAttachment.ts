@@ -1,5 +1,6 @@
 import type { MediaKind } from '@comfyorg/assets-core/media'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { TimeoutError } from 'es-toolkit/error'
 import { delay, withTimeout } from 'es-toolkit/promise'
@@ -15,11 +16,27 @@ import {
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import { isAgentAttachable } from '@/workbench/extensions/agent/utils/attachableFiles'
+import type { EmbeddedWorkflowLiftReport } from '@/workbench/extensions/agent/utils/derivedWorkflowAttachment'
 import {
   DERIVED_WORKFLOW_SOURCE_PREFIX,
   canCarryEmbeddedWorkflow,
   deriveWorkflowFile,
 } from '@/workbench/extensions/agent/utils/derivedWorkflowAttachment'
+
+function liftSourceType(name: string): 'png' | 'webp' | 'avif' | 'other' {
+  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  return ext === 'png' || ext === 'webp' || ext === 'avif' ? ext : 'other'
+}
+
+function reportLift(name: string, lift: EmbeddedWorkflowLiftReport): void {
+  useTelemetry()?.trackEmbeddedWorkflowLift({
+    outcome: lift.outcome,
+    source_type: liftSourceType(name),
+    ...(lift.workflowBytes === undefined
+      ? {}
+      : { workflow_bytes: lift.workflowBytes }),
+  })
+}
 
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 
@@ -947,9 +964,9 @@ export function useAttachment(options: UseAttachmentOptions) {
       () => false,
     )
     if (!readable || !deriving.value.has(id)) return undefined
-    return readWithinDeadline(() => deriveWorkflowFile(file)).catch(
-      () => undefined,
-    )
+    return readWithinDeadline(() =>
+      deriveWorkflowFile(file, (lift) => reportLift(file.name, lift)),
+    ).catch(() => undefined)
   }
 
   async function attachDerivedWorkflows(

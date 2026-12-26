@@ -94,6 +94,31 @@ export interface UnifiedAuthRefreshMetadata {
   retry_count?: number
 }
 
+/**
+ * One attempt to lift a workflow out of an attached image, so the Agent can read
+ * the graph instead of only seeing the picture.
+ *
+ * Counts and reason codes only: never the workflow, the graph, or the file name.
+ * `no_workflow` dominates by design, because most attached images are ordinary
+ * pictures, so read the other outcomes against it rather than against the total.
+ */
+export interface EmbeddedWorkflowLiftMetadata {
+  outcome:
+    | 'lifted'
+    | 'unsupported_type'
+    | 'oversized_metadata'
+    | 'parser_error'
+    | 'no_workflow'
+    | 'prompt_only'
+    | 'too_large'
+    | 'parse_error'
+    | 'not_editor_workflow'
+    | 'serialize_error'
+  source_type: 'png' | 'webp' | 'avif' | 'other'
+  /** Serialized workflow size, present only for `lifted` and `too_large`. */
+  workflow_bytes?: number
+}
+
 export interface AgentReplyMediaLoadFailureMetadata {
   media_kind: 'image' | 'video' | 'audio'
   url_type: 'api_view' | 'external' | 'other'
@@ -2614,6 +2639,7 @@ export interface TelemetryProvider {
   trackAgentReplyMediaLoadFailed?(
     metadata: AgentReplyMediaLoadFailureMetadata,
   ): void
+  trackEmbeddedWorkflowLift?(metadata: EmbeddedWorkflowLiftMetadata): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
   trackCatalogTemplatesSessionStarted?(): void
@@ -2915,6 +2941,7 @@ export const TelemetryEvents = {
   WORKFLOW_RUN_IMAGE_OUTPUT_STARTED: 'app:workflow_run_image_output_started',
   WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED: 'app:workflow_run_image_output_resolved',
   AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
+  AGENT_EMBEDDED_WORKFLOW_LIFT: 'agent:embedded_workflow_lift',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
   BOOTSTRAP_COMPLETE: 'app:bootstrap_complete',

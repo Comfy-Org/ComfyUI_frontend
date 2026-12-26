@@ -1,5 +1,6 @@
 import { setImmediate } from 'node:timers/promises'
 
+import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -11,6 +12,7 @@ vi.mock(
   import('@/workbench/extensions/agent/utils/derivedWorkflowAttachment'),
   { spy: true },
 )
+vi.mock(import('@comfyorg/telemetry'))
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => {}
@@ -70,6 +72,40 @@ describe('useAttachment derived workflows', () => {
     expect(workflowChip.ref).toBe('photo.workflow.json')
   })
 
+  it('reports why a lift ended, so the feature is visible in production', async () => {
+    // The user-visible behavior of a failed lift is silence, by design. That
+    // silence used to extend to us: for a month nobody could tell whether a
+    // single workflow had ever been lifted.
+    vi.mocked(deriveWorkflowFile).mockImplementation(async (_file, report) => {
+      report?.({ outcome: 'no_workflow' })
+      return undefined
+    })
+    const { store, addFiles } = harness()
+
+    await addFiles([imageFile('holiday.png')])
+
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).toHaveBeenCalledWith({
+      outcome: 'no_workflow',
+      source_type: 'png',
+    })
+    expect(store.attachments.map((chip) => chip.name)).toEqual(['holiday.png'])
+  })
+
+  it('reports the serialized size of a lift, so the import ceiling is measurable', async () => {
+    vi.mocked(deriveWorkflowFile).mockImplementation(async (_file, report) => {
+      report?.({ outcome: 'lifted', workflowBytes: 4096 })
+      return workflowFile('shot.workflow.json')
+    })
+    const { addFiles } = harness()
+
+    await addFiles([imageFile('shot.webp')])
+
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).toHaveBeenCalledWith({
+      outcome: 'lifted',
+      source_type: 'webp',
+      workflow_bytes: 4096,
+    })
+  })
   it('leaves an image with no embedded workflow untouched', async () => {
     const { store, upload, addFiles } = harness()
 

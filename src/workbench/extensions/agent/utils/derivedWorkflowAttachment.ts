@@ -9,6 +9,34 @@ const PNG_TEXT_CHUNKS = new Set(['tEXt', 'comf', 'iTXt'])
 
 export const DERIVED_WORKFLOW_SOURCE_PREFIX = 'derived-workflow:'
 
+/**
+ * Why one lift attempt ended the way it did.
+ *
+ * `no_workflow` is the overwhelmingly common and entirely healthy case, so a
+ * bare lifted/not-lifted counter would say nothing: it would bury a parser
+ * regression under every ordinary photo someone attaches. `not_editor_workflow`
+ * is the image that carries an API-format `prompt` and no editor graph, which
+ * is the case BE-4259 owns and the one worth sizing before anyone builds it.
+ */
+export type EmbeddedWorkflowLiftOutcome =
+  | 'lifted'
+  | 'unsupported_type'
+  | 'oversized_metadata'
+  | 'parser_error'
+  | 'no_workflow'
+  | 'prompt_only'
+  | 'too_large'
+  | 'parse_error'
+  | 'not_editor_workflow'
+  | 'serialize_error'
+
+/** One lift attempt. Counts and reason codes only: never the graph or the file name. */
+export interface EmbeddedWorkflowLiftReport {
+  outcome: EmbeddedWorkflowLiftOutcome
+  /** Serialized workflow size, set only when that size is known and meaningful. */
+  workflowBytes?: number
+}
+
 function stripExtension(name: string): string {
   return name.replace(/\.[^./\\]+$/, '') || name
 }
@@ -98,10 +126,22 @@ async function hasBoundedPngMetadata(file: File): Promise<boolean> {
   return false
 }
 
+/**
+ * Lift the workflow out of an image, reporting why when nothing comes back.
+ *
+ * `report` is optional and additive on purpose: every existing caller keeps the
+ * plain `File | undefined` contract, and the user-visible behavior is unchanged.
+ * Failure stays silent to the user; it stops being silent to us.
+ */
 export async function deriveWorkflowFile(
   file: File,
+  report?: (lift: EmbeddedWorkflowLiftReport) => void,
 ): Promise<File | undefined> {
-  if (!canCarryEmbeddedWorkflow(file)) return undefined
+  const fail = (outcome: EmbeddedWorkflowLiftOutcome): undefined => {
+    report?.({ outcome })
+    return undefined
+  }
+  if (!canCarryEmbeddedWorkflow(file)) return fail('unsupported_type')
 
   const parserFile =
     file.type === '' || file.type === 'application/octet-stream'
@@ -111,35 +151,39 @@ export async function deriveWorkflowFile(
         })
       : file
 
-  if (!(await hasBoundedPngMetadata(parserFile))) return undefined
+  if (!(await hasBoundedPngMetadata(parserFile)))
+    return fail('oversized_metadata')
 
   let metadata
   try {
     metadata = await getWorkflowDataFromFile(parserFile)
   } catch {
-    return undefined
+    return fail('parser_error')
   }
 
   const raw = metadata?.workflow
-  if (!raw) return undefined
-  if (typeof raw === 'string' && raw.length > MAX_WORKFLOW_METADATA_BYTES)
+  if (!raw) return fail(metadata?.prompt ? 'prompt_only' : 'no_workflow')
+  if (typeof raw === 'string' && raw.length > MAX_WORKFLOW_METADATA_BYTES) {
+    report?.({ outcome: 'too_large', workflowBytes: raw.length })
     return undefined
+  }
 
   let workflow: unknown
   try {
     workflow = parseWorkflow(raw)
   } catch {
-    return undefined
+    return fail('parse_error')
   }
-  if (!looksLikeEditorWorkflow(workflow)) return undefined
+  if (!looksLikeEditorWorkflow(workflow)) return fail('not_editor_workflow')
 
   let serialized: string
   try {
     serialized = JSON.stringify(workflow)
   } catch {
-    return undefined
+    return fail('serialize_error')
   }
 
+  report?.({ outcome: 'lifted', workflowBytes: serialized.length })
   return new File([serialized], derivedWorkflowName(file.name), {
     type: 'application/json',
   })

@@ -5,6 +5,7 @@ import { assert, describe, expect, it } from 'vitest'
 
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 
+import type { EmbeddedWorkflowLiftReport } from './derivedWorkflowAttachment'
 import { deriveWorkflowFile } from './derivedWorkflowAttachment'
 
 const WORKFLOW = {
@@ -128,5 +129,45 @@ describe('deriveWorkflowFile against a real PNG', () => {
     const file = pngFile(promptOnly, 'api-only.png')
 
     await expect(deriveWorkflowFile(file)).resolves.toBeUndefined()
+  })
+})
+
+describe('what the lift reports about itself', () => {
+  async function outcomeOf(file: File) {
+    const reports: EmbeddedWorkflowLiftReport[] = []
+    await deriveWorkflowFile(file, (lift) => reports.push(lift))
+    expect(reports).toHaveLength(1)
+    return reports[0]
+  }
+
+  it('reports a lift with the serialized size, so the import ceiling is measurable', async () => {
+    const report = await outcomeOf(
+      pngFile(createWorkflowBearingPng({ workflow: WORKFLOW })),
+    )
+    expect(report.outcome).toBe('lifted')
+    expect(report.workflowBytes).toBeGreaterThan(0)
+  })
+
+  it('separates an ordinary picture from a failure', async () => {
+    // The common, healthy case. Counting it as "not lifted" alongside real
+    // failures is what would make the metric useless.
+    expect(await outcomeOf(pngFile(createWorkflowBearingPng({}), 'plain.png'))) //
+      .toMatchObject({ outcome: 'no_workflow' })
+  })
+
+  it('distinguishes an API-format prompt from an ordinary picture', async () => {
+    // BE-4259 owns this case. The parser exposes no `workflow` key for it, so
+    // without its own reason code it would look exactly like a plain photo.
+    const file = pngFile(createWorkflowBearingPng({ prompt: API_PROMPT }))
+    expect(await outcomeOf(file)).toMatchObject({
+      outcome: 'prompt_only',
+    })
+  })
+
+  it('reports a file that could never carry a workflow', async () => {
+    const file = new File([new Uint8Array([1, 2, 3])], 'clip.mp4', {
+      type: 'video/mp4',
+    })
+    expect(await outcomeOf(file)).toMatchObject({ outcome: 'unsupported_type' })
   })
 })
