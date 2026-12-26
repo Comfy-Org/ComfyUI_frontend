@@ -158,12 +158,15 @@ vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 vi.mock<unknown>(
   import('@/renderer/core/canvas/litegraph/slotCalculations'),
   () => ({
-    getGraphSlotLayout: () => ({
-      nodeId: 'node1',
-      index: 0,
-      type: 'output',
-      position: { x: 100, y: 200 },
-    }),
+    getGraphSlotLayout: (_graph: unknown, nodeId: unknown) =>
+      String(nodeId) === 'node1'
+        ? {
+            nodeId: 'node1',
+            index: 0,
+            type: 'output',
+            position: { x: 100, y: 200 },
+          }
+        : null,
   }),
 )
 

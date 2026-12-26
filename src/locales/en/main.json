@@ -758,6 +758,13 @@
     "hue": "Hue",
     "alpha": "Alpha"
   },
+  "slotCompaction": {
+    "showSlots": "Show slots",
+    "hideSlots": "Hide slots",
+    "defaultTarget": "default",
+    "replaceLink": "replace",
+    "disconnect": "Disconnect {slot}"
+  },
   "contextMenu": {
     "How it was made": "How it was made",
     "Inputs": "Inputs",
@@ -821,6 +828,8 @@
     "Fit Height": "Fit Height",
     "Minimize Node": "Minimize Node",
     "Expand Node": "Expand Node",
+    "Compact Slots": "Compact Slots",
+    "Expand Slots": "Expand Slots",
     "Shape": "Shape",
     "Color": "Color",
     "Add Subgraph to Library": "Add Subgraph to Library",

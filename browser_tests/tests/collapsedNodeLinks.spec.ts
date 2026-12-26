@@ -11,6 +11,7 @@ import { expect } from '@playwright/test'
 
 const NODE_ID = '3'
 const NODE_TITLE = 'KSampler'
+const TITLE_SLOT_BUNDLE_INSET = 12
 
 test.describe(
   'Collapsed node link positions',
@@ -30,7 +31,7 @@ test.describe(
       await assertNodeSlotsWithinBounds(comfyPage.page, NODE_ID)
     })
 
-    test('collapsed node fits its title and anchors slots on its edges', async ({
+    test('collapsed node fits its title and anchors slots just inside its edges', async ({
       comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle(NODE_TITLE)
@@ -50,10 +51,12 @@ test.describe(
         .map(({ key, offsetX }) => ({
           key,
           offsetX,
-          edge: key.includes('-in-') ? 0 : nodeW,
+          edge: key.includes('-in-')
+            ? TITLE_SLOT_BUNDLE_INSET
+            : nodeW - TITLE_SLOT_BUNDLE_INSET,
         }))
         .filter(({ offsetX, edge }) => Math.abs(offsetX - edge) > 5)
-      expect(displacedAnchors, 'Slot anchors off the node edge').toEqual([])
+      expect(displacedAnchors, 'Slot anchors off the title bundle').toEqual([])
     })
 
     test('links follow collapsed node after drag', async ({ comfyPage }) => {

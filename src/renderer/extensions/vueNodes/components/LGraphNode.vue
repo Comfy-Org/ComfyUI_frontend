@@ -8,6 +8,7 @@
     tabindex="0"
     :data-node-id="nodeData.id"
     :data-collapsed="isCollapsed || undefined"
+    :data-title-slots="isCollapsed || isSlotCompacted || undefined"
     :data-emphasized="isEmphasized || undefined"
     :data-ghost="nodeData.flags?.ghost || undefined"
     :data-node-type="nodeData.type"
@@ -78,6 +79,13 @@
         )
       "
     />
+    <CompactSlotOverlay
+      v-if="isSlotCompacted"
+      ref="compactSlotOverlay"
+      :node-data
+      :position
+      :size
+    />
     <div
       :class="
         cn(
@@ -115,15 +123,11 @@
           class="relative flex flex-col items-center justify-center"
         >
           <template v-if="isCollapsed">
-            <SlotConnectionDot
-              v-if="hasInputs"
-              multi
-              class="absolute left-0 -translate-x-1/2"
-            />
+            <SlotConnectionDot v-if="hasInputs" multi class="absolute left-0" />
             <SlotConnectionDot
               v-if="nodeData.outputs.length"
               multi
-              class="absolute right-0 translate-x-1/2"
+              class="absolute right-0"
             />
             <NodeSlots :node-data unified />
           </template>
@@ -174,7 +178,7 @@
             :data-testid="`node-body-${nodeData.id}`"
             data-part="node-body"
           >
-            <NodeSlots :node-data />
+            <NodeSlots v-if="!isSlotCompacted" :node-data />
 
             <NodeWidgets
               v-if="hasRenderableWidgets"
@@ -322,6 +326,7 @@ import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteract
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
+import { titleEdgeSlotAnchor } from '@/renderer/core/layout/slots/derivedSlotAnchors'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
@@ -331,6 +336,7 @@ import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import AppOutput from '@/renderer/extensions/linearMode/AppOutput.vue'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import CompactSlotOverlay from '@/renderer/extensions/vueNodes/components/CompactSlotOverlay.vue'
 import NodeBadges from '@/renderer/extensions/vueNodes/components/NodeBadges.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
@@ -340,6 +346,7 @@ import { usePartitionedBadges } from '@/renderer/extensions/vueNodes/composables
 import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
 import { useNodeExecutionState } from '@/renderer/extensions/vueNodes/execution/useNodeExecutionState'
+import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
@@ -456,6 +463,13 @@ const bodyTop = computed(
 const isRerouteNode = computed(() => nodeData.type === 'Reroute')
 
 const isCollapsed = computed(() => nodeData.flags?.collapsed ?? false)
+const isSlotCompacted = computed(
+  () =>
+    !!nodeData.flags?.compactSlots &&
+    settingStore.get('Comfy.Node.SlotCompaction') &&
+    !isCollapsed.value &&
+    supportsSlotCompaction(nodeData.type, nodeData.titleMode),
+)
 const compactHeader = computed(
   () =>
     isCollapsed.value &&
@@ -1154,14 +1168,46 @@ function offsetFromBody(points: ReadonlyMap<number, { x: number; y: number }>) {
   )
 }
 
+function titleEdgeAnchors(
+  direction: 'input' | 'output',
+  slotCount: number,
+  rendered: ReadonlyMap<number, { x: number; y: number }>,
+) {
+  const edge = titleEdgeSlotAnchor({
+    direction,
+    width: bodyWidth.value,
+    headerHeight: themePx(themeTokens.value, 'node-header-height'),
+    titleHeight: LiteGraph.NODE_TITLE_HEIGHT,
+  })
+  return new Map(
+    Array.from({ length: slotCount }, (_, index) => [
+      index,
+      rendered.get(index) ?? edge,
+    ]),
+  )
+}
+
+const compactSlotOverlay = useTemplateRef('compactSlotOverlay')
+
 const slotAnchors = computed(() => {
   const layout = bodyLayout.value
-  return (
-    layout && {
-      input: offsetFromBody(layout.inputs),
-      output: offsetFromBody(layout.outputs),
-    }
-  )
+  if (!layout) return undefined
+  const input = offsetFromBody(layout.inputs)
+  const output = offsetFromBody(layout.outputs)
+  if (!isSlotCompacted.value) return { input, output }
+  const surface = compactSlotOverlay.value?.anchors
+  return {
+    input: titleEdgeAnchors(
+      'input',
+      nodeData.inputs.length,
+      new Map([...input, ...(surface?.input ?? [])]),
+    ),
+    output: titleEdgeAnchors(
+      'output',
+      nodeData.outputs.length,
+      surface?.output ?? new Map(),
+    ),
+  }
 })
 
 provide(vueNodeBodyKey, {
@@ -1179,6 +1225,7 @@ watch(
   ([rootGraphId, id, anchors], _, onCleanup) => {
     if (!rootGraphId) return
     layoutStore.setDerivedSlotAnchors(rootGraphId, id, anchors)
+    canvasStore.canvas?.setDirty(true, true)
     onCleanup(() =>
       layoutStore.setDerivedSlotAnchors(rootGraphId, id, undefined),
     )
