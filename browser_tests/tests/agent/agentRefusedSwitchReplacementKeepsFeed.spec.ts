@@ -523,6 +523,60 @@ test.describe(
       await expect.poll(() => switchRoute(reopened, 1)).toEqual(ROUTE)
     })
 
+    for (const [when, between] of [
+      ['without', () => Promise.resolve()],
+      [
+        'after',
+        async (page: Page) => {
+          const unrelated = page.locator('[data-node-id="3"]')
+          await unrelated.getByTestId('node-title').click()
+          await page.keyboard.press('Delete')
+          await expect(unrelated).toHaveCount(0)
+          await page.keyboard.press('ControlOrMeta+z')
+          await expect(unrelated).toBeVisible()
+        },
+      ],
+    ] as const) {
+      test(`a different refused source ${when} Undo keeps exactly one bent original feed`, async ({
+        page,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(150_000)
+        const { host, hostSocket } = await openFollower(page, agentFlagEnabled)
+        const check = async (target: Page) => {
+          await expect.poll(() => switchFeeds(target)).toEqual([1, 2])
+          await expect.poll(() => switchRoute(target, 1)).toEqual(ROUTE)
+          expect(await liveLinksAndReroutes(target)).toEqual({
+            links: [
+              [1, SWITCH_NODE],
+              [2, SWITCH_NODE],
+            ],
+            reroutes: ROUTE.length,
+          })
+        }
+        await bendSwitchInput(page, 1)
+        hostSocket.send(host.apply([connect(32, 4, 1)]))
+        await waitForApplied(page, hostSocket)
+        await check(page)
+        await between(page)
+        await check(page)
+
+        hostSocket.send(host.apply([connect(33, 5, 1, 'STRING')]))
+        await waitForApplied(page, hostSocket)
+        await check(page)
+        const { saved, reopened } = await saveAndReopen(
+          page,
+          agentFlagEnabled,
+          `agent-refused-${when}-undo`,
+        )
+        expect(saved.links).toHaveLength(2)
+        expect(savedFeeds(saved)).toEqual([1, 2])
+        expect(savedRoute(saved, 1)).toEqual(ROUTE)
+        expect(saved.extra?.reroutes).toHaveLength(ROUTE.length)
+        await check(reopened)
+      })
+    }
+
     test('a bent kept cable is replaced by exactly one cable once its replacement lands', async ({
       page,
       agentFlagEnabled,

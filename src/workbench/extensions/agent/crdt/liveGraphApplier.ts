@@ -4219,6 +4219,26 @@ export class LiveGraphApplier {
   ): void {
     if (keys.length === 0 && replaced.length === 0) return
     const { present, removedIds } = partitionLinkKeys(doc, keys)
+    // A queued frame can replay against a newer document. If the
+    // original is removed again, include the
+    // current replacement before removing the only live copy of the route.
+    for (const id of removedIds) {
+      const kept = this.keptFeeds.get(keptFeedKey(graph.id, id))
+      if (!kept || present.has(kept.replacedBy)) continue
+      const live = graph.links.get(toLinkId(id))
+      if (!live || !sameFeed(linkFeed(graph, live), kept.feed)) continue
+      const target = graph.getNodeById(kept.feed.targetId)
+      if (!target) continue
+      const targetId = String(target.id)
+      const names = readDocSlotNames(doc, targetId, 'inputs')
+      const successor = docLinksIncident(doc, targetId).find(
+        (link) =>
+          link.target === targetId &&
+          liveTargetInput(target, names, link.targetSlot).slot ===
+            kept.feed.targetSlot,
+      )
+      if (successor) present.set(successor.id, successor)
+    }
     const touched = touchedTargets(graph, present, removedIds)
     // A link into a node that holds a kept cable may only connect once the
     // kept cables are retried with it, so its refusal is reported afterwards.
