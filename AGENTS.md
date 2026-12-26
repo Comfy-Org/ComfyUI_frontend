@@ -14,6 +14,7 @@ See @docs/guidance/\*.md for file-type-specific conventions (auto-loaded by glob
 - `docs/guidance/design-standards.md` — Figma design-standards references
 - `docs/guidance/performance-incident-runbook.md` — staged evidence-gathering procedure for frame drops, input latency, long tasks, and unexpected redraws
 - `docs/guidance/product-links.md` — UTM parameters on every comfy.org link in a product: wrap it in `productLink(url, campaign)` from `src/platform/links/productLink.ts`; the `product-links/require-utm` lint rule enforces it. The one copy of this convention for all Comfy product repositories
+- `docs/guidance/agentic-approval.md` — the bar an agent must meet to approve a PR: follows repo guidance, claim verified black-box, tests at the cheapest layer, detectable if it breaks, minimal code on an existing reference implementation. Read it when reviewing or approving a change
 
 ## Project Structure & Module Organization
 
