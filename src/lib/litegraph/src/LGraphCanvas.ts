@@ -1948,6 +1948,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.bgcanvas = document.createElement('canvas')
     this.bgcanvas.width = this.canvas.width
     this.bgcanvas.height = this.canvas.height
+    this.bgcanvas.addEventListener('contextrestored', () => {
+      this._pattern = undefined
+      this.setDirty(true, true)
+    })
     this.dpr = readBrowserDpr()
 
     const ctx = element.getContext('2d')
