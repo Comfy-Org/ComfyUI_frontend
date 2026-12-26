@@ -1,5 +1,8 @@
 <template>
-  <div class="widget-text-preview group relative w-full">
+  <div
+    class="widget-text-preview group relative w-full"
+    data-capture-wheel="scrollable-container"
+  >
     <div
       class="invisible absolute top-1.5 right-1.5 z-10 flex gap-1 group-focus-within:visible group-hover:visible"
     >
@@ -32,6 +35,7 @@
       v-if="showMarkdown"
       class="text-sm"
       :aria-label="previewName"
+      data-capture-wheel="scrollable"
       :markdown="modelValue"
     />
     <Textarea
@@ -46,7 +50,7 @@
           'overflow-y-auto',
         )
       "
-      data-capture-wheel="true"
+      data-capture-wheel="scrollable"
       @pointerdown.capture.stop
       @pointermove.capture.stop
       @pointerup.capture.stop
