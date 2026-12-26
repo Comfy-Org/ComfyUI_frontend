@@ -11,6 +11,7 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -935,6 +936,128 @@ test.describe(
           .not.toContain('older peer')
       } finally {
         await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437838
+    // A root deletion made while the tab's subscribe is still unanswered is
+    // minted before any lineage is known. A later edit must not restamp it
+    // with the lineage the host then confirms, or a reload resends it into
+    // that lineage and deletes whichever node now holds the id.
+    test('a deletion made before the lineage is known is not resent into the lineage confirmed after reload', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      const context = await browser.newContext()
+      try {
+        const page = await context.newPage()
+        const socket = new AgentFollowerHostSocket(
+          page,
+          AGENT_SUBGRAPH_WORKFLOW_ID,
+          host,
+          'hold',
+        )
+        await socket.install()
+        await page.setViewportSize({ width: 1920, height: 1280 })
+        await bootAgentApp(page, agentFlagEnabled, {
+          onboardingCompleted: true,
+          settings: { 'Comfy.VueNodes.Enabled': true },
+          objectInfo: agentSubgraphNodeDefs,
+          beforeNavigate: async (page) => {
+            await mockAgentTurnApi(page, {
+              message_id: '26079838-0000-4000-8000-000000000000',
+              thread_id: '26079838-0000-4000-8000-000000000010',
+              workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+            })
+            await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
+          },
+        })
+        await loadSeedIntoActiveTab(page, seed)
+        const nodes = new VueNodeHelpers(page)
+        const local: Tab = { page, nodes }
+        // The seed's two unlinked root sources, ids 10 and 12.
+        const canvasSources = () =>
+          page.evaluate(() =>
+            window
+              .app!.graph.nodes.filter((n) => n.type === 'AgentClipSource')
+              .map((n) => String(n.id))
+              .sort(),
+          )
+        const hostSources = () =>
+          host
+            .projection()
+            .nodes.filter((n) => n.type === 'AgentClipSource')
+            .map((n) => String(n.id))
+            .sort()
+        const deletedIds = (ops: WireOpEnvelope[]) =>
+          ops
+            .filter((op) => op.op === 'delete_node')
+            .map((op) =>
+              String((op as WireOpEnvelope & { node_id?: unknown }).node_id),
+            )
+        await expect.poll(canvasSources).toEqual(['10', '12'])
+
+        // 1. The subscribe goes out but the host has not answered it, so the
+        //    tab knows no lineage when it deletes source 12.
+        socket.pauseSubscribes(AGENT_SUBGRAPH_WORKFLOW_ID)
+        const panel = new AgentPanel(page)
+        await panel.open()
+        await panel.sendMessage('Edit the sources')
+        await expect
+          .poll(
+            () =>
+              socket
+                .clientDocFrames()
+                .filter((frame) => frame.type === 'doc_subscribe').length,
+            { timeout: 30_000 },
+          )
+          .toBeGreaterThan(0)
+        await nodes.deleteNode('12')
+        await expect.poll(canvasSources).toEqual(['10'])
+
+        // 2. The host answers with lineage 1. Its catch-up still holds source
+        //    12, and the deletion goes out unanswered. The user then deletes
+        //    source 10, which is minted against lineage 1.
+        socket.resumeSubscribe(AGENT_SUBGRAPH_WORKFLOW_ID)
+        await expect.poll(() => socket.subscribeCount()).toBeGreaterThan(0)
+        await expect
+          .poll(() => deletedIds(socket.heldClientOps()), { timeout: 15_000 })
+          .toEqual(['12'])
+        await expect(nodes.getNodeLocator('10')).toBeVisible()
+        await nodes.deleteNode('10')
+        await expect.poll(canvasSources).toEqual(['12'])
+        // The sender waits for the unanswered batch to settle before sending
+        // the next one.
+        await expect
+          .poll(() => deletedIds(socket.heldClientOps()), {
+            timeout: 3 * RESULT_TIMEOUT_MS,
+          })
+          .toContain('10')
+
+        // 3. Offline reload of the same tab: the host received neither batch.
+        await socket.beginAgentOutage()
+        socket.dropHeldClientOps()
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(page)
+
+        // 4. The tab reattaches and the host confirms lineage 1, whose
+        //    document still holds a node under id 12.
+        await reattach(local, socket)
+        await expect
+          .poll(() => deletedIds(socket.heldClientOps()), { timeout: 30_000 })
+          .toContain('10')
+        expect(deletedIds(socket.heldClientOps())).not.toContain('12')
+        socket.releaseEveryHeldClientOp()
+
+        // The deletion confirmed in lineage 1 applies; the node under id 12
+        // stays in the document and on the canvas.
+        await expect.poll(hostSources, { timeout: 15_000 }).toEqual(['12'])
+        await expect.poll(canvasSources, { timeout: 15_000 }).toEqual(['12'])
+        await expect(nodes.getNodeLocator('12')).toBeVisible()
+      } finally {
+        await context.close()
       }
     })
 
