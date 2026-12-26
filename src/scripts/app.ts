@@ -1584,7 +1584,11 @@ export class ComfyApp implements IComfyApp {
     if (isReady?.() === false) return skipUnreadyLoad()
     const targetWorkflow = workflow instanceof ComfyWorkflow ? workflow : null
     const graph = this.rootGraphForLoad(targetWorkflow, clean)
-    const configureContext = { graph, workflow: targetWorkflow }
+    const configureContext = {
+      graph,
+      workflow: targetWorkflow,
+      restoreHistory: options.restoreHistory === true,
+    }
     const contentsBeforeReload =
       clean && targetWorkflow?.graph === graph ? graph.serialize() : undefined
     const restoreContentsBeforeReload = () => {

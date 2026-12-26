@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   GPT_NODE_ID,
   IMAGE_1_NAME,
@@ -9,6 +10,7 @@ import {
   autogrowHandWiredLinkTest as test,
   sendSecondTurnAndReconnectFirstSlot,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import { expect } from '@playwright/test'
 
 interface SerializedLink {
@@ -78,12 +80,14 @@ const expectedLinks = [
 // A projection-dependent read that follows a real CRDT round trip; the
 // default 5s budget is too tight for CI, matching the subscribe wait
 // `agentAutogrowHandWiredLinkFixture.ts` widens for the same reason.
-const SETTLE_TIMEOUT = 20_000
+const SETTLE_TIMEOUT = 30_000
 
 test.describe(
   'A hand-wired autogrow link survives a later agent turn',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
+    test.describe.configure({ timeout: 120_000 })
+
     test('exports the hand-wired link without advancing the sequential counter', async ({
       autogrowHandWiredLink: { page },
     }) => {
@@ -125,29 +129,39 @@ test.describe(
       // not merely unreferenced by the slot it used to target.
       expect(linkOriginsById(serialized).has(SEED_LINK_ID)).toBe(false)
 
-      // A prior version of this test also drove `window.app.loadGraphData()`
-      // in-page and re-asserted across that reload, while the agent CRDT
-      // follower stayed subscribed to the same workflow. CI showed it fails
-      // deterministically (same `image_2` slot losing its link on every
-      // attempt, with or without SLOW_MO, across every retry): a real,
-      // pre-existing gap in how the CRDT follower reconciles when
-      // `loadGraphData()` is called in-session while it's still subscribed,
-      // unrelated to the `mergeSlotsByName` fix this test otherwise covers.
-      //
-      // #18375 (`agentCrdtProjection.reconnectAdoptionRace.test.ts`) fixed a
-      // different gap that looked like the same symptom — a hand-wire's own
-      // CRDT echo racing `useLinkStore`'s `LinkMap` cache — and its own
-      // unit-level regression, extended to also cover a later turn
-      // reconnecting a different, already-occupied slot before the reload,
-      // passes on this branch with that fix applied. So the browser-level
-      // reload failure above is not that race recurring; it is the
-      // separate, not-yet-diagnosed gap this comment already described.
-      // Note this isn't necessarily an unrealistic path in general —
-      // `app.ts`'s real workflow-file loading also calls `loadGraphData()`
-      // — what hasn't been verified is whether the follower's subscription
-      // is in the same state during a normal file load as it is here. Left
-      // as a follow-up rather than fixed here, since it needs its own
-      // investigation and is out of scope for this change.
+      const versionBeforeReload = await page.evaluate(
+        () => window.app!.graph._version,
+      )
+
+      await page.evaluate(async (workflow) => {
+        const app = window.app!
+        const activeWorkflow = (app.extensionManager as WorkspaceStore).workflow
+          .activeWorkflow
+        if (!activeWorkflow) throw new Error('no active workflow to reload')
+        await app.loadGraphData(workflow, true, true, activeWorkflow)
+      }, serialized)
+      await page.waitForFunction(
+        ({ id, version }) => {
+          const graph = window.app!.graph
+          return graph.getNodeById(id) !== null && graph._version !== version
+        },
+        { id: toNodeId(GPT_NODE_ID), version: versionBeforeReload },
+      )
+
+      await expect
+        .poll(readImageInputs, { timeout: SETTLE_TIMEOUT })
+        .toEqual(expectedImageInputs)
+      await expect
+        .poll(
+          async () =>
+            linksOnAutogrowNode(
+              await page.evaluate(
+                async () => (await window.app!.graphToPrompt()).workflow,
+              ),
+            ),
+          { timeout: SETTLE_TIMEOUT },
+        )
+        .toEqual(expectedLinks)
     })
   },
 )

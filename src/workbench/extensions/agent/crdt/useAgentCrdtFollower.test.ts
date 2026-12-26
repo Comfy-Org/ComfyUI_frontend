@@ -14,7 +14,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
  * the FE-1901 bounded subscribe retry, the FE-1902 sessionStorage rebind,
  * the frame-handler status surface, and total teardown.
  */
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 
@@ -138,11 +146,15 @@ const projectionState = vi.hoisted(() => {
     unbind: vi.fn(),
     applyFrame: vi.fn((_update: unknown): FrameOutcome => applied()),
     applyCollected: vi.fn((_workflowId: string): FrameOutcome => applied()),
+    reconcileLinks: vi.fn(
+      (_workflowId: string, _ownsInput?: unknown): FrameOutcome => applied(),
+    ),
     retryFailed: vi.fn(
       (_workflowId: string): Extract<FrameOutcome, { applied: true }> | null =>
         null,
     ),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
+    hasFailedRepair: vi.fn((_workflowId: string) => false),
     canvasAbsenceFromDocument: vi.fn(
       (_workflowId: string): DocumentAbsence => 'none',
     ),
@@ -180,8 +192,10 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     unbind = projectionState.unbind
     applyFrame = projectionState.applyFrame
     applyCollected = projectionState.applyCollected
+    reconcileLinks = projectionState.reconcileLinks
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    hasFailedRepair = projectionState.hasFailedRepair
     canvasAbsenceFromDocument = projectionState.canvasAbsenceFromDocument
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
@@ -213,6 +227,9 @@ import { SUBSCRIBE_ACK_TIMEOUT_MS } from './lifecycleTiming'
 import {
   STALE_AFTER_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS,
+  destroyAgentFollowerSessions,
+  reconcileRetainedAgentFollowerGraphs,
+  retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower,
 } from './useAgentCrdtFollower'
 import type { AgentCrdtFollowerOptions } from './useAgentCrdtFollower'
@@ -351,6 +368,8 @@ describe('useAgentCrdtFollower', () => {
       .mockReturnValue(
         projectionState.applied([], projectionState.NO_NODES, 0, true),
       )
+    projectionState.hasPendingFailure.mockReset().mockReturnValue(false)
+    projectionState.hasFailedRepair.mockReset().mockReturnValue(false)
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
     projectionState.canvasAbsenceFromDocument
@@ -1041,6 +1060,91 @@ describe('useAgentCrdtFollower', () => {
       await nextTick()
       graph.value = fromPartial<LGraph>({})
       await nextTick()
+
+      expect(status().canvasMayBeStale).toBe(false)
+      unmount()
+    })
+
+    it('settles a deferred catch-up when a live frame retries its failed projection', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const { unmount, status } = mountFollower('wf-1', true, () => graph.value)
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
+      agentSocket.drop()
+      agentSocket.open()
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 2,
+      })
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.notApplied(),
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        catchUp: true,
+      })
+      projectionState.applyCollected.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      graph.value = fromPartial<LGraph>({})
+      await nextTick()
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      projectionState.retryFailed.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 3 })
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 4 })
+
+      expect(status().canvasMayBeStale).toBe(false)
+      expect(status().canvasStaleCause).toBeNull()
+      unmount()
+    })
+
+    it('keeps a failed configure repair stale until a later repair reconnects the link', async () => {
+      const graph = fromPartial<LGraph>({})
+      const { unmount, status } = mountFollower('wf-1', true, () => graph)
+      retainAgentFollowerSessionsForPage(agentSocket.transport)
+      onTestFinished(destroyAgentFollowerSessions)
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 0,
+      })
+      bridge().isSubscribeBaselineIntegrated = true
+      await nextTick()
+      expect(status().canvasMayBeStale).toBe(false)
+
+      projectionState.reconcileLinks.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      projectionState.hasFailedRepair.mockReturnValue(true)
+      reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
+
+      expect(status().canvasMayBeStale).toBe(true)
+      expect(status().canvasStaleCause).toBe('projection_failed')
+
+      projectionState.reconcileLinks.mockImplementationOnce(() => {
+        projectionState.hasFailedRepair.mockReturnValue(false)
+        return projectionState.applied()
+      })
+      reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
 
       expect(status().canvasMayBeStale).toBe(false)
       unmount()
@@ -2888,15 +2992,126 @@ describe('useAgentCrdtFollower', () => {
       })
       expect(
         useTelemetry()?.trackAgentGraphProjection,
-      ).toHaveBeenLastCalledWith({
-        op_id: null,
-        op_count: 0,
-        sequence: 9,
-        stage: 'applied_deferred',
-        added_count: 1,
-        removed_count: 0,
-        apply_failure_count: 1,
+      ).not.toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'applied_deferred' }),
+      )
+      unmount()
+    })
+
+    it('does not acknowledge a later deferred frame while an older projection still fails', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const onAppliedUpdate = vi.fn()
+      const { unmount } = mountFollower('wf-1', true, () => graph.value, {
+        onAppliedUpdate,
       })
+      projectionState.applyFrame.mockReturnValue(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      projectionState.applyCollected
+        .mockReturnValueOnce(
+          projectionState.applied([], { added: ['3'], removed: [] }, 1),
+        )
+        .mockReturnValueOnce(
+          projectionState.applied([], { added: ['4'], removed: [] }),
+        )
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn-a',
+        opIds: ['op-a'],
+      })
+      graph.value = fakeGraph
+      await nextTick()
+
+      graph.value = null
+      await nextTick()
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        actor: 'agent:thread:turn-b',
+        opIds: ['op-b'],
+      })
+      graph.value = fakeGraph
+      await nextTick()
+
+      expect(onAppliedUpdate).not.toHaveBeenCalled()
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 11,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(onAppliedUpdate.mock.calls.flat()).toEqual([
+        { workflowId: 'wf-1', opIds: ['op-a'], isLive: true },
+        { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
+      ])
+      unmount()
+    })
+
+    it('does not acknowledge deferred frames on a clean live frame while an older projection still fails', async () => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057734934
+      const graph = shallowRef<LGraph | null>(null)
+      const onAppliedUpdate = vi.fn()
+      const deferredAcks = () =>
+        onAppliedUpdate.mock.calls
+          .flat()
+          .filter((ack: { opIds: string[] }) => ack.opIds.length > 0)
+      const { unmount } = mountFollower('wf-1', true, () => graph.value, {
+        onAppliedUpdate,
+      })
+      projectionState.applyFrame.mockReturnValue(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      projectionState.applyCollected.mockReturnValueOnce(
+        projectionState.applied([], { added: ['3'], removed: [] }, 1),
+      )
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn-a',
+        opIds: ['op-a'],
+      })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        actor: 'agent:thread:turn-b',
+        opIds: ['op-b'],
+      })
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      graph.value = fakeGraph
+      await nextTick()
+
+      projectionState.retryFailed.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 11,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(deferredAcks()).toEqual([])
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 12,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(deferredAcks()).toEqual([
+        { workflowId: 'wf-1', opIds: ['op-a'], isLive: true },
+        { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
+      ])
       unmount()
     })
 

@@ -1426,9 +1426,15 @@ describe('ComfyApp', () => {
       workflow.adoptGraph(owned)
       Reflect.set(app, 'rootGraphInternal', new LGraph())
 
-      await app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        false,
+        false,
+        workflow,
+        { restoreHistory: true },
+      )
 
-      const target = { graph: owned, workflow }
+      const target = { graph: owned, workflow, restoreHistory: true }
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'beforeConfigureGraph',
         expect.anything(),

@@ -28,6 +28,7 @@ const bridgeState = vi.hoisted(() => {
     destroy = vi.fn()
     subscribedWorkflowId: string | null = null
     lastSequence = 0
+    isSubscribeBaselineIntegrated = false
     isCatchingUp = false
     follower = {
       updatesApplied: 0,
@@ -67,6 +68,14 @@ const clientState = vi.hoisted(() => ({
 
 const projectionState = vi.hoisted(() => ({
   destroy: vi.fn(),
+  applyCollected: vi.fn((): FrameOutcome => ({
+    applied: false,
+    nodes: { added: [], removed: [] },
+  })),
+  reconcileLinks: vi.fn((): FrameOutcome => ({
+    applied: false,
+    nodes: { added: [], removed: [] },
+  })),
   notApplied: (): FrameOutcome => ({
     applied: false,
     nodes: { added: [], removed: [] },
@@ -95,9 +104,11 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     bind = vi.fn()
     unbind = vi.fn()
     applyFrame = vi.fn((): FrameOutcome => projectionState.notApplied())
-    applyCollected = vi.fn((): FrameOutcome => projectionState.notApplied())
+    applyCollected = projectionState.applyCollected
+    reconcileLinks = projectionState.reconcileLinks
     retryFailed = vi.fn(() => null)
     hasPendingFailure = vi.fn(() => false)
+    hasFailedRepair = vi.fn(() => false)
     revertRejected = vi.fn((): FrameOutcome => projectionState.notApplied())
     replaceOnNextFrame = vi.fn()
     discardPending = vi.fn(() => ({ added: [], removed: [] }))
@@ -130,6 +141,7 @@ import type { AgentDocFrameTransport } from './agentDocFrameTransport'
 import { hasUnsyncedHumanOps } from './unsyncedHumanOps'
 import {
   heldAgentFollowerDocumentIds,
+  reconcileRetainedAgentFollowerGraphs,
   retainedAgentFollowerSessionRef,
   retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower,
@@ -183,6 +195,8 @@ beforeEach(() => {
   bridgeState.transport.up = true
   clientState.transportUp = true
   clientState.sent = []
+  projectionState.applyCollected.mockClear()
+  projectionState.reconcileLinks.mockClear()
 })
 
 afterEach(() => {
@@ -190,6 +204,65 @@ afterEach(() => {
 })
 
 describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
+  it('reconciles only an integrated configured graph that belongs to the bound workflow', async () => {
+    const boundGraph = {} as never
+    const otherGraph = {} as never
+    const isTargetActive = ref(true)
+    const matchesBoundGraph = vi.fn(() => true)
+    const page = openPage(DOC_A, undefined, {
+      getGraph: () => boundGraph,
+      isTargetActive,
+      configuredGraphMatchesTarget: matchesBoundGraph,
+    })
+    await nextTick()
+    const bridge = bridgeState.built[0]
+    bridge.isSubscribeBaselineIntegrated = true
+    projectionState.applyCollected.mockClear()
+
+    reconcileRetainedAgentFollowerGraphs({
+      graph: otherGraph,
+      restoreHistory: false,
+    })
+    reconcileRetainedAgentFollowerGraphs({
+      graph: boundGraph,
+      restoreHistory: true,
+    })
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+
+    bridge.isSubscribeBaselineIntegrated = false
+    reconcileRetainedAgentFollowerGraphs({
+      graph: boundGraph,
+      restoreHistory: false,
+    })
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+
+    bridge.isSubscribeBaselineIntegrated = true
+    matchesBoundGraph.mockReturnValue(false)
+    reconcileRetainedAgentFollowerGraphs({
+      graph: boundGraph,
+      restoreHistory: false,
+    })
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+
+    matchesBoundGraph.mockReturnValue(true)
+    isTargetActive.value = false
+    await nextTick()
+    reconcileRetainedAgentFollowerGraphs({
+      graph: boundGraph,
+      restoreHistory: false,
+    })
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+
+    isTargetActive.value = true
+    await nextTick()
+    reconcileRetainedAgentFollowerGraphs({
+      graph: boundGraph,
+      restoreHistory: false,
+    })
+    expect(projectionState.reconcileLinks).toHaveBeenCalledOnce()
+    page.panel.unmount()
+  })
+
   it('keeps the replica and the projection when the Agent panel unmounts', async () => {
     const page = openPage(DOC_A)
     await nextTick()

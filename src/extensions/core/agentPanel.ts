@@ -26,6 +26,7 @@ import {
   CONSENT_DIALOG_KEY,
   useAgentConsent,
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import { reconcileRetainedAgentFollowerGraphs } from '@/workbench/extensions/agent/crdt/useAgentCrdtFollower'
 import {
   automaticActivationVisitsComplete,
   claimAutomaticActivationVisit,
@@ -56,6 +57,12 @@ export function registerAgentPanelExtension(): void {
     name: 'Comfy.AgentPanel',
     beforeLoadGraph() {
       useCanvasStore().stopNodePicking()
+    },
+    afterConfigureGraph(_missingNodeTypes, _app, context) {
+      reconcileRetainedAgentFollowerGraphs({
+        graph: context.graph,
+        restoreHistory: context.restoreHistory === true,
+      })
     },
     afterLoadGraph(app) {
       const composer = useAgentComposerStore()
