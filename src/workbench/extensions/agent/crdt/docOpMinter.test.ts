@@ -388,6 +388,7 @@ describe('attachDocOpMinter', () => {
     DocOpMinterDeps['docAddsInteriorThroughHost']
   >
   let unechoedInterior: NonNullable<DocOpMinterDeps['unechoedInteriorAdd']>
+  let docRenumberedId: NonNullable<DocOpMinterDeps['docRenumberedInteriorId']>
   let docInteriorInputNames: NonNullable<
     DocOpMinterDeps['docInteriorInputNames']
   >
@@ -432,6 +433,7 @@ describe('attachDocOpMinter', () => {
     docRoutesInterior = () => false
     docAddsInterior = () => false
     unechoedInterior = () => false
+    docRenumberedId = () => 'same'
     docInteriorInputNames = () => null
     docFeedsInteriorInputFromIo = () => false
     graphAvailable = true
@@ -489,6 +491,8 @@ describe('attachDocOpMinter', () => {
         ),
       docAddsInteriorThroughHost: (address) => docAddsInterior(address),
       unechoedInteriorAdd: (address, take) => unechoedInterior(address, take),
+      docRenumberedInteriorId: (address, liveType, links) =>
+        docRenumberedId(address, liveType, links),
       docInteriorInputNames: (address) => docInteriorInputNames(address),
       docFeedsInteriorInputFromIo: (address, targetSlot) =>
         docFeedsInteriorInputFromIo(address, targetSlot),
@@ -4627,6 +4631,64 @@ describe('attachDocOpMinter', () => {
     ])
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050
+  it('mints an interior set_widget on a renumbered node under its document id', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    const host = createTestSubgraphNode(subgraph)
+    const source = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(host)
+      subgraph.add(source)
+    })
+    docRenumberedId = ({ hostId, interiorNodeId }) =>
+      hostId === host.id && interiorNodeId === source.id ? '77' : 'same'
+
+    emitGraphIntent({
+      type: 'set_widget',
+      graphId: subgraph.id,
+      nodeId: source.id,
+      name: 'steps',
+      value: 3,
+      previous: 20,
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([
+      {
+        op: 'set_widget',
+        node_id: '77',
+        widget: 'steps',
+        value: 3,
+        path: [String(host.id), '77'],
+        inner_widget: 'steps',
+      },
+    ])
+  })
+
+  it('refuses an interior set_widget the recorded pairing cannot identify', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    const host = createTestSubgraphNode(subgraph)
+    const source = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(host)
+      subgraph.add(source)
+    })
+    docRenumberedId = () => null
+
+    emitGraphIntent({
+      type: 'set_widget',
+      graphId: subgraph.id,
+      nodeId: source.id,
+      name: 'steps',
+      value: 3,
+      previous: 20,
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(refusals).toEqual([[source.id, 'steps']])
+  })
+
   it('surfaces subgraph-interior node and link commands instead of minting them', async () => {
     const subgraph = createTestSubgraph({ rootGraph: graph })
     const source = new TestSource()
@@ -4680,6 +4742,38 @@ describe('attachDocOpMinter', () => {
         },
       ])
       expect(reportError).not.toHaveBeenCalled()
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5054614663
+    it('deletes a renumbered interior under its document id even when the live id also routes', async () => {
+      const { host, subgraph, sink } = seedRoutedInterior()
+      const linkId = sink.inputs[0].link
+      docRoutesInterior = () => true
+      docRenumberedId = ({ interiorNodeId }, liveType) =>
+        interiorNodeId === sink.id && liveType === sink.type ? '77' : 'same'
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: '77',
+          removed_links: [linkId],
+        },
+      ])
+    })
+
+    it('sends no interior delete the recorded pairing cannot identify', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+      docRoutesInterior = () => true
+      docRenumberedId = () => null
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
     })
 
     it('asks the document about the link ids the interior delete names', async () => {

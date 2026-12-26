@@ -14,6 +14,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
@@ -27,7 +28,7 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
@@ -138,65 +139,76 @@ interface Tab {
   seedIds: string[]
 }
 
+async function openTab(
+  browser: Browser,
+  agentFlagEnabled: boolean,
+  host: HostDoc,
+  sockets: AgentFollowerHostSocket[],
+  seed: WorkflowJSON = subgraphWorkflow,
+  shownInteriorId = INTERIOR_ID,
+  workflowId = AGENT_SUBGRAPH_WORKFLOW_ID,
+): Promise<{ tab: Tab; close: () => Promise<void> }> {
+  const index = sockets.length
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const socket = new AgentFollowerHostSocket(
+    page,
+    workflowId,
+    host,
+    'hold',
+    (frame) => {
+      for (const peer of sockets) peer.send(frame)
+    },
+  )
+  sockets.push(socket)
+  await socket.install()
+  await page.setViewportSize({ width: 1920, height: 1280 })
+  await bootAgentApp(page, agentFlagEnabled, {
+    onboardingCompleted: true,
+    settings: { 'Comfy.VueNodes.Enabled': true },
+    objectInfo: agentSubgraphNodeDefs,
+    beforeNavigate: async (page) => {
+      await mockAgentTurnApi(page, {
+        message_id: `25406300-0000-4000-8000-00000000000${index}`,
+        thread_id: `25406300-0000-4000-8000-00000000001${index}`,
+        workflow_id: workflowId,
+      })
+      await mockWorkflowPersistence(page, workflowId)
+    },
+  })
+  await loadSeedIntoActiveTab(page, seed)
+  const seedIds = await page.evaluate(
+    (id) =>
+      window
+        .app!.canvas.graph!.rootGraph.subgraphs.get(id)!
+        .nodes.map((node) => String(node.id)),
+    subgraphWorkflow.definitions.subgraphs[0].id,
+  )
+  const agentPanel = new AgentPanel(page)
+  await agentPanel.open()
+  await agentPanel.sendMessage('Edit inside the subgraph')
+  await socket.waitForSubscribe()
+  const nodes = new VueNodeHelpers(page)
+  await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
+  await nodes.enterSubgraph(HOST_ID)
+  await expect(nodes.getNodeLocator(shownInteriorId)).toBeVisible()
+  return { tab: { page, socket, nodes, seedIds }, close: () => context.close() }
+}
+
 async function openTwoTabs(
   browser: Browser,
   agentFlagEnabled: boolean,
   host: HostDoc,
   seed: WorkflowJSON = subgraphWorkflow,
 ): Promise<{ tabs: [Tab, Tab]; close: () => Promise<void> }> {
-  const contexts = [await browser.newContext(), await browser.newContext()]
   const sockets: AgentFollowerHostSocket[] = []
-  const broadcast = (frame: AgentWsEvent | HostFrame) => {
-    for (const socket of sockets) socket.send(frame)
-  }
-  const tabs: Tab[] = []
-  for (const [index, context] of contexts.entries()) {
-    const page = await context.newPage()
-    const socket = new AgentFollowerHostSocket(
-      page,
-      AGENT_SUBGRAPH_WORKFLOW_ID,
-      host,
-      'hold',
-      broadcast,
-    )
-    sockets.push(socket)
-    await socket.install()
-    await page.setViewportSize({ width: 1920, height: 1280 })
-    await bootAgentApp(page, agentFlagEnabled, {
-      onboardingCompleted: true,
-      settings: { 'Comfy.VueNodes.Enabled': true },
-      objectInfo: agentSubgraphNodeDefs,
-      beforeNavigate: async (page) => {
-        await mockAgentTurnApi(page, {
-          message_id: `25406300-0000-4000-8000-00000000000${index}`,
-          thread_id: `25406300-0000-4000-8000-00000000001${index}`,
-          workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
-        })
-        await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
-      },
-    })
-    await loadSeedIntoActiveTab(page, seed)
-    const seedIds = await page.evaluate(
-      (id) =>
-        window
-          .app!.canvas.graph!.rootGraph.subgraphs.get(id)!
-          .nodes.map((node) => String(node.id)),
-      subgraphWorkflow.definitions.subgraphs[0].id,
-    )
-    const agentPanel = new AgentPanel(page)
-    await agentPanel.open()
-    await agentPanel.sendMessage('Edit inside the subgraph')
-    await socket.waitForSubscribe()
-    const nodes = new VueNodeHelpers(page)
-    await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
-    await nodes.enterSubgraph(HOST_ID)
-    await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
-    tabs.push({ page, socket, nodes, seedIds })
-  }
+  const first = await openTab(browser, agentFlagEnabled, host, sockets, seed)
+  const second = await openTab(browser, agentFlagEnabled, host, sockets, seed)
   return {
-    tabs: [tabs[0], tabs[1]],
+    tabs: [first.tab, second.tab],
     close: async () => {
-      for (const context of contexts) await context.close()
+      await first.close()
+      await second.close()
     },
   }
 }
@@ -330,6 +342,125 @@ async function deliverPeerLink(from: Tab, to: Tab, y: number): Promise<void> {
     .toHaveLength(1)
 }
 
+function liveIdOfType(page: Page, type: string): Promise<string> {
+  return page.evaluate(
+    (type) =>
+      String(
+        window.app!.canvas.graph!.nodes.find((node) => node.type === type)!.id,
+      ),
+    type,
+  )
+}
+
+function interiorTypes(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    window
+      .app!.canvas.graph!.nodes.map((node) => node.type)
+      .sort((a, b) => a.localeCompare(b)),
+  )
+}
+
+function heldDeletes(tab: Tab): { node_id: string; path: unknown }[] {
+  return tab.socket
+    .heldClientOps()
+    .filter(({ op }) => op === 'delete_node')
+    .map((op) => ({
+      node_id: 'node_id' in op ? String(op.node_id) : '',
+      path: 'path' in op ? op.path : undefined,
+    }))
+}
+
+async function expectHostSurvives(host: HostDoc, tabs: Tab[]): Promise<void> {
+  expect(host.projection().nodes.map((node) => String(node.id))).toContain(
+    HOST_ID,
+  )
+  for (const { page } of tabs)
+    expect(
+      await page.evaluate(
+        (id) =>
+          window
+            .app!.canvas.graph!.rootGraph.getNodeById(id)
+            ?.isSubgraphNode() ?? false,
+        toNodeId(HOST_ID),
+      ),
+    ).toBe(true)
+}
+
+function ambiguousSamplerWorkflow(): typeof subgraphWorkflow {
+  type LooseNode = { id: number; pos: number[] } & Record<string, unknown>
+  const workflow = structuredClone(subgraphWorkflow) as unknown as {
+    nodes: LooseNode[]
+    last_node_id: number
+    definitions: {
+      subgraphs: { nodes: LooseNode[]; state: Record<string, unknown> }[]
+    }
+  }
+  const definition = workflow.definitions.subgraphs[0]
+  const sampler = definition.nodes.find((node) => node.type === 'KSampler')!
+  const unlinked = (slots: unknown, key: 'link' | 'links') =>
+    (slots as Record<string, unknown>[]).map((slot) => ({
+      ...slot,
+      [key]: key === 'link' ? null : [],
+    }))
+  const twin: LooseNode = {
+    ...structuredClone(sampler),
+    id: 12,
+    pos: [sampler.pos[0], sampler.pos[1] + 400],
+    inputs: unlinked(sampler.inputs, 'link'),
+    outputs: unlinked(sampler.outputs, 'links'),
+  }
+  definition.nodes.push(twin)
+  workflow.nodes.push({ ...structuredClone(twin), pos: [0, 600] })
+  workflow.last_node_id = 12
+  definition.state = { ...definition.state, lastNodeId: 12 }
+  return workflow as unknown as typeof subgraphWorkflow
+}
+
+const CONTENT_TWIN_DOC_ID = 20
+const CONTENT_TWIN_LIVE_ID = 42
+
+/**
+ * The document holds an unlinked prompt 20 that no root node collides with.
+ * The canvas the tab opens holds the user's own prompt 42 in its place, with
+ * the same position and text: content matches, but nothing says LiteGraph
+ * renumbered 20 to 42.
+ */
+function contentTwinWorkflows(): {
+  doc: typeof subgraphWorkflow
+  canvas: typeof subgraphWorkflow
+} {
+  type LooseNode = {
+    id: number
+    pos: number[]
+    inputs: Record<string, unknown>[]
+    outputs: Record<string, unknown>[]
+  } & Record<string, unknown>
+  const withPrompt = (id: number) => {
+    const workflow = structuredClone(subgraphWorkflow) as unknown as {
+      definitions: {
+        subgraphs: { nodes: LooseNode[]; state: Record<string, unknown> }[]
+      }
+    }
+    const definition = workflow.definitions.subgraphs[0]
+    const prompt = definition.nodes.find((node) => node.id === 10)
+    assert(prompt, 'Subgraph asset is missing prompt 10')
+    definition.nodes.push({
+      ...structuredClone(prompt),
+      id,
+      pos: [prompt.pos[0], prompt.pos[1] + 640],
+      widgets_values: ['the user placed this prompt'],
+      inputs: prompt.inputs.map((input) => ({ ...input, link: null })),
+      outputs: prompt.outputs.map((output) => ({ ...output, links: [] })),
+    })
+    definition.state = { ...definition.state, lastNodeId: id }
+    return workflow as unknown as typeof subgraphWorkflow
+  }
+  return {
+    doc: withPrompt(CONTENT_TWIN_DOC_ID),
+    canvas: withPrompt(CONTENT_TWIN_LIVE_ID),
+  }
+}
+
 async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
   await expect
     .poll(
@@ -422,10 +553,313 @@ function sendToAll(tabs: readonly Tab[], frame: HostFrame): void {
   for (const { socket } of tabs) socket.send(frame)
 }
 
+/** The source and route of the one interior connect in `ops`. */
+function connectRoute(ops: readonly WireOpEnvelope[]) {
+  const op: Record<string, unknown> = {
+    ...ops.find(({ op }) => op === 'connect'),
+  }
+  return { from_node: String(op.from_node), path: op.path }
+}
+
+function outboundSeed(collision: boolean) {
+  const seed = structuredClone(subgraphWorkflow)
+  const def = seed.definitions.subgraphs[0]
+  const sampler = def.nodes.find((n) => n.type === 'KSampler')!
+  if (!collision) {
+    for (const link of def.links)
+      if (link.target_id === sampler.id) link.target_id = 9
+    sampler.id = 9
+  }
+  return { seed, sampler }
+}
+
+const ROOT_COLLIDER_ID = 30
+
+/**
+ * The asset with the seed sampler under document id 30 and a root prompt
+ * 30 the user can delete, so loading renumbers the sampler and the
+ * collision that explains it can go away. `samplerLinks: false` drops the
+ * sampler's links from the definition; `extraLink` adds a link from the
+ * encoder to the sampler's positive input under that id.
+ */
+function collidingRootSamplerWorkflow({
+  samplerLinks = true,
+  extraLink,
+}: { samplerLinks?: boolean; extraLink?: number } = {}): WorkflowJSON {
+  type LooseNode = {
+    id: number
+    inputs?: Record<string, unknown>[]
+    outputs?: Record<string, unknown>[]
+  } & Record<string, unknown>
+  type LooseLink = {
+    id: number
+    origin_id: number
+    origin_slot: number
+    target_id: number
+    target_slot: number
+    type: string
+  }
+  const workflow = structuredClone(subgraphWorkflow) as unknown as {
+    nodes: LooseNode[]
+    last_node_id: number
+    definitions: {
+      subgraphs: {
+        nodes: LooseNode[]
+        links: LooseLink[]
+        inputs: { linkIds?: number[] }[]
+        state: Record<string, unknown>
+      }[]
+    }
+  }
+  const definition = workflow.definitions.subgraphs[0]
+  const sampler = definition.nodes.find((node) => node.type === 'KSampler')
+  const encoder = definition.nodes.find(
+    (node) => String(node.id) === INTERIOR_ID,
+  )
+  assert(sampler && encoder, 'Subgraph asset is missing its sampler or encoder')
+  const oldId = sampler.id
+  sampler.id = ROOT_COLLIDER_ID
+  for (const link of definition.links)
+    if (link.target_id === oldId) link.target_id = ROOT_COLLIDER_ID
+  if (!samplerLinks) {
+    const dropped = new Set(
+      definition.links
+        .filter((link) => link.target_id === ROOT_COLLIDER_ID)
+        .map((link) => link.id),
+    )
+    definition.links = definition.links.filter((link) => !dropped.has(link.id))
+    for (const input of definition.inputs)
+      input.linkIds = (input.linkIds ?? []).filter((id) => !dropped.has(id))
+    for (const input of sampler.inputs ?? []) input.link = null
+  }
+  if (extraLink !== undefined) {
+    definition.links.push({
+      id: extraLink,
+      origin_id: encoder.id,
+      origin_slot: 0,
+      target_id: ROOT_COLLIDER_ID,
+      target_slot: 1,
+      type: 'CONDITIONING',
+    })
+    const output = encoder.outputs?.[0]
+    if (output)
+      output.links = [...((output.links as number[] | null) ?? []), extraLink]
+    const input = sampler.inputs?.[1]
+    if (input) input.link = extraLink
+    definition.state = { ...definition.state, lastLinkId: extraLink }
+  }
+  const root = workflow.nodes[0]
+  workflow.nodes.push({
+    ...structuredClone(encoder),
+    id: ROOT_COLLIDER_ID,
+    pos: [0, 900],
+    inputs: (encoder.inputs ?? []).map((slot) => ({ ...slot, link: null })),
+    outputs: (encoder.outputs ?? []).map((slot) => ({ ...slot, links: [] })),
+  })
+  assert(root, 'Subgraph asset is missing its host')
+  workflow.last_node_id = ROOT_COLLIDER_ID
+  definition.state = { ...definition.state, lastNodeId: ROOT_COLLIDER_ID }
+  return workflow as unknown as WorkflowJSON
+}
+
+/** Deletes root node `id` from the tab's root graph, as the user would. */
+async function removeRootNode(page: Page, id: number): Promise<void> {
+  await page.evaluate((id) => {
+    const root = window.app!.canvas.graph!.rootGraph
+    root.remove(root.getNodeById(id)!)
+  }, toNodeId(id))
+}
+
+/**
+ * Restarts the lineage on `tab` from `host`, then waits until the tab shows
+ * an edit the new lineage makes after its first frame, so that frame has
+ * been applied.
+ */
+async function resetLineage(
+  tab: Tab,
+  host: HostDoc,
+  lineageSeq = 2,
+): Promise<void> {
+  const subscribes = tab.socket.subscribeCount()
+  tab.socket.addWorkflow(AGENT_SUBGRAPH_WORKFLOW_ID, host)
+  tab.socket.send({
+    type: 'doc_reset',
+    data: {
+      v: DOC_PROTOCOL_VERSION,
+      workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+      seq: 1,
+      lineage_seq: lineageSeq,
+      actor: 'system:test-reset',
+    },
+  })
+  await expect
+    .poll(() => tab.socket.subscribeCount())
+    .toBeGreaterThan(subscribes)
+  await deliverMarked(
+    tab,
+    host,
+    [],
+    lineageSeq === 2
+      ? 'the new lineage edited this prompt'
+      : `lineage ${lineageSeq} edited this prompt`,
+  )
+}
+
+/**
+ * Resets `tab` to `build(seq)` for each lineage in `lineageSeqs`, in order,
+ * and returns the last host, or `current` when there is none.
+ */
+async function resetLineages(
+  tab: Tab,
+  current: HostDoc,
+  lineageSeqs: readonly number[],
+  build: (lineageSeq: number) => HostDoc,
+): Promise<HostDoc> {
+  let host = current
+  for (const lineageSeq of lineageSeqs) {
+    host = build(lineageSeq)
+    await resetLineage(tab, host, lineageSeq)
+  }
+  return host
+}
+
+/**
+ * Sends `operations` from `host` in one frame with an edit of the encoder's
+ * text, and waits until the tab shows that text, so the frame was applied.
+ */
+async function deliverMarked(
+  tab: Tab,
+  host: HostDoc,
+  operations: Parameters<HostDoc['apply']>[0],
+  text: string,
+): Promise<void> {
+  tab.socket.send(
+    host.apply([
+      ...operations,
+      {
+        op: 'set_widget',
+        node_id: Number(INTERIOR_ID),
+        widget: 'text',
+        inner_widget: 'text',
+        value: text,
+        path: [HOST_ID, INTERIOR_ID],
+      },
+    ]),
+  )
+  await expect
+    .poll(() =>
+      tab.page.evaluate(
+        (id) => window.app!.canvas.graph!.getNodeById(id)?.widgets?.[0]?.value,
+        toNodeId(INTERIOR_ID),
+      ),
+    )
+    .toBe(text)
+}
+
 test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050: a connect
+    // from the seed sampler LiteGraph renumbered (doc 11 -> live 12, because
+    // the root host is 11) is minted under its document id; the control keeps
+    // its id.
+    for (const collision of [true, false])
+      test(`outbound LATENT from the ${collision ? 'renumbered' : 'unrenumbered'} seed sampler survives late join and reload`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(180000)
+        const { seed, sampler } = outboundSeed(collision)
+        const host = agentSubgraphHostDoc(seed)
+        const sockets: AgentFollowerHostSocket[] = []
+        const first = await openTab(
+          browser,
+          agentFlagEnabled,
+          host,
+          sockets,
+          seed,
+        )
+        const closes = [first.close]
+        try {
+          const a = first.tab
+          const source = await liveIdOfType(a.page, 'KSampler')
+          expect(source !== String(sampler.id)).toBe(collision)
+          const consumer = await humanAdd(a.page, 'KSampler', [850, 600])
+          await expect
+            .poll(() => {
+              drain(a)
+              return documentShape(host).nodes.length
+            })
+            .toBe(3)
+          const cable = async (tab: Tab) => {
+            await expect(tab.nodes.getNodeLocator(consumer)).toBeVisible()
+            return tab.page.evaluate((id) => {
+              const graph = window.app!.canvas.graph!
+              const target = graph.getNodeById(id)!
+              const origin = graph.nodes.find(
+                (n) => n.type === 'KSampler' && n !== target,
+              )!
+              const link = target.getInputLink(3)
+              return (
+                !!link && link.origin_id === origin.id && link.origin_slot === 0
+              )
+            }, toNodeId(consumer))
+          }
+          await humanConnect(a.page, source, consumer, 3)
+          await expect.poll(() => cable(a)).toBe(true)
+          const ops: WireOpEnvelope[] = []
+          const flush = () => {
+            ops.push(...drain(a))
+            return documentShape(host).links.length
+          }
+          await expect
+            .configure({ soft: true })
+            .poll(flush, { timeout: 3000 })
+            .toBe(1)
+          await redraw(a.page)
+          flush()
+          const late = await openTab(
+            browser,
+            agentFlagEnabled,
+            host,
+            sockets,
+            seed,
+          )
+          closes.push(late.close)
+          const lateCable = await cable(late.tab)
+          flush()
+          const reload = await openTab(
+            browser,
+            agentFlagEnabled,
+            host,
+            sockets,
+            host.projection(),
+          )
+          closes.push(reload.close)
+          const result = {
+            editor: await cable(a),
+            host: flush(),
+            late: await cable(late.tab),
+            reload: await cable(reload.tab),
+          }
+          expect(lateCable).toBe(true)
+          expect(rejectedHumanOps(a)).toEqual([])
+          expect(connectRoute(ops)).toEqual({
+            from_node: String(sampler.id),
+            path: [HOST_ID],
+          })
+          expect(result).toEqual({
+            editor: true,
+            host: 1,
+            late: true,
+            reload: true,
+          })
+        } finally {
+          await Promise.all(closes.map((close) => close()))
+        }
+      })
+
     const seedId = subgraphWorkflow.definitions.subgraphs[0].inputs[6].id
     for (const { change, expected } of [
       { change: 'removed', expected: null },
@@ -631,6 +1065,499 @@ test.describe(
         expect(shapes).toEqual([documentShape(host), documentShape(host)])
       } finally {
         await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052662431
+    const sortedLabels = (labels: string[]) =>
+      [...labels].sort((a, b) => a.localeCompare(b))
+    const deleteJoins = [
+      {
+        join: 'before',
+        order: async (
+          ack: () => Promise<void>,
+          joinLate: () => Promise<Tab>,
+        ) => {
+          const tab = await joinLate()
+          await ack()
+          return tab
+        },
+        lateNodes: (expected: string[]) => expected,
+      },
+      {
+        join: 'after',
+        order: (ack: () => Promise<void>, joinLate: () => Promise<Tab>) =>
+          ack().then(joinLate),
+        lateNodes: (expected: string[], type: string) =>
+          sortedLabels([...expected, type]),
+      },
+    ]
+    const deleteTargets = [
+      {
+        label: 'renumbered seed sampler',
+        type: 'KSampler',
+        kept: 'CLIPTextEncode',
+        docId: (host: HostDoc) => String(seedNodes(host).sampler.id),
+        expectLiveId: (liveId: string, docId: string) =>
+          expect(liveId).not.toBe(docId),
+        reopenShows: () => INTERIOR_ID,
+      },
+      {
+        label: 'unchanged-id seed encoder',
+        type: 'CLIPTextEncode',
+        kept: 'KSampler',
+        docId: (host: HostDoc) => String(seedNodes(host).encoder.id),
+        expectLiveId: (liveId: string, docId: string) =>
+          expect(liveId).toBe(docId),
+        reopenShows: (replacementId: string) => replacementId,
+      },
+    ]
+    for (const { join, order, lateNodes } of deleteJoins)
+      for (const target of deleteTargets)
+        test(`FE-5428 deletes the ${target.label} under its document id for a tab joining ${join} the host acknowledges it`, async ({
+          browser,
+          agentFlagEnabled,
+        }) => {
+          test.setTimeout(180000)
+          const host = agentSubgraphHostDoc()
+          const docId = target.docId(host)
+          const sockets: AgentFollowerHostSocket[] = []
+          const first = await openTab(browser, agentFlagEnabled, host, sockets)
+          const closes = [first.close]
+          try {
+            const liveId = await liveIdOfType(first.tab.page, target.type)
+            target.expectLiveId(liveId, docId)
+            await first.tab.nodes.deleteNode(liveId)
+            await expect(first.tab.nodes.getNodeLocator(liveId)).toBeHidden()
+            const replacementId = await humanAdd(
+              first.tab.page,
+              target.type,
+              [500, 960],
+            )
+            await expect
+              .poll(() => heldDeletes(first.tab))
+              .toEqual([{ node_id: docId, path: [HOST_ID] }])
+
+            const expected = sortedLabels([target.kept, `new ${target.type}`])
+            const late = await order(
+              async () => {
+                await expect
+                  .poll(() => {
+                    drain(first.tab)
+                    return documentShape(host).nodes
+                  })
+                  .toEqual(expected)
+                expect(rejectedHumanOps(first.tab)).toEqual([])
+              },
+              async () => {
+                const opened = await openTab(
+                  browser,
+                  agentFlagEnabled,
+                  host,
+                  sockets,
+                )
+                closes.push(opened.close)
+                return opened.tab
+              },
+            )
+            await expectConverged(host, [first.tab])
+            await expect
+              .poll(
+                async () => (await canvasShape(late.page, late.seedIds)).nodes,
+              )
+              .toEqual(lateNodes(expected, target.type))
+            await expectHostSurvives(host, [first.tab, late])
+
+            const reopened = await openTab(
+              browser,
+              agentFlagEnabled,
+              host,
+              sockets,
+              host.projection(),
+              target.reopenShows(replacementId),
+            )
+            closes.push(reopened.close)
+            await expect
+              .poll(() => interiorTypes(reopened.tab.page))
+              .toEqual(sortedLabels([target.kept, target.type]))
+            await expectHostSurvives(host, [reopened.tab])
+            drain(reopened.tab)
+            expect(documentShape(host).nodes).toEqual(expected)
+          } finally {
+            await Promise.all(closes.map((close) => close()))
+          }
+        })
+
+    test('FE-5428 does not send the deletion of a renumbered seed sampler whose document id is ambiguous', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const workflow = ambiguousSamplerWorkflow()
+      const host = agentSubgraphHostDoc(workflow)
+      const sockets: AgentFollowerHostSocket[] = []
+      const first = await openTab(
+        browser,
+        agentFlagEnabled,
+        host,
+        sockets,
+        workflow,
+      )
+      try {
+        const samplers = await first.tab.page.evaluate(() =>
+          window
+            .app!.canvas.graph!.nodes.filter((node) => node.type === 'KSampler')
+            .map((node) => String(node.id)),
+        )
+        expect(samplers).toHaveLength(2)
+        expect(samplers).not.toContain('11')
+        expect(samplers).not.toContain('12')
+        await first.tab.nodes.deleteNode(samplers[0])
+        await expect(first.tab.nodes.getNodeLocator(samplers[0])).toBeHidden()
+        await humanAdd(first.tab.page, 'CLIPTextEncode', [100, 960])
+        await expect
+          .poll(() =>
+            first.tab.socket
+              .heldClientOps()
+              .filter(({ op }) => op === 'add_node'),
+          )
+          .toHaveLength(1)
+        expect(heldDeletes(first.tab)).toEqual([])
+        drain(first.tab)
+        expect(rejectedHumanOps(first.tab)).toEqual([])
+        expect(
+          zComfyWorkflow
+            .parse(host.projection())
+            .definitions?.subgraphs[0].nodes.map((node) => node.type)
+            .sort((a, b) => a.localeCompare(b)),
+        ).toEqual(['CLIPTextEncode', 'CLIPTextEncode', 'KSampler', 'KSampler'])
+        await expectHostSurvives(host, [first.tab])
+      } finally {
+        await first.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057854996
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057879856
+    test('FE-5428 does not delete a document interior whose only tie to the deleted node is matching content', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const { doc, canvas } = contentTwinWorkflows()
+      const host = agentSubgraphHostDoc(doc)
+      const sockets: AgentFollowerHostSocket[] = []
+      const first = await openTab(
+        browser,
+        agentFlagEnabled,
+        host,
+        sockets,
+        canvas,
+      )
+      try {
+        const own = String(CONTENT_TWIN_LIVE_ID)
+        await expect(first.tab.nodes.getNodeLocator(own)).toBeVisible()
+        await first.tab.nodes.deleteNode(own)
+        await expect(first.tab.nodes.getNodeLocator(own)).toBeHidden()
+        // A later add flushes the delete, if one were minted, ahead of it.
+        const marker = await humanAdd(first.tab.page, 'KSampler', [100, 1400])
+        await expect
+          .poll(() =>
+            first.tab.socket
+              .heldClientOps()
+              .map((op) => `${op.op} ${'node_id' in op ? op.node_id : ''}`),
+          )
+          .toEqual([`add_node ${marker}`])
+        drain(first.tab)
+        expect(rejectedHumanOps(first.tab)).toEqual([])
+        expect(
+          zComfyWorkflow
+            .parse(host.projection())
+            .definitions?.subgraphs[0].nodes.map((node) => String(node.id)),
+        ).toContain(String(CONTENT_TWIN_DOC_ID))
+        await expectHostSurvives(host, [first.tab])
+      } finally {
+        await first.close()
+      }
+    })
+
+    /**
+     * Deletes the renumbered seed sampler after its colliding root prompt is
+     * gone and checks the outcome: with `expectDelete` the deletion goes out
+     * under document id 30 and two tabs reopened from the saved workflow show
+     * only the encoder; otherwise no deletion is sent and the document keeps
+     * the sampler. `alsoKept` names other interiors, as `<id> <type>`, the
+     * document still holds.
+     */
+    async function deleteSamplerAfterCollider(
+      browser: Browser,
+      agentFlagEnabled: boolean,
+      tab: Tab,
+      host: HostDoc,
+      expectDelete: boolean,
+      alsoKept: readonly string[] = [],
+    ): Promise<void> {
+      const docId = String(ROOT_COLLIDER_ID)
+      const liveId = await liveIdOfType(tab.page, 'KSampler')
+      expect(liveId).not.toBe(docId)
+      await removeRootNode(tab.page, ROOT_COLLIDER_ID)
+      // The root prompt's deletion reaches the host before the next edit.
+      await expect
+        .poll(() => heldDeletes(tab))
+        .toEqual([{ node_id: docId, path: undefined }])
+      drain(tab)
+      await tab.nodes.deleteNode(liveId)
+      await expect(tab.nodes.getNodeLocator(liveId)).toBeHidden()
+      // A later add flushes the delete, if one were minted, ahead of it.
+      const marker = await humanAdd(tab.page, 'CLIPTextEncode', [100, 1400])
+      const sent: WireOpEnvelope[] = []
+      const isMarker = (op: WireOpEnvelope) =>
+        op.op === 'add_node' && 'node_id' in op && String(op.node_id) === marker
+      await expect
+        .poll(() => {
+          if (tab.socket.heldClientOps().some(isMarker)) return true
+          sent.push(...tab.socket.releaseHeldClientOps())
+          return false
+        })
+        .toBe(true)
+      sent.push(...drain(tab))
+      expect(
+        sent
+          .filter(({ op }) => op === 'delete_node')
+          .map((op) => ({
+            node_id: 'node_id' in op ? String(op.node_id) : '',
+            path: 'path' in op ? op.path : undefined,
+          })),
+      ).toEqual(expectDelete ? [{ node_id: docId, path: [HOST_ID] }] : [])
+      expect(rejectedHumanOps(tab)).toEqual([])
+      const interior = () =>
+        zComfyWorkflow
+          .parse(host.projection())
+          .definitions?.subgraphs[0].nodes.map(
+            (node) => `${node.id} ${node.type}`,
+          )
+          .sort((a, b) => a.localeCompare(b))
+      const sorted = (labels: string[]) =>
+        labels.sort((a, b) => a.localeCompare(b))
+      const remaining = sorted([
+        `${INTERIOR_ID} CLIPTextEncode`,
+        `${marker} CLIPTextEncode`,
+        ...alsoKept,
+      ])
+      expect(interior()).toEqual(
+        expectDelete ? remaining : sorted([...remaining, `${docId} KSampler`]),
+      )
+      await expectHostSurvives(host, [tab])
+      if (!expectDelete) return
+      const reopened = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        host.projection(),
+      )
+      try {
+        for (const { page } of reopened.tabs)
+          await expect
+            .poll(() => interiorTypes(page))
+            .toEqual(['CLIPTextEncode', 'CLIPTextEncode'])
+        await expectHostSurvives(host, reopened.tabs)
+        for (const reopenedTab of reopened.tabs) drain(reopenedTab)
+        expect(interior()).toEqual(remaining)
+      } finally {
+        await reopened.close()
+      }
+    }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058253413
+    for (const linked of [true, false])
+      test(`FE-5428 ${linked ? 'deletes a link-proven' : 'does not delete an unlinked'} renumbered seed sampler after a lineage reset and the loss of its colliding root`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(180000)
+        const seed = collidingRootSamplerWorkflow({ samplerLinks: linked })
+        const host = agentSubgraphHostDoc(seed)
+        const sockets: AgentFollowerHostSocket[] = []
+        const first = await openTab(
+          browser,
+          agentFlagEnabled,
+          host,
+          sockets,
+          seed,
+        )
+        try {
+          // The host re-mints the same workflow, so the new lineage keeps
+          // document id 30 for the sampler the canvas renumbered.
+          const replacement = agentSubgraphHostDoc(seed, 2)
+          // LiteGraph renumbered the sampler away from root prompt 30.
+          expect(await liveIdOfType(first.tab.page, 'KSampler')).not.toBe(
+            String(ROOT_COLLIDER_ID),
+          )
+          await resetLineage(first.tab, replacement)
+          await deleteSamplerAfterCollider(
+            browser,
+            agentFlagEnabled,
+            first.tab,
+            replacement,
+            linked,
+          )
+        } finally {
+          await first.close()
+        }
+      })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058627620
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058881455
+    for (const { builtBy, laterLineages } of [
+      { builtBy: 'the lineage reset', laterLineages: [] },
+      { builtBy: 'an earlier lineage reset', laterLineages: [3] },
+    ])
+      test(`FE-5428 does not delete a renumbered seed sampler whose only link is one ${builtBy} built`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(180000)
+        const seed = collidingRootSamplerWorkflow({ samplerLinks: false })
+        const host = agentSubgraphHostDoc(seed)
+        const sockets: AgentFollowerHostSocket[] = []
+        const first = await openTab(
+          browser,
+          agentFlagEnabled,
+          host,
+          sockets,
+          seed,
+        )
+        const id = REPLACEMENT_ENCODER_ID
+        // Each new lineage adds encoder 50 feeding the sampler's positive
+        // input. The canvas never held that link: the first reset frame
+        // builds it through the pairing it would otherwise prove, and a later
+        // reset finds it held only because that frame built it.
+        const lineage = (version: number) => {
+          const replacement = agentSubgraphHostDoc(seed, version)
+          const { encoder } = seedNodes(replacement)
+          replacement.apply([
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: id,
+              class_type: encoder.type,
+              pos: [100, 900],
+              node: {
+                ...encoder,
+                id,
+                pos: [100, 900],
+                inputs: encoder.inputs?.map((input) => ({
+                  ...input,
+                  link: null,
+                })),
+                outputs: encoder.outputs?.map((output) => ({
+                  ...output,
+                  links: [],
+                })),
+              },
+            },
+            {
+              op: 'connect',
+              path: [HOST_ID],
+              link_id: 61,
+              from_node: id,
+              from_slot: 0,
+              to_node: ROOT_COLLIDER_ID,
+              to_slot: 1,
+              link_type: 'CONDITIONING',
+            },
+          ])
+          return replacement
+        }
+        try {
+          expect(
+            (await canvasShape(first.tab.page, first.tab.seedIds)).links,
+          ).toEqual([])
+          const firstReplacement = lineage(2)
+          await resetLineage(first.tab, firstReplacement)
+          await expect
+            .poll(
+              async () =>
+                (await canvasShape(first.tab.page, first.tab.seedIds)).links,
+            )
+            .toEqual(['new CLIPTextEncode:0->KSampler:1'])
+          const replacement = await resetLineages(
+            first.tab,
+            firstReplacement,
+            laterLineages,
+            lineage,
+          )
+          await deleteSamplerAfterCollider(
+            browser,
+            agentFlagEnabled,
+            first.tab,
+            replacement,
+            false,
+            [`${id} CLIPTextEncode`],
+          )
+        } finally {
+          await first.close()
+        }
+      })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058253417
+    test('FE-5428 deletes a renumbered seed sampler once a later link the canvas already held proves its content-only pairing', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180000)
+      const linkId = 40
+      const host = agentSubgraphHostDoc(
+        collidingRootSamplerWorkflow({ samplerLinks: false }),
+      )
+      // The saved canvas already holds the encoder-to-sampler link the
+      // document delivers later.
+      const canvas = collidingRootSamplerWorkflow({
+        samplerLinks: false,
+        extraLink: linkId,
+      })
+      const sockets: AgentFollowerHostSocket[] = []
+      const first = await openTab(
+        browser,
+        agentFlagEnabled,
+        host,
+        sockets,
+        canvas,
+      )
+      try {
+        await expect
+          .poll(
+            async () =>
+              (await canvasShape(first.tab.page, first.tab.seedIds)).links,
+          )
+          .toEqual(['CLIPTextEncode:0->KSampler:1'])
+        drain(first.tab)
+        await deliverMarked(
+          first.tab,
+          host,
+          [
+            {
+              op: 'connect',
+              path: [HOST_ID],
+              link_id: linkId,
+              from_node: Number(INTERIOR_ID),
+              from_slot: 0,
+              to_node: ROOT_COLLIDER_ID,
+              to_slot: 1,
+              link_type: 'CONDITIONING',
+            },
+          ],
+          'the document now holds the link',
+        )
+        await deleteSamplerAfterCollider(
+          browser,
+          agentFlagEnabled,
+          first.tab,
+          host,
+          true,
+        )
+      } finally {
+        await first.close()
       }
     })
 
@@ -2932,5 +3859,474 @@ test.describe(
         await close()
       }
     })
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050: an outbound
+// interior widget write from a sampler LiteGraph renumbered on load (doc 11 ->
+// live 12, because the root host is 11) is minted under its document id. The
+// held op is released to the host exactly as the tab minted it; the fixture
+// never rewrites its node id or path. The control sampler keeps its id.
+test.describe(
+  'Agent subgraph-interior outbound widget write from a renumbered sampler',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    const STEPS_SLOT = 2
+    const LOCAL = 42
+    const variants = [
+      {
+        label: 'renumbered seed sampler',
+        samplerDocId: '11',
+        renumbered: true,
+      },
+      {
+        label: 'control sampler that keeps its id',
+        samplerDocId: '20',
+        renumbered: false,
+      },
+    ]
+    for (const { label, samplerDocId, renumbered } of variants)
+      test(`outbound steps edit on the ${label} reaches the host, the peer, a late tab and a reload`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(240000)
+        const workflow = ((seed = structuredClone(subgraphWorkflow)) => {
+          if (samplerDocId === '11') return seed
+          const definition = seed.definitions.subgraphs[0]
+          const renumber = (id: number) =>
+            id === 11 ? Number(samplerDocId) : id
+          definition.nodes = definition.nodes.map((node) => ({
+            ...node,
+            id: renumber(node.id),
+          }))
+          definition.links = definition.links.map((link) => ({
+            ...link,
+            target_id: renumber(link.target_id),
+          }))
+          definition.state.lastNodeId = Number(samplerDocId)
+          return seed
+        })()
+        const definitionId = workflow.definitions.subgraphs[0].id
+        const host = agentSubgraphHostDoc(workflow)
+        const docSteps = () =>
+          (
+            zComfyWorkflow
+              .parse(host.projection())
+              .definitions!.subgraphs[0].nodes.find(
+                (n) => String(n.id) === samplerDocId,
+              )?.widgets_values as unknown[] | undefined
+          )?.[STEPS_SLOT]
+        const liveSampler = (tab: Tab) =>
+          tab.page.evaluate((definitionId) => {
+            const sampler = window
+              .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+              ?.nodes.find((node) => node.type === 'KSampler')
+            return {
+              id: String(sampler?.id),
+              steps: sampler?.widgets?.find((w) => w.name === 'steps')?.value,
+            }
+          }, definitionId)
+        const observed: Record<string, unknown> = { label }
+        const sockets: AgentFollowerHostSocket[] = []
+        const closes: (() => Promise<void>)[] = []
+        const open = async (seed: WorkflowJSON) => {
+          const opened = await openTab(
+            browser,
+            agentFlagEnabled,
+            host,
+            sockets,
+            seed,
+          )
+          closes.push(opened.close)
+          return opened.tab
+        }
+        try {
+          const a = await open(workflow)
+          const b = await open(workflow)
+          const before = await liveSampler(a)
+          observed.liveId = before.id
+          observed.initialSteps = before.steps
+          expect(before.id === samplerDocId).toBe(!renumbered)
+
+          const box = a.nodes
+            .getNodeLocator(before.id)
+            .getByRole('spinbutton', { name: 'steps' })
+          await box.fill(String(LOCAL))
+          await box.press('Enter')
+          await expect.poll(() => a.socket.heldClientOps().length).toBe(1)
+          const [{ op, node_id, path }] =
+            a.socket.heldClientOps() as unknown as {
+              op: string
+              node_id?: unknown
+              path?: unknown
+            }[]
+          observed.outbound = { op, node_id: String(node_id), path }
+
+          drain(a)
+          await expect
+            .poll(() => a.socket.humanOpOutcomes().length, { timeout: 15_000 })
+            .toBeGreaterThan(0)
+          observed.outcomes = a.socket
+            .humanOpOutcomes()
+            .map(({ outcome }) => outcome)
+          observed.rejections = rejectedHumanOps(a)
+          // Give the host frame time to reach both tabs before reading.
+          await expect
+            .poll(async () => (await liveSampler(b)).steps, { timeout: 10_000 })
+            .toBe(LOCAL)
+            .catch(() => undefined)
+          observed.docSteps = docSteps()
+          observed.editingSteps = (await liveSampler(a)).steps
+          observed.peerSteps = (await liveSampler(b)).steps
+
+          const late = await open(workflow)
+          await expect
+            .poll(async () => (await liveSampler(late)).steps, {
+              timeout: 10_000,
+            })
+            .toBe(LOCAL)
+            .catch(() => undefined)
+          observed.lateSteps = (await liveSampler(late)).steps
+
+          const reloaded = await open(host.projection())
+          await expect
+            .poll(async () => (await liveSampler(reloaded)).steps, {
+              timeout: 10_000,
+            })
+            .toBe(LOCAL)
+            .catch(() => undefined)
+          observed.reloadSteps = (await liveSampler(reloaded)).steps
+          observed.docStepsAfter = docSteps()
+        } finally {
+          await Promise.all(closes.map((close) => close()))
+        }
+        expect(observed).toMatchObject({
+          outbound: {
+            op: 'set_widget',
+            node_id: samplerDocId,
+            path: [HOST_ID, samplerDocId],
+          },
+          outcomes: ['applied'],
+          docSteps: LOCAL,
+          editingSteps: LOCAL,
+          peerSteps: LOCAL,
+          lateSteps: LOCAL,
+          reloadSteps: LOCAL,
+        })
+      })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057294253
+    // The local edit stays on the editing canvas while a conflicting host
+    // edit to the same sampler arrives ahead of it, then every tab settles on
+    // the value the document holds once the held edit is judged.
+    test('a held steps edit on the renumbered seed sampler outlasts a conflicting host edit', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180000)
+      const CONFLICT = 7
+      const samplerDocId = '11'
+      const workflow = structuredClone(subgraphWorkflow)
+      const definitionId = workflow.definitions.subgraphs[0].id
+      const host = agentSubgraphHostDoc(workflow)
+      const docSteps = () =>
+        (
+          zComfyWorkflow
+            .parse(host.projection())
+            .definitions!.subgraphs[0].nodes.find(
+              (n) => String(n.id) === samplerDocId,
+            )?.widgets_values as unknown[] | undefined
+        )?.[STEPS_SLOT]
+      const liveSampler = (tab: Tab) =>
+        tab.page.evaluate((definitionId) => {
+          const sampler = window
+            .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+            ?.nodes.find((node) => node.type === 'KSampler')
+          return {
+            id: String(sampler?.id),
+            steps: sampler?.widgets?.find((w) => w.name === 'steps')?.value,
+          }
+        }, definitionId)
+      const sockets: AgentFollowerHostSocket[] = []
+      const closes: (() => Promise<void>)[] = []
+      const open = async () => {
+        const opened = await openTab(
+          browser,
+          agentFlagEnabled,
+          host,
+          sockets,
+          workflow,
+        )
+        closes.push(opened.close)
+        return opened.tab
+      }
+      try {
+        const a = await open()
+        const b = await open()
+        const before = await liveSampler(a)
+        expect(before.id).not.toBe(samplerDocId)
+
+        const box = a.nodes
+          .getNodeLocator(before.id)
+          .getByRole('spinbutton', { name: 'steps' })
+        await box.fill(String(LOCAL))
+        await box.press('Enter')
+        await expect.poll(() => a.socket.heldClientOps().length).toBe(1)
+
+        sendToAll(
+          [a, b],
+          host.apply([
+            {
+              op: 'set_widget',
+              node_id: Number(samplerDocId),
+              widget: 'steps',
+              value: CONFLICT,
+              path: [HOST_ID, samplerDocId],
+              inner_widget: 'steps',
+            },
+          ]),
+        )
+        await expect
+          .poll(async () => (await liveSampler(b)).steps)
+          .toBe(CONFLICT)
+        await redraw(a.page)
+        expect((await liveSampler(a)).steps).toBe(LOCAL)
+        await expect(box).toHaveValue(String(LOCAL))
+
+        drain(a)
+        await expect
+          .poll(() => a.socket.humanOpOutcomes().length, { timeout: 15_000 })
+          .toBeGreaterThan(0)
+        const settled = docSteps()
+        await expect
+          .poll(async () => [
+            (await liveSampler(a)).steps,
+            (await liveSampler(b)).steps,
+          ])
+          .toEqual([settled, settled])
+      } finally {
+        await Promise.all(closes.map((close) => close()))
+      }
+    })
+  },
+)
+
+const SECOND_WORKFLOW_ID = 'b92718a4-02ae-41e6-ae85-c33b7bb880f7'
+/** The interior link from the encoder to the renumbered seed sampler. */
+const SHARED_LINK_ID = 41
+
+type LinkRow = [number, number, number, number, number]
+
+/**
+ * A second workflow carrying the same subgraph definition, node numbers and
+ * link id as `first`, under its own workflow id. With `targetSlot` the shared
+ * link ends on another sampler input, so the two documents differ.
+ */
+function workflowSharingDefinition(
+  first: WorkflowJSON,
+  targetSlot?: number,
+): WorkflowJSON {
+  const second = structuredClone(first) as unknown as {
+    id: string
+    definitions: {
+      subgraphs: {
+        nodes: { type: string; inputs?: { link?: number | null }[] }[]
+        links: { id: number; target_slot: number }[]
+      }[]
+    }
+  }
+  second.id = SECOND_WORKFLOW_ID
+  if (targetSlot !== undefined) {
+    const definition = second.definitions.subgraphs[0]
+    const link = definition.links.find((l) => l.id === SHARED_LINK_ID)
+    const inputs = definition.nodes.find((n) => n.type === 'KSampler')?.inputs
+    if (!link || !inputs) throw new Error('Missing shared sampler link')
+    inputs[link.target_slot].link = null
+    inputs[targetSlot].link = SHARED_LINK_ID
+    link.target_slot = targetSlot
+  }
+  return second as unknown as WorkflowJSON
+}
+
+function liveLinks(page: Page): Promise<LinkRow[]> {
+  return page.evaluate(() =>
+    [...window.app!.canvas.graph!.links.values()]
+      .map(
+        (link) =>
+          [
+            link.id,
+            link.origin_id,
+            link.origin_slot,
+            link.target_id,
+            link.target_slot,
+          ].map(Number) as LinkRow,
+      )
+      .sort((x, y) => x[0] - y[0]),
+  )
+}
+
+function definitionOf(host: HostDoc) {
+  const definition = zComfyWorkflow.parse(host.projection()).definitions
+    ?.subgraphs[0]
+  if (!definition) throw new Error('Missing subgraph definition')
+  return definition
+}
+
+test.describe(
+  'Agent subgraph-interior deletion after switching workflows',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5054614678
+    // Two workflows share one subgraph definition, its node numbers and link
+    // 41. LiteGraph renumbers the seed sampler (doc 30 -> live 31) in both,
+    // because root node 30 holds its id. Switching to the second workflow
+    // through New Workflow reuses the canvas's root graph object, so a
+    // pairing recorded while the canvas showed something else must not decide
+    // the second workflow's deletion, and the deletion must not reach the
+    // first workflow.
+    for (const targetSlot of [2, undefined])
+      test(`FE-5428 deletes the renumbered seed sampler only in the workflow switched to (${targetSlot === undefined ? 'same' : 'different'} sampler input)`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120_000)
+        const first = collidingRootSamplerWorkflow({
+          samplerLinks: false,
+          extraLink: SHARED_LINK_ID,
+        })
+        const second = workflowSharingDefinition(first, targetSlot)
+        const firstHost = agentSubgraphHostDoc(first)
+        const secondHost = agentSubgraphHostDoc(
+          second,
+          undefined,
+          SECOND_WORKFLOW_ID,
+        )
+        const opened = await openTab(
+          browser,
+          agentFlagEnabled,
+          firstHost,
+          [],
+          first,
+        )
+        const { tab } = opened
+        const { page, socket, nodes } = tab
+        const closes = [opened.close]
+        try {
+          await deliverMarked(tab, firstHost, [], 'first confirmed')
+          const firstBefore = definitionOf(firstHost)
+          const firstLinks = await liveLinks(page)
+          const sampler = Number(await liveIdOfType(page, 'KSampler'))
+          expect(sampler).not.toBe(30)
+          expect(firstLinks).toContainEqual([SHARED_LINK_ID, 10, 0, sampler, 1])
+
+          socket.addWorkflow(SECOND_WORKFLOW_ID, secondHost)
+          await new Topbar(page).newWorkflowButton.click()
+          await expect
+            .poll(() =>
+              socket
+                .clientDocFrames()
+                .some(
+                  (f) =>
+                    f.type === 'doc_unsubscribe' &&
+                    f.workflowId === AGENT_SUBGRAPH_WORKFLOW_ID,
+                ),
+            )
+            .toBe(true)
+          await mockWorkflowPersistence(page, SECOND_WORKFLOW_ID)
+          await mockAgentTurnApi(page, {
+            message_id: '25406300-0000-4000-8000-000000000055',
+            thread_id: '25406300-0000-4000-8000-000000000066',
+            workflow_id: SECOND_WORKFLOW_ID,
+          })
+          await loadSeedIntoActiveTab(page, second)
+          const panel = new AgentPanel(page)
+          await panel.open()
+          await panel.sendMessage('Edit the second workflow')
+          await expect
+            .poll(() =>
+              socket
+                .clientDocFrames()
+                .some(
+                  (f) =>
+                    f.type === 'doc_subscribe' &&
+                    f.workflowId === SECOND_WORKFLOW_ID,
+                ),
+            )
+            .toBe(true)
+          await nodes.enterSubgraph(HOST_ID)
+          await deliverMarked(tab, secondHost, [], 'second confirmed')
+          const secondLinks = await liveLinks(page)
+          expect(secondLinks).toContainEqual([
+            SHARED_LINK_ID,
+            10,
+            0,
+            sampler,
+            targetSlot ?? 1,
+          ])
+
+          await nodes.deleteNode(String(sampler))
+          await expect(nodes.getNodeLocator(String(sampler))).toBeHidden()
+          const remaining = secondLinks.filter((l) => l[0] !== SHARED_LINK_ID)
+          await expect.poll(() => liveLinks(page)).toEqual(remaining)
+          const saved = await page.evaluate(() =>
+            window.app!.canvas.graph!.rootGraph.serialize(),
+          )
+          await deliverMarked(tab, secondHost, [], 'after delete')
+          expect(drain(tab)).toMatchObject([
+            {
+              op: 'delete_node',
+              node_id: '30',
+              path: [HOST_ID],
+              removed_links: [SHARED_LINK_ID],
+            },
+          ])
+          expect(definitionOf(firstHost)).toEqual(firstBefore)
+          expect(definitionOf(secondHost).nodes.map((n) => n.type)).toEqual([
+            'CLIPTextEncode',
+          ])
+          await opened.close()
+          closes.length = 0
+
+          const reopen = async (
+            host: HostDoc,
+            seed: WorkflowJSON,
+            workflowId: string,
+          ): Promise<Page> => {
+            const fresh = await openTab(
+              browser,
+              agentFlagEnabled,
+              host,
+              [],
+              seed,
+              INTERIOR_ID,
+              workflowId,
+            )
+            closes.push(fresh.close)
+            await deliverMarked(fresh.tab, host, [], `reopened ${workflowId}`)
+            return fresh.tab.page
+          }
+          const firstAgain = await reopen(
+            firstHost,
+            first,
+            AGENT_SUBGRAPH_WORKFLOW_ID,
+          )
+          await expect.poll(() => liveLinks(firstAgain)).toEqual(firstLinks)
+          await expect
+            .poll(() => interiorTypes(firstAgain))
+            .toEqual(['CLIPTextEncode', 'KSampler'])
+          const secondAgain = await reopen(
+            secondHost,
+            saved as unknown as WorkflowJSON,
+            SECOND_WORKFLOW_ID,
+          )
+          await expect.poll(() => liveLinks(secondAgain)).toEqual(remaining)
+          await expect
+            .poll(() => interiorTypes(secondAgain))
+            .toEqual(['CLIPTextEncode'])
+        } finally {
+          await Promise.all(closes.map((close) => close()))
+        }
+      })
   },
 )
