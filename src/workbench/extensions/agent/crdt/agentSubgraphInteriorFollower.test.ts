@@ -2270,7 +2270,6 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     ])
   })
 
-  /** A root delete of node `id`, as a peer or the user sends it. */
   function rootDelete(id: number): GraphOperation {
     return { op: 'delete_node', node_id: id, removed_links: [] }
   }
@@ -2321,7 +2320,6 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       return { op: 'delete_node', path: ['1'], node_id: id, removed_links: [] }
     }
 
-    /** Applies `payloads` to the document as one host transaction. */
     function hostApply(
       hostDoc: Y.Doc,
       payloads: GraphOperation[],
@@ -2338,10 +2336,6 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       return Y.encodeStateAsUpdate(hostDoc, vector)
     }
 
-    /**
-     * Opens `saved` holding an extra interior source the user created and
-     * never sent, then catches it up from the document.
-     */
     function reopenBesideLocal(
       hostDoc: Y.Doc,
       saved: ReturnType<LGraph['serialize']>,
@@ -2587,10 +2581,6 @@ function isProjectedDefinition(value: unknown): value is ProjectedDefinition {
   )
 }
 
-/**
- * A JSON copy of the first subgraph definition `doc` projects, as a peer
- * would send it: keys holding `undefined` are dropped.
- */
 function projectedDefinition(doc: Y.Doc): ProjectedDefinition {
   const [definition] = project(doc, CATALOG).definitions?.subgraphs ?? []
   const copy: unknown = JSON.parse(JSON.stringify(definition ?? null))
@@ -2608,7 +2598,6 @@ function isInteriorLinkRecord(value: unknown): value is InteriorLinkRecord {
   )
 }
 
-/** `definition` with its interior links narrowed to those `keep` accepts. */
 function keepingLinks(
   definition: ProjectedDefinition,
   keep: (link: InteriorLinkRecord) => boolean,
@@ -2648,7 +2637,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     ).toMatchObject({ applied: true })
   }
 
-  /** A `define_subgraph` the applier accepts as a replacement of the tab's definition. */
   function replaceDefinition(
     state: ReturnType<typeof startFollower>,
     edit: (definition: ProjectedDefinition) => ProjectedDefinition = (d) => d,
@@ -2895,7 +2883,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(subgraph.getNodeById(toNodeId(50))).toBeNull()
   })
 
-  /** Drops interior `nodeId` and every interior link touching it. */
   function withoutInterior(nodeId: number) {
     return (definition: ProjectedDefinition): ProjectedDefinition => {
       const nodes = definition.nodes as { id: unknown }[]

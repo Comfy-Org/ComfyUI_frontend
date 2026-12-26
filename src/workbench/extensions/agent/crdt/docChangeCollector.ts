@@ -58,7 +58,6 @@ export class DocChangeCollector {
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
   private readonly stamps: Y.Map<unknown>
-  /** Stamp keys written since the interior key snapshot was taken. */
   private readonly restamped = new Set<string>()
   private readonly doc: Y.Doc
   /**
@@ -308,13 +307,6 @@ export class DocChangeCollector {
       )
   }
 
-  /**
-   * `replaced` is the transaction that replaced a definition this document
-   * already held. A key it stamps is a new addition, not a recovered one. A key
-   * the replaced definition held under an unchanged stamp was already
-   * delivered here, so it is not reported: the canvas may have removed it, and
-   * the replacement must not bring it back.
-   */
   private collectInitialAdditions(
     id: string,
     definition: unknown,
@@ -375,12 +367,6 @@ export class DocChangeCollector {
     }
   }
 
-  /**
-   * How an interior key stamped `stampKey` is reported: not at all when it is
-   * unstamped (a seed) or the replaced definition held it under a stamp no
-   * write has changed since, as a new addition when the replacing transaction
-   * stamped it, and otherwise as a recovered addition.
-   */
   private additionOf(
     stampKey: string,
     stampedNow: ReadonlySet<string> | undefined,
@@ -613,7 +599,6 @@ function copyKeyed(
   return new Map([...source].map(([key, values]) => [key, new Set(values)]))
 }
 
-/** The `__stamps` keys `transaction` wrote, if it is given. */
 function stampedIn(
   transaction: Y.Transaction | undefined,
 ): ReadonlySet<string> | undefined {
