@@ -61,6 +61,8 @@ interface FailedProjection {
   changes: FrameChanges
   context: RemoteApplyContext
   mode: ApplyMode
+  /** What a `replace` frame's first attempt set out to remove. */
+  replacementRemovals?: ApplyResult['replacementRemovals']
 }
 
 /**
@@ -89,6 +91,7 @@ interface ProjectedFrame {
   outcome: Extract<FrameOutcome, { applied: true }>
   settledInteriorLinks: ApplyResult['settledInteriorLinks']
   recoveredAdditions: ApplyResult['recoveredAdditions']
+  replacementRemovals: ApplyResult['replacementRemovals']
 }
 
 type RetryOutcome = Pick<
@@ -501,19 +504,22 @@ export class AgentCrdtProjection {
     try {
       for (; index < queued.length; index++) {
         const failed = queued[index]
-        const { outcome, settledInteriorLinks } = this.project(
-          workflowId,
-          target,
-          changesAgainstDoc(target.follower.doc, failed.changes),
-          failed.context,
-          failed.mode,
-        )
+        const { outcome, settledInteriorLinks, replacementRemovals } =
+          this.project(
+            workflowId,
+            target,
+            changesAgainstDoc(target.follower.doc, failed.changes),
+            failed.context,
+            failed.mode,
+            failed.replacementRemovals,
+          )
         createdNodeIds.push(...outcome.createdNodeIds)
         if (outcome.failureCount === 0) continue
         failureCount += outcome.failureCount
         stillFailing.push({
           ...failed,
           changes: withoutSettledLinks(failed.changes, settledInteriorLinks),
+          replacementRemovals,
         })
       }
       completed = true
@@ -659,13 +665,12 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
   ): Extract<FrameOutcome, { applied: true }> {
-    const { outcome, settledInteriorLinks, recoveredAdditions } = this.project(
-      workflowId,
-      target,
-      changes,
-      context,
-      mode,
-    )
+    const {
+      outcome,
+      settledInteriorLinks,
+      recoveredAdditions,
+      replacementRemovals,
+    } = this.project(workflowId, target, changes, context, mode)
     if (outcome.failureCount > 0)
       target.failedProjections.push({
         changes: withoutSettledLinks(
@@ -674,6 +679,7 @@ export class AgentCrdtProjection {
         ),
         context,
         mode,
+        replacementRemovals,
       })
     return outcome
   }
@@ -684,6 +690,7 @@ export class AgentCrdtProjection {
     changes: FrameChanges,
     context: RemoteApplyContext,
     mode: ApplyMode,
+    retainedRemovals?: ApplyResult['replacementRemovals'],
   ): ProjectedFrame {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
@@ -693,6 +700,7 @@ export class AgentCrdtProjection {
       failureKinds,
       settledInteriorLinks,
       recoveredAdditions,
+      replacementRemovals,
     } = (() => {
       try {
         return this.applier.applyChanges(
@@ -701,6 +709,7 @@ export class AgentCrdtProjection {
           context,
           mode,
           target.follower.ownDeletions,
+          retainedRemovals,
         )
       } finally {
         this.projectingWorkflowId = previous
@@ -723,6 +732,7 @@ export class AgentCrdtProjection {
       },
       settledInteriorLinks,
       recoveredAdditions,
+      replacementRemovals,
     }
   }
 }

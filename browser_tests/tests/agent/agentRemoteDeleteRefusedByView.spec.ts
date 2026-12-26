@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict'
+
+import type { DocResetFrame } from '@comfyorg/ingest-types'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -42,6 +45,20 @@ type ViewWindow = Window & {
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const SOURCE_ID = String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)
+
+/** `workflow` without the subgraph host, as a new lineage would hold it. */
+function withoutHost(workflow: typeof subgraphWorkflow) {
+  const next = structuredClone(workflow)
+  next.nodes = next.nodes.filter((node) => node.id !== AGENT_SUBGRAPH_HOST_ID)
+  return next
+}
+
+/** Ids of the root nodes on the main canvas. */
+function rootNodeIds(page: Page) {
+  return page.evaluate(() =>
+    window.app!.rootGraph.nodes.map((node) => String(node.id)).sort(),
+  )
+}
 
 /** The asset with one unlinked root node beside the subgraph host. */
 function workflowWithSource(): typeof subgraphWorkflow {
@@ -300,6 +317,94 @@ test.describe(
         await closeStuckView(page)
         await expect(innerHost).toBeHidden()
         await expect(nodes.nodes).toHaveCount(0)
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061456041
+    // A new document lineage no longer holds the subgraph host, and a view
+    // inside its definition refuses the removal. The user pastes a node the
+    // host has not answered yet. Closing the view must remove only the host:
+    // the paste is not something the replacement set out to remove.
+    test('replaying a refused replacement keeps a node added since', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      const seed = workflowWithSource()
+      const host = agentSubgraphHostDocFor(seed)
+      const nextLineage = agentSubgraphHostDocFor(withoutHost(seed), 2)
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+        'hold',
+      )
+      let reset = false
+      socket.answerSubscribesWith((stateVector, current) =>
+        reset
+          ? [nextLineage.subscribed(), nextLineage.catchUp(stateVector)]
+          : [current.subscribed(), current.catchUp(stateVector)],
+      )
+      await socket.install()
+      const nodes = new VueNodeHelpers(page)
+
+      await test.step('open the bound workflow', async () => {
+        await openBoundWorkflow(page, agentFlagEnabled, socket, seed)
+        await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
+        await expect(nodes.getNodeLocator(SOURCE_ID)).toBeVisible()
+      })
+
+      await test.step('a view inside the definition refuses the new lineage', async () => {
+        await openStuckView(page)
+        const subscribes = socket.subscribeCount()
+        reset = true
+        socket.addWorkflow(AGENT_SUBGRAPH_WORKFLOW_ID, nextLineage)
+        socket.send({
+          type: 'doc_reset',
+          data: {
+            v: 1,
+            workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+            seq: 1,
+            lineage_seq: 2,
+            actor: 'system:mint',
+          },
+        } satisfies DocResetFrame)
+        await expect
+          .poll(() => socket.subscribeCount())
+          .toBeGreaterThan(subscribes)
+        await expect
+          .poll(() =>
+            page.evaluate(() => (window as ViewWindow).__leaveAttempts),
+          )
+          .toBe(2)
+        await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
+      })
+
+      const pastedId =
+        await test.step('the user pastes a copy the host holds', async () => {
+          const before = await rootNodeIds(page)
+          await nodes.selectNode(SOURCE_ID)
+          await page.keyboard.press('ControlOrMeta+c')
+          await page.locator('#graph-canvas').hover({
+            position: { x: 900, y: 700 },
+          })
+          await page.keyboard.press('ControlOrMeta+v')
+          await expect(nodes.nodes).toHaveCount(3)
+          const pasted = (await rootNodeIds(page)).find(
+            (id) => !before.includes(id),
+          )
+          assert(pasted, 'paste did not add a node')
+          await expect
+            .poll(() => socket.heldClientOps().map((op) => op.op))
+            .toContain('add_node')
+          return pasted
+        })
+
+      await test.step('closing the view removes only the host', async () => {
+        await closeStuckView(page)
+        await expect(nodes.getNodeLocator(HOST_ID)).toBeHidden()
+        await expect(nodes.getNodeLocator(pastedId)).toBeVisible()
+        await expect(nodes.getNodeLocator(SOURCE_ID)).toBeVisible()
+        await expect(nodes.nodes).toHaveCount(2)
       })
     })
   },

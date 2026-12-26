@@ -267,6 +267,19 @@ export interface ApplyResult {
    * saved-canvas history.
    */
   recoveredAdditions?: RecoveredAdditions
+  /**
+   * The root entities a `replace` frame set out to remove on its first
+   * attempt. A retry removes only these, so nothing the canvas gained after
+   * that attempt is swept as absent from the document.
+   */
+  replacementRemovals?: ReplacementRemovals
+}
+
+/** Root entities a replacement removes, captured on its first attempt. */
+interface ReplacementRemovals {
+  nodes: readonly LGraphNode[]
+  links: readonly LLink[]
+  groups: readonly LGraphGroup[]
 }
 
 /** A frame's interior additions after recovered keys were decided. */
@@ -280,6 +293,7 @@ interface FrameFailures {
   kinds: Map<string, number>
   settledInteriorLinks: Map<string, Set<string>>
   recoveredAdditions?: RecoveredAdditions
+  replacementRemovals?: ReplacementRemovals
 }
 
 /**
@@ -1585,6 +1599,31 @@ function absentRootEntities(graph: LGraph, doc: Y.Doc) {
   }
 }
 
+/** The `targets` still on `graph` that `doc` still does not hold. */
+function stillAbsent(
+  graph: LGraph,
+  doc: Y.Doc,
+  targets: ReplacementRemovals,
+): ReplacementRemovals {
+  const docNodes = nodesMap(doc)
+  const docLinks = linksMap(doc)
+  const docGroups = readDocGroups(doc.getMap<unknown>('meta').get('groups'))
+  return {
+    nodes: targets.nodes.filter(
+      (node) =>
+        graph.getNodeById(node.id) === node && !docNodes.has(String(node.id)),
+    ),
+    links: targets.links.filter(
+      (link) =>
+        graph.links.get(link.id) === link && !docLinks.has(String(link.id)),
+    ),
+    groups: targets.groups.filter(
+      (group) =>
+        graph.groups.includes(group) && !docGroups.has(String(group.id)),
+    ),
+  }
+}
+
 /**
  * How the live canvas differs from a document by what it holds that the
  * document lacks. `removed`: the document holds a record of deleting at least
@@ -1675,6 +1714,7 @@ export class LiveGraphApplier {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
     ownDeletions?: DeleteSet,
+    replacementRemovals?: ReplacementRemovals,
   ): ApplyResult {
     const graph = this.deps.getGraph()
     if (!graph)
@@ -1693,7 +1733,13 @@ export class LiveGraphApplier {
     this.frameDocs.push(doc)
     try {
       const result = this.write(graph, context, () => {
-        if (mode === 'replace') this.removeAbsent(graph, doc, context)
+        if (mode === 'replace')
+          failures.replacementRemovals = this.removeAbsent(
+            graph,
+            doc,
+            context,
+            replacementRemovals,
+          )
         this.applyDefinitionChanges(graph, doc, changes, context)
         const { created, touchedNodes } = this.applyNodeChanges(
           graph,
@@ -1735,6 +1781,9 @@ export class LiveGraphApplier {
           settledInteriorLinks: failures.settledInteriorLinks,
           ...(failures.recoveredAdditions && {
             recoveredAdditions: failures.recoveredAdditions,
+          }),
+          ...(failures.replacementRemovals && {
+            replacementRemovals: failures.replacementRemovals,
           }),
         }
       })
@@ -1990,12 +2039,20 @@ export class LiveGraphApplier {
     )
   }
 
+  /**
+   * Removes the root entities `doc` does not hold. A retry passes the
+   * `targets` its first attempt captured and removes only those still absent.
+   * @returns the entities this attempt set out to remove.
+   */
   private removeAbsent(
     graph: LGraph,
     doc: Y.Doc,
     context: RemoteApplyContext,
-  ): void {
-    const absent = absentRootEntities(graph, doc)
+    targets?: ReplacementRemovals,
+  ): ReplacementRemovals {
+    const absent = targets
+      ? stillAbsent(graph, doc, targets)
+      : absentRootEntities(graph, doc)
     for (const node of absent.nodes) {
       this.try(context, () => this.removeNode(graph, node))
     }
@@ -2006,6 +2063,7 @@ export class LiveGraphApplier {
     for (const group of absent.groups) {
       this.try(context, () => graph.remove(group))
     }
+    return absent
   }
 
   private holdsDocLink(
@@ -2888,7 +2946,8 @@ export class LiveGraphApplier {
 
   /**
    * Removes interior `live`, bypassing `ignore_remove`; a view that cannot
-   * leave a definition the removal releases still refuses it.
+   * leave a definition the removal releases still refuses it. Its local
+   * edit holds end once the node is gone, even when removal then throws.
    * @returns false when the node is still in `subgraph`.
    */
   private removeInterior(
@@ -2898,12 +2957,15 @@ export class LiveGraphApplier {
   ): boolean {
     if (!subgraph) return true
     const address = { definitionId: subgraph.id, nodeId: String(live.id) }
-    let removed = false
     this.try(context, () => {
-      removed = this.removeNode(subgraph, live, { force: true })
-      if (removed) this.deps.releaseLocalInteriorWrites?.(address)
+      try {
+        this.removeNode(subgraph, live, { force: true })
+      } finally {
+        if (subgraph.getNodeById(live.id) !== live)
+          this.deps.releaseLocalInteriorWrites?.(address)
+      }
     })
-    return removed
+    return subgraph.getNodeById(live.id) !== live
   }
 
   /**

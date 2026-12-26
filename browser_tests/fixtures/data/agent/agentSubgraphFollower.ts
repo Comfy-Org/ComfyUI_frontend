@@ -400,8 +400,9 @@ export function agentSubgraphTwinPromptsWorkflow(): typeof subgraphWorkflow {
 
 export function agentSubgraphHostDocFor(
   workflow: typeof subgraphWorkflow,
+  lineageSeq?: number,
 ): HostDoc {
-  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
+  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog, lineageSeq)
 }
 
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
