@@ -168,10 +168,12 @@ defineOptions({
 
 const {
   displayedJobGroups,
+  menuOpen = false,
   heldJobActions = false,
   reserveSelectionBarSpace = false,
 } = defineProps<{
   displayedJobGroups: JobGroup[]
+  menuOpen?: boolean
   heldJobActions?: boolean
   reserveSelectionBarSpace?: boolean
 }>()
@@ -354,6 +356,7 @@ function onJobLeave(jobId: string) {
 
 function onJobEnter(job: JobListItem, event: MouseEvent) {
   hoveredJobId.value = job.id
+  if (menuOpen) return
 
   const rowElement = event.currentTarget
   if (!(rowElement instanceof HTMLElement)) return
@@ -456,9 +459,6 @@ function emitCompletedViewItem(job: JobListItem) {
   emit('viewItem', job)
 }
 
-// The job menu opens beside the row, where the details popover also opens.
-// A show timer still pending from the hover would put the popover over the
-// menu, and the pointer resting on it keeps it open.
 function emitMenu(job: JobListItem, event: MouseEvent) {
   resetActiveDetails()
   emit('menu', job, event)

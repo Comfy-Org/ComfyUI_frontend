@@ -97,6 +97,14 @@ function jobDetail(workflow: unknown): JobDetail {
   }
 }
 
+async function expectDetailsToStayHidden(page: Page) {
+  await expect(
+    page
+      .getByTestId(TestIds.queue.jobDetailsPopover)
+      .waitFor({ state: 'visible', timeout: 1_500 }),
+  ).rejects.toThrow(/Timeout/)
+}
+
 /**
  * The job row's "More" menu, opened the way a user opens it. Mirrors
  * `QueuePanel.addOutputToCurrentWorkflow`, which is the house idiom for this
@@ -258,42 +266,49 @@ test.describe(
       })
     })
 
-    test('keeps the job menu reachable once the details popover delay has passed', async ({
-      rig: { execution },
-      page,
-    }) => {
-      const topbar = new Topbar(page)
-      const tabsBefore = await topbar.tabs.count()
+    function checkMenu(trigger: string, open: typeof openJobMenu) {
+      test(`keeps the job menu reachable after ${trigger} and pointer re-entry`, async ({
+        rig: { execution },
+        page,
+      }) => {
+        const topbar = new Topbar(page)
+        const tabsBefore = await topbar.tabs.count()
 
-      await execution.enqueueServerRun(SERVER_RUN_JOB_ID)
-      await execution.startJob(SERVER_RUN_JOB_ID)
-      await execution.completeJob(SERVER_RUN_JOB_ID, {
-        nodeId: String(SOURCE_NODE_ID),
-        filename: OUTPUT_FILENAME,
+        await execution.enqueueServerRun(SERVER_RUN_JOB_ID)
+        await execution.startJob(SERVER_RUN_JOB_ID)
+        await execution.completeJob(SERVER_RUN_JOB_ID, {
+          nodeId: String(SOURCE_NODE_ID),
+          filename: OUTPUT_FILENAME,
+        })
+        await execution.mockJobDetail(
+          SERVER_RUN_JOB_ID,
+          jobDetail({
+            extra_data: { extra_pnginfo: { workflow: FRONTEND_WORKFLOW } },
+          }),
+        )
+
+        const queuePanel = new QueuePanel(page)
+        await queuePanel.open()
+        const row = queuePanel.jobRow(SERVER_RUN_JOB_ID)
+        await open(queuePanel, SERVER_RUN_JOB_ID)
+        await expect(openAsWorkflowItem(page)).toBeVisible()
+        await expectDetailsToStayHidden(page)
+        await page.mouse.move(0, 0)
+        await row.hover({ position: { x: 8, y: 24 } })
+
+        await expectDetailsToStayHidden(page)
+
+        await clickOpenAsWorkflow(page, SERVER_RUN_JOB_ID)
+        await expect(topbar.tabs).toHaveCount(tabsBefore + 1)
+        await expect(
+          topbar.getActiveTab().filter({ hasText: `Job ${SERVER_RUN_JOB_ID}` }),
+        ).toBeVisible()
       })
-      await execution.mockJobDetail(
-        SERVER_RUN_JOB_ID,
-        jobDetail({
-          extra_data: { extra_pnginfo: { workflow: FRONTEND_WORKFLOW } },
-        }),
-      )
+    }
 
-      const queuePanel = new QueuePanel(page)
-      await queuePanel.open()
-      await openJobMenu(queuePanel, SERVER_RUN_JOB_ID)
-      await expect(openAsWorkflowItem(page)).toBeVisible()
-
-      await expect(
-        page
-          .getByTestId(TestIds.queue.jobDetailsPopover)
-          .waitFor({ state: 'visible', timeout: 1_500 }),
-      ).rejects.toThrow(/Timeout/)
-
-      await clickOpenAsWorkflow(page, SERVER_RUN_JOB_ID)
-      await expect(topbar.tabs).toHaveCount(tabsBefore + 1)
-      await expect(
-        topbar.getActiveTab().filter({ hasText: `Job ${SERVER_RUN_JOB_ID}` }),
-      ).toBeVisible()
+    checkMenu('More', openJobMenu)
+    checkMenu('right-click', async (queuePanel, jobId) => {
+      await queuePanel.jobRow(jobId).click({ button: 'right' })
     })
 
     test('says why it cannot, when the agent ran a graph it cannot rebuild', async ({
