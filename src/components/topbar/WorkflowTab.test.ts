@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { TabsList, TabsRoot } from 'reka-ui'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, markRaw, nextTick } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
@@ -646,5 +646,28 @@ describe('WorkflowTab - compact', () => {
     })
 
     expect(screen.getByTestId('workflow-mode-icon')).toBeVisible()
+  })
+
+  it('constrains the tab to the strip on compact layouts', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('max-width: 639px'),
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    renderTab({
+      workflowOption: makeWorkflowOption(),
+      activeWorkflowKey: 'test-key',
+    })
+
+    expect(screen.getByTestId('workflow-tab')).toHaveClass('max-w-full')
   })
 })
