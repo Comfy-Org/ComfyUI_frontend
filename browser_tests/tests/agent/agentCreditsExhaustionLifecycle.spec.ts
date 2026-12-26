@@ -11,6 +11,9 @@ test.describe(
     test.use({
       connectWebSocketToServer: false,
       initialFeatureFlags: { enable_telemetry: true },
+      initialLocalStorage: {
+        'Comfy.AgentPanel.npsSurvey': JSON.stringify({ turns: 0, roll: 0.9 }),
+      },
     })
 
     test('refreshes, survives remount, recovers, re-arms, and warns when the Agent grant runs out', async ({
