@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { promptHistoryTest } from '@e2e/fixtures/agentPromptHistoryFixture'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   agentMessageDeltaEvent,
@@ -8,6 +9,8 @@ import {
 } from '@e2e/tests/agent/agentPanelMocks'
 import { expect, mergeTests } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -300,3 +303,62 @@ promptHistoryTest.describe('Interrupted reply table', { tag: '@cloud' }, () => {
     },
   )
 })
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26046
+promptHistoryTest.describe(
+  'Streaming table across workflows',
+  { tag: '@cloud' },
+  () => {
+    promptHistoryTest.use({ connectWebSocketToServer: false })
+    promptHistoryTest(
+      'switching workflows stops hidden audio and restores one usable player',
+      async ({ agentPanel, page, promptHistory, workflowSelection }) => {
+        await page.route('**/api/view?filename=tone*.wav*', (route) =>
+          route.fulfill({ contentType: 'audio/wav', body: tone() }),
+        )
+        await agentPanel.open()
+        const saving = new Topbar(page).saveWorkflowAs('Audio study')
+        await expect.poll(() => workflowSelection.savedPaths.length).toBe(1)
+        workflowSelection.finishSave(true)
+        await saving
+        await agentPanel.sendMessage('Compare these takes')
+        await expect.poll(() => promptHistory.requests).toHaveLength(1)
+        await promptHistory.streamLatestTurn(table)
+        promptHistory.persistDraft(table)
+        const { players, playing } = await trackAudio(page)
+        const first = await play(agentPanel.root, 'tone1')
+        await expect(agentPanel.stopButton).toBeVisible()
+        expect(await playing()).toBe(1)
+        await page
+          .getByRole('button', {
+            name: enMessages.sideToolbar.newBlankWorkflow,
+            exact: true,
+          })
+          .click()
+        const tabs = page.getByTestId('workflow-tab')
+        await expect(tabs).toHaveCount(2)
+        await expect(tabs.last().getByRole('tab')).toHaveAttribute(
+          'aria-selected',
+          'true',
+        )
+        const control = agentPanel.root.getByRole('button', {
+          name: /^(Play|Pause) tone1\.wav$/,
+        })
+        await expect(control).toHaveCount(0)
+        await expectStopped(first)
+        expect(await playing()).toBe(0)
+        const saved = tabs.first().getByRole('tab')
+        await saved.click()
+        await expect(saved).toHaveAttribute('aria-selected', 'true')
+        await expect(control).toHaveCount(1)
+        expect(await playing()).toBe(0)
+        const resumed = await play(agentPanel.root, 'tone1')
+        expect(await playing()).toBe(1)
+        await control.click()
+        await expectStopped(resumed)
+        expect(await playing()).toBe(0)
+        await players.dispose()
+      },
+    )
+  },
+)
