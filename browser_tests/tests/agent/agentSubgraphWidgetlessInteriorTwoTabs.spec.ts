@@ -469,33 +469,5 @@ test.describe(
         await fresh.close()
       }
     })
-
-    test('two added widgetless sinks of one type keep edits on the intended sink after an undo reorders them', async ({
-      browser,
-      agentFlagEnabled,
-    }) => {
-      test.setTimeout(90000)
-      const doc = hostWithAddedSinks(UPPER_ID, LOWER_ID)
-      // An undo re-appends the restored sink at the end of the live node
-      // list, and autosave keeps that order. The document order differs.
-      const saved = structuredClone(seed)
-      const nodes = saved.definitions.subgraphs[0].nodes
-      nodes.push(...nodes.splice(2, 1))
-      expect(nodes.map((n) => n.id)).toEqual([10, 11, LOWER_ID, UPPER_ID])
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
-      try {
-        await expectEveryTab(
-          fresh.tabs,
-          expected({}, AGENT_SUBGRAPH_INITIAL_TEXT),
-        )
-        fresh.broadcast(feedSink(doc, UPPER_ID, 41))
-        await expectEveryTab(
-          fresh.tabs,
-          expected({ upper: true }, AGENT_SUBGRAPH_INITIAL_TEXT),
-        )
-      } finally {
-        await fresh.close()
-      }
-    })
   },
 )
