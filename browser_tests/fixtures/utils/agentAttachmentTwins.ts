@@ -137,3 +137,24 @@ export function imageColors(images: Locator): Promise<string[]> {
     ),
   )
 }
+
+export async function holdTwinReads(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate((name) => {
+    const read = File.prototype.arrayBuffer
+    let release = () => {}
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    Object.assign(window, { releaseTwinReads: release })
+    File.prototype.arrayBuffer = async function (this: File) {
+      if (this.name === name) await released
+      return read.call(this)
+    }
+  }, TWIN_NAME)
+  return () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { releaseTwinReads: () => void }
+      ).releaseTwinReads(),
+    )
+}
