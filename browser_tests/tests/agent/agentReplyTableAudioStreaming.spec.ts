@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { promptHistoryTest } from '@e2e/fixtures/agentPromptHistoryFixture'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
@@ -310,55 +311,88 @@ promptHistoryTest.describe(
   { tag: '@cloud' },
   () => {
     promptHistoryTest.use({ connectWebSocketToServer: false })
-    promptHistoryTest(
-      'switching workflows stops hidden audio and restores one usable player',
-      async ({ agentPanel, page, promptHistory, workflowSelection }) => {
-        await page.route('**/api/view?filename=tone*.wav*', (route) =>
-          route.fulfill({ contentType: 'audio/wav', body: tone() }),
-        )
-        await agentPanel.open()
-        const saving = new Topbar(page).saveWorkflowAs('Audio study')
-        await expect.poll(() => workflowSelection.savedPaths.length).toBe(1)
-        workflowSelection.finishSave(true)
-        await saving
-        await agentPanel.sendMessage('Compare these takes')
-        await expect.poll(() => promptHistory.requests).toHaveLength(1)
-        await promptHistory.streamLatestTurn(table)
-        promptHistory.persistDraft(table)
-        const { players, playing } = await trackAudio(page)
-        const first = await play(agentPanel.root, 'tone1')
-        await expect(agentPanel.stopButton).toBeVisible()
-        expect(await playing()).toBe(1)
-        await page
-          .getByRole('button', {
-            name: enMessages.sideToolbar.newBlankWorkflow,
-            exact: true,
-          })
-          .click()
-        const tabs = page.getByTestId('workflow-tab')
-        await expect(tabs).toHaveCount(2)
-        await expect(tabs.last().getByRole('tab')).toHaveAttribute(
-          'aria-selected',
-          'true',
-        )
-        const control = agentPanel.root.getByRole('button', {
-          name: /^(Play|Pause) tone1\.wav$/,
-        })
-        await expect(control).toHaveCount(0)
-        await expectStopped(first)
-        expect(await playing()).toBe(0)
-        const saved = tabs.first().getByRole('tab')
-        await saved.click()
-        await expect(saved).toHaveAttribute('aria-selected', 'true')
-        await expect(control).toHaveCount(1)
-        expect(await playing()).toBe(0)
-        const resumed = await play(agentPanel.root, 'tone1')
-        expect(await playing()).toBe(1)
-        await control.click()
-        await expectStopped(resumed)
-        expect(await playing()).toBe(0)
-        await players.dispose()
+    const name = 'Audio study'
+    const scenarios = [
+      {
+        action: 'switching workflows',
+        leave: async (page: Page) => {
+          await page
+            .getByRole('button', {
+              name: enMessages.sideToolbar.newBlankWorkflow,
+              exact: true,
+            })
+            .click()
+          const tabs = page.getByTestId('workflow-tab')
+          await expect(tabs).toHaveCount(2)
+          await expect(tabs.last().getByRole('tab')).toHaveAttribute(
+            'aria-selected',
+            'true',
+          )
+        },
+        restore: async (page: Page) => {
+          await new Topbar(page).getWorkflowTab(name).click()
+        },
       },
-    )
+      {
+        action: 'closing a saved workflow',
+        leave: async (page: Page) => {
+          const topbar = new Topbar(page)
+          await topbar.closeWorkflowTab(name)
+          await expect(topbar.getWorkflowTab(name)).toHaveCount(0)
+        },
+        restore: async (page: Page) => {
+          const sidebar = new WorkflowsSidebarTab(page)
+          await sidebar.open()
+          await sidebar.getPersistedItem(name).click()
+          await sidebar.close()
+        },
+      },
+    ]
+    for (const { action, leave, restore } of scenarios) {
+      promptHistoryTest(
+        `${action} stops hidden audio and restores one usable player`,
+        async ({ agentPanel, page, promptHistory, workflowSelection }) => {
+          await page.route('**/api/view?filename=tone*.wav*', (route) =>
+            route.fulfill({ contentType: 'audio/wav', body: tone() }),
+          )
+          await agentPanel.open()
+          const topbar = new Topbar(page)
+          const saving = topbar.saveWorkflowAs(name)
+          await expect.poll(() => workflowSelection.savedPaths.length).toBe(1)
+          workflowSelection.finishSave(true)
+          await saving
+          await agentPanel.sendMessage('Compare these takes')
+          await expect.poll(() => promptHistory.requests).toHaveLength(1)
+          await promptHistory.streamLatestTurn(table)
+          promptHistory.persistDraft(table)
+          const { players, playing } = await trackAudio(page)
+          const first = await play(agentPanel.root, 'tone1')
+          await expect(agentPanel.stopButton).toBeVisible()
+          expect(await playing()).toBe(1)
+          const saved = topbar.getWorkflowTab(name)
+          await expect(saved).toBeVisible()
+          await leave(page)
+          const control = agentPanel.root.getByRole('button', {
+            name: /^(Play|Pause) tone1\.wav$/,
+          })
+          await expect(control).toHaveCount(0)
+          await expectStopped(first)
+          expect(await playing()).toBe(0)
+          await restore(page)
+          await expect(saved.getByRole('tab')).toHaveAttribute(
+            'aria-selected',
+            'true',
+          )
+          await expect(control).toHaveCount(1)
+          expect(await playing()).toBe(0)
+          const resumed = await play(agentPanel.root, 'tone1')
+          expect(await playing()).toBe(1)
+          await control.click()
+          await expectStopped(resumed)
+          expect(await playing()).toBe(0)
+          await players.dispose()
+        },
+      )
+    }
   },
 )
