@@ -25,9 +25,15 @@ const form = `
     <button type="submit">Log in</button>
   </form>`
 const member = `
-  <script>window.app={extensionManager:{setting:{get:()=>[]}}}</script>
+  <script>
+    const scopedDisabled = location.pathname === '/scoped-disabled'
+    window.app={extensionManager:{setting:{get:()=>scopedDisabled
+      ? ['/extensions/fixture@v1-11111111111111111111111111111111/']
+      : []}}}
+  </script>
   <script type="module">
-    import('/extensions/fixture/main.js').catch(() => import('/extensions/fixture/main.js?retry=1'))
+    if (scopedDisabled) import('/extensions/active@v1-33333333333333333333333333333333/main.js')
+    else import('/extensions/fixture/main.js').catch(() => import('/extensions/fixture/main.js?retry=1'))
   </script>
   <div hidden data-testid="app-loading-overlay"></div>
   <button data-testid="current-user-button" onclick="this.nextElementSibling.hidden=false">Profile</button>
@@ -51,7 +57,12 @@ const server = createServer((req, res) => {
       JSON.stringify(
         req.headers.referer?.includes('/extension-failure')
           ? []
-          : ['/extensions/fixture/main.js'],
+          : req.headers.referer?.includes('/scoped-disabled')
+            ? [
+                '/extensions/fixture@v1-22222222222222222222222222222222/main.js',
+                '/extensions/active@v1-33333333333333333333333333333333/main.js',
+              ]
+            : ['/extensions/fixture/main.js'],
       ),
     )
     return
@@ -67,6 +78,13 @@ const server = createServer((req, res) => {
   if (req.url === '/extensions/fixture/main.js?retry=1') {
     res.setHeader('Content-Type', 'text/javascript')
     res.end('window.fixtureExtensionLoads=(window.fixtureExtensionLoads||0)+1')
+    return
+  }
+  if (
+    req.url === '/extensions/active@v1-33333333333333333333333333333333/main.js'
+  ) {
+    res.setHeader('Content-Type', 'text/javascript')
+    res.end('window.activeExtensionLoads=(window.activeExtensionLoads||0)+1')
     return
   }
   if (req.url !== '/api/auth/session') {
@@ -115,7 +133,7 @@ try {
   for (const browserType of [chromium, firefox]) {
     const browser = await browserType.launch()
     try {
-      for (const path of ['/legacy', '/']) {
+      for (const path of ['/legacy', '/', '/scoped-disabled']) {
         revoked = false
         events.length = 0
         await run(browser, { origin, cloud: origin, path }, identity)
