@@ -96,6 +96,7 @@ jobs:
           shopt -s nullglob
           reports=("$PLAYWRIGHT_REPORTS_DIR"/playwright-report-*)
           if [ ${#reports[@]} -eq 0 ]; then
+            printf '%s\n' '## 🎭 Playwright: ⚠️ No reports to deploy' > "$SUMMARY_FILE"
             echo "No fork Playwright reports were downloaded; nothing to deploy"
             exit 0
           fi

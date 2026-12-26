@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { parse } from 'yaml'
@@ -86,7 +86,10 @@ function deployForkReports(
     },
     steps: { pr: { outputs: { number: prNumber } } },
   }
-  const reportsDir = renderTemplate(downloadStep.with.path, context)
+  const reportsDir = resolve(
+    root,
+    renderTemplate(downloadStep.with.path, context),
+  )
   mkdirSync(reportsDir, { recursive: true })
 
   for (const project of projects) {
@@ -141,6 +144,7 @@ echo "https://abc.pages.dev"
     branches: readLines(branchLog),
     uploads: readLines(uploadLog),
     workspaceHasReports: existsSync(join(root, 'reports')),
+    summary: readLines(join(root, 'playwright-section.md')),
   }
 }
 
@@ -170,10 +174,11 @@ describe('fork Playwright report deploy', () => {
   })
 
   it('deploys nothing when the fork run uploaded no reports', () => {
-    const { status, branches } = deployForkReports('42', [])
+    const { status, branches, summary } = deployForkReports('42', [])
 
     expect(status).toBe(0)
     expect(branches).toEqual([])
+    expect(summary).toEqual(['## 🎭 Playwright: ⚠️ No reports to deploy'])
   })
 
   it('does not leave the job token in the checkout', () => {
