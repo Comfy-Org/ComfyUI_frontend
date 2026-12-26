@@ -1,5 +1,8 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027057994
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027270349
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#pullrequestreview-6473235750
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5055777074
 // Pairing a document interior node with a live one needs evidence beyond a
 // matching count and array position.
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
@@ -59,7 +62,22 @@ class PreviewNode extends LGraphNode {
   }
 }
 
+/** Saves its prefix by name only, like an extension that opts out of positions. */
+class SaverNode extends LGraphNode {
+  constructor() {
+    super('saver')
+    this.addInput('in', 'NUMBER')
+    const prefix = this.addWidget('text', 'filename_prefix', '', () => {})
+    prefix.serialize = false
+    this.serialize_widgets = true
+    this.onSerialize = (data) => {
+      data.widgets_values_named = { filename_prefix: prefix.value }
+    }
+  }
+}
+
 beforeEach(() => {
+  LiteGraph.registerNodeType('saver', SaverNode)
   LiteGraph.registerNodeType('preview', PreviewNode)
   LiteGraph.registerNodeType('prompt', PromptNode)
   LiteGraph.registerNodeType('sink', SinkNode)
@@ -70,11 +88,26 @@ const CATALOG: WidgetCatalog = {
     prompt: { widget_order: ['value'] },
     sink: { widget_order: [] },
     preview: { widget_order: [] },
+    saver: { widget_order: ['filename_prefix'] },
   },
 }
 
+/**
+ * No catalog entries, so the document keeps opaque positional
+ * `widgets_values` (an uncatalogued custom node or an older workflow).
+ */
+const EMPTY_CATALOG: WidgetCatalog = { types: {} }
+
+interface StartOptions {
+  /** Drop `widgets_values_named` and mint against `EMPTY_CATALOG`. */
+  positional?: boolean
+}
+
 /** A subgraph whose interior ids 7 and 8 collide with root nodes. */
-function workflow(types: [string, string] = ['prompt', 'prompt']) {
+function workflow(
+  types: [string, string] = ['prompt', 'prompt'],
+  { positional = false }: StartOptions = {},
+) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({ rootGraph: graph })
   graph.subgraphs.set(subgraph.id, subgraph)
@@ -87,6 +120,10 @@ function workflow(types: [string, string] = ['prompt', 'prompt']) {
   }
   graph.add(createTestSubgraphNode(subgraph, { id: 1 }))
   const serialized = graph.serialize()
+  if (positional)
+    for (const definition of serialized.definitions?.subgraphs ?? [])
+      for (const node of definition.nodes ?? [])
+        delete node.widgets_values_named
   for (const id of [7, 8])
     serialized.nodes.push({
       ...serialized.nodes[0],
@@ -98,10 +135,11 @@ function workflow(types: [string, string] = ['prompt', 'prompt']) {
   return serialized as unknown as WorkflowJSON
 }
 
-function start(types?: [string, string]) {
+function start(types?: [string, string], options: StartOptions = {}) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
-  const hostDoc = mint(workflow(types), CATALOG)
+  const catalog = options.positional ? EMPTY_CATALOG : CATALOG
+  const hostDoc = mint(workflow(types, options), catalog)
   const follower = new FollowerDoc()
   const projection = new AgentCrdtProjection(() => graph)
   projection.bind('workflow', follower)
@@ -115,7 +153,7 @@ function start(types?: [string, string]) {
   const subgraph = instance.subgraph
   // Both interiors were remapped away from the colliding root ids.
   expect(subgraph.nodes.map((n) => String(n.id))).not.toContain('7')
-  return { graph, hostDoc, subgraph }
+  return { graph, hostDoc, subgraph, catalog }
 }
 
 type State = ReturnType<typeof start>
@@ -174,7 +212,7 @@ function apply(state: State, payload: GraphOperation, version: number) {
     stamp: [version, 'agent:peer'],
     ...payload,
   }
-  expect(applyOps(state.hostDoc, [op], CATALOG).outcomes).toEqual([
+  expect(applyOps(state.hostDoc, [op], state.catalog).outcomes).toEqual([
     { op_id: op.op_id, outcome: 'applied' },
   ])
 }
@@ -190,6 +228,41 @@ function byValue(state: State, value: number): LGraphNode {
   const node = state.subgraph.nodes.find((n) => n.widgets?.[0]?.value === value)
   expect(node, `node with value ${value}`).toBeDefined()
   return node!
+}
+
+/**
+ * A mounted preview: a display-only widget the node never saves, like
+ * `$$canvas-image-preview` on `PreviewImage`.
+ */
+function mountPreview(node: LGraphNode, at = node.widgets?.length ?? 0) {
+  const widget = node.addWidget('text', '$$canvas-image-preview', '', () => {})
+  widget.serialize = false
+  node.widgets!.splice(node.widgets!.indexOf(widget), 1)
+  node.widgets!.splice(at, 0, widget)
+}
+
+/** A peer adds a saver at the shared position whose prefix is saved by name only. */
+function addSaver(state: State, id: number, prefix: string, version: number) {
+  apply(
+    state,
+    {
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'saver',
+      pos: [400, 400],
+      node: {
+        id,
+        type: 'saver',
+        pos: [400, 400],
+        inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+        outputs: [],
+        widgets_values: [],
+        widgets_values_named: { filename_prefix: prefix },
+      },
+    },
+    version,
+  )
 }
 
 /** Undo re-appends a node at the end of the live node list. */
@@ -610,5 +683,276 @@ describe('subgraph interior identity on reopen', () => {
     send()
     expect(replacement.widgets?.[0]?.value).toBe(55)
     expect(stale.widgets?.[0]?.value).toBe(1)
+  })
+  it('keeps one stamped node whose only widget is a button on reopen', () => {
+    const state = start(['prompt', 'sink'])
+    const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    sink.addWidget('button', 'run', undefined, () => {})
+    stamp(state, '8')
+    reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+  })
+
+  it('keeps two reordered stamped sinks that each carry a button on reopen', () => {
+    const state = start(['sink', 'sink'])
+    const [first, second] = state.subgraph.nodes
+    first.addWidget('button', 'run', undefined, () => {})
+    second.addWidget('button', 'run', undefined, () => {})
+    undoReorder(state)
+    stamp(state, '7', '8')
+    reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+  })
+
+  it('keeps one stamped widgetless node with a mounted preview on reopen', () => {
+    const state = start(['prompt', 'sink'])
+    const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+    const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    mountPreview(sink)
+    stamp(state, '8')
+    const send = reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+    apply(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 40,
+        from_node: 7,
+        from_slot: 0,
+        to_node: 8,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      1,
+    )
+    send()
+    expect(state.subgraph.nodes).toHaveLength(2)
+    const links = [...state.subgraph.links.values()].filter(
+      (l) => Number(l.origin_id) >= 0,
+    )
+    expect(links.map((l) => [l.origin_id, l.target_id])).toEqual([
+      [prompt.id, sink.id],
+    ])
+  })
+
+  it('keeps each of two stamped previewing peers on its own position', () => {
+    const state = start(['sink', 'sink'])
+    const [upper, lower] = [...state.subgraph.nodes].sort(
+      (a, b) => a.pos[1] - b.pos[1],
+    )
+    mountPreview(upper)
+    mountPreview(lower)
+    undoReorder(state)
+    stamp(state, '7', '8')
+    reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+    expect(state.subgraph.nodes).toContain(upper)
+    expect(state.subgraph.nodes).toContain(lower)
+  })
+
+  it('builds a previewing peer replacement elsewhere instead of adopting the stale node', () => {
+    const state = start(['prompt', 'sink'])
+    const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    mountPreview(stale)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+      1,
+    )
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'sink',
+        pos: [600, 600],
+        node: {
+          id: 50,
+          type: 'sink',
+          pos: [600, 600],
+          inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      2,
+    )
+    reopen(state)
+    const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+    const replacement = sinks.find((n) => n !== stale)
+    expect(replacement, 'replacement sink').toBeDefined()
+    expect([...replacement!.pos]).toEqual([600, 600])
+  })
+
+  it('does not adopt a stale node with a saved widget and a preview on position alone', () => {
+    const state = start(['prompt', 'sink'])
+    const stale = byValue(state, 1)
+    mountPreview(stale)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+      1,
+    )
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'prompt',
+        pos: [100, 100],
+        node: {
+          id: 50,
+          type: 'prompt',
+          pos: [100, 100],
+          inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+          outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+          widgets_values: [5],
+        },
+      },
+      2,
+    )
+    const send = reopen(state)
+    const replacement = byValue(state, 5)
+    expect(replacement).not.toBe(stale)
+    setDocValue(state, '50', 55)
+    send()
+    expect(replacement.widgets?.[0]?.value).toBe(55)
+    expect(stale.widgets?.[0]?.value).toBe(1)
+  })
+  it('pairs a stamped node whose preview sits ahead of its saved widget', () => {
+    const state = start(['prompt', 'sink'])
+    const prompt = byValue(state, 1)
+    mountPreview(prompt, 0)
+    stamp(state, '7')
+    const send = reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+    setDocValue(state, '7', 11)
+    send()
+    expect(state.subgraph.nodes).toHaveLength(2)
+    expect(prompt.widgets?.find((w) => w.name === 'value')?.value).toBe(11)
+  })
+
+  it('keeps same-position named savers apart when a preview sits ahead of the prefix', () => {
+    const state = start(['prompt', 'sink'])
+    const prefixes = ['upper', 'lower']
+    addSaver(state, 60, 'upper', 1)
+    addSaver(state, 61, 'lower', 2)
+    reopen(state)
+    const prefixOf = (n: LGraphNode) =>
+      n.widgets?.find((w) => w.name === 'filename_prefix')?.value
+    const savers = () => state.subgraph.nodes.filter((n) => n.type === 'saver')
+    const expectSavers = () => {
+      const shown = savers().map(prefixOf)
+      expect(shown).toHaveLength(2)
+      expect(shown).toEqual(expect.arrayContaining(prefixes))
+    }
+    expectSavers()
+    const upper = savers().find((n) => prefixOf(n) === 'upper')!
+    mountPreview(upper, 0)
+    const send = reopen(state)
+    expectSavers()
+    apply(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 41,
+        from_node: 7,
+        from_slot: 0,
+        to_node: 60,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      3,
+    )
+    send()
+    const fed = savers().filter((n) => n.inputs[0].link != null)
+    expect(fed.map(prefixOf)).toEqual(['upper'])
+  })
+
+  describe('with positional widget values only', () => {
+    const positional = { positional: true }
+
+    function setOpaqueValue(state: State, nodeId: string, value: number) {
+      const node = interiorNodes(state).get(nodeId)!
+      expect(node.get('__widgets_opaque')).toBeInstanceOf(Array)
+      node.set('__widgets_opaque', [value])
+    }
+
+    function savedValue(node: LGraphNode): unknown {
+      return node.widgets?.find((w) => w.name === 'value')?.value
+    }
+
+    it('pairs a stamped node whose preview sits ahead of its saved widget', () => {
+      const state = start(['prompt', 'sink'], positional)
+      const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+      mountPreview(prompt, 0)
+      stamp(state, '7')
+      const send = reopen(state)
+      expect(state.subgraph.nodes).toHaveLength(2)
+      setOpaqueValue(state, '7', 11)
+      send()
+      expect(state.subgraph.nodes).toHaveLength(2)
+      expect(savedValue(prompt)).toBe(11)
+    })
+
+    it('keeps two stamped previewing peers of one type on their own values', () => {
+      const state = start(['prompt', 'prompt'], positional)
+      const [first, second] = [1, 2].map((value) =>
+        state.subgraph.nodes.find((n) => savedValue(n) === value),
+      )
+      mountPreview(first!, 0)
+      mountPreview(second!, 0)
+      undoReorder(state)
+      stamp(state, '7', '8')
+      const send = reopen(state)
+      expect(state.subgraph.nodes).toHaveLength(2)
+      setOpaqueValue(state, '7', 70)
+      send()
+      setOpaqueValue(state, '8', 80)
+      send()
+      expect(state.subgraph.nodes).toHaveLength(2)
+      expect(savedValue(first!)).toBe(70)
+      expect(savedValue(second!)).toBe(80)
+    })
+
+    it('does not adopt a previewing stale node whose saved value differs', () => {
+      const state = start(['prompt', 'sink'], positional)
+      const stale = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+      mountPreview(stale, 0)
+      apply(
+        state,
+        { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+        1,
+      )
+      apply(
+        state,
+        {
+          op: 'add_node',
+          path: ['1'],
+          node_id: 50,
+          class_type: 'prompt',
+          pos: [100, 100],
+          node: {
+            id: 50,
+            type: 'prompt',
+            pos: [100, 100],
+            inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+            outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+            widgets_values: [5],
+          },
+        },
+        2,
+      )
+      reopen(state)
+      const replacement = state.subgraph.nodes.find(
+        (n) => n.type === 'prompt' && n !== stale,
+      )
+      expect(replacement, 'replacement prompt').toBeDefined()
+      expect(savedValue(replacement!)).toBe(5)
+      expect(savedValue(stale)).toBe(1)
+    })
   })
 })

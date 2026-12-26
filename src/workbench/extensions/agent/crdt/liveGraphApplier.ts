@@ -4774,18 +4774,23 @@ function interiorEvidence(interior: DocInterior, node: LGraphNode): number {
   return evidence
 }
 
+/**
+ * Compares against the widgets `LGraphNode.serialize` saves, so a display-only
+ * preview mounted ahead of a saved widget does not shift positional values.
+ */
 function widgetsMatch(
   widgets: DocInterior['widgets'],
   node: LGraphNode,
 ): boolean {
-  const live =
-    node.widgets?.filter((widget) => widget.serialize !== false) ?? []
   if (Array.isArray(widgets)) {
+    const live = serializableWidgets(node)
     return (
       widgets.length > 0 &&
       widgets.every((value, index) => isEqual(live[index]?.value, value))
     )
   }
+  // Named values can be replicated even when a widget opts out of positional saves.
+  const live = node.widgets ?? []
   const named = Object.entries(widgets ?? {})
   return (
     named.length > 0 &&
@@ -5140,8 +5145,21 @@ function hasEvidence(
   if (!interior.stamped || score === 2) return true
   return (
     hasNoWidgets(interior.widgets) &&
-    !serializableWidgets(node).length &&
+    !carriesDocumentWidgets(node) &&
     (String(node.id) === interior.id || renumbered(interior, node))
+  )
+}
+
+/**
+ * Whether the node saves a widget value the document could carry. Buttons are
+ * never replicated, and a node without `serialize_widgets` saves no values.
+ */
+function carriesDocumentWidgets(node: LGraphNode): boolean {
+  return (
+    !!node.serialize_widgets &&
+    serializableWidgets(node).some(
+      (widget) => isReplicatedValueWidget(widget) && widget.type !== 'button',
+    )
   )
 }
 
