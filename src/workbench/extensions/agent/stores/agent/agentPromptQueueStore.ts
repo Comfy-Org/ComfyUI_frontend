@@ -102,6 +102,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
       references: [...references],
       nodes: [...composer.nodes],
       target: panel.selectedWorkflow,
+      removedSlots: composer.removedSlotSnapshot(),
     }
   }
 
@@ -170,10 +171,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     const editingId = state.value.editingId
     const draft = state.value.draft
     if (editingId === null || !draft) return false
-    const item = {
-      ...captureItem(editingId, text, attachments, references),
-      removedSlots: composer.removedSlotSnapshot(),
-    }
+    const item = captureItem(editingId, text, attachments, references)
     dispatch({ type: 'editSubmitted', item })
     composer.restorePrompt(
       draft.prompt,

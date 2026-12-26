@@ -124,6 +124,31 @@ describe('useAgentPromptQueueStore', () => {
     ])
   })
 
+  it('keeps the places removed before a prompt was first queued (BE-30191)', () => {
+    const composer = useAgentComposerStore()
+    const queue = useAgentPromptQueueStore()
+    const chip = (id: string, sourceKey: string) => ({
+      ...attachment(id),
+      sourceKey,
+    })
+    composer.setText('first')
+    queue.enqueueFromComposer('first', [], [])
+    queue.begin(queue.items[0].id)
+    composer.setText('second')
+    composer.addAttachment(chip('red', 'red'))
+    composer.addAttachment(chip('green', 'green'))
+    composer.removeAttachment('red')
+    queue.enqueueFromComposer('second', [...composer.attachments], [])
+    composer.clearDraft()
+
+    expect(queue.startEdit(queue.items[1].id)).toBe(true)
+    composer.addAttachment(chip('red-again', 'red'))
+    expect(composer.attachments.map(({ id }) => id)).toEqual([
+      'red-again',
+      'green',
+    ])
+  })
+
   it('appends the revised item and restores the stashed draft on submit', () => {
     const composer = useAgentComposerStore()
     const queue = queueTwoWaiting()

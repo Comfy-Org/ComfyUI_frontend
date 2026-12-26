@@ -11,6 +11,7 @@ import {
   twinRegression,
   writeTwin,
 } from '@e2e/fixtures/utils/agentAttachmentTwins'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { agentTest as test, sentTurn } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
@@ -353,6 +354,40 @@ tabChatTransitionsTest.describe(
         )
       },
     )
+
+    tabChatTransitionsTest(
+      'editing a prompt queued without a removed image puts it back in its place',
+      twinRegression,
+      async ({ tabChats, page }, testInfo) => {
+        const { panel } = tabChats
+        await routeTwinUploads(page, [])
+        const [red, green] = await Promise.all([
+          writeTwin(testInfo.outputPath('a'), twinImages.red),
+          writeTwin(testInfo.outputPath('b'), twinImages.green, 'other.png'),
+        ])
+        const queue = panel.root.getByTestId('agent-prompt-queue')
+
+        await panel.sendMessage('Build a portrait workflow')
+        await expect(tabChats.working(0)).toBeVisible()
+        await panel.composer.fill(TWIN_PROMPT)
+        await panel.fileInput.setInputFiles([red, green])
+        await panel.expectAttachmentColors(['red', 'green'])
+        await panel.removeAttachmentAt(0, TWIN_NAME)
+        await panel.expectAttachmentColors(['green'])
+        await panel.sendButton.click()
+        await expect(queue).toContainText(
+          enMessages.agent.queue.queued.replace('{count}', '1'),
+        )
+        await expect(panel.attachmentChips).toHaveCount(0)
+
+        await queue
+          .getByRole('button', { name: enMessages.agent.queue.edit })
+          .click()
+        await panel.expectAttachmentColors(['green'])
+        await panel.fileInput.setInputFiles(red)
+        await panel.expectAttachmentColors(['red', 'green'])
+      },
+    )
   },
 )
 
@@ -396,6 +431,67 @@ test.describe(
         await agentPanel.fileInput.setInputFiles(red)
         await agentPanel.expectAttachmentColors(['red', 'green'])
         expect(postedMessages).toHaveLength(0)
+      },
+    )
+  },
+)
+
+/** The per-message attachment limit (`MAX_TURN_ATTACHMENTS`). */
+const MAX_TURN_ATTACHMENTS = 25
+
+test.describe(
+  'Agent attachment comparison at capacity',
+  { tag: '@cloud' },
+  () => {
+    test(
+      'comparing a pick against a full tray does not hold the send',
+      twinRegression,
+      async ({ agentPanel, comfyPage, postedMessages }, testInfo) => {
+        const page = comfyPage.page
+        await routeTwinUploads(page, [])
+        await page.route('**/api/upload/image', (route) => {
+          const body =
+            route.request().postDataBuffer()?.toString('latin1') ?? ''
+          const filler = /filename="(filler-\d+)\.png"/.exec(body)?.[1]
+          if (!filler) return route.fallback()
+          return route.fulfill(
+            jsonRoute({ name: `${filler}.png`, subfolder: '', type: 'input' }),
+          )
+        })
+        const red = await writeTwin(testInfo.outputPath('a'), twinImages.red)
+        const fillers = await Promise.all(
+          Array.from({ length: MAX_TURN_ATTACHMENTS - 1 }, (_unused, index) =>
+            writeTwin(
+              testInfo.outputPath(`filler-${index}`),
+              twinImages.green,
+              `filler-${index}.png`,
+            ),
+          ),
+        )
+        const redAgain = await writeTwin(
+          testInfo.outputPath('again'),
+          twinImages.red,
+        )
+
+        await agentPanel.open()
+        await agentPanel.composer.fill(TWIN_PROMPT)
+        await agentPanel.fileInput.setInputFiles([red, ...fillers])
+        await expect(agentPanel.attachmentChips).toHaveCount(
+          MAX_TURN_ATTACHMENTS,
+        )
+        await expect(agentPanel.sendButton).toBeEnabled()
+
+        const releaseReads = await holdTwinReads(page)
+        await agentPanel.fileInput.setInputFiles(redAgain)
+        await expect(agentPanel.sendButton).toBeEnabled()
+        await agentPanel.sendButton.click()
+        await expect.poll(() => postedMessages.length).toBe(1)
+        expect(sentTurn(postedMessages).attachments).toHaveLength(
+          MAX_TURN_ATTACHMENTS,
+        )
+
+        await releaseReads()
+        await expect(agentPanel.attachmentChips).toHaveCount(0)
       },
     )
   },

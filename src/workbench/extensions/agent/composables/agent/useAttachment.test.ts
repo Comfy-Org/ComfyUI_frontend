@@ -444,14 +444,52 @@ describe('useAttachment', () => {
     it('releases later picks and the send when a stuck comparison is cancelled', async () => {
       const { store, addFiles, cancelAllUploads, derivingWorkflow } = setup()
       const stuck = twin('blue')
-      vi.spyOn(stuck, 'arrayBuffer').mockReturnValue(new Promise(() => {}))
+      let readStarted = () => {}
+      const reading = new Promise<void>((resolve) => {
+        readStarted = resolve
+      })
+      vi.spyOn(stuck, 'arrayBuffer').mockImplementation(() => {
+        readStarted()
+        return new Promise(() => {})
+      })
       const picked = addFiles([twin('red!'), stuck])
       expect(derivingWorkflow.value).toBe(true)
+      await reading
+      await new Promise((resolve) => setTimeout(resolve, 0))
       cancelAllUploads()
       await expect(picked).resolves.toBe(false)
       expect(derivingWorkflow.value).toBe(false)
       await expect(addFiles([anchor('after')])).resolves.toBe(true)
       expect(refs(store)).toEqual(['after'])
+    })
+
+    it('does not hold the send for a pick compared against a full tray', async () => {
+      const { store, addFiles, derivingWorkflow, onDuplicate } = setup()
+      await addFiles([
+        twin('red!'),
+        ...Array.from(
+          { length: MAX_TURN_ATTACHMENTS - 1 },
+          (_unused, index) =>
+            new File([`filler-${index}`], `filler-${index}.png`, {
+              type: 'image/png',
+              lastModified: 2,
+            }),
+        ),
+      ])
+      expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
+      await vi.waitFor(() => expect(derivingWorkflow.value).toBe(false))
+      const again = twin('red!')
+      let finishRead = (_bytes: ArrayBuffer) => {}
+      const read = new Promise<ArrayBuffer>((resolve) => {
+        finishRead = resolve
+      })
+      vi.spyOn(again, 'arrayBuffer').mockReturnValue(read)
+      const picked = addFiles([again])
+      expect(derivingWorkflow.value).toBe(false)
+      finishRead(await twin('red!').arrayBuffer())
+      await expect(picked).resolves.toBe(false)
+      expect(onDuplicate).toHaveBeenCalledExactlyOnceWith(['frame.png'])
+      expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
     })
 
     it('does not read unsupported twins', async () => {

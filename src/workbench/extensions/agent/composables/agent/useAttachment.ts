@@ -285,8 +285,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   const admissionTurns = shallowRef<{ scope: string }[]>([])
   const admissions = new Map<string, Promise<void>>()
   let admissionEpoch = 0
-  let cancelAdmissions = () => {}
-  let admissionsCanceled = admissionCancellation()
+  let admissionsCanceled = new AbortController()
   let unreadableCount = 0
   let uploadGeneration = 0
   let extractionFinished = Promise.resolve()
@@ -335,9 +334,9 @@ export function useAttachment(options: UseAttachmentOptions) {
     return staged ? id : undefined
   }
 
-  function admit(sourceKey: string | undefined): Admission {
+  function admit(sourceKey: string | undefined, rejectAll = false): Admission {
     const staged = options.staged()
-    if (staged.length < MAX_TURN_ATTACHMENTS) return 'admitted'
+    if (!rejectAll && staged.length < MAX_TURN_ATTACHMENTS) return 'admitted'
     return sourceKey && staged.some((item) => item.sourceKey === sourceKey)
       ? 'duplicate'
       : 'too_many'
@@ -634,8 +633,8 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   function cancelAllUploads(): void {
     admissionEpoch += 1
-    cancelAdmissions()
-    admissionsCanceled = admissionCancellation()
+    admissionsCanceled.abort()
+    admissionsCanceled = new AbortController()
     admissions.clear()
     admissionTurns.value = []
     for (const id of Array.from(deriving.value)) {
@@ -772,11 +771,15 @@ export function useAttachment(options: UseAttachmentOptions) {
       : staged
   }
 
-  function stageFile(file: File, sourceKey: string): FileStaging {
+  function stageFile(
+    file: File,
+    sourceKey: string,
+    rejectAll = false,
+  ): FileStaging {
     const supported = isAgentAttachable(file)
     if (supported && hasUnacceptableSize(file))
       return { file, outcome: 'skipped' }
-    const admission = admit(sourceKey)
+    const admission = admit(sourceKey, rejectAll)
     if (admission !== 'admitted') return { file, outcome: admission }
     if (!supported) {
       const id = stageUnsupported(file.name, sourceKey)
@@ -974,6 +977,8 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function uploadFiles(files: Iterable<File>): Promise<string[]> {
     const picked = Array.from(files)
     const scope = currentDraftScope()
+    if (options.staged().length >= MAX_TURN_ATTACHMENTS)
+      return rejectAtCapacity(picked, scope)
     const keys = admissionPending(scope) ? undefined : sourceKeysFor(picked)
     if (Array.isArray(keys)) return uploadStaged(stageAll(picked, keys), scope)
     const epoch = admissionEpoch
@@ -994,18 +999,27 @@ export function useAttachment(options: UseAttachmentOptions) {
     return uploadStaged(staged, scope)
   }
 
+  /**
+   * A pick made while the tray is full cannot add an attachment, so its
+   * comparison only decides which rejection to report and never holds the
+   * send. Capacity is judged when the pick is made.
+   */
+  async function rejectAtCapacity(
+    picked: readonly File[],
+    scope: string,
+  ): Promise<string[]> {
+    const epoch = admissionEpoch
+    const sourceKeys = await sourceKeysFor(picked)
+    if (isAdmissionCurrent(scope, epoch)) stageAll(picked, sourceKeys, true)
+    return []
+  }
+
   function isAdmissionCurrent(scope: string, epoch: number): boolean {
     return epoch === admissionEpoch && currentDraftScope() === scope
   }
 
   function admissionPending(scope: string): boolean {
     return admissionTurns.value.some((turn) => turn.scope === scope)
-  }
-
-  function admissionCancellation(): Promise<undefined> {
-    return new Promise((resolve) => {
-      cancelAdmissions = () => resolve(undefined)
-    })
   }
 
   /**
@@ -1027,7 +1041,12 @@ export function useAttachment(options: UseAttachmentOptions) {
     admitNow: () => T | Promise<T>,
   ): Promise<T | undefined> {
     const epoch = admissionEpoch
-    const stopped = admissionsCanceled
+    const canceled = admissionsCanceled.signal
+    let stop = () => {}
+    const stopped = new Promise<undefined>((resolve) => {
+      stop = () => resolve(undefined)
+    })
+    canceled.addEventListener('abort', stop, { once: true })
     const token = { scope }
     admissionTurns.value = [...admissionTurns.value, token]
     const turn = (admissions.get(scope) ?? Promise.resolve()).then(() =>
@@ -1041,6 +1060,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     try {
       return await Promise.race([turn, stopped])
     } finally {
+      canceled.removeEventListener('abort', stop)
       if (admissions.get(scope) === settled) admissions.delete(scope)
       admissionTurns.value = admissionTurns.value.filter(
         (pending) => pending !== token,
@@ -1058,9 +1078,10 @@ export function useAttachment(options: UseAttachmentOptions) {
   function stageAll(
     picked: readonly File[],
     sourceKeys: readonly string[],
+    rejectAll = false,
   ): FileStaging[] {
     const staged = picked.map((file, index) =>
-      stageFile(file, sourceKeys[index]),
+      stageFile(file, sourceKeys[index], rejectAll),
     )
     const duplicates = staged.flatMap(({ file, outcome }) =>
       outcome === 'duplicate' ? [file.name] : [],
