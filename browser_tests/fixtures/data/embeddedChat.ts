@@ -15,11 +15,19 @@ export const embeddedChatNodes = {
     input: {
       required: {
         text: ['STRING', { forceInput: true }],
-        filename: ['STRING', { default: 'chat', socketless: true }],
+        filename: ['STRING', { default: '', socketless: true }],
       },
       optional: {
+        filename_prefix: [
+          'STRING',
+          {
+            default: 'chat/snapshot',
+            socketless: true,
+          },
+        ],
         model_state: ['MODEL_STATE', {}],
         user_message: ['STRING', { forceInput: true }],
+        metadata: ['STRING', { default: '{}', socketless: true }],
       },
     },
   },
