@@ -1,3 +1,4 @@
+import { clearNodeMediaPreview } from '@/composables/node/nodePreviewLifetime'
 import type {
   LGraph,
   LGraphNode,
@@ -56,8 +57,7 @@ export function clearNodePreviewCacheForValues(
   if (deletedValues.size === 0) return
   for (const node of findNodesReferencingValues(rootGraph, deletedValues)) {
     removeOutputsForNode(node)
-    node.imgs = undefined
-    node.videoContainer = undefined
+    clearNodeMediaPreview(node)
     node.graph?.setDirtyCanvas(true)
   }
 }
