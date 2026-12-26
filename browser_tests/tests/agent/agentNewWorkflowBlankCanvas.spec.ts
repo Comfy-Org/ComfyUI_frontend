@@ -64,9 +64,9 @@ function rootTexts(page: Page, ids: number[]) {
 async function persistUnderDistinctIds(
   page: Page,
   host: ReturnType<typeof agentSubgraphHostDoc>,
+  bodies = new Map<string, string>(),
 ) {
   const ids = new Map<string, string>()
-  const bodies = new Map<string, string>()
   await page.route('**/api/userdata?*', (route) => {
     const url = new URL(route.request().url())
     if (
@@ -331,18 +331,28 @@ test.describe(
       agentFlagEnabled,
     }) => {
       test.setTimeout(150_000)
+      const bodies = new Map<string, string>()
       const { host, socket, nodes } = await followSubgraphWorkflow(
         page,
         agentFlagEnabled,
-        persistUnderDistinctIds,
+        (page, host) => persistUnderDistinctIds(page, host, bodies),
         'apply',
       )
       const topbar = new Topbar(page)
-      await saveTab(page, topbar, 0, ORIGINAL_NAME)
+      const originalSave = await saveTab(page, topbar, 0, ORIGINAL_NAME)
+      expect(originalSave.nodes.map((node) => node.type)).toEqual([SUBGRAPH_ID])
+      expect(originalSave.definitions?.subgraphs?.map((s) => s.id)).toEqual([
+        SUBGRAPH_ID,
+      ])
+      // Reopening uses the live host projection, so check the stored bytes separately.
+      const originalPath = `workflows/${ORIGINAL_NAME}.json`
+      const stored = bodies.get(originalPath)
+      expect(JSON.parse(stored ?? 'null')).toEqual(originalSave)
       await topbar.newWorkflowButton.click()
       await topbar.closeWorkflowTab(ORIGINAL_NAME)
       await expect(topbar.tabs).toHaveCount(1)
       await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+      await expect.poll(() => tabContents(page)).toEqual(BLANK)
       const id = await page.evaluate(() => {
         const node = window.LiteGraph!.createNode('CLIPTextEncode')!
         node.pos = [300, 300]
@@ -355,20 +365,17 @@ test.describe(
       socket.send(addNode(host, AWAY_NODE_ID, 'only original'))
       await socket.waitForDelivery()
       const local = await saveTab(page, topbar, 0, BLANK_NAME)
+      expect(local.definitions?.subgraphs ?? []).toEqual([])
       expect(local.nodes.map((n) => n.widgets_values?.[0])).toEqual([
         'only local',
       ])
-      await page.evaluate(
-        async (path) => {
-          const store = (window.app!.extensionManager as WorkspaceStore)
-            .workflow
-          await store.syncWorkflows()
-          const original = store.getWorkflowByPath(path)
-          if (!original) throw new Error('Saved original missing')
-          await store.openWorkflow(original)
-        },
-        'workflows/' + ORIGINAL_NAME + '.json',
-      )
+      await page.evaluate(async (path) => {
+        const store = (window.app!.extensionManager as WorkspaceStore).workflow
+        await store.syncWorkflows()
+        const original = store.getWorkflowByPath(path)
+        if (!original) throw new Error('Saved original missing')
+        await store.openWorkflow(original)
+      }, originalPath)
       await showTab(topbar, ORIGINAL_NAME)
       await expect
         .poll(() => rootTexts(page, [AWAY_NODE_ID]))
@@ -393,6 +400,7 @@ test.describe(
           definitions: [SUBGRAPH_ID],
           savedDefinitions: [SUBGRAPH_ID],
         })
+      expect(bodies.get(originalPath)).toBe(stored)
     })
 
     // A followed workflow's document must never be projected onto the blank
