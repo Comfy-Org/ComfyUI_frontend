@@ -23,6 +23,7 @@ import type {
   WebSocketRoute,
 } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 /**
@@ -381,6 +382,81 @@ async function expectQueueDroppedForNewAccount(
   await nextFrames(page)
 }
 
+const FAILED_PROMPT = 'Explain the previous result'
+const NODE_ASK_PROMPT = 'Explain this node'
+
+async function askNode(comfyPage: ComfyPage, page: Page): Promise<void> {
+  const [node] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+  await node.centerOnNode()
+  await node.click('title')
+  await page
+    .getByTestId('selection-toolbox')
+    .getByRole('button', { name: enMessages.agent.nodeAsk.button, exact: true })
+    .click()
+  const input = page.getByRole('textbox', {
+    name: enMessages.agent.nodeAsk.placeholder,
+  })
+  await input.fill(NODE_ASK_PROMPT)
+  await input.press('Enter')
+}
+
+/** Queue behind a running turn, then remount while every history read 503s. */
+async function remountIntoOutage(
+  comfyPage: ComfyPage,
+  agentPanel: AgentPanel,
+  page: Page,
+  turn: TurnState,
+  postedMessages: string[],
+  queue: Locator,
+): Promise<void> {
+  await queueBehindRunningTurn(
+    comfyPage,
+    agentPanel,
+    page,
+    turn,
+    postedMessages,
+    queue,
+  )
+  turn.failing = true
+  await dropSignInInAnotherTab(page)
+  await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+  await expect(queue).toContainText(QUEUED_PROMPT)
+}
+
+function doneFrameFor(messageId: string): typeof MESSAGE_DONE_EVENT {
+  return {
+    ...MESSAGE_DONE_EVENT,
+    data: { ...MESSAGE_DONE_EVENT.data, message_id: messageId },
+  } as typeof MESSAGE_DONE_EVENT
+}
+
+/**
+ * An unrelated completion keeps everything held; the matching one releases the
+ * queued prompt once while reads still fail, and the follow-up turn then ends.
+ */
+async function expectHeldUntilMatchingCompletion(
+  agentPanel: AgentPanel,
+  turn: TurnState,
+  postedMessages: string[],
+  queue: Locator,
+  getAgentSocket: () => Promise<Parameters<typeof pushAgentEvent>[0]>,
+): Promise<void> {
+  pushAgentEvent(await getAgentSocket(), doneFrameFor('other-turn'))
+  await expectReadsQuiet(turn, 3)
+  await expect(queue).toContainText(QUEUED_PROMPT)
+  await expect(agentPanel.stopButton).toBeVisible()
+  expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+  pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
+  await expect
+    .poll(() => postedContents(postedMessages))
+    .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+  await expect(queue).toHaveCount(0)
+  await expect(agentPanel.stopButton).toBeVisible()
+  turn.done = true
+  pushAgentEvent(await getAgentSocket(), doneFrameFor(TURN_ID + '-2'))
+  await expect(agentPanel.stopButton).toBeHidden()
+}
+
 test.describe(
   'Agent queued prompt when the transcript read fails across a reconnect',
   {
@@ -395,6 +471,95 @@ test.describe(
     // Each Stop confirmation is up to three reads bounded at 5s each, and
     // several cases wait one out; the cloud project's 15s default cannot.
     test.setTimeout(120_000)
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5059804866
+    test.describe('r5059804866 alternate sends', () => {
+      test.use({
+        initialSettings: { 'Comfy.Canvas.SelectionToolbox': true },
+        viewport: { width: 1440, height: 900 },
+      })
+
+      test('retry waits for matching completion during a 503', async ({
+        comfyPage,
+        agentPanel,
+        postedMessages,
+        getAgentSocket,
+        page,
+      }) => {
+        await acceptConsentForEveryAccount(page)
+        const turn = newTurn()
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const retry = agentPanel.retryPendingButton
+        await comfyPage.featureFlags.setServerFlagsPersistent({
+          agent: { state: 'ready' },
+        })
+        await agentPanel.open()
+        let fail = true
+        await page.route('**/api/agent/threads/*/messages', (route) => {
+          if (!fail || route.request().method() !== 'POST')
+            return route.fallback()
+          fail = false
+          return route.fulfill({ status: 500, body: 'Unavailable' })
+        })
+        await agentPanel.sendMessage(FAILED_PROMPT)
+        await expect(retry).toBeEnabled()
+        await remountIntoOutage(
+          comfyPage,
+          agentPanel,
+          page,
+          turn,
+          postedMessages,
+          queue,
+        )
+        await expect(retry).toBeDisabled()
+        await expectHeldUntilMatchingCompletion(
+          agentPanel,
+          turn,
+          postedMessages,
+          queue,
+          getAgentSocket,
+        )
+        await expect(retry).toBeEnabled()
+        await retry.click()
+        await expect
+          .poll(() => postedContents(postedMessages))
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT, FAILED_PROMPT])
+      })
+
+      test('node ask waits for matching completion during a 503', async ({
+        comfyPage,
+        agentPanel,
+        postedMessages,
+        getAgentSocket,
+        page,
+      }) => {
+        await acceptConsentForEveryAccount(page)
+        const turn = newTurn()
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        await remountIntoOutage(
+          comfyPage,
+          agentPanel,
+          page,
+          turn,
+          postedMessages,
+          queue,
+        )
+        await askNode(comfyPage, page)
+        await expect(agentPanel.composer).toContainText(NODE_ASK_PROMPT)
+        await expectHeldUntilMatchingCompletion(
+          agentPanel,
+          turn,
+          postedMessages,
+          queue,
+          getAgentSocket,
+        )
+        await agentPanel.composer.fill('')
+        await askNode(comfyPage, page)
+        await expect
+          .poll(() => postedContents(postedMessages))
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT, NODE_ASK_PROMPT])
+      })
+    })
 
     for (const mode of ['ok', '503', 'network'] as const) {
       test(`holds the queued prompt until the turn completes, then sends it once (${mode})`, async ({
