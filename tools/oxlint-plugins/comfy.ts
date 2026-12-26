@@ -16,6 +16,7 @@ import {
   noUselessPathSegments,
 } from './importPaths.ts'
 import { noAppSingletonImport } from './noAppSingletonImport.ts'
+import { noComments } from './noComments.ts'
 import { noDirectWebStorage } from './noDirectWebStorage.ts'
 import { noFloatingSettingWrite } from './noFloatingSettingWrite.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
@@ -59,6 +60,7 @@ export default {
     'no-app-singleton-import': noAppSingletonImport,
     'no-british-spelling': noBritishSpelling,
     'no-comfy-page-setup-call': noComfyPageSetupCall,
+    'no-comments': noComments,
     'no-conditional-test-logic': noConditionalTestLogic,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
     'no-direct-error-sink-call': noDirectErrorSinkCall,

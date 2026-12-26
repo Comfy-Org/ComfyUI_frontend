@@ -5,7 +5,7 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
-/**
+/*!
  * This code is adapted from rgthree-comfy's link_fixer.ts
  * @see https://github.com/rgthree/rgthree-comfy/blob/b84f39c7c224de765de0b54c55b967329011819d/src_web/common/link_fixer.ts
  *
