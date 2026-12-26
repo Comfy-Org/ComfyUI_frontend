@@ -46,29 +46,6 @@ async function installSaver(page: Page) {
   })
 }
 
-// A display-only preview mounted ahead of the saved prefix, like PreviewImage.
-async function mountPreviewAhead(page: Page, prefix: string) {
-  await page.evaluate((prefix) => {
-    const graph = [...window.app!.rootGraph.subgraphs.values()][0]
-    const node = graph.nodes.find(
-      (n) =>
-        n.type === 'AgentLatentSaver' &&
-        n.widgets?.some(
-          (w) => w.name === 'filename_prefix' && w.value === prefix,
-        ),
-    )!
-    const preview = node.addWidget(
-      'text',
-      '$$canvas-image-preview',
-      '',
-      () => {},
-    )
-    preview.serialize = false
-    node.widgets!.splice(node.widgets!.indexOf(preview), 1)
-    node.widgets!.unshift(preview)
-  }, prefix)
-}
-
 test(
   'named opt-out alone identifies the reopened saver',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -128,7 +105,26 @@ test(
     interiors.reverse()
     await loadIntoBootWorkflow(page, zComfyWorkflow.parse(saved))
     await installSaver(page)
-    await mountPreviewAhead(page, UPPER_PREFIX)
+    // A display-only preview mounted ahead of the saved prefix, like PreviewImage.
+    await page.evaluate((prefix) => {
+      const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+      const node = graph.nodes.find(
+        (n) =>
+          n.type === 'AgentLatentSaver' &&
+          n.widgets?.some(
+            (w) => w.name === 'filename_prefix' && w.value === prefix,
+          ),
+      )!
+      const preview = node.addWidget(
+        'text',
+        '$$canvas-image-preview',
+        '',
+        () => {},
+      )
+      preview.serialize = false
+      node.widgets!.splice(node.widgets!.indexOf(preview), 1)
+      node.widgets!.unshift(preview)
+    }, UPPER_PREFIX)
     const panel = new AgentPanel(page)
     await panel.open()
     await panel.sendMessage('Edit inside the subgraph')
