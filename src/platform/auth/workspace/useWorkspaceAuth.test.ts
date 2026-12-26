@@ -2512,6 +2512,37 @@ describe('useWorkspaceAuthStore', () => {
       expect(fetch).toHaveBeenCalledTimes(2)
     })
 
+    it('keeps re-minting the newer workspace after an older switch waiting to retry is superseded', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      const mintFor = (id: string, token: string) =>
+        Response.json({
+          ...mockTokenResponse,
+          token,
+          workspace: { ...mockWorkspace, id },
+        })
+      vi.mocked(fetch)
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce(mintFor('workspace-b', 'workspace-b-token'))
+        .mockResolvedValueOnce(mintFor('workspace-a', 'workspace-a-token'))
+        .mockResolvedValueOnce(mintFor('workspace-b', 'workspace-b-token-2'))
+
+      const store = useWorkspaceAuthStore()
+      const olderSwitch = store
+        .switchWorkspace('workspace-a')
+        .catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(500)
+      await store.switchWorkspace('workspace-b')
+      await vi.advanceTimersByTimeAsync(500)
+      expect(await olderSwitch).toBeInstanceOf(WorkspaceAuthError)
+
+      expect(store.getUnifiedToken()).toBe('workspace-b-token')
+      await expect(store.remintUnifiedOnce('workspace-b-token')).resolves.toBe(
+        'workspace-b-token-2',
+      )
+    })
+
     it('a failed workspace switch does not become the next login mint target', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
         'firebase-token-xyz',
