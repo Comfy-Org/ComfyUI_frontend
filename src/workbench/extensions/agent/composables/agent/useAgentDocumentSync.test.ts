@@ -1,6 +1,6 @@
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
@@ -170,8 +170,13 @@ function setup({
 }
 
 describe(useAgentDocumentSync, () => {
-  it('gives the follower the canvas graph only while it is the bound workflow graph', () => {
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5059561033
+  beforeEach(() => {
+    liveApp.isGraphReady = true
+    liveApp.rootGraphOrUndefined = undefined
+  })
+
+  it('gives the follower the canvas graph only while it is the followed workflow graph', () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
     // New Workflow presents its blank graph while the binding still reads as
     // active; the follower must not project the bound document onto it.
     const boundGraph = fromPartial<LGraph>({ id: 'bound-root' })
@@ -190,13 +195,34 @@ describe(useAgentDocumentSync, () => {
     liveApp.rootGraphOrUndefined = blankGraph
     expect(getGraph()).toBeNull()
     owned = null
-    expect(getGraph()).toBe(blankGraph)
+    expect(getGraph()).toBeNull()
     owned = boundGraph
+    liveApp.rootGraphOrUndefined = boundGraph
     boundWorkflowId.value = null
-    expect(getGraph()).toBe(blankGraph)
+    expect(getGraph()).toBeNull()
+    boundWorkflowId.value = 'wf-1'
     liveApp.isGraphReady = false
     expect(getGraph()).toBeNull()
-    liveApp.isGraphReady = true
+  })
+
+  it('withholds the canvas graph while a rebind still projects the previous workflow', () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    const nextGraph = fromPartial<LGraph>({ id: 'next-root' })
+    const { followerOptions, boundWorkflowId, followerStatus } = setup({
+      hasCanvas: true,
+      boundOrOpenWorkflowFor: (id) =>
+        id === 'wf-2' ? fromPartial({ graph: nextGraph }) : null,
+    })
+    const getGraph = followerOptions.getGraph
+    assert.exists(getGraph)
+    liveApp.rootGraphOrUndefined = nextGraph
+
+    boundWorkflowId.value = 'wf-2'
+    expect(getGraph()).toBeNull()
+    followerStatus.value = crdtStatus({ workflowId: 'wf-2' })
+    expect(getGraph()).toBe(nextGraph)
+    followerStatus.value = crdtStatus({ workflowId: null })
+    expect(getGraph()).toBeNull()
   })
 
   it('installs the panel as the follower consumer for the bound workflow and retains the page session', () => {

@@ -1,6 +1,6 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { Ref } from 'vue'
-import { onScopeDispose, watch } from 'vue'
+import { onScopeDispose, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -83,21 +83,15 @@ export function useAgentDocumentSync({
   const graphActivity = useAgentGraphActivityStore()
   const tabActivity = useWorkflowTabActivityStore()
 
-  /**
-   * The live root graph, but only while it is the bound workflow's own graph.
-   * Opening another tab presents that tab's graph before the active workflow
-   * changes, so for a moment the binding still reads as active while the
-   * canvas already shows the other tab. Projecting then would write the bound
-   * document onto that tab; with no graph its changes stay collected and
-   * land when the bound workflow's graph is back on the canvas.
-   */
+  const followedWorkflowId = shallowRef<() => string | null>(() => null)
+
   function boundCanvasGraph() {
     if (!renderer.hasCanvas() || !useApp().isGraphReady) return null
     const root = useApp().rootGraphOrUndefined ?? null
-    const bound = boundWorkflowId.value
-    if (root === null || bound === null) return root
-    const owned = boundOrOpenWorkflowFor(bound)?.graph ?? null
-    return owned === null || owned === root ? root : null
+    const followed = followedWorkflowId.value()
+    if (root === null || followed === null) return null
+    if (followed !== boundWorkflowId.value) return null
+    return boundOrOpenWorkflowFor(followed)?.graph === root ? root : null
   }
 
   const {
@@ -172,6 +166,7 @@ export function useAgentDocumentSync({
       return lineage?.workflowId === workflowId ? lineage.lineageSeq : null
     },
   })
+  followedWorkflowId.value = () => crdtStatus.value.workflowId
   retainAgentFollowerSessionsForPage(transport)
   const docOpMinter = retainDocOpMinterForPage(transport, {
     isEnabled: () => agentPanelStore.enabled,
