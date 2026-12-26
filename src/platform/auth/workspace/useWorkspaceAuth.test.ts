@@ -2249,7 +2249,10 @@ describe('useWorkspaceAuthStore', () => {
 
         const store = useWorkspaceAuthStore()
 
-        await expect(store.mintAtLogin()).resolves.toBe(false)
+        const minted = store.mintAtLogin()
+        await vi.advanceTimersByTimeAsync(1000)
+
+        await expect(minted).resolves.toBe(false)
         expect(reportError).toHaveBeenCalledWith(
           expect.any(Error),
           expect.objectContaining({
@@ -2266,6 +2269,25 @@ describe('useWorkspaceAuthStore', () => {
         )
       },
     )
+
+    it('signs in without a report when only the first token request is dropped', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      const respond = vi
+        .fn<() => Promise<Response>>()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockImplementation(async () => Response.json(mockTokenResponse))
+      respondToFetch(TOKEN_URL, respond)
+
+      const store = useWorkspaceAuthStore()
+      const minted = store.mintAtLogin()
+      await vi.advanceTimersByTimeAsync(1000)
+
+      await expect(minted).resolves.toBe(true)
+      expect(store.getUnifiedToken()).toBe(mockTokenResponse.token)
+      expect(reportError).not.toHaveBeenCalled()
+    })
 
     it('refuses quietly, without a toast or a report, when the account is scheduled for deletion', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
