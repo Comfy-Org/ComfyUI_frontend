@@ -41,6 +41,8 @@ const removedModuleFiles = [
   path.join(probeDirs.browserTests, 'deprecated.spec.ts'),
 ]
 
+const patternHelper = path.resolve('src/base/dom/canvasPattern.ts')
+
 const selectionWriteProbes = [
   ['selected-assignment.ts', 'group.selected = true'],
   ['selected-items-add.ts', 'canvas.selectedItems.add(group)'],
@@ -258,6 +260,27 @@ items.findLastIndex((item) => item > 1)
 `,
     }),
   ),
+  ...['patternCalls.ts', 'patternCalls.test.ts'].map((name) => ({
+    file: path.join(probeDirs.source, name),
+    source: `ctx.createPattern(image, 'repeat')
+ctx?.createPattern(image, 'repeat')
+ctx['createPattern'](image, 'repeat')
+const createPattern = ctx.createPattern.bind(ctx)
+ctx.createPattern = (source, repetition) => createPattern(source, repetition)
+createCanvasPattern(ctx, image, 'repeat')
+`,
+  })),
+  {
+    file: path.join(probeDirs.package, 'src', 'patternPackage.ts'),
+    source: "ctx.createPattern(image, 'repeat')\n",
+  },
+  {
+    file: path.join(probeDirs.app, 'patternApp.vue'),
+    source: `<script setup lang="ts">
+ctx.createPattern(image, 'repeat')
+</script>
+`,
+  },
   {
     file: path.join(probeDirs.source, 'arrayCopy.vue'),
     source: `<script setup lang="ts">
@@ -387,6 +410,7 @@ describe('restricted syntax rules', () => {
         '--config',
         path.resolve('.oxlintrc.json'),
         ...Object.values(probeDirs),
+        patternHelper,
       ],
       { encoding: 'utf8', windowsHide: true },
     )
@@ -600,6 +624,25 @@ describe('restricted syntax rules', () => {
     ])
     expect(arrayFindings.every(({ severity }) => severity === 'error')).toBe(
       true,
+    )
+  })
+
+  it('rejects direct createPattern calls outside the canvas pattern helper', () => {
+    const patternFindings = findingsFor('no-direct-create-pattern')
+    expect(locations(patternFindings)).toEqual([
+      ['patternApp.vue', 2],
+      ['patternCalls.ts', 1],
+      ['patternCalls.ts', 2],
+      ['patternCalls.ts', 3],
+      ['patternPackage.ts', 1],
+    ])
+    expect(patternFindings.every(({ severity }) => severity === 'error')).toBe(
+      true,
+    )
+    expect(new Set(patternFindings.map(({ message }) => message))).toEqual(
+      new Set([
+        'Use createCanvasPattern from @/base/dom/canvasPattern. An image source makes Chrome rasterize the canvas on the CPU.',
+      ]),
     )
   })
 

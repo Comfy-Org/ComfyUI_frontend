@@ -1,5 +1,7 @@
 import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { createCanvasPattern } from '@/base/dom/canvasPattern'
+
 export type Direction = 'left' | 'right' | 'up' | 'down' | 'none'
 export type RenderMode = 'spline' | 'straight' | 'linear'
 export type ArrowShape = 'triangle' | 'circle' | 'square'
@@ -116,7 +118,7 @@ function chalkGrain(
   const image = tileCtx.getImageData(0, 0, CHALK_GRAIN_SIZE, CHALK_GRAIN_SIZE)
   dustWithChalk(image.data)
   tileCtx.putImageData(image, 0, 0)
-  const pattern = ctx.createPattern(tile, 'repeat')
+  const pattern = createCanvasPattern(ctx, tile, 'repeat')
   chalkGrains.set(color, pattern)
   return pattern
 }

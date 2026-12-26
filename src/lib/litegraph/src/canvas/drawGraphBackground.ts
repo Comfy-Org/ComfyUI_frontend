@@ -6,13 +6,7 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 
-function canvasTile(image: HTMLImageElement): HTMLCanvasElement {
-  const tile = document.createElement('canvas')
-  tile.width = image.width
-  tile.height = image.height
-  tile.getContext('2d')?.drawImage(image, 0, 0)
-  return tile
-}
+import { createCanvasPattern } from '@/base/dom/canvasPattern'
 
 function drawBackgroundImage(
   lgCanvas: LGraphCanvas,
@@ -37,8 +31,7 @@ function drawBackgroundImage(
     lgCanvas._bg_img.complete &&
     lgCanvas._bg_img.width > 0
   ) {
-    pattern =
-      ctx.createPattern(canvasTile(lgCanvas._bg_img), 'repeat') ?? undefined
+    pattern = createCanvasPattern(ctx, lgCanvas._bg_img, 'repeat') ?? undefined
     lgCanvas._pattern_img = lgCanvas._bg_img
     lgCanvas._pattern = pattern
   }

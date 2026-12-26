@@ -45,6 +45,8 @@ const TRANSFORM_STYLE_PROPERTIES = new Set([
 ])
 const TRANSFORM_WRITE_MESSAGE =
   'Do not write a transform straight to element.style on the graph canvas - Chrome recomposites the whole page on every change. Use useCompositedTransform from @/renderer/core/layout/transform/useCompositedTransform.'
+const CREATE_PATTERN_MESSAGE =
+  'Use createCanvasPattern from @/base/dom/canvasPattern. An image source makes Chrome rasterize the canvas on the CPU.'
 const TEST_APIS = new Set(['describe', 'it', 'suite', 'test'])
 const DISABLING_CONDITION = new Map([
   ['skipIf', true],
@@ -513,6 +515,20 @@ export const noEs2023ArrayMethod = {
         const method = staticPropertyName(node.callee as MemberExpression)
         if (method !== undefined && ES2023_ARRAY_METHODS.has(method)) {
           context.report({ node, message: ES2023_ARRAY_MESSAGE })
+        }
+      },
+    }
+  },
+}
+
+export const noDirectCreatePattern = {
+  create(context: RuleContext) {
+    return {
+      CallExpression(node: CallExpression) {
+        if (node.callee.type !== 'MemberExpression') return
+        const method = staticPropertyName(node.callee as MemberExpression)
+        if (method === 'createPattern') {
+          context.report({ node, message: CREATE_PATTERN_MESSAGE })
         }
       },
     }
