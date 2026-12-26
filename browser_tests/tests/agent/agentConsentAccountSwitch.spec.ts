@@ -14,7 +14,7 @@ import {
   inAnotherTab,
 } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import type { Request, Route } from '@playwright/test'
+import type { Page, Request, Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
@@ -90,7 +90,10 @@ test.describe(
 )
 
 const sessionTest = test.extend<{
-  switchSession: (next: keyof typeof SWITCHED_ACCOUNTS) => Promise<void>
+  switchSession: (
+    next: keyof typeof SWITCHED_ACCOUNTS,
+    options?: { offer?: boolean },
+  ) => Promise<void>
   heldLookup: { route: Route; beginSwitch: () => () => void }
 }>({
   heldLookup: async ({ comfyPage, accountSwitch, agentPanel }, use) => {
@@ -158,7 +161,7 @@ const sessionTest = test.extend<{
     const workspaceInSession = () =>
       page.evaluate(() => sessionStorage.getItem('Comfy.Workspace.Current'))
     await accountSwitch.prepareEmailLogin()
-    await use(async (next) => {
+    await use(async (next, { offer = true } = {}) => {
       const confirmIdentity = heldLookup.beginSwitch()
 
       await test.step('Another tab signs out during consent', async () => {
@@ -234,12 +237,12 @@ const sessionTest = test.extend<{
         await expect(agentPanel.consentDialog).toHaveCount(0)
       })
 
-      await test.step(`Account ${next} is offered consent`, async () => {
+      await test.step(`Account ${next} is confirmed`, async () => {
         confirmIdentity()
         await comfyPage.featureFlags.setServerFlags({
           agent: { state: 'ready' },
         })
-        await expect(agentPanel.consentDialog).toBeVisible()
+        if (offer) await expect(agentPanel.consentDialog).toBeVisible()
       })
     })
   },
@@ -354,6 +357,126 @@ sessionTest.describe(
         await agentPanel.sendMessage('Build a text-to-image workflow')
         await expect(agentPanel.consentDialog).toBeVisible()
         expect(agentConsentWrites).toEqual([true, true])
+      },
+    )
+  },
+)
+
+sessionTest.describe(
+  'Consent reads that outlive two account switches',
+  {
+    tag: ['@cloud', '@ui'],
+    annotation: {
+      type: 'issue',
+      description: 'https://linear.app/comfyorg/issue/FRONT-5421',
+    },
+  },
+  () => {
+    sessionTest.use({ agentConsentWebSession: true })
+
+    /** Hold the first consent GET sent with each listed account's session cookie. */
+    async function holdReads(
+      page: Page,
+      accounts: readonly (keyof typeof SWITCHED_ACCOUNTS)[],
+    ) {
+      const held = new Map(accounts.map((key) => [key, deferred<Route>()]))
+      const taken = new Set<string>()
+      await page.route(
+        `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
+        async (route) => {
+          if (route.request().method() !== 'GET') return route.fallback()
+          const cookies =
+            (await route.request().headerValue('cookie'))?.split('; ') ?? []
+          const owner = accounts.find(
+            (key) =>
+              !taken.has(key) &&
+              cookies.includes(
+                `${WEB_SESSION_COOKIE.name}=${SWITCHED_ACCOUNTS[key].uid}`,
+              ),
+          )
+          if (!owner) return route.fallback()
+          taken.add(owner)
+          held.get(owner)!.resolve(route)
+        },
+      )
+      return (key: keyof typeof SWITCHED_ACCOUNTS) => held.get(key)!.promise
+    }
+
+    for (const order of [
+      ['B', 'A', 'C'],
+      ['C', 'B', 'A'],
+    ] as const)
+      sessionTest(
+        `old accepted reads cannot unlock account C (settled ${order.join(' → ')})`,
+        async ({ comfyPage, agentPanel, switchSession, heldLookup }) => {
+          const page = comfyPage.page
+          const heldRead = await holdReads(page, ['B', 'C'])
+
+          await test.step("B's consent read is still pending when B signs out", async () => {
+            await switchSession('B', { offer: false })
+            await heldRead('B')
+            await expect(agentPanel.consentDialog).toHaveCount(0)
+          })
+
+          await test.step("C signs in while A's and B's reads are pending", async () => {
+            await switchSession('C', { offer: false })
+            await heldRead('C')
+            await expect(agentPanel.consentDialog).toHaveCount(0)
+          })
+
+          await test.step(`Reads settle out of order: ${order.join(', ')}`, async () => {
+            // A and B answer "accepted" after they stopped being the active account.
+            // C's own read answers with the fixture's "not set" response.
+            const settle = {
+              A: () => settleConsentRead(heldLookup.route, 'delayed'),
+              B: async () => settleConsentRead(await heldRead('B'), 'delayed'),
+              C: async () => {
+                const route = await heldRead('C')
+                await route.fallback()
+                expect((await route.request().response())?.status()).toBe(404)
+                await expect(agentPanel.consentDialog).toBeVisible()
+              },
+            }
+            const [earliest, middle, latest] = order
+            await settle[earliest]()
+            await comfyPage.nextFrame()
+            await settle[middle]()
+            await comfyPage.nextFrame()
+            await settle[latest]()
+            await comfyPage.nextFrame()
+            await expect(agentPanel.consentDialog).toBeVisible()
+            await expect(agentPanel.consentAcceptButton).toBeEnabled()
+            await expect(
+              page.getByTestId('agent-coach-scrim'),
+              'an old accepted read must not start the Agent tour for C',
+            ).toHaveCount(0)
+          })
+
+          await test.step('Declining leaves account C without consent', async () => {
+            await agentPanel.consentRejectButton.click()
+            await expect(agentPanel.consentDialog).toHaveCount(0)
+            await expect(page.getByTestId('agent-coach-scrim')).toHaveCount(0)
+            await agentPanel.sendMessage('Build a text-to-image workflow')
+            await expect(agentPanel.consentDialog).toBeVisible()
+          })
+        },
+      )
+
+    sessionTest(
+      "control: account C's own accepted read does hide the card",
+      async ({ comfyPage, agentPanel, switchSession, heldLookup }) => {
+        const heldRead = await holdReads(comfyPage.page, ['B', 'C'])
+        await switchSession('B', { offer: false })
+        await heldRead('B')
+        await switchSession('C', { offer: false })
+        await settleConsentRead(await heldRead('B'), 'aborted')
+        await settleConsentRead(heldLookup.route, 'aborted')
+        await comfyPage.nextFrame()
+        await expect(agentPanel.consentDialog).toHaveCount(0)
+        await settleConsentRead(await heldRead('C'), 'delayed')
+        await comfyPage.nextFrame()
+        await expect(agentPanel.composer).toBeVisible()
+        await expect(agentPanel.consentDialog).toHaveCount(0)
       },
     )
   },
