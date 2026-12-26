@@ -122,6 +122,25 @@ describe('ModelImportProgressDialog cancellation', () => {
     expect(filterButton).toHaveFocus()
   })
 
+  it('leaves focus on the page after a click on the toast heading while cancellation is pending', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    const accept = holdCancellation()
+
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const cancel = screen.getByRole('button', { name: 'Cancel Download' })
+    cancel.focus()
+    await user.keyboard('{Enter}')
+    expect(cancel).toHaveFocus()
+    await user.click(screen.getByRole('heading', { name: 'Importing Models' }))
+    expect(document.body).toHaveFocus()
+
+    accept()
+    await waitFor(() => expect(cancel).not.toBeInTheDocument())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(document.body).toHaveFocus()
+  })
+
   it('does not reclaim focus when the next focused control disappears', async () => {
     const user = userEvent.setup()
     const store = renderDialog()

@@ -144,12 +144,23 @@ async function cancelDownload(taskId: TaskId) {
   const focusedControl = document.activeElement
   const focusWasInJobList = jobList.value?.contains(focusedControl)
   let focusMoved = false
+  let outsidePress: MouseEvent | undefined
   const stopTrackingFocus = cancelFocusScope.run(() =>
     useEventListener(
       document,
-      'focusin',
+      ['focusin', 'mousedown'],
       (event) => {
-        focusMoved = event.target !== focusedControl
+        if (event instanceof FocusEvent) {
+          focusMoved = event.target !== focusedControl
+          outsidePress = undefined
+        } else if (
+          event.button === 0 &&
+          focusedControl &&
+          document.activeElement === focusedControl &&
+          !event.composedPath().includes(focusedControl)
+        ) {
+          outsidePress = event
+        }
       },
       true,
     ),
@@ -165,6 +176,7 @@ async function cancelDownload(taskId: TaskId) {
     })
     toastErrorHandler(result.error)
   }
+  if (outsidePress && !outsidePress.defaultPrevented) return
   if (focusWasInJobList && !focusMoved) await restoreFocusAfterCancel()
 }
 </script>
