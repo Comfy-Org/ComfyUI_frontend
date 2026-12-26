@@ -92,6 +92,89 @@ describe('reportError', () => {
     datadogLive(true)
   })
 
+  it.for([
+    { policy: 'default', options: {}, messages: ['first', 'second'] },
+    {
+      policy: 'once per page',
+      options: { oncePerPage: 'resource_load_error' },
+      messages: ['first'],
+    },
+  ])(
+    'delivers $policy reports across console and sinks',
+    async ({ options, messages }) => {
+      const { reportError } = await loadReportError()
+      installDesktopBridge()
+
+      reportEach(reportError, ['first', 'second'], { ...eligible, ...options })
+
+      expect(datadogMessages()).toEqual(messages)
+      expect(
+        captureException.mock.calls.map(([error]) => error.message),
+      ).toEqual(messages)
+      expect(
+        captureDesktopException.mock.calls.map(([error]) => error.message),
+      ).toEqual(messages)
+      expect(
+        vi.mocked(console.error).mock.calls.map(([, error]) => error),
+      ).toEqual(messages.map((message) => new Error(message)))
+    },
+  )
+
+  it('deduplicates by the explicit key rather than error type or object identity', async () => {
+    const { reportError } = await loadReportError()
+
+    reportError(new Error('persist'), { ...eligible, oncePerPage: 'persist' })
+    reportError(new Error('squash'), { ...eligible, oncePerPage: 'squash' })
+    reportError(new Error('duplicate persist'), {
+      ...eligible,
+      errorType: 'different_error_type',
+      oncePerPage: 'persist',
+    })
+
+    expect(datadogMessages()).toEqual(['persist', 'squash'])
+    expect(captureException).toHaveBeenCalledTimes(2)
+  })
+
+  it('suppresses reentrant reports with the same once-per-page key', async () => {
+    const { reportError } = await loadReportError()
+    const options = { ...eligible, oncePerPage: 'resource_load_error' }
+    captureException.mockImplementationOnce(() => {
+      reportError(new Error('reentrant'), options)
+      return ''
+    })
+
+    reportError(new Error('first'), options)
+
+    expect(datadogMessages()).toEqual(['first'])
+    expect(console.error).toHaveBeenCalledOnce()
+  })
+
+  it('retains a single pending report across duplicates, sink configuration and flushes', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    const { reportError, flushErrorReports, configureErrorReporter } =
+      await loadReportError()
+    const options = { ...eligible, oncePerPage: 'early_resource_load_error' }
+
+    reportEach(reportError, ['first', 'duplicate before setup'], options)
+    expect(captureException).not.toHaveBeenCalled()
+    expect(addError).not.toHaveBeenCalled()
+    expect(captureDesktopException).not.toHaveBeenCalled()
+
+    installDesktopBridge()
+    sentryLive(true)
+    datadogLive(true)
+    configureReporter(configureErrorReporter)
+    flushErrorReports()
+    reportError(new Error('duplicate after setup'), options)
+    flushErrorReports()
+
+    expect(datadogMessages()).toEqual(['first'])
+    expect(captureException).toHaveBeenCalledOnce()
+    expect(captureDesktopException).toHaveBeenCalledOnce()
+    expect(console.error).toHaveBeenCalledOnce()
+  })
+
   it('retains early reports until the app configures its sinks', async () => {
     vi.resetModules()
     datadogLive(false)

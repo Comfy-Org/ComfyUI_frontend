@@ -1,5 +1,5 @@
 import type { ComfyDesktop2TelemetryBridge } from '@comfyorg/comfyui-desktop-bridge-types'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 import type {
   AgentMessageSentMetadata,
   LocalMcpTelemetryEvent,
@@ -14,7 +14,10 @@ import {
   trackHostProactiveGreetingMessage,
 } from './HostTelemetrySink'
 
-vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.unmock(import('@comfyorg/telemetry/reportError'))
+const { configureErrorReporter } =
+  await import('@comfyorg/telemetry/reportError')
+const captureException = vi.fn<ErrorReporterDependencies['captureException']>()
 
 const state = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -1189,6 +1192,16 @@ describe('HostTelemetrySink', () => {
 })
 
 describe('proactive greeting host delivery', () => {
+  beforeEach(() => {
+    configureErrorReporter({
+      captureException,
+      isSentryEnabled: () => true,
+      isCloud: () => false,
+      isHostTelemetryEnabled: () => false,
+      getDesktopTelemetry: () => undefined,
+    })
+  })
+
   afterEach(() => {
     delete window.__comfyDesktop2
   })
@@ -1376,7 +1389,7 @@ describe('proactive greeting host delivery', () => {
     rejectEnrollment(new Error('closed panel'))
 
     await expect(enrollment).resolves.toBe(false)
-    expect(reportError).not.toHaveBeenCalled()
+    expect(captureException).not.toHaveBeenCalled()
   })
 
   it.for([
@@ -1398,12 +1411,14 @@ describe('proactive greeting host delivery', () => {
       warnings: [
         [
           new Error('Desktop proactive greeting bridge call failed'),
-          {
-            errorType: 'failure_in_desktop_proactive_greeting_bridge',
-            surface: 'agent',
+          expect.objectContaining({
             level: 'warning',
-            tags: { operation: 'enroll' },
-          },
+            tags: {
+              error_type: 'failure_in_desktop_proactive_greeting_bridge',
+              surface: 'agent',
+              operation: 'enroll',
+            },
+          }),
         ],
       ],
     },
@@ -1416,7 +1431,7 @@ describe('proactive greeting host delivery', () => {
     expect(await sink.trackProactiveGreetingEnrolled(enrollment)).toBe(false)
     expect(await sink.trackProactiveGreetingEnrolled(enrollment)).toBe(false)
     expect(capture).not.toHaveBeenCalled()
-    expect(vi.mocked(reportError).mock.calls).toEqual(warnings)
+    expect(captureException.mock.calls).toEqual(warnings)
   })
 
   it('warns once and hands the attributed send back to page telemetry when capture throws', () => {
@@ -1446,14 +1461,16 @@ describe('proactive greeting host delivery', () => {
       new HostTelemetrySink().trackAgentMessageSent(message),
     ).toThrow('IPC unavailable')
     expect(capture).toHaveBeenCalledTimes(3)
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
       new Error('Desktop proactive greeting bridge call failed'),
-      {
-        errorType: 'failure_in_desktop_proactive_greeting_bridge',
-        surface: 'agent',
+      expect.objectContaining({
         level: 'warning',
-        tags: { operation: 'capture' },
-      },
+        tags: {
+          error_type: 'failure_in_desktop_proactive_greeting_bridge',
+          surface: 'agent',
+          operation: 'capture',
+        },
+      }),
     )
   })
 })

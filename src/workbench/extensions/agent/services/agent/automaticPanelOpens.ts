@@ -6,7 +6,6 @@ import { createUuidv4 } from '@/utils/uuid'
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 const AUTOMATIC_ACTIVATION_VISITS = 2
 const AUTOMATIC_OPENS_ENDED_STORAGE_KEY = 'Comfy.AgentPanel.autoOpenEnded'
-let reportedEndNotSaved = false
 const endListeners = new Set<() => void>()
 
 /**
@@ -73,10 +72,10 @@ export function endAutomaticActivationVisits(): void {
     AUTOMATIC_OPENS_ENDED_STORAGE_KEY,
     createUuidv4(),
   )
-  if (outcome.result === 'ok' || reportedEndNotSaved) return
-  reportedEndNotSaved = true
+  if (outcome.result === 'ok') return
   reportError(outcome.error, {
     surface: 'agent',
     errorType: 'agent_panel_auto_open_end_not_saved',
+    oncePerPage: 'agent_panel_auto_open_end_not_saved',
   })
 }

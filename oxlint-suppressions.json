@@ -3458,11 +3458,6 @@
       "count": 3
     }
   },
-  "src/platform/workflow/core/utils/stringifyWorkflowState.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "src/platform/workflow/deploy/composables/useInstallationDeploy.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1

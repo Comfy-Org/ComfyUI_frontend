@@ -2,14 +2,9 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  cloneWorkflowState,
-  resetWorkflowStateSerializationReports,
-  stringifyWorkflowState,
-} from './stringifyWorkflowState'
+vi.unmock(import('@comfyorg/telemetry/reportError'))
 
-const reportError = vi.hoisted(() => vi.fn())
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError }))
+const captureException = vi.fn(() => '')
 
 function cyclicWorkflow() {
   const node: Record<string, unknown> = { id: 1, type: 'KSampler' }
@@ -19,43 +14,62 @@ function cyclicWorkflow() {
 }
 
 describe('stringifyWorkflowState', () => {
-  beforeEach(() => {
-    resetWorkflowStateSerializationReports()
+  beforeEach(async () => {
+    vi.resetModules()
+    const { configureErrorReporter } =
+      await import('@comfyorg/telemetry/reportError')
+    configureErrorReporter({
+      captureException,
+      isSentryEnabled: () => true,
+      isCloud: () => false,
+      isHostTelemetryEnabled: () => false,
+      getDesktopTelemetry: () => undefined,
+    })
   })
 
-  it('encodes ordinary state', () => {
+  it('encodes ordinary state', async () => {
+    const { stringifyWorkflowState } = await import('./stringifyWorkflowState')
     expect(stringifyWorkflowState({ nodes: [{ id: 1, mode: 0 }] }, 'a')).toBe(
       '{"nodes":[{"id":1,"mode":0}]}',
     )
   })
 
-  it('returns undefined for a cyclic graph instead of throwing', () => {
+  it('returns undefined for a cyclic graph instead of throwing', async () => {
+    const { stringifyWorkflowState } = await import('./stringifyWorkflowState')
     expect(() =>
       stringifyWorkflowState(cyclicWorkflow(), 'persist'),
     ).not.toThrow()
     expect(stringifyWorkflowState(cyclicWorkflow(), 'persist')).toBeUndefined()
   })
 
-  it('reports the first failure per site as a handled error', () => {
+  it('reports the first failure per site as a handled error', async () => {
+    const { stringifyWorkflowState } = await import('./stringifyWorkflowState')
     stringifyWorkflowState(cyclicWorkflow(), 'persist')
     stringifyWorkflowState(cyclicWorkflow(), 'persist')
     stringifyWorkflowState(cyclicWorkflow(), 'squash')
 
-    expect(reportError).toHaveBeenCalledTimes(2)
-    expect(reportError).toHaveBeenCalledWith(
+    expect(captureException).toHaveBeenCalledTimes(2)
+    expect(captureException).toHaveBeenCalledWith(
       expect.any(TypeError),
       expect.objectContaining({
-        surface: 'graph',
-        errorType: 'failure_serializing_workflow_state',
-        tags: { site: 'persist', outcome: 'skipped' },
+        tags: expect.objectContaining({
+          surface: 'graph',
+          error_type: 'failure_serializing_workflow_state',
+          site: 'persist',
+          outcome: 'skipped',
+        }),
       }),
     )
-    for (const [, options] of reportError.mock.calls) {
-      expect(options.sentryMode ?? 'always').toBe('always')
-    }
+    expect(captureException).toHaveBeenCalledWith(
+      expect.any(TypeError),
+      expect.objectContaining({
+        tags: expect.objectContaining({ site: 'squash' }),
+      }),
+    )
   })
 
-  it('returns undefined when a toJSON throws a non-Error value', () => {
+  it('returns undefined when a toJSON throws a non-Error value', async () => {
+    const { stringifyWorkflowState } = await import('./stringifyWorkflowState')
     const state = {
       toJSON() {
         throw Object.create(null)
@@ -64,7 +78,8 @@ describe('stringifyWorkflowState', () => {
     expect(stringifyWorkflowState(state, 'odd')).toBeUndefined()
   })
 
-  it('returns undefined when the thrown Error has a throwing message', () => {
+  it('returns undefined when the thrown Error has a throwing message', async () => {
+    const { stringifyWorkflowState } = await import('./stringifyWorkflowState')
     const hostile = new Error('x')
     Object.defineProperty(hostile, 'message', {
       get() {
@@ -77,15 +92,14 @@ describe('stringifyWorkflowState', () => {
       },
     }
     expect(stringifyWorkflowState(state, 'hostile')).toBeUndefined()
-    expect(reportError).toHaveBeenCalledWith(
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('failure_serializing_workflow_state'),
       hostile,
-      expect.objectContaining({
-        tags: { site: 'hostile', outcome: 'skipped' },
-      }),
     )
   })
 
-  it('clones through JSON and returns undefined on a cycle', () => {
+  it('clones through JSON and returns undefined on a cycle', async () => {
+    const { cloneWorkflowState } = await import('./stringifyWorkflowState')
     const state = fromPartial<ComfyWorkflowJSON>({ nodes: [] })
     const copy = cloneWorkflowState(state, 'clone')
     expect(copy).toEqual(state)
