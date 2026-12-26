@@ -25,6 +25,13 @@ interface PersistedBinding {
   graphId: string | null
   confirmedAt: number
   followsSaveAs?: true
+  /** The original a Save As copy came from, so a reload can find it again. */
+  saveAsSource?: SaveAsSource
+}
+
+interface SaveAsSource {
+  tabPath: string
+  graphId: string | null
 }
 
 type PersistedBindings = Record<string, PersistedBinding>
@@ -38,17 +45,25 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
+function isSaveAsSource(value: unknown): value is SaveAsSource {
+  if (typeof value !== 'object' || value === null) return false
+  const { tabPath, graphId } = value as Record<string, unknown>
+  return (
+    isNonEmptyString(tabPath) && (graphId === null || isNonEmptyString(graphId))
+  )
+}
+
 function isPersistedBinding(value: unknown): value is PersistedBinding {
   if (typeof value !== 'object' || value === null) return false
-  const { tabPath, graphId, confirmedAt, followsSaveAs } = value as Record<
-    string,
-    unknown
-  >
+  const { tabPath, graphId, confirmedAt, followsSaveAs, saveAsSource } =
+    value as Record<string, unknown>
   return (
     typeof tabPath === 'string' &&
     (graphId === null || isNonEmptyString(graphId)) &&
     typeof confirmedAt === 'number' &&
-    (followsSaveAs === undefined || followsSaveAs === true)
+    (followsSaveAs === undefined || followsSaveAs === true) &&
+    (saveAsSource === undefined ||
+      (followsSaveAs === true && isSaveAsSource(saveAsSource)))
   )
 }
 
@@ -129,15 +144,20 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
     const workflows = useWorkflowStore()
     const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    // Chat ownership moves to the copy. Document ownership stays with the
+    // original instance, even if it is renamed before the index catches up.
+    const saveAsSources = shallowReactive(new Map<string, ComfyWorkflow>())
     const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
 
     watch(storageKeyRef, () => {
+      saveAsSources.clear()
       boundInstances.clear()
       refusedInstances.clear()
       tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
       workflows.openWorkflows
         .map((tab) => ({ tab, path: tab.path }))
         .forEach((open) => adoptOpenTab(open, false))
+      workflows.openWorkflows.forEach(restoreSaveAsSource)
     })
 
     function isStorageEventForBindings(event: StorageEvent): boolean {
@@ -199,6 +219,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       workflows.openWorkflows
         .map((tab) => ({ tab, path: tab.path }))
         .forEach((open) => adoptOpenTab(open, false))
+      workflows.openWorkflows.forEach(restoreSaveAsSource)
     }
     useEventListener(window, 'storage', syncFromStorage)
 
@@ -271,6 +292,11 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     }
 
     function releaseClosedTab({ tab, path }: OpenTab): void {
+      for (const [id, source] of saveAsSources) {
+        if (source !== toRaw(tab)) continue
+        saveAsSources.delete(id)
+        forgetSaveAsSource(id)
+      }
       const workflowId = recordIdFor(path)
       if (workflowId === undefined) return
       if (refusedInstances.get(workflowId) === toRaw(tab))
@@ -289,6 +315,57 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       boundInstances.set(workflowId, toRaw(tab))
       if (restamp)
         tabByWorkflow.value[workflowId] = { ...record, confirmedAt: Date.now() }
+    }
+
+    function forgetSaveAsSource(workflowId: string): void {
+      const record = recordFor(workflowId)
+      if (record?.saveAsSource === undefined) return
+      const { saveAsSource: _dropped, ...rest } = record
+      tabByWorkflow.value = { ...tabByWorkflow.value, [workflowId]: rest }
+    }
+
+    // After a reload only the persisted path and graph id remain, so the
+    // original is matched the way a chat binding is: same path, same document,
+    // and never the copy that now holds the chat.
+    function restoreSaveAsSource(tab: ComfyWorkflow): void {
+      for (const [workflowId, record] of Object.entries(tabByWorkflow.value)) {
+        const source = record.saveAsSource
+        if (
+          !record.followsSaveAs ||
+          source === undefined ||
+          saveAsSources.has(workflowId) ||
+          source.tabPath !== tab.path ||
+          record.tabPath === tab.path ||
+          tab.isTemporary
+        )
+          continue
+        const graphId = graphIdOf(tab)
+        if (
+          source.graphId !== null &&
+          graphId !== undefined &&
+          !areWorkflowIdsEquivalent(graphId, source.graphId, tab.legacyId)
+        )
+          continue
+        saveAsSources.set(workflowId, toRaw(tab))
+      }
+    }
+
+    function persistSaveAsSourcePaths(): void {
+      let next: PersistedBindings | undefined
+      for (const [workflowId, tab] of saveAsSources) {
+        const record = recordFor(workflowId)
+        if (
+          record?.saveAsSource === undefined ||
+          record.saveAsSource.tabPath === tab.path
+        )
+          continue
+        next ??= { ...tabByWorkflow.value }
+        next[workflowId] = {
+          ...record,
+          saveAsSource: { ...record.saveAsSource, tabPath: tab.path },
+        }
+      }
+      if (next !== undefined) tabByWorkflow.value = next
     }
 
     function followRenamedTabs(open: OpenTab[], previous: OpenTab[]): void {
@@ -330,6 +407,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           graphId: graphIdOf(tab) ?? record.graphId,
           confirmedAt: Date.now(),
           ...(record.followsSaveAs && { followsSaveAs: true }),
+          ...(record.saveAsSource && { saveAsSource: record.saveAsSource }),
         }
       }
       tabByWorkflow.value = next
@@ -361,6 +439,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         followRenamedTabs(open, previous)
         refuseDestinationRecord(open, previous)
         open.forEach((entry) => adoptOpenTab(entry))
+        open.forEach(({ tab }) => restoreSaveAsSource(tab))
+        persistSaveAsSourcePaths()
       },
       { immediate: true },
     )
@@ -385,6 +465,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (occupant !== undefined && occupant !== workflowId)
         unbindWorkflow(occupant)
       refusedInstances.delete(workflowId)
+      if (!record.followsSaveAs) saveAsSources.set(workflowId, toRaw(source))
+      const saveAsSource: SaveAsSource | undefined = record.followsSaveAs
+        ? record.saveAsSource
+        : { tabPath: source.path, graphId: sourceGraphId ?? record.graphId }
       boundInstances.set(workflowId, toRaw(target))
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
@@ -393,6 +477,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           graphId: graphIdOf(target) ?? null,
           confirmedAt: Date.now(),
           followsSaveAs: true,
+          ...(saveAsSource && { saveAsSource }),
         },
       }
     }
@@ -425,11 +510,21 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           graphId: workflow ? (graphIdOf(workflow) ?? null) : null,
           confirmedAt: Date.now(),
           ...(keepsSaveAs && { followsSaveAs: true }),
+          ...(keepsSaveAs &&
+            current.saveAsSource && { saveAsSource: current.saveAsSource }),
         },
       }
     }
 
-    function tabPathFor(workflowId: string): string | undefined {
+    function tabPathFor(
+      workflowId: string,
+      owner: 'chat' | 'document' = 'chat',
+    ): string | undefined {
+      if (owner === 'document' && followsSaveAs(workflowId)) {
+        const source = saveAsSources.get(workflowId)
+        return workflows.openWorkflows.find((tab) => toRaw(tab) === source)
+          ?.path
+      }
       const record = recordFor(workflowId)
       return record !== undefined && !blockedByOccupant(workflowId, record)
         ? record.tabPath

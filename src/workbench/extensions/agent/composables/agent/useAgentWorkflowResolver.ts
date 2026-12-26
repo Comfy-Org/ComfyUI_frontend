@@ -512,7 +512,33 @@ export function useAgentWorkflowResolver({
         ? matches[0]
         : null
     }
-    return null
+    return unconfirmedSaveAsSource(workflowId, carriedOnly)
+  }
+
+  /**
+   * The original tab a Save As copy came from, while no listing has confirmed
+   * its name. An unlisted source is trusted by identity alone; a source the
+   * listing does name must still carry that name and be its only saved match.
+   */
+  function unconfirmedSaveAsSource(
+    workflowId: string,
+    carriedOnly: boolean,
+  ): ComfyWorkflow | null {
+    if (!carriedOnly) return null
+    const path = bindings.tabPathFor(workflowId, 'document')
+    const source = workflows.openWorkflows.find((tab) => tab.path === path)
+    if (
+      source === undefined ||
+      boundElsewhere(source, workflowId) ||
+      ownCloudIdFor(source) !== undefined
+    )
+      return null
+    const indexedName = indexedNameFor(workflowId)
+    if (indexedName === undefined) return source
+    return cloudWorkflowName(source) === indexedName &&
+      isSoleSavedMatch(source, indexedName)
+      ? source
+      : null
   }
 
   function boundElsewhere(
@@ -653,7 +679,7 @@ export function useAgentWorkflowResolver({
       const seenIds = new Set<string>()
       const open: WorkflowReferenceOption[] = []
       for (const workflow of workflows.openWorkflows) {
-        const id = cloudIdFor(workflow)
+        const id = ownCloudIdFor(workflow)
         const name = cloudWorkflowName(workflow)
         if (id !== undefined) {
           if (seenIds.has(id)) continue

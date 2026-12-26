@@ -394,6 +394,7 @@ const {
   cloudWorkflowListingForSend,
   forgetCloudWorkflowId,
   cloudIdFor,
+  ownCloudIdFor,
   authoritativeCloudIdFor,
   nonStaleBoundCloudIdFor,
   persistedCloudIdFor,
@@ -555,7 +556,7 @@ const selectedTargetTab = computed<ActiveTab | null>(() => {
 
 const editableWorkflowId = computed(() => {
   const target = selectedTarget.value
-  return target ? cloudIdFor(target) : undefined
+  return target ? ownCloudIdFor(target) : undefined
 })
 
 const workflowNavigation = useAgentWorkflowNavigation({

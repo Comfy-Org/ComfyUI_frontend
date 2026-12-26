@@ -615,6 +615,7 @@ describe('agentWorkflowTabBindingStore', () => {
         graphId: OTHER_GRAPH_ID,
         confirmedAt: expect.any(Number),
         followsSaveAs: true,
+        saveAsSource: { tabPath: sourcePath, graphId: DRAFT_GRAPH_ID },
       },
     })
 
@@ -622,6 +623,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const reloaded = useAgentWorkflowTabBindingStore()
     await nextTick()
 
+    expect(reloaded.tabPathFor('wf-source', 'document')).toBe(sourcePath)
     expect(reloaded.tabPathFor('wf-source')).toBe(copyPath)
     expect(reloaded.matchesWorkflow('wf-source', copy)).toBe(true)
     expect(reloaded.followsSaveAs('wf-source')).toBe(true)
@@ -640,6 +642,66 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(reloaded.followsSaveAs('wf-source')).toBe(false)
     expect(storedBindings()).not.toHaveProperty('wf-source')
     expect(reloaded.workflowIdFor(copyPath)).toBe('wf-copy')
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5061645063
+  it('forgets the Save As original once it closes, also after a reload', async () => {
+    const sourcePath = 'workflows/Original.json'
+    const copyPath = 'workflows/Original copy.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    bindings.$dispose()
+    const reloaded = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    expect(reloaded.tabPathFor('wf-source', 'document')).toBe(sourcePath)
+
+    await workflows.closeWorkflow(workflows.getWorkflowByPath(sourcePath)!)
+    await nextTick()
+
+    expect(reloaded.tabPathFor('wf-source', 'document')).toBeUndefined()
+    expect(reloaded.tabPathFor('wf-source')).toBe(copyPath)
+    expect(storedBindings()).toMatchObject({
+      'wf-source': { tabPath: copyPath, followsSaveAs: true },
+    })
+    expect(storedBindings()).not.toHaveProperty('wf-source.saveAsSource')
+  })
+
+  it('does not restore a Save As original whose tab now holds another document', async () => {
+    const sourcePath = 'workflows/Original.json'
+    const copyPath = 'workflows/Original copy.json'
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        'wf-source': {
+          tabPath: copyPath,
+          graphId: OTHER_GRAPH_ID,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+          saveAsSource: { tabPath: sourcePath, graphId: DRAFT_GRAPH_ID },
+        },
+      }),
+    )
+    const workflows = useWorkflowStore()
+    workflows.attachWorkflow(
+      savedTab(sourcePath, '0f1e2d3c-4b5a-4968-8776-655443322110'),
+      0,
+    )
+    workflows.attachWorkflow(savedTab(copyPath, OTHER_GRAPH_ID), 1)
+    const bindings = useAgentWorkflowTabBindingStore()
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
+    expect(bindings.tabPathFor('wf-source')).toBe(copyPath)
   })
 
   it('leaves the chat in place when the source tab loaded another document', async () => {
