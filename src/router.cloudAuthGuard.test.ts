@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
@@ -155,6 +156,20 @@ describe('cloud sign-in guard', () => {
       )
     },
   )
+
+  it('redacts the invite token in the page view and keeps the rest of the query', async () => {
+    vi.mocked(cloudSignIn).mockResolvedValue('signed_out')
+    useAuthStore().isInitialized = true
+    const router = await createAppRouter()
+
+    await router.push('/?invite=abc')
+
+    expect(window.location.search).toContain('abc')
+    expect(useTelemetry()?.trackPageView).toHaveBeenCalledExactlyOnceWith(
+      document.title,
+      { path: window.location.href.replace('abc', '[redacted]') },
+    )
+  })
 
   it('keeps the workspace picker path available after account choice', async () => {
     vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
