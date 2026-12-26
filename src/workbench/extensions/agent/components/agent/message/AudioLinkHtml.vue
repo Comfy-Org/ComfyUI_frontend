@@ -41,17 +41,70 @@ function scan(): void {
   slots.value = found
 }
 
+function slotKey(slot: AudioSlot, index: number): string {
+  return `${index}:${slot.asset.url}`
+}
+
+// A streamed update re-renders the table HTML, which unmounts every player.
+// Remember which player had keyboard focus so its replacement can take it.
+let focusedKey: string | null = null
+let scanToken = 0
+
+// Focus is parked rather than moved when it fell to the page body, sits on a
+// removed node, or was pulled to an ancestor by a focus trap such as the
+// expanded table dialog.
+function isFocusParked(active: Element | null): boolean {
+  if (!active || active === document.body || !active.isConnected) return true
+  return !!root.value && active.contains(root.value)
+}
+
+function rememberFocus(): void {
+  const active = document.activeElement
+  const host =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>('[data-agent-audio-slot]')
+      : null
+  const index = host ? slots.value.findIndex((slot) => slot.host === host) : -1
+  if (index !== -1) {
+    focusedKey = slotKey(slots.value[index], index)
+    return
+  }
+  // Parked focus is a restore still pending from an earlier update.
+  if (isFocusParked(active)) return
+  focusedKey = null
+}
+
+async function restoreFocus(): Promise<void> {
+  const key = focusedKey
+  const token = scanToken
+  if (!key) return
+  await nextTick()
+  if (token !== scanToken) return
+  focusedKey = null
+  if (!isFocusParked(document.activeElement)) return
+  const index = slots.value.findIndex((slot, i) => slotKey(slot, i) === key)
+  slots.value[index]?.host
+    .querySelector<HTMLElement>('button')
+    ?.focus({ preventScroll: true })
+}
+
 onMounted(scan)
 watch(
   () => html,
   () => {
+    scanToken++
+    rememberFocus()
     slots.value = []
   },
   { flush: 'pre' },
 )
 watch(
   () => html,
-  () => void nextTick(scan),
+  () =>
+    void nextTick(() => {
+      scan()
+      return restoreFocus()
+    }),
   { flush: 'post' },
 )
 </script>
@@ -61,7 +114,7 @@ watch(
     <SanitizedHtml class="contents" :html="html" />
     <Teleport
       v-for="(slot, index) in slots"
-      :key="`${index}:${slot.asset.url}`"
+      :key="slotKey(slot, index)"
       :to="slot.host"
     >
       <ReplyAudioInlineButton :asset="slot.asset" :name="slot.name" />
