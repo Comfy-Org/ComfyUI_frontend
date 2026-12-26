@@ -139,6 +139,85 @@ test.describe(
       await comfyPage.workflow.setupWorkflowsDirectory({})
     })
 
+    test('preserves the definition and undo history when the second view cannot leave', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
+      await comfyPage.searchBoxV2.addNode('Note')
+      await expect(comfyPage.vueNodes.nodes).toHaveCount(2)
+      await comfyPage.workflow.waitForWorkflowIdle()
+      const opened = await enterFromBothViews(comfyPage)
+      expect(opened.interiors).toEqual([INTERIOR, INTERIOR])
+      const result = await comfyPage.page.evaluate(() => {
+        const { graph: root, canvas: first } = window.app!
+        const second = (window as ViewsWindow).__secondView!
+        const instance = root.nodes.find((node) => node.isSubgraphNode())
+        if (!instance?.isSubgraphNode()) throw new Error('Missing instance')
+        const graph = instance.subgraph
+        const original = second.setGraph
+        let interrupted = false
+        second.setGraph = () => {
+          interrupted = first.graph === root && second.graph === graph
+          throw new Error('Second view cannot leave')
+        }
+        try {
+          root.remove(instance)
+          return {
+            interrupted,
+            registered: root.subgraphs.get(graph.id) === graph,
+            firstViews: root.list_of_graphcanvas?.filter((v) => v === first)
+              .length,
+            secondViews: graph.list_of_graphcanvas?.filter((v) => v === second)
+              .length,
+            retained: root.nodes.includes(instance),
+          }
+        } finally {
+          second.setGraph = original
+        }
+      })
+      expect(result).toEqual({
+        interrupted: true,
+        registered: true,
+        firstViews: 1,
+        secondViews: 1,
+        retained: true,
+      })
+      await expect(
+        comfyPage.vueNodes.nodes.getByText('New Subgraph', { exact: true }),
+      ).toBeVisible()
+      await comfyPage.workflow.waitForWorkflowIdle()
+      const moved = await comfyPage.page.evaluate(() => {
+        const { graph: root, canvas } = window.app!
+        const second = (window as ViewsWindow).__secondView!
+        const instance = root.nodes.find((node) => node.isSubgraphNode())!
+        root.remove(instance)
+        return [canvas, second].map(
+          (view) =>
+            view.graph === root &&
+            root.list_of_graphcanvas?.filter((v) => v === view).length === 1,
+        )
+      })
+      expect(moved).toEqual([true, true])
+      await comfyPage.page.mouse.click(540, 320)
+      await disposeSecondView(comfyPage)
+      await comfyPage.workflow.waitForWorkflowIdle()
+      await expect(comfyPage.vueNodes.nodes).toHaveCount(1)
+      await comfyPage.keyboard.undo()
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(() =>
+            window.app!.graph.nodes.map((node) => node.type).sort(),
+          ),
+        )
+        .toEqual([opened.definitionId!, 'Note'].sort())
+      await comfyPage.workflow.waitForWorkflowIdle()
+      await comfyPage.keyboard.undo()
+      await expect(comfyPage.vueNodes.nodes).toHaveCount(1)
+      expect(await rootHasInstanceOf(comfyPage, opened.definitionId!)).toBe(
+        true,
+      )
+    })
+
     test('keeps the definition saved when the first view fails to leave once', async ({
       comfyPage,
     }) => {

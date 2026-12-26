@@ -384,7 +384,7 @@ function fireNodeRemovalLifecycles(nodes: LGraphNode[]): void {
 function moveCanvasesOffReleasedSubgraphs(
   rootGraph: LGraph,
   subgraphs: readonly Subgraph[],
-): void {
+): boolean {
   const released = new Set<LGraph>(subgraphs)
   const canvases = new Set(
     subgraphs.flatMap((subgraph) => subgraph.list_of_graphcanvas ?? []),
@@ -404,7 +404,9 @@ function moveCanvasesOffReleasedSubgraphs(
         })
       }
     }
+    if (canvas.graph && released.has(canvas.graph)) return false
   }
+  return true
 }
 
 function teardownOwnedGraphs(owner: LGraph): void {
@@ -1436,6 +1438,11 @@ export class LGraph
   }
 
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
+    if (node.isSubgraphNode() && !options.preserveSubgraphDefinitions) {
+      const releasing = findReleasableSubgraphs(this.rootGraph, node)
+      if (!moveCanvasesOffReleasedSubgraphs(this.rootGraph, releasing)) return
+    }
+
     this.beforeChange()
 
     this.events.dispatch('node:before-removed', { node })
@@ -1527,7 +1534,7 @@ export class LGraph
     const wasRegistered = subgraphs.filter(
       (subgraph) => registered.get(subgraph.id) === subgraph,
     )
-    moveCanvasesOffReleasedSubgraphs(this.rootGraph, subgraphs)
+    if (!moveCanvasesOffReleasedSubgraphs(this.rootGraph, subgraphs)) return
     const pending = subgraphs.filter(
       (subgraph) =>
         !wasRegistered.includes(subgraph) ||
