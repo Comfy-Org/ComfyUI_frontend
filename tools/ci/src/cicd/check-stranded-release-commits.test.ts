@@ -1,3 +1,8 @@
+import { execFileSync } from 'child_process'
+import { mkdtempSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -6,6 +11,7 @@ import {
   minorLineOf,
   evaluatePin,
   hasPendingBump,
+  latestTagOn,
   shouldRequestDispatch,
   newestStableVersion,
   parsePinnedVersion,
@@ -294,5 +300,35 @@ describe('shouldRequestDispatch', () => {
     expect(
       shouldRequestDispatch({ latestTag: null, branchVersion: null }),
     ).toBe(false)
+  })
+})
+
+describe('latestTagOn', () => {
+  it('ignores non-release tags that share the branch history', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'stranded-tags-'))
+    const run = (...args: string[]) =>
+      execFileSync('git', args, { cwd: dir, encoding: 'utf-8' }).trim()
+    try {
+      run('init', '-q')
+      run('config', 'user.email', 'test@example.com')
+      run('config', 'user.name', 'test')
+      run('commit', '-q', '--allow-empty', '-m', 'release')
+      run('tag', 'v1.62.3')
+      run('commit', '-q', '--allow-empty', '-m', 'container')
+      run('tag', 'ci-container/v0.0.30')
+      run('update-ref', 'refs/remotes/origin/core/1.62', 'HEAD')
+
+      expect(latestTagOn('core/1.62', run)).toBe('v1.62.3')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('returns null when the branch has no release tag', () => {
+    expect(
+      latestTagOn('core/1.62', () => {
+        throw new Error('fatal: No names found')
+      }),
+    ).toBeNull()
   })
 })
