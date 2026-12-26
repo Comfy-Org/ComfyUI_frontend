@@ -78,7 +78,8 @@ const projectionState = vi.hoisted(() => ({
   noteLocalWrites: vi.fn(),
   settleLocalWrites: vi.fn(),
   holdRestoredDeletes: vi.fn(),
-  settleRestoredDeletes: vi.fn(() => null),
+  liftRestoredDeletes: vi.fn(),
+  rebuildLiftedDeletes: vi.fn(() => null),
   destroy: vi.fn(),
 }))
 
@@ -117,7 +118,8 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     noteLocalWrites = projectionState.noteLocalWrites
     settleLocalWrites = projectionState.settleLocalWrites
     holdRestoredDeletes = projectionState.holdRestoredDeletes
-    settleRestoredDeletes = projectionState.settleRestoredDeletes
+    liftRestoredDeletes = projectionState.liftRestoredDeletes
+    rebuildLiftedDeletes = projectionState.rebuildLiftedDeletes
     destroy = projectionState.destroy
   },
 }))

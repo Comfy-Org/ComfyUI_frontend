@@ -950,7 +950,26 @@ function startAgentCrdtFollower(
     return (nodeId, slot) => inputs.has(linkInputKey(nodeId, slot))
   }
 
+  // Rebuilds only onto the workflow on the canvas, once the document has
+  // caught up: definition ids are shared by copies of a workflow.
+  const drainLiftedDeletes = (workflowId: string): void => {
+    if (
+      !isCurrentWorkflow(workflowId) ||
+      bridge.isCatchingUp ||
+      !(bridge.isSubscribeBaselineIntegrated || bridge.isPreMintBaseline)
+    )
+      return
+    const rebuilt = projection.rebuildLiftedDeletes(
+      workflowId,
+      bridge.lastSequence,
+    )
+    if (!rebuilt) return
+    reportMaterialized(workflowId, rebuilt.createdNodeIds)
+    if (rebuilt.failureCount > 0) markProjectionStale(workflowId)
+  }
+
   const drainRejectedOps = (workflowId: string): void => {
+    drainLiftedDeletes(workflowId)
     const rejected = pendingRejected.get(workflowId)
     if (!rejected) return
     if (applyRejectedOps(workflowId, rejected))
@@ -1221,22 +1240,33 @@ function startAgentCrdtFollower(
     recordUnsynced()
   }
 
-  // A restored deletion the host did not apply leaves its interior in the
-  // document; the projection builds it again once the hold lifts.
+  // A restored deletion stays held while it is in doubt and kept for the
+  // next resend. It lifts once the host judges it, or once it is discarded
+  // or cannot be resent; its interior is then built again from the document.
   const settleRestoredDeletes = (
     outcome: BatchOutcome,
     workflowId: string,
+    disposition?: 'discarded',
   ): void => {
-    const applied =
-      outcome.state === 'acknowledged' ? outcome.result.applied : []
-    const rebuilt = projection.settleRestoredDeletes(
-      workflowId,
-      outcome.ops,
-      new Set(applied),
-    )
-    if (!rebuilt) return
-    reportMaterialized(workflowId, rebuilt.createdNodeIds)
-    if (rebuilt.failureCount > 0) markProjectionStale(workflowId)
+    if (outcome.state === 'acknowledged') {
+      projection.liftRestoredDeletes(
+        workflowId,
+        outcome.ops,
+        outcome.result.seq ?? 0,
+      )
+    } else {
+      const kept = new Set(
+        disposition === 'discarded'
+          ? []
+          : replayableOps(outcome.ops).map((op) => op.op_id),
+      )
+      projection.liftRestoredDeletes(
+        workflowId,
+        outcome.ops.filter((op) => !kept.has(op.op_id)),
+        bridge.lastSequence,
+      )
+    }
+    drainLiftedDeletes(workflowId)
   }
 
   const settleHumanOps = (
@@ -1266,7 +1296,7 @@ function startAgentCrdtFollower(
           readBack,
         )
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
-      settleRestoredDeletes(outcome, workflowId)
+      settleRestoredDeletes(outcome, workflowId, disposition)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
     if (disposition === 'discarded') recordUnsynced()
