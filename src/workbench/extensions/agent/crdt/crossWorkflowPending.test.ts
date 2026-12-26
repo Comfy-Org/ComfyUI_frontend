@@ -150,6 +150,7 @@ import { api } from '@/scripts/api'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import type { AgentCrdtStatus } from './agentCrdtStatus'
+import { RESULT_TIMEOUT_MS } from './opSender'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 function deleteNode(nodeId: string): GraphOperation {
@@ -653,17 +654,19 @@ describe('a held edit across a reload of the same tab', () => {
 
     const [, held] = heldState.record.mock.lastCall as [
       string,
-      Map<string, { lineageSeq: number | null; ops: DocOp[] }>,
+      Map<string, { lineageSeq: number | null; ops: DocOp[] }[]>,
     ]
-    expect(held.get('wf-a')).toEqual({
-      lineageSeq: 7,
-      ops: [
-        expect.objectContaining({
-          node_id: 'a-held',
-          op_id: clientState.sent[0].ops[0].op_id,
-        }),
-      ],
-    })
+    expect(held.get('wf-a')).toEqual([
+      {
+        lineageSeq: 7,
+        ops: [
+          expect.objectContaining({
+            node_id: 'a-held',
+            op_id: clientState.sent[0].ops[0].op_id,
+          }),
+        ],
+      },
+    ])
   })
 
   it("resends the earlier page's edit verbatim once the host confirms its lineage", () => {
@@ -702,9 +705,9 @@ describe('a held edit across a reload of the same tab', () => {
   const recordedOps = (workflowId: string): DocOp[] => {
     const [, held] = heldState.record.mock.lastCall as [
       string,
-      Map<string, { ops: DocOp[] }>,
+      Map<string, { ops: DocOp[] }[]>,
     ]
-    return held.get(workflowId)?.ops ?? []
+    return held.get(workflowId)?.flatMap((entry) => entry.ops) ?? []
   }
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288711
@@ -801,5 +804,97 @@ describe('a held edit across a reload of the same tab', () => {
     await nextTick()
 
     expect(heldState.forgetAll).toHaveBeenCalled()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437838
+  describe('keeps each held edit under the lineage it was minted against', () => {
+    const recordedEntries = (
+      workflowId: string,
+    ): { lineageSeq: number | null; ops: DocOp[] }[] => {
+      const [, held] = heldState.record.mock.lastCall as [
+        string,
+        Map<string, unknown>,
+      ]
+      return [held.get(workflowId) ?? []].flat() as {
+        lineageSeq: number | null
+        ops: DocOp[]
+      }[]
+    }
+    const replayedUnder = (lineageSeq: number): string[] =>
+      recordedEntries('wf-a')
+        .filter((entry) => entry.lineageSeq === lineageSeq)
+        .flatMap((entry) => entry.ops)
+        .map((op) => (op as unknown as { node_id: string }).node_id)
+
+    it('does not record an in-flight edit minted before the lineage was known under a later lineage', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = null
+      await enqueue([deleteNode('reused-before-lineage')])
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('after-lineage')])
+
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(replayedUnder(7)).toEqual(['after-lineage'])
+    })
+
+    it('does not record an unanswered edit minted before the lineage was known under a later lineage', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = null
+      await enqueue([deleteNode('reused-before-lineage')])
+      vi.advanceTimersByTime(2 * RESULT_TIMEOUT_MS + 1)
+      expect(devLogState.recordDevEvent).toHaveBeenCalledWith(
+        'human_ops_settled',
+        expect.objectContaining({ state: 'unacknowledged' }),
+      )
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('after-lineage')])
+
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(replayedUnder(7)).toEqual(['after-lineage'])
+    })
+
+    it('does not merge an earlier unanswered edit into a later lineage when the later edit also goes unanswered', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = null
+      await enqueue([deleteNode('reused-before-lineage')])
+      vi.advanceTimersByTime(2 * RESULT_TIMEOUT_MS + 1)
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('after-lineage')])
+      vi.advanceTimersByTime(2 * RESULT_TIMEOUT_MS + 1)
+
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(replayedUnder(7)).toEqual(['after-lineage'])
+    })
+
+    it('does not resend a deletion minted before the lineage was known into the lineage confirmed after reload', async () => {
+      const { enqueue } = mountFollower('wf-a')
+      bridge().subscribedWorkflowId = 'wf-a'
+      bridge().currentLineageSeq = null
+      await enqueue([deleteNode('reused-before-lineage')])
+      vi.advanceTimersByTime(2 * RESULT_TIMEOUT_MS + 1)
+      bridge().currentLineageSeq = 7
+      await enqueue([deleteNode('after-lineage')])
+      window.dispatchEvent(new Event('pagehide'))
+      const recorded = recordedEntries('wf-a')
+
+      // The reloaded page reads what the hidden page recorded; the host
+      // confirms lineage 7, whose document has a node reusing the stale id.
+      clientState.sent.length = 0
+      heldState.take.mockReturnValueOnce(recorded)
+      mountFollower('wf-a')
+      ackResubscribe('wf-a', 7)
+
+      const resent = clientState.sent
+        .flatMap((batch) => batch.ops)
+        .map((op) => (op as unknown as { node_id: string }).node_id)
+      expect(resent).toContain('after-lineage')
+      expect(resent).not.toContain('reused-before-lineage')
+    })
   })
 })

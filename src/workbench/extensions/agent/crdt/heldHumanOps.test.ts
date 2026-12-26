@@ -28,7 +28,7 @@ describe('heldHumanOps', () => {
     const before = await loadPage()
     before.recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a1')] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a1')] }]]]),
     )
 
     const after = await loadPage()
@@ -44,7 +44,7 @@ describe('heldHumanOps', () => {
     const page = await loadPage()
     page.recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: null, ops: [op('a1')] }]]),
+      new Map([['wf-a', [{ lineageSeq: null, ops: [op('a1')] }]]]),
     )
     page.forgetHeldHumanOpsRecorder('tab-0')
 
@@ -55,12 +55,12 @@ describe('heldHumanOps', () => {
   it('keeps the earlier page ops when the reloaded page records a newer edit first', async () => {
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a1')] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a1')] }]]]),
     )
     // Reloaded, and edited before the host confirmed the subscription.
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: null, ops: [op('b1', 5)] }]]),
+      new Map([['wf-a', [{ lineageSeq: null, ops: [op('b1', 5)] }]]]),
     )
 
     expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([
@@ -72,11 +72,11 @@ describe('heldHumanOps', () => {
   it('combines entries of one lineage in order, each op once', async () => {
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a1'), op('a2', 5)] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a1'), op('a2', 5)] }]]]),
     )
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a2', 5), op('a3', 6)] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a2', 5), op('a3', 6)] }]]]),
     )
 
     expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([
@@ -88,12 +88,12 @@ describe('heldHumanOps', () => {
   it('forgets loaded and recorded holds at an identity change', async () => {
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-a', { lineageSeq: 3, ops: [op('a1')] }]]),
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [op('a1')] }]]]),
     )
     const page = await loadPage()
     page.recordHeldHumanOps(
       'tab-0',
-      new Map([['wf-b', { lineageSeq: 2, ops: [op('b1')] }]]),
+      new Map([['wf-b', [{ lineageSeq: 2, ops: [op('b1')] }]]]),
     )
     page.forgetAllHeldHumanOps()
 
@@ -114,8 +114,8 @@ describe('heldHumanOps', () => {
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
       new Map([
-        ['wf-a', { lineageSeq: 3, ops: [unserializable] }],
-        ['wf-b', { lineageSeq: 3, ops: [op('b1')] }],
+        ['wf-a', [{ lineageSeq: 3, ops: [unserializable] }]],
+        ['wf-b', [{ lineageSeq: 3, ops: [op('b1')] }]],
       ]),
     )
 

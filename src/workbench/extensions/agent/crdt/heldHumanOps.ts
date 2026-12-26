@@ -18,7 +18,10 @@ export interface HeldHumanOps {
 type HeldByWorkflow = Map<string, HeldHumanOps[]>
 
 let heldAtLoad: HeldByWorkflow | null = null
-const heldByRecorder = new Map<string, ReadonlyMap<string, HeldHumanOps>>()
+const heldByRecorder = new Map<
+  string,
+  ReadonlyMap<string, readonly HeldHumanOps[]>
+>()
 
 function isStoredOp(value: unknown): value is Op {
   if (typeof value !== 'object' || value === null) return false
@@ -99,9 +102,9 @@ function writeStored(): void {
       entries.map((entry) => ({ ...entry, ops: [...entry.ops] })),
     )
   for (const held of heldByRecorder.values())
-    for (const [workflowId, entry] of held) {
+    for (const [workflowId, recorded] of held) {
       const entries = merged.get(workflowId) ?? []
-      addEntry(entries, entry)
+      for (const entry of recorded) addEntry(entries, entry)
       merged.set(workflowId, entries)
     }
   // Serialized per document, so one unserializable op loses only its own.
@@ -113,10 +116,13 @@ function writeStored(): void {
   else safeSessionStorage.setItem(STORAGE_KEY, `{${serialized.join(',')}}`)
 }
 
-/** Records the unacknowledged ops `recorder` holds now, for the next page. */
+/**
+ * Records the unacknowledged ops `recorder` holds now, for the next page,
+ * one entry per lineage the ops were minted against.
+ */
 export function recordHeldHumanOps(
   recorder: string,
-  held: ReadonlyMap<string, HeldHumanOps>,
+  held: ReadonlyMap<string, readonly HeldHumanOps[]>,
 ): void {
   if (held.size === 0) heldByRecorder.delete(recorder)
   else heldByRecorder.set(recorder, held)

@@ -1155,11 +1155,30 @@ function startAgentCrdtFollower(
       const wire = admittedWire(op)
       return wire ? [wire as unknown as Op] : []
     })
-  const unacknowledgedOps = new Map<string, HeldHumanOps>()
-  const mintedLineages = new Map<string, number | null>()
+  const unacknowledgedOps = new Map<string, Op[]>()
+  // The lineage each admitted op was minted against, by op_id. Read per op
+  // when a hold is recorded, so an op minted before the lineage was known is
+  // never stamped with a lineage learned after it.
+  const admittedLineages = new Map<string, number | null>()
+  const noteAdmittedLineage = (
+    ops: readonly Op[],
+    lineageSeq: number | null,
+  ): void => {
+    for (const op of ops)
+      if (!admittedLineages.has(op.op_id))
+        admittedLineages.set(op.op_id, lineageSeq)
+  }
+  const forgetAdmittedLineages = (ops: readonly Op[]): void => {
+    for (const op of ops) admittedLineages.delete(op.op_id)
+  }
   const forgetUnacknowledgedOps = (workflowId: string | null): void => {
-    if (workflowId === null) unacknowledgedOps.clear()
-    else unacknowledgedOps.delete(workflowId)
+    if (workflowId === null) {
+      unacknowledgedOps.clear()
+      admittedLineages.clear()
+      return
+    }
+    forgetAdmittedLineages(unacknowledgedOps.get(workflowId) ?? [])
+    unacknowledgedOps.delete(workflowId)
   }
   const trackUnacknowledgedOps = (
     outcome: BatchOutcome,
@@ -1167,36 +1186,37 @@ function startAgentCrdtFollower(
   ): void => {
     const held = unacknowledgedOps.get(workflowId)
     if (outcome.state === 'acknowledged') {
+      forgetAdmittedLineages(outcome.ops)
       if (!held) return
       const judged = new Set(outcome.ops.map((op) => op.op_id))
-      const ops = held.ops.filter((op) => !judged.has(op.op_id))
+      const ops = held.filter((op) => !judged.has(op.op_id))
       if (ops.length === 0) unacknowledgedOps.delete(workflowId)
-      else unacknowledgedOps.set(workflowId, { ...held, ops })
+      else unacknowledgedOps.set(workflowId, ops)
       return
     }
-    const ops = [...(held?.ops ?? []), ...replayableOps(outcome.ops)]
+    const ops = [...(held ?? []), ...replayableOps(outcome.ops)]
     if (ops.length === 0) return
-    unacknowledgedOps.set(workflowId, {
-      lineageSeq: mintedLineages.get(workflowId) ?? null,
-      ops,
-    })
+    unacknowledgedOps.set(workflowId, ops)
   }
-  const heldHumanOps = (): Map<string, HeldHumanOps> => {
-    const held = new Map<string, HeldHumanOps>()
+  const heldHumanOps = (): Map<string, HeldHumanOps[]> => {
+    const held = new Map<string, HeldHumanOps[]>()
     const add = (workflowId: string, ops: readonly Op[]): void => {
-      const lineageSeq = mintedLineages.get(workflowId) ?? null
-      const entry = held.get(workflowId) ?? { lineageSeq, ops: [] }
-      const known = new Set(entry.ops.map((op) => op.op_id))
-      entry.ops.push(...ops.filter((op) => !known.has(op.op_id)))
-      held.set(workflowId, entry)
+      const entries = held.get(workflowId) ?? []
+      const known = new Set(entries.flatMap((e) => e.ops.map((op) => op.op_id)))
+      for (const op of ops) {
+        if (known.has(op.op_id)) continue
+        known.add(op.op_id)
+        const lineageSeq = admittedLineages.get(op.op_id) ?? null
+        const entry = entries.find((e) => e.lineageSeq === lineageSeq)
+        if (entry) entry.ops.push(op)
+        else entries.push({ lineageSeq, ops: [op] })
+      }
+      if (entries.length) held.set(workflowId, entries)
     }
-    for (const [workflowId, entry] of unacknowledgedOps)
-      add(workflowId, entry.ops)
+    for (const [workflowId, ops] of unacknowledgedOps) add(workflowId, ops)
     for (const sender of senders.values())
       for (const group of sender.pendingOps())
         add(group.workflowId, replayableOps(group.ops))
-    for (const [workflowId, entry] of held)
-      if (entry.ops.length === 0) held.delete(workflowId)
     return held
   }
   const recordHeldOps = (): void => recordHeldHumanOps(tabId, heldHumanOps())
@@ -1212,7 +1232,7 @@ function startAgentCrdtFollower(
       .filter((entry) => entry.lineageSeq === lineageSeq)
       .flatMap((entry) => entry.ops)
     if (ops.length === 0) return
-    mintedLineages.set(workflowId, lineageSeq)
+    noteAdmittedLineage(ops, lineageSeq)
     // Held like any local write until its echo or rejection, so a frame from
     // another actor arriving before the resend does not overwrite it.
     projection.noteLocalWrites(ops, workflowId)
@@ -1452,16 +1472,10 @@ function startAgentCrdtFollower(
   const coalescer = createOpCoalescer(
     (operations) => {
       const sender = senderFor(bridge.subscribedWorkflowId)
-      if (bridge.subscribedWorkflowId !== null)
-        mintedLineages.set(
-          bridge.subscribedWorkflowId,
-          bridge.currentLineageSeq,
-        )
       admittedSenders.add(sender)
-      unechoedInteriorAdds.noteSent(
-        bridge.follower.doc,
-        sender.admit(operations),
-      )
+      const admitted = sender.admit(operations)
+      noteAdmittedLineage(admitted, bridge.currentLineageSeq)
+      unechoedInteriorAdds.noteSent(bridge.follower.doc, admitted)
       recordUnsynced()
     },
     () => {
