@@ -104,6 +104,7 @@ export function useAgentAttachments({
     stagedFile: composerStore.attachmentFile,
     update: composerStore.updateAttachment,
     remove: composerStore.removeAttachment,
+    discard: composerStore.discardAttachment,
   })
 
   watch(
@@ -197,8 +198,9 @@ export function useAgentAttachments({
     if (asset.ref && asset.kind !== 'other') {
       const ref = asset.ref
       return (
-        (await attachment.inAdmissionOrder(() =>
-          stageAcceptedAssetCard(asset, ref, sourceKey),
+        (await attachment.inAdmissionOrder(
+          () => stageAcceptedAssetCard(asset, ref, sourceKey),
+          [asset.name],
         )) === true
       )
     }

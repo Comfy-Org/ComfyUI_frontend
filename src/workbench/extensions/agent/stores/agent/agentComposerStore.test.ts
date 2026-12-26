@@ -251,6 +251,25 @@ describe('composer reference ownership', () => {
     expect(store.attachments.map(({ id }) => id)).toEqual(['a3', 'c2', 'd'])
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364778
+  it('keeps no slot or file for a chip it discards, but keeps the places anchored to it (BE-30191)', () => {
+    const store = useAgentComposerStore()
+    const add = (id: string, sourceKey: string) =>
+      store.addAttachment({ id, name: 'frame.png', ref: id, sourceKey })
+    add('a', 'file:a')
+    add('b', 'file:b')
+    add('c', 'file:c')
+    store.recordAttachmentFile('b', new File(['b'], 'frame.png'))
+    store.removeAttachment('a')
+    store.discardAttachment('b')
+    expect(store.removedSourceKeys()).toEqual(['file:a'])
+    expect(store.removedSourceFiles()).toEqual([])
+    add('a2', 'file:a')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'c'])
+    add('b2', 'file:b')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'c', 'b2'])
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364766
   it.for([
     ['a', 'b', 'a', 'b'],

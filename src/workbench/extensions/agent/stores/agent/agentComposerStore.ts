@@ -989,7 +989,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     }
   }
 
-  function rememberRemovedSlot(id: string): void {
+  /**
+   * `remember` is false for removals the user did not make (a failed or
+   * canceled upload, a rolled-back admission). Those keep no slot and no
+   * File, but slots anchored to the chip still move to its neighbors.
+   */
+  function rememberRemovedSlot(id: string, remember: boolean): void {
     const ids = attachmentIds.value
     const index = ids.indexOf(id)
     if (index < 0) return
@@ -997,7 +1002,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     const before = refAfter(ref, ids[index + 1])
     const after = index > 0 ? slotRef(ids[index - 1]) : undefined
     const sourceKey = assetsById.get(id)?.sourceKey
-    if (!sourceKey) return forwardSlotsAnchoredTo(ref, before, after)
+    if (!sourceKey || !remember)
+      return forwardSlotsAnchoredTo(ref, before, after)
     if (!before) {
       removedSlots.delete(sourceKey)
       return
@@ -1032,7 +1038,16 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   function removeAttachment(id: string): void {
-    rememberRemovedSlot(id)
+    dropAttachment(id, true)
+  }
+
+  /** Removes a chip the user did not remove, so it keeps no removed slot. */
+  function discardAttachment(id: string): void {
+    dropAttachment(id, false)
+  }
+
+  function dropAttachment(id: string, rememberSlot: boolean): void {
+    rememberRemovedSlot(id, rememberSlot)
     if (!isAssetRetained(id)) {
       cancelThumbnail(id)
       const attachment = assetsById.get(id)
@@ -1882,6 +1897,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     referenceAttachment,
     updateAttachment,
     removeAttachment,
+    discardAttachment,
     removedSourceKeys,
     removedSourceFiles,
     removedSlotSnapshot,

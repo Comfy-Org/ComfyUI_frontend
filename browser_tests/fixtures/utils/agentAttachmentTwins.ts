@@ -71,10 +71,15 @@ export const twinRefs: Record<TwinColor, string> = {
   green: `${'c'.repeat(64)}.png`,
 }
 
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364790
 function colorOfUpload(body: Buffer): TwinColor {
   if (body.includes(twinImages.red)) return 'red'
   if (body.includes(twinImages.green)) return 'green'
-  return 'blue'
+  if (body.includes(twinImages.blue) || body.includes(twinImages.blueSameSize))
+    return 'blue'
+  throw new Error(
+    `Upload of ${body.length} bytes carries none of the twin images`,
+  )
 }
 
 const servedImages: Record<string, Buffer> = {
@@ -187,4 +192,21 @@ export async function holdTwinReads(page: Page): Promise<() => Promise<void>> {
         window as unknown as { releaseTwinReads: () => Promise<void> }
       ).releaseTwinReads(),
     )
+}
+
+/**
+ * Makes the first read of each twin picked from now on never settle, as a
+ * cloud-placeholder or network-share file can. Later reads of the same file
+ * (the upload) succeed, so a test can show what the stalled read held up.
+ */
+export async function stallFirstTwinRead(page: Page): Promise<void> {
+  await page.evaluate((name) => {
+    const read = File.prototype.arrayBuffer
+    const stalled = new WeakSet<File>()
+    File.prototype.arrayBuffer = function (this: File) {
+      if (this.name !== name || stalled.has(this)) return read.call(this)
+      stalled.add(this)
+      return new Promise<ArrayBuffer>(() => {})
+    }
+  }, TWIN_NAME)
 }

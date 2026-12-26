@@ -29,6 +29,12 @@ const MAX_IMPORTED_WORKFLOW_BYTES = 10 * 1024 * 1024
 const UPLOAD_HANDSHAKE_TIMEOUT_MS = 30 * 1000
 const UPLOAD_FLOOR_BYTES_PER_SECOND = 64 * 1024
 const DEFERRED_FETCH_TIMEOUT_MS = 60 * 1000
+/**
+ * How long telling two same-metadata files apart may wait on reading one.
+ * A read that has not finished by then counts as unreadable, so a stalled
+ * cloud-placeholder or network-share file cannot hold the draft's send.
+ */
+export const CONTENT_READ_TIMEOUT_MS = 10 * 1000
 const MAX_CONCURRENT_UPLOADS = 3
 const UPLOAD_RETRY_DELAY_MS = 1000
 const RETRYABLE_UPLOAD_STATUSES = new Set([502, 503, 504, 520, 522, 524])
@@ -70,10 +76,10 @@ type UploadQueue = { active: number; waiting: Array<() => void> }
 type Admission = 'admitted' | 'duplicate' | 'too_many'
 
 type FileStaging =
-  | { file: File; outcome: 'upload'; id: string }
+  | { file: File; outcome: 'upload' | 'staged'; id: string }
   | {
       file: File
-      outcome: 'staged' | 'skipped' | Exclude<Admission, 'admitted'>
+      outcome: 'skipped' | Exclude<Admission, 'admitted'>
     }
 
 type DeferredFileResolver = (
@@ -116,6 +122,12 @@ export interface UseAttachmentOptions {
   stagedFile?: (id: string) => File | undefined
   update: (id: string, patch: Partial<ComposerAttachment>) => void
   remove: (id: string) => void
+  /**
+   * Removes a chip the user did not remove (a failed or canceled upload, a
+   * rolled-back admission) without remembering its place. Defaults to
+   * `remove`.
+   */
+  discard?: (id: string) => void
 }
 
 // A fetch upload reports no transfer progress, so the deadline is sized from a
@@ -232,8 +244,16 @@ function sharesFileMetadata(key: string, other: string | undefined): boolean {
   return other === key || other?.startsWith(`${key}#`) === true
 }
 
+function readWithinDeadline<T>(read: () => Promise<T>): Promise<T> {
+  const deadline = new AbortController()
+  return withTimeout(read, CONTENT_READ_TIMEOUT_MS, {
+    signal: deadline.signal,
+  }).finally(() => deadline.abort())
+}
+
 async function fileContentHash(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+  const bytes = await readWithinDeadline(() => file.arrayBuffer())
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('')
@@ -282,6 +302,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   const recordFile =
     options.recordFile ?? ((id: string, file: File) => localFiles.set(id, file))
   const stagedFile = options.stagedFile ?? ((id: string) => localFiles.get(id))
+  const discard = options.discard ?? options.remove
   const admissionTurns = shallowRef<{ scope: string }[]>([])
   const admissions = new Map<string, Promise<void>>()
   let admissionEpoch = 0
@@ -453,7 +474,7 @@ export function useAttachment(options: UseAttachmentOptions) {
             { name: file.name },
           ),
         )
-      options.remove(id)
+      discard(id)
       return undefined
     }
   }
@@ -627,7 +648,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     discardDerivedOf(id)
     if (!pending.has(id)) return
     canceled.add(id)
-    options.remove(id)
+    discard(id)
     inFlight.get(id)?.abort()
   }
 
@@ -639,7 +660,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     admissionTurns.value = []
     for (const id of Array.from(deriving.value)) {
       discardDerivedOf(id)
-      options.remove(id)
+      discard(id)
       if (pending.has(id)) {
         canceled.add(id)
         inFlight.get(id)?.abort()
@@ -682,11 +703,11 @@ export function useAttachment(options: UseAttachmentOptions) {
         .finally(() => deadline.abort())
       if (canceled.has(id)) return 'cancelled'
       if (!file) {
-        options.remove(id)
+        discard(id)
         return 'fetch_failed'
       }
       if ('exceedsLimit' in file) {
-        options.remove(id)
+        discard(id)
         reportOversizedFile(name, file.exceedsLimit)
         return 'failed'
       }
@@ -699,7 +720,7 @@ export function useAttachment(options: UseAttachmentOptions) {
         return 'unsupported'
       }
       if (hasUnacceptableSize(file)) {
-        options.remove(id)
+        discard(id)
         return 'failed'
       }
       const result = await uploadSourceFile(id, file, scope)
@@ -739,7 +760,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       if (id) return { id }
       options.onDuplicate?.([name])
       return 'duplicate' as const
-    })
+    }, [name])
     const proceed = (
       staged: Awaited<typeof admitted> | undefined,
     ): DeferredFileResult | Promise<DeferredFileResult> => {
@@ -765,7 +786,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       if (stageUnsupported(name, sourceKey)) return 'unsupported'
       options.onDuplicate?.([name])
       return 'duplicate'
-    })
+    }, [name])
     return staged instanceof Promise
       ? staged.then((result) => result ?? 'cancelled')
       : staged
@@ -780,7 +801,9 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (!supported) {
       const id = stageUnsupported(file.name, sourceKey)
       if (id) recordFile(id, file)
-      return { file, outcome: id ? 'staged' : 'duplicate' }
+      return id
+        ? { file, outcome: 'staged', id }
+        : { file, outcome: 'duplicate' }
     }
     const id = stage(file.name, sourceKey)
     if (id) recordFile(id, file)
@@ -922,6 +945,25 @@ export function useAttachment(options: UseAttachmentOptions) {
     return id
   }
 
+  /**
+   * A file whose bytes could not be read in time for its content hash is not
+   * read again here, so one stalled file holds the send for one deadline.
+   */
+  async function deriveOwnedWorkflow(
+    id: string,
+    file: File,
+  ): Promise<File | undefined> {
+    if (!deriving.value.has(id) || !hasOwnedSource(id)) return undefined
+    const readable = await contentHashFor(file).then(
+      () => true,
+      () => false,
+    )
+    if (!readable || !deriving.value.has(id)) return undefined
+    return readWithinDeadline(() => deriveWorkflowFile(file)).catch(
+      () => undefined,
+    )
+  }
+
   async function attachDerivedWorkflows(
     sources: readonly { id: string; file: File }[],
     scope: string,
@@ -933,10 +975,9 @@ export function useAttachment(options: UseAttachmentOptions) {
     try {
       for (const { id, file } of candidates) {
         if (!deriving.value.has(id) || !hasOwnedSource(id)) continue
-        const extraction = extractionFinished.then(() => {
-          if (!deriving.value.has(id) || !hasOwnedSource(id)) return undefined
-          return deriveWorkflowFile(file).catch(() => undefined)
-        })
+        const extraction = extractionFinished.then(() =>
+          deriveOwnedWorkflow(id, file),
+        )
         extractionFinished = extraction.then(() => undefined)
         const derived = await extraction
         if (derived && deriving.value.has(id) && hasOwnedSource(id))
@@ -978,21 +1019,57 @@ export function useAttachment(options: UseAttachmentOptions) {
     const keys = admissionPending(scope) ? undefined : sourceKeysFor(picked)
     if (Array.isArray(keys)) return uploadStaged(stageAll(picked, keys), scope)
     const epoch = admissionEpoch
-    const staged = await queueAdmission(scope, async () => {
-      for (;;) {
-        const before = admissionState()
-        const sourceKeys = await sourceKeysFor(picked)
-        if (!isAdmissionCurrent(scope, epoch)) return undefined
-        if (admissionState() === before) return stageAll(picked, sourceKeys)
-      }
-    })
+    const names = picked.map(({ name }) => name)
+    const staged = await queueAdmission(
+      scope,
+      async () => {
+        for (;;) {
+          const before = admissionState()
+          const sourceKeys = await sourceKeysFor(picked)
+          if (!isAdmissionCurrent(scope, epoch)) {
+            reportIfSwitchedAway(scope, epoch, names)
+            return undefined
+          }
+          if (admissionState() === before) return stageAll(picked, sourceKeys)
+        }
+      },
+      names,
+    )
     if (!staged) return []
     if (!isAdmissionCurrent(scope, epoch)) {
-      for (const item of staged)
-        if (item.outcome === 'upload') options.remove(item.id)
+      rollBack(staged)
+      reportIfSwitchedAway(scope, epoch, names)
       return []
     }
     return uploadStaged(staged, scope)
+  }
+
+  /** Takes back chips an admission staged after it stopped being current. */
+  function rollBack(staged: readonly FileStaging[]): void {
+    for (const item of staged) {
+      if (item.outcome !== 'upload' && item.outcome !== 'staged') continue
+      discard(item.id)
+      settle(item.id)
+    }
+  }
+
+  /**
+   * A pick or drop that waited on a comparison is dropped, not moved, when
+   * the user switches chats first; say so instead of losing it silently.
+   * Canceling every upload (the panel closing) is not reported.
+   */
+  function reportIfSwitchedAway(
+    scope: string,
+    epoch: number,
+    names: readonly string[] | undefined,
+  ): void {
+    if (!names?.length || epoch !== admissionEpoch) return
+    if (currentDraftScope() === scope) return
+    options.onError?.(
+      i18n.global.t('agent.attachmentDiscardedOnSwitch', {
+        name: names.join(', '),
+      }),
+    )
   }
 
   /**
@@ -1040,15 +1117,17 @@ export function useAttachment(options: UseAttachmentOptions) {
    */
   function inAdmissionOrder<T>(
     admitNow: () => T | Promise<T>,
+    names?: readonly string[],
   ): T | Promise<T | undefined> {
     const scope = currentDraftScope()
     if (!admissionPending(scope)) return admitNow()
-    return queueAdmission(scope, admitNow)
+    return queueAdmission(scope, admitNow, names)
   }
 
   async function queueAdmission<T>(
     scope: string,
     admitNow: () => T | Promise<T>,
+    names?: readonly string[],
   ): Promise<T | undefined> {
     const epoch = admissionEpoch
     const canceled = admissionsCanceled.signal
@@ -1059,9 +1138,11 @@ export function useAttachment(options: UseAttachmentOptions) {
     canceled.addEventListener('abort', stop, { once: true })
     const token = { scope }
     admissionTurns.value = [...admissionTurns.value, token]
-    const turn = (admissions.get(scope) ?? Promise.resolve()).then(() =>
-      isAdmissionCurrent(scope, epoch) ? admitNow() : undefined,
-    )
+    const turn = (admissions.get(scope) ?? Promise.resolve()).then(() => {
+      if (isAdmissionCurrent(scope, epoch)) return admitNow()
+      reportIfSwitchedAway(scope, epoch, names)
+      return undefined
+    })
     const settled = turn.then(
       () => undefined,
       () => undefined,

@@ -3,6 +3,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 import { ref, watch } from 'vue'
 
+import { i18n } from '@/i18n'
 import {
   AgentApiError,
   AgentResponseUnreadableError,
@@ -11,6 +12,7 @@ import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 
 import {
+  CONTENT_READ_TIMEOUT_MS,
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS,
   useAttachment,
@@ -202,10 +204,14 @@ describe('useAttachment', () => {
         stagedFile: store.attachmentFile,
         update: store.updateAttachment,
         remove: store.removeAttachment,
+        discard: store.discardAttachment,
         ...extra,
       })
       return { store, upload, onDuplicate, ...attachment }
     }
+
+    const discardedNotice = (name: string) =>
+      i18n.global.t('agent.attachmentDiscardedOnSwitch', { name })
 
     it('keeps a kept draft able to tell its twins apart', async () => {
       const { store, addFiles, onDuplicate } = setup()
@@ -231,9 +237,14 @@ describe('useAttachment', () => {
       expect(onDuplicate).not.toHaveBeenCalled()
     })
 
-    it('does not move a pick into the chat opened while it was compared', async () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364785
+    it('does not move a pick into the chat opened while it was compared, and says so', async () => {
       let scope = 'a'
-      const { store, addFiles, upload } = setup({ draftScope: () => scope })
+      const onError = vi.fn()
+      const { store, addFiles, upload } = setup({
+        draftScope: () => scope,
+        onError,
+      })
       store.activateDraft('a')
       const picked = addFiles([twin('red!'), twin('blue')])
       scope = 'b'
@@ -243,6 +254,46 @@ describe('useAttachment', () => {
       store.activateDraft('a')
       expect(store.attachments).toEqual([])
       expect(upload).not.toHaveBeenCalled()
+      expect(onError).toHaveBeenCalledExactlyOnceWith(
+        discardedNotice('frame.png, frame.png'),
+      )
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364785
+    it('tells the user when a drop queued behind a comparison is discarded by a chat switch', async () => {
+      let scope = 'a'
+      const onError = vi.fn()
+      const { store, addFiles, addDeferredFile, addUnsupportedAsset } = setup({
+        draftScope: () => scope,
+        onError,
+      })
+      store.activateDraft('a')
+      const picked = addFiles([twin('red!'), twin('blue')])
+      const resolve = vi.fn(
+        async () => new File(['green'], 'green.png', { type: 'image/png' }),
+      )
+      const dropped = addDeferredFile('green.png', resolve, 'uri:green')
+      const unsupported = addUnsupportedAsset('scene.usdz', 'asset:scene')
+      scope = 'b'
+      store.activateDraft('b')
+      await Promise.all([picked, dropped, unsupported])
+      expect(resolve).not.toHaveBeenCalled()
+      store.activateDraft('a')
+      expect(store.attachments).toEqual([])
+      expect(onError.mock.calls).toEqual([
+        [discardedNotice('frame.png, frame.png')],
+        [discardedNotice('green.png')],
+        [discardedNotice('scene.usdz')],
+      ])
+    })
+
+    it('does not report a pick canceled while compared as discarded', async () => {
+      const onError = vi.fn()
+      const { addFiles, cancelAllUploads } = setup({ onError })
+      const picked = addFiles([twin('red!'), twin('blue')])
+      cancelAllUploads()
+      await expect(picked).resolves.toBe(false)
+      expect(onError).not.toHaveBeenCalled()
     })
 
     it('cancels a pick that is still being compared', async () => {
@@ -387,6 +438,116 @@ describe('useAttachment', () => {
       await expect(addFiles([twin('red!'), twin('blue')])).resolves.toBe(false)
       expect(store.attachments).toEqual([])
       expect(upload).not.toHaveBeenCalled()
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364781
+    it('rolls back an unsupported file staged with a pick canceled as its comparison ends', async () => {
+      const { store, addFiles, cancelAllUploads, derivingWorkflow, upload } =
+        setup()
+      watch(
+        derivingWorkflow,
+        (deriving) => {
+          if (!deriving) cancelAllUploads()
+        },
+        { flush: 'sync' },
+      )
+      const scene = new File(['x'], 'doc.pdf', { type: 'application/pdf' })
+      await expect(addFiles([twin('red!'), scene, twin('blue')])).resolves.toBe(
+        false,
+      )
+      expect(store.attachments).toEqual([])
+      expect(upload).not.toHaveBeenCalled()
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364778
+    it('keeps no removed file for a pick rolled back after its comparison', async () => {
+      const { store, addFiles, cancelAllUploads, derivingWorkflow } = setup()
+      await addFiles([anchor('kept')])
+      await vi.waitFor(() => expect(derivingWorkflow.value).toBe(false))
+      const stop = watch(
+        derivingWorkflow,
+        (deriving) => {
+          if (!deriving) cancelAllUploads()
+        },
+        { flush: 'sync' },
+      )
+      await addFiles([twin('red!'), twin('blue')])
+      stop()
+      expect(refs(store)).toEqual(['kept'])
+      expect(store.removedSourceKeys()).toEqual([])
+      expect(store.removedSourceFiles()).toEqual([])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364778
+    it('keeps no removed file for an upload that failed or was canceled', async () => {
+      const { store, addFiles, cancelUpload, upload } = setup({
+        onError: vi.fn(),
+      })
+      let abortBlue = () => {}
+      upload.mockImplementation(async (file: File) => {
+        const body = await file.text()
+        if (body === 'red!') throw new Error('boom')
+        if (body === 'blue')
+          await new Promise((_resolve, reject) => {
+            abortBlue = () => reject(new DOMException('Aborted', 'AbortError'))
+          })
+        return { ref: body }
+      })
+      const picked = addFiles([twin('red!'), twin('blue'), anchor('after')])
+      await vi.waitFor(() => expect(refs(store)).toEqual(['', 'after']))
+      cancelUpload(store.attachments[0].id)
+      abortBlue()
+      await picked
+      expect(refs(store)).toEqual(['after'])
+      expect(store.removedSourceKeys()).toEqual([])
+    })
+
+    it('still remembers where a chip the user removed sat', async () => {
+      const { store, addFiles } = setup()
+      await addFiles([twin('red!'), anchor('after')])
+      store.removeAttachment(store.attachments[0].id)
+      expect(store.removedSourceFiles()).toHaveLength(1)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364760
+    it('stages a pick whose twin read never settles once the read times out', async () => {
+      vi.useFakeTimers()
+      try {
+        const { store, addFiles, derivingWorkflow } = setup()
+        await addFiles([twin('red!')])
+        const stuck = twin('blue')
+        vi.spyOn(stuck, 'arrayBuffer').mockReturnValue(new Promise(() => {}))
+        const picked = addFiles([stuck])
+        expect(derivingWorkflow.value).toBe(true)
+        await vi.advanceTimersByTimeAsync(CONTENT_READ_TIMEOUT_MS - 1)
+        expect(derivingWorkflow.value).toBe(true)
+        await vi.advanceTimersByTimeAsync(1)
+        await expect(picked).resolves.toBe(true)
+        expect(derivingWorkflow.value).toBe(false)
+        expect(refs(store)).toEqual(['red!', 'blue'])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364760
+    it('does not hold a pick behind a staged twin whose read never settles', async () => {
+      vi.useFakeTimers()
+      try {
+        const { store, addFiles, derivingWorkflow } = setup()
+        const stuck = twin('red!')
+        vi.spyOn(stuck, 'arrayBuffer').mockReturnValue(new Promise(() => {}))
+        const first = addFiles([stuck])
+        await vi.advanceTimersByTimeAsync(CONTENT_READ_TIMEOUT_MS)
+        await expect(first).resolves.toBe(true)
+        const picked = addFiles([twin('blue')])
+        await vi.advanceTimersByTimeAsync(0)
+        await expect(picked).resolves.toBe(true)
+        expect(refs(store)).toEqual(['red!', 'blue'])
+        await vi.waitFor(() => expect(derivingWorkflow.value).toBe(false))
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('rejects a staged twin picked again without a comparison', async () => {

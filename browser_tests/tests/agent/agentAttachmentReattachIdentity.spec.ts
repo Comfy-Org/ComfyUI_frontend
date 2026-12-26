@@ -4,6 +4,7 @@ import type { TwinColor } from '@e2e/fixtures/utils/agentAttachmentTwins'
 import {
   holdTwinReads,
   routeTwinUploads,
+  stallFirstTwinRead,
   TWIN_NAME,
   TWIN_PROMPT,
   twinImages,
@@ -282,6 +283,15 @@ test.describe('Agent attachment identity', { tag: '@cloud' }, () => {
 
       await releaseReads()
       await expect(agentPanel.attachmentChips).toHaveCount(0)
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364785
+      await expect(
+        comfyPage.toast.withText(
+          enMessages.agent.attachmentDiscardedOnSwitch.replace(
+            '{name}',
+            TWIN_NAME,
+          ),
+        ),
+      ).toBeVisible()
       await topbar.getTab(0).click()
       await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
       await expect(agentPanel.attachmentChips).toHaveCount(1)
@@ -289,6 +299,53 @@ test.describe('Agent attachment identity', { tag: '@cloud' }, () => {
     },
   )
 })
+
+/** How long a twin read may stall before it counts as unreadable. */
+const CONTENT_READ_TIMEOUT_MS = 10_000
+
+test.describe(
+  'Agent attachment comparison against a read that never finishes',
+  { tag: '@cloud' },
+  () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364760
+    test(
+      'a twin whose comparison read never finishes still attaches and sends',
+      twinRegression,
+      async ({ agentPanel, comfyPage, postedMessages }, testInfo) => {
+        test.setTimeout(testInfo.timeout + CONTENT_READ_TIMEOUT_MS * 3)
+        await routeTwinUploads(comfyPage.page, [])
+        const [red, blue] = await Promise.all([
+          writeTwin(testInfo.outputPath('a'), twinImages.red),
+          writeTwin(testInfo.outputPath('b'), twinImages.blueSameSize),
+        ])
+
+        await agentPanel.open()
+        await agentPanel.composer.fill(TWIN_PROMPT)
+        await agentPanel.fileInput.setInputFiles(red)
+        await agentPanel.expectAttachmentColors(['red'])
+        await expect(agentPanel.sendButton).toBeEnabled()
+
+        await stallFirstTwinRead(comfyPage.page)
+        await agentPanel.fileInput.setInputFiles(blue)
+        await expect(agentPanel.sendButton).toBeDisabled()
+        await expect(agentPanel.attachmentChips).toHaveCount(2, {
+          timeout: CONTENT_READ_TIMEOUT_MS * 2,
+        })
+        await expect(agentPanel.sendButton).toBeEnabled({
+          timeout: CONTENT_READ_TIMEOUT_MS,
+        })
+        await agentPanel.expectAttachmentColors(['red', 'blue'])
+
+        await agentPanel.sendButton.click()
+        await expect.poll(() => postedMessages.length).toBe(1)
+        expect(sentTurn(postedMessages).attachments).toEqual([
+          twinRefs.red,
+          twinRefs.blue,
+        ])
+      },
+    )
+  },
+)
 
 test.describe(
   'Agent attachment order across a slow comparison',
