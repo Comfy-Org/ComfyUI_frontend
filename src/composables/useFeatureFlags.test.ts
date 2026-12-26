@@ -291,7 +291,11 @@ describe('useFeatureFlags', () => {
     })
   })
 
-  describe.for(['ssoEnabled', 'lineagePanelEnabled'] as const)('%s', (flag) => {
+  describe.for([
+    'ssoEnabled',
+    'lineagePanelEnabled',
+    'openLatestSavedWorkflowEnabled',
+  ] as const)('%s', (flag) => {
     it.for([
       {
         case: 'missing on cloud',

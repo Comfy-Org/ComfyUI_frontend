@@ -7,6 +7,7 @@
  * - Adds 512ms debounce on graph change persistence
  */
 
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { tryOnScopeDispose, until, whenever } from '@vueuse/core'
 import { debounce } from 'es-toolkit'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -21,6 +22,8 @@ import {
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
+import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
@@ -291,7 +294,7 @@ export function useWorkflowPersistenceV2() {
       await until(isAuthInitialized).toBe(true)
     const restoreVersion = authTransitionVersion
     if (isCloud) await authTransition
-    return () => restoreVersion === authTransitionVersion
+    return () => !disposed && restoreVersion === authTransitionVersion
   }
 
   async function waitForWorkspaceInitialization(): Promise<void> {
@@ -359,7 +362,55 @@ export function useWorkflowPersistenceV2() {
       })
   })
 
-  const loadPreviousWorkflowFromStorage = async (isCurrent: () => boolean) => {
+  const LATEST_SAVED_ATTEMPTS = 3
+
+  async function latestSavedEnabledForWorkspace(): Promise<boolean> {
+    const remoteConfigStore = useRemoteConfigStore()
+    if (remoteConfigStore.authenticatedLoadState === 'loading') {
+      await until(
+        () => remoteConfigStore.authenticatedLoadState !== 'loading',
+      ).toBe(true)
+    } else if (!remoteConfigStore.isAuthenticatedConfigLoaded) {
+      await refreshRemoteConfig()
+    }
+    return (
+      remoteConfigStore.isAuthenticatedConfigLoaded &&
+      flags.openLatestSavedWorkflowEnabled
+    )
+  }
+
+  async function openLatestSavedWorkflow(
+    isCurrent: () => boolean,
+  ): Promise<boolean> {
+    if (!isCloud) return false
+    const candidates = workflowStore.persistedWorkflows
+      .filter((workflow) => workflow.path.toLowerCase().endsWith('.json'))
+      .sort((a, b) => b.lastModified - a.lastModified)
+      .slice(0, LATEST_SAVED_ATTEMPTS)
+    if (candidates.length === 0) return false
+    if (useNewUserService().isNewUser() === true) return false
+    if (!(await latestSavedEnabledForWorkspace())) return false
+    for (const candidate of candidates) {
+      if (!isCurrent()) return false
+      try {
+        if (await useWorkflowService().openWorkflow(candidate, { isCurrent }))
+          return true
+      } catch (error) {
+        if (!isCurrent()) return false
+        reportError(error, {
+          surface: 'graph',
+          errorType: 'failure_opening_latest_saved_workflow',
+          level: 'warning',
+        })
+      }
+    }
+    return false
+  }
+
+  const loadPreviousWorkflowFromStorage = async (
+    isCurrent: () => boolean,
+    { allowLatestSaved = false }: { allowLatestSaved?: boolean } = {},
+  ) => {
     const sessionPath = tabState.getActivePath()
 
     if (
@@ -381,10 +432,16 @@ export function useWorkflowPersistenceV2() {
         return true
     }
 
-    return await draftStore.loadPersistedWorkflow({
-      fallbackToLatestDraft: true,
-      isCurrent,
-    })
+    if (
+      await draftStore.loadPersistedWorkflow({
+        fallbackToLatestDraft: true,
+        isCurrent,
+      })
+    )
+      return true
+
+    if (!allowLatestSaved || !isCurrent()) return false
+    return await openLatestSavedWorkflow(isCurrent)
   }
 
   /**
@@ -420,6 +477,22 @@ export function useWorkflowPersistenceV2() {
   const hasLocalHandoffIntent = () =>
     flags.openOnCloudEnabled &&
     hasPreservedIntent(LOCAL_HANDOFF_NAMESPACE, LOCAL_HANDOFF_PARAM)
+
+  const hasAssetWorkflowIntent = () =>
+    hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.ASSET, 'asset')
+
+  const hasScopeSwitchIntent = () =>
+    hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project') ||
+    hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.WORKSPACE, 'workspace') ||
+    hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.DEPLOYMENT, 'deployment')
+
+  const hasWorkflowOpeningIntent = (workflowLinkPending: boolean) =>
+    workflowLinkPending ||
+    hasSharedWorkflowIntent() ||
+    hasTemplateUrlIntent() ||
+    hasLocalHandoffIntent() ||
+    hasAssetWorkflowIntent() ||
+    hasScopeSwitchIntent()
 
   const resolveStartupOutcome = async (
     workflowLinkPending = false,
@@ -472,12 +545,15 @@ export function useWorkflowPersistenceV2() {
 
       await workflowStore.loadWorkflows()
       if (!isRestoreCurrent()) return 'restored'
-      const restored = await loadPreviousWorkflowFromStorage(isRestoreCurrent)
+      const restored = await loadPreviousWorkflowFromStorage(isRestoreCurrent, {
+        allowLatestSaved: !hasWorkflowOpeningIntent(workflowLinkPending),
+      })
       if (!isRestoreCurrent()) return 'restored'
       return restored
         ? 'restored'
         : await resolveStartupOutcome(workflowLinkPending)
     } catch (err) {
+      if (!isRestoreCurrent()) return 'restored'
       console.error('Error loading previous workflow', err)
       return await resolveStartupOutcome(workflowLinkPending)
     }
