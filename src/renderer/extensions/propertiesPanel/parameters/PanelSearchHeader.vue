@@ -9,10 +9,6 @@ const { searcher, updateKey } = defineProps<{
   updateKey?: AsyncSearchInputProps['updateKey']
 }>()
 
-const emit = defineEmits<{
-  enter: [event: KeyboardEvent]
-}>()
-
 const query = defineModel<string>({ default: '' })
 
 defineOptions({ inheritAttrs: false })
@@ -27,7 +23,6 @@ defineOptions({ inheritAttrs: false })
       :accessible-label="$t('g.search')"
       :searcher
       :update-key="updateKey"
-      @enter="emit('enter', $event)"
     />
     <slot />
   </div>

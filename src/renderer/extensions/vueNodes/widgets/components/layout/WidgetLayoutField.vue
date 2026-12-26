@@ -26,8 +26,15 @@ const {
   fillWidth?: boolean
 }>()
 
-const hideLayoutField = useHideLayoutField()
 const borderStyle = useWidgetBorderStyle(() => widgetId)
+const hideLayoutField = useHideLayoutField()
+
+function activateControl() {
+  if (!inputId) return
+  const control = document.getElementById(inputId)
+  control?.focus()
+  control?.click()
+}
 </script>
 
 <template>
@@ -51,6 +58,13 @@ const borderStyle = useWidgetBorderStyle(() => widgetId)
       aria-hidden="true"
       data-testid="widget-row-hit-area"
       class="absolute inset-0 -z-10 cursor-[inherit]"
+    />
+    <div
+      v-else-if="inputId"
+      aria-hidden="true"
+      data-testid="widget-row-hit-area"
+      class="absolute inset-0 -z-10 cursor-[inherit]"
+      @click="activateControl"
     />
     <slot name="leading" />
     <WidgetLayoutFieldLabel

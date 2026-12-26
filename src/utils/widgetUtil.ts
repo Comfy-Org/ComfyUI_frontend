@@ -74,32 +74,30 @@ export function renameWidget(
   return true
 }
 
-export async function promptWidgetLabel(
-  widget: IBaseWidget,
-  t: (key: string) => string,
-): Promise<string | null> {
-  return useDialogService().prompt({
-    title: t('g.rename'),
-    message: t('g.enterNewNamePrompt'),
-    defaultValue: widget.label,
-    placeholder: widget.name,
-  })
-}
-
 export async function promptRenameWidget(
   widget: IBaseWidget,
   node: LGraphNode,
   t: (key: string) => string,
 ): Promise<string | null> {
-  const rawLabel = await promptWidgetLabel(widget, t)
-  if (rawLabel === null) return null
+  const rawLabel = await useDialogService().prompt({
+    title: t('g.rename'),
+    message: t('g.enterNewNamePrompt'),
+    defaultValue: widget.label,
+    placeholder: widget.name,
+  })
+  if (rawLabel === null || !rawLabel.trim()) return null
+  return commitWidgetLabel(widget, node, rawLabel)
+}
 
-  const normalizedLabel = rawLabel.trim()
-  if (!normalizedLabel) return null
-
-  if (!renameWidget(widget, node, normalizedLabel)) return null
-
+/** Applies a trimmed widget label, resetting to the default when empty. */
+export function commitWidgetLabel(
+  widget: IBaseWidget,
+  node: LGraphNode,
+  rawLabel: string,
+): string {
+  const label = rawLabel.trim()
+  renameWidget(widget, node, label)
   widget.callback?.(widget.value)
   useCanvasStore().canvas?.setDirty(true)
-  return normalizedLabel
+  return label
 }

@@ -83,6 +83,7 @@ import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstru
 import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
 import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
@@ -91,7 +92,6 @@ import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionA
 import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
 import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
 import { useApp } from '@/scripts/appInstance'
 import {
@@ -99,7 +99,6 @@ import {
   copyToClipspace,
   pasteFromClipspace,
 } from '@/scripts/clipspace'
-import { useDialogService } from '@/services/dialogService'
 import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
 import type { SubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -119,6 +118,7 @@ import {
   isVideoOutput,
   migrateWidgetsValues,
 } from '@/utils/litegraphUtil'
+import { promptRenameWidget } from '@/utils/widgetUtil'
 import { getOrderedInputSpecs } from '@/workbench/utils/nodeDefOrderingUtil'
 
 type GeneratedSubgraphNode = typeof LGraphNode & {
@@ -283,17 +283,7 @@ export function getExtraOptionsForWidget(
     options.unshift({
       content: `${t('contextMenu.RenameWidget')}: ${widget.label ?? widget.name}`,
       callback: markNodeMenuCallback(async () => {
-        const newLabel = await useDialogService().prompt({
-          title: t('g.rename'),
-          message: t('g.enterNewNamePrompt'),
-          defaultValue: widget.label,
-          placeholder: widget.name,
-        })
-        if (newLabel === null) return
-        widget.label = newLabel || undefined
-        input.label = newLabel || undefined
-        widget.callback?.(widget.value)
-        useCanvasStore().canvas?.setDirty(true)
+        await promptRenameWidget(widget, node, t)
       }, `widget:${node.graph?.id}:${node.id}:${widget.name}:rename`),
     })
   }
@@ -892,7 +882,7 @@ export const useLitegraphService = () => {
           {
             content: 'Edit Subgraph Widgets',
             callback: () => {
-              usePropertiesPanelStore().openPanel('subgraph')
+              void useCommandStore().execute('Comfy.Graph.EditSubgraphWidgets')
             },
           },
           {
