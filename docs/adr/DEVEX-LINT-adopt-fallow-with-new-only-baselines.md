@@ -6,12 +6,6 @@ Date: 2026-06-29
 
 Accepted
 
-## Amendments
-
-Since this ADR, `fallow audit` gates CI on changed files through
-`ci-fallow.yaml`, which the E2E workflow's `preflight` job requires, and runs
-in the pre-push hook. knip still runs alongside it.
-
 ## Context
 
 We already run [knip](https://knip.dev/) in CI (the lint-format check) and in
@@ -42,11 +36,39 @@ overlap, the exceptions mirror the existing knip ones. No complexity threshold
 was lowered and no rule disabled; the baselines are a migration aid to shrink
 and re-save as code is cleaned up, not the target state.
 
-For now Fallow runs through the `pnpm` scripts and sits alongside knip. We have
-not wired `fallow audit` into CI or the pre-push hook, and we have not retired
-knip. The plan is to clear the remaining violations over time, shrinking the
-baselines as we go. Once they are small enough, we gate Fallow in CI to lock in
-the cleanup and stop backsliding.
+### Gating
+
+`fallow audit` gates every pull request and every merge-queue entry. The
+`fallow` job in `ci-tests-e2e.yaml` audits the change against its base
+(`HEAD^1` for a pull request, the queue base for `merge_group`). The
+`preflight` job fails unless that job succeeded, and the required
+`e2e-status` check fails whenever `preflight` does, so a new finding blocks the
+merge. Fallow has no required check of its own. The pre-push hook runs the same
+audit locally against the branch's base.
+
+Knip stays. Each finding class has one owning tool:
+
+| Finding class                  | Owner  | Gate                                                     |
+| ------------------------------ | ------ | -------------------------------------------------------- |
+| Unused files                   | knip   | `lint-and-format`, pre-push; Fallow through `e2e-status` |
+| Unused exports                 | knip   | `lint-and-format`, pre-push; Fallow through `e2e-status` |
+| Unused dependencies            | knip   | `lint-and-format`, pre-push; Fallow through `e2e-status` |
+| Duplication                    | Fallow | `e2e-status` through `preflight`, pre-push               |
+| Complexity                     | Fallow | `e2e-status` through `preflight`, pre-push               |
+| Unused class and store members | Fallow | `e2e-status` through `preflight`, pre-push               |
+
+Fallow's dead-code rules for unused files, exports, and dependencies keep their
+default `error` severity, so a new finding in those classes also fails
+`e2e-status` through Fallow. Knip still owns them: when the two tools disagree,
+knip's exception list is the reference and `.fallowrc.jsonc` mirrors it. Fallow
+also reports import cycles, which dependency-cruiser owns.
+
+### Baselines
+
+The pull request that removes, moves, or splits baselined code re-saves the
+affected file in `.fallow-baselines/`. No one owns a periodic refresh. A
+baseline only ever shrinks or follows code it already covered; adding a new
+finding to it needs the same justification as a new entry in `.fallowrc.jsonc`.
 
 ## Consequences
 
@@ -59,7 +81,10 @@ the cleanup and stop backsliding.
 
 ### Negative
 
-- Two overlapping tools until we either wire Fallow into the gates or drop knip.
+- Two tools gate unused files, exports, and dependencies, so an exception has
+  to be recorded in both `knip.config.ts` and `.fallowrc.jsonc`.
+- Fallow's verdict reaches branch protection only through `e2e-status`, so a
+  Fallow failure reads as an E2E failure until the reader opens `preflight`.
 - A baseline can hide a new instance of an already-baselined pattern when it
   lands in an already-baselined file; baselines need re-saving as code changes.
 - Contributors have to learn which findings are real and which belong in the
@@ -67,8 +92,6 @@ the cleanup and stop backsliding.
 
 ## Notes
 
-Open follow-ups, each with a tracking issue:
-
-- Decide whether `fallow audit` should run in CI or pre-push, and whether it
-  replaces knip there:
-  [#14769](https://github.com/Comfy-Org/ComfyUI_frontend/issues/14769).
+Gating was decided in
+[#14769](https://github.com/Comfy-Org/ComfyUI_frontend/issues/14769) and wired
+in [#18760](https://github.com/Comfy-Org/ComfyUI_frontend/pull/18760).
