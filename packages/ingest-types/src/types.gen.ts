@@ -6177,18 +6177,71 @@ export type CatalogRetryAnswer = {
 }
 
 /**
+ * Coupled flat-file public search bundle manifest returned by `GET /api/v1/catalog/search-bundle`. Additive only; clients must ignore unknown fields.
+ */
+export type CatalogSearchBundle = {
+  /**
+   * Flat list of every immutable file in the coupled bundle (`weights.bin`, `tokenizer.model`, `search_bank.npz`, `GEMMA_TERMS_OF_USE.txt`, `NOTICE`); clients compute total download size by summing `files[].bytes`.
+   */
+  files: Array<CatalogSearchBundleFile>
+  /**
+   * Encoder bundle revision (for example `v1`) used for local cache keying and diagnostics.
+   */
+  model_version: string
+  /**
+   * Catalog snapshot hash echoed in `X-Catalog-Snapshot`; changes on every catalog publish or ranking refresh.
+   */
+  snapshot_id: string
+}
+
+/**
+ * One content-addressed immutable file in the coupled search bundle, with primary CDN and optional non-GCS China-reachable mirror HTTPS URLs.
+ */
+export type CatalogSearchBundleFile = {
+  /**
+   * Exact file size in bytes.
+   */
+  bytes: number
+  /**
+   * Optional Mainland-China-reachable non-GCS HTTPS mirror URL pointing at a digest-specific immutable path.
+   */
+  mirror_url?: string
+  /**
+   * Clean relative POSIX file path inside the coupled search bundle cache directory (for example `weights.bin`, `tokenizer.model`, `catalog.json`, `vecs.npz`, `taxonomy.toml`, `GEMMA_TERMS_OF_USE.txt`, `NOTICE`).
+   */
+  path: string
+  /**
+   * Exact SHA-256 digest of the file bytes, lower-case hex.
+   */
+  sha256: string
+  /**
+   * Primary public HTTPS CDN URL pointing at a digest-specific immutable path.
+   */
+  url: string
+}
+
+/**
  * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
  */
 export type CatalogTemplate = {
+  aliases?: Array<string>
   date?: string
   /**
    * The long description when one exists, else the description. Translated when a translation exists.
    */
   description: string
+  hardware?: {
+    provenance?: 'measured' | 'estimated' | 'unknown'
+    resident_gb?: number
+    vram_bound?: boolean
+  }
   /**
    * Left out on `cloud_templates`. On `local_templates` it holds only `local`, `desktop`, `mac` or `windows`.
    */
   includeOnDistributions?: Array<string>
+  inputModalities?: Array<
+    'none' | 'text' | 'image' | 'video' | 'audio' | '3d' | 'mask'
+  >
   /**
    * Sample input file name to its SHA-256, lower-case hex. It has exactly the keys of `inputUrls`.
    */
@@ -6218,13 +6271,19 @@ export type CatalogTemplate = {
    */
   name: string
   openSource?: boolean
+  outputType?: 'image' | 'video' | 'audio' | '3d' | 'text' | 'mixed'
   requiresCustomNodes?: Array<string>
+  requiresHfAuth?: boolean
+  sampleSearches?: Array<string>
   searchRank?: number
+  searchVisibility?: 'generic' | 'name_only' | 'hidden'
   /**
    * Download size in bytes. A plain JSON number with no format, as in the static index.json, so generated clients keep it exact (Go int) and sort it with number math (zod number, never BigInt).
    */
   size?: number
   tags?: Array<string>
+  taskCategory?: string
+  templateKind?: 'workflow' | 'app' | 'tutorial' | 'node_demo'
   /**
    * Paths to the one or two thumbnails in catalog media. On `cloud_templates` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local_templates` it always holds the catalog paths. It is positional: the thumbnail, then the comparison image. When the first cannot be delivered, it is empty.
    */
@@ -6232,6 +6291,10 @@ export type CatalogTemplate = {
   thumbnailVariant?: string
   title: string
   tutorialUrl?: string
+  /**
+   * Immutable catalog resource UID (`content_resources.uid`), when backed by a catalog resource.
+   */
+  uid?: string
   /**
    * Popularity: the template's Cloud runs over the last 14 days once the usage sync has run, else the record's own value
    */
@@ -13485,7 +13548,7 @@ export type CatalogTemplatesComfyuiVersion = string
 export type CatalogTemplatesCursor = string
 
 /**
- * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ * Query mode, `local_templates` only. The modal's distribution filter. When omitted on `local_templates`, templates restricted strictly to `["desktop"]` (Desktop-only) are excluded while unrestricted, `local`, `mac` and `windows` templates remain visible; pass `distribution=desktop` to include Desktop-only templates. 400 on `cloud_templates`.
  */
 export type CatalogTemplatesDistribution = Array<
   'local' | 'desktop' | 'mac' | 'windows'
@@ -18178,7 +18241,7 @@ export type ExchangeDesktopLoginCodeErrors = {
    */
   400: ErrorResponse
   /**
-   * Code verifier does not match the challenge
+   * Code verifier mismatch or a managed account claimed the code
    */
   403: ErrorResponse
   /**
@@ -18220,6 +18283,10 @@ export type RedeemDesktopLoginCodeErrors = {
    * Unauthorized - authentication required
    */
   401: ErrorResponse
+  /**
+   * Managed accounts cannot claim a login code because the Firebase custom token cannot inherit the sign-in deadline.
+   */
+  403: ErrorResponse
   /**
    * Unknown or expired code
    */
@@ -18264,7 +18331,7 @@ export type CreateDesktopWebSessionErrors = {
    */
   401: ErrorResponse
   /**
-   * `auth_type_not_allowed` (not an OAuth access token, or a token derived from one; answered by the auth policy), `CREDENTIAL_UNSUPPORTED` (not the Desktop grant's own access token), `insufficient_scope` (no `comfy-cloud:web-session:mint`), or `web_session_unavailable` (an SSO sign-in, or no single enabled Firebase account)
+   * `auth_type_not_allowed` (not an OAuth access token, or a token derived from one; answered by the auth policy), `CREDENTIAL_UNSUPPORTED` (not the Desktop grant's own access token), `insufficient_scope` (no `comfy-cloud:web-session:mint`), or `web_session_unavailable` (an SSO sign-in, or no single enabled Firebase account), or `managed_identity_refused` (the custom token cannot inherit the managed sign-in deadline)
    */
   403: ErrorResponse
   /**
@@ -26061,6 +26128,13 @@ export type DeleteUserdataFileErrors = {
    */
   404: string
   /**
+   * The file is a workflow file and several of the caller's live workflows have its
+   * workflow name, so the workflow saved from it cannot be told apart. Nothing is
+   * deleted or retired, and a retry gets the same answer while the name stays shared.
+   *
+   */
+  409: string
+  /**
    * Internal server error.
    */
   500: string
@@ -29160,6 +29234,47 @@ export type GetCccTypeSchemaResponses = {
 export type GetCccTypeSchemaResponse =
   GetCccTypeSchemaResponses[keyof GetCccTypeSchemaResponses]
 
+export type GetCatalogSearchBundleData = {
+  body?: never
+  headers?: {
+    /**
+     * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+     */
+    'Comfy-Usage-Source'?: string
+    /**
+     * An ETag from an earlier answer. A match returns 304.
+     */
+    'If-None-Match'?: string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/search-bundle'
+}
+
+export type GetCatalogSearchBundleErrors = {
+  /**
+   * `INVALID_REQUEST`: an unexpected query parameter or a query string the server cannot parse
+   */
+  400: ErrorResponse
+  /**
+   * `SEARCH_BUNDLE_DISABLED` when `CATALOG_SEARCH_BUNDLE_ENABLED` is false, `CATALOG_NOT_READY` when the pod has no validated bundle manifest yet, or an empty 503 when ingest cannot reach catalog-api
+   */
+  503: ErrorResponse
+}
+
+export type GetCatalogSearchBundleError =
+  GetCatalogSearchBundleErrors[keyof GetCatalogSearchBundleErrors]
+
+export type GetCatalogSearchBundleResponses = {
+  /**
+   * Active coupled flat-file search bundle manifest with `snapshot_id`, `model_version`, `files[]`, optional China-reachable `mirror_url`s, and deterministic strong `ETag`.
+   */
+  200: CatalogSearchBundle
+}
+
+export type GetCatalogSearchBundleResponse =
+  GetCatalogSearchBundleResponses[keyof GetCatalogSearchBundleResponses]
+
 export type ListCccWebsiteSectionDirectoryData = {
   body?: never
   headers?: {
@@ -29445,7 +29560,7 @@ export type ListCatalogTemplatesData = {
      */
     comfyui_version?: string
     /**
-     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     * Query mode, `local_templates` only. The modal's distribution filter. When omitted on `local_templates`, templates restricted strictly to `["desktop"]` (Desktop-only) are excluded while unrestricted, `local`, `mac` and `windows` templates remain visible; pass `distribution=desktop` to include Desktop-only templates. 400 on `cloud_templates`.
      */
     distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
     /**
@@ -29576,7 +29691,7 @@ export type HeadCatalogTemplatesData = {
      */
     comfyui_version?: string
     /**
-     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     * Query mode, `local_templates` only. The modal's distribution filter. When omitted on `local_templates`, templates restricted strictly to `["desktop"]` (Desktop-only) are excluded while unrestricted, `local`, `mac` and `windows` templates remain visible; pass `distribution=desktop` to include Desktop-only templates. 400 on `cloud_templates`.
      */
     distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
     /**
@@ -30953,7 +31068,7 @@ export type CreateWorkspaceApiKeyErrors = {
    */
   401: ErrorResponse
   /**
-   * Not a workspace member
+   * Workspace access denied or managed identity refused
    */
   403: ErrorResponse
   /**
@@ -30972,6 +31087,10 @@ export type CreateWorkspaceApiKeyErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * MANAGED_IDENTITY_BUSY means another transaction holds the managed registration lock. No key was created. Retry after a short delay.
+   */
+  503: ErrorResponse
 }
 
 export type CreateWorkspaceApiKeyError =
