@@ -1,7 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/vue'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { taskService } from '@/platform/tasks/services/taskService'
+import { api } from '@/scripts/api'
 
 import ModelImportProgressDialog from './ModelImportProgressDialog.vue'
 
@@ -27,14 +28,22 @@ function renderDialog() {
   return store
 }
 
+function holdCancellation() {
+  let accept!: () => void
+  vi.spyOn(taskService, 'cancelTask').mockReturnValue(
+    new Promise((resolve) => {
+      accept = () => resolve({ ok: true, value: 'cancelling' })
+    }),
+  )
+  return accept
+}
+
 describe('ModelImportProgressDialog cancellation', () => {
-  it('forwards the task ID and disables its cancel action while pending', async () => {
+  it('forwards the task ID once and keeps the pending action in the tab order', async () => {
     const user = userEvent.setup()
     const store = renderDialog()
-    vi.spyOn(store, 'cancelDownload').mockImplementation((taskId) => {
-      store.cancellingTaskIds.add(taskId)
-      return new Promise<never>(() => {})
-    })
+    const accept = holdCancellation()
+    const cancelDownload = vi.spyOn(store, 'cancelDownload')
 
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     const cancelButton = screen.getByRole('button', {
@@ -42,8 +51,18 @@ describe('ModelImportProgressDialog cancellation', () => {
     })
     await user.click(cancelButton)
 
-    expect(store.cancelDownload).toHaveBeenCalledWith('task-123')
-    expect(cancelButton).toBeDisabled()
+    expect(cancelButton).toHaveAttribute('aria-disabled', 'true')
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(cancelButton).toHaveFocus()
+    await user.keyboard('{Enter}[Space]')
+    expect(cancelDownload).toHaveBeenCalledExactlyOnceWith('task-123')
+
+    accept()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus(),
+    )
   })
 
   it.for([
@@ -85,19 +104,14 @@ describe('ModelImportProgressDialog cancellation', () => {
   it('leaves focus where the user moved it while cancellation is pending', async () => {
     const user = userEvent.setup()
     renderDialog()
-    let resolve: (
-      result: Awaited<ReturnType<typeof taskService.cancelTask>>,
-    ) => void = () => {}
-    vi.spyOn(taskService, 'cancelTask').mockImplementation(
-      () => new Promise((settle) => (resolve = settle)),
-    )
+    const accept = holdCancellation()
 
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     screen.getByRole('button', { name: 'Cancel Download' }).focus()
     await user.keyboard('{Enter}')
     const filterButton = screen.getByRole('button', { name: 'All' })
     filterButton.focus()
-    resolve({ ok: true, value: 'cancelling' })
+    accept()
 
     await waitFor(() =>
       expect(
@@ -107,6 +121,68 @@ describe('ModelImportProgressDialog cancellation', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(filterButton).toHaveFocus()
   })
+
+  it('does not reclaim focus when the next focused control disappears', async () => {
+    const user = userEvent.setup()
+    const store = renderDialog()
+    store.trackDownload('task-456', 'checkpoints', 'other.safetensors')
+    const accept = holdCancellation()
+
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const [cancel, other] = screen.getAllByRole('button', {
+      name: 'Cancel Download',
+    })
+    cancel.focus()
+    await user.keyboard('{Enter}')
+    other.focus()
+    expect(other).toHaveFocus()
+    store.downloadList[1].status = 'completed'
+    await nextTick()
+    expect(document.body).toHaveFocus()
+
+    accept()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Cancel Download' }),
+      ).toBeNull(),
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    expect(document.body).toHaveFocus()
+  })
+
+  it.for(['resolves', 'rejects'] as const)(
+    'stops tracking focus on unmount before the cancellation request %s',
+    async (outcome) => {
+      const user = userEvent.setup()
+      const store = renderDialog()
+      await user.click(screen.getByRole('button', { name: 'Expand' }))
+      const added = vi.spyOn(document, 'addEventListener')
+      let settle!: () => void
+      const response = new Promise<Response>((resolve, reject) => {
+        settle =
+          outcome === 'resolves'
+            ? () => resolve(new Response(null, { status: 204 }))
+            : () => reject(new Error('Network offline'))
+      })
+      vi.spyOn(api, 'fetchApi').mockReturnValueOnce(response)
+
+      await user.click(screen.getByRole('button', { name: 'Cancel Download' }))
+      const listener = added.mock.calls.find(([type]) => type === 'focusin')
+      expect(listener).toBeDefined()
+      const removed = vi.spyOn(document, 'removeEventListener')
+      cleanup()
+      expect(store.cancellingTaskIds.has('task-123')).toBe(true)
+      expect.soft(removed.mock.calls).toContainEqual(listener)
+
+      const next = document.body.appendChild(document.createElement('button'))
+      onTestFinished(() => next.remove())
+      next.focus()
+      settle()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(store.cancellingTaskIds.has('task-123')).toBe(false)
+      expect(next).toHaveFocus()
+    },
+  )
 
   it('leaves focus alone when Cancel is clicked without taking focus', async () => {
     const user = userEvent.setup()

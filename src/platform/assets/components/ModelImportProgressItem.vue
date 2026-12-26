@@ -82,8 +82,9 @@ const runningLabel = computed(() => {
         v-if="(isRunning || isPending) && !isBuildModel"
         variant="muted-textonly"
         size="sm"
-        :disabled="isCanceling"
-        @click="emit('cancel', job.taskId)"
+        :aria-disabled="isCanceling || undefined"
+        class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+        @click="!isCanceling && emit('cancel', job.taskId)"
       >
         {{ t('electronFileDownload.cancel') }}
       </Button>
