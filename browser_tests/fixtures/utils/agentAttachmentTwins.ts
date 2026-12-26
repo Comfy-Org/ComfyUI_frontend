@@ -138,23 +138,53 @@ export function imageColors(images: Locator): Promise<string[]> {
   )
 }
 
+/**
+ * Holds every read of a twin's bytes until the returned release is called.
+ * Release resolves once the held reads and every content hash they started
+ * have finished and the page has run what was waiting on them, so a test can
+ * assert where the compared pick ended up rather than racing it.
+ */
 export async function holdTwinReads(page: Page): Promise<() => Promise<void>> {
   await page.evaluate((name) => {
     const read = File.prototype.arrayBuffer
+    const digest = SubtleCrypto.prototype.digest
+    let pending = 0
     let release = () => {}
     const released = new Promise<void>((resolve) => {
       release = resolve
     })
-    Object.assign(window, { releaseTwinReads: release })
+    const settle = async () => {
+      release()
+      do await new Promise((resolve) => setTimeout(resolve, 0))
+      while (pending > 0)
+    }
+    Object.assign(window, { releaseTwinReads: settle })
     File.prototype.arrayBuffer = async function (this: File) {
-      if (this.name === name) await released
-      return read.call(this)
+      if (this.name !== name) return read.call(this)
+      pending++
+      try {
+        await released
+        return await read.call(this)
+      } finally {
+        pending--
+      }
+    }
+    SubtleCrypto.prototype.digest = async function (
+      this: SubtleCrypto,
+      ...args: Parameters<SubtleCrypto['digest']>
+    ) {
+      pending++
+      try {
+        return await digest.apply(this, args)
+      } finally {
+        pending--
+      }
     }
   }, TWIN_NAME)
   return () =>
     page.evaluate(() =>
       (
-        window as unknown as { releaseTwinReads: () => void }
+        window as unknown as { releaseTwinReads: () => Promise<void> }
       ).releaseTwinReads(),
     )
 }
