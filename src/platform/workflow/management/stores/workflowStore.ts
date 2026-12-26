@@ -84,6 +84,7 @@ import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
 import type {
   SyncWorkflowsOutcome,
   WorkflowRenameResult,
+  WorkflowSavedAsEvent,
   WorkflowStore,
 } from './workflowStoreTypes'
 export { ComfyWorkflow, type LoadedComfyWorkflow }
@@ -1116,6 +1117,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** A filesystem operation is currently in progress (e.g. save, rename, delete) */
   const isBusy = ref<boolean>(false)
   const workflowRenamed = createEventHook<ComfyWorkflow>()
+  const workflowSavedAs = createEventHook<WorkflowSavedAsEvent>()
   const userActivation = createEventHook<ComfyWorkflow>()
   function reportActivationError(error: unknown) {
     return reportError(error, {
@@ -1433,6 +1435,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     isPathClaimable,
     renameWorkflow,
     onWorkflowRenamed: workflowRenamed.on,
+    onWorkflowSavedAs: workflowSavedAs.on,
+    /** Announces that `target` is the file Save As made from `source`. */
+    reportSavedAs: (source: ComfyWorkflow, target: ComfyWorkflow) =>
+      void workflowSavedAs.trigger({ source, target }),
     onWorkflowForgotten: workflowForgotten.on,
     onUserActivation: (listener: (workflow: ComfyWorkflow) => unknown) =>
       userActivation.on(async (workflow) => {

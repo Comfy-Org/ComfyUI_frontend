@@ -512,6 +512,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           :answering-ask-ids
           :retry-blocked
           :paywall-presentation
+          :credits-stopped="creditsExhausted"
           @edit-prompt="composerRef?.replaceDraft($event)"
           @feedback="(id, vote) => emit('feedback', id, vote)"
           @answer-ask="

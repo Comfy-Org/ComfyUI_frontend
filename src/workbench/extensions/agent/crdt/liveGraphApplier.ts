@@ -2283,9 +2283,26 @@ export class LiveGraphApplier {
     liveNodes: readonly LGraphNode[],
     doc: Y.Doc | undefined,
   ): void {
+    // Loading renumbers a seed whose id a root node holds but keeps its link
+    // ids, so the document's wiring can name it when position and type tie.
+    const subgraph = liveNodes[0]?.graph
+    const linksById = doc
+      ? indexInteriorLinks(readSubgraphInteriorLinks(doc))(definitionId)
+      : undefined
+    const evidenceOf =
+      subgraph && linksById?.size
+        ? (node: LGraphNode) =>
+            linkedInteriors(subgraph, node, {
+              linksById,
+              slotNames: undefined,
+              resolve: (docId) => subgraph.getNodeById(toNodeId(docId)) ?? null,
+            })
+        : undefined
     this.interiorIds.set(
       definitionId,
-      pairInteriors(readDocInteriors(doc, definitionId, docTypes), liveNodes),
+      pairInteriors(readDocInteriors(doc, definitionId, docTypes), liveNodes, {
+        evidenceOf,
+      }),
     )
   }
 
@@ -4782,21 +4799,35 @@ function widgetsMatch(
  * Pairs document interiors with live nodes on evidence, never on count and
  * array position alone: an undo re-appends a node at the end of the live list,
  * and a stale canvas can still hold a node a peer has replaced with another of
- * the same type. Only seeds can rely on matching id and type;
- * else with the only live node its content identifies one-to-one (both
- * position and widgets for a stamped node, which may be a new peer); else, if
- * it is an unstamped seed, with the only unpaired live node of its type.
+ * the same type. Only seeds can rely on matching id and type.
+ * Given `evidenceOf`, wiring comes next: the one live node of a document
+ * node's type whose document links name that node and no other is that node,
+ * whatever its id or position. A live node whose links name only other nodes
+ * is not this one. Nodes without such links fall through, so a tie the wiring
+ * cannot break stays unpaired.
+ * Content matches must be unique in both directions. Stamped nodes need
+ * position and matching widgets, or position and ID evidence for a sink
+ * without serialized widgets. A remaining seed can pair with the only
+ * unpaired live node of its type if no other document node competes.
  * Anything else stays unpaired. `trustOrder` is for live nodes configured from
  * this exact list a moment ago, where order is evidence.
  */
 function pairInteriors(
   docInteriors: readonly DocInterior[],
   liveNodes: readonly LGraphNode[],
-  { trustOrder = false }: { trustOrder?: boolean } = {},
+  {
+    trustOrder = false,
+    evidenceOf,
+  }: {
+    trustOrder?: boolean
+    /** The interiors whose document links a live node holds. */
+    evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
+  } = {},
 ): InteriorMapping {
-  const pairing = new InteriorPairing(docInteriors, liveNodes)
+  const pairing = new InteriorPairing(docInteriors, liveNodes, evidenceOf)
   if (trustOrder) pairing.pairInOrder()
   else {
+    pairing.pairByLinks()
     pairing.pairByContent()
     pairing.pairSoleSeeds()
   }
@@ -4877,6 +4908,18 @@ class InteriorPairing {
       if (!claimed.has(node.id)) this.mapping.unpaired.add(String(node.id))
     return this.mapping
   }
+  /**
+   * Whether `node` may hold `interior` under another id. LiteGraph renumbers
+   * an interior whose saved id another graph holds, and the new id stays
+   * after that holder is deleted. On reopen, where the document's deletions
+   * are known, a current collision is therefore not required: an interior
+   * whose id no live node holds may be under a live id no document node
+   * holds, unless a deleted interior could be the one renumbered there.
+   */
+  private readonly renumbered: (
+    interior: DocInterior,
+    node: LGraphNode,
+  ) => boolean
   private docs: DocInterior[]
   private lives: LGraphNode[]
   private readonly evidenceOf: (node: LGraphNode) => ReadonlySet<string>
@@ -4890,7 +4933,24 @@ class InteriorPairing {
     docInteriors: readonly DocInterior[],
     liveNodes: readonly LGraphNode[],
     evidenceOf?: (node: LGraphNode) => ReadonlySet<string>,
+    removed?: ReadonlySet<string>,
   ) {
+    const graph = liveNodes[0]?.graph
+    const takenElsewhere = graph
+      ? nodeIdsOutside(graph.rootGraph, graph.id)
+      : new Set<string>()
+    const docIds = new Set(docInteriors.map((interior) => interior.id))
+    const liveIds = new Set(liveNodes.map((node) => String(node.id)))
+    // A deleted interior no live id holds may be the one renumbered onto
+    // `node`, so its replacement must not take it.
+    const formerIdsKnown =
+      removed !== undefined &&
+      [...removed].every((id) => docIds.has(id) || liveIds.has(id))
+    this.renumbered = (interior, node) =>
+      takenElsewhere.has(interior.id) ||
+      (formerIdsKnown &&
+        !liveIds.has(interior.id) &&
+        !docIds.has(String(node.id)))
     this.evidenceOf = evidenceOf ?? (() => NO_LINK_EVIDENCE)
     const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
     this.docs = []
@@ -4956,13 +5016,10 @@ class InteriorPairing {
       for (const interior of this.docs) {
         const node = only(
           this.open(interior).filter((live) =>
-            hasEvidence(interior, live, minimum),
+            hasEvidence(interior, live, minimum, this.renumbered),
           ),
         )
-        if (
-          node &&
-          only(this.docs.filter((doc) => hasEvidence(doc, node, minimum)))
-        ) {
+        if (node && only(this.contenders(node, minimum)) === interior) {
           // Position and widgets together identify the node. One of them
           // alone also fits the user's own copy of it.
           if (interiorEvidence(interior, node) >= 2) this.pair(interior, node)
@@ -4970,6 +5027,25 @@ class InteriorPairing {
         }
       }
     }
+  }
+
+  /**
+   * Document nodes with evidence for `node`. A stamped node that reaches it
+   * only as a possible renumbering yields to an unstamped seed: the seed was
+   * on the canvas when it loaded, and a peer's addition at its position was
+   * not, so the addition is built separately instead of hiding the seed.
+   */
+  private contenders(node: LGraphNode, minimum: number): DocInterior[] {
+    const docs = this.docs.filter((doc) =>
+      hasEvidence(doc, node, minimum, this.renumbered),
+    )
+    if (!docs.some((doc) => !doc.stamped)) return docs
+    return docs.filter(
+      (doc) =>
+        !doc.stamped ||
+        String(node.id) === doc.id ||
+        interiorEvidence(doc, node) === 2,
+    )
   }
 
   /** Pairs an unstamped seed that is the only unpaired node of its type. */
@@ -5053,26 +5129,27 @@ class InteriorPairing {
   }
 }
 
-/**
- * A stamped node may be a new peer, so it needs every piece of evidence. With
- * no widgets on either side a position and type are all the evidence there is.
- */
 function hasEvidence(
   interior: DocInterior,
   node: LGraphNode,
   minimum: number,
+  renumbered: (interior: DocInterior, node: LGraphNode) => boolean,
 ): boolean {
-  const widgetless =
-    !hasWidgetValues(interior.widgets) &&
-    !node.widgets?.some((widget) => widget.serialize !== false)
-  const required = interior.stamped && !widgetless ? 2 : minimum
-  return interiorEvidence(interior, node) >= required
+  const score = interiorEvidence(interior, node)
+  if (score < minimum) return false
+  if (!interior.stamped || score === 2) return true
+  return (
+    hasNoWidgets(interior.widgets) &&
+    !serializableWidgets(node).length &&
+    (String(node.id) === interior.id || renumbered(interior, node))
+  )
 }
 
-function hasWidgetValues(widgets: DocInterior['widgets']): boolean {
+function hasNoWidgets(widgets: DocInterior['widgets']): boolean {
+  if (widgets === undefined) return true
   return Array.isArray(widgets)
-    ? widgets.length > 0
-    : Object.keys(widgets ?? {}).length > 0
+    ? widgets.length === 0
+    : Object.keys(widgets).length === 0
 }
 
 function only<T>(items: readonly T[]): T | undefined {
@@ -5304,6 +5381,7 @@ function pairRecoveredInteriors({
     docInteriors,
     liveNodes.filter((node) => !deleted(node)),
     evidenceOf,
+    removed,
   )
   pairing.pairByLinks()
   pairing.pairByContent()

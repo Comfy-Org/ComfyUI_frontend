@@ -5184,7 +5184,7 @@
       "count": 1
     }
   },
-  "tools/ci/src/cicd/sanitize-fork-storybook-artifact.test.ts": {
+  "tools/ci/src/cicd/sanitize-fork-pages-artifact.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }

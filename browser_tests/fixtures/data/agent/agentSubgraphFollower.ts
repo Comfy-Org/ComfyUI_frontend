@@ -38,6 +38,18 @@ export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
     output_is_list: [false],
     output_name: ['CLIP'],
   },
+  AgentLatentSink: {
+    name: 'AgentLatentSink',
+    display_name: 'Agent Latent Sink',
+    description: '',
+    category: 'testing',
+    python_module: 'testing',
+    output_node: true,
+    input: { required: { samples: ['LATENT', { forceInput: true }] } },
+    output: [],
+    output_is_list: [],
+    output_name: [],
+  },
   CLIPTextEncode: {
     name: 'CLIPTextEncode',
     display_name: 'CLIP Text Encode',
@@ -88,6 +100,7 @@ export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
 const catalog: WidgetCatalog = {
   types: {
     AgentClipSource: { widget_order: [] },
+    AgentLatentSink: { widget_order: [] },
     CLIPTextEncode: { widget_order: ['text'] },
     KSampler: {
       widget_order: [
@@ -343,6 +356,37 @@ export function agentSubgraphReorderedInteriorFrames(): {
   return { initial, stepsEdit }
 }
 
+/** Frames whose document re-numbers and reverses the subgraph interiors. */
+export function agentSubgraphRenumberedInteriorFrames(): {
+  initial: HostFrame[]
+  stepsEdit: HostFrame
+} {
+  const workflow = structuredClone(subgraphWorkflow)
+  const renumber = (id: number) => (id === 10 || id === 11 ? id + 100 : id)
+  for (const definition of workflow.definitions.subgraphs) {
+    for (const node of definition.nodes) node.id = renumber(node.id)
+    for (const link of definition.links) {
+      link.origin_id = renumber(link.origin_id)
+      link.target_id = renumber(link.target_id)
+    }
+    definition.nodes.reverse()
+  }
+  const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
+  host.apply(initialOps)
+  const initial = host.initialSync()
+  const stepsEdit = host.apply([
+    {
+      op: 'set_widget',
+      node_id: 111,
+      widget: 'steps',
+      value: AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS,
+      path: [String(AGENT_SUBGRAPH_HOST_ID), '111'],
+      inner_widget: 'steps',
+    },
+  ])
+  return { initial, stepsEdit }
+}
+
 /** A host document seeded from one workflow (the asset by default), with no agent edits. */
 export function agentSubgraphHostDoc(
   workflow: WorkflowJSON = subgraphWorkflow,
@@ -387,6 +431,48 @@ export function agentSubgraphTwinPromptsWorkflow(): typeof subgraphWorkflow {
     } as unknown as (typeof workflow.nodes)[number])
   workflow.last_node_id = 12
   definition.state.lastNodeId = 12
+  return workflow
+}
+
+export const AGENT_SUBGRAPH_SINK_IDS = [13, 14] as const
+
+/**
+ * The asset with widgetless interior sinks 13 and 14 below the sampler, and
+ * root nodes with the same ids, so loading remaps both away from their
+ * document ids and only type and position can identify them.
+ */
+export function agentSubgraphWidgetlessSinksWorkflow(): typeof subgraphWorkflow {
+  const workflow = structuredClone(subgraphWorkflow)
+  const definition = workflow.definitions.subgraphs[0]
+  const sampler = definition.nodes.find((node) => node.id === 11)
+  if (!sampler) throw new Error('Subgraph asset is missing the sampler')
+  for (const [index, id] of AGENT_SUBGRAPH_SINK_IDS.entries()) {
+    definition.nodes.push({
+      id,
+      type: 'AgentLatentSink',
+      pos: [sampler.pos[0] + 420, sampler.pos[1] + index * 220],
+      size: [220, 60],
+      flags: {},
+      order: definition.nodes.length,
+      mode: 0,
+      inputs: [{ name: 'samples', type: 'LATENT', link: null }],
+      outputs: [],
+      properties: {},
+      widgets_values: [],
+    } as unknown as (typeof definition.nodes)[number])
+    workflow.nodes.push({
+      ...structuredClone(workflow.nodes[0]),
+      id,
+      type: 'AgentClipSource',
+      pos: [40, id * 40],
+      inputs: [],
+      outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+      widgets_values: [],
+      properties: {},
+    } as unknown as (typeof workflow.nodes)[number])
+  }
+  workflow.last_node_id = 14
+  definition.state.lastNodeId = 14
   return workflow
 }
 
