@@ -958,41 +958,55 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     return -1
   }
 
+  /** The slot ref that follows `ref`, counting a slot removed just after it. */
+  function refAfter(
+    ref: string,
+    nextId: string | undefined,
+  ): string | undefined {
+    if (!nextId) return undefined
+    for (const [key, slot] of removedSlots)
+      if (key !== ref && slot.after === ref) return key
+    return slotRef(nextId)
+  }
+
+  /**
+   * A chip without a source key can never be reattached, so slots anchored
+   * to it move to its neighbors instead of losing their place.
+   */
+  function forwardSlotsAnchoredTo(
+    ref: string,
+    before: string | undefined,
+    after: string | undefined,
+  ): void {
+    for (const [key, slot] of removedSlots) {
+      const anchoredBefore = slot.before === ref
+      if (!anchoredBefore && slot.after !== ref) continue
+      removedSlots.set(key, {
+        ...slot,
+        before: anchoredBefore ? (before ?? ref) : slot.before,
+        after: slot.after === ref ? after : slot.after,
+      })
+    }
+  }
+
   function rememberRemovedSlot(id: string): void {
     const ids = attachmentIds.value
     const index = ids.indexOf(id)
     if (index < 0) return
     const ref = slotRef(id)
-    const nextId = ids[index + 1]
+    const before = refAfter(ref, ids[index + 1])
     const after = index > 0 ? slotRef(ids[index - 1]) : undefined
-    // A slot removed from directly after this chip still sits between it
-    // and the next live chip.
-    const before = nextId
-      ? (Array.from(removedSlots).find(
-          ([key, slot]) => key !== ref && slot.after === ref,
-        )?.[0] ?? slotRef(nextId))
-      : undefined
     const sourceKey = assetsById.get(id)?.sourceKey
-    if (!sourceKey) {
-      // This chip can never be reattached, so slots anchored to it move to
-      // its neighbors instead of losing their place.
-      for (const [key, slot] of removedSlots) {
-        if (slot.before !== ref && slot.after !== ref) continue
-        removedSlots.set(key, {
-          ...slot,
-          before: slot.before === ref ? (before ?? ref) : slot.before,
-          after: slot.after === ref ? after : slot.after,
-        })
-      }
+    if (!sourceKey) return forwardSlotsAnchoredTo(ref, before, after)
+    if (!before) {
+      removedSlots.delete(sourceKey)
       return
     }
-    if (before)
-      removedSlots.set(sourceKey, {
-        before,
-        after,
-        file: attachmentFiles.get(id),
-      })
-    else removedSlots.delete(sourceKey)
+    removedSlots.set(sourceKey, {
+      before,
+      after,
+      file: attachmentFiles.get(id),
+    })
   }
 
   function removedSourceKeys(): string[] {
