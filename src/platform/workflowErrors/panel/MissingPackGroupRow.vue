@@ -258,6 +258,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -361,6 +362,10 @@ const askAgentLabel = computed(() =>
 )
 
 function handleAskAgent() {
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'error_tab_ask_agent_missing_pack_clicked',
+    element_group: 'errors_panel',
+  })
   void askAgentAboutIssues(buildMissingPackErrorContext(group, packLabel.value))
 }
 

@@ -1,6 +1,7 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -30,6 +31,8 @@ import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import { useErrorsTabRequestStore } from './errorsTabRequestStore'
 import TabErrors from './TabErrors.vue'
+vi.mock(import('@comfyorg/telemetry'))
+
 vi.mock(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: () =>
     fromAny<ReturnType<typeof useComfyRegistryService>, unknown>({
@@ -416,6 +419,11 @@ describe('TabErrors.vue', () => {
     expect(card).toHaveTextContent('Ask agent')
     await user.click(card)
 
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
+      button_id: 'error_tab_ask_agent_card_clicked',
+      element_group: 'errors_panel',
+    })
+
     const footer = screen.getByTestId('errors-footer-ask-agent')
     expect(footer).toHaveTextContent('Ask agent about 1 issue')
     await user.click(footer)
@@ -467,6 +475,10 @@ describe('TabErrors.vue', () => {
       'Ask agent about all 2 issues',
     )
     await user.click(screen.getByTestId('errors-footer-ask-agent'))
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
+      button_id: 'error_tab_ask_agent_all_clicked',
+      element_group: 'errors_panel',
+    })
     expect(askAgentMock.askAgentAboutIssues).toHaveBeenCalledTimes(1)
     expect(askAgentMock.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
       scope: 'all',
