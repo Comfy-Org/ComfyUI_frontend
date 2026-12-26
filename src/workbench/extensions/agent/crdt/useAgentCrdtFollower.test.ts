@@ -38,6 +38,7 @@ import type { GraphOperation } from './graphOperations'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
 import type { DocumentAbsence } from './liveGraphApplier'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
+import type { OwnsLinkInput } from './rejectedOpChanges'
 import {
   documentMayHaveMissedFrames,
   markDocumentCaughtUp,
@@ -163,7 +164,10 @@ const projectionState = vi.hoisted(() => {
         applied([], NO_NODES, 0, true),
     ),
     replaceOnNextFrame: vi.fn(),
-    discardPending: vi.fn((_workflowId: string): DocNodeDelta => NO_NODES),
+    discardPending: vi.fn(
+      (_workflowId: string, _ownsInput?: OwnsLinkInput): DocNodeDelta =>
+        NO_NODES,
+    ),
     noteLocalWrites: vi.fn(),
     settleLocalWrites: vi.fn(),
     destroy: vi.fn(),
@@ -3503,7 +3507,10 @@ describe('useAgentCrdtFollower', () => {
         catchUp: false,
       })
 
-      expect(projectionState.discardPending).toHaveBeenCalledWith('wf-1')
+      expect(projectionState.discardPending).toHaveBeenCalledExactlyOnceWith(
+        'wf-1',
+        expect.any(Function),
+      )
       expect(
         useTelemetry()?.trackAgentGraphProjection,
       ).toHaveBeenCalledExactlyOnceWith({
@@ -4047,6 +4054,38 @@ describe('useAgentCrdtFollower', () => {
       return { unmount, status, ownActor: ops[0].actor }
     }
 
+    it('allows read-back of the echoed connection while protecting a pending input', async () => {
+      const { unmount, enqueue } = mountFollower('wf-1', true, () => liveGraph)
+      enqueue(
+        [0, 1].map((slot) => ({
+          op: 'connect' as const,
+          link_id: 70 + slot,
+          from_node: '1',
+          from_slot: 0,
+          to_node: '5',
+          to_slot: slot,
+          link_type: 'IMAGE',
+        })),
+      )
+      await Promise.resolve()
+      const [, , ops] = clientState.sendOps.mock.calls[0]
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 42,
+        actor: ops[0].actor,
+        opIds: [ops[0].op_id],
+        catchUp: false,
+      })
+
+      expect(projectionState.applyFrame).not.toHaveBeenCalled()
+      expect(projectionState.discardPending).toHaveBeenCalledOnce()
+      const ownsInput = projectionState.discardPending.mock.calls[0][1]
+      assert(ownsInput)
+      expect(ownsInput('5', 0)).toBe(false)
+      expect(ownsInput('5', 1)).toBe(true)
+      unmount()
+    })
+
     it('merges the echo of this tab’s own ops without applying it to the graph', async () => {
       const { unmount, status, ownActor } = await mountAndSendOneOp()
       expect(ownActor).toMatch(/^human:anonymous:/)
@@ -4061,6 +4100,7 @@ describe('useAgentCrdtFollower', () => {
       expect(projectionState.applyFrame).not.toHaveBeenCalled()
       expect(projectionState.discardPending).toHaveBeenCalledExactlyOnceWith(
         'wf-1',
+        expect.any(Function),
       )
       expect(bridge().follower.claimLatestDeletions).toHaveBeenCalledOnce()
       expect(status().outcomes).toMatchObject({
