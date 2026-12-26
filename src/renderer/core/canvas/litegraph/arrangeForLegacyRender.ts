@@ -1,7 +1,11 @@
 import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import log from 'loglevel'
 
+import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { LayoutSource } from '@/renderer/core/layout/types'
 
 const logger = log.getLogger('arrangeForLegacyRender')
 
@@ -49,6 +53,26 @@ export function nodesInRenderOrder<T extends { zIndex: number }>(
     nodes,
   })
   return nodes
+}
+
+export function restoreNodeZOrder(
+  graph: LGraph,
+  order: SerializedNodeId[] | undefined,
+  remintedIds: ReadonlyMap<NodeId, NodeId>,
+): void {
+  if (!Array.isArray(order) || order.length !== graph._nodes.length) return
+
+  const ids = new Set<NodeId>()
+  for (const value of order) {
+    const id = parseNodeId(value)
+    if (id === null) return
+    const resolved = remintedIds.get(id) ?? id
+    if (!graph.getNodeById(resolved) || ids.has(resolved)) return
+    ids.add(resolved)
+  }
+
+  const mutations = useLayoutMutations(LayoutSource.Canvas)
+  for (const id of ids) mutations.bringNodeToFront(graph.rootGraph.id, id)
 }
 
 /**
