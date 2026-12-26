@@ -50,6 +50,7 @@ import type {
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
   AgentStarterPromptClickedMetadata,
+  AgentStarterPromptPersonalizationMetadata,
   AgentStopClickedMetadata,
   AgentThreadStartedMetadata,
   AgentWorkflowBoundMetadata,
@@ -561,6 +562,13 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: AgentStarterPromptClickedMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_STARTER_PROMPT_CLICKED, metadata)
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  trackAgentStarterPromptPersonalization(
+    metadata: AgentStarterPromptPersonalizationMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_STARTER_PROMPT_PERSONALIZATION, metadata)
   }
 
   trackAgentFreeUseNotice(metadata: AgentFreeUseNoticeMetadata): void {
