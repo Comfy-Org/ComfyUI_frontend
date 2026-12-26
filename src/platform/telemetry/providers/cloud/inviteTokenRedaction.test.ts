@@ -1,7 +1,7 @@
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { InAppPlugin } from '@customerio/cdp-analytics-browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 
@@ -42,7 +42,7 @@ function captureMixpanelRequests() {
       setRequestHeader() {}
       send(body: string) {
         const data = new URLSearchParams(body).get('data') ?? '[]'
-        sent.push(...JSON.parse(atob(data)))
+        sent.push(...[JSON.parse(atob(data))].flat())
         this.readyState = 4
         this.onreadystatechange()
       }
@@ -52,6 +52,8 @@ function captureMixpanelRequests() {
 }
 
 describe('invite token in the page URL', () => {
+  const userId = ref('user-1')
+
   beforeEach(() => {
     window.history.replaceState(
       {},
@@ -69,11 +71,7 @@ describe('invite token in the page URL', () => {
     vi.mocked(useCurrentUser).mockReturnValue({
       ...useCurrentUser(),
       onUserResolved: (callback) =>
-        watch(
-          () => 'user-1',
-          (id) => callback({ id }),
-          { immediate: true },
-        ),
+        watch(userId, (id) => callback({ id }), { immediate: true }),
     })
   })
 
@@ -126,14 +124,37 @@ describe('invite token in the page URL', () => {
     const provider = new MixpanelTelemetryProvider()
     provider.trackUserLoggedIn()
     await vi.dynamicImportSettled()
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    const queuedEvents = localStorage.getItem('__mpq_mp-token_ev')
+    const queuedProfileUpdates = localStorage.getItem('__mpq_mp-token_pp')
+    expect(sent).toEqual([])
+    expect(queuedEvents).toContain('$mp_web_page_view')
+    expect(queuedEvents).toContain('$identify')
+    expect(queuedEvents).toContain(TelemetryEvents.USER_LOGGED_IN)
+    expect(queuedProfileUpdates).toContain('$initial_referrer')
+    expect.soft(queuedEvents).not.toContain(TOKEN)
+    expect.soft(queuedProfileUpdates).not.toContain(TOKEN)
+
+    provider.trackSurvey('submitted', {
+      sourceOther: `https://cloud.comfy.org/?invite=${TOKEN}&from=email`,
+    })
     await vi.advanceTimersByTimeAsync(6_000)
+
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage is full', 'QuotaExceededError')
+    })
+    window.history.replaceState({}, '', `/cloud/survey?invite=${TOKEN}`)
+    userId.value = 'user-2'
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(1_000)
 
     const page = {
       $current_url: REDACTED_URL,
       $referrer: REDACTED_REFERRER,
       $initial_referrer: REDACTED_REFERRER,
     }
-    expect(sent).toEqual(
+    expect.soft(sent).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           event: '$mp_web_page_view',
@@ -144,7 +165,15 @@ describe('invite token in the page URL', () => {
         }),
         expect.objectContaining({
           event: '$identify',
-          properties: expect.objectContaining(page),
+          properties: expect.objectContaining({ ...page, $user_id: 'user-1' }),
+        }),
+        expect.objectContaining({
+          event: '$identify',
+          properties: expect.objectContaining({
+            ...page,
+            $user_id: 'user-2',
+            $current_url: `${window.location.origin}/cloud/survey?invite=[redacted]`,
+          }),
         }),
         expect.objectContaining({
           event: TelemetryEvents.USER_LOGGED_IN,
@@ -154,6 +183,9 @@ describe('invite token in the page URL', () => {
           $set_once: expect.objectContaining({
             $initial_referrer: REDACTED_REFERRER,
           }),
+        }),
+        expect.objectContaining({
+          $set: expect.objectContaining({ sourceOther: REDACTED_REFERRER }),
         }),
       ]),
     )
