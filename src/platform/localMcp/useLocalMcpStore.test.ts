@@ -9,7 +9,9 @@ import { LOCAL_MCP_USAGE_SOURCE } from '@/platform/localMcp/localMcpConnection'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { api } from '@/scripts/api'
 
+vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/queue/services/jobOutputCache'), { spy: true })
 
@@ -226,43 +228,100 @@ describe('useLocalMcpStore', () => {
       expect(store.connected).toBe(true)
     })
 
-    it('retries a finished job on the next queue refresh after a failed detail', async () => {
-      vi.mocked(getJobDetail)
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValue(detailWithSource(LOCAL_MCP_USAGE_SOURCE))
-      const store = useLocalMcpStore()
-      store.startWatching()
+    describe('queue refreshes', () => {
+      beforeEach(() => {
+        vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
+        vi.mocked(api.getHistory).mockImplementation(async () => [
+          task('job-1').job,
+        ])
+        vi.mocked(getJobDetail).mockResolvedValue(undefined)
+      })
 
-      const queueStore = useQueueStore()
-      queueStore.historyTasks = [task('job-1')]
-      await flush()
-      expect(store.connected).toBe(false)
+      it('retries a failed detail on an equivalent refresh and stops on connection', async () => {
+        vi.mocked(getJobDetail)
+          .mockResolvedValueOnce(undefined)
+          .mockResolvedValue(detailWithSource(LOCAL_MCP_USAGE_SOURCE))
+        const store = useLocalMcpStore()
+        store.startWatching()
+        const queue = useQueueStore()
+        await queue.update()
+        const tasks = queue.tasks
+        expect(store.connected).toBe(false)
+        expect(getJobDetail).toHaveBeenCalledExactlyOnceWith('job-1')
 
-      queueStore.pendingTasks = []
-      await flush()
+        await queue.update()
+        expect(queue.tasks).toBe(tasks)
+        expect(store.connected).toBe(true)
+        await queue.update()
+        expect(getJobDetail).toHaveBeenCalledTimes(2)
+        expect(trackLocalMcpEvent).toHaveBeenCalledTimes(1)
+      })
 
-      expect(getJobDetail).toHaveBeenCalledTimes(2)
-      expect(store.connected).toBe(true)
-    })
+      it('counts completed queue reads once each, including a queued refresh, up to three attempts', async () => {
+        useLocalMcpStore().startWatching()
+        const queue = useQueueStore()
+        await queue.update()
+        const refresh = queue.update()
+        await Promise.all([refresh, queue.updateFresh(), queue.update()])
+        expect(api.getQueue).toHaveBeenCalledTimes(3)
+        expect(getJobDetail).toHaveBeenCalledTimes(3)
+        await queue.update()
+        expect(getJobDetail).toHaveBeenCalledTimes(3)
+      })
 
-    it('gives up on a job after repeated unavailable details', async () => {
-      vi.mocked(getJobDetail).mockResolvedValue(undefined)
-      const store = useLocalMcpStore()
-      store.startWatching()
+      it('skips aborted reads and retries when only the queue succeeds', async () => {
+        useLocalMcpStore().startWatching()
+        const queue = useQueueStore()
+        await queue.update()
+        const abort = new DOMException('Aborted', 'AbortError')
+        vi.mocked(api.getQueue).mockRejectedValueOnce(abort)
+        vi.mocked(api.getHistory).mockRejectedValue(abort)
+        await queue.update()
+        expect(getJobDetail).toHaveBeenCalledTimes(1)
+        await queue.update()
+        expect(getJobDetail).toHaveBeenCalledTimes(2)
+      })
 
-      useQueueStore().historyTasks = [task('job-1')]
-      await flush()
-      useQueueStore().historyTasks = [task('job-1')]
-      await flush()
-      useQueueStore().historyTasks = [task('job-1')]
-      await flush()
-      useQueueStore().historyTasks = [task('job-1')]
-      await flush()
+      it('skips in-flight and successfully inspected jobs independently across restarts', async () => {
+        let finishOld: (detail: JobDetail) => void = () => {}
+        let finishNew: () => void = () => {}
+        const oldRead = new Promise<JobDetail>((resolve) => {
+          finishOld = resolve
+        })
+        const newRead = new Promise<undefined>((resolve) => {
+          finishNew = () => resolve(undefined)
+        })
+        vi.mocked(api.getHistory).mockImplementation(async () => [
+          task('job-1').job,
+          task('job-2').job,
+        ])
+        vi.mocked(getJobDetail)
+          .mockReturnValueOnce(oldRead)
+          .mockResolvedValueOnce(detailWithSource())
+          .mockReturnValueOnce(newRead)
+        const store = useLocalMcpStore()
+        store.startWatching()
+        const queue = useQueueStore()
+        await queue.update()
+        await queue.update()
+        expect(vi.mocked(getJobDetail).mock.calls).toEqual([
+          ['job-1'],
+          ['job-2'],
+        ])
 
-      expect(
-        vi.mocked(getJobDetail).mock.calls.filter(([id]) => id === 'job-1'),
-      ).toHaveLength(3)
-      expect(getJobDetail).toHaveBeenCalledTimes(3)
+        store.stopWatching()
+        store.startWatching()
+        finishOld(detailWithSource(LOCAL_MCP_USAGE_SOURCE))
+        await queue.update()
+        expect(store.connected).toBe(false)
+        expect(trackLocalMcpEvent).not.toHaveBeenCalled()
+        expect(getJobDetail).toHaveBeenCalledTimes(3)
+
+        finishNew()
+        await queue.update()
+        expect(getJobDetail).toHaveBeenCalledTimes(4)
+        expect(getJobDetail).toHaveBeenLastCalledWith('job-1')
+      })
     })
 
     it('ignores an inspection that finishes after stopWatching', async () => {

@@ -1,6 +1,6 @@
 import type { JobId } from '@comfyorg/api-client/executionTypes'
 import { defineStore } from 'pinia'
-import { computed, readonly, ref, watch } from 'vue'
+import { computed, onScopeDispose, readonly, ref, watch } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
@@ -69,6 +69,8 @@ export const useJobPreviewStore = defineStore('jobPreview', () => {
   watch(isPreviewEnabled, (enabled) => {
     if (!enabled) clearAllPreviews()
   })
+
+  onScopeDispose(clearAllPreviews)
 
   return {
     nodePreviewsByPromptId: readonly(nodePreviewsByPromptId),
