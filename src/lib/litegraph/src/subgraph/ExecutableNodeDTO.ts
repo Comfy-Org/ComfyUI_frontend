@@ -326,6 +326,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         this.node.outputs[slot].type,
         slot,
         type,
+        this.node.comfyDynamic?.autogrow,
       )
 
       if (matchingIndex === -1) {
