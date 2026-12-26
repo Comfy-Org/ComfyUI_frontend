@@ -44,6 +44,11 @@ import { assetService } from '@/platform/assets/services/assetService'
 import type { AssetPaginationOptions } from '@/platform/assets/services/assetService'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import {
+  extraNodesListing,
+  isLoadVaeModel,
+  LOAD_VAE_NODE,
+} from '@/platform/assets/utils/loadVaeModels'
 import { isCloud } from '@/platform/distribution/types'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { deploymentDownloads } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
@@ -55,17 +60,18 @@ import { WrappedList } from '@/utils/pagedList'
 import type { PagedList } from '@/utils/pagedList'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
-const IMAGE_COMPARE_COPY_PREFIXES = ['comfy.compare.', 'rgthree.compare.']
+const INPUT_COPY_PREFIXES = [
+  'comfy.bboxes.background',
+  'comfy.compare.',
+  'comfy.crop.input',
+  'rgthree.compare.',
+]
 
-export function withoutImageCompareCopies(
-  assets: readonly AssetItem[],
-): AssetItem[] {
+export function withoutInputCopies(assets: readonly AssetItem[]): AssetItem[] {
   return assets.filter(
     (asset) =>
       !asset.tags.includes('temp') ||
-      !IMAGE_COMPARE_COPY_PREFIXES.some((prefix) =>
-        asset.name.startsWith(prefix),
-      ),
+      !INPUT_COPY_PREFIXES.some((prefix) => asset.name.startsWith(prefix)),
   )
 }
 
@@ -193,7 +199,7 @@ export const useAssetsStore = defineStore('assets', () => {
           inputAssets.value = useAssetsQuery({ tags_any: ['input'] })
           flatOutputAssets.value = new WrappedList(
             useAssetsQuery({ tags_any: ['output', 'temp'] }),
-            withoutImageCompareCopies,
+            withoutInputCopies,
           )
           outputAssets.value = new WrappedList(
             flatOutputAssets.value,
@@ -201,7 +207,7 @@ export const useAssetsStore = defineStore('assets', () => {
           )
           allAssets.value = new WrappedList(
             useAssetsQuery({ tags_any: ['input', 'output', 'temp'] }),
-            withoutImageCompareCopies,
+            withoutInputCopies,
           )
         } else {
           inputAssets.value = historyInputs
@@ -536,6 +542,7 @@ export const useAssetsStore = defineStore('assets', () => {
       category: string,
       fetcher: (options: AssetPaginationOptions) => Promise<AssetResponse>,
       { restart = false }: ModelRefreshOptions = {},
+      accepts: (asset: AssetItem) => boolean = () => true,
     ): Promise<void> {
       if (!restart && pendingPromiseByCategory.has(category)) {
         return pendingPromiseByCategory.get(category)!
@@ -596,6 +603,7 @@ export const useAssetsStore = defineStore('assets', () => {
             }
 
             for (const asset of newAssets) {
+              if (!accepts(asset)) continue
               seenIds.add(asset.id)
               state.assets.set(asset.id, asset)
             }
@@ -711,6 +719,7 @@ export const useAssetsStore = defineStore('assets', () => {
         category,
         (opts) => assetService.getAssetsPageForNodeType(nodeType, opts),
         options,
+        nodeType === LOAD_VAE_NODE ? isLoadVaeModel : undefined,
       )
     }
 
@@ -952,6 +961,12 @@ export const useAssetsStore = defineStore('assets', () => {
         }).then(() => provider.nodeDef.name),
       )
 
+      const extraNodeUpdates = extraNodesListing(modelType).map((nodeType) =>
+        updateModelsForNodeType(nodeType, { restart: true }).then(
+          () => nodeType,
+        ),
+      )
+
       const tagUpdates = [
         updateModelsForTag(modelType, { restart: true }),
         updateModelsForTag('models', { restart: true }),
@@ -959,6 +974,7 @@ export const useAssetsStore = defineStore('assets', () => {
 
       const results = await Promise.allSettled([
         ...nodeTypeUpdates,
+        ...extraNodeUpdates,
         ...tagUpdates,
       ])
 

@@ -2,10 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
-import {
-  ensureSignedIn,
-  hasAgentCredential,
-} from '@/workbench/extensions/agent/services/agent/agentAuth'
+import { ensureSignedIn, hasAgentCredential } from '@/platform/auth/agentAuth'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -15,7 +12,7 @@ import { useAgentSubmissionPrerequisites } from './useAgentSubmissionPrerequisit
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 type WithConsent = AgentSubmissionPrerequisitesOptions['withConsent']
 

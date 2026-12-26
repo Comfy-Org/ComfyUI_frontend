@@ -23,10 +23,11 @@ import type { Toast } from '@/components/ui/toast/toastStore'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
   createWorkspaceRunEntry,
   workspaceRunEntry,
@@ -57,7 +58,6 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'

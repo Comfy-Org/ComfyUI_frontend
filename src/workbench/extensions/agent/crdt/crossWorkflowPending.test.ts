@@ -72,6 +72,7 @@ const projectionState = vi.hoisted(() => ({
   applyCollected: vi.fn(() => []),
   retryFailed: vi.fn(() => null),
   hasPendingFailure: vi.fn(() => false),
+  hasFailedRepair: vi.fn(() => false),
   revertRejected: vi.fn(() => []),
   replaceOnNextFrame: vi.fn(),
   discardPending: vi.fn(() => ({ added: [], removed: [] })),
@@ -109,6 +110,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     applyCollected = projectionState.applyCollected
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    hasFailedRepair = projectionState.hasFailedRepair
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
     discardPending = projectionState.discardPending

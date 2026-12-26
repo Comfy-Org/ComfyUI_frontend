@@ -108,6 +108,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     reconcileLinks = projectionState.reconcileLinks
     retryFailed = vi.fn(() => null)
     hasPendingFailure = vi.fn(() => false)
+    hasFailedRepair = vi.fn(() => false)
     revertRejected = vi.fn((): FrameOutcome => projectionState.notApplied())
     replaceOnNextFrame = vi.fn()
     discardPending = vi.fn(() => ({ added: [], removed: [] }))
@@ -127,7 +128,7 @@ vi.mock(
     spy: true,
   },
 )
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 import {
   destroyAgentPageSession,

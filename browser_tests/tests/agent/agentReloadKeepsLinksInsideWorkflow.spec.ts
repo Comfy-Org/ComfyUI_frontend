@@ -137,6 +137,55 @@ test.describe(
         .toEqual(workflowAInputs)
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25935#discussion_r5028594458
+    for (const [slot, name] of [IMAGE_1_NAME, IMAGE_2_NAME].entries()) {
+      test(`reopening an older file keeps the delivered replacement on ${name}`, async ({
+        autogrowHandWiredLink,
+      }) => {
+        const { page, host, hostSocket, readImageInputs } = autogrowHandWiredLink
+        const { saved, old } = await page.evaluate(async ({ id, input }) => {
+          const app = window.app!
+          const target = app.graph.getNodeById(id)!
+          const index = target.inputs.findIndex(i => i.name === input)
+          return { saved: (await app.graphToPrompt()).workflow, old: target.getInputLink(index)!.id }
+        }, { id: toNodeId(GPT_NODE_ID), input: IMAGE_2_NAME })
+        await expect.poll(() => host.link(old)).toBeDefined()
+        const original = host.link(old)
+        if (!Array.isArray(original) || typeof original[4] !== 'number') throw Error('Missing host input')
+        expect(String(original[1])).toBe(String(SOURCE_HAND_ID))
+        hostSocket.send(host.apply([{op:'disconnect', link_id:old, to_node:GPT_NODE_ID, to_slot:original[4]}]))
+        await expect.poll(readImageInputs).toEqual([workflowAInputs[0], workflowBInputs[1]])
+
+        // Keep the connect in flight until the older file has been loaded.
+        const flush = await page.evaluateHandle(() => {
+          const send = WebSocket.prototype.send
+          const queue: (() => void)[] = []
+          WebSocket.prototype.send = function(data) {
+            queue.push(() => send.call(this, data))
+          }
+          return () => {
+            WebSocket.prototype.send = send
+            for (const deliver of queue) deliver()
+          }
+        })
+        const fresh = await page.evaluate(async ({saved, name, id, source}) => {
+          const app = window.app!
+          const target = app.graph.getNodeById(id)!
+          const index = target.inputs.findIndex(i => i.name === name)
+          const link = app.graph.getNodeById(source)!.connect(0,target,index)!
+          if (target.getInputLink(index)?.origin_id !== source) throw Error('Missing local replacement')
+          const workflow = (app.extensionManager as WorkspaceStore).workflow.activeWorkflow!
+          await app.loadGraphData(saved,true,true,workflow)
+          return link.id
+        }, {saved,name,id:toNodeId(GPT_NODE_ID),source:toNodeId(SOURCE_AGENT_ID)})
+        expect(host.link(fresh)).toBeUndefined()
+        await flush.evaluate(deliver => deliver())
+        await expect.poll(() => host.link(fresh)).toEqual([fresh,String(SOURCE_AGENT_ID),0,String(GPT_NODE_ID),slot,'IMAGE'])
+        await expect.poll(async () => (await readImageInputs()).map(i => i.originNodeId)).toEqual(slot ? ['1','4',null] : ['4',null])
+        expect(host.link(old)).toBeUndefined()
+      })
+    }
+
     test('an in-place reload right after a hand-wired connect keeps that link', async ({
       autogrowHandWiredLink,
     }) => {
