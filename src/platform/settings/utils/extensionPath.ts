@@ -31,14 +31,23 @@ export function extensionNameFromPath(path: string): string {
 }
 
 export function normalizeDisabledExtensionPaths(value: unknown): string[] {
+  return [
+    ...new Set(
+      validateDisabledExtensionPaths(value).map(
+        (path) => canonicalExtensionPackPath(path) ?? path,
+      ),
+    ),
+  ]
+}
+
+/** Validates persisted values without discarding rollback-compatible aliases. */
+export function validateDisabledExtensionPaths(value: unknown): string[] {
   if (value === undefined) return []
   if (
     Array.isArray(value) &&
     value.every((path): path is string => typeof path === 'string')
   ) {
-    return [
-      ...new Set(value.map((path) => canonicalExtensionPackPath(path) ?? path)),
-    ]
+    return [...new Set(value)]
   }
 
   reportError(

@@ -7,6 +7,7 @@ import { api } from '@/scripts/api'
 import type { CustomNodeLoadFailure } from './customNodeScripts'
 import {
   getExtensionPath,
+  getExtensionSourcePath,
   loadCustomNodeScripts,
   reportCustomNodeLoadFailures,
   shouldLoadCustomNodeScript,
@@ -69,6 +70,20 @@ describe('getExtensionPath', () => {
         '/extensions/@v1-0123456789abcdef0123456789abcdef/main.js',
       ),
     ).toBeUndefined()
+  })
+})
+
+describe('getExtensionSourcePath', () => {
+  it('preserves the advertised revision scope for rollback compatibility', () => {
+    expect(
+      getExtensionSourcePath(
+        '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/nested/main.js',
+      ),
+    ).toBe('/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/')
+  })
+
+  it('rejects paths outside the extension namespace', () => {
+    expect(getExtensionSourcePath('/assets/main.js')).toBeUndefined()
   })
 })
 

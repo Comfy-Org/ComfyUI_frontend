@@ -66,6 +66,7 @@ type Registration =
 interface ExtensionPathState {
   paths: string[]
   disabledAtBoot: Set<string>
+  sourcePathsByCanonical: ReadonlyMap<string, readonly string[]>
 }
 
 export const useExtensionStore = defineStore('extension', () => {
@@ -78,6 +79,7 @@ export const useExtensionStore = defineStore('extension', () => {
   const extensionPathState = shallowRef<ExtensionPathState>({
     paths: [],
     disabledAtBoot: new Set(),
+    sourcePathsByCanonical: new Map(),
   })
   const extensionPaths = computed(() => extensionPathState.value.paths)
   const isSavingExtensionPaths = ref(false)
@@ -238,13 +240,17 @@ export const useExtensionStore = defineStore('extension', () => {
   }
 
   function loadExtensionPaths(paths: string[], disabledAtBoot: string[]) {
+    const sourcePathsByCanonical = new Map<string, string[]>()
+    for (const sourcePath of paths) {
+      const canonicalPath = canonicalExtensionPackPath(sourcePath) ?? sourcePath
+      const sources = sourcePathsByCanonical.get(canonicalPath) ?? []
+      if (!sources.includes(sourcePath)) sources.push(sourcePath)
+      sourcePathsByCanonical.set(canonicalPath, sources)
+    }
     extensionPathState.value = {
-      paths: [
-        ...new Set(
-          paths.map((path) => canonicalExtensionPackPath(path) ?? path),
-        ),
-      ],
+      paths: [...sourcePathsByCanonical.keys()],
       disabledAtBoot: new Set(normalizeDisabledExtensionPaths(disabledAtBoot)),
+      sourcePathsByCanonical,
     }
   }
 
@@ -285,12 +291,25 @@ export const useExtensionStore = defineStore('extension', () => {
     if (isSavingExtensionPaths.value) return
 
     const canonicalPath = canonicalExtensionPackPath(path) ?? path
-    const previousDisabledPaths = getCurrentDisabledExtensionPaths()
+    const previousDisabledPaths = useSettingStore().get(
+      'Comfy.Extension.DisabledPacks',
+    )
+    const unrelatedDisabledPaths = previousDisabledPaths.filter(
+      (disabledPath) =>
+        (canonicalExtensionPackPath(disabledPath) ?? disabledPath) !==
+        canonicalPath,
+    )
+    const rollbackAliases =
+      extensionPathState.value.sourcePathsByCanonical.get(canonicalPath) ?? []
     const nextDisabledPaths = enabled
-      ? previousDisabledPaths.filter(
-          (disabledPath) => disabledPath !== canonicalPath,
-        )
-      : [...new Set([...previousDisabledPaths, canonicalPath])]
+      ? unrelatedDisabledPaths
+      : [
+          ...new Set([
+            ...unrelatedDisabledPaths,
+            canonicalPath,
+            ...rollbackAliases,
+          ]),
+        ]
     isSavingExtensionPaths.value = true
 
     try {

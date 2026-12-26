@@ -62,7 +62,7 @@ describe('extension path setting', () => {
     })
   })
 
-  it('migrates scoped paths while preserving unknown suffixes', () => {
+  it('preserves scoped aliases while deduplicating persisted paths', () => {
     const setting = CORE_SETTINGS.find(
       ({ id }) => id === 'Comfy.Extension.DisabledPacks',
     )
@@ -73,11 +73,13 @@ describe('extension path setting', () => {
         '/extensions/b@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/',
         '/extensions/c@v1-not-a-digest/',
         '/extensions/a/',
+        '/extensions/a/',
       ]),
     ).toEqual([
-      '/extensions/a/',
-      '/extensions/b/',
+      '/extensions/a@v1-0123456789ABCDEF0123456789ABCDEF/',
+      '/extensions/b@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/',
       '/extensions/c@v1-not-a-digest/',
+      '/extensions/a/',
     ])
   })
 })

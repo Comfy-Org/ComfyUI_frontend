@@ -34,6 +34,17 @@ export function getExtensionPath(script: string): string | undefined {
   }
 }
 
+/** Returns the exact pack root advertised by the server, including any revision scope. */
+export function getExtensionSourcePath(script: string): string | undefined {
+  try {
+    const pathname = new URL(script, window.location.href).pathname
+    const packSegment = pathname.match(/^\/extensions\/([^/]+)\//)?.[1]
+    return packSegment ? `/extensions/${packSegment}/` : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function isInlinedCloudExtension(script: string): boolean {
   try {
     const pathname = new URL(script, window.location.href).pathname
