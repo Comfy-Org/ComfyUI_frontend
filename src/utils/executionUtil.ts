@@ -14,6 +14,7 @@ import {
   ExecutableNodeDTO,
   LGraphEventMode,
 } from '@/lib/litegraph/src/litegraph'
+import { recordVirtualNodeFailure } from '@/platform/execution/diagnostics/recordVirtualNodeFailure'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
 
@@ -68,15 +69,18 @@ export const graphToPrompt = async (
       ? node.getInnerNodes(new Map())
       : [node]
     for (const innerNode of innerNodes) {
-      if (innerNode.isVirtualNode) {
+      if (!innerNode.isVirtualNode) continue
+      try {
         innerNode.applyToGraph?.()
+      } catch (error) {
+        recordVirtualNodeFailure({ graph, node: innerNode, error })
+        return Promise.reject(error)
       }
     }
   }
 
   const workflow = graph.serialize({ sortNodes })
 
-  // Remove localized_name from the workflow
   for (const node of workflow.nodes) {
     for (const slot of node.inputs ?? []) {
       delete slot.localized_name
@@ -113,9 +117,7 @@ export const graphToPrompt = async (
   }
 
   const output: ComfyApiWorkflow = {}
-  // Process nodes in order of execution
   for (const node of nodeDtoMap.values()) {
-    // Don't serialize muted nodes
     if (
       node.isVirtualNode ||
       node.mode === LGraphEventMode.NEVER ||
@@ -127,23 +129,14 @@ export const graphToPrompt = async (
     const inputs: ComfyApiWorkflow[string]['inputs'] = {}
     const { widgets } = node
 
-    // Store all widget values in the API prompt.
-    // Note: widget.options.serialize controls prompt inclusion (checked here).
-    // widget.serialize controls workflow persistence (checked by LGraphNode).
     if (widgets) {
       for (const [i, widget] of widgets.entries()) {
-        // Custom-node widgets can arrive without an options object.
         const { options } = widget as Partial<Pick<IBaseWidget, 'options'>>
         if (!widget.name || options?.serialize === false) continue
 
         const widgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
           : widget.value
-        // By default, Array values are reserved to represent node connections.
-        // We need to wrap the array as an object to avoid the misinterpretation
-        // of the array as a node connection.
-        // The backend automatically unwraps the object to an array during
-        // execution.
         inputs[widget.name] =
           widget.type === 'curve' && widgetValue != null
             ? { __type__: 'CURVE', __value__: widgetValue }
@@ -153,12 +146,10 @@ export const graphToPrompt = async (
       }
     }
 
-    // Store all node links
     for (const [i, input] of node.inputs.entries()) {
       const resolvedInput = node.resolveInput(i)
       if (!resolvedInput) continue
 
-      // Resolved to an actual widget value rather than a node connection
       if (resolvedInput.widgetInfo) {
         const { value } = resolvedInput.widgetInfo
         inputs[input.name] = Array.isArray(value) ? { __value__: value } : value
@@ -179,11 +170,7 @@ export const graphToPrompt = async (
     ).data
     output[node.id] = {
       inputs,
-      // TODO(huchenlei): Filter out all nodes that cannot be mapped to a
-      // comfyClass.
       class_type: node.comfyClass!,
-      // Ignored by the backend. Pack identity rides along so a re-imported
-      // prompt can offer install/locate for missing types.
       _meta: {
         title: node.title,
         ...(cnrId && { cnr_id: cnrId }),
@@ -193,7 +180,6 @@ export const graphToPrompt = async (
     }
   }
 
-  // Remove inputs connected to removed nodes
   for (const { inputs } of Object.values(output)) {
     for (const [i, input] of Object.entries(inputs)) {
       if (
