@@ -115,11 +115,24 @@ const routes: RouteRecordRaw[] = [
 
 const HANDOFF_ENTRY = { product: 'comfyui', return_to: 'platform_billing' }
 
+function handoffJourney({
+  correlation_id: id,
+}: LocationQuery): Record<string, string> {
+  return typeof id === 'string' && isContractIdentifier(id)
+    ? { correlation_id: id }
+    : {}
+}
+
 function handoffEntryPath(
   intent: BillingIntent,
+  arrival: LocationQuery,
   extra: Record<string, string> = {},
 ): string {
-  const query = new URLSearchParams({ ...HANDOFF_ENTRY, ...extra })
+  const query = new URLSearchParams({
+    ...HANDOFF_ENTRY,
+    ...extra,
+    ...handoffJourney(arrival),
+  })
   return `${billingIntentPath(intent)}?${query}`
 }
 
@@ -155,17 +168,17 @@ function handoffAutoTopUp(query: LocationQuery): Record<string, string> {
 
 function handoffLanding(query: LocationQuery): string {
   const { intent, amount_cents: amount } = query
-  if (intent === 'subscription') return handoffEntryPath('subscription')
+  if (intent === 'subscription') return handoffEntryPath('subscription', query)
   if (intent === 'checkout') {
     const choice = handoffPlanChoice(query.plan, query.team_credit_stop_id)
     if (!choice) return APP_ENTRY_PATH
     const operationId = query[ENTRY_PARAM_OPERATION]
     if (typeof operationId === 'string' && isContractIdentifier(operationId))
       choice[ENTRY_PARAM_OPERATION] = operationId
-    return handoffEntryPath('checkout', choice)
+    return handoffEntryPath('checkout', query, choice)
   }
   if (intent !== 'top-up') return APP_ENTRY_PATH
-  return handoffEntryPath('top-up', {
+  return handoffEntryPath('top-up', query, {
     amount_cents: handoffAmount(amount),
     ...handoffAutoTopUp(query),
   })

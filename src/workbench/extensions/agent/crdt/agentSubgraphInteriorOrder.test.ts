@@ -314,4 +314,68 @@ describe('PM-2809 subgraph interior identity', () => {
       })
     },
   )
+
+  it('pairs re-numbered interiors by type before position', () => {
+    const { subgraph, apply } = followerSession(
+      [
+        { id: 11, type: 'CLIPLoader' },
+        { id: 12, type: 'VAELoader' },
+        { id: 13, type: SAMPLER },
+      ],
+      [
+        { id: 81, type: SAMPLER },
+        { id: 82, type: 'CLIPLoader' },
+        { id: 83, type: 'VAELoader' },
+      ],
+    )
+
+    apply(setSteps(13, 7))
+
+    expect(steps(subgraph, 81)).toBe(7)
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        errorType: 'agent_graph_interior_type_mismatch',
+      }),
+    )
+  })
+
+  it('skips, never guesses, re-numbered interiors whose type is not unique', () => {
+    const { subgraph, apply } = followerSession(
+      [
+        { id: 11, type: 'CLIPLoader' },
+        { id: 12, type: SAMPLER },
+        { id: 13, type: SAMPLER },
+      ],
+      [
+        { id: 83, type: SAMPLER },
+        { id: 82, type: SAMPLER },
+        { id: 81, type: 'CLIPLoader' },
+      ],
+    )
+
+    apply(setSteps(12, 7))
+
+    expect(steps(subgraph, 82)).toBe(20)
+    expect(steps(subgraph, 83)).toBe(20)
+  })
+
+  it('never writes a re-numbered interior onto a node of another type', () => {
+    const { subgraph, apply } = followerSession(
+      [
+        { id: 11, type: 'CLIPLoader' },
+        { id: 12, type: SAMPLER },
+      ],
+      [
+        { id: 81, type: 'CLIPLoader' },
+        { id: 82, type: 'VAELoader' },
+      ],
+    )
+
+    apply(setSteps(12, 7))
+
+    expect(liveInterior(subgraph, 82)).toEqual({
+      vae_name: 'vae.safetensors',
+    })
+  })
 })

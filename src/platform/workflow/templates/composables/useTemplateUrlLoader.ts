@@ -5,6 +5,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import {
+  normalizeSearchAttribution,
+  parseTemplateUrlOpenSource,
+} from '@/platform/telemetry/utils/searchAttribution'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -24,6 +28,17 @@ import { useTemplateWorkflows } from './useTemplateWorkflows'
  * - Template, source, and mode parameters must match: ^[a-zA-Z0-9_-]+$
  * - Invalid formats are rejected with console warnings
  */
+type TemplateSearchOptions = Pick<
+  TemplateActivationOptions,
+  'openSource' | 'searchId' | 'searchSessionId'
+>
+
+type WithTemplateOptionsInput = {
+  mode: string | undefined
+  searchOptions: TemplateSearchOptions
+  activation?: TemplateActivationOptions
+}
+
 export function useTemplateUrlLoader() {
   const route = useRoute()
   const router = useRouter()
@@ -51,25 +66,34 @@ export function useTemplateUrlLoader() {
     return SUPPORTED_MODES.includes(mode as SupportedMode)
   }
 
-  /**
-   * Removes template, source, and mode parameters from URL
-   */
   const clearTemplateUrlIntent = () => {
     const newQuery = { ...route.query }
     delete newQuery.template
     delete newQuery.source
     delete newQuery.mode
+    delete newQuery.search_id
+    delete newQuery.search_session_id
+    delete newQuery.open_source
     clearPreservedQuery(TEMPLATE_NAMESPACE)
     return router.replace({ query: newQuery, hash: route.hash })
   }
 
-  const withTemplateMode = (
-    mode: string | undefined,
-    activation?: TemplateActivationOptions,
-  ): TemplateActivationOptions | undefined => {
-    if (mode !== 'linear') return activation
+  const withTemplateOptions = ({
+    mode,
+    searchOptions,
+    activation,
+  }: WithTemplateOptionsInput): TemplateActivationOptions | undefined => {
+    const hasSearchOptions =
+      searchOptions.openSource !== undefined ||
+      searchOptions.searchId !== undefined ||
+      searchOptions.searchSessionId !== undefined
+    const baseActivation =
+      hasSearchOptions || activation
+        ? { ...searchOptions, ...activation }
+        : undefined
+    if (mode !== 'linear') return baseActivation
     return {
-      ...activation,
+      ...baseActivation,
       onActivated(workflow) {
         activation?.onActivated?.(workflow)
         if (activation?.isCurrent?.() === false) return
@@ -79,39 +103,30 @@ export function useTemplateUrlLoader() {
     }
   }
 
-  /**
-   * Loads template from URL query parameters if present
-   * Handles errors internally and shows appropriate user feedback
-   * @returns the id of the template that loaded, if one did
-   */
-  const loadTemplateFromUrl = async (
-    deferCleanup = false,
-    activation?: TemplateActivationOptions,
-  ): Promise<{ id: string; source: string } | undefined> => {
+  const parseTemplateUrlParams = (): {
+    templateParam: string
+    sourceParam: string
+    modeParam: string | undefined
+  } | null => {
     const templateParam = route.query.template
-
-    if (!templateParam || typeof templateParam !== 'string') {
-      return
-    }
+    if (!templateParam || typeof templateParam !== 'string') return null
 
     if (!isValidParameter(templateParam)) {
       console.warn(
         `[useTemplateUrlLoader] Invalid template parameter format: ${templateParam}`,
       )
-      return
+      return null
     }
 
     const sourceParam = (route.query.source as string | undefined) || 'default'
-
     if (!isValidParameter(sourceParam)) {
       console.warn(
         `[useTemplateUrlLoader] Invalid source parameter format: ${sourceParam}`,
       )
-      return
+      return null
     }
 
     const modeParam = route.query.mode as string | undefined
-
     if (
       modeParam &&
       (typeof modeParam !== 'string' || !isValidParameter(modeParam))
@@ -119,7 +134,7 @@ export function useTemplateUrlLoader() {
       console.warn(
         `[useTemplateUrlLoader] Invalid mode parameter format: ${modeParam}`,
       )
-      return
+      return null
     }
 
     if (modeParam && !isSupportedMode(modeParam)) {
@@ -127,6 +142,35 @@ export function useTemplateUrlLoader() {
         `[useTemplateUrlLoader] Unsupported mode parameter: ${modeParam}. Supported modes: ${SUPPORTED_MODES.join(', ')}`,
       )
     }
+
+    return { templateParam, sourceParam, modeParam }
+  }
+
+  const buildTemplateSearchOptions = (): TemplateSearchOptions => {
+    const { searchId, searchSessionId } = normalizeSearchAttribution({
+      searchId: route.query.search_id,
+      searchSessionId: route.query.search_session_id,
+    })
+    const openSource = parseTemplateUrlOpenSource({
+      rawOpenSource: route.query.open_source,
+      hasSearchAttribution: Boolean(searchId),
+    })
+    return {
+      ...(openSource && { openSource }),
+      ...(searchId && { searchId }),
+      ...(searchSessionId && { searchSessionId }),
+    }
+  }
+
+  const loadTemplateFromUrl = async (
+    deferCleanup = false,
+    activation?: TemplateActivationOptions,
+  ): Promise<{ id: string; source: string } | undefined> => {
+    const params = parseTemplateUrlParams()
+    if (!params) return
+
+    const { templateParam, sourceParam, modeParam } = params
+    const searchOptions = buildTemplateSearchOptions()
 
     try {
       await templateWorkflows.loadTemplates()
@@ -138,7 +182,11 @@ export function useTemplateUrlLoader() {
       const result = await templateWorkflows.loadWorkflowTemplate(
         templateParam,
         sourceParam,
-        withTemplateMode(modeParam, activation),
+        withTemplateOptions({
+          mode: modeParam,
+          searchOptions,
+          activation,
+        }),
       )
 
       if (result !== 'loaded') return

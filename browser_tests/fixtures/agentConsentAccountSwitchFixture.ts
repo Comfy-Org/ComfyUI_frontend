@@ -4,13 +4,13 @@ import type {
   WebSessionResponse,
 } from '@comfyorg/ingest-types'
 import { agentConsentTelemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
-import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
+import { WEB_SESSION, WEB_SESSION_COOKIE } from '@e2e/fixtures/data/webSession'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
-const SWITCHED_ACCOUNTS = {
+export const SWITCHED_ACCOUNTS = {
   A: {
     uid: 'test-user-a',
     email: 'account-a@test.comfy.org',
@@ -33,6 +33,7 @@ type SwitchedAccount = keyof typeof SWITCHED_ACCOUNTS
 type Account = 'boot' | SwitchedAccount
 
 interface AccountSwitch {
+  prepareEmailLogin: () => Promise<void>
   readonly heldWorkspaceListReads: Account[]
   holdWorkspaceList: () => void
   releaseWorkspaceList: () => void
@@ -60,10 +61,15 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
         await route.fallback()
       })
       await page.route('**/api/auth/session', async (route) => {
+        if (route.request().method() === 'POST')
+          return route.fulfill(jsonRoute({ success: true }))
         if (route.request().method() !== 'GET') return route.fallback()
         if (account === 'boot') return route.fallback()
-        await route.fulfill(
-          jsonRoute({
+        await route.fulfill({
+          headers: {
+            'set-cookie': `${WEB_SESSION_COOKIE.name}=${SWITCHED_ACCOUNTS[account].uid}; Path=/; HttpOnly`,
+          },
+          ...jsonRoute({
             ...WEB_SESSION,
             user: {
               ...WEB_SESSION.user,
@@ -71,7 +77,7 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
               email: SWITCHED_ACCOUNTS[account].email,
             },
           } satisfies WebSessionResponse),
-        )
+        })
       })
       await page.route('**/api/auth/token', async (route) => {
         if (account === 'boot') return route.fallback()
@@ -103,51 +109,80 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
           })
         },
       )
-      await page.route(
-        '**/identitytoolkit.googleapis.com/**',
-        async (route) => {
+      async function prepareEmailLogin() {
+        await page.route('**/customers', (route) =>
+          route.request().method() === 'POST'
+            ? route.fulfill({ status: 201, json: { id: 'test-customer-e2e' } })
+            : route.fallback(),
+        )
+        await page.route(
+          '**/identitytoolkit.googleapis.com/**',
+          async (route) => {
+            const body = route.request().postData() ?? ''
+            if (route.request().url().includes('accounts:signInWithPassword')) {
+              const { email } = route.request().postDataJSON()
+              const next = (['A', 'B'] as const).find(
+                (key) => SWITCHED_ACCOUNTS[key].email === email,
+              )
+              if (!next) return route.fallback()
+              account = next
+              const user = SWITCHED_ACCOUNTS[next]
+              return route.fulfill(
+                jsonRoute({
+                  kind: 'identitytoolkit#VerifyPasswordResponse',
+                  localId: user.uid,
+                  email: user.email,
+                  displayName: user.displayName,
+                  idToken: user.idToken,
+                  registered: true,
+                  refreshToken: user.refreshToken,
+                  expiresIn: '3600',
+                }),
+              )
+            }
+            const owner = Object.values(SWITCHED_ACCOUNTS).find((a) =>
+              body.includes(a.idToken),
+            )
+            if (!owner) return route.fallback()
+            await route.fulfill(
+              jsonRoute({
+                kind: 'identitytoolkit#GetAccountInfoResponse',
+                users: [
+                  {
+                    localId: owner.uid,
+                    email: owner.email,
+                    displayName: owner.displayName,
+                    emailVerified: true,
+                    validSince: '0',
+                    lastLoginAt: String(Date.now()),
+                    createdAt: String(Date.now()),
+                  },
+                ],
+              }),
+            )
+          },
+        )
+        await page.route('**/securetoken.googleapis.com/**', async (route) => {
           const body = route.request().postData() ?? ''
           const owner = Object.values(SWITCHED_ACCOUNTS).find((a) =>
-            body.includes(a.idToken),
+            body.includes(a.refreshToken),
           )
           if (!owner) return route.fallback()
           await route.fulfill(
             jsonRoute({
-              kind: 'identitytoolkit#GetAccountInfoResponse',
-              users: [
-                {
-                  localId: owner.uid,
-                  email: owner.email,
-                  displayName: owner.displayName,
-                  emailVerified: true,
-                  validSince: '0',
-                  lastLoginAt: String(Date.now()),
-                  createdAt: String(Date.now()),
-                },
-              ],
+              access_token: owner.idToken,
+              expires_in: '3600',
+              token_type: 'Bearer',
+              refresh_token: owner.refreshToken,
+              id_token: owner.idToken,
+              user_id: owner.uid,
+              project_id: 'dreamboothy-dev',
             }),
           )
-        },
-      )
-      await page.route('**/securetoken.googleapis.com/**', async (route) => {
-        const body = route.request().postData() ?? ''
-        const owner = Object.values(SWITCHED_ACCOUNTS).find((a) =>
-          body.includes(a.refreshToken),
-        )
-        if (!owner) return route.fallback()
-        await route.fulfill(
-          jsonRoute({
-            access_token: owner.idToken,
-            expires_in: '3600',
-            token_type: 'Bearer',
-            refresh_token: owner.refreshToken,
-            id_token: owner.idToken,
-            user_id: owner.uid,
-            project_id: 'dreamboothy-dev',
-          }),
-        )
-      })
+        })
+      }
       await use({
+        prepareEmailLogin,
         heldWorkspaceListReads,
         holdWorkspaceList: () => {
           holding = true

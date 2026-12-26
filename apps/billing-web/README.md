@@ -227,6 +227,13 @@ PostHog adds `$feature/<flag>` to an event only once this origin has loaded
 the flags, so billing events wait for that load, at most three seconds,
 before they reach PostHog. The rollout cohort tiles split on those flags.
 
+A billing handoff tab may be signed in as another account than the browser, and
+holds a scoped session. It runs no RUM, and its PostHog keeps identity in
+memory, loads no flags or surveys, reads no ad click ids and never resets. Each
+event carries `entry_path: '/handoff'` and the link's `utm_*` tags and
+`correlation_id`; nothing else of the link's query is kept. A used or expired
+link counts as an anonymous visit.
+
 ### Attempt and operation events
 
 The SDK's operation lifecycle reports through `toBillingTelemetryEvent` from
