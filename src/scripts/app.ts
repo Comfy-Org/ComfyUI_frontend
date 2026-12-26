@@ -58,14 +58,11 @@ import {
   inputAsSerializable,
   LGraph,
   LGraphCanvas,
+  LGraphNode,
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type {
-  ISerialisedGraph,
-  Vector2,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
+import type { ISerialisedGraph, Vector2 } from '@/lib/litegraph/src/litegraph'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import {
@@ -359,6 +356,51 @@ function forwardActivationOptions(options?: GraphActivationOptions) {
 
 export function sanitizeNodeName(string: string) {
   return stripUnsafeNodeNameCharacters(string)
+}
+
+const originalMissingTypeField = 'comfyOriginalMissingType'
+
+function deleteOriginalMissingTypeMarker(target: object): void {
+  Reflect.deleteProperty(target, originalMissingTypeField)
+  const extensions = Reflect.get(target, 'extensions')
+  if (extensions !== null && typeof extensions === 'object')
+    Reflect.deleteProperty(extensions, originalMissingTypeField)
+}
+
+function restoreOriginalMissingTypes(
+  graph: LGraph,
+  originalMissingTypes: ReadonlyMap<FlattenableWorkflowNode, string>,
+): void {
+  if (originalMissingTypes.size === 0) return
+  const missingOriginals = new Set(originalMissingTypes.values())
+  for (const owner of [graph, ...graph.subgraphs.values()]) {
+    for (const live of owner.nodes) {
+      const serial = live.last_serialization
+      if (!serial) continue
+      const marked = Reflect.get(serial, originalMissingTypeField)
+      if (typeof marked === 'string') serial.type = marked
+      deleteOriginalMissingTypeMarker(serial)
+      deleteOriginalMissingTypeMarker(live)
+      const original =
+        typeof marked === 'string'
+          ? marked
+          : missingOriginals.has(serial.type)
+            ? serial.type
+            : undefined
+      if (original === undefined || live.constructor !== LGraphNode) continue
+      const sanitized = sanitizeNodeName(original)
+      if (live.type !== sanitized) live.type = sanitized
+      if (
+        !serial.title &&
+        (live.title === '' || live.title === live.constructor.title)
+      )
+        live.title = original
+    }
+  }
+  for (const [node, originalType] of originalMissingTypes) {
+    node.type = originalType
+    deleteOriginalMissingTypeMarker(node)
+  }
 }
 
 function isOwnedByWorkflow(graph: LGraph): boolean {
@@ -1600,6 +1642,7 @@ export class ComfyApp implements IComfyApp {
         })
       }
     }
+    const originalMissingTypes = new Map<FlattenableWorkflowNode, string>()
     try {
       beginGraphLoad(graph)
       let reset_invalid_values = false
@@ -1717,7 +1760,8 @@ export class ComfyApp implements IComfyApp {
             return
           }
           for (const n of nodes) {
-            if (isMissingType(n.type)) {
+            const originalType = originalMissingTypes.get(n) ?? n.type
+            if (isMissingType(originalType)) {
               const isMuted =
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
@@ -1728,17 +1772,28 @@ export class ComfyApp implements IComfyApp {
                   : String(n.id)
 
                 missingNodeTypes.push({
-                  type: n.type,
+                  type: originalType,
                   nodeId: executionId,
                   cnrId,
                   ...(displayName && {
                     hint: t('g.inSubgraph', { name: displayName }),
                   }),
-                  ...missingNodeReplacementFields(n.type, n),
+                  ...missingNodeReplacementFields(originalType, n),
                 })
               }
 
-              n.type = sanitizeNodeName(n.type)
+              const sanitizedType = sanitizeNodeName(originalType)
+              const sanitizedTypeIsRegistered =
+                sanitizedType !== originalType &&
+                sanitizedType in LiteGraph.registered_node_types
+              if (!sanitizedTypeIsRegistered) {
+                if (!originalMissingTypes.has(n))
+                  Object.assign(n, {
+                    [originalMissingTypeField]: originalType,
+                  })
+                n.type = sanitizedType
+              }
+              originalMissingTypes.set(n, originalType)
             }
           }
         }
@@ -1837,6 +1892,7 @@ export class ComfyApp implements IComfyApp {
             undefined,
             { preserveMountedNodeSizes: options.restoreHistory },
           )
+          restoreOriginalMissingTypes(graph, originalMissingTypes)
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion
 
@@ -2053,6 +2109,7 @@ export class ComfyApp implements IComfyApp {
         )
       }
     } finally {
+      restoreOriginalMissingTypes(graph, originalMissingTypes)
       if (graph !== this.rootGraph) {
         for (const subgraph of this.rootGraph.subgraphs.values()) {
           useSubgraphService().registerNewSubgraph(
