@@ -27,6 +27,7 @@ import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowP
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { subgraphHostWidgets } from '@e2e/fixtures/utils/subgraphHostInputs'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -90,12 +91,10 @@ test.describe(
       const widget = promotedText(page)
       await expect(widget).toHaveValue(demotedHostDocText)
       await widget.fill(demotedHostEditedText)
+      await expect(widget).toBeFocused()
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26100#discussion_r5061624020
       await widget.press('Tab')
-      await expect(
-        page.locator(
-          'input:focus, textarea:focus, [contenteditable=true]:focus',
-        ),
-      ).toHaveCount(0)
+      await expect(widget).not.toBeFocused()
       await nextFrame(page)
     }
 
@@ -243,6 +242,14 @@ test.describe(
           expect(hostValues(host)).toEqual(expectedValues)
           await expectCanvasWidgets(page, expectedText)
           await expect(promotedText(page)).toHaveValue(expectedText)
+          const nodes = new VueNodeHelpers(page)
+          await nodes
+            .getSubgraphEnterButton(String(AGENT_SUBGRAPH_HOST_ID))
+            .press('Enter')
+          const sampler = nodes.getNodeByTitle('KSampler')
+          await expect(
+            sampler.locator('.lg-slot--input[data-slot-type="LATENT"]'),
+          ).toHaveClass(/lg-slot--connected/)
         })
       })
     }
