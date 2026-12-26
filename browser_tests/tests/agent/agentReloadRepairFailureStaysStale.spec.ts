@@ -131,6 +131,17 @@ test.describe(
           .toBe('projection_failed')
       })
 
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057958446
+      await test.step('a second reload lacks the source and cannot repair the same link', async () => {
+        const missingSource = structuredClone(saved)
+        missingSource.nodes = missingSource.nodes.filter(
+          (node) => String(node.id) !== String(SOURCE_A_ID),
+        )
+        await reloadInPlace(page, missingSource)
+        expect(await seedSlotOrigin(page)).toBeNull()
+        expect(await staleCause(page)).toBe('projection_failed')
+      })
+
       await test.step('an unrelated document update does not clear it', async () => {
         hostSocket.send(
           host.apply([

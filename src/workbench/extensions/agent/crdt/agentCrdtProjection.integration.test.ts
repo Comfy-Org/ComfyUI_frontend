@@ -296,6 +296,10 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
     expect(note.getInputLink(0)).toBeNull()
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    graph.remove(source)
+    projection.reconcileLinks(WORKFLOW_ID)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    graph.add(source)
 
     expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
       applied: true,

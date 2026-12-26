@@ -528,8 +528,15 @@ export class AgentCrdtProjection {
       },
       'merge',
     )
-    if (outcome.failureCount > 0)
-      target.failedRepair = { graph, links: new Set([...carried, ...links]) }
+    // A missing endpoint skips connect without incrementing failureCount.
+    const unresolved = [...links].filter(
+      (key) => !this.applier.documentLinkIsPresent(doc, key),
+    )
+    if (unresolved.length > 0)
+      target.failedRepair = {
+        graph,
+        links: new Set([...carried, ...unresolved]),
+      }
     return outcome
   }
 
