@@ -29,13 +29,13 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
 import { useDomClipping } from '@/composables/element/useDomClipping'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import { findFirstNode } from '@/lib/litegraph/src/utils/collections'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isComponentWidget, isDOMWidget } from '@/scripts/domWidget'
 import type { DomWidgetState } from '@/stores/domWidgetStore'
 
 import { reportDomWidgetMountFailure } from './domWidgetMountReporting'
+import { getDomWidgetClipNode } from './domWidgetZIndex'
 
 const { widgetState } = defineProps<{
   widgetState: DomWidgetState
@@ -76,9 +76,8 @@ const updateDomClipping = () => {
   const lgCanvas = canvasStore.canvas
   if (!lgCanvas || !widgetElement.value) return
 
-  const selectedNode = findFirstNode(lgCanvas.selectedItems)
+  const selectedNode = getDomWidgetClipNode(lgCanvas)
   if (!selectedNode) {
-    // Clear clipping when no node is selected
     updateClipPath(widgetElement.value, lgCanvas.canvas, false, undefined)
     return
   }
@@ -115,6 +114,7 @@ const { left, top } = useElementBounding(canvasStore.getCanvas().canvas)
 
 watch(
   [
+    widgetElement,
     () => widgetState.pos,
     () => widgetState.size,
     // Visibility transitions (e.g. LOD low_quality flipping) must refresh

@@ -90,7 +90,10 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
+import {
+  nodesInRenderOrder,
+  restoreNodeZOrder,
+} from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { changeCanvasSelection } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import {
   attachGroupLayout,
@@ -334,6 +337,7 @@ export interface LGraphExtra extends Dictionary<unknown> {
   reroutes?: SerialisableReroute[]
   linkExtensions?: { id: LinkId; parentId: RerouteId | undefined }[]
   linkPresentation?: Record<string, LinkPresentation>
+  nodeZOrder?: SerializedNodeId[]
   outputNamesVersion?: number
   outputNames?: NodeProperty
   ds?: DragAndScaleState
@@ -2872,6 +2876,7 @@ export class LGraph
     // Ensure auto-generated serialization data is removed from extra
     delete this.extra.linkExtensions
     delete this.extra.linkPresentation
+    delete this.extra.nodeZOrder
   }
 
   /**
@@ -2951,6 +2956,7 @@ export class LGraph
 
         const { created, endpointsFollowed } = layoutStore.transact(() => {
           const created = createConfiguredNodes(this, nodesData)
+          restoreNodeZOrder(this, data.extra?.nodeZOrder, created.remintedIds)
           const endpointsFollowed = followRemintedLinkEndpoints(
             this,
             addedLinkIds,

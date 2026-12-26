@@ -2806,6 +2806,27 @@ describe('ChangeTracker', () => {
       expect(tracker.activeState).toEqual(changed)
     })
 
+    it('saves stacking changes without creating undo steps', () => {
+      const initial = createState(2)
+      const tracker = createTracker(initial)
+      const nodeZOrder = initial.nodes.map((node) => node.id).reverse()
+      mockCanvasState({
+        ...initial,
+        extra: { nodeZOrder, ds: { scale: 2, offset: [20, 30] } },
+      })
+
+      tracker.prepareForSave()
+
+      expect(tracker.activeState.extra).toEqual({ nodeZOrder })
+      expect(initial.extra?.nodeZOrder).toBeUndefined()
+      expect(tracker.undoQueue).toEqual([])
+
+      mockCanvasState(initial)
+      tracker.prepareForSave()
+      expect(tracker.activeState.extra?.nodeZOrder).toBeUndefined()
+      expect(tracker.undoQueue).toEqual([])
+    })
+
     it('is a no-op when tracker is inactive', () => {
       const tracker = createTracker()
       const original = tracker.activeState

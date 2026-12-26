@@ -681,6 +681,17 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.commitCanvasSnapshot(currentState)
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
+    } else if (
+      !_.isEqual(
+        this.activeState.extra?.nodeZOrder,
+        currentState.extra?.nodeZOrder,
+      )
+    ) {
+      const extra = { ...this.activeState.extra }
+      const order = currentState.extra?.nodeZOrder
+      if (order === undefined) delete extra.nodeZOrder
+      else extra.nodeZOrder = order
+      this.activeState = { ...this.activeState, extra }
     }
     return true
   }
@@ -1067,9 +1078,12 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
 
-    // Compare extra properties ignoring ds
+    const layoutKeys = ['ds', 'nodeZOrder']
     if (
-      !_.isEqual(_.omit(a.extra ?? {}, ['ds']), _.omit(b.extra ?? {}, ['ds']))
+      !_.isEqual(
+        _.omit(a.extra ?? {}, layoutKeys),
+        _.omit(b.extra ?? {}, layoutKeys),
+      )
     )
       return false
 
