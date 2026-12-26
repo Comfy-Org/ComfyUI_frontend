@@ -198,6 +198,9 @@ test(
 // proves only its path until its document is read.
 test.describe('with tab restore', () => {
   test.use({ workflowSelectionSettings: { 'Comfy.Workflow.Persist': true } })
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063059783
+  // Setup plus a reload leaves little of the default budget on a loaded runner.
+  test.describe.configure({ timeout: 30_000 })
 
   async function reloadToCopy(page: Page) {
     const { panel, topbar } = picker(page)
@@ -258,6 +261,48 @@ test.describe('with tab restore', () => {
     },
   )
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063003196
+  test(
+    'opens the restored original from the copy after it was renamed while its document was read',
+    { tag: ['@cloud', '@agent'] },
+    async ({ page }) => {
+      const RENAMED = `${ORIGINAL} v2`
+      const originalPath = `workflows/${ORIGINAL}.json`
+      const { topbar, referenceOriginal, chip } = picker(page, RENAMED)
+      let heldRead: (() => Promise<void>) | undefined
+      await page.route(
+        (url) => decodeURIComponent(url.pathname).endsWith(`/${originalPath}`),
+        (route) => {
+          if (route.request().method() !== 'GET' || heldRead !== undefined)
+            return route.fallback()
+          return new Promise<void>((release) => {
+            heldRead = async () => {
+              await route.fallback()
+              release()
+            }
+          })
+        },
+      )
+      await reloadToCopy(page)
+      await expect.poll(() => heldRead !== undefined).toBe(true)
+
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.open()
+      await sidebar.renameWorkflow(sidebar.getPersistedItem(ORIGINAL), RENAMED)
+      await sidebar.close()
+      listedName = RENAMED
+      await expect(topbar.getWorkflowTab(RENAMED)).toBeVisible()
+      await heldRead!()
+
+      await expect(topbar.getActiveTab()).toHaveText(COPY)
+      await referenceOriginal()
+      const tabCount = await topbar.tabs.count()
+      await chip.click()
+      await expect(topbar.getActiveTab()).toHaveText(RENAMED)
+      await expect(topbar.tabs).toHaveCount(tabCount)
+    },
+  )
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062697906
   // Reading the restored original's document must not count as opening it,
   // or its first real open skips the missing resource scans.
@@ -268,6 +313,64 @@ test.describe('with tab restore', () => {
         'Comfy.RightSidePanel.ShowErrorsTab': true,
       },
     })
+
+    /**
+     * Serves the original with a missing resource and the real node
+     * definitions. With `failFirstRead`, the first read of the original's
+     * file loses the connection.
+     */
+    async function serveOriginalWith(
+      page: Page,
+      asset: string,
+      { failFirstRead = false } = {},
+    ) {
+      const originalPath = `workflows/${ORIGINAL}.json`
+      const saved = await page.evaluate(async (path) => {
+        const response = await fetch(
+          `/api/userdata/${encodeURIComponent(path)}`,
+        )
+        return response.text()
+      }, originalPath)
+      const withMissing = JSON.stringify({
+        ...JSON.parse(
+          readFileSync(`browser_tests/assets/missing/${asset}.json`, 'utf8'),
+        ),
+        id: JSON.parse(saved).id,
+      })
+      let failed = !failFirstRead
+      await page.route(
+        (url) => decodeURIComponent(url.pathname).endsWith(`/${originalPath}`),
+        (route) => {
+          if (route.request().method() !== 'GET') return route.fallback()
+          if (!failed) {
+            failed = true
+            return route.abort('connectionfailed')
+          }
+          return route.fulfill({
+            contentType: 'application/json',
+            body: withMissing,
+          })
+        },
+      )
+      // The boot mock knows no nodes. The real ones let a missing model or
+      // file be reported as such rather than as a missing node.
+      const nodeDefinitions = await (
+        await page.request.get(new URL('/api/object_info', page.url()).href)
+      ).json()
+      await page.route('**/api/object_info', (route) =>
+        route.fulfill(jsonRoute(nodeDefinitions)),
+      )
+    }
+
+    async function expectWarning(page: Page, group: string) {
+      const overlay = page.getByTestId(TestIds.dialogs.errorOverlay)
+      await expect(overlay).toBeVisible()
+      await overlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
+      await expect(
+        page.getByTestId(TestIds.propertiesPanel.errorsTab),
+      ).toBeVisible()
+      await expect(page.getByTestId(group)).toBeVisible()
+    }
 
     for (const { missing, asset, group } of [
       {
@@ -291,57 +394,33 @@ test.describe('with tab restore', () => {
         { tag: ['@cloud', '@agent'] },
         async ({ page }) => {
           const topbar = new Topbar(page)
-          const originalPath = `workflows/${ORIGINAL}.json`
-          const saved = await page.evaluate(async (path) => {
-            const response = await fetch(
-              `/api/userdata/${encodeURIComponent(path)}`,
-            )
-            return response.text()
-          }, originalPath)
-          const withMissing = JSON.stringify({
-            ...JSON.parse(
-              readFileSync(
-                `browser_tests/assets/missing/${asset}.json`,
-                'utf8',
-              ),
-            ),
-            id: JSON.parse(saved).id,
-          })
-          await page.route(
-            (url) =>
-              decodeURIComponent(url.pathname).endsWith(`/${originalPath}`),
-            (route) =>
-              route.request().method() === 'GET'
-                ? route.fulfill({
-                    contentType: 'application/json',
-                    body: withMissing,
-                  })
-                : route.fallback(),
-          )
-          // The boot mock knows no nodes. The real ones let a missing model or
-          // file be reported as such rather than as a missing node.
-          const nodeDefinitions = await (
-            await page.request.get(new URL('/api/object_info', page.url()).href)
-          ).json()
-          await page.route('**/api/object_info', (route) =>
-            route.fulfill(jsonRoute(nodeDefinitions)),
-          )
+          await serveOriginalWith(page, asset)
           await reloadToCopy(page)
 
           await topbar.getWorkflowTab(ORIGINAL).click()
           await expect(topbar.getActiveTab()).toHaveText(ORIGINAL)
-          const overlay = page.getByTestId(TestIds.dialogs.errorOverlay)
-          await expect(overlay).toBeVisible()
-          await overlay
-            .getByTestId(TestIds.dialogs.errorOverlaySeeErrors)
-            .click()
-          await expect(
-            page.getByTestId(TestIds.propertiesPanel.errorsTab),
-          ).toBeVisible()
-          await expect(page.getByTestId(group)).toBeVisible()
+          await expectWarning(page, group)
         },
       )
     }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063003193
+    test(
+      'opens the restored original from the copy and warns on first open after its first read failed',
+      { tag: ['@cloud', '@agent'] },
+      async ({ page }) => {
+        const { topbar, referenceOriginal, chip } = picker(page)
+        await serveOriginalWith(page, 'missing_nodes', { failFirstRead: true })
+        await reloadToCopy(page)
+
+        await referenceOriginal()
+        const tabCount = await topbar.tabs.count()
+        await chip.click()
+        await expect(topbar.getActiveTab()).toHaveText(ORIGINAL)
+        await expect(topbar.tabs).toHaveCount(tabCount)
+        await expectWarning(page, TestIds.dialogs.missingNodePacksGroup)
+      },
+    )
   })
 })
 

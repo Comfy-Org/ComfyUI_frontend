@@ -583,6 +583,11 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(storedBindings()).not.toHaveProperty('wf-draft')
   })
 
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    await nextTick()
+  }
+
   function savedTab(path: string, graphId: string): ComfyWorkflow {
     const tab = new ComfyWorkflow({ path, modified: 1, size: 1 })
     tab.originalContent = JSON.stringify({ ...blankGraph, id: graphId })
@@ -755,14 +760,173 @@ describe('agentWorkflowTabBindingStore', () => {
       expect(source.isLoaded).toBe(false)
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063003182
     it('does not take a file that replaced the original for it', async () => {
-      const read = storedFile('0f1e2d3c-4b5a-4968-8776-655443322110')
+      let bodyRead: Promise<string> | undefined
+      const read = vi.spyOn(api, 'getUserData').mockImplementation(async () => {
+        const response = new Response(
+          JSON.stringify({
+            ...blankGraph,
+            id: '0f1e2d3c-4b5a-4968-8776-655443322110',
+          }),
+        )
+        const text = response.text.bind(response)
+        response.text = () => (bodyRead = text())
+        return response
+      })
       const { source, bindings } = restore()
 
-      await vi.waitFor(() => expect(read).toHaveBeenCalled())
-      await nextTick()
+      await vi.waitFor(() => expect(bodyRead).toBeDefined())
+      await bodyRead
+      await settle()
+      expect(read).toHaveBeenCalledTimes(1)
       expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
       expect(source.isLoaded).toBe(false)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063003193
+    it.for([
+      ['rejected', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['answered 503', async () => new Response(null, { status: 503 })],
+    ] as const)(
+      'reads its document again after the first read %s',
+      async ([, firstRead]) => {
+        const read = vi
+          .spyOn(api, 'getUserData')
+          .mockImplementationOnce(firstRead)
+          .mockImplementation(
+            async () =>
+              new Response(
+                JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID }),
+              ),
+          )
+        const { source, bindings } = restore()
+
+        await vi.waitFor(
+          () =>
+            expect(bindings.tabPathFor('wf-source', 'document')).toBe(
+              sourcePath,
+            ),
+          { timeout: 3000 },
+        )
+        expect(read).toHaveBeenCalledTimes(2)
+        expect(source.isLoaded).toBe(false)
+      },
+    )
+
+    it('does not read a missing file again', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const read = vi
+        .spyOn(api, 'getUserData')
+        .mockImplementation(async () => new Response(null, { status: 404 }))
+      const { bindings } = restore()
+
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+      await settle()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await settle()
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
+    })
+
+    it('stops retrying a read that keeps failing', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const read = vi
+        .spyOn(api, 'getUserData')
+        .mockImplementation(async () => new Response(null, { status: 503 }))
+      const { bindings } = restore()
+
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+      await vi.advanceTimersByTimeAsync(60_000)
+      await settle()
+      expect(read).toHaveBeenCalledTimes(4)
+      expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
+    })
+
+    // Holds each read of the original's file open; other user data, such as
+    // the bookmarks index, is absent.
+    function workflowRead(
+      path: string,
+      finishReads: Array<(response: Response) => void>,
+    ): Promise<Response> {
+      if (!path.startsWith('workflows/Original'))
+        return Promise.resolve(new Response(null, { status: 404 }))
+      return new Promise((resolve) => finishReads.push(resolve))
+    }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063003196
+    it('finds the original at its new path when it is renamed during the read', async () => {
+      const renamedPath = 'workflows/Original renamed.json'
+      const finishReads: Array<(response: Response) => void> = []
+      const read = vi
+        .spyOn(api, 'getUserData')
+        .mockImplementation((path) => workflowRead(path, finishReads))
+      vi.spyOn(api, 'moveUserData').mockImplementation(
+        async () => new Response(JSON.stringify(renamedPath)),
+      )
+      const { workflows, bindings } = restore()
+      await vi.waitFor(() => expect(finishReads).toHaveLength(1))
+
+      await workflows.renameWorkflow(
+        workflows.getWorkflowByPath(sourcePath)!,
+        renamedPath,
+      )
+      await nextTick()
+      expect(storedBindings()).toMatchObject({
+        'wf-source': { saveAsSource: { tabPath: renamedPath } },
+      })
+      finishReads[0](
+        new Response(JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })),
+      )
+      await vi.waitFor(() => expect(finishReads).toHaveLength(2))
+      expect(read).toHaveBeenCalledWith(renamedPath)
+      expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
+
+      finishReads[1](
+        new Response(JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })),
+      )
+      await vi.waitFor(() =>
+        expect(bindings.tabPathFor('wf-source', 'document')).toBe(renamedPath),
+      )
+    })
+
+    it('does not take the renamed tab for the original when its new file is another document', async () => {
+      const renamedPath = 'workflows/Original renamed.json'
+      const finishReads: Array<(response: Response) => void> = []
+      vi.spyOn(api, 'getUserData').mockImplementation((path) =>
+        workflowRead(path, finishReads),
+      )
+      vi.spyOn(api, 'moveUserData').mockImplementation(
+        async () => new Response(JSON.stringify(renamedPath)),
+      )
+      const { workflows, bindings } = restore()
+      await vi.waitFor(() => expect(finishReads).toHaveLength(1))
+
+      await workflows.renameWorkflow(
+        workflows.getWorkflowByPath(sourcePath)!,
+        renamedPath,
+      )
+      await nextTick()
+      finishReads[0](
+        new Response(JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })),
+      )
+      await vi.waitFor(() => expect(finishReads).toHaveLength(2))
+      finishReads[1](
+        new Response(
+          JSON.stringify({
+            ...blankGraph,
+            id: '0f1e2d3c-4b5a-4968-8776-655443322110',
+          }),
+        ),
+      )
+      await settle()
+      expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062679923
@@ -837,6 +1001,41 @@ describe('agentWorkflowTabBindingStore', () => {
     await nextTick()
 
     expect(bindings.tabPathFor('wf-source', 'document')).toBe(sourcePath)
+    expect(bindings.tabPathFor('wf-source')).toBe(copyPath)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063003189
+  it('does not take a retained original for its document once it loads another file', async () => {
+    const sourcePath = 'workflows/Original.json'
+    const copyPath = 'workflows/Original copy.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    const { saveAsSource: _closed, ...elsewhere } = (
+      storedBindings() as Record<string, Record<string, unknown>>
+    )['wf-source']
+    const closedElsewhere = JSON.stringify({ 'wf-source': elsewhere })
+    localStorage.setItem(STORAGE_KEY, closedElsewhere)
+    storageEvent(STORAGE_KEY, closedElsewhere)
+    await nextTick()
+    expect(bindings.tabPathFor('wf-source', 'document')).toBe(sourcePath)
+
+    workflows.getWorkflowByPath(sourcePath)!.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: '0f1e2d3c-4b5a-4968-8776-655443322110',
+    })
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
     expect(bindings.tabPathFor('wf-source')).toBe(copyPath)
   })
 
