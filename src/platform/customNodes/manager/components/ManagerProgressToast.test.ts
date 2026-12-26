@@ -6,6 +6,7 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import en from '@/locales/en/main.json'
+import { useApplyChanges } from '@/platform/customNodes/manager/composables/useApplyChanges'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import { api } from '@/scripts/api'
 
@@ -24,15 +25,37 @@ vi.mock(
   import('@/platform/customNodes/manager/composables/useApplyChanges'),
   async () => {
     const { ref } = await import('vue')
-    return {
-      useApplyChanges: () => ({
-        isRestarting: ref(false),
-        isRestartCompleted: ref(false),
-        applyChanges: vi.fn(),
-      }),
+    const applyChangesState = {
+      isRestarting: ref(false),
+      isRestartCompleted: ref(false),
+      applyChanges: vi.fn(),
     }
+    return { useApplyChanges: () => applyChangesState }
   },
 )
+
+function renderToast() {
+  return render(ManagerProgressToast, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+    },
+  })
+}
+
+async function applyChangesAndRestart() {
+  const applyChangesState = useApplyChanges()
+  onTestFinished(() => {
+    applyChangesState.isRestartCompleted.value = false
+    vi.mocked(applyChangesState.applyChanges).mockReset()
+  })
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'Apply Changes' }))
+  const [onClose] = vi.mocked(applyChangesState.applyChanges).mock.lastCall!
+  applyChangesState.isRestartCompleted.value = true
+  await nextTick()
+  return () => onClose?.()
+}
 
 it('offers startup retry while keeping accepted tasks pending', async () => {
   const store = useComfyManagerStore()
@@ -576,6 +599,14 @@ it.for([
     },
   },
   {
+    name: 'finished with some failures',
+    announcement: 'To apply changes, please restart ComfyUI. 1 task failed',
+    arrange: (store: ReturnType<typeof useComfyManagerStore>) => {
+      store.succeededTasksIds = ['task']
+      store.failedTasksIds = ['failed']
+    },
+  },
+  {
     name: 'finished successfully',
     announcement: en.manager.restartToApplyChanges,
     arrange: (store: ReturnType<typeof useComfyManagerStore>) => {
@@ -595,4 +626,76 @@ it.for([
   expect(
     screen.getByText(announcement, { selector: '[role="status"]' }),
   ).toBeInTheDocument()
+})
+
+it('keeps reporting failed tasks after the restart instead of closing', async () => {
+  const store = useComfyManagerStore()
+  store.taskLogs = [
+    { taskId: 'success', taskName: 'Installing pack', logs: [] },
+  ]
+  store.succeededTasksIds = ['success']
+  store.failedTasksIds = ['failed']
+  renderToast()
+
+  const finishRestart = await applyChangesAndRestart()
+  store.failedTasksIds = []
+  finishRestart()
+  await nextTick()
+
+  expect(
+    screen.queryByText(en.manager.extensionsSuccessfullyInstalled),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByText(en.manager.restartCompleted, { selector: 'span' }),
+  ).toBeVisible()
+  expect(screen.getByText('1 task failed', { selector: 'span' })).toBeVisible()
+  expect(
+    screen.getByText(
+      'Restart complete. Installed extensions are ready to use. 1 task failed',
+      { selector: '[role="status"]' },
+    ),
+  ).toBeInTheDocument()
+  expect(store.taskLogs).toHaveLength(1)
+
+  expect(screen.getByRole('button', { name: 'Expand' })).toBeVisible()
+
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }))
+  expect(store.taskLogs).toHaveLength(0)
+})
+
+it('does not close a later batch when the restart timer fires after a manual close', async () => {
+  const store = useComfyManagerStore()
+  store.taskLogs = [
+    { taskId: 'success', taskName: 'Installing pack', logs: [] },
+  ]
+  store.succeededTasksIds = ['success']
+  renderToast()
+
+  const finishRestart = await applyChangesAndRestart()
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }))
+  store.taskLogs = [
+    { taskId: 'later', taskName: 'Installing another pack', logs: [] },
+  ]
+  finishRestart()
+
+  expect(store.taskLogs).toHaveLength(1)
+})
+
+it('closes after the restart when every task succeeded', async () => {
+  const store = useComfyManagerStore()
+  store.taskLogs = [
+    { taskId: 'success', taskName: 'Installing pack', logs: [] },
+  ]
+  store.succeededTasksIds = ['success']
+  renderToast()
+
+  const finishRestart = await applyChangesAndRestart()
+  expect(
+    screen.getByText(en.manager.extensionsSuccessfullyInstalled, {
+      selector: 'span',
+    }),
+  ).toBeVisible()
+  finishRestart()
+
+  expect(store.taskLogs).toHaveLength(0)
 })
