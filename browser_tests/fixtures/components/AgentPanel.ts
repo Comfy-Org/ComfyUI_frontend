@@ -3,6 +3,7 @@ import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { imageColors } from '@e2e/fixtures/utils/agentAttachmentTwins'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
@@ -413,6 +414,35 @@ export class AgentPanel {
         .waitFor({ state: 'visible', timeout: HAND_OVER_TIMEOUT })
         .then(() => 'workflowError' as const),
     ]).catch(() => 'ignored' as const)
+  }
+
+  async removeAttachmentAt(index: number, name: string): Promise<void> {
+    const chip = this.attachmentChips.nth(index)
+    const count = await this.attachmentChips.count()
+    await chip.hover()
+    await chip
+      .getByRole('button', {
+        name: enMessages.agent.removeAsset.replace('{name}', name),
+      })
+      .click()
+    await expect(this.attachmentChips).toHaveCount(count - 1)
+  }
+
+  async expectAttachmentColors(colors: string[]): Promise<void> {
+    await expect(
+      this.attachmentChips.getByRole('status', {
+        name: enMessages.agent.uploading,
+      }),
+    ).toHaveCount(0)
+    await expect
+      .poll(() => imageColors(this.attachmentChips.locator('img')))
+      .toEqual(colors)
+  }
+
+  async expectReplyImageColors(colors: string[]): Promise<void> {
+    await expect
+      .poll(() => imageColors(this.root.getByTestId('reply-image-preview')))
+      .toEqual(colors)
   }
 
   async removeAllAttachments(): Promise<void> {

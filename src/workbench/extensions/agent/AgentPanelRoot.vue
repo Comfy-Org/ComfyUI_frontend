@@ -95,6 +95,7 @@ import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferenc
 import { useAgentOnboardingPresentation } from './composables/agent/useAgentOnboardingPresentation'
 import { useAgentPaywallPresentation } from './composables/agent/useAgentPaywallPresentation'
 import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
+import { useAgentSaveAsTargetFollow } from './composables/agent/useAgentSaveAsTargetFollow'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
 import type { OffscreenBlankSendFailure } from './composables/agent/useAgentSession'
 import {
@@ -746,6 +747,12 @@ const gateHoldOnCurrentChat = computed(() => {
 const isSending = computed(
   () => sessionIsSending.value || gateHoldOnCurrentChat.value,
 )
+
+useAgentSaveAsTargetFollow({
+  boundWorkflowId: () => boundWorkflowId.value,
+  turnRunning: () => isSending.value || isStreaming.value,
+  showsOpenChat: (workflow) => remembersOpenChat(workflow),
+})
 
 conversationStore.adoptInitialBlankTab(
   workflowStore.activeWorkflow?.instanceId ?? null,
@@ -1440,6 +1447,15 @@ async function openChatForErroredWorkflow(
   }
   onNewChat('new_chat_button')
   return errorAttachRun
+}
+
+function remembersOpenChat(workflow: ComfyWorkflow): boolean {
+  const workflowId = followedCloudIdFor(workflow)
+  return (
+    workflowId !== undefined &&
+    threadId.value !== null &&
+    openChats.recall(workflowId) === threadId.value
+  )
 }
 
 function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {

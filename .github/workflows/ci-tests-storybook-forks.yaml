@@ -83,7 +83,7 @@ jobs:
           FORK_STORYBOOK_DIR: ${{ runner.temp }}/fork-storybook/storybook-static
         run: |
           if [ -d "$FORK_STORYBOOK_DIR" ]; then
-            bash tools/ci/src/cicd/sanitize-fork-storybook-artifact.sh "$FORK_STORYBOOK_DIR"
+            bash tools/ci/src/cicd/sanitize-fork-pages-artifact.sh "$FORK_STORYBOOK_DIR"
           fi
 
       - name: Handle Storybook Completion — deploy and generate section
