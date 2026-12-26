@@ -888,12 +888,17 @@ onBeforeUnmount(() => {
   background: var(--muted-foreground);
 }
 
-/* Reduced Motion */
-@media (max-width: 639px) {
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .help-center-menu {
+    width: 100%;
+  }
+
   .help-menu-item {
     height: 44px;
   }
 }
+
+/* Reduced Motion */
 
 @media (prefers-reduced-motion: reduce) {
   .help-menu-item {

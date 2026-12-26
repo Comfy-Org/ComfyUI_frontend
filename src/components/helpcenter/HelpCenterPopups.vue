@@ -107,6 +107,15 @@ const {
   right: calc(var(--sidebar-default-connected-width, 56px) + 1rem);
 }
 
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .help-center-popup {
+    width: min(
+      20rem,
+      calc(100vw - var(--sidebar-default-connected-width, 56px) - 2rem)
+    );
+  }
+}
+
 @keyframes slideInUp {
   from {
     opacity: 0;
