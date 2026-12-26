@@ -572,7 +572,10 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
           target: '-20',
           targetSlot: 0,
         }
-        return new Map([[definition, new Map([[String(id), record]])]])
+        const io = { inputs: [], outputs: ['out'] }
+        return new Map([
+          [definition, new Map([[String(id), [{ link: record, io }]]])],
+        ])
       },
     )
 
@@ -642,21 +645,20 @@ describe('LiveGraphApplier.applyChanges over a dropped renumbered output link', 
               new Map([
                 [
                   key,
-                  {
-                    id: 99,
-                    origin: '1',
-                    originSlot: 0,
-                    target: '-20',
-                    targetSlot: 0,
-                  },
+                  [
+                    {
+                      link: {
+                        id: 99,
+                        origin: '1',
+                        originSlot: 0,
+                        target: '-20',
+                        targetSlot: 0,
+                      },
+                      io: { inputs: [], outputs: ['first', 'second'] },
+                    },
+                  ],
                 ],
               ]),
-            ],
-          ]),
-          interiorLinkDeleteIoNames: new Map([
-            [
-              subgraph.id,
-              new Map([[key, { inputs: [], outputs: ['first', 'second'] }]]),
             ],
           ]),
         },

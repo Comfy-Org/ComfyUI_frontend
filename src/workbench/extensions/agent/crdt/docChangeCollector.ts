@@ -15,6 +15,7 @@ import {
 import type { InteriorLink } from './agentSubgraphDefinitions'
 import type {
   DefinitionIoNames,
+  DroppedInteriorLink,
   FrameChanges,
   NodeChange,
 } from './liveGraphApplier'
@@ -51,11 +52,7 @@ export class DocChangeCollector {
   private readonly interiorLinkDeletes = new Map<string, Set<string>>()
   private readonly interiorLinkDeleteRecords = new Map<
     string,
-    Map<string, InteriorLink>
-  >()
-  private readonly interiorLinkDeleteIoNames = new Map<
-    string,
-    Map<string, DefinitionIoNames>
+    Map<string, DroppedInteriorLink[]>
   >()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
@@ -139,13 +136,7 @@ export class DocChangeCollector {
       interiorLinkDeleteRecords: new Map(
         [...this.interiorLinkDeleteRecords].map(([definitionId, links]) => [
           definitionId,
-          new Map(links),
-        ]),
-      ),
-      interiorLinkDeleteIoNames: new Map(
-        [...this.interiorLinkDeleteIoNames].map(([definitionId, names]) => [
-          definitionId,
-          new Map(names),
+          new Map([...links].map(([key, dropped]) => [key, [...dropped]])),
         ]),
       ),
       interiorAdds: copyKeyed(this.interiorAdds),
@@ -176,7 +167,6 @@ export class DocChangeCollector {
     this.interiorDeletedLinks.clear()
     this.interiorLinkDeletes.clear()
     this.interiorLinkDeleteRecords.clear()
-    this.interiorLinkDeleteIoNames.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
     this.interiorRecoveredAdds.clear()
@@ -404,13 +394,12 @@ export class DocChangeCollector {
       if (after?.links.has(key)) continue
       addKeyed(this.interiorLinkDeletes, id, key)
       if (!link) continue
+      // A key can be dropped, reused and dropped again before take(); the
+      // canvas may still hold any of those links, so every record is kept
+      // with the slot names its indexes refer to.
       const records = this.interiorLinkDeleteRecords.get(id) ?? new Map()
-      records.set(key, link)
+      records.set(key, [...(records.get(key) ?? []), { link, io: before.io }])
       this.interiorLinkDeleteRecords.set(id, records)
-      // The record's slot indexes refer to the snapshot it was dropped from.
-      const ioNames = this.interiorLinkDeleteIoNames.get(id) ?? new Map()
-      ioNames.set(key, before.io)
-      this.interiorLinkDeleteIoNames.set(id, ioNames)
     }
   }
 

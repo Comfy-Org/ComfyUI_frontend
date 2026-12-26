@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
@@ -169,4 +170,78 @@ describe('LiveGraphApplier over two deferred boundary replacements', () => {
       host.destroy()
     },
   )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5063236101
+  // A link key dropped, re-added on another slot and dropped again before one
+  // take() must still remove the cable the canvas holds under the first record.
+  it('removes the original cable when a dropped link key is reused before take()', () => {
+    const { graph, subgraph, pipe } = liveSetup()
+    const [firstId] = subgraph.outputs[0].linkIds
+    const [secondId] = subgraph.outputs[1].linkIds
+    const base = subgraph.asSerialisable()
+    const host = mint(
+      {
+        nodes: [{ id: 10, type: subgraph.id }],
+        links: [],
+        definitions: { subgraphs: [base] },
+      },
+      { types: {} },
+    )
+    const doc = new Y.Doc()
+    const collector = new DocChangeCollector(doc)
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(host))
+    applier.applyChanges(
+      doc,
+      collector.take(),
+      { actor: 'peer', opIds: [] },
+      'merge',
+    )
+    expect(subgraph.links.size).toBe(2)
+
+    // 1. Drop `first`'s link and reorder the outputs to [second, first].
+    const reordered = withoutFirstLink(base, firstId, (outputs, links) => {
+      outputs.reverse()
+      links[0].target_slot = 0
+    })
+    Y.applyUpdate(doc, replace(host, reordered))
+    // 2. Reuse `first`'s key for a link into `second`, now at slot 0.
+    const reused = structuredClone(reordered)
+    const template = reused.links![0]
+    reused.links!.push({ ...template, id: firstId, target_slot: 0 })
+    const reusedOutputs = reused.outputs as unknown as MutableOutput[]
+    reusedOutputs[0].linkIds = [secondId, firstId]
+    Y.applyUpdate(doc, replace(host, reused))
+    // 3. Drop the reused key again.
+    Y.applyUpdate(doc, replace(host, reordered))
+
+    applier.applyChanges(
+      doc,
+      collector.take(),
+      { actor: 'peer', opIds: [] },
+      'merge',
+    )
+
+    const sinks = (g: Subgraph) =>
+      Object.fromEntries(
+        g.outputs.map((output) => [
+          output.name,
+          output.linkIds.map((id) => {
+            const link = g.links.get(id)
+            return link && [link.origin_id, link.origin_slot]
+          }),
+        ]),
+      )
+    const expected = { first: [], second: [[pipe.id, 0]] }
+    expect(sinks(subgraph)).toEqual(expected)
+
+    // The saved workflow reloads with the same sinks.
+    const reloaded = new LGraph()
+    reloaded.configure(structuredClone(graph.serialize()))
+    const [reloadedSubgraph] = reloaded.subgraphs.values()
+    expect(sinks(reloadedSubgraph)).toEqual(expected)
+    collector.destroy()
+    doc.destroy()
+    host.destroy()
+  })
 })

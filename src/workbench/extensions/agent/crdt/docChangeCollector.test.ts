@@ -353,21 +353,68 @@ describe('DocChangeCollector', () => {
     expect(changes.interiorLinkDeletes).toEqual(
       new Map([['def', new Set(['30', '31'])]]),
     )
-    expect(changes.interiorLinkDeleteRecords?.get('def')?.get('31')).toEqual(
-      expect.objectContaining({ targetSlot: 0 }),
-    )
-    expect(changes.interiorLinkDeleteIoNames).toEqual(
-      new Map([
+    const dropped = changes.interiorLinkDeleteRecords?.get('def')
+    expect(dropped?.get('30')).toEqual([
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: { inputs: [], outputs: ['first', 'second'] },
+      },
+    ])
+    expect(dropped?.get('31')).toEqual([
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: { inputs: [], outputs: ['second', 'first'] },
+      },
+    ])
+    expect(collector.take().interiorLinkDeleteRecords).toEqual(new Map())
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5063236101
+  it('keeps every record of a link key dropped, reused and dropped again', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const definition = (outputs: string[], target?: string) =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map([['1', docNode()]])],
+        ['outputs', outputs.map((name) => ({ name, type: 'INT' }))],
         [
-          'def',
-          new Map([
-            ['30', { inputs: [], outputs: ['first', 'second'] }],
-            ['31', { inputs: [], outputs: ['second', 'first'] }],
-          ]),
+          'links',
+          new Y.Map(
+            target === undefined
+              ? []
+              : [
+                  [
+                    '30',
+                    {
+                      id: 30,
+                      origin_id: 1,
+                      origin_slot: 0,
+                      target_id: -20,
+                      target_slot: outputs.indexOf(target),
+                    },
+                  ],
+                ],
+          ),
         ],
-      ]),
-    )
-    expect(collector.take().interiorLinkDeleteIoNames).toEqual(new Map())
+      ])
+    definitions.set('def', definition(['first', 'second'], 'first'))
+    collector.take()
+    definitions.set('def', definition(['second', 'first']))
+    definitions.set('def', definition(['second', 'first'], 'second'))
+    definitions.set('def', definition(['second', 'first']))
+
+    const dropped = collector.take().interiorLinkDeleteRecords?.get('def')
+
+    expect(dropped?.get('30')).toEqual([
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: { inputs: [], outputs: ['first', 'second'] },
+      },
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: { inputs: [], outputs: ['second', 'first'] },
+      },
+    ])
   })
 
   it('drops only absent descendants when an outer definition loses its container', () => {
