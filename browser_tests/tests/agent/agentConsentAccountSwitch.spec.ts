@@ -497,6 +497,10 @@ sessionTest.describe(
         await expect(agentPanel.openButton).toBeVisible()
         await expect(agentPanel.composer).toBeVisible()
         await expect(agentPanel.consentDialog).toHaveCount(0)
+        const tour = comfyPage.page.getByTestId('agent-coach-scrim')
+        await expect(tour).toBeVisible()
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(tour).toBeHidden()
         const prompt = 'Describe my workflow'
         await agentPanel.sendMessage(prompt)
         await agentPanel.expectUserMessages([prompt])
