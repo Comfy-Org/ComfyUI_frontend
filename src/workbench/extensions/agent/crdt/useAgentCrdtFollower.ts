@@ -28,6 +28,7 @@ import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { createUuidv4 } from '@/utils/uuid'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+import { createAdmittedLineages } from './admittedLineages'
 import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
 import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -1156,21 +1157,9 @@ function startAgentCrdtFollower(
       return wire ? [wire as unknown as Op] : []
     })
   const unacknowledgedOps = new Map<string, Op[]>()
-  // The lineage each admitted op was minted against, by op_id. Read per op
-  // when a hold is recorded, so an op minted before the lineage was known is
-  // never stamped with a lineage learned after it.
-  const admittedLineages = new Map<string, number | null>()
-  const noteAdmittedLineage = (
-    ops: readonly Op[],
-    lineageSeq: number | null,
-  ): void => {
-    for (const op of ops)
-      if (!admittedLineages.has(op.op_id))
-        admittedLineages.set(op.op_id, lineageSeq)
-  }
-  const forgetAdmittedLineages = (ops: readonly Op[]): void => {
-    for (const op of ops) admittedLineages.delete(op.op_id)
-  }
+  const admittedLineages = createAdmittedLineages()
+  const forgetAdmittedLineages = (ops: readonly Op[]): void =>
+    admittedLineages.forget(ops)
   const forgetUnacknowledgedOps = (workflowId: string | null): void => {
     if (workflowId === null) {
       unacknowledgedOps.clear()
@@ -1206,7 +1195,7 @@ function startAgentCrdtFollower(
       for (const op of ops) {
         if (known.has(op.op_id)) continue
         known.add(op.op_id)
-        const lineageSeq = admittedLineages.get(op.op_id) ?? null
+        const lineageSeq = admittedLineages.lineageOf(op.op_id)
         const entry = entries.find((e) => e.lineageSeq === lineageSeq)
         if (entry) entry.ops.push(op)
         else entries.push({ lineageSeq, ops: [op] })
@@ -1232,7 +1221,7 @@ function startAgentCrdtFollower(
       .filter((entry) => entry.lineageSeq === lineageSeq)
       .flatMap((entry) => entry.ops)
     if (ops.length === 0) return
-    noteAdmittedLineage(ops, lineageSeq)
+    admittedLineages.note(ops, lineageSeq)
     // Held like any local write until its echo or rejection, so a frame from
     // another actor arriving before the resend does not overwrite it.
     projection.noteLocalWrites(ops, workflowId)
@@ -1324,8 +1313,11 @@ function startAgentCrdtFollower(
       settleRestoredDeletes(outcome, workflowId, disposition)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
-    if (disposition === 'discarded') recordUnsynced()
-    else noteSettledHumanOps(outcome, workflowId)
+    if (disposition === 'discarded') {
+      // A discarded op is never resent, so nothing reads its lineage again.
+      forgetAdmittedLineages(outcome.ops)
+      recordUnsynced()
+    } else noteSettledHumanOps(outcome, workflowId)
   }
 
   let counterReadFailureReported = false
@@ -1474,7 +1466,12 @@ function startAgentCrdtFollower(
       const sender = senderFor(bridge.subscribedWorkflowId)
       admittedSenders.add(sender)
       const admitted = sender.admit(operations)
-      noteAdmittedLineage(admitted, bridge.currentLineageSeq)
+      // An op refused at admission has already settled and is never resent,
+      // so only replayable admissions are given a lineage.
+      admittedLineages.note(
+        admitted.filter((op) => admittedWire(op) !== undefined),
+        bridge.currentLineageSeq,
+      )
       unechoedInteriorAdds.noteSent(bridge.follower.doc, admitted)
       recordUnsynced()
     },
