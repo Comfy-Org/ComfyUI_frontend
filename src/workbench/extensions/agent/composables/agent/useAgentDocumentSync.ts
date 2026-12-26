@@ -83,6 +83,23 @@ export function useAgentDocumentSync({
   const graphActivity = useAgentGraphActivityStore()
   const tabActivity = useWorkflowTabActivityStore()
 
+  /**
+   * The live root graph, but only while it is the bound workflow's own graph.
+   * Opening another tab presents that tab's graph before the active workflow
+   * changes, so for a moment the binding still reads as active while the
+   * canvas already shows the other tab. Projecting then would write the bound
+   * document onto that tab; with no graph its changes stay collected and
+   * land when the bound workflow's graph is back on the canvas.
+   */
+  function boundCanvasGraph() {
+    if (!renderer.hasCanvas() || !useApp().isGraphReady) return null
+    const root = useApp().rootGraphOrUndefined ?? null
+    const bound = boundWorkflowId.value
+    if (root === null || bound === null) return root
+    const owned = boundOrOpenWorkflowFor(bound)?.graph ?? null
+    return owned === null || owned === root ? root : null
+  }
+
   const {
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
@@ -94,10 +111,7 @@ export function useAgentDocumentSync({
     userId: () => userId.value,
     identityReady: () => userId.value !== null,
     isTargetActive: isBoundWorkflowActive,
-    getGraph: () =>
-      renderer.hasCanvas() && useApp().isGraphReady
-        ? (useApp().rootGraphOrUndefined ?? null)
-        : null,
+    getGraph: boundCanvasGraph,
     events: {
       onAppliedUpdate({ workflowId, opIds, isLive }) {
         conversationStore.notifyCanvasCaughtUp({ workflowId, opIds, isLive })
