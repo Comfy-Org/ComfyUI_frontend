@@ -599,7 +599,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   // fallow-ignore-next-line unused-class-member
   trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
-    this.trackEvent(TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT, metadata)
+    this.trackEvent(TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED, metadata)
   }
 
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {

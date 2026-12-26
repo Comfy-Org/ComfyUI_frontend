@@ -14,9 +14,11 @@ export const DERIVED_WORKFLOW_SOURCE_PREFIX = 'derived-workflow:'
  *
  * `no_workflow` is the overwhelmingly common and entirely healthy case, so a
  * bare lifted/not-lifted counter would say nothing: it would bury a parser
- * regression under every ordinary photo someone attaches. `not_editor_workflow`
- * is the image that carries an API-format `prompt` and no editor graph, which
- * is the case BE-4259 owns and the one worth sizing before anyone builds it.
+ * regression under every ordinary photo someone attaches. `prompt_only` is the
+ * image that carries an API-format `prompt` and no editor graph, which is the
+ * case BE-4259 owns and the one worth sizing before anyone builds it.
+ * `not_editor_workflow` is a `workflow` entry that parses but is not an editor
+ * graph.
  */
 export type EmbeddedWorkflowLiftOutcome =
   | 'lifted'
@@ -183,8 +185,9 @@ export async function deriveWorkflowFile(
     return fail('serialize_error')
   }
 
-  report?.({ outcome: 'lifted', workflowBytes: serialized.length })
-  return new File([serialized], derivedWorkflowName(file.name), {
+  const derived = new File([serialized], derivedWorkflowName(file.name), {
     type: 'application/json',
   })
+  report?.({ outcome: 'lifted', workflowBytes: derived.size })
+  return derived
 }

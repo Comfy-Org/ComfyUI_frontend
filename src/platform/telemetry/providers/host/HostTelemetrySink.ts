@@ -506,7 +506,7 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   // fallow-ignore-next-line unused-class-member
   trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
-    this.capture(TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT, metadata)
+    this.capture(TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED, metadata)
   }
 
   /**
