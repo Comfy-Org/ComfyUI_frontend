@@ -25,6 +25,24 @@ function postedContents(posted: string[]): string[] {
   return posted.map((body) => (JSON.parse(body) as { content: string }).content)
 }
 
+function queuedSends(posted: string[]): number {
+  return postedContents(posted).filter((content) => content === QUEUED_PROMPT)
+    .length
+}
+
+/** Resolves once at least one transcript read happened and none for `quietMs`. */
+async function readsGoQuiet(reads: number[], quietMs = 1000): Promise<void> {
+  await expect
+    .poll(
+      () => {
+        const last = reads.at(-1)
+        return last !== undefined && Date.now() - last >= quietMs
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
+}
+
 async function answerSocketHandshakes(page: Page): Promise<void> {
   await page.routeWebSocket(/\/ws(?:\?|$)/, (ws) => {
     ws.send(
@@ -46,9 +64,11 @@ async function serveRunningTranscript(
   page: Page,
   { thread_id: threadId, message_id: turnId }: AgentTurnAccepted,
   turn: { done: boolean },
+  reads: number[],
 ): Promise<void> {
   await page.route(`**/api/agent/threads/${threadId}/messages`, (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
+    reads.push(Date.now())
     const rows: AgentMessages = [
       {
         id: 'user-1',
@@ -107,6 +127,7 @@ test.describe(
           ),
       )
       const turn = { done: false }
+      const reads: number[] = []
       const queuedBubble = agentPanel.userMessageBubbles.filter({
         hasText: QUEUED_PROMPT,
       })
@@ -126,7 +147,7 @@ test.describe(
       })
 
       await test.step('the Firebase sign-in drops in another tab while the web session stays live', async () => {
-        await serveRunningTranscript(page, acceptedTurns[0], turn)
+        await serveRunningTranscript(page, acceptedTurns[0], turn, reads)
         await answerSocketHandshakes(page)
         const key = await page.evaluate(
           () =>
@@ -147,8 +168,10 @@ test.describe(
         await expect(
           agentPanel.root.getByText(PARTIAL_REPLY).or(queuedBubble),
         ).toBeVisible()
-        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
         await expect(agentPanel.root.getByText(PARTIAL_REPLY)).toBeVisible()
+        await readsGoQuiet(reads)
+        expect(queuedSends(postedMessages)).toBe(0)
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
         await expect(agentPanel.stopButton).toBeVisible()
         await expect(queue).toContainText(QUEUED_PROMPT)
         await expect(queuedBubble).toHaveCount(0)
@@ -163,6 +186,8 @@ test.describe(
           .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
         await expect(queuedBubble).toHaveCount(1)
         await expect(queue).toHaveCount(0)
+        await readsGoQuiet(reads)
+        expect(queuedSends(postedMessages)).toBe(1)
         expect(postedContents(postedMessages)).toEqual([
           RUNNING_PROMPT,
           QUEUED_PROMPT,
