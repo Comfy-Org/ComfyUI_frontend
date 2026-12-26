@@ -462,7 +462,7 @@ test.describe(
       browser,
       agentFlagEnabled,
     }) => {
-      test.setTimeout(90000)
+      test.setTimeout(150000)
       const saved = structuredClone(seed)
       const stale = saved.definitions.subgraphs[0].nodes.find(
         (n) => n.id === LOWER_ID,
@@ -479,28 +479,56 @@ test.describe(
       ])
       const added = addSink(LOWER_ID)
       doc.apply([{ ...added, node_id: 50, node: { ...added.node, id: 50 } }])
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429263
+      // Every sink by position, title and feed. The stale saved sink loads
+      // renumbered and stays beside the replacement, so there are three.
+      const sinks = (page: Page) =>
+        page.evaluate(() => {
+          const graph = window.app!.canvas.graph!
+          const sampler = graph.nodes.find((n) => n.type === 'KSampler')
+          return graph.nodes
+            .filter((n) => n.type === 'AgentLatentSink')
+            .map((n) => {
+              const link = n.inputs[0]?.link
+              const origin = link == null ? undefined : graph.links.get(link)
+              return {
+                pos: [Math.round(n.pos[0]), Math.round(n.pos[1])],
+                deleted: n.title === 'Deleted sink',
+                fedBySampler:
+                  origin != null && origin.origin_id === sampler?.id,
+              }
+            })
+            .sort(
+              (a, b) =>
+                a.pos[1] - b.pos[1] || Number(a.deleted) - Number(b.deleted),
+            )
+        })
+      const layout = (replacementFed: boolean) => [
+        { pos: round(UPPER_POS), deleted: false, fedBySampler: false },
+        { pos: round(LOWER_POS), deleted: false, fedBySampler: replacementFed },
+        { pos: round(LOWER_POS), deleted: true, fedBySampler: false },
+      ]
+      const expectSinks = (tabs: Tab[], value: unknown) =>
+        Promise.all(
+          tabs.map(({ page }) =>
+            expect.poll(() => sinks(page), { timeout: 15_000 }).toEqual(value),
+          ),
+        )
       const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
       try {
+        await expectSinks(fresh.tabs, layout(false))
         fresh.broadcast(feedSink(doc, 50, 42))
-        await Promise.all(
-          fresh.tabs.map(async ({ page }) => {
-            await expect
-              .poll(() =>
-                page.evaluate(() =>
-                  window
-                    .app!.canvas.graph!.nodes.filter(
-                      (n) =>
-                        n.type === 'AgentLatentSink' &&
-                        n.inputs[0]?.link != null,
-                    )
-                    .map((n) => n.title === 'Deleted sink'),
-                ),
-              )
-              .toEqual([false])
-          }),
-        )
+        await expectSinks(fresh.tabs, layout(true))
       } finally {
         await fresh.close()
+      }
+      // Reopen both tabs from the same stale autosave. The document now
+      // holds link 42, so the reopened tabs must pair it with the same sink.
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      try {
+        await expectSinks(reopened.tabs, layout(true))
+      } finally {
+        await reopened.close()
       }
     })
 
