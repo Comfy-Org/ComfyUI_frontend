@@ -28,16 +28,16 @@ mattering. Until then, use `@next` or pin an exact version.
 Each export is a separate entry point, so a consumer pulls only what it uses. The common ones are
 below; `package.json` lists all of them.
 
-| Entry point            | Use it when                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------- |
+| Entry point            | Use it when                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------- |
 | `./oauthPkce`          | A browser page signs in to Cloud as a public OAuth client (authorization code + PKCE) |
-| `./session`            | You need the workspace-scoped Cloud JWT with valid-on-read freshness               |
-| `./webSession`         | One raw call against the shared web session at `/api/auth/session`                 |
-| `./webSessionIdentity` | The session as state: boot, heartbeat, remembered login, account change            |
-| `./requestAuth`        | The credential headers for a single request, by principal and target               |
-| `./sessionTokenMint`   | A service cannot read the cookie and needs a Bearer token                          |
-| `./billing`            | Billing calls that should travel on the session cookie                             |
-| `./firebase`           | The package-owned Firebase identity entry                                          |
+| `./session`            | You need the workspace-scoped Cloud JWT with valid-on-read freshness                  |
+| `./webSession`         | One raw call against the shared web session at `/api/auth/session`                    |
+| `./webSessionIdentity` | The session as state: boot, heartbeat, remembered login, account change               |
+| `./requestAuth`        | The credential headers for a single request, by principal and target                  |
+| `./sessionTokenMint`   | A service cannot read the cookie and needs a Bearer token                             |
+| `./billing`            | Billing calls that should travel on the session cookie                                |
+| `./firebase`           | The package-owned Firebase identity entry                                             |
 
 `docs/web-session.md` covers the shared web session in full, including the error vocabulary and
 which host uses which entry point.
