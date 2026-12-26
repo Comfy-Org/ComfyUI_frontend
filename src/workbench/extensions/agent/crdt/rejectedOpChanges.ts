@@ -161,6 +161,39 @@ function interiorResolver(doc: Y.Doc, docInteriorId: DocInteriorId) {
 
 type InteriorResolver = ReturnType<typeof interiorResolver>
 
+/**
+ * The document interior a routed `delete_node` removed, read against `doc`.
+ * The deleted node is gone from the canvas, so it usually has no pairing: its
+ * document id is then the wire id, but only while no live interior holds that
+ * wire id or is paired with that document id, so a remapped neighbor is
+ * never taken for it. Null when the interior cannot be named.
+ */
+export function deletedInteriorAddress(
+  doc: Y.Doc,
+  op: Op,
+  { docInteriorId, liveIdOf, isLive }: DeletedInteriorLookup,
+): { definitionId: string; nodeId: string } | null {
+  if (op.op !== 'delete_node' || !op.path?.length) return null
+  const resolve = interiorResolver(doc, docInteriorId)
+  const definitionId = resolve.definitionOf(op.path)
+  if (definitionId === undefined) return null
+  const wireId = String(op.node_id)
+  if (isLive(definitionId, wireId)) return null
+  const paired = resolve.docId(definitionId, wireId)
+  if (paired !== undefined) return { definitionId, nodeId: paired }
+  const held = resolve.readTypes().get(definitionId)?.has(wireId) ?? false
+  if (!held || liveIdOf(definitionId, wireId) !== undefined) return null
+  return { definitionId, nodeId: wireId }
+}
+
+export interface DeletedInteriorLookup {
+  docInteriorId: DocInteriorId
+  /** The live id paired with document interior `docId`, if any. */
+  liveIdOf(definitionId: string, docId: string): unknown
+  /** Whether the live definition holds an interior under `liveId`. */
+  isLive(definitionId: string, liveId: string): boolean
+}
+
 interface InteriorStructure {
   interiorDeletes: KeyedIds
   interiorUnpairedDeletes: KeyedIds

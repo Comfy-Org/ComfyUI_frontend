@@ -237,6 +237,13 @@ export interface LiveGraphApplierDeps {
    * the user sees is not replaced before it is sent.
    */
   holdsLocalLink?(input: HeldLinkInput): boolean
+  /**
+   * True while this tab's deletion of document interior `nodeId` of
+   * `definitionId` is out for judgement. A frame that would build that
+   * interior is left unapplied, with its links, so a catch-up from a host
+   * that has not judged the deletion yet does not undo it on the canvas.
+   */
+  holdsLocalInteriorDelete?(definitionId: string, nodeId: string): boolean
 }
 
 export interface HeldLinkInput {
@@ -2881,6 +2888,60 @@ export class LiveGraphApplier {
     return docIdOfLive(this.interiorIds.get(definitionId), liveId)
   }
 
+  /**
+   * {@link docInteriorId} without recording a pairing. A lookup made outside
+   * a frame must not pair the definition for the next frame, which pairs it
+   * on its own evidence: recovered additions and removals it carries.
+   */
+  peekDocInteriorId(
+    definitionId: string,
+    liveId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+    doc: Y.Doc,
+  ): string | undefined {
+    return docIdOfLive(
+      this.peekInteriorMapping(definitionId, docTypes, doc),
+      liveId,
+    )
+  }
+
+  /** {@link pairedLiveInteriorId} without recording a pairing. */
+  peekPairedLiveInteriorId(
+    definitionId: string,
+    nodeId: string,
+    doc: Y.Doc,
+  ): NodeId | undefined {
+    const types = readSubgraphInteriorTypes(doc).get(definitionId)
+    return liveIdOfDoc(
+      this.peekInteriorMapping(definitionId, types, doc),
+      nodeId,
+    )
+  }
+
+  /** The recorded pairing of `definitionId`, or a fresh one left unrecorded. */
+  private peekInteriorMapping(
+    definitionId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+    doc: Y.Doc,
+  ): InteriorMapping | undefined {
+    const recorded = this.interiorIds.get(definitionId)
+    if (recorded) return recorded
+    const subgraph = this.deps.getGraph()?.rootGraph.subgraphs.get(definitionId)
+    if (!subgraph || !docTypes) return undefined
+    return pairInteriors(
+      readDocInteriors(doc, definitionId, docTypes),
+      subgraph.nodes,
+    )
+  }
+
+  /** The live id paired with document interior `nodeId`, if any. */
+  pairedLiveInteriorId(
+    definitionId: string,
+    nodeId: string,
+  ): NodeId | undefined {
+    return this.liveInteriorId(definitionId, nodeId)
+  }
+
   private liveInteriorId(
     definitionId: string,
     nodeId: string,
@@ -2895,10 +2956,11 @@ export class LiveGraphApplier {
     context: RemoteApplyContext,
     mode: ApplyMode,
   ): void {
-    const { interiorAdds, interiorLinkAdds } = this.withoutHeldRecoveries(
-      graph,
-      doc,
-      changes,
+    let links: ReturnType<typeof readSubgraphInteriorLinks> | undefined
+    const docLinks = () => (links ??= readSubgraphInteriorLinks(doc))
+    const { interiorAdds, interiorLinkAdds } = this.withoutHeldDeletes(
+      docLinks,
+      this.withoutHeldRecoveries(graph, doc, changes),
     )
     const frame = this.frameFailures.at(-1)
     if (
@@ -2929,15 +2991,17 @@ export class LiveGraphApplier {
     if (!interiorLinkAdds?.size && (rollback || !this.ambiguousFeeds.size))
       return
     const boundaries = readBoundaryDeclarations(doc)
-    const linkAdds = mergeInteriorKeys(
-      interiorLinkAdds,
-      rollback ? new Map() : this.takeAgreedFeeds(boundaries),
+    const linkAdds = this.withoutHeldDeleteLinks(
+      docLinks,
+      mergeInteriorKeys(
+        interiorLinkAdds,
+        rollback ? new Map() : this.takeAgreedFeeds(boundaries),
+      ),
     )
-    if (!linkAdds.size) return
-    const docLinks = readSubgraphInteriorLinks(doc)
+    if (!linkAdds?.size) return
     const slotNames = readSubgraphInteriorSlotNames(doc)
     const failures = this.frameFailures.at(-1)
-    forEachInteriorAdd(graph, linkAdds, docLinks, (add) => {
+    forEachInteriorAdd(graph, linkAdds, docLinks(), (add) => {
       const before = failures?.count
       const reselected = !interiorLinkAdds?.get(add.definitionId)?.has(add.key)
       const finished = this.try(context, () =>
@@ -3033,6 +3097,42 @@ export class LiveGraphApplier {
       interiorAdds: withoutKeys(changes.interiorAdds, dropNodes),
       interiorLinkAdds: withoutKeys(changes.interiorLinkAdds, dropLinks),
     }
+  }
+
+  /**
+   * Drops the interior additions of document interiors whose local deletion
+   * is still out for judgement, and every link addition with an end at one,
+   * whether or not this frame also adds that node: a later frame can link to
+   * a held node, and a rebuild can reach a different held node. The node is
+   * matched by its document id, so a same-type node is never taken for it.
+   */
+  private withoutHeldDeletes(
+    docLinks: () => ReadonlyMap<string, ReadonlyMap<string, InteriorLink>>,
+    changes: Pick<FrameChanges, 'interiorAdds' | 'interiorLinkAdds'>,
+  ): Pick<FrameChanges, 'interiorAdds' | 'interiorLinkAdds'> {
+    const holds = this.deps.holdsLocalInteriorDelete
+    if (!holds) return changes
+    const nodes = changes.interiorAdds
+    const dropNodes = nodes?.size
+      ? heldInteriorAdds(nodes, holds)
+      : new Map<string, Set<string>>()
+    return {
+      interiorAdds: withoutKeys(nodes, dropNodes),
+      interiorLinkAdds: this.withoutHeldDeleteLinks(
+        docLinks,
+        changes.interiorLinkAdds,
+      ),
+    }
+  }
+
+  /** `linkAdds` without the links with an end at a held deletion. */
+  private withoutHeldDeleteLinks(
+    docLinks: () => ReadonlyMap<string, ReadonlyMap<string, InteriorLink>>,
+    linkAdds: ReadonlyMap<string, ReadonlySet<string>> | undefined,
+  ): ReadonlyMap<string, ReadonlySet<string>> | undefined {
+    const holds = this.deps.holdsLocalInteriorDelete
+    if (!holds || !linkAdds?.size) return linkAdds
+    return withoutKeys(linkAdds, linkAddsAtHeld(linkAdds, docLinks(), holds))
   }
 
   /** The recorded pairing of `definitionId`, recorded from `input` if none. */
@@ -5447,6 +5547,41 @@ function safeCompareStamps(a: StampKey, b: StampKey): -1 | 0 | 1 {
   } catch {
     return 0
   }
+}
+
+/** The interior additions `holds` names, per definition. */
+function heldInteriorAdds(
+  adds: ReadonlyMap<string, ReadonlySet<string>>,
+  holds: (definitionId: string, nodeId: string) => boolean,
+): Map<string, Set<string>> {
+  const held = new Map<string, Set<string>>()
+  for (const [definitionId, ids] of adds) {
+    const named = [...ids].filter((id) => holds(definitionId, id))
+    if (named.length) held.set(definitionId, new Set(named))
+  }
+  return held
+}
+
+/** The link additions with an end `holds` names, per definition. */
+function linkAddsAtHeld(
+  linkAdds: ReadonlyMap<string, ReadonlySet<string>>,
+  docLinks: ReadonlyMap<string, ReadonlyMap<string, InteriorLink>>,
+  holds: (definitionId: string, nodeId: string) => boolean,
+): Map<string, Set<string>> {
+  const at = new Map<string, Set<string>>()
+  for (const [definitionId, keys] of linkAdds) {
+    const links = docLinks.get(definitionId)
+    if (!links) continue
+    const touching = [...keys].filter((key) => {
+      const link = links.get(key)
+      return (
+        !!link &&
+        (holds(definitionId, link.origin) || holds(definitionId, link.target))
+      )
+    })
+    if (touching.length) at.set(definitionId, new Set(touching))
+  }
+  return at
 }
 
 function withoutKeys(

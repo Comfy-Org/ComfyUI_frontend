@@ -154,6 +154,9 @@ const projectionState = vi.hoisted(() => {
     discardPending: vi.fn((_workflowId: string): DocNodeDelta => NO_NODES),
     noteLocalWrites: vi.fn(),
     settleLocalWrites: vi.fn(),
+    holdRestoredDeletes: vi.fn(),
+    liftRestoredDeletes: vi.fn(),
+    rebuildLiftedDeletes: vi.fn(() => null),
     destroy: vi.fn(),
   }
 })
@@ -188,6 +191,9 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     discardPending = projectionState.discardPending
     noteLocalWrites = projectionState.noteLocalWrites
     settleLocalWrites = projectionState.settleLocalWrites
+    holdRestoredDeletes = projectionState.holdRestoredDeletes
+    liftRestoredDeletes = projectionState.liftRestoredDeletes
+    rebuildLiftedDeletes = projectionState.rebuildLiftedDeletes
     destroy = projectionState.destroy
   },
 }))

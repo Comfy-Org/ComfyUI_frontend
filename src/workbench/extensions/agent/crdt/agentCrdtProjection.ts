@@ -6,6 +6,10 @@ import type * as Y from 'yjs'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
+import {
+  readSubgraphInteriorLinks,
+  readSubgraphInteriorTypes,
+} from './agentSubgraphDefinitions'
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
 import type { DocUpdate } from './docFrameClient'
@@ -32,6 +36,7 @@ import type { InteriorAddress } from './localWidgetWrites'
 import {
   addressedLinkInputs,
   changesForRejectedOps,
+  deletedInteriorAddress,
   interiorWidgetReader,
   linkInputKey,
   withoutOwnedInputs,
@@ -172,6 +177,59 @@ function liveInteriorAt(
   return null
 }
 
+/**
+ * A restored interior deletion still out for judgement. Its document address
+ * is read when a frame is applied, against the document that frame brings,
+ * so a hold restored before the graph or the catch-up is ready still lands.
+ */
+interface RestoredDelete {
+  op: Op
+  address: InteriorAddress | null
+}
+
+/**
+ * A restored deletion the host has judged, or that will not be resent. Its
+ * interior is built again from the document once the document has reached
+ * `afterSeq`, the workflow is on the canvas and the graph is ready.
+ */
+interface LiftedDelete extends InteriorAddress {
+  opId: string
+  afterSeq: number
+}
+
+function addKeyed(
+  keyed: Map<string, Set<string>>,
+  definitionId: string,
+  id: string,
+): void {
+  const ids = keyed.get(definitionId) ?? new Set<string>()
+  ids.add(id)
+  keyed.set(definitionId, ids)
+}
+
+/**
+ * The frame that builds again each lifted interior the document still holds,
+ * with its links, or null when the document holds none of them.
+ */
+function rebuildChanges(
+  doc: Y.Doc,
+  lifted: readonly InteriorAddress[],
+): FrameChanges | null {
+  const types = readSubgraphInteriorTypes(doc)
+  const docLinks = readSubgraphInteriorLinks(doc)
+  const interiorAdds = new Map<string, Set<string>>()
+  const interiorLinkAdds = new Map<string, Set<string>>()
+  for (const { definitionId, nodeId } of lifted) {
+    if (!types.get(definitionId)?.has(nodeId)) continue
+    addKeyed(interiorAdds, definitionId, nodeId)
+    for (const [key, link] of docLinks.get(definitionId) ?? [])
+      if (link.origin === nodeId || link.target === nodeId)
+        addKeyed(interiorLinkAdds, definitionId, key)
+  }
+  if (!interiorAdds.size) return null
+  return { ...linkChanges(new Set()), interiorAdds, interiorLinkAdds }
+}
+
 function interiorAddressOf(node: LGraphNode): InteriorAddress | null {
   const graph = node.graph
   if (!graph || graph.isRootGraph) return null
@@ -222,6 +280,11 @@ export class AgentCrdtProjection {
   private readonly replacedLineages = new Set<string>()
   private readonly localWrites = new Map<string, LocalWidgetWrites>()
   private readonly heldLinks = new Map<string, Map<string, HeldLinkTarget>>()
+  private readonly restoredDeletes = new Map<
+    string,
+    Map<string, RestoredDelete>
+  >()
+  private readonly liftedDeletes = new Map<string, LiftedDelete[]>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
   /** Interior pairing read against `doc`, so position and widgets count. */
@@ -238,6 +301,7 @@ export class AgentCrdtProjection {
       | 'holdsLocalWrite'
       | 'holdsLocalInteriorWrite'
       | 'releaseLocalInteriorWrites'
+      | 'holdsLocalInteriorDelete'
     > = {},
   ) {
     this.applier = new LiveGraphApplier({
@@ -279,6 +343,19 @@ export class AgentCrdtProjection {
         if (workflowId === null || address === null) return
         this.localWrites.get(workflowId)?.releaseInterior(address)
       },
+      holdsLocalInteriorDelete: (definitionId, nodeId) => {
+        const workflowId = this.projectingWorkflowId
+        const held =
+          workflowId !== null &&
+          this.holdsRestoredDelete(workflowId, definitionId, nodeId)
+        if (held) {
+          recordDevEvent('local_interior_delete_held', {
+            node_id: nodeId,
+            definition_id: definitionId,
+          })
+        }
+        return held
+      },
       holdsLocalLink: (input) => {
         const workflowId = this.projectingWorkflowId
         const held = deps.holdsLocalLink?.(input) ?? false
@@ -314,6 +391,125 @@ export class AgentCrdtProjection {
       root ? liveInteriorAt(root, path) : null,
     )
     this.localWrites.set(workflowId, writes)
+  }
+
+  /**
+   * Interior deletions an earlier page of this tab sent and the host never
+   * judged, restored for resending. Until each is judged, a frame that would
+   * build the deleted interior (the catch-up of a host that never received
+   * the deletion) leaves it off the canvas. Only the interior the op names is
+   * held, by document id; other nodes of the same type are untouched.
+   */
+  holdRestoredDeletes(ops: readonly Op[], workflowId: string): void {
+    const held =
+      this.restoredDeletes.get(workflowId) ?? new Map<string, RestoredDelete>()
+    for (const op of ops)
+      if (op.op === 'delete_node' && op.path?.length)
+        held.set(op.op_id, { op, address: null })
+    if (held.size) this.restoredDeletes.set(workflowId, held)
+  }
+
+  /**
+   * Lifts the hold on the restored deletions among `ops`: the host judged
+   * them in the result at `afterSeq`, or they will not be resent. Each lifted
+   * interior is built again by {@link rebuildLiftedDeletes} if the document
+   * still holds it then.
+   */
+  liftRestoredDeletes(
+    workflowId: string,
+    ops: readonly Op[],
+    afterSeq: number,
+  ): void {
+    const held = this.restoredDeletes.get(workflowId)
+    const target = this.targets.get(workflowId)
+    if (!held) return
+    const lifted = this.liftedDeletes.get(workflowId) ?? []
+    for (const op of ops) {
+      const entry = held.get(op.op_id)
+      if (!entry) continue
+      held.delete(op.op_id)
+      const address =
+        entry.address ??
+        (target ? this.restoredDeleteAddress(target.follower.doc, op) : null)
+      if (address) lifted.push({ ...address, opId: op.op_id, afterSeq })
+    }
+    if (held.size === 0) this.restoredDeletes.delete(workflowId)
+    if (lifted.length) this.liftedDeletes.set(workflowId, lifted)
+  }
+
+  /**
+   * Builds again each lifted interior the document still holds, judged
+   * against the document rather than the op result: a same-id re-add the
+   * hold kept off the canvas is built too. Entries wait while the graph is
+   * not ready, the schema is unreadable or the document is behind `docSeq`.
+   * The caller only calls this for the workflow on the canvas.
+   */
+  rebuildLiftedDeletes(
+    workflowId: string,
+    docSeq: number,
+  ): Extract<FrameOutcome, { applied: true }> | null {
+    const lifted = this.liftedDeletes.get(workflowId)
+    const target = this.targets.get(workflowId)
+    if (!lifted || !target || !this.getGraph()) return null
+    const doc = target.follower.doc
+    if (!hasReadableSchema(doc)) return null
+    const ready = lifted.filter((entry) => entry.afterSeq <= docSeq)
+    if (!ready.length) return null
+    const waiting = lifted.filter((entry) => entry.afterSeq > docSeq)
+    if (waiting.length) this.liftedDeletes.set(workflowId, waiting)
+    else this.liftedDeletes.delete(workflowId)
+    const changes = rebuildChanges(
+      doc,
+      ready.filter((entry) => !this.interiorIsLive(entry)),
+    )
+    if (!changes) return null
+    return this.apply(workflowId, target, changes, {
+      actor: 'agent:settle',
+      opIds: ready.map((entry) => entry.opId),
+    })
+  }
+
+  /**
+   * Whether a restored deletion of `workflowId` names this document interior.
+   * Each is named here, as the applier asks, rather than before the frame:
+   * by then the applier has paired the definition on the frame's own
+   * evidence, and naming one only reads that pairing, never records it.
+   */
+  private holdsRestoredDelete(
+    workflowId: string,
+    definitionId: string,
+    nodeId: string,
+  ): boolean {
+    const held = this.restoredDeletes.get(workflowId)
+    const doc = this.targets.get(workflowId)?.follower.doc
+    for (const entry of held?.values() ?? []) {
+      if (doc) entry.address ??= this.restoredDeleteAddress(doc, entry.op)
+      const { address } = entry
+      if (address?.definitionId === definitionId && address.nodeId === nodeId)
+        return true
+    }
+    return false
+  }
+
+  /** Whether a frame after the lift already built this interior. */
+  private interiorIsLive({ definitionId, nodeId }: InteriorAddress): boolean {
+    const liveId = this.applier.pairedLiveInteriorId(definitionId, nodeId)
+    const subgraph = this.getGraph()?.rootGraph.subgraphs.get(definitionId)
+    return liveId !== undefined && !!subgraph?.getNodeById(liveId)
+  }
+
+  /** The interior `op` deleted; reads the pairing, never records one. */
+  private restoredDeleteAddress(doc: Y.Doc, op: Op): InteriorAddress | null {
+    const root = this.getGraph()?.rootGraph
+    if (!root) return null
+    return deletedInteriorAddress(doc, op, {
+      docInteriorId: (definitionId, liveId, types) =>
+        this.applier.peekDocInteriorId(definitionId, liveId, types, doc),
+      liveIdOf: (definitionId, docId) =>
+        this.applier.peekPairedLiveInteriorId(definitionId, docId, doc),
+      isLive: (definitionId, liveId) =>
+        !!root.subgraphs.get(definitionId)?.getNodeById(toNodeId(liveId)),
+    })
   }
 
   /** Releases the hold on these ops; `readBack` replays turned-away values. */
@@ -601,6 +797,8 @@ export class AgentCrdtProjection {
     this.replacedLineages.add(workflowId)
     this.localWrites.delete(workflowId)
     this.heldLinks.delete(workflowId)
+    this.restoredDeletes.delete(workflowId)
+    this.liftedDeletes.delete(workflowId)
   }
 
   private takeApplyMode(workflowId: string): ApplyMode {
@@ -637,6 +835,8 @@ export class AgentCrdtProjection {
     this.replacedLineages.clear()
     this.localWrites.clear()
     this.heldLinks.clear()
+    this.restoredDeletes.clear()
+    this.liftedDeletes.clear()
   }
 
   private apply(
