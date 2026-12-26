@@ -125,7 +125,6 @@ interface WorkflowOptions {
   secondHost?: boolean
   /** Seeds interior source node 8 feeding node 7's `detail` input. */
   seedSource?: boolean
-  /** Also feeds source node 8 to the subgraph output `result`. */
   seedOutput?: boolean
 }
 
@@ -2280,7 +2279,6 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       .map((node) => String(node.id))
   }
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051634003
   it('builds one copy of a saved added node LiteGraph renumbered after the root node it collided with is deleted', () => {
     const state = startFollower()
     deliver(state, peerAdd(2, [0, 0]), 1)
@@ -2375,7 +2373,6 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       return node?.pos[0] === LOCAL_POS[0] && node.pos[1] === LOCAL_POS[1]
     }
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198685
     it('builds an added node a canvas saved before the addition never received, beside the local node of its type', () => {
       const state = startFollower()
       const saved = state.graph.serialize()
@@ -2391,7 +2388,6 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       expect(localStillThere(reopened.graph, reopened.localId)).toBe(true)
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198685
     it('builds an added node the document added in the frame that deleted the root node holding its id, beside the local node of its type', () => {
       const state = startFollower()
       const saved = state.graph.serialize()
@@ -2411,10 +2407,8 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
           update: frame,
         }),
       ).toMatchObject({ applied: true })
-      // The root deletion applies before the addition, so nothing collided.
       expect(sourceIds(state.graph)).toEqual(['40'])
 
-      // Saved before the frame, and saved after the canvas took it.
       const reopenedCanvases = [saved, state.graph.serialize()].map(
         (canvas) => {
           const { graph, localId } = reopenBesideLocal(state.hostDoc, canvas)
@@ -2432,7 +2426,6 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       ])
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051634003
     it('pairs an added node LiteGraph renumbered on a held root id collision, not the local node of its type', () => {
       const state = startFollower()
       deliver(state, peerAdd(2, [0, 0]), 1)
@@ -2445,14 +2438,11 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       const reopened = reopenBesideLocal(state.hostDoc, saved)
 
       expectSources(reopened.graph, [...renumbered, reopened.localId])
-      // Position alone pairs the renumbered copy for edits, not for deletion:
-      // it would equally fit a node the user placed there themselves.
       reopened.deliverHere([interiorSourceDelete(2)], 3)
       expectSources(reopened.graph, [...renumbered, reopened.localId])
       expect(localStillThere(reopened.graph, reopened.localId)).toBe(true)
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5057141175
     it('builds an added node a canvas saved before the addition never received, beside a local node holding its widget values, and deletes only the added node', () => {
       const VALUES = [3, 4]
       const state = startFollower()
@@ -2642,9 +2632,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     edit: (definition: ProjectedDefinition) => ProjectedDefinition = (d) => d,
   ): GraphOperation {
     const base = edit(projectedDefinition(state.hostDoc))
-    // The applier accepts a replacement only when its digest sorts after the
-    // stored one, so each attempt succeeds with probability (1 - stored). 64
-    // attempts failed about one call in 65, more often for a second replacement.
     for (let attempt = 0; attempt < 4096; attempt++) {
       const define: GraphOperation = {
         op: 'define_subgraph',
@@ -2682,10 +2669,8 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     }
   }
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026 (FE-5428 definition rename lost on export)
   it('saves the name a peer replacement gave the definition, and an instance showing the old name follows it', () => {
     const state = startFollower()
-    // A SubgraphNode built by the app starts titled with its definition name.
     state.instance.title = state.instance.subgraph.name
     const define = replaceDefinition(state)
     const name = definitionName(define)
@@ -2717,7 +2702,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(state.instance.subgraph.name).toBe('Local name')
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5025242931
   it('builds a node a peer added inside a definition it replaced in the same frame', () => {
     const state = startFollower()
 
@@ -2789,7 +2773,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     return linkId == null ? null : subgraph.links.get(linkId)?.origin_id
   }
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
   it('wires a held added source to a sink a peer added inside a definition it replaced in the same frame', () => {
     const state = startFollower()
     deliver(state, peerAdd(50, [0, 0]), 1)
@@ -2803,7 +2786,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(originInto(state, 52, 0)).toBe(toNodeId(50))
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
   it('wires a source a peer added inside a definition it replaced in the same frame to a held added sink', () => {
     const state = startFollower()
     deliver(state, sinkAdd(52), 1)
@@ -2840,9 +2822,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(originInto(state, 52, 0)).toBeNull()
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
-  // The frame stamps the link, so this document never held it; the case below
-  // is the same two held nodes with a link the user disconnected.
   it('wires two held added nodes a peer linked inside a definition it replaced in the same frame', () => {
     const state = startFollower()
     deliver(state, peerAdd(50, [0, 0]), 1)
@@ -2871,7 +2850,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(originInto(state, 52, 0)).toBeNull()
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198701
   it('keeps removed a peer-added node the user deleted when a peer replacement that still holds it renames the definition', () => {
     const state = startFollower()
     deliver(state, peerAdd(50, [0, 0]), 1)
@@ -2898,7 +2876,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     }
   }
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
   it('removes an interior node and its link that a peer replacement of the definition drops, keeping the retained node', () => {
     const state = startFollower({ seedSource: true })
     expect(originInto(state, 7, 1)).toBe(toNodeId(8))
@@ -2911,7 +2888,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
   it('removes an interior link a peer replacement drops between two nodes it keeps', () => {
     const state = startFollower({ seedSource: true })
     expect(originInto(state, 7, 1)).toBe(toNodeId(8))
@@ -2933,7 +2909,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
   it('removes a peer-added interior node and link a later replacement drops', () => {
     const state = startFollower()
     deliver(state, peerAdd(50, [0, 0]), 1)
@@ -2959,7 +2934,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     )
   }
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053290604
   it('removes a subgraph input wire that is the only link a peer replacement drops', () => {
     const state = startFollower({ seedSource: true })
     expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
@@ -2980,7 +2954,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(servesLinks(state)).toEqual(['8:0->7'])
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053290604
   it('removes a subgraph output wire a peer replacement drops, keeping its sibling link from the same output', () => {
     const state = startFollower({ seedOutput: true })
     const { subgraph } = state.instance
@@ -3013,7 +2986,6 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(servesLinks(state)).toHaveLength(2)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053290604
   it('removes a dropped subgraph input wire whose document id a root link holds, keeping the root link and the sibling wire', () => {
     const state = startFollower()
     deliver(

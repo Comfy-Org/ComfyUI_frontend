@@ -505,8 +505,6 @@ function replaceSeedDefinition(
       ),
     ) as SeedDefinition,
   )
-  // A replacement applies only when its digest sorts after the stored one; 64
-  // attempts failed about one call in 65.
   for (let attempt = 0; attempt < 4096; attempt++) {
     const define = {
       op: 'define_subgraph',
@@ -2695,7 +2693,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051634003
     test('FE-5428 shows one copy of an Agent-added interior node renumbered on a root id collision after that root node is deleted and the saved workflow is reopened', async ({
       browser,
       agentFlagEnabled,
@@ -2756,7 +2753,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198698
     test('FE-5428 shows one copy of an Agent-added interior node renumbered on a collision with another subgraph’s node after that node is deleted and the saved workflow is reopened', async ({
       browser,
       agentFlagEnabled,
@@ -2835,8 +2831,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198685
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5057141175
     test('FE-5428 shows an Agent-added interior node the saved workflow never had beside the user’s own node of that type and text after the root node holding its id is deleted', async ({
       browser,
       agentFlagEnabled,
@@ -2930,11 +2924,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053554936
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5057141175
-    // A dragged copy keeps only its widget values, which the user's own node
-    // can equally hold, so it is not paired: the Agent encoder is built again
-    // rather than claiming a node by its values.
     test('FE-5428 builds an Agent-added interior node again beside a copy the user dragged after a root id collision, and leaves the user’s own unsent node alone, when the saved workflow is reopened', async ({
       browser,
       agentFlagEnabled,
@@ -3063,7 +3052,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5025242931
     test('FE-5428 shows a node the Agent added inside a subgraph it redefined in the same update', async ({
       browser,
       agentFlagEnabled,
@@ -3087,7 +3075,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
     for (const { held, added, from, to } of [
       { held: 'CLIPTextEncode', added: 'KSampler', from: 50, to: 52 },
       { held: 'KSampler', added: 'CLIPTextEncode', from: 52, to: 50 },
@@ -3195,7 +3182,6 @@ test.describe(
       }
     }
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
     test('FE-5428 wires two nodes the Agent added earlier when it links them in the update that redefines their subgraph', async ({
       browser,
       agentFlagEnabled,
@@ -3270,7 +3256,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198701
     test('FE-5428 keeps an Agent-added node the user deleted off that tab when the Agent renames the subgraph before the deletion reaches it', async ({
       browser,
       agentFlagEnabled,
@@ -3338,7 +3323,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
     test('FE-5428 removes a node and its link from both tabs when the Agent redefines the subgraph without them', async ({
       browser,
       agentFlagEnabled,
@@ -3387,7 +3371,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053290604
     test('FE-5428 removes a subgraph input wire from both tabs when the Agent redefines the subgraph without only that wire', async ({
       browser,
       agentFlagEnabled,
@@ -3466,7 +3449,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026 (FE-5428: the export kept the old definition name)
     for (const title of [undefined, 'Pier instance'])
       test(`FE-5428 exports and reopens the name the Agent gave a subgraph it redefined${title ? ', keeping the instance title the user set' : ''}`, async ({
         browser,
