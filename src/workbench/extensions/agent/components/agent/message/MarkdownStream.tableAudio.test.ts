@@ -150,4 +150,34 @@ describe('MarkdownStream audio links in tables', () => {
       ).toHaveFocus(),
     )
   })
+
+  // FRONT-5460: a dialog focus trap moves focus to its container, not the body.
+  it('takes focus back from a focus trap that caught the replaced button', async () => {
+    const trapRoot = document.body.appendChild(document.createElement('div'))
+    trapRoot.tabIndex = -1
+    const { rerender } = render(MarkdownStream, {
+      props: { text: TAKES },
+      global: { plugins: [i18n] },
+      container: trapRoot,
+    })
+    const trap = new MutationObserver(() => {
+      if (!trapRoot.matches(':focus-within')) trapRoot.focus()
+    })
+    trap.observe(trapRoot, { childList: true, subtree: true })
+    const table = await screen.findByRole('table')
+    const button = await within(table).findByRole('button', {
+      name: 'Play voice_00001.flac',
+    })
+    button.focus()
+    const row = (n: number) =>
+      `\n| ${n} | Soft | [play](/api/view?filename=voice_0000${n}.flac&type=output) |`
+    await rerender({ text: TAKES + row(4) })
+    await rerender({ text: TAKES + row(4) + row(5) })
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Play voice_00001.flac' }),
+      ).toHaveFocus(),
+    )
+    trap.disconnect()
+  })
 })

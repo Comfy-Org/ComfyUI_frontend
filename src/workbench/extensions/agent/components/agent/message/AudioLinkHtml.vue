@@ -50,6 +50,14 @@ function slotKey(slot: AudioSlot, index: number): string {
 let focusedKey: string | null = null
 let scanToken = 0
 
+// Focus is parked rather than moved when it fell to the page body, sits on a
+// removed node, or was pulled to an ancestor by a focus trap such as the
+// expanded table dialog.
+function isFocusParked(active: Element | null): boolean {
+  if (!active || active === document.body || !active.isConnected) return true
+  return !!root.value && active.contains(root.value)
+}
+
 function rememberFocus(): void {
   const active = document.activeElement
   const host =
@@ -61,8 +69,8 @@ function rememberFocus(): void {
     focusedKey = slotKey(slots.value[index], index)
     return
   }
-  // Focus parked on the body is a restore still pending from an earlier update.
-  if (!active || active === document.body || !active.isConnected) return
+  // Parked focus is a restore still pending from an earlier update.
+  if (isFocusParked(active)) return
   focusedKey = null
 }
 
@@ -73,8 +81,7 @@ async function restoreFocus(): Promise<void> {
   await nextTick()
   if (token !== scanToken) return
   focusedKey = null
-  const active = document.activeElement
-  if (active && active !== document.body && active.isConnected) return
+  if (!isFocusParked(document.activeElement)) return
   const index = slots.value.findIndex((slot, i) => slotKey(slot, i) === key)
   slots.value[index]?.host
     .querySelector<HTMLElement>('button')

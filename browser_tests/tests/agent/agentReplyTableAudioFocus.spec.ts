@@ -71,6 +71,45 @@ async function expectOrphanSilent(original: ElementHandle<HTMLAudioElement>) {
     .toEqual({ connected: false, paused: true, ended: false })
 }
 
+// Sends each new row as its own delta with no await between them, so the
+// second replacement lands while the first restore is still pending.
+function streamRowsBackToBack(
+  socket: { send(data: string): void },
+  count: number,
+) {
+  for (let i = 3; i < 3 + count; i++) {
+    socket.send(
+      JSON.stringify(agentMessageDeltaEvent('\n' + audioRow(`tone${i}`))),
+    )
+  }
+}
+
+// Retains every audio element ever rendered, so a detached or hidden copy that
+// keeps playing still counts.
+async function trackAudio(page: Page) {
+  await page.evaluate(() => {
+    const seen = new Set<HTMLAudioElement>()
+    const collect = () =>
+      document.querySelectorAll('audio').forEach((el) => seen.add(el))
+    collect()
+    new MutationObserver(collect).observe(document.body, {
+      childList: true,
+      subtree: true,
+    })
+    Object.assign(window, { __agentAudioSeen: seen })
+  })
+}
+
+function playingAnywhere(page: Page) {
+  return page.evaluate(
+    () =>
+      Array.from(
+        (window as unknown as { __agentAudioSeen: Set<HTMLAudioElement> })
+          .__agentAudioSeen,
+      ).filter((el) => !el.paused && !el.ended).length,
+  )
+}
+
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26044
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26046
 test.describe(
@@ -143,6 +182,101 @@ test.describe(
         agentPanel.root.getByRole('button', { name: 'Play tone3.wav' }),
       ).toBeVisible()
       await expect(agentPanel.composer).toBeFocused()
+    })
+  },
+)
+
+// FRONT-5460: the expanded Table dialog traps focus, so a replaced player
+// parks focus on the dialog instead of the page body.
+test.describe(
+  'Agent expanded reply table keeps keyboard focus across streamed updates',
+  { tag: '@cloud' },
+  () => {
+    test.use({ connectWebSocketToServer: false })
+
+    test.beforeEach(
+      async ({ agentPanel, getAgentSocket, page, postedMessages }) => {
+        await page.route('**/api/view?filename=tone*.wav*', (route) =>
+          route.fulfill({ contentType: 'audio/wav', body: tone() }),
+        )
+        await agentPanel.open()
+        await agentPanel.resizeTo(420)
+        const socket = await getAgentSocket()
+        await agentPanel.sendMessage('Compare these takes')
+        await expect.poll(() => postedMessages).toHaveLength(1)
+        const table = [
+          '| Take | Audio | Delivery | Duration | Sample rate | Recording location |',
+          '| --- | --- | --- | --- | --- | --- |',
+          audioRow('tone1'),
+          audioRow('tone2'),
+        ].join('\n')
+        socket.send(JSON.stringify(agentMessageDeltaEvent(table)))
+      },
+    )
+
+    for (const updates of [1, 2]) {
+      test(`Enter replays the focused take after ${updates} streamed update(s), Escape silences it`, async ({
+        agentPanel,
+        getAgentSocket,
+        page,
+      }) => {
+        const expand = agentPanel.root.getByRole('button', {
+          name: 'Expand table',
+        })
+        await expand.focus()
+        await page.keyboard.press('Enter')
+        const dialog = page.getByRole('dialog', { name: 'Table' })
+        await expect(dialog).toBeVisible()
+        const play = dialog.getByRole('button', { name: 'Play tone1.wav' })
+        await play.focus()
+        await page.keyboard.press('Enter')
+        const original = await startPlayback(dialog, 'tone1')
+        await trackAudio(page)
+
+        const socket = await getAgentSocket()
+        streamRowsBackToBack(socket, updates)
+        await expect(
+          dialog.getByRole('button', { name: `Play tone${2 + updates}.wav` }),
+        ).toBeVisible()
+        await expectOrphanSilent(original)
+        expect(await playingAnywhere(page)).toBe(0)
+
+        await expect(play).toBeFocused()
+        await page.keyboard.press('Enter')
+        const restarted = await startPlayback(dialog, 'tone1')
+        expect(await playingAnywhere(page)).toBe(1)
+
+        await page.keyboard.press('Escape')
+        await expect(dialog).toBeHidden()
+        await expectOrphanSilent(restarted)
+        expect(await playingAnywhere(page)).toBe(0)
+        await expect(expand).toBeFocused()
+        await original.dispose()
+        await restarted.dispose()
+      })
+    }
+
+    test('a take playing while focus is on another dialog control does not pull focus', async ({
+      agentPanel,
+      getAgentSocket,
+      page,
+    }) => {
+      await agentPanel.root
+        .getByRole('button', { name: 'Expand table' })
+        .click()
+      const dialog = page.getByRole('dialog', { name: 'Table' })
+      await dialog.getByRole('button', { name: 'Play tone1.wav' }).click()
+      await startPlayback(dialog, 'tone1')
+      const copy = dialog.getByRole('button', { name: 'Copy table' })
+      await copy.focus()
+      const socket = await getAgentSocket()
+      socket.send(
+        JSON.stringify(agentMessageDeltaEvent('\n' + audioRow('tone3'))),
+      )
+      await expect(
+        dialog.getByRole('button', { name: 'Play tone3.wav' }),
+      ).toBeVisible()
+      await expect(copy).toBeFocused()
     })
   },
 )
