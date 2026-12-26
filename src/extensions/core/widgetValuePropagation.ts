@@ -6,14 +6,45 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/litegraph'
+import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useApp } from '@/scripts/appInstance'
 import { useLinkStore } from '@/stores/linkStore'
 
 type SourceNode = Pick<LGraphNode, 'id' | 'graph' | 'widgets'>
+type SourceGraph = NonNullable<SourceNode['graph']>
 
 interface TargetEndpoint {
   targetNodeId: NodeId
   targetSlot: number
+}
+
+function isRerouteNode(node: LGraphNode): boolean {
+  return node.type === 'Reroute'
+}
+
+/** Follow Reroute nodes to the widget-backed inputs they feed. */
+function resolveWidgetEndpoints(
+  graph: SourceGraph,
+  endpoint: TargetEndpoint,
+  visited: Set<NodeId>,
+): TargetEndpoint[] {
+  const node = graph.getNodeById(endpoint.targetNodeId)
+  if (!node) return []
+
+  if (isRerouteNode(node)) {
+    if (visited.has(node.id)) return []
+    visited.add(node.id)
+    return outputLinks(graph, node.id, 0).flatMap((link) =>
+      resolveWidgetEndpoints(
+        graph,
+        { targetNodeId: link.target_id, targetSlot: link.target_slot },
+        visited,
+      ),
+    )
+  }
+
+  const widgetName = node.inputs[endpoint.targetSlot]?.widget?.name
+  return widgetName ? [endpoint] : []
 }
 
 export function applyFirstWidgetValueToGraph(
@@ -50,37 +81,32 @@ export function applyFirstWidgetValueToGraph(
     })),
   ]
 
+  const visited = new Set<NodeId>()
   for (const endpoint of endpoints) {
-    const targetNode = graph.getNodeById(endpoint.targetNodeId)
-    const input = targetNode?.inputs[endpoint.targetSlot]
-    if (!targetNode || !input) {
-      console.warn('Unable to resolve node or input for link', endpoint)
-      continue
-    }
+    for (const resolved of resolveWidgetEndpoints(graph, endpoint, visited)) {
+      const targetNode = graph.getNodeById(resolved.targetNodeId)
+      const widgetName =
+        targetNode?.inputs[resolved.targetSlot]?.widget?.name
+      if (!targetNode || !widgetName) continue
 
-    const widgetName = input.widget?.name
-    if (!widgetName) {
-      console.warn('Invalid widget or widget name', input.widget)
-      continue
-    }
-
-    const targetWidget = targetNode.widgets?.find(
-      (widget) => widget.name === widgetName,
-    )
-    if (!targetWidget) {
-      console.warn(
-        `Unable to find widget "${widgetName}" on node [${targetNode.id}]`,
+      const targetWidget = targetNode.widgets?.find(
+        (widget) => widget.name === widgetName,
       )
-      continue
-    }
+      if (!targetWidget) {
+        console.warn(
+          `Unable to find widget "${widgetName}" on node [${targetNode.id}]`,
+        )
+        continue
+      }
 
-    targetWidget.value = value
-    targetWidget.callback?.(
-      targetWidget.value,
-      useApp().canvas,
-      targetNode,
-      graphMouse,
-      {} as CanvasPointerEvent,
-    )
+      targetWidget.value = value
+      targetWidget.callback?.(
+        targetWidget.value,
+        useApp().canvas,
+        targetNode,
+        graphMouse,
+        {} as CanvasPointerEvent,
+      )
+    }
   }
 }
