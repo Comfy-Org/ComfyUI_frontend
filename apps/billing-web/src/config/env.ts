@@ -1,20 +1,6 @@
-/**
- * Which backend family this origin talks to. It selects the Cloud origin
- * that names this deployment's Firebase project through its own
- * `/api/features`, because a token minted against one family is only valid
- * inside it.
- *
- * The family is derived from the hostname the app is served from, since that
- * is the one thing guaranteed to match the actual deployment. `VITE_BILLING_ENV`
- * overrides it when set to a recognized value; otherwise an unrecognised
- * hostname resolves to `test`, so a misconfigured deployment can never reach
- * production Cloud by accident.
- *
- * Firebase configuration is not part of this module: it comes from the Cloud
- * origin's own `/api/features` at runtime, read by `@/config/firebase`. This
- * origin never bakes in a Firebase project of its own.
- */
 import type { BillingEnvironment } from '@comfyorg/billing-contract'
+
+import { SB122_BILLING_HOST, SB122_CLOUD_ORIGIN } from '@/config/billingPreview'
 
 const BILLING_WEB_ENVS = ['production', 'staging', 'test'] as const
 
@@ -55,18 +41,11 @@ export function currentHostname(): string | undefined {
   }
 }
 
-/**
- * Which family this deployment talks to must agree with the origin it is
- * actually served from, or the mismatch is silent and total: wrong backend,
- * blocked by CORS, no working fallback. Deriving it from the hostname keeps
- * it from carrying that fact separately, where it can silently disagree.
- * `VITE_BILLING_ENV` remains an explicit override for what the hostname
- * alone can't say, such as staging or preview deployments.
- */
 export function resolveDeployedBillingWebEnv(
   explicitValue: unknown,
   hostname: string | undefined,
 ): BillingWebEnv {
+  if (hostname === SB122_BILLING_HOST) return 'test'
   const explicit = BILLING_WEB_ENVS.find((env) => env === explicitValue)
   return (
     explicit ?? resolveHostEnv(hostname) ?? resolveBillingWebEnv(explicitValue)
@@ -90,26 +69,21 @@ function readString(source: EnvSource, name: string): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
-/** The family named in the contract's own vocabulary, where the names coincide. */
+const hostname = currentHostname()
+const sandbox = hostname === SB122_BILLING_HOST
+
 export const BILLING_WEB_ENV: BillingEnvironment = resolveDeployedBillingWebEnv(
   readString(import.meta.env, 'VITE_BILLING_ENV'),
-  currentHostname(),
+  hostname,
 )
 
-export const CLOUD_BASE_URL = cloudBaseUrlFor(BILLING_WEB_ENV)
-
+export const CLOUD_BASE_URL = sandbox
+  ? SB122_CLOUD_ORIGIN
+  : cloudBaseUrlFor(BILLING_WEB_ENV)
 export const PLATFORM_BASE_URL = PLATFORM_BASE_URLS[BILLING_WEB_ENV]
-
-/**
- * Absent in a deployment that configures no key: the checkout form then
- * reports itself unavailable and no payment can be started from this app. The
- * lifecycle's hosted continuation resumes an operation that already exists; it
- * is not a way to open one.
- */
-export const STRIPE_PUBLISHABLE_KEY = readString(
-  import.meta.env,
-  'VITE_STRIPE_PUBLISHABLE_KEY',
-)
+export const STRIPE_PUBLISHABLE_KEY = sandbox
+  ? undefined
+  : readString(import.meta.env, 'VITE_STRIPE_PUBLISHABLE_KEY')
 
 /** Password recovery stays a single flow, owned by the Cloud app's own page. */
 export const CLOUD_FORGOT_PASSWORD_URL = `${CLOUD_BASE_URL}/cloud/forgot-password`

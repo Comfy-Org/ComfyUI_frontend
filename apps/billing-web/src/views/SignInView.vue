@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { SessionErrorCode } from '@comfyorg/account-core/session'
 import SocialAuthButtons from '@comfyorg/account-ui/auth/SocialAuthButtons'
-import { buildReturnUrl } from '@comfyorg/billing-contract'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,8 +13,8 @@ import SessionFailureAction from '@/components/auth/SessionFailureAction.vue'
 import SessionRefusalNotice from '@/components/auth/SessionRefusalNotice.vue'
 import SignInEmailForm from '@/components/auth/SignInEmailForm.vue'
 import { useHostedCopy } from '@/composables/useHostedCopy'
-import { BILLING_WEB_ENV } from '@/config/env'
 import { useBillingEntry } from '@/entry/billingEntry'
+import { buildBillingWebReturnUrl } from '@/entry/returnUrl'
 import { billingWebSignInPort } from '@/session/billingWebAuth'
 
 const { t } = useI18n()
@@ -114,9 +113,8 @@ const sessionErrorMessage = computed(() =>
 const appReturnLink = computed(() => {
   const arrival = entry.value
   if (!refusalCopy.value || !arrival) return undefined
-  const url = buildReturnUrl({
+  const url = buildBillingWebReturnUrl({
     target: arrival.returnTo,
-    environment: BILLING_WEB_ENV,
     workspace: undefined,
   })
   if (!url) return undefined
