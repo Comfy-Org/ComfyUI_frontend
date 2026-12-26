@@ -143,11 +143,11 @@ export class VueNodeFixture {
     return filteredLocator.getByTestId('slot-connection-dot')
   }
 
-  /** Container of a widget row's input slot, which hides the slot until it is revealed. */
-  getWidgetSlotContainer(widgetName: string): Locator {
+  /** Dot of a widget row's input slot, hidden until the slot is revealed. */
+  getWidgetSlotDot(widgetName: string): Locator {
     return this.root
       .locator(`[data-widget-name="${widgetName}"]`)
-      .locator('[data-part="row-slot"]')
+      .getByTestId('slot-dot')
   }
 
   /** Locator for the resize handle at the given corner, scoped to this node. */

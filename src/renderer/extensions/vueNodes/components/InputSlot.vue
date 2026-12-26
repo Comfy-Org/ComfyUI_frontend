@@ -31,6 +31,7 @@
       :class="
         cn(
           'w-3 -translate-x-1/2',
+          revealClass,
           hasError &&
             'before:pointer-events-none before:absolute before:size-4 before:rounded-full before:ring-2 before:ring-destructive before:ring-offset-0',
         )
@@ -100,6 +101,7 @@ interface InputSlotProps {
   index: number
   nodeType?: string
   nodeId?: NodeId
+  revealOnHover?: boolean
   socketless?: boolean
   /** The slot is the input's only rendered representation, so the dot carries the accessible name. */
   standalone?: boolean
@@ -164,6 +166,19 @@ const dragCompatible = computed(() => {
   return LiteGraph.isValidConnection(ioInputType, props.slotData.type)
 })
 const isCompatible = computed(() => props.compatible || dragCompatible.value)
+const concealed = computed(
+  () => props.revealOnHover && !props.connected && !isCompatible.value,
+)
+const revealClass = computed(() =>
+  cn(
+    props.revealOnHover && 'after:inset-[0_-6px_0_-9px] after:w-auto',
+    concealed.value && [
+      'not-group-hover:*:invisible not-group-hover:before:invisible',
+      'not-group-hover/node:-ml-(--node-slot-inset) not-group-hover/node:translate-none not-group-hover/node:after:inset-0',
+      'not-group-hover/node:*:relative not-group-hover/node:*:left-[calc(var(--node-slot-inset)-6px)]',
+    ],
+  ),
+)
 const shouldDim = computed(() => dragCompatible.value === false)
 
 const { onClick, onDoubleClick, onPointerDown } = useSlotLinkInteraction({

@@ -55,7 +55,7 @@ const fillColors = computed(() => {
   return typeColors
 })
 
-const dotClass = 'slot-dot transition-all duration-150'
+const dotClass = 'slot-dot transition duration-150'
 const pointerClass = 'size-2 cursor-crosshair group-hover/slot:scale-125'
 
 const slotClass = computed(() =>
@@ -97,7 +97,7 @@ const slotClass = computed(() =>
     <svg
       v-else-if="drawnShape === RenderShape.ARROW"
       :data-slot-key="slotKey"
-      :class="cn(dotClass, pointerClass)"
+      :class="cn(dotClass, pointerClass, 'overflow-visible')"
       data-testid="slot-dot"
       viewBox="0 0 100 100"
       xmlns="http://www.w3.org/2000/svg"
@@ -111,7 +111,7 @@ const slotClass = computed(() =>
     <svg
       v-else
       :data-slot-key="slotKey"
-      :class="slotClass"
+      :class="cn(slotClass, 'overflow-visible')"
       data-testid="slot-dot"
       viewBox="0 0 100 100"
       xmlns="http://www.w3.org/2000/svg"

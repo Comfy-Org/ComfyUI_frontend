@@ -5,6 +5,26 @@ import {
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import type { Page } from '@playwright/test'
 
+test('Hovering a widget row reveals only its own input slot until the pointer leaves @vue-nodes', async ({
+  comfyPage,
+}) => {
+  await comfyPage.workflow.loadWorkflow(
+    'primitive/static_primitive_unconnected',
+  )
+  const ksampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+  const stepsDot = ksampler.getWidgetSlotDot('steps')
+  await expect(stepsDot).toBeAttached()
+  await expect(stepsDot).toBeHidden()
+
+  await ksampler.widgetRow('steps').hover()
+  await expect(stepsDot).toBeVisible()
+  await expect(ksampler.getWidgetSlotDot('cfg')).toBeHidden()
+
+  const { x, y, height } = (await ksampler.boundingBox())!
+  await comfyPage.page.mouse.move(x - 40, y + height / 2)
+  await expect(stepsDot).toBeHidden()
+})
+
 test('Dragging a typed output reveals compatible widget input slots @vue-nodes', async ({
   comfyPage,
 }) => {
@@ -19,10 +39,7 @@ test('Dragging a typed output reveals compatible widget input slots @vue-nodes',
     0,
   )
 
-  await expect(ksampler.getWidgetSlotContainer('seed')).toHaveCSS(
-    'opacity',
-    '0',
-  )
+  await expect(ksampler.getWidgetSlotDot('seed')).toBeHidden()
 
   await intOutput.hover()
   await page.mouse.down()
@@ -30,23 +47,20 @@ test('Dragging a typed output reveals compatible widget input slots @vue-nodes',
   await page.mouse.move(x, y + 200, { steps: 5 })
 
   await expect(
-    ksampler.getWidgetSlotContainer('seed'),
+    ksampler.getWidgetSlotDot('seed'),
     'INT widget accepts INT',
-  ).toHaveCSS('opacity', '1')
+  ).toBeVisible()
   await expect(
-    ksampler.getWidgetSlotContainer('steps'),
+    ksampler.getWidgetSlotDot('steps'),
     'INT widget accepts INT',
-  ).toHaveCSS('opacity', '1')
+  ).toBeVisible()
   await expect(
-    ksampler.getWidgetSlotContainer('cfg'),
+    ksampler.getWidgetSlotDot('cfg'),
     'FLOAT widget rejects INT',
-  ).toHaveCSS('opacity', '0')
+  ).toBeHidden()
 
   await page.mouse.up()
-  await expect(ksampler.getWidgetSlotContainer('seed')).toHaveCSS(
-    'opacity',
-    '0',
-  )
+  await expect(ksampler.getWidgetSlotDot('seed')).toBeHidden()
 })
 
 test('Moving an existing link off an input reveals compatible widget input slots @vue-nodes', async ({
@@ -72,19 +86,16 @@ test('Moving an existing link off an input reveals compatible widget input slots
   await page.mouse.move(x - 50, y + 250, { steps: 5 })
 
   await expect(
-    ksampler.getWidgetSlotContainer('steps'),
+    ksampler.getWidgetSlotDot('steps'),
     'INT widget accepts the moved INT link',
-  ).toHaveCSS('opacity', '1')
+  ).toBeVisible()
   await expect(
-    ksampler.getWidgetSlotContainer('cfg'),
+    ksampler.getWidgetSlotDot('cfg'),
     'FLOAT widget rejects the moved INT link',
-  ).toHaveCSS('opacity', '0')
+  ).toBeHidden()
 
   await page.mouse.up()
-  await expect(ksampler.getWidgetSlotContainer('steps')).toHaveCSS(
-    'opacity',
-    '0',
-  )
+  await expect(ksampler.getWidgetSlotDot('steps')).toBeHidden()
 })
 
 test('Dragging from a subgraph input reveals compatible widget input slots @vue-nodes @subgraph', async ({
@@ -107,19 +118,16 @@ test('Dragging from a subgraph input reveals compatible widget input slots @vue-
   await page.mouse.move(x + 40, y + 250, { steps: 5 })
 
   await expect(
-    ksampler.getWidgetSlotContainer('steps'),
+    ksampler.getWidgetSlotDot('steps'),
     'INT widget accepts INT from the subgraph input',
-  ).toHaveCSS('opacity', '1')
+  ).toBeVisible()
   await expect(
-    ksampler.getWidgetSlotContainer('cfg'),
+    ksampler.getWidgetSlotDot('cfg'),
     'FLOAT widget rejects INT from the subgraph input',
-  ).toHaveCSS('opacity', '0')
+  ).toBeHidden()
 
   await page.mouse.up()
-  await expect(ksampler.getWidgetSlotContainer('steps')).toHaveCSS(
-    'opacity',
-    '0',
-  )
+  await expect(ksampler.getWidgetSlotDot('steps')).toBeHidden()
 })
 
 test('A node added mid-drag reveals its compatible widget input slots @vue-nodes', async ({
@@ -148,19 +156,16 @@ test('A node added mid-drag reveals its compatible widget input slots @vue-nodes
   )
 
   await expect(
-    addedSampler.getWidgetSlotContainer('steps'),
+    addedSampler.getWidgetSlotDot('steps'),
     'INT widget on the added node accepts INT',
-  ).toHaveCSS('opacity', '1')
+  ).toBeVisible()
   await expect(
-    addedSampler.getWidgetSlotContainer('cfg'),
+    addedSampler.getWidgetSlotDot('cfg'),
     'FLOAT widget on the added node rejects INT',
-  ).toHaveCSS('opacity', '0')
+  ).toBeHidden()
 
   await page.mouse.up()
-  await expect(addedSampler.getWidgetSlotContainer('steps')).toHaveCSS(
-    'opacity',
-    '0',
-  )
+  await expect(addedSampler.getWidgetSlotDot('steps')).toBeHidden()
 })
 
 function addNodeToCurrentGraph(
