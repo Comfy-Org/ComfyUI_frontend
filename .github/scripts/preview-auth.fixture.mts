@@ -25,7 +25,7 @@ const form = `
     <button type="submit">Log in</button>
   </form>`
 const member = `
-  <script>window.app={extensionManager:{}}</script>
+  <script>window.app={extensionManager:{setting:{get:()=>[]}}}</script>
   <script src="/extensions/fixture/main.js"></script>
   <div hidden data-testid="app-loading-overlay"></div>
   <button data-testid="current-user-button" onclick="this.nextElementSibling.hidden=false">Profile</button>
