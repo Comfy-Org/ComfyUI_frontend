@@ -143,6 +143,66 @@ describe('DialogContent', () => {
     )
   })
 
+  it('fills the viewport on short landscape phones', async () => {
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          media: query,
+          matches: query.includes('(max-height: 500px) and (pointer: coarse)'),
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    )
+    try {
+      render(SurfaceDialog)
+      await nextTick()
+
+      expect(screen.getByRole('dialog')).toHaveClass(
+        'inset-0',
+        'h-dvh',
+        'w-screen',
+        'max-w-none',
+        'rounded-none',
+        'border-0',
+      )
+    } finally {
+      matchMediaSpy.mockRestore()
+    }
+  })
+
+  it('suppresses pinned geometry on short landscape phones', async () => {
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          media: query,
+          matches: query.includes('(max-height: 500px) and (pointer: coarse)'),
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    )
+    vi.stubGlobal('innerHeight', 390)
+    try {
+      render(GrowingDialog, { props: { growsDown: true } })
+      await nextTick()
+
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveClass('inset-0')
+      expect(dialog.style.top).toBe('')
+      expect(dialog.style.maxHeight).toBe('')
+    } finally {
+      matchMediaSpy.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('fills the viewport when a surfaced dialog omits mobileFullscreen', async () => {
     render(OmittedMobileFullscreenDialog)
     await nextTick()

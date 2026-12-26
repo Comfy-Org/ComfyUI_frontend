@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import {
-  breakpointsTailwind,
-  useBreakpoints,
-  useWindowSize,
-} from '@vueuse/core'
+import { useMediaQuery, useWindowSize } from '@vueuse/core'
 import type { DialogContentEmits, DialogContentProps } from 'reka-ui'
 import { DialogContent, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
@@ -36,6 +32,11 @@ const {
 const emits = defineEmits<DialogContentEmits>()
 const forwarded = useForwardPropsEmits(restProps, emits)
 
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+const PHONE_FULLSCREEN_CLASS =
+  'inset-0 top-0 left-0 h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0'
+
 const VIEWPORT_GUTTER_PX = 16
 const content = useTemplateRef('content')
 const openedHeight = ref<number>()
@@ -56,7 +57,7 @@ const pinnedTop = computed(() => {
 const fullscreenOnMobile = computed(
   () => mobileFullscreen ?? surface !== 'none',
 )
-const isMobile = useBreakpoints(breakpointsTailwind).smaller('sm')
+const isMobile = useMediaQuery(PHONE_LAYOUT_QUERY)
 const showPinnedGeometry = computed(
   () =>
     pinnedTop.value !== undefined &&
@@ -108,6 +109,7 @@ function focusAutofocusTarget(event: Event) {
           'top-2 left-2 size-auto max-h-none max-w-none sm:max-w-none',
         fullscreenOnMobile &&
           'max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
+        fullscreenOnMobile && isMobile && PHONE_FULLSCREEN_CLASS,
         showPinnedGeometry && 'translate-y-0',
       )
     "
