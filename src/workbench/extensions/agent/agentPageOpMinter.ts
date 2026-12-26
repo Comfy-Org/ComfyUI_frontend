@@ -6,6 +6,7 @@ import type { EffectScope } from 'vue'
 import { effectScope, watch } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import { markRefusedTextarea } from '@/platform/workflow/core/refusedTextarea'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
@@ -164,8 +165,10 @@ export function retainDocOpMinterForPage(
       address: InteriorNodeAddress,
       targetSlot: number,
     ) => session()?.docFeedsInteriorInputFromIo(address, targetSlot) ?? true,
-    onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
-      session()?.notifyWidgetWriteRefused(nodeId, widgetName),
+    onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) => {
+      if (owner.inputs.isTargetActive()) markRefusedTextarea(nodeId, widgetName)
+      session()?.notifyWidgetWriteRefused(nodeId, widgetName)
+    },
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
     boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
     onWorkflowEditsDropped: (workflowId: string, input: DeferredLinkInput) =>

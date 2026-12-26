@@ -90,7 +90,12 @@ test.describe(
       const widget = promotedText(page)
       await expect(widget).toHaveValue(demotedHostDocText)
       await widget.fill(demotedHostEditedText)
-      await widget.blur()
+      await widget.press('Tab')
+      await expect(
+        page.locator(
+          'input:focus, textarea:focus, [contenteditable=true]:focus',
+        ),
+      ).toHaveCount(0)
       await nextFrame(page)
     }
 
@@ -184,6 +189,14 @@ test.describe(
             await expect.poll(() => hostValues(host)).toEqual(expectedValues)
             expect(reports).toEqual([])
             await expect(rejection).toHaveCount(0)
+          })
+
+          // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26100#discussion_r5061372520
+          await test.step('undo and redo the accepted keyboard edit without a pointer', async () => {
+            await page.keyboard.press('Control+z')
+            await expect(promotedText(page)).toHaveValue(demotedHostDocText)
+            await page.keyboard.press('Control+y')
+            await expect(promotedText(page)).toHaveValue(demotedHostEditedText)
           })
         }
 
