@@ -23,11 +23,14 @@ import {
   agentSubgraphNodeDefs,
   agentSubgraphTwinPromptsWorkflow,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import { toastSelector } from '@e2e/fixtures/helpers/ToastHelper'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
@@ -148,30 +151,35 @@ function runCommand(page: Page, commandId: string): Promise<void> {
   )
 }
 
-/** Time for a released refusal to reach the page and settle. */
-const REFUSAL_SETTLE_MS = 3_000
+function activeWorkflowPath(page: Page): Promise<string | undefined> {
+  return page.evaluate(
+    () =>
+      (window.app!.extensionManager as WorkspaceStore).workflow.activeWorkflow
+        ?.path,
+  )
+}
 
 /**
- * Holds until the refusal released at `releasedAt` has had time to settle,
- * checking throughout that the open copy still shows exactly `texts`. A
- * rebuild that lands on the active copy fails here, before any switch back.
+ * Waits until the page shows the host's refusal while the copy is still the
+ * open workflow, then checks the copy holds exactly `texts`. The notice is
+ * raised in the same settlement that rebuilds the refused prompt, so a
+ * rebuild that lands on the active copy is on its canvas by the time the
+ * notice is visible, before any switch back.
  */
 async function expectCopyUnchangedAfterRefusal(
   page: Page,
   texts: readonly string[],
-  releasedAt: number,
+  copyPath: string | undefined,
 ): Promise<void> {
-  const expected = [...texts].sort((a, b) => a.localeCompare(b))
-  await expect
-    .poll(
-      async () => ({
-        settled: Date.now() > releasedAt + REFUSAL_SETTLE_MS,
-        copy: await livePromptTexts(page),
-      }),
-      { timeout: REFUSAL_SETTLE_MS + 15_000, intervals: [250] },
-    )
-    .toEqual({ settled: true, copy: expected })
-  expect(await livePromptTexts(page)).toEqual(expected)
+  await expect(
+    page
+      .locator(toastSelector('error'))
+      .filter({ hasText: enMessages.agent.editRejected.generic }),
+  ).toBeVisible({ timeout: 15_000 })
+  expect(await activeWorkflowPath(page)).toBe(copyPath)
+  expect(await livePromptTexts(page)).toEqual(
+    [...texts].sort((a, b) => a.localeCompare(b)),
+  )
 }
 
 function at(pos: readonly number[], text: unknown, feedsPositive = false) {
@@ -1303,12 +1311,15 @@ test.describe(
         await expectEveryTab([local], original)
 
         // The user opens a copy, then the host refuses the resend.
+        const originalPath = await activeWorkflowPath(local.page)
         await runCommand(local.page, 'Comfy.DuplicateWorkflow')
         await expect
           .poll(() => openWorkflowCount(local.page), { timeout: 15_000 })
           .toBe(2)
+        const copyPath = await activeWorkflowPath(local.page)
+        expect(copyPath).not.toBe(originalPath)
         socket.releaseRejections()
-        await expectCopyUnchangedAfterRefusal(local.page, texts, Date.now())
+        await expectCopyUnchangedAfterRefusal(local.page, texts, copyPath)
 
         // Back on its own workflow the refused prompt is built again; the copy
         // never gains it.
@@ -1519,13 +1530,16 @@ test.describe(
         await expect
           .poll(() => socket.heldRejectionCount(), { timeout: 30_000 })
           .toBe(1)
+        const originalPath = await activeWorkflowPath(local.page)
         await runCommand(local.page, 'Comfy.DuplicateWorkflow')
         await expect
           .poll(() => openWorkflowCount(local.page), { timeout: 15_000 })
           .toBe(2)
+        const copyPath = await activeWorkflowPath(local.page)
+        expect(copyPath).not.toBe(originalPath)
         socket.releaseRejections()
         const edited = [AGENT_SUBGRAPH_INITIAL_TEXT, 'peer edit']
-        await expectCopyUnchangedAfterRefusal(local.page, edited, Date.now())
+        await expectCopyUnchangedAfterRefusal(local.page, edited, copyPath)
         await runCommand(local.page, 'Workspace.PreviousOpenedWorkflow')
         await expect
           .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
