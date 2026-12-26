@@ -14,18 +14,19 @@ function ancestorHidesDescendants(style: CSSStyleDeclaration): boolean {
 
 function closedDetailsHidesElement(
   ancestor: HTMLElement,
-  element: Element
+  element: Element,
 ): boolean {
   if (!(ancestor instanceof HTMLDetailsElement) || ancestor.open) return false
 
   const summary = Array.from(ancestor.children).find(
     (child): child is HTMLElement =>
-      child instanceof HTMLElement && child.tagName === 'SUMMARY'
+      child instanceof HTMLElement && child.tagName === 'SUMMARY',
   )
   return summary?.contains(element) !== true
 }
 
-function isRendered(element: Element): boolean {
+/** Whether an element is shown, accounting for hidden ancestors. */
+export function isRendered(element: Element): boolean {
   if (element.closest('[hidden], [aria-hidden="true"]') !== null) return false
 
   if (typeof element.checkVisibility !== 'function') {
@@ -46,36 +47,62 @@ function isRendered(element: Element): boolean {
   return element.checkVisibility({ visibilityProperty: true })
 }
 
-function hasOpenRekaDialog(): boolean {
+function isOther(except: Element | undefined) {
+  return (dialog: Element) => !except?.contains(dialog)
+}
+
+function hasOpenRekaDialog(except?: Element): boolean {
   return Array.from(
-    document.querySelectorAll('[role="dialog"][data-state="open"]')
-  ).some(
-    (dialog) =>
-      dialog.closest('[data-reka-popper-content-wrapper]') === null &&
-      isRendered(dialog)
+    document.querySelectorAll('[role="dialog"][data-state="open"]'),
   )
+    .filter(isOther(except))
+    .some(
+      (dialog) =>
+        dialog.closest('[data-reka-popper-content-wrapper]') === null &&
+        isRendered(dialog),
+    )
 }
 
 function hasOpenNativeDialog(): boolean {
   return Array.from(document.querySelectorAll('dialog[open]')).some(isRendered)
 }
 
-function hasVisibleAriaModal(): boolean {
+function hasVisibleAriaModal(except?: Element): boolean {
   return Array.from(
-    document.querySelectorAll('[role="dialog"][aria-modal="true"]')
-  ).some(isRendered)
+    document.querySelectorAll('[role="dialog"][aria-modal="true"]'),
+  )
+    .filter(isOther(except))
+    .some(isRendered)
 }
 
 function hasVisibleLegacyModal(): boolean {
   return Array.from(document.querySelectorAll('.comfy-modal')).some(isRendered)
 }
 
-export function isModalOpen(managedDialogCount: number): boolean {
-  return (
-    managedDialogCount > 0 ||
-    hasVisibleAriaModal() ||
-    hasOpenRekaDialog() ||
-    hasOpenNativeDialog() ||
-    hasVisibleLegacyModal()
-  )
+export type ModalSource =
+  | 'managed_dialog'
+  | 'aria_modal'
+  | 'reka_dialog'
+  | 'native_dialog'
+  | 'legacy_modal'
+
+/** Which kind of modal is open, or `null` when none is. `except` leaves out one dialog, such as the one that is closing. */
+export function openModalSource(
+  managedDialogCount: number,
+  except?: Element,
+): ModalSource | null {
+  if (managedDialogCount > 0) return 'managed_dialog'
+  if (hasVisibleAriaModal(except)) return 'aria_modal'
+  if (hasOpenRekaDialog(except)) return 'reka_dialog'
+  if (hasOpenNativeDialog()) return 'native_dialog'
+  if (hasVisibleLegacyModal()) return 'legacy_modal'
+  return null
+}
+
+/** Whether any modal is open. `except` leaves out one dialog, such as the one that is closing. */
+export function isModalOpen(
+  managedDialogCount: number,
+  except?: Element,
+): boolean {
+  return openModalSource(managedDialogCount, except) !== null
 }

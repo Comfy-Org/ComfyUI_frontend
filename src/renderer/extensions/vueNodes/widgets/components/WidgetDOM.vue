@@ -1,27 +1,28 @@
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { whenever } from '@vueuse/core'
 import { onMounted, onUpdated, ref, watch } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { DOMWidget } from '@/types/domWidget'
-import { isDOMWidget } from '@/scripts/domWidget'
-import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
 import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
+import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { isDOMWidget } from '@/scripts/domWidget'
+import type { DOMWidget } from '@/types/domWidget'
 
-const props = defineProps<{
-  widget: SimplifiedWidget<undefined>
+const { widgetId, nodeId } = defineProps<{
+  widgetId: WidgetId
   nodeId: NodeId
 }>()
 
 const domEl = ref<HTMLElement>()
 
-const owner = useWidgetHostNode(() => props.nodeId)
+const owner = useWidgetHostNode(() => nodeId)
 const canvasStore = useCanvasStore()
 
 function findDOMWidget(): DOMWidget<HTMLElement, object | string> | undefined {
-  const resolved = resolveWidgetFromHostNode(owner.value, props.widget.name)
+  const resolved = resolveWidgetFromHostNode(owner.value, widgetName(widgetId))
   if (resolved && isDOMWidget(resolved.widget)) return resolved.widget
 
   return undefined

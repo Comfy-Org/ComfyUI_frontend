@@ -1,11 +1,11 @@
 diff --git a/src/renderer/extensions/vueNodes/composables/processedWidgetRenderModel.ts b/src/renderer/extensions/vueNodes/composables/processedWidgetRenderModel.ts
-index c09570c137..06c840aa80 100644
+index e39d554568b..729bc7095bb 100644
 --- a/src/renderer/extensions/vueNodes/composables/processedWidgetRenderModel.ts
 +++ b/src/renderer/extensions/vueNodes/composables/processedWidgetRenderModel.ts
-@@ -358,6 +358,19 @@ function processWidget(
+@@ -194,6 +194,19 @@ function processWidget(
    const widgetState = ctx.widgetValueStore.getWidget(id)
-   if (!widgetState) return null
--
+   if (!widgetState?.type) return null
+   const { name, type } = widgetState
 +  // DETECTION PROOF (row 2, mount v2): hide ImpactInt's value widget only
 +  // in Vue Nodes. Expected: S2 red and every other tier remains green.
 +  const detectionProofTier = (
@@ -16,10 +16,9 @@ index c09570c137..06c840aa80 100644
 +  if (
 +    detectionProofTier === 'S2' &&
 +    ctx.nodeData.type === 'ImpactInt' &&
-+    widgetState.name === 'value'
++    name === 'value'
 +  )
 +    return null
-+
-   const liveWidget = ctx.liveWidgets.get(id)
-   const type = liveWidget?.type ?? widgetState.type
-   const renderState = ctx.widgetValueStore.getWidgetRenderState(id)
+   const slotInfo = ctx.slotMetadata.get(name)
+   const renderState: WidgetRenderState =
+     ctx.widgetValueStore.getWidgetRenderState(id) ?? {}

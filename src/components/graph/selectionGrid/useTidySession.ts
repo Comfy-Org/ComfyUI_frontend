@@ -4,16 +4,17 @@ import { readonly, ref } from 'vue'
 import {
   DEFAULT_TIDY_GAP,
   detectSelectionGrid,
-  tidiedGapOf
+  tidiedGapOf,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import type {
   GapBar,
-  SelectionGrid
+  SelectionGrid,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useGapDragSession } from '@/components/graph/selectionGrid/useGapDragSession'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
 
 export function useTidySession() {
   const { gridNodes, measure, tidyUp, recordUndoStep, capturePositions } =
@@ -44,6 +45,7 @@ export function useTidySession() {
 
   function start() {
     finish()
+    distributeSession.value = null
     hasMixedGaps.value = false
     nodes = [...gridNodes.value]
     gap.value = tidyUp(nodes)
@@ -69,7 +71,7 @@ export function useTidySession() {
         release() {
           restore('commit')
           finishCapture()
-        }
+        },
       }
     }
     hasMixedGaps.value = false
@@ -129,7 +131,7 @@ export function useTidySession() {
       nudge(bar: GapBar, step: number) {
         finish()
         handles.nudge(bar, step)
-      }
-    }
+      },
+    },
   }
 }

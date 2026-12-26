@@ -10,7 +10,7 @@ import type {
   PaywallPart,
   RunApprovalPart,
   TabLinkPart,
-  TextPart
+  TextPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 export type AgentMessageGroup =
@@ -29,7 +29,7 @@ type TextGroup = Extract<AgentMessageGroup, { kind: 'text' }>
 type InterruptingPart = Exclude<MessagePart, TextPart | ActivityPart>
 
 export function groupMessageParts(
-  parts: readonly MessagePart[]
+  parts: readonly MessagePart[],
 ): AgentMessageGroup[] {
   const out: AgentMessageGroup[] = []
   let tracePlaced = false
@@ -54,7 +54,7 @@ export function groupMessageParts(
 function appendText(
   out: AgentMessageGroup[],
   openTextGroup: TextGroup | null,
-  part: TextPart
+  part: TextPart,
 ): TextGroup {
   if (openTextGroup) {
     openTextGroup.parts.push(part)
@@ -67,7 +67,7 @@ function appendText(
 
 function pushInterruptingGroup(
   out: AgentMessageGroup[],
-  part: InterruptingPart
+  part: InterruptingPart,
 ): void {
   if (part.type !== 'tabLink') {
     out.push(cardGroup(part))
@@ -79,7 +79,7 @@ function pushInterruptingGroup(
 }
 
 function cardGroup(
-  part: Exclude<InterruptingPart, TabLinkPart>
+  part: Exclude<InterruptingPart, TabLinkPart>,
 ): AgentMessageGroup {
   switch (part.type) {
     case 'runApproval':

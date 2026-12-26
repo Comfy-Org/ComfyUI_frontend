@@ -29,7 +29,7 @@ function objectString(value: unknown): string {
 
 function stringField(
   value: Record<string, unknown>,
-  field: string
+  field: string,
 ): string | undefined {
   const candidate = value[field]
   return typeof candidate === 'string' ? candidate : undefined
@@ -45,7 +45,7 @@ function eventBody(event: Record<string, unknown>): string {
 }
 
 function renderVisibleEvent(
-  entry: Extract<ReplayEntry, { kind: 'visible_event' }>
+  entry: Extract<ReplayEntry, { kind: 'visible_event' }>,
 ): string {
   const type = stringField(entry.event, 'type') ?? 'event'
   const role = stringField(entry.event, 'role')
@@ -77,7 +77,7 @@ function formatTime(milliseconds: number): string {
 }
 
 function classifyFidelity(
-  bundle: AgentReplayBundleV1
+  bundle: AgentReplayBundleV1,
 ): AgentReplayRenderFidelity {
   return bundle.workflows.length > 0 ? 'panel_only' : 'transcript_only'
 }
@@ -91,12 +91,12 @@ function replayStyle(): string {
     .summary { position: sticky; top: 0; z-index: 2; padding: 20px 0; background: linear-gradient(#111318 70%, transparent); }
     .summary h1 { margin: 0 0 8px; font-size: 24px; }
     .summary p { margin: 0; color: #a1a1aa; }
-    .fidelity { display: inline-flex; margin-top: 14px; border: 1px solid #52525b; border-radius: 999px; padding: 6px 10px; color: #d4d4d8; font-size: 13px; }
+    .fidelity { display: inline-flex; margin-top: 14px; border: 1px solid #52525b; border-radius: 999px; padding: 6px 10px; color: #d4d4d8; font-size: 12px; }
     .timeline { display: grid; gap: 14px; }
     .entry { border: 1px solid #323641; border-radius: 14px; padding: 16px 18px; background: rgba(28, 31, 39, .94); box-shadow: 0 12px 36px rgba(0, 0, 0, .22); }
     .entry[hidden] { display: none; }
     .entry header { display: flex; justify-content: space-between; gap: 16px; color: #d4d4d8; font-weight: 650; }
-    .entry time { color: #71717a; font-size: 13px; font-weight: 500; }
+    .entry time { color: #71717a; font-size: 12px; font-weight: 500; }
     .entry pre { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #fafafa; font: inherit; line-height: 1.55; }
     .entry p { margin: 10px 0 0; color: #d4d4d8; }
     .tool-outcome { border-left: 4px solid #71717a; }
@@ -107,7 +107,7 @@ function replayStyle(): string {
 }
 
 export function renderAgentReplayDocument(
-  bundle: AgentReplayBundleV1
+  bundle: AgentReplayBundleV1,
 ): AgentReplayDocument {
   const fidelity = classifyFidelity(bundle)
   const durationMs = bundle.entries.at(-1)?.at_ms ?? 0

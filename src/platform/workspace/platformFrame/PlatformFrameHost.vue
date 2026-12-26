@@ -14,9 +14,32 @@
         :class="
           cn(
             'overflow-hidden',
-            isPreinstall ? 'max-h-130 max-w-180' : 'max-h-190 max-w-240'
+            isLimitShown || followsBuild
+              ? [
+                  // fallow-ignore-next-line css-token-drift
+                  'max-h-[min(64rem,calc(100dvh-3rem))]',
+                  // fallow-ignore-next-line css-token-drift
+                  'min-h-[min(12rem,calc(100dvh-3rem))]',
+                  'max-w-180',
+                ]
+              : isPreinstall
+                ? [
+                    // fallow-ignore-next-line css-token-drift
+                    'max-h-[min(32.5rem,calc(100dvh-3rem))]',
+                    // fallow-ignore-next-line css-token-drift
+                    'min-h-[min(12rem,calc(100dvh-3rem))]',
+                    'max-w-180',
+                  ]
+                : [
+                    'inset-6 m-auto size-auto max-w-280 translate-none',
+                    // fallow-ignore-next-line css-token-drift
+                    'max-h-[min(64rem,calc(100dvh-3rem))]',
+                    // fallow-ignore-next-line css-token-drift
+                    'min-h-[min(12rem,calc(100dvh-3rem))]',
+                  ],
           )
         "
+        :style="fittedHeight"
         data-testid="platform-frame-host"
         @pointer-down-outside="keepOpenOnOutsidePointer"
       >
@@ -74,11 +97,6 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import { storeToRefs } from 'pinia'
-import { computed, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
@@ -86,35 +104,69 @@ import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { cn } from '@comfyorg/tailwind-utils'
+import { storeToRefs } from 'pinia'
+import { computed, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { customDeploymentCreateUrl } from '@/platform/workspace/customDeploymentPitch'
 import {
   PLATFORM_FRAME_SANDBOX,
-  usePlatformFrameStore
+  usePlatformFrameStore,
 } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   platformLinkRel,
-  platformSurfaceLink
+  platformSurfaceLink,
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
-const { session, isUnanswered, isHidden } = storeToRefs(store)
+const pickStore = useDeploymentPickStore()
+const {
+  session,
+  contentHeight,
+  isLimitShown,
+  isSignedOut,
+  isUnanswered,
+  isHidden,
+  followsBuild,
+} = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const { t } = useI18n()
 const isPreinstall = computed(
-  () => session.value?.request.step === 'preinstall'
+  () =>
+    session.value?.request.step === 'preinstall' && !session.value.shownStep,
 )
+const fitsContentHeight = computed(
+  () =>
+    isLimitShown.value ||
+    isPreinstall.value ||
+    followsBuild.value ||
+    session.value?.request.step === 'update',
+)
+const PREINSTALL_OPENING_HEIGHT = '12rem'
+const fittedHeight = computed(() => {
+  if (!fitsContentHeight.value) return undefined
+  if (contentHeight.value !== null)
+    return { height: `${contentHeight.value}px` }
+  const opensSmall =
+    (isPreinstall.value || followsBuild.value) &&
+    !isLimitShown.value &&
+    !isSignedOut.value
+  return opensSmall ? { height: PREINSTALL_OPENING_HEIGHT } : undefined
+})
 const title = computed(() =>
   isPreinstall.value
     ? t('platformFrame.preinstallTitle')
-    : t('platformFrame.title')
+    : t('platformFrame.title'),
 )
 const platformUrl = computed(() => {
   const deploymentId = session.value?.request.deploymentId
   if (!deploymentId) return customDeploymentCreateUrl('custom-deployment-card')
   return platformSurfaceLink(
     `/profile/deployments/${encodeURIComponent(deploymentId)}`,
-    'custom-deployment-card'
+    'custom-deployment-card',
   )
 })
 
@@ -124,15 +176,20 @@ watch(
     const frameWindow = element?.contentWindow
     if (frameWindow) store.attach(frameWindow)
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 watch(
   () => store.isResumable(),
   (resumable) => {
-    if (resumable) store.resume()
+    if (resumable) store.followListed()
   },
-  { immediate: true }
+  { immediate: true },
+)
+
+watch(
+  () => pickStore.deployments,
+  () => store.followListed(),
 )
 
 function dismissWhenClosed(open: boolean) {
@@ -143,8 +200,13 @@ function keepOpenOnOutsidePointer(event: Event) {
   event.preventDefault()
 }
 
+const handsOverToNewBuild = computed(() => {
+  const request = session.value?.request
+  return !!request?.handsOverWorkflow && !request.deploymentId
+})
+
 function openOnPlatform(event: MouseEvent) {
-  if (session.value?.request.handsOverWorkflow)
+  if (handsOverToNewBuild.value)
     handOverWorkflowOnClick(event, 'custom-deployment-card')
   store.dismiss()
 }

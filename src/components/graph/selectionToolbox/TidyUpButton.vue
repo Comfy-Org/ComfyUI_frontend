@@ -50,26 +50,27 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Slider from '@comfyorg/design-system/slider/Slider'
 import { clamp } from 'es-toolkit'
 import type { FocusOutsideEvent, PointerDownOutsideEvent } from 'reka-ui'
 import {
   PopoverContent,
   PopoverPortal,
   PopoverRoot,
-  PopoverTrigger
+  PopoverTrigger,
 } from 'reka-ui'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Slider from '@comfyorg/design-system/slider/Slider'
 import SelectionGapHandles from '@/components/graph/selectionGrid/SelectionGapHandles.vue'
 import {
   MAX_TIDY_GAP,
-  MIN_TIDY_GAP
+  MIN_TIDY_GAP,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
 import { useTidySession } from '@/components/graph/selectionGrid/useTidySession'
+import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
 
 const TOOLBOX_INSET = 4
 const BAR_GAP_BELOW_TOOLBOX = 8
@@ -108,12 +109,16 @@ watch([gridNodes, canTidy], ([nodes, eligible], [previous]) => {
   if (!eligible || !hasSameNodes(nodes, previous)) isOpen.value = false
 })
 
+watch(distributeSession, (session) => {
+  if (session) isOpen.value = false
+})
+
 onBeforeUnmount(() => {
   lift.value = 0
 })
 
 function keepOpenForToolboxAndHandles(
-  event: FocusOutsideEvent | PointerDownOutsideEvent
+  event: FocusOutsideEvent | PointerDownOutsideEvent,
 ) {
   const { target } = event.detail.originalEvent
   if (

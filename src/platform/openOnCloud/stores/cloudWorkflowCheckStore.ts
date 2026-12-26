@@ -1,21 +1,21 @@
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { shallowRef, watch } from 'vue'
+import { nextTick, shallowRef, watch } from 'vue'
 
-import { api } from '@/scripts/api'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { checkCloudCompatibility } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type { ConfirmedWorkspaceModels } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type {
   CloudWorkflowCheckEvent,
-  CloudWorkflowCheckState
+  CloudWorkflowCheckState,
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { reduceCloudWorkflowCheck } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 
 export const useCloudWorkflowCheckStore = defineStore(
   'cloudWorkflowCheck',
@@ -24,8 +24,10 @@ export const useCloudWorkflowCheckStore = defineStore(
     const { flags } = useFeatureFlags()
     const workspaces = useTeamWorkspaceStore()
     const state = shallowRef<CloudWorkflowCheckState>({ phase: 'idle' })
+    const isSwitchedOffOnCloud = shallowRef(false)
     const workflowRevision = shallowRef(0)
     let lastRun = 0
+    let identityRevision = 0
     let activeCheck:
       | { controller: AbortController; refreshingGrant: boolean }
       | undefined
@@ -38,7 +40,7 @@ export const useCloudWorkflowCheckStore = defineStore(
     async function check({
       refreshUploadGrant = false,
       canRequest,
-      signal
+      signal,
     }: {
       refreshUploadGrant?: boolean
       canRequest?: () => boolean
@@ -68,18 +70,35 @@ export const useCloudWorkflowCheckStore = defineStore(
         }
         const result = await checkCloudCompatibility(
           confirmedUploads,
-          controller.signal
+          controller.signal,
         )
         if (controller.signal.aborted) return
-        if (result?.kind === 'canOpen' || result?.kind === 'missing') {
-          dispatch({ type: 'answered', run, verdict: result })
-        } else {
-          dispatch({ type: 'failed', run, blocker: result })
-        }
+        await settle(run, result)
       } finally {
         signal?.removeEventListener('abort', cancelPendingCheck)
         if (activeCheck === pending) activeCheck = undefined
       }
+    }
+
+    async function settle(
+      run: number,
+      result: Awaited<ReturnType<typeof checkCloudCompatibility>>,
+    ) {
+      if (result?.kind === 'canOpen' || result?.kind === 'missing') {
+        isSwitchedOffOnCloud.value = false
+        dispatch({ type: 'answered', run, verdict: result })
+        return
+      }
+      dispatch({ type: 'failed', run, blocker: result })
+      if (result?.kind === 'checkFailed' && result.reason === 'switchedOff')
+        await hideAfterFailureIsShown(run)
+    }
+
+    async function hideAfterFailureIsShown(run: number) {
+      const identity = identityRevision
+      await nextTick()
+      if (run === lastRun && identity === identityRevision)
+        isSwitchedOffOnCloud.value = true
     }
 
     function invalidate() {
@@ -90,7 +109,7 @@ export const useCloudWorkflowCheckStore = defineStore(
 
     function rememberConfirmedUploads({
       workspaceId,
-      models
+      models,
     }: ConfirmedWorkspaceModels) {
       const existing =
         confirmedUploads?.workspaceId === workspaceId
@@ -99,8 +118,8 @@ export const useCloudWorkflowCheckStore = defineStore(
       const combined = new Map(
         [...existing, ...models].map((model) => [
           JSON.stringify([model.folder, model.name]),
-          model
-        ])
+          model,
+        ]),
       )
       confirmedUploads = { workspaceId, models: [...combined.values()] }
     }
@@ -118,23 +137,27 @@ export const useCloudWorkflowCheckStore = defineStore(
     const workflowStore = useWorkflowStore()
     useEventListener(api, 'graphChanged', invalidateWorkflow)
     watch(() => workflowStore.activeWorkflow, invalidateWorkflow, {
-      flush: 'sync'
+      flush: 'sync',
     })
 
     watch(
       [
         isLoggedIn,
         () => resolvedUserInfo.value?.id,
-        () => workspaces.activeWorkspaceId ?? desktopHostUser.value?.workspaceId
+        () =>
+          workspaces.activeWorkspaceId ?? desktopHostUser.value?.workspaceId,
       ],
       (
         [signedIn, userId, workspaceId],
-        [wasSignedIn, previousUser, previousWorkspace]
+        [wasSignedIn, previousUser, previousWorkspace],
       ) => {
         const identityChanged =
           signedIn !== wasSignedIn || userId !== previousUser
-        if (identityChanged || workspaceId !== previousWorkspace)
+        if (identityChanged || workspaceId !== previousWorkspace) {
           confirmedUploads = undefined
+          identityRevision++
+          isSwitchedOffOnCloud.value = false
+        }
 
         const initializingWorkspaceForCheck =
           !identityChanged &&
@@ -148,22 +171,23 @@ export const useCloudWorkflowCheckStore = defineStore(
 
         if (!initializingWorkspaceForCheck) invalidate()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     watch(
       () => flags.openOnCloudModelUploadEnabled,
       () => {
         if (!activeCheck?.refreshingGrant) invalidate()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     return {
       state,
+      isSwitchedOffOnCloud,
       check,
       invalidate,
       bindWorkflowRevision,
-      rememberConfirmedUploads
+      rememberConfirmedUploads,
     }
-  }
+  },
 )

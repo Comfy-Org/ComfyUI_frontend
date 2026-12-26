@@ -2,8 +2,12 @@ import { applyOps, mint, project } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   afterEach,
   assert,
@@ -12,31 +16,27 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import * as Y from 'yjs'
 import { z } from 'zod'
 
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { useLitegraphService } from '@/services/litegraphService'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { DocChangeCollector } from './docChangeCollector'
 import {
   PROMOTED_WRITE_CATCH_UP_DEADLINE_MS,
   PROMOTED_WRITE_RETRY_MS,
-  attachDocOpMinter
+  attachDocOpMinter,
 } from './docOpMinter'
 import type { DocOpMinter } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import {
   LiveGraphApplier,
   readDocSlotNames,
-  readDocWidgetValue
+  readDocWidgetValue,
 } from './liveGraphApplier'
 import { mintWireOps } from './opEnvelope'
 
@@ -78,12 +78,12 @@ class TestAutogrowSink extends LGraphNode {
             template: {
               input: { required: { image: ['IMAGE', {}] } },
               names: ['image_1', 'image_2', 'image_3', 'image_4'],
-              min: 0
-            }
-          }
+              min: 0,
+            },
+          },
         ],
-        { name: IMAGES, isOptional: false }
-      )
+        { name: IMAGES, isOptional: false },
+      ),
     )
   }
 }
@@ -98,7 +98,7 @@ class TestDynamicGroup extends LGraphNode {
       isOptional: false,
       min: 0,
       max: 3,
-      template: { required: { strength: ['FLOAT', { default: 1 }] } }
+      template: { required: { strength: ['FLOAT', { default: 1 }] } },
     })
   }
 }
@@ -108,7 +108,7 @@ const NODE_TYPES = {
   TestFloatSource,
   TestSink,
   TestAutogrowSink,
-  TestDynamicGroup
+  TestDynamicGroup,
 }
 
 const CATALOG: WidgetCatalog = {
@@ -124,16 +124,16 @@ const CATALOG: WidgetCatalog = {
           min: 0,
           max: 3,
           widgets: ['strength'],
-          defaults: { strength: 1 }
-        }
-      }
-    }
-  }
+          defaults: { strength: 1 },
+        },
+      },
+    },
+  },
 }
 
 const zLink = z.tuple([z.number(), z.coerce.string()]).rest(z.unknown())
 const zDocInputs = z.array(
-  z.object({ name: z.string(), link: z.number().nullable() })
+  z.object({ name: z.string(), link: z.number().nullable() }),
 )
 
 type NodeType = keyof typeof NODE_TYPES
@@ -154,7 +154,10 @@ function setWidget(node: LGraphNode, name: string, value: number): void {
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
+    nodes: nodes.map(({ flags, ...node }) => ({
+      ...node,
+      flags: { ...flags },
+    })),
   }
 }
 
@@ -165,14 +168,14 @@ function afterFlush(): Promise<void> {
 function docSlotsBySource(
   doc: Y.Doc,
   sinkId: unknown,
-  sources: readonly LGraphNode[]
+  sources: readonly LGraphNode[],
 ) {
   const workflow = project(doc, CATALOG)
   const origins = new Map(
     workflow.links.map((link) => {
       const [id, originId] = zLink.parse(link)
       return [id, sources.findIndex((source) => String(source.id) === originId)]
-    })
+    }),
   )
   const sink = workflow.nodes.find((node) => String(node.id) === String(sinkId))
   assert.exists(sink)
@@ -180,14 +183,14 @@ function docSlotsBySource(
     .parse(sink.inputs)
     .map(({ name, link }) => [
       name,
-      link === null ? null : (origins.get(link) ?? 'dangling')
+      link === null ? null : (origins.get(link) ?? 'dangling'),
     ])
 }
 
 function liveLinksBySource(
   graph: LGraph,
   docSink: LGraphNode,
-  sources: readonly LGraphNode[]
+  sources: readonly LGraphNode[],
 ) {
   const sink = graph.getNodeById(docSink.id)
   assert.exists(sink)
@@ -195,7 +198,7 @@ function liveLinksBySource(
     const link = input.link === null ? undefined : graph.getLink(input.link)
     if (!link) return []
     const source = sources.findIndex(
-      (node) => String(node.id) === String(link.origin_id)
+      (node) => String(node.id) === String(link.origin_id),
     )
     return [`${source} -> ${input.name}`]
   })
@@ -211,7 +214,11 @@ function describeOp(operation: GraphOperation): string {
 }
 
 function reportedErrorTypes(): string[] {
-  return vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+  return vi
+    .mocked(reportError)
+    .mock.calls.map(([, meta]) =>
+      [meta.errorType, meta.tags?.slot_divergence].filter(Boolean).join(':'),
+    )
 }
 
 function remoteGrow(
@@ -219,7 +226,7 @@ function remoteGrow(
   source: LGraphNode,
   name: string,
   linkId: number,
-  stampCounter: number
+  stampCounter: number,
 ): Op[] {
   return mintWireOps(
     [
@@ -231,10 +238,10 @@ function remoteGrow(
         to_node: sink.id,
         to_slot: null,
         link_type: 'IMAGE',
-        grow: { name, type: 'IMAGE' }
-      }
+        grow: { name, type: 'IMAGE' },
+      },
     ],
-    { actor: 'agent:other', baseVersion: stampCounter }
+    { actor: 'agent:other', baseVersion: stampCounter },
   )
 }
 
@@ -253,7 +260,7 @@ function follow(host: Y.Doc) {
       doc,
       collector.take(),
       { actor: 'agent:other', opIds: [] },
-      mode
+      mode,
     )
   }
   return { graph, sync }
@@ -273,7 +280,7 @@ describe('a local link edit lands on the document slot that carries its input', 
     sinkType: NodeType,
     sourceType: NodeType,
     seed: (sources: LGraphNode[], sink: LGraphNode) => void,
-    shapeDoc: (workflow: WorkflowJSON) => WorkflowJSON = (workflow) => workflow
+    shapeDoc: (workflow: WorkflowJSON) => WorkflowJSON = (workflow) => workflow,
   ) {
     const graph = new LGraph()
     let sources: LGraphNode[] = []
@@ -304,15 +311,15 @@ describe('a local link edit lands on the document slot that carries its input', 
       docPromotedWidgets: () => null,
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => false,
-      onWidgetWriteRefused: () => {}
+      onWidgetWriteRefused: () => {},
     })
     let stampCounter = 1
     function echo() {
       const ops = unsent.splice(0).flatMap((operation) =>
         mintWireOps([operation], {
           actor: 'human:user:tab',
-          baseVersion: ++stampCounter
-        })
+          baseVersion: ++stampCounter,
+        }),
       )
       const result = applyOps(doc, ops, CATALOG)
       outcomes.push(...result.outcomes.map(({ outcome }) => outcome))
@@ -330,7 +337,7 @@ describe('a local link edit lands on the document slot that carries its input', 
       outcomes,
       binding,
       echo,
-      foreignAppend
+      foreignAppend,
     }
   }
 
@@ -342,16 +349,16 @@ describe('a local link edit lands on the document slot that carries its input', 
       nodes: workflow.nodes.map((node) =>
         node.type === 'TestSink'
           ? { ...node, inputs: [...(node.inputs ?? [])].reverse() }
-          : node
-      )
+          : node,
+      ),
     }
   }
   function withoutSinkInputs(workflow: WorkflowJSON): WorkflowJSON {
     return {
       ...workflow,
       nodes: workflow.nodes.map((node) =>
-        node.type === 'TestSink' ? { ...node, inputs: [] } : node
-      )
+        node.type === 'TestSink' ? { ...node, inputs: [] } : node,
+      ),
     }
   }
   function noLinks() {}
@@ -383,9 +390,9 @@ describe('a local link edit lands on the document slot that carries its input', 
       sent: ['connect 0'],
       docSlots: [
         ['image', 0],
-        ['mask', null]
+        ['mask', null],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a static input the document lacks is reported, not minted',
@@ -398,7 +405,7 @@ describe('a local link edit lands on the document slot that carries its input', 
       },
       sent: [],
       docSlots: [],
-      reported: ['agent_crdt_link_slot_not_in_doc']
+      reported: ['agent_crdt_link_slot_not_in_doc:unknown'],
     },
     {
       name: 'an autogrow slot the document already carries is addressed by index',
@@ -412,9 +419,9 @@ describe('a local link edit lands on the document slot that carries its input', 
       docSlots: [
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
-        [`${IMAGES}.image_2`, 1]
+        [`${IMAGES}.image_2`, 1],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'an autogrow slot the document lacks is grown',
@@ -432,9 +439,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, 2]
+        [`${IMAGES}.image_3`, 2],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: '#21316: a DynamicGroup row field the document lacks grows its widget socket after the row-count write',
@@ -451,13 +458,13 @@ describe('a local link edit lands on the document slot that carries its input', 
       sent: [
         'set_widget',
         'set_widget',
-        'connect grow loras.1.strength (widget)'
+        'connect grow loras.1.strength (widget)',
       ],
       docSlots: [
         ['loras.0.strength', null],
-        ['loras.1.strength', 0]
+        ['loras.1.strength', 0],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a disconnect before the grow echoes waits for the grown slot',
@@ -478,9 +485,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, null]
+        [`${IMAGES}.image_3`, null],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a disconnect held while its tab is suspended past the deadline still lands when the tab returns',
@@ -504,9 +511,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, null]
+        [`${IMAGES}.image_3`, null],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a disconnect held across an unbind is discarded, not replayed into the next binding',
@@ -531,9 +538,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, 2]
+        [`${IMAGES}.image_3`, 2],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a replacing link before the echo waits for the grown slot instead of growing again',
@@ -554,9 +561,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, 0]
+        [`${IMAGES}.image_3`, 0],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: '#21250: once the grow echoes the slot resolves by name again',
@@ -577,9 +584,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, 0]
+        [`${IMAGES}.image_3`, 0],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'two unechoed grows on one node release an edit on the later one once it lands',
@@ -596,16 +603,16 @@ describe('a local link edit lands on the document slot that carries its input', 
       sent: [
         'connect 1',
         `connect grow ${IMAGES}.image_2`,
-        `connect grow ${IMAGES}.image_3`
+        `connect grow ${IMAGES}.image_3`,
       ],
       released: ['disconnect 3'],
       docSlots: [
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, null]
+        [`${IMAGES}.image_3`, null],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a foreign slot landing first does not move a waiting disconnect off the grown slot',
@@ -628,9 +635,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
         [`${IMAGES}.image_4`, 0],
-        [`${IMAGES}.image_3`, null]
+        [`${IMAGES}.image_3`, null],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a replacing link after a foreign slot lands wires into the grown slot, not a second grow',
@@ -653,9 +660,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
         [`${IMAGES}.image_4`, 0],
-        [`${IMAGES}.image_3`, 0]
+        [`${IMAGES}.image_3`, 0],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a grow the host never lands stops holding its input at the deadline, so the next link grows it again',
@@ -677,9 +684,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, 0]
+        [`${IMAGES}.image_3`, 0],
       ],
-      reported: ['agent_crdt_link_slot_not_in_doc']
+      reported: ['agent_crdt_link_slot_not_in_doc:grow_timeout'],
     },
     {
       name: '#21250: a grow cancelled with its unsent source leaves the slot to the next grow',
@@ -701,9 +708,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, 2]
+        [`${IMAGES}.image_3`, 2],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a replacing link from a surviving source still grows the input when the unsent source it replaced is removed',
@@ -724,9 +731,9 @@ describe('a local link edit lands on the document slot that carries its input', 
         [IMAGES, null],
         [`${IMAGES}.image_1`, 0],
         [`${IMAGES}.image_2`, 1],
-        [`${IMAGES}.image_3`, 2]
+        [`${IMAGES}.image_3`, 2],
       ],
-      reported: []
+      reported: [],
     },
     {
       name: 'a grow connected and disconnected in the tick an earlier grow is cancelled sends nothing',
@@ -746,10 +753,10 @@ describe('a local link edit lands on the document slot that carries its input', 
       sent: [],
       docSlots: [
         [IMAGES, null],
-        [`${IMAGES}.image_1`, 0]
+        [`${IMAGES}.image_1`, 0],
       ],
-      reported: []
-    }
+      reported: [],
+    },
   ])(
     '$name',
     async ({
@@ -761,7 +768,7 @@ describe('a local link edit lands on the document slot that carries its input', 
       sent,
       released = [],
       docSlots,
-      reported
+      reported,
     }) => {
       vi.useFakeTimers()
       const bench = bind(sinkType, source, seed, shapeDoc)
@@ -776,20 +783,93 @@ describe('a local link edit lands on the document slot that carries its input', 
       expect(unacknowledged).toEqual(sent)
       expect(afterEcho).toEqual(released)
       expect(bench.outcomes.filter((outcome) => outcome !== 'applied')).toEqual(
-        []
+        [],
       )
       expect(docSlotsBySource(bench.doc, bench.sink.id, bench.sources)).toEqual(
-        docSlots
+        docSlots,
       )
       expect(reportedErrorTypes()).toEqual(reported)
-    }
+    },
   )
+
+  it('a grow whose source the document lacks reports the missing source and no dropped edits at the deadline', async () => {
+    vi.useFakeTimers()
+    const withoutThirdSource = (workflow: WorkflowJSON): WorkflowJSON => {
+      const third = workflow.nodes.filter(
+        (node) => node.type === 'TestSource',
+      )[2]
+      return {
+        ...workflow,
+        nodes: workflow.nodes.filter((node) => node !== third),
+      }
+    }
+    const { sources, sink, echo, outcomes } = bind(
+      'TestAutogrowSink',
+      'TestSource',
+      firstImageWired,
+      withoutThirdSource,
+    )
+
+    sources[1].connect(0, sink, 2)
+    await afterFlush()
+    echo()
+    sources[2].connect(0, sink, 3)
+    await afterFlush()
+    echo()
+    await vi.advanceTimersByTimeAsync(
+      PROMOTED_WRITE_CATCH_UP_DEADLINE_MS + PROMOTED_WRITE_RETRY_MS,
+    )
+
+    expect(outcomes).toEqual(['applied', 'no-op'])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_link_slot_not_in_doc:grow_timeout',
+    ])
+    const [[error, meta]] = vi.mocked(reportError).mock.calls
+    expect(meta.tags).toMatchObject({
+      grow_source: 'missing',
+      grow_followups: 'none',
+    })
+    expect(meta.context).toMatchObject({
+      sourceNodeId: sources[2].id,
+      operations: [],
+    })
+    expect(String(error)).toContain('never reached the bound document')
+  })
+
+  it('a grow with dropped follow-up edits says so and that its source is in the document', async () => {
+    vi.useFakeTimers()
+    const { sources, sink, echo, unsent } = bind(
+      'TestAutogrowSink',
+      'TestSource',
+      firstImageWired,
+    )
+
+    sources[1].connect(0, sink, 2)
+    await afterFlush()
+    echo()
+    sources[2].connect(0, sink, 3)
+    await afterFlush()
+    unsent.splice(0)
+    sink.disconnectInput(3)
+    await afterFlush()
+    await vi.advanceTimersByTimeAsync(
+      PROMOTED_WRITE_CATCH_UP_DEADLINE_MS + PROMOTED_WRITE_RETRY_MS,
+    )
+
+    const [[error, meta]] = vi.mocked(reportError).mock.calls
+    expect(meta.tags).toMatchObject({
+      slot_divergence: 'grow_timeout',
+      grow_source: 'in_document',
+      grow_followups: 'dropped',
+    })
+    expect(String(error)).toContain('dropping its deferred link operations')
+  })
 
   it('a follower already live on the document grows a DynamicGroup row and keeps its link', async () => {
     const { sources, sink, doc, echo, outcomes } = bind(
       'TestDynamicGroup',
       'TestFloatSource',
-      (_sources, sink) => setWidget(sink, 'loras', 1)
+      (_sources, sink) => setWidget(sink, 'loras', 1),
     )
     const live = follow(doc)
     live.sync('replace')
@@ -802,7 +882,7 @@ describe('a local link edit lands on the document slot that carries its input', 
 
     expect(outcomes).toEqual(['applied', 'applied', 'applied'])
     expect(liveLinksBySource(live.graph, sink, sources)).toEqual([
-      '0 -> loras.1.strength'
+      '0 -> loras.1.strength',
     ])
   })
 
@@ -810,7 +890,7 @@ describe('a local link edit lands on the document slot that carries its input', 
     const { sources, sink, doc, echo } = bind(
       'TestAutogrowSink',
       'TestSource',
-      (sources, sink) => sources[0].connect(0, sink, 1)
+      (sources, sink) => sources[0].connect(0, sink, 1),
     )
     sources[1].connect(0, sink, 2)
     await afterFlush()
@@ -825,7 +905,7 @@ describe('a local link edit lands on the document slot that carries its input', 
     expect(liveLinksBySource(reloaded.graph, sink, sources)).toEqual([
       `0 -> ${IMAGES}.image_1`,
       `1 -> ${IMAGES}.image_2`,
-      `2 -> ${IMAGES}.image_3`
+      `2 -> ${IMAGES}.image_3`,
     ])
   })
 })
@@ -840,26 +920,26 @@ describe('a document link lands on the live input it names', () => {
       name: 'FE-2682: a slot the host grew is grown live to carry its link',
       grows: (sink, [, , source]) =>
         remoteGrow(sink, source, `${IMAGES}.image_3`, 501, 2),
-      live: [`0 -> ${IMAGES}.image_1`, `2 -> ${IMAGES}.image_3`]
+      live: [`0 -> ${IMAGES}.image_1`, `2 -> ${IMAGES}.image_3`],
     },
     {
       name: 'two slots the host grew are grown live in document order',
       grows: (sink, [, first, second]) => [
         ...remoteGrow(sink, first, `${IMAGES}.image_3`, 501, 2),
-        ...remoteGrow(sink, second, `${IMAGES}.image_4`, 502, 3)
+        ...remoteGrow(sink, second, `${IMAGES}.image_4`, 502, 3),
       ],
       live: [
         `0 -> ${IMAGES}.image_1`,
         `1 -> ${IMAGES}.image_3`,
-        `2 -> ${IMAGES}.image_4`
-      ]
+        `2 -> ${IMAGES}.image_4`,
+      ],
     },
     {
       name: 'a grown name outside the node autogrow groups stays unresolved instead of taking its index',
       grows: (sink, [, , source]) =>
         remoteGrow(sink, source, 'not_a_group.image_3', 501, 2),
-      live: [`0 -> ${IMAGES}.image_1`]
-    }
+      live: [`0 -> ${IMAGES}.image_1`],
+    },
   ])('$name', ({ grows, live }) => {
     const seeded = new LGraph()
     let sources: LGraphNode[] = []
@@ -868,7 +948,7 @@ describe('a document link lands on the live input it names', () => {
       sources = [
         addNode(seeded, 'TestSource'),
         addNode(seeded, 'TestSource'),
-        addNode(seeded, 'TestSource')
+        addNode(seeded, 'TestSource'),
       ]
       sink = addNode(seeded, 'TestAutogrowSink')
       sources[0].connect(0, sink, 1)

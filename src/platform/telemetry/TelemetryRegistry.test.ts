@@ -1,9 +1,7 @@
 import type {
   BillingTelemetryEvent,
-  CheckoutJourneyTelemetryEvent
+  CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import type {
   AgentConsentResolvedMetadata,
@@ -26,12 +24,44 @@ import type {
   AgentSkillSelectedMetadata,
   AgentStarterPromptClickedMetadata,
   AgentWorkflowAppliedMetadata,
-  TelemetryProvider
+  ProactiveGreetingEnrolledMetadata,
+  TelemetryProvider,
 } from '@comfyorg/telemetry/types'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 type AgentDispatchMethod = keyof TelemetryProvider & `trackAgent${string}`
 
 describe('TelemetryRegistry', () => {
+  it('reports whether the enrollment provider admitted the exposure', async () => {
+    const registry = new TelemetryRegistry()
+    const metadata: ProactiveGreetingEnrolledMetadata = {
+      user_id: 'user',
+      workspace_id: 'workspace',
+      group_key: '["user","workspace"]',
+      variant: 'generic',
+      canvas_state: 'empty',
+    }
+    await expect(
+      registry.trackProactiveGreetingEnrolled(metadata),
+    ).resolves.toBe(false)
+
+    const trackProactiveGreetingEnrolled = vi
+      .fn<NonNullable<TelemetryProvider['trackProactiveGreetingEnrolled']>>()
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new Error('provider unavailable'))
+    registry.registerProvider({ trackProactiveGreetingEnrolled })
+
+    await expect(
+      registry.trackProactiveGreetingEnrolled(metadata),
+    ).resolves.toBe(true)
+    expect(trackProactiveGreetingEnrolled).toHaveBeenCalledExactlyOnceWith(
+      metadata,
+    )
+    await expect(
+      registry.trackProactiveGreetingEnrolled(metadata),
+    ).resolves.toBe(false)
+  })
+
   it('dispatches feature flag evaluations to supporting providers', () => {
     const trackFeatureFlagEvaluation = vi.fn()
     const registry = new TelemetryRegistry()
@@ -42,7 +72,7 @@ describe('TelemetryRegistry', () => {
 
     expect(trackFeatureFlagEvaluation).toHaveBeenCalledExactlyOnceWith(
       'signup_turnstile',
-      'shadow'
+      'shadow',
     )
   })
 
@@ -58,7 +88,7 @@ describe('TelemetryRegistry', () => {
       query: 'flux',
       query_length: 4,
       result_count: 3,
-      has_results: true
+      has_results: true,
     })
 
     const payload = {
@@ -66,7 +96,7 @@ describe('TelemetryRegistry', () => {
       query: 'flux',
       query_length: 4,
       result_count: 3,
-      has_results: true
+      has_results: true,
     }
     expect(a.trackSearchQuery).toHaveBeenCalledExactlyOnceWith(payload)
     expect(b.trackSearchQuery).toHaveBeenCalledExactlyOnceWith(payload)
@@ -84,7 +114,7 @@ describe('TelemetryRegistry', () => {
       tier: 'pro' as const,
       cycle: 'monthly' as const,
       checkout_type: 'new' as const,
-      payment_intent_source: 'subscribe_to_run' as const
+      payment_intent_source: 'subscribe_to_run' as const,
     }
     registry.trackBeginCheckout(metadata)
 
@@ -100,7 +130,7 @@ describe('TelemetryRegistry', () => {
 
     const payload = {
       error_code: 'auth/user-not-found',
-      auth_action: 'email_sign_in' as const
+      auth_action: 'email_sign_in' as const,
     }
     registry.trackAuthFailed(payload)
 
@@ -117,7 +147,7 @@ describe('TelemetryRegistry', () => {
 
     const event = {
       name: 'app:sso_continue_clicked',
-      properties: { surface: 'cloud_app', flow_id: 'flow-1' }
+      properties: { surface: 'cloud_app', flow_id: 'flow-1' },
     } as const
     registry.trackSsoEvent(event)
 
@@ -133,7 +163,7 @@ describe('TelemetryRegistry', () => {
 
     const event = {
       name: 'app:run_on_cloud_save_first_blocked',
-      properties: { action: 'copy_prompt', reason: 'unsaved' }
+      properties: { action: 'copy_prompt', reason: 'unsaved' },
     } as const
     registry.trackRunOnCloudEvent(event)
 
@@ -149,11 +179,43 @@ describe('TelemetryRegistry', () => {
 
     const event = {
       name: 'platform:deployment_link_clicked',
-      properties: { kind: 'manage_deployments', workspace_id: 'ws-1' }
+      properties: { kind: 'manage_deployments', workspace_id: 'ws-1' },
     } as const
     registry.trackCustomDeploymentEvent(event)
 
     expect(a.trackCustomDeploymentEvent).toHaveBeenCalledExactlyOnceWith(event)
+  })
+
+  it('dispatches a projects event to every provider that records it', () => {
+    const a: TelemetryProvider = { trackProjectsEvent: vi.fn() }
+    const b: TelemetryProvider = {}
+    const registry = new TelemetryRegistry()
+    registry.registerProvider(a)
+    registry.registerProvider(b)
+
+    const event = {
+      name: 'projects:switcher_opened',
+      properties: { project_count_bucket: '2-5' },
+    } as const
+    registry.trackProjectsEvent(event)
+
+    expect(a.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith(event)
+  })
+
+  it('dispatches a lineage event to every provider that records it', () => {
+    const a: TelemetryProvider = { trackLineageEvent: vi.fn() }
+    const b: TelemetryProvider = {}
+    const registry = new TelemetryRegistry()
+    registry.registerProvider(a)
+    registry.registerProvider(b)
+
+    const event = {
+      name: 'lineage:panel_opened',
+      properties: { is_upload: false },
+    } as const
+    registry.trackLineageEvent(event)
+
+    expect(a.trackLineageEvent).toHaveBeenCalledExactlyOnceWith(event)
   })
 
   it('dispatches unified auth retry outcomes to supporting providers', () => {
@@ -166,20 +228,20 @@ describe('TelemetryRegistry', () => {
       transport: 'fetch',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'retry_rejected'
+      failure_reason: 'retry_rejected',
     })
 
     expect(trackUnifiedAuthRetry).toHaveBeenCalledExactlyOnceWith({
       transport: 'fetch',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'retry_rejected'
+      failure_reason: 'retry_rejected',
     })
   })
 
   it('dispatches trackAddApiCreditButtonClicked with its source', () => {
     const provider: TelemetryProvider = {
-      trackAddApiCreditButtonClicked: vi.fn()
+      trackAddApiCreditButtonClicked: vi.fn(),
     }
     const registry = new TelemetryRegistry()
     registry.registerProvider(provider)
@@ -187,7 +249,7 @@ describe('TelemetryRegistry', () => {
     registry.trackAddApiCreditButtonClicked({ source: 'credits_panel' })
 
     expect(
-      provider.trackAddApiCreditButtonClicked
+      provider.trackAddApiCreditButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({ source: 'credits_panel' })
   })
 
@@ -202,8 +264,8 @@ describe('TelemetryRegistry', () => {
         query: 'theme',
         query_length: 5,
         result_count: 0,
-        has_results: false
-      })
+        has_results: false,
+      }),
     ).not.toThrow()
   })
 
@@ -218,17 +280,17 @@ describe('TelemetryRegistry', () => {
       source: 'cancel_plan_menu' as const,
       current_tier: 'standard',
       cycle: 'monthly' as const,
-      end_date: '2026-08-01T00:00:00.000Z'
+      end_date: '2026-08-01T00:00:00.000Z',
     }
     registry.trackSubscriptionCancellation('flow_opened', payload)
 
     expect(a.trackSubscriptionCancellation).toHaveBeenCalledExactlyOnceWith(
       'flow_opened',
-      payload
+      payload,
     )
     expect(b.trackSubscriptionCancellation).toHaveBeenCalledExactlyOnceWith(
       'flow_opened',
-      payload
+      payload,
     )
   })
 
@@ -256,15 +318,15 @@ describe('TelemetryRegistry', () => {
     const payload = {
       source: 'settings_members' as const,
       attempted_count: 3,
-      failed_count: 1
+      failed_count: 1,
     }
     registry.trackWorkspaceInviteFailed(payload)
 
     expect(a.trackWorkspaceInviteFailed).toHaveBeenCalledExactlyOnceWith(
-      payload
+      payload,
     )
     expect(b.trackWorkspaceInviteFailed).toHaveBeenCalledExactlyOnceWith(
-      payload
+      payload,
     )
   })
 
@@ -281,7 +343,7 @@ describe('TelemetryRegistry', () => {
       outcome: 'failure',
       billing_op_id: 'op-1',
       operation_type: 'subscription',
-      failure_category: 'provider_decline'
+      failure_category: 'provider_decline',
     }
     registry.trackBillingEvent(event)
 
@@ -303,7 +365,7 @@ describe('TelemetryRegistry', () => {
       assignment_status: 'resolved',
       assigned_arm: 'treatment',
       entry_flow: 'initial_subscription',
-      entry_source: 'pricing'
+      entry_source: 'pricing',
     }
     registry.trackCheckoutJourneyEvent(event)
 
@@ -323,16 +385,57 @@ describe('TelemetryRegistry', () => {
       widget_name: 'ckpt_name',
       widget_type: 'combo',
       is_favorited: true,
-      source: 'right_side_panel' as const
+      source: 'right_side_panel' as const,
     }
     registry.trackWidgetFavoriteToggled(payload)
 
     expect(a.trackWidgetFavoriteToggled).toHaveBeenCalledExactlyOnceWith(
-      payload
+      payload,
     )
     expect(b.trackWidgetFavoriteToggled).toHaveBeenCalledExactlyOnceWith(
-      payload
+      payload,
     )
+  })
+
+  it('dispatches prompt editor experiment events to every registered provider', () => {
+    const providers = [0, 1].map((): TelemetryProvider => ({
+      trackPromptEditorExposure: vi.fn(),
+      trackPromptEditorOpened: vi.fn(),
+      trackPromptEditorClosed: vi.fn(),
+    }))
+    const registry = new TelemetryRegistry()
+    providers.forEach((provider) => registry.registerProvider(provider))
+    const exposure = {
+      variant: 'panel' as const,
+      '$feature/prompt-editor-surface': 'panel' as const,
+    }
+    const opened = {
+      surface: 'panel' as const,
+      trigger: 'expand_button' as const,
+      '$feature/prompt-editor-surface': 'panel' as const,
+    }
+    const closed = {
+      ...opened,
+      end_reason: 'close' as const,
+      duration_ms: 1200,
+      input_count: 4,
+      node_switch_count: 2,
+    }
+
+    registry.trackPromptEditorExposure(exposure)
+    registry.trackPromptEditorOpened(opened)
+    registry.trackPromptEditorClosed(closed)
+
+    expect(
+      providers.map((provider) => ({
+        exposure: vi.mocked(provider.trackPromptEditorExposure!).mock.calls,
+        opened: vi.mocked(provider.trackPromptEditorOpened!).mock.calls,
+        closed: vi.mocked(provider.trackPromptEditorClosed!).mock.calls,
+      })),
+    ).toEqual([
+      { exposure: [[exposure]], opened: [[opened]], closed: [[closed]] },
+      { exposure: [[exposure]], opened: [[opened]], closed: [[closed]] },
+    ])
   })
 
   describe('agent telemetry dispatch', () => {
@@ -340,17 +443,18 @@ describe('TelemetryRegistry', () => {
       message_id: 'm1',
       turn_id: 'm1',
       vote: 'up',
-      workflow_id: null
+      workflow_id: null,
     } satisfies AgentMessageFeedbackMetadata
     const panelOpenedMetadata = {
-      source: 'topbar_button'
+      source: 'topbar_button',
+      auth_state: 'signed_out',
     } satisfies AgentPanelOpenedMetadata
     const panelClosedMetadata = {
       source: 'close_button',
-      open_duration_ms: 1200
+      open_duration_ms: 1200,
     } satisfies AgentPanelClosedMetadata
     const entryClickedMetadata = {
-      resulting_state: 'opened'
+      resulting_state: 'opened',
     } satisfies AgentEntryButtonClickedMetadata
     const messageSentMetadata = {
       attachment_count: 1,
@@ -361,7 +465,11 @@ describe('TelemetryRegistry', () => {
       client_message_id: 'cm-1',
       input_method: 'typed',
       starter_prompt_id: null,
-      starter_prompt_click_id: null
+      starter_prompt_click_id: null,
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false,
     } satisfies AgentMessageSentMetadata
     const starterPromptClickedMetadata = {
       prompt_id: 'slot_1',
@@ -371,195 +479,215 @@ describe('TelemetryRegistry', () => {
       visible_prompt_count: 5,
       locale: 'en',
       click_id: 'click-1',
-      draft_was_empty: true
+      draft_was_empty: true,
     } satisfies AgentStarterPromptClickedMetadata
     const consentShownMetadata = {
-      trigger: 'button_click'
+      trigger: 'button_click',
     } satisfies AgentConsentShownMetadata
     const consentResolvedMetadata = {
       decision: 'dismissed',
-      save_error_shown: true
+      save_error_shown: true,
     } satisfies AgentConsentResolvedMetadata
     const onboardingStepMetadata = {
       step: 2,
       card: 'workflow',
       total: 3,
-      action: 'next'
+      action: 'next',
     } satisfies AgentOnboardingStepMetadata
     const nodeTaggedMetadata = {
-      source: 'mention_picker'
+      source: 'mention_picker',
+      node_count: 1,
     } satisfies AgentNodeTaggedMetadata
     const skillSelectedMetadata = {
-      source: 'slash_picker'
+      source: 'slash_picker',
+      skill_kind: 'built_in',
     } satisfies AgentSkillSelectedMetadata
     const skillSavedMetadata = {
       mode: 'add',
-      outcome: 'saved'
+      outcome: 'saved',
     } satisfies AgentSkillSavedMetadata
     const workflowAppliedMetadata = {
       workflow_id: 'w1',
-      target: 'active_tab_open'
+      target: 'active_tab_open',
     } satisfies AgentWorkflowAppliedMetadata
     const paywallShownMetadata = {
       reason: 'subscription_inactive',
-      surface: 'credits_exhausted'
+      surface: 'credits_exhausted',
     } satisfies AgentPaywallShownMetadata
     const paywallCtaMetadata = {
       cta: 'add_credits',
-      surface: 'refused_send'
+      surface: 'refused_send',
     } satisfies AgentPaywallCtaMetadata
     const errorMetadata = {
       error_class: 'request_failed',
       failure_stage: 'pre_acceptance',
       retryable: true,
       turn_accepted: false,
-      ui_treatment: 'inline_notice'
+      ui_treatment: 'inline_notice',
     } satisfies AgentErrorMetadata
     const freeUseExposureMetadata = {
       placement: 'above-input',
-      '$feature/agent-free-use-message-placement': 'above-input'
+      '$feature/agent-free-use-message-placement': 'above-input',
     } satisfies AgentFreeUseExposureMetadata
     const freeUseNoticeMetadata = {
       action: 'shown',
-      placement: 'above-input'
+      placement: 'above-input',
     } satisfies AgentFreeUseNoticeMetadata
     const creditTransitionNoticeMetadata = {
-      action: 'shown'
+      action: 'shown',
     } satisfies AgentCreditTransitionNoticeMetadata
     const creditUsageExposureMetadata = {
       variant: 'treatment',
-      '$feature/agent-credit-usage-summary': 'treatment'
+      '$feature/agent-credit-usage-summary': 'treatment',
     } satisfies AgentCreditUsageExposureMetadata
 
     const cases = [
       {
         method: 'trackAgentError',
         expected: { ...errorMetadata },
-        invoke: (registry) => registry.trackAgentError(errorMetadata)
+        invoke: (registry) => registry.trackAgentError(errorMetadata),
       },
       {
         method: 'trackAgentFreeUseExposure',
         expected: { ...freeUseExposureMetadata },
         invoke: (registry) =>
-          registry.trackAgentFreeUseExposure(freeUseExposureMetadata)
+          registry.trackAgentFreeUseExposure(freeUseExposureMetadata),
       },
       {
         method: 'trackAgentFreeUseNotice',
         expected: { ...freeUseNoticeMetadata },
         invoke: (registry) =>
-          registry.trackAgentFreeUseNotice(freeUseNoticeMetadata)
+          registry.trackAgentFreeUseNotice(freeUseNoticeMetadata),
       },
       {
         method: 'trackAgentCreditTransitionNotice',
         expected: { ...creditTransitionNoticeMetadata },
         invoke: (registry) =>
           registry.trackAgentCreditTransitionNotice(
-            creditTransitionNoticeMetadata
-          )
+            creditTransitionNoticeMetadata,
+          ),
       },
       {
         method: 'trackAgentCreditUsageExposure',
         expected: { ...creditUsageExposureMetadata },
         invoke: (registry) =>
-          registry.trackAgentCreditUsageExposure(creditUsageExposureMetadata)
+          registry.trackAgentCreditUsageExposure(creditUsageExposureMetadata),
       },
       {
         method: 'trackAgentMessageFeedback',
         expected: { ...feedbackMetadata },
         invoke: (registry) =>
-          registry.trackAgentMessageFeedback(feedbackMetadata)
+          registry.trackAgentMessageFeedback(feedbackMetadata),
       },
       {
         method: 'trackAgentPanelOpened',
         expected: { ...panelOpenedMetadata },
         invoke: (registry) =>
-          registry.trackAgentPanelOpened(panelOpenedMetadata)
+          registry.trackAgentPanelOpened(panelOpenedMetadata),
       },
       {
         method: 'trackAgentPanelClosed',
         expected: { ...panelClosedMetadata },
         invoke: (registry) =>
-          registry.trackAgentPanelClosed(panelClosedMetadata)
+          registry.trackAgentPanelClosed(panelClosedMetadata),
       },
       {
         method: 'trackAgentPanelRenderStalled',
         expected: { stage: 'root_unresolved' },
         invoke: (registry) =>
-          registry.trackAgentPanelRenderStalled({ stage: 'root_unresolved' })
+          registry.trackAgentPanelRenderStalled({ stage: 'root_unresolved' }),
+      },
+      {
+        method: 'trackAgentReplyMediaLoadFailed',
+        expected: {
+          media_kind: 'image',
+          url_type: 'api_view',
+          resource_kind: 'output',
+          environment: 'cloud',
+          status: 404,
+        },
+        invoke: (registry) =>
+          registry.trackAgentReplyMediaLoadFailed({
+            media_kind: 'image',
+            url_type: 'api_view',
+            resource_kind: 'output',
+            environment: 'cloud',
+            status: 404,
+          }),
       },
       {
         method: 'trackAgentEntryButtonClicked',
         expected: { ...entryClickedMetadata },
         invoke: (registry) =>
-          registry.trackAgentEntryButtonClicked(entryClickedMetadata)
+          registry.trackAgentEntryButtonClicked(entryClickedMetadata),
       },
       {
         method: 'trackAgentCloseButtonClicked',
         expected: undefined,
-        invoke: (registry) => registry.trackAgentCloseButtonClicked()
+        invoke: (registry) => registry.trackAgentCloseButtonClicked(),
       },
       {
         method: 'trackAgentMessageSent',
         expected: { ...messageSentMetadata },
         invoke: (registry) =>
-          registry.trackAgentMessageSent(messageSentMetadata)
+          registry.trackAgentMessageSent(messageSentMetadata),
       },
       {
         method: 'trackAgentStarterPromptClicked',
         expected: { ...starterPromptClickedMetadata },
         invoke: (registry) =>
-          registry.trackAgentStarterPromptClicked(starterPromptClickedMetadata)
+          registry.trackAgentStarterPromptClicked(starterPromptClickedMetadata),
       },
       {
         method: 'trackAgentConsentShown',
         expected: { ...consentShownMetadata },
         invoke: (registry) =>
-          registry.trackAgentConsentShown(consentShownMetadata)
+          registry.trackAgentConsentShown(consentShownMetadata),
       },
       {
         method: 'trackAgentConsentResolved',
         expected: { ...consentResolvedMetadata },
         invoke: (registry) =>
-          registry.trackAgentConsentResolved(consentResolvedMetadata)
+          registry.trackAgentConsentResolved(consentResolvedMetadata),
       },
       {
         method: 'trackAgentOnboardingShown',
         expected: undefined,
-        invoke: (registry) => registry.trackAgentOnboardingShown()
+        invoke: (registry) => registry.trackAgentOnboardingShown(),
       },
       {
         method: 'trackAgentOnboardingStep',
         expected: { ...onboardingStepMetadata },
         invoke: (registry) =>
-          registry.trackAgentOnboardingStep(onboardingStepMetadata)
+          registry.trackAgentOnboardingStep(onboardingStepMetadata),
       },
       {
         method: 'trackAgentNodeTagged',
         expected: { ...nodeTaggedMetadata },
-        invoke: (registry) => registry.trackAgentNodeTagged(nodeTaggedMetadata)
+        invoke: (registry) => registry.trackAgentNodeTagged(nodeTaggedMetadata),
       },
       {
         method: 'trackAgentSkillSelected',
         expected: { ...skillSelectedMetadata },
         invoke: (registry) =>
-          registry.trackAgentSkillSelected(skillSelectedMetadata)
+          registry.trackAgentSkillSelected(skillSelectedMetadata),
       },
       {
         method: 'trackAgentSkillSaved',
         expected: { ...skillSavedMetadata },
-        invoke: (registry) => registry.trackAgentSkillSaved(skillSavedMetadata)
+        invoke: (registry) => registry.trackAgentSkillSaved(skillSavedMetadata),
       },
       {
         method: 'trackAgentAttachButtonClicked',
         expected: { method: 'menu' },
         invoke: (registry) =>
-          registry.trackAgentAttachButtonClicked({ method: 'menu' })
+          registry.trackAgentAttachButtonClicked({ method: 'menu' }),
       },
       {
         method: 'trackAgentWorkflowApplied',
         expected: { ...workflowAppliedMetadata },
         invoke: (registry) =>
-          registry.trackAgentWorkflowApplied(workflowAppliedMetadata)
+          registry.trackAgentWorkflowApplied(workflowAppliedMetadata),
       },
       {
         method: 'trackAgentGraphProjection',
@@ -570,7 +698,7 @@ describe('TelemetryRegistry', () => {
           stage: 'applied',
           added_count: 0,
           removed_count: 2,
-          apply_failure_count: 0
+          apply_failure_count: 0,
         },
         invoke: (registry) =>
           registry.trackAgentGraphProjection({
@@ -580,8 +708,8 @@ describe('TelemetryRegistry', () => {
             stage: 'applied',
             added_count: 0,
             removed_count: 2,
-            apply_failure_count: 0
-          })
+            apply_failure_count: 0,
+          }),
       },
       {
         method: 'trackAgentStopClicked',
@@ -590,8 +718,8 @@ describe('TelemetryRegistry', () => {
           registry.trackAgentStopClicked({
             method: 'escape',
             turn_id: 't1',
-            turn_elapsed_ms: 42
-          })
+            turn_elapsed_ms: 42,
+          }),
       },
       {
         method: 'trackAgentWorkflowBound',
@@ -599,33 +727,120 @@ describe('TelemetryRegistry', () => {
           thread_id: 'th1',
           workflow_id: 'w1',
           prev_workflow_id: null,
-          bind_source: 'minted'
+          bind_source: 'minted',
         },
         invoke: (registry) =>
           registry.trackAgentWorkflowBound({
             thread_id: 'th1',
             workflow_id: 'w1',
             prev_workflow_id: null,
-            bind_source: 'minted'
-          })
+            bind_source: 'minted',
+          }),
       },
       {
         method: 'trackAgentRunApprovalShown',
-        expected: { turn_id: 't1', workflow_id: 'w1' },
+        expected: { ask_id: 'a1', turn_id: 't1', workflow_id: 'w1' },
         invoke: (registry) =>
           registry.trackAgentRunApprovalShown({
+            ask_id: 'a1',
             turn_id: 't1',
-            workflow_id: 'w1'
-          })
+            workflow_id: 'w1',
+          }),
+      },
+      {
+        method: 'trackAgentRunCostEstimateShown',
+        expected: {
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false,
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunCostEstimateShown({
+            ask_id: 'a1',
+            workflow_id: 'w1',
+            min_credits: 19,
+            max_credits: 19,
+            priced_count: 2,
+            per_unit_count: 0,
+            unpriced_count: 1,
+            coverage: 'partial',
+            is_lower_bound: true,
+            approximate: false,
+          }),
       },
       {
         method: 'trackAgentRunApprovalResolved',
-        expected: { decision: 'run', time_to_decide_ms: 120 },
+        expected: {
+          ask_id: 'a1',
+          turn_id: 't1',
+          decision: 'run',
+          time_to_decide_ms: 120,
+        },
         invoke: (registry) =>
           registry.trackAgentRunApprovalResolved({
+            ask_id: 'a1',
+            turn_id: 't1',
             decision: 'run',
-            time_to_decide_ms: 120
-          })
+            time_to_decide_ms: 120,
+          }),
+      },
+      {
+        method: 'trackAgentRunApprovalAnswerFailed',
+        expected: { ask_id: 'a1', turn_id: 't1' },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalAnswerFailed({
+            ask_id: 'a1',
+            turn_id: 't1',
+          }),
+      },
+      {
+        method: 'trackAgentRunApprovalRecoveryAttempted',
+        expected: { ask_id: 'a1', turn_id: 't1', cause: 'reconnect' },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalRecoveryAttempted({
+            ask_id: 'a1',
+            turn_id: 't1',
+            cause: 'reconnect',
+          }),
+      },
+      {
+        method: 'trackAgentRunApprovalRecoveryOutcome',
+        expected: {
+          ask_id: 'a1',
+          turn_id: 't1',
+          cause: 'reconnect',
+          outcome: 'restored',
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalRecoveryOutcome({
+            ask_id: 'a1',
+            turn_id: 't1',
+            cause: 'reconnect',
+            outcome: 'restored',
+          }),
+      },
+      {
+        method: 'trackAgentRunApprovalRecoverySkipped',
+        expected: {
+          ask_id: 'a1',
+          turn_id: 't1',
+          cause: 'reconnect',
+          reason: 'retired',
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalRecoverySkipped({
+            ask_id: 'a1',
+            turn_id: 't1',
+            cause: 'reconnect',
+            reason: 'retired',
+          }),
       },
       {
         method: 'trackAgentRunModeChanged',
@@ -633,34 +848,34 @@ describe('TelemetryRegistry', () => {
         invoke: (registry) =>
           registry.trackAgentRunModeChanged({
             from: 'ask_approval',
-            to: 'auto'
-          })
+            to: 'auto',
+          }),
       },
       {
         method: 'trackAgentThreadStarted',
         expected: { source: 'history_select' },
         invoke: (registry) =>
-          registry.trackAgentThreadStarted({ source: 'history_select' })
+          registry.trackAgentThreadStarted({ source: 'history_select' }),
       },
       {
         method: 'trackAgentConsentNotOffered',
         expected: { reason: 'first_run_screen' },
         invoke: (registry) =>
-          registry.trackAgentConsentNotOffered({ reason: 'first_run_screen' })
+          registry.trackAgentConsentNotOffered({ reason: 'first_run_screen' }),
       },
       {
         method: 'trackAgentConsentOfferExited',
         expected: {
           exit: 'card_already_seen',
           stage: 'offer',
-          retry_armed: false
+          retry_armed: false,
         },
         invoke: (registry) =>
           registry.trackAgentConsentOfferExited({
             exit: 'card_already_seen',
             stage: 'offer',
-            retry_armed: false
-          })
+            retry_armed: false,
+          }),
       },
       {
         method: 'trackAgentConsentOfferExited',
@@ -668,35 +883,35 @@ describe('TelemetryRegistry', () => {
           exit: 'scope_changed_after_read',
           stage: 'request',
           retry_armed: false,
-          trigger: 'button_click'
+          trigger: 'button_click',
         },
         invoke: (registry) =>
           registry.trackAgentConsentOfferExited({
             exit: 'scope_changed_after_read',
             stage: 'request',
             retry_armed: false,
-            trigger: 'button_click'
-          })
+            trigger: 'button_click',
+          }),
       },
       {
         method: 'trackAgentOnboardingNotShown',
         expected: { reason: 'app_mode' },
         invoke: (registry) =>
-          registry.trackAgentOnboardingNotShown({ reason: 'app_mode' })
+          registry.trackAgentOnboardingNotShown({ reason: 'app_mode' }),
       },
       {
         method: 'trackAgentTargetUnavailable',
         expected: {
           cause: 'restore_not_listed',
           workflow_id: 'wf-1',
-          startup_tab_restore_settled: false
+          startup_tab_restore_settled: false,
         },
         invoke: (registry) =>
           registry.trackAgentTargetUnavailable({
             cause: 'restore_not_listed',
             workflow_id: 'wf-1',
-            startup_tab_restore_settled: false
-          })
+            startup_tab_restore_settled: false,
+          }),
       },
       {
         method: 'trackAgentSendGated',
@@ -707,7 +922,7 @@ describe('TelemetryRegistry', () => {
           client_message_id: 'client-message-1',
           held_ms: null,
           thread_id: 'thread-1',
-          client_session_id: 'client-session-1'
+          client_session_id: 'client-session-1',
         },
         invoke: (registry) =>
           registry.trackAgentSendGated({
@@ -717,21 +932,43 @@ describe('TelemetryRegistry', () => {
             client_message_id: 'client-message-1',
             held_ms: null,
             thread_id: 'thread-1',
-            client_session_id: 'client-session-1'
-          })
+            client_session_id: 'client-session-1',
+          }),
       },
       {
         method: 'trackAgentPaywallShown',
         expected: { ...paywallShownMetadata },
         invoke: (registry) =>
-          registry.trackAgentPaywallShown(paywallShownMetadata)
+          registry.trackAgentPaywallShown(paywallShownMetadata),
+      },
+      {
+        method: 'trackAgentCompareShown',
+        expected: { kind: 'upscale', surface: 'chat' },
+        invoke: (registry) =>
+          registry.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' }),
+      },
+      {
+        method: 'trackAgentCompareDragged',
+        expected: { kind: 'edit', surface: 'chat' },
+        invoke: (registry) =>
+          registry.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' }),
+      },
+      {
+        method: 'trackAgentCompareInspected',
+        expected: { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' },
+        invoke: (registry) =>
+          registry.trackAgentCompareInspected({
+            kind: 'edit',
+            surface: 'chat',
+            max_zoom_bucket: '2-4',
+          }),
       },
       {
         method: 'trackAgentPaywallCtaClicked',
         expected: { ...paywallCtaMetadata },
         invoke: (registry) =>
-          registry.trackAgentPaywallCtaClicked(paywallCtaMetadata)
-      }
+          registry.trackAgentPaywallCtaClicked(paywallCtaMetadata),
+      },
     ] satisfies ReadonlyArray<{
       method: AgentDispatchMethod
       expected: unknown
@@ -772,7 +1009,31 @@ describe('TelemetryRegistry', () => {
             expect(spy).toHaveBeenCalledExactlyOnceWith(expected)
           }
         }
-      }
+      },
     )
+  })
+
+  describe('first-run screen dispatch', () => {
+    it('dispatches a first-run screen dismissal to every registered provider', () => {
+      const a: TelemetryProvider = { trackFirstRunScreenDismissed: vi.fn() }
+      const b: TelemetryProvider = { trackFirstRunScreenDismissed: vi.fn() }
+      const registry = new TelemetryRegistry()
+      registry.registerProvider(a)
+      registry.registerProvider(b)
+
+      registry.trackFirstRunScreenDismissed({
+        method: 'start_blank',
+        visible_duration_ms: 1200,
+      })
+
+      expect(a.trackFirstRunScreenDismissed).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 1200,
+      })
+      expect(b.trackFirstRunScreenDismissed).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 1200,
+      })
+    })
   })
 })

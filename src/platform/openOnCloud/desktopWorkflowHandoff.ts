@@ -1,8 +1,9 @@
 import { z } from 'zod'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import {
   cloudEditorUrl,
-  LOCAL_HANDOFF_PARAM
+  LOCAL_HANDOFF_PARAM,
 } from '@/platform/openOnCloud/localHandoffProtocol'
 
 export const DESKTOP_RELAY_PARAM = 'desktop_workflow'
@@ -15,7 +16,7 @@ const STORAGE_PREFIX = 'Comfy.OpenOnCloud.Desktop.'
 const zDesktopWorkflowHandoff = z.object({
   filename: z.string().min(1).max(256),
   workflow: z.unknown(),
-  expiresAt: z.number()
+  expiresAt: z.number(),
 })
 
 export type DesktopWorkflowHandoff = z.infer<typeof zDesktopWorkflowHandoff>
@@ -23,14 +24,14 @@ export type DesktopWorkflowHandoff = z.infer<typeof zDesktopWorkflowHandoff>
 export async function desktopWorkflowUrl(
   nonce: string,
   handoff: DesktopWorkflowHandoff,
-  workspaceId?: string
+  workspaceId?: string,
 ): Promise<string | undefined> {
   const body = new Blob([JSON.stringify(handoff)])
   if (body.size > MAX_HANDOFF_BYTES) return undefined
   const compressed = body.stream().pipeThrough(new CompressionStream('gzip'))
   const bytes = new Uint8Array(await new Response(compressed).arrayBuffer())
   const encoded = btoa(
-    Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')
+    Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''),
   )
   if (encoded.length > MAX_ENCODED_LENGTH) return undefined
   const url = new URL(cloudEditorUrl(nonce, workspaceId))
@@ -39,7 +40,7 @@ export async function desktopWorkflowUrl(
 }
 
 async function readBoundedHandoff(
-  stream: ReadableStream<Uint8Array<ArrayBuffer>>
+  stream: ReadableStream<Uint8Array<ArrayBuffer>>,
 ) {
   const reader = stream.getReader()
   const chunks: Uint8Array<ArrayBuffer>[] = []
@@ -61,7 +62,7 @@ async function readBoundedHandoff(
 }
 
 function readStoredHandoff(
-  value: string | null
+  value: string | null,
 ): DesktopWorkflowHandoff | undefined {
   if (!value) return undefined
   try {
@@ -75,7 +76,7 @@ function readStoredHandoff(
 }
 
 export async function captureDesktopWorkflowHandoff(
-  url = new URL(window.location.href)
+  url = new URL(window.location.href),
 ): Promise<boolean> {
   if (!url.hash.startsWith(DESKTOP_HANDOFF_HASH)) return false
   const encoded = url.hash.slice(DESKTOP_HANDOFF_HASH.length)
@@ -90,7 +91,7 @@ export async function captureDesktopWorkflowHandoff(
     )
       return false
     const bytes = Uint8Array.from(atob(encoded), (character) =>
-      character.charCodeAt(0)
+      character.charCodeAt(0),
     )
     const stream = new Blob([bytes])
       .stream()
@@ -98,22 +99,25 @@ export async function captureDesktopWorkflowHandoff(
     const value = await readBoundedHandoff(stream)
     const handoff = readStoredHandoff(value ?? null)
     if (!handoff) return false
-    sessionStorage.setItem(`${STORAGE_PREFIX}${nonce}`, JSON.stringify(handoff))
-    return true
+    return (
+      safeSessionStorage.setItem(
+        `${STORAGE_PREFIX}${nonce}`,
+        JSON.stringify(handoff),
+      ) === 'ok'
+    )
   } catch {
     return false
   }
 }
 
 export function takeDesktopWorkflowHandoff(
-  nonce: string
+  nonce: string,
 ): DesktopWorkflowHandoff | undefined {
-  try {
-    const key = `${STORAGE_PREFIX}${nonce}`
-    const value = sessionStorage.getItem(key)
-    sessionStorage.removeItem(key)
-    return readStoredHandoff(value)
-  } catch {
-    return undefined
-  }
+  const key = `${STORAGE_PREFIX}${nonce}`
+  const value = safeSessionStorage.getItem(key)
+  if (value === null) return undefined
+  if (!safeSessionStorage.remove(key).ok) return undefined
+  const remaining = safeSessionStorage.read(key)
+  if (!remaining.ok || remaining.value !== null) return undefined
+  return readStoredHandoff(value)
 }

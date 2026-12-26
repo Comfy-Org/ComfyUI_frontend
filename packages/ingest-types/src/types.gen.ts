@@ -99,6 +99,67 @@ export type AccessEventsPagination = {
   next_cursor?: string
 }
 
+export type AccountDeletionBlockedError = {
+  blockers: Array<AccountDeletionBlocker>
+  can_delete_account: boolean
+  code: 'ACCOUNT_DELETION_BLOCKED'
+  denied_reasons: AccountDeletionDenials
+  message: string
+}
+
+/**
+ * billing_active: a workspace the user owns has a paid or scheduled plan other than Free, or a payment that is pending, failed or paused; the user cancels the plan and waits for it to end, or settles the payment. team_workspace_owner: the user owns a team workspace; the user deletes it first. managed_by_organization: a company's SSO directory lists the user, active or suspended; the user contacts Support, who can delete the account. self_serve_unavailable: self-serve deletion is switched off in this environment, or the environment does not run the Temporal deletion workflow; the user contacts Support.
+ */
+export type AccountDeletionBlocker =
+  | 'billing_active'
+  | 'team_workspace_owner'
+  | 'managed_by_organization'
+  | 'self_serve_unavailable'
+
+/**
+ * Why deletion is unavailable. Present beside can_delete_account false. An absent key is no explanation, never permission.
+ */
+export type AccountDeletionDenials = {
+  can_delete_account?: AccountDeletionBlocker
+}
+
+export type AccountDeletionEligibility = {
+  /**
+   * Every blocker, in the order billing_active, team_workspace_owner. Empty when can_delete_account is true. denied_reasons.can_delete_account is the first one.
+   */
+  blockers: Array<AccountDeletionBlocker>
+  /**
+   * Whether the Delete account button may submit. True means no blocker was found when this was read; POST /api/user/deletion checks again. It does not say whether the sign-in is recent enough: the POST answers that.
+   */
+  can_delete_account: boolean
+  denied_reasons?: AccountDeletionDenials
+}
+
+export type AccountDeletionRequested = {
+  /**
+   * Always true. The client signs the user out.
+   */
+  deletion_requested: boolean
+}
+
+/**
+ * The upload to add to the models of the deployment's Build.
+ */
+export type AddDeploymentBuildModelRequest = {
+  /**
+   * The blobId the model upload route answered.
+   */
+  blobId: string
+  /**
+   * The file name in that folder, a relative path with no `..`.
+   */
+  filename: string
+  /**
+   * The model folder, for example `loras` or `checkpoints`.
+   */
+  type: string
+}
+
 /**
  * The upload to add to the deployment, passed to comfy-deploy as written.
  */
@@ -121,20 +182,35 @@ export type AddDeploymentModelRequest = {
  * Returned when a request to run the agent is declined before the turn starts, because of a billing or account condition on the workspace. The `error` object carries a `message` you can show the user, a `type` that matches the HTTP status, and a more specific `reason` you can branch on to offer the right next step.
  */
 export type AgentAdmissionError = {
+  /**
+   * All exhausted hard budgets, visible to workspace Owners.
+   */
+  blocking_budgets?: Array<SpendBudgetDetail>
+  budget?: SpendBudgetDetail
+  charge?: RefusalCharge
+  denied_reason?: string
   error: {
     /**
      * A human-readable explanation of why the request was declined, suitable for display.
      */
     message: string
     /**
-     * The specific cause of the denial, for choosing what to show the user. `no_funds`: the workspace is out of credits — prompt them to add credits. `manual_block`: the workspace has been blocked — direct them to support. `funds_unavailable`: billing was temporarily unreachable — retry after the delay given in the `Retry-After` response header.
+     * The specific cause of the denial, for choosing what to show the user. `no_funds`: the workspace is out of credits — prompt them to add credits. `manual_block`: the workspace has been blocked — direct them to support. `funds_unavailable`: billing was temporarily unreachable — retry after the delay given in the `Retry-After` response header. `budget_exceeded` means a hard budget prevented the turn from starting.
      */
-    reason: 'no_funds' | 'manual_block' | 'funds_unavailable'
+    reason:
+      | 'budget_exceeded'
+      | 'no_funds'
+      | 'manual_block'
+      | 'funds_unavailable'
     /**
      * The general category of the denial, matching the HTTP status. `PAYMENT_REQUIRED` (402): the workspace cannot currently pay for a turn. `SERVICE_UNAVAILABLE` (503): billing status could not be checked right now and the request can be retried (see the `Retry-After` response header).
      */
     type: 'PAYMENT_REQUIRED' | 'SERVICE_UNAVAILABLE'
   }
+  /**
+   * For budget admission, `budget_exceeded` or `budget_check_unavailable`.
+   */
+  error_type?: string
 }
 
 /**
@@ -345,6 +421,27 @@ export type AgentAttachmentRejected = {
 }
 
 /**
+ * One on-demand skill the agent itself ships.
+ */
+export type AgentBuiltinSkill = {
+  /**
+   * What the model reads to decide when to load the skill. It is written for the model and can run to several sentences.
+   */
+  description: string
+  /**
+   * The skill's flat identifier and the load_skill argument.
+   */
+  name: string
+}
+
+/**
+ * The on-demand skills the agent itself ships, ordered by name.
+ */
+export type AgentBuiltinSkillListResponse = {
+  skills: Array<AgentBuiltinSkill>
+}
+
+/**
  * Acknowledgement that a turn cancellation was requested. Cancellation is asynchronous; the terminal message state (status=error with stop copy) arrives over the WebSocket.
  */
 export type AgentCancelAccepted = {
@@ -416,7 +513,7 @@ export type AgentDraftSnapshot = {
  */
 export type AgentError = {
   /**
-   * Stable discriminator authored only by the local agent host when its local-page security check refuses a request. The currently defined value is agent_loopback_only. Clients must accept unknown values so the host can add refusal reasons without breaking older readers. Absent on errors from the cloud agent service.
+   * Stable discriminator. The local agent host sets agent_loopback_only when its local-page security check refuses a request; the model selection refusals set model_unavailable and model_selection_disabled (AgentModelUnavailable, AgentModelSelectionDisabled). Clients must accept unknown values so new refusal reasons do not break older readers. Absent on other errors.
    */
   code?: string
   /**
@@ -462,6 +559,87 @@ export type AgentExtensionChangedFrame = {
 }
 
 /**
+ * One entry of the model control.
+ */
+export type AgentFeatureSelection = {
+  /**
+   * Optional relative cost cue, 1 to 3. Not a price.
+   */
+  cost_tier?: number
+  /**
+   * Optional secondary display text.
+   */
+  description?: string
+  /**
+   * Optional id of an entry in `groups`.
+   */
+  group?: string
+  /**
+   * Stable id of the entry.
+   */
+  id: string
+  /**
+   * Optional presentation hint: `option` (a semantic label such as Fast), `family` (a model name without a version) or `model` (an exact model). Rendered the same way; accept unknown values.
+   */
+  kind?: string
+  /**
+   * Display text. Do not rewrite.
+   */
+  label: string
+  /**
+   * Optional display name of the model the entry is bound to.
+   */
+  model_label?: string
+  send: AgentModelSelection
+  /**
+   * Optional; when true, show `model_label` under the label.
+   */
+  show_model?: boolean
+  [key: string]: unknown
+}
+
+/**
+ * The model selections a caller may be shown (GET /api/agent/features). Clients ignore keys they do not know; more are added over time. It never carries an internal model configuration name or a profile revision.
+ */
+export type AgentFeatures = {
+  /**
+   * The selection id a new chat shows when `selected` is absent. Present whenever `selections` is not empty.
+   */
+  default_selection?: string
+  /**
+   * Whether model selection is on for this caller. False: show no control and send messages as today.
+   */
+  enabled: boolean
+  /**
+   * Optional labelled groups that selections may name in `group`.
+   */
+  groups?: Array<{
+    id: string
+    label: string
+    [key: string]: unknown
+  }>
+  /**
+   * The entry to show as current: the thread's when `thread_id` was given, otherwise the saved preference. Absent when there is nothing valid to show; then show `default_selection`.
+   */
+  selected?: {
+    /**
+     * A selection id from `selections`.
+     */
+    selection: string
+    /**
+     * Where it came from (`thread` or `saved_default`). Informational; accept unknown values.
+     */
+    source?: string
+    [key: string]: unknown
+  }
+  /**
+   * The entries to show, in order. None: no control. One: its label, no menu. Two or more: a menu.
+   */
+  selections?: Array<AgentFeatureSelection>
+  [key: string]: unknown
+}
+
+/**
  * The (workspace, user) the agent service attributes the caller's requests to.
  */
 export type AgentIdentity = {
@@ -479,7 +657,7 @@ export type AgentLlmError = {
      */
     message: string
     /**
-     * Set only on the proxy's admission refusals: the capacity wait (`queue_full`, `queue_position`, `user_inflight`, `workspace_inflight` or `lease_capped`) or the pause (`agent_paused` or `workspace_paused`). Absent on Anthropic's own errors.
+     * Set only on the proxy's own refusals: the capacity wait (`queue_full`, `queue_position`, `user_inflight`, `workspace_inflight` or `lease_capped`), the pause (`agent_paused` or `workspace_paused`), or a CSAM 403 `content_restricted` (`csam_known`, `csam_turn_stopped` or `csam_unscannable`). Absent on Anthropic's own errors.
      */
     reason?: string
     /**
@@ -488,6 +666,26 @@ export type AgentLlmError = {
     type: string
   }
   type: 'error'
+}
+
+/**
+ * OpenAI-shaped error envelope on POST /api/agent/llm/v1/chat/completions and POST /api/agent/llm/v1/responses, written by the LLM proxy or passed through from the provider.
+ */
+export type AgentLlmOpenAiError = {
+  error: {
+    /**
+     * An optional machine-readable reason; often null.
+     */
+    code?: string | null
+    /**
+     * A human-readable explanation.
+     */
+    message: string
+    /**
+     * The error category, such as `permission_error` (not served on this target) or `rate_limit_error`. Clients must accept unknown values.
+     */
+    type: string
+  }
 }
 
 /**
@@ -550,7 +748,7 @@ export type AgentMessageDoneFrame = {
 }
 
 /**
- * The immutable model selection receipt for an accepted turn.
+ * The immutable model selection receipt for an accepted exact-id turn (a `model_selection` with no `option_id`); no other send gets one.
  */
 export type AgentModelReceipt = {
   contract: 'v1'
@@ -559,20 +757,16 @@ export type AgentModelReceipt = {
    */
   model_id: string
   /**
-   * Profile revision pinned for the turn (bootstrap for the configured default profile).
-   */
-  profile_revision: string
-  /**
-   * The supplied model_selection object, or null when omitted.
+   * The supplied model_selection object, verbatim. Servers before this contract revision sent null for an omitted selector.
    */
   requested: AgentModelSelection | null
   source: 'request' | 'deployment_default'
   strategy: 'anthropic'
-  wire: 'anthropic_messages' | 'openai_chat'
+  wire: 'anthropic_messages' | 'openai_chat' | 'openai_responses'
 }
 
 /**
- * An explicit exact model selection. Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server.
+ * The model for this send. With `option_id` it is a selection's `send` object from GET /api/agent/features, posted verbatim; without it, an exact model id (an eval or a script). Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server. The role name `title` is refused with 422 `model_unavailable`.
  */
 export type AgentModelSelection = {
   /**
@@ -580,9 +774,23 @@ export type AgentModelSelection = {
    */
   model_id: string
   /**
-   * Reserved dial option ID. It is accepted and recorded in requested while the dial is off, but does not affect resolution.
+   * The id of one of the caller's selections from GET /api/agent/features. When present, the server uses its own binding for that selection and does not consult `model_id`, and the 202 carries no receipt. An `option_id` that is not one of the caller's current selections, including any `option_id` from a caller for whom selection is not enabled, is refused with 422 `model_unavailable`.
    */
   option_id?: string
+}
+
+export type AgentModelSelectionDisabled = AgentError & {
+  code: 'model_selection_disabled'
+}
+
+/**
+ * The selection a model-selection save committed.
+ */
+export type AgentModelSelectionSaved = {
+  /**
+   * The id of the committed selection (an entry of `selections` in GET /api/agent/features).
+   */
+  selection: string
 }
 
 export type AgentModelUnavailable = AgentError & {
@@ -633,6 +841,10 @@ export type AgentPendingAskBase = {
    */
   allow_other: boolean
   ask_id: string
+  /**
+   * When the server stops waiting for the answer (RFC 3339, UTC). After it the server closes the card with an agent_ask_resolved event. Present only when the ask was opened with a wait of its own; when absent the server sets no answer deadline for this ask and the client must not assume one.
+   */
+  expires_at?: string
   kind: AgentAskKind
   max_selections: number
   message_id: string
@@ -727,13 +939,17 @@ export type AgentPostMessageRequest = {
    */
   content: string
   /**
-   * Cloud workflow id of the client's active editor tab; no ordering requirement. Modern clients use workflow_id for the editable target and omit this field. When present and authorized it selects the workflow the turn starts focused on — explicit workflow_id > current_tab > the thread's remembered workflow.
+   * Cloud workflow id of the client's active editor tab; no ordering requirement. Modern clients use workflow_id for the editable target and omit this field. When present and one the caller may change it selects the workflow the turn starts focused on — explicit workflow_id > current_tab > the thread's remembered workflow.
    */
   current_tab?: string
   /**
    * The client's active editor tab has no workflow yet (a fresh, unsaved tab), so it sends neither workflow_id nor current_tab. Without this signal the turn falls back to the thread's remembered workflow and the fresh tab is presented to the model as having no workflow selected. With it, the turn mints a workflow for the tab instead and that workflow is treated as selected. An explicit workflow_id or a resolvable current_tab still wins.
    */
   current_tab_unbound?: boolean
+  /**
+   * Auto-attached error context (for example from "Ask agent" on a failed run), kept apart from `content` so the backend can redact secrets, URLs and local paths before it is stored or shown to the model. `content` is never redacted. Older clients that fold diagnostics into `content` are treated as user text.
+   */
+  diagnostics?: string
   /**
    * The client's live canvas, sent so the agent operates on what the user currently sees instead of an empty or stale draft. The canvas is authoritative for this send and carries no version token — the draft version returned by GET /api/agent/draft is a projection-cache snapshot counter, not a concurrency token, so there is no version to reconcile and no 409 on this field. Additive — older clients omit the whole object and the agent falls back to the stored draft.
    */
@@ -744,10 +960,14 @@ export type AgentPostMessageRequest = {
     content?: {
       [key: string]: unknown
     }
+    /**
+     * The workflow document seq this canvas reflects (the doc_seq of the last update the client applied). When the stored document is already ahead of it, the canvas missed writes, so the turn is not seeded from it and runs on the stored document; the canvas selection is dropped with it. Omit when unknown — the canvas is then seeded as before.
+     */
+    doc_seq?: number
   }
   model_selection?: AgentModelSelection
   /**
-   * Snapshot of the client's open editor tabs in editor order. Advisory context, not a grant — entries outside the caller's workspace are ignored. With workflow_references present, only the editable target and explicit references enter the model's workflow context.
+   * Snapshot of the client's open editor tabs in editor order. Advisory context, not a grant — entries the caller may not read are ignored. With workflow_references present, only the editable target and explicit references enter the model's workflow context.
    */
   open_tabs?: Array<{
     /**
@@ -770,12 +990,22 @@ export type AgentPostMessageRequest = {
    */
   workflow_id?: string
   /**
-   * Explicit read-only workflow references for this turn, independent of open_tabs. Omitted preserves legacy open-tab context; an empty array means no additional workflow context. The editable target is selected by workflow_id and excluded from references. Entries are workspace-authorized, deduplicated, capped at 50, and names truncated to 120 characters. References need not be open in the editor. Unknown or inaccessible references, including authorization lookup failures, are retained as unavailable metadata so the agent can acknowledge missing context; no workflow content or access is granted.
+   * Explicit read-only workflow references for this turn, independent of open_tabs. Omitted preserves legacy open-tab context; an empty array means no additional workflow context. The editable target is selected by workflow_id and excluded from references. Entries are checked against each workflow's read rule, deduplicated, capped at 50, and names truncated to 120 characters. References need not be open in the editor. Unknown or inaccessible references, including authorization lookup failures, are retained as unavailable metadata so the agent can acknowledge missing context; no workflow content or access is granted.
    */
   workflow_references?: Array<{
     name?: string
     workflow_id: string
   }>
+}
+
+/**
+ * User-by-workspace assignment for the proactive greeting experiment.
+ */
+export type AgentProactiveGreetingAssignment = {
+  group_key: string
+  user_id: string
+  variant: 'control' | 'generic' | 'canvas-prefill' | 'canvas-only'
+  workspace_id: string
 }
 
 /**
@@ -969,6 +1199,33 @@ export type AgentSkillPublishRequest = {
 }
 
 /**
+ * Body of POST /api/agent/threads/{id}/turns.
+ */
+export type AgentStartTurnRequest = {
+  /**
+   * Filenames already uploaded to the input namespace, as on the message route.
+   */
+  attachments?: Array<string>
+  /**
+   * Optional nodes selected on the canvas ({node_ids, workflow_id}), as on the message route: context for "this node" prompts, never the request's target. Only with `workflow`, whose node ids it names; refused with 400 without it.
+   */
+  canvas_selection?: {
+    [key: string]: unknown
+  }
+  model_selection?: AgentModelSelection
+  /**
+   * The user message that starts the turn.
+   */
+  prompt: string
+  /**
+   * A save-format workflow graph for the turn to start from. Only when the thread id is `new`; refused with 400 for an existing thread, which keeps the workflow it already has.
+   */
+  workflow?: {
+    [key: string]: unknown
+  }
+}
+
+/**
  * One model round's thinking as persisted on an assistant message's content.thinking (services/agent/internal/loop.persistedThinking): the round's reasoning text, then its narration, scrubbed exactly as the live agent_thinking frames were. Display data only.
  */
 export type AgentThinkingEntry = {
@@ -1055,6 +1312,27 @@ export type AgentThreadSummary = {
  */
 export type AgentToolCallData = {
   /**
+   * Terminal success frame of wait_for_job or get_output only. The before/after pairs the server derived for image outputs of the completed job: each is one output the run made from exactly one input image through a recognised pixel path (upscale or edit). The client may render that output as a compare slider; any output without a pair renders as before. Absence means no recognised pair, not that the output is unrelated to an input. Never part of the text the model reads. align is exact (draw before in after's box) or cover (the path centre-cropped: draw before centred with object-fit cover). job_started_at is when the job started running; a Local client compares it with the before file's Last-Modified and shows no slider when the input changed after the run.
+   */
+  compare_pairs?: Array<{
+    after: {
+      filename: string
+      node_id: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    align: 'exact' | 'cover'
+    before: {
+      filename: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    job_id: string
+    job_started_at: string
+    kind: 'upscale' | 'edit'
+    v: 1
+  }>
+  /**
    * Present with doc_seq. The lineage containing every correlated update, so a follower can detect replacement and resync.
    */
   doc_lineage_seq?: number
@@ -1066,6 +1344,14 @@ export type AgentToolCallData = {
    * bash only. The model file a `comfy model download` in the call's command fetches (its --filename, else the last segment of its --url), on its running frame and on its terminal frame, so the client can name the download while it runs. Omitted on every other tool and command.
    */
   download?: string
+  /**
+   * bash model download running frame only. Bytes of that download received so far, read from the comfy CLI's download record while the call runs. The running frame is re-sent as it grows; at most download_total_bytes when that is present. Omitted until the CLI reports any bytes or a size, on terminal frames, and on every other tool.
+   */
+  download_bytes?: number
+  /**
+   * With download_bytes, once the server has said how big the file is. The download's full size in bytes. Omitted while the size is unknown; then show the byte count, never a percent.
+   */
+  download_total_bytes?: number
   duration_ms?: number
   error_code?: string
   /**
@@ -1104,7 +1390,7 @@ export type AgentToolCallFrame = {
 }
 
 /**
- * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. The model selection receipt is present when the backend supports its configured wire. A client that requested selection must treat a missing receipt as selection not applied.
+ * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. `model_selection`, the receipt, answers an exact-id request (a `model_selection` with no `option_id`, as an eval sends) and nothing else: the 202 for a send with no `model_selection`, or with an `option_id` (a selection from GET /api/agent/features), has no `model_selection` key. A client that sent an exact-id request must treat a missing receipt as selection not applied (a backend that predates the contract). The frontend needs no receipt: the next features read shows the thread's selection.
  */
 export type AgentTurnAccepted = {
   /**
@@ -1134,6 +1420,103 @@ export type AgentTurnRefusal = {
 }
 
 /**
+ * One turn's status and everything it has produced.
+ */
+export type AgentTurnResult = {
+  /**
+   * The agent version that answered this read, for comparing runs across releases.
+   */
+  agent_build?: string
+  ended_at: string | null
+  /**
+   * The agent's reply text. Empty until the turn ends.
+   */
+  final_text: string
+  /**
+   * Every workflow job the turn submitted, as in GET /api/agent/executions.
+   */
+  jobs: Array<{
+    job_id: string
+    paid: boolean | null
+    partner: boolean | null
+    /**
+     * Raw jobs state, including error, cancelled and executing; unknown if unavailable
+     */
+    status: string
+    submitted_at: string
+  }>
+  /**
+   * Answers "is `jobs` every job this turn submitted". True only for a completed turn whose every run has a submission receipt. While false, do not read a short or empty `jobs` as no spend.
+   */
+  jobs_complete: boolean
+  message_id: string
+  /**
+   * The model that served the turn. Absent until the turn ends.
+   */
+  model_id?: string
+  /**
+   * Assets the turn's jobs produced, at most 200. A job still running has none yet, so read this after the jobs have finished.
+   */
+  outputs: Array<{
+    asset_id: string
+    /**
+     * Path of GET /api/assets/{id}/content on this API. Call it with the same credential; it redirects to a short-lived signed URL.
+     */
+    content_url: string
+    job_id: string
+    mime_type?: string
+    name: string
+    size_bytes: number
+  }>
+  /**
+   * Set only while `status` is `paused`, for example `no_funds` or `workspace_paused`.
+   */
+  pause_reason?: string
+  schema_version: 'agent-turn.v1'
+  started_at: string
+  /**
+   * Answers "has this turn ended, and how". `completed`, `failed` and `cancelled` are final. `running` includes a turn still waiting in the queue for capacity. `paused` is a running turn waiting on funds or a paused workspace; it resumes or fails by itself. Do not read `completed` as "the work is good": a completed turn can have failed jobs (see `jobs`) or be a model refusal (see `stop_reason`).
+   */
+  status: 'running' | 'paused' | 'completed' | 'failed' | 'cancelled'
+  /**
+   * Why an ended turn ended; null until then. `end_turn` is a normal finish. `model_refused` is a completed turn whose model declined the request. `budget_exceeded` is the per-turn limit on model rounds or tool calls. `error` is any failure with no more specific code. New codes may be added; treat an unknown one as `error`.
+   */
+  stop_reason:
+    | 'end_turn'
+    | 'model_refused'
+    | 'output_limit'
+    | 'budget_exceeded'
+    | 'turn_expired'
+    | 'paused_expired'
+    | 'out_of_credit'
+    | 'cancelled'
+    | 'error'
+    | null
+  thread_id: string
+  /**
+   * The turn's finished tool calls in order, without arguments or results. Use `jobs`, not this list, to know what was submitted.
+   */
+  tool_calls: Array<ToolCallSummary>
+  turn_id: string
+  /**
+   * Model token counts for the turn (`input_tokens`, `output_tokens`, `total_tokens`, cache counters) and, when priced, `charge_micro_usd`. Null when none was recorded, which today includes every turn that did not complete. `charge_micro_usd` is a lower-bound estimate of the model charge only: it is not the invoiced amount and excludes the cost of `jobs`.
+   */
+  usage: {
+    [key: string]: unknown
+  } | null
+  /**
+   * The workflow graph the turn left behind; null until the turn ends. It is the live draft, so a later turn on the same thread changes it. Each job's submitted graph is on GET /api/jobs/{job_id}.
+   */
+  workflow: {
+    content: {
+      [key: string]: unknown
+    }
+    version: number
+    workflow_id: string
+  } | null
+}
+
+/**
  * Usage of a completed turn, as carried on agent_message_done. Mirrors `$defs.agent_message_done.data.usage` in services/agent/api/agent_events.schema.json; TestMessageDoneFrameMatchesContract holds the two definitions to the same fields and constraints. charge_micro_usd appears only when the server durably captured priced billing for at least one round. It is the exact charge in millionths of a US dollar; clients convert that denomination to catalog credits for display and must not read its absence as a zero charge. On a local-agent turn it is the proxy-reported lower bound, and priced_rounds / unpriced_rounds count the rounds that did and did not report a price.
  */
 export type AgentTurnUsage = {
@@ -1147,11 +1530,32 @@ export type AgentTurnUsage = {
   unpriced_rounds?: number
 }
 
+/**
+ * Acknowledgement that an unattended turn was accepted. Keep `thread_id` and `turn_id`: together they address the turn's result and its cancel.
+ */
+export type AgentUnattendedTurnAccepted = {
+  /**
+   * ID of the assistant message the turn writes.
+   */
+  message_id: string
+  model_selection?: AgentModelReceipt
+  thread_id: string
+  turn_id: string
+  /**
+   * The workflow the turn edits.
+   */
+  workflow_id?: string
+}
+
 export type AgentUsageStatusResponse = {
   /**
-   * Whether a persisted user-role message exists in a thread owned by this user in the current workspace. Does not imply a successful Agent reply, experiment eligibility or permanent retention of historical usage after server-side deletion.
+   * Whether a retained accepted user-role message exists in the response's history scope. A later failed Agent reply still counts. Does not imply experiment assignment or permanent usage retention.
    */
   has_used_agent: boolean
+  /**
+   * local_installation means this running Local Agent installation's retained message store, across its threads and local identities. It is not canonical user-by-workspace or cross-install history. Cloud omits this field and scopes history to the authenticated user and workspace. Local/Desktop clients require this marker; an absent marker means eligibility is unknown.
+   */
+  scope?: 'local_installation'
 }
 
 /**
@@ -1177,6 +1581,20 @@ export type AgentViewableAttachmentExtension =
  * Represents a user-owned asset (image, video, or other generated output).
  */
 export type Asset = {
+  /**
+   * Set only on a `workspace_library` listing: true when the model policy of the Release that the caller's deployment runs (its own pick or the workspace default) blocks this model, so a Run that names it is refused. Absent when the policy allows it, when there is no policy, and on every other listing.
+   */
+  blocked_by_model_policy?: boolean
+  /**
+   * Deprecated: use `can_modify` instead. Whether the caller's role lets them rename, retag or delete this asset: they created it and their current role still allows changing their own (a creator now a Viewer gets false), or their role changes every member's assets in its project. False while its project is frozen and for any asset of another workspace. Permission only. Set on `GET /api/assets` and `GET /api/assets/{id}`; absent elsewhere and when it could not be decided.
+   *
+   * @deprecated
+   */
+  can_edit?: boolean
+  /**
+   * Whether the caller may rename, tag or delete this asset. This is the field clients render for rename/tag/delete controls; render as received. Must not be read as mutation authorization (the mutation routes still check) or a guarantee that delete will not be refused for an asset in use (`409 ASSET_IN_USE`). Unlike `can_edit`, this field is always present (failing closed to `false` when the authz lookup fails), is also set on create responses, and includes immutability (`is_immutable`).
+   */
+  can_modify: boolean
   /**
    * Timestamp when the asset was created
    */
@@ -1240,7 +1658,7 @@ export type Asset = {
    */
   project_id?: string
   /**
-   * Durable, owner-gated short link to this asset's content (relative `/api/s/{id}` path). Stable across the underlying signed URL's expiry — resolving it re-mints a fresh signed URL on every request — so it is safe to persist or share into chat, unlike `preview_url`. Only the minting user can resolve it. Omitted when the short-link surface is disabled or the asset has no resolvable content hash.
+   * Short link to this asset's content (relative `/api/s/{id}` path). Stable across the underlying signed URL's expiry — resolving it re-mints a fresh signed URL on every request — so it is safe to persist or share into chat, unlike `preview_url`. Two producers set it: server-side auto-mint (a durable, owner-gated link that only the minting user can resolve), and the opt-in `short_link` query parameter on `GET /api/assets/{id}`, whose value selects a durable owner-gated (`default`) or a ≤5 minute public bearer (`ephemeral_tool_chain`) link. Omitted when neither producer applies, the short-link surface is disabled, the asset has no resolvable content hash, or the asset is in a project other than the default.
    */
   short_url?: string | null
   /**
@@ -1317,6 +1735,74 @@ export type AssetInfo = {
    */
   public: boolean
   storage_url: string
+}
+
+export type AssetLineageResponse = JobInputsResponse & {
+  asset: {
+    /**
+     * Set when this file was made by editing another file, as an input's `groups[].edit`; `sources` then match that file too. Null when `hash` is null.
+     */
+    edit: {
+      /**
+       * True for `edited`: the uploader's claim, which the server did not verify. False for `stripped`, the server's own record.
+       */
+      claimed: boolean
+      /**
+       * `edited` or `stripped`. Open: clients tolerate unknown values.
+       */
+      via: string
+    } | null
+    /**
+     * `blake3:<hex>`; null when not yet computed.
+     */
+    hash: string | null
+    id: string
+    /**
+     * Readable outputs with the same content created at or before this file, under the same read rule and limit as an input's `groups[].sources`. Null when `hash` is null.
+     */
+    sources: Array<LineageSource> | null
+    /**
+     * More readable sources matched than are listed.
+     */
+    sources_truncated: boolean
+  }
+  capture: LineageCapture
+  /**
+   * The producing job. Null when there is none or the caller cannot read it; the two look the same on purpose.
+   */
+  job: {
+    create_time: string
+    id: string
+    /**
+     * Who submitted the job. Null once that account has asked to be deleted.
+     */
+    run_by: {
+      /**
+       * The user id.
+       */
+      id: string
+      /**
+       * The user's display name, as on workspace member lists; empty when none is on file.
+       */
+      name: string
+    } | null
+    /**
+     * The job's status, as on `GET /api/jobs/{job_id}`.
+     */
+    status: string
+  } | null
+}
+
+export type AssetLineageSourcesResponse = {
+  groups: Array<LineageGroup>
+  /**
+   * Pass back as `cursor` for the next page. Absent on the last page.
+   */
+  next_cursor?: string
+  /**
+   * The scan stopped at its cap of 1,000 readable candidates, so the list was cut.
+   */
+  truncated: boolean
 }
 
 /**
@@ -1459,10 +1945,6 @@ export type AuthenticateResponse = {
    */
   method: 'sso' | 'password' | 'session' | 'firebase'
   /**
-   * The SSO organization's display name, when `method` is `sso`
-   */
-  organization_name?: string
-  /**
    * Path that starts the organization's SSO, when `method` is `sso`; add `return_to`
    */
   start_url?: string
@@ -1602,6 +2084,10 @@ export type AutoReloadSettings = {
    */
   last_failure_reason: string | null
   /**
+   * Latest unresolved pre-charge block. Null means there is no notice to show.
+   */
+  last_skipped_reload?: SkippedAutoReload | null
+  /**
    * The largest monthly_budget_cents an enabled save accepts.
    */
   max_monthly_budget_cents: number
@@ -1620,6 +2106,10 @@ export type AutoReloadSettings = {
    *
    */
   monthly_budget_is_default: boolean
+  /**
+   * Whether applicable tax counts toward the limit, even before enrollment. Credits use the subtotal.
+   */
+  monthly_limit_includes_tax?: boolean
   /**
    * Enabled, but no budget cycle is known, monthly_budget_cents is null, or the remaining budget cannot fund even the smallest automatic reload, from one credit below threshold_credits to target_credits. Always false when disabled. Read guidance only; it does not enforce charging.
    */
@@ -1711,12 +2201,12 @@ export type AutoReloadSettingsRequest = {
 }
 
 /**
- * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but auto top-up did not turn on; send the owner to set it up in Billing. not_attempted: the payment did not succeed (or the checkout expired). Not the current status; read GET /api/billing/auto-reload.
+ * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but this purchase did not enable auto top-up. Direct the owner to set it up in Billing unless auto_top_up_activation_reason is consent_changed. In that case, explain that the terms changed without prompting the owner to re-enable it. not_attempted: the payment did not succeed (or the checkout expired). Read GET /api/billing/auto-reload for the current status.
  */
 export type AutoTopUpActivation = 'pending' | 'on' | 'failed' | 'not_attempted'
 
 /**
- * Only when auto_top_up_activation is failed. An auto_top_up_setup reason (GET /api/billing/capabilities) or activation_error. For support and analytics, not copy.
+ * Only when auto_top_up_activation is failed. A setup reason, activation_error or consent_changed. For consent_changed the terms changed during checkout. Never display a raw code.
  */
 export type AutoTopUpActivationReason = string
 
@@ -1755,7 +2245,11 @@ export type AutoTopUpMemberView = {
  */
 export type AutoTopUpSetup = {
   /**
-   * Absent for ready; required for frozen or unavailable. Frozen reasons are
+   * Absent for ready; present for frozen. Absent for unavailable only while
+   * later credits cover this workspace's earlier uncovered usage: auto top-up
+   * is not offered and the owner cannot clear it. Clients reject a whole
+   * response over a reason they do not list, so that one is not named here.
+   * Frozen reasons are
    * payment_past_due, billing_paused, billing_awaiting_payment_method,
    * billing_payment_pending, default_payment_method_missing,
    * default_payment_method_unsupported and billing_operation_parked.
@@ -1791,10 +2285,9 @@ export type AutoTopUpSetup = {
 }
 
 /**
- * A billing address for a company Stripe customer. city and postal_code
- * are optional because some countries (e.g. Hong Kong, the UAE, Panama)
- * have no postal code and are not collected for them; Stripe validates
- * what a given country actually requires.
+ * A Stripe billing address. US subscription tax previews require city,
+ * state and postal_code in addition to line1 and country. Stripe validates
+ * the address requirements for other countries.
  *
  */
 export type BillingAddress = {
@@ -1807,6 +2300,41 @@ export type BillingAddress = {
   line2?: string
   postal_code?: string
   state?: string
+}
+
+export type BillingAddressSkip = {
+  /**
+   * Recovery action for this caller. Null means this session cannot act. The owner may still be able to help.
+   */
+  action: 'update_billing_address' | null
+  /**
+   * Stable key for deduplicating this notice across retries.
+   */
+  id: string
+  /**
+   * Why the reload stopped before payment.
+   */
+  reason: 'billing_address_missing'
+  /**
+   * Time of the first blocked attempt.
+   */
+  skipped_at: string
+}
+
+export type BillingAddressStatus = {
+  /**
+   * Present only when correction_required relies on a skipped reload. Echo it when opening the editor.
+   */
+  skipped_reload_id?: string
+  /**
+   * correction_required prompts the owner to correct a location flagged by review or a skipped reload.
+   * verified confirms that a previously flagged customer now has a recognized address.
+   * not_required hides the prompt without confirming a correction.
+   * unconfirmed retains an existing prompt for this workspace and never confirms success.
+   *
+   */
+  status: 'correction_required' | 'verified' | 'not_required' | 'unconfirmed'
+  workspace_id: string
 }
 
 /**
@@ -1861,7 +2389,7 @@ export type BillingBalanceResponse = {
    */
   low_balance?: boolean
   /**
-   * The most one top-up from this API may charge, in cents. First-purchase responses use the same bounds as purchase validation.
+   * The most one manual top-up may request for this workspace, in cents before tax or discounts: the $2,500 default, or a staff override (which may raise or lower it) up to the $10,000 hard maximum. Read it per workspace; request schemas carry no maximum. First-purchase responses use the same bounds as purchase validation.
    */
   max_topup_cents?: number
   /**
@@ -1877,11 +2405,11 @@ export type BillingBalanceResponse = {
    */
   min_topup_credits?: number
   /**
-   * Pending/unbilled charges from draft invoices. Cents of `currency`, the same value as `pending_charges_micros`, which is misnamed. A fractional `number`, deliberately not the integer-cents convention other `*_cents` fields in this spec use -- do not decode it as an integer.
+   * Pending/unbilled charges from draft invoices. Includes usage carried from closed invoices for a workspace in credit overrun recovery, so do not present it as this month's usage. Cents of `currency`, the same value as `pending_charges_micros`, which is misnamed. A fractional `number`, deliberately not the integer-cents convention other `*_cents` fields in this spec use -- do not decode it as an integer.
    */
   pending_charges_cents?: number
   /**
-   * DEPRECATED misnomer: this value is CENTS, not micros. Divide by 100. Use `pending_charges_cents`. Pending/unbilled charges from draft invoices.
+   * DEPRECATED misnomer: this value is CENTS, not micros. Divide by 100. Use `pending_charges_cents`. Pending/unbilled charges from draft invoices. Includes usage carried from closed invoices for a workspace in credit overrun recovery, so do not present it as this month's usage.
    *
    * @deprecated
    */
@@ -1896,6 +2424,16 @@ export type BillingBalanceResponse = {
    * @deprecated
    */
   prepaid_balance_micros?: number
+  /**
+   * Remaining balance of each product's own scoped pot, in cents of currency, keyed by product name. Today only "agent": the Agent-scoped pot (free Agent allowance and Agent promo credit together) that Agent turns draw before falling back to the shared balance. This is the amount behind billing status scoped_has_funds.agent, so a client can warn before it runs out. A fractional number. A key is absent when the workspace has never held that pot (0 means exhausted). The whole object is omitted when no pot is present, the workspace is unprovisioned, billing is disabled, or the server predates this field. Not included in amount_cents or any other total here.
+   */
+  scoped_balance_cents?: {
+    [key: string]: number
+  }
+  /**
+   * Present only for a workspace in credit overrun recovery whose effective balance is authoritative. When absent, show the balance from the other fields as before; absent does not mean zero.
+   */
+  spendable_balance?: SpendableBalance
   /**
    * Amount in cents to prefill for a top-up when the effective balance is negative: covers the shortfall plus the minimum top-up, rounded up to a whole dollar, never below the default amount and never above max_topup_cents. Null when the balance is zero or positive, or not authoritative.
    */
@@ -1917,10 +2455,12 @@ export type BillingBalanceResponse = {
  * every owner.
  *
  * When the deployment has billing disabled, this endpoint answers without
- * consulting billing-api: can_top_up is true; can_manage_members,
+ * consulting billing-api: can_top_up is true; can_view_workspace_usage
+ * follows the same rule as with billing enabled; can_manage_members,
  * can_invite_members, can_manage_subscription, can_manage_auto_top_up and
  * can_view_auto_top_up follow the owner role, and
- * can_view_auto_top_up_member_notice is true for a non-owner. Other billing-action fields are false. These role
+ * can_view_auto_top_up_member_notice is true for a non-owner who may see
+ * the workspace's usage. Other billing-action fields are false. These role
  * facts do not promise that billing endpoints are available.
  *
  */
@@ -2022,21 +2562,23 @@ export type BillingCapabilities = {
   /**
    * - Answers: should the client offer sending a new workspace invitation right
    * now?
-   * - True: the user is a workspace owner and the workspace has room: members
-   * plus unexpired pending invitations are below the seat limit, or the limit
-   * is not positive (unlimited).
+   * - True: the user is a workspace owner, or a Workspace admin (a member with
+   * `workspace_admin`, where Projects is enabled for the workspace), and the
+   * workspace has room: members plus unexpired pending invitations are below
+   * the seat limit, or the limit is not positive (unlimited).
    * - False: never explained. There is no denied_reasons key for this field.
    * - Not: authorization (invitation creation enforces the same limit itself).
-   * Not member management (can_manage_members) and not buying seats
+   * Not permission to invite an owner: an invitation sent here always makes a
+   * member. Not member management (can_manage_members) and not buying seats
    * (can_change_seats). Pending invitations count toward capacity. The
    * resolver ignores tier, subscription status, cancellation and past-due
    * payment; only the seat limit, which can come from the active plan, reflects
    * the plan.
-   * - False when: the user is not an owner; the seat limit is 1 (the limit is the
-   * workspace override if set, else the active plan's default max seats, and
-   * defaults to one seat with no active subscription); members plus unexpired
-   * pending invitations have reached the limit; the capacity could not be
-   * read, which fails closed.
+   * - False when: the user is neither an owner nor a Workspace admin; the seat
+   * limit is 1 (the limit is the workspace override if set, else the active
+   * plan's default max seats, and defaults to one seat with no active
+   * subscription); members plus unexpired pending invitations have reached
+   * the limit; the capacity could not be read, which fails closed.
    *
    */
   can_invite_members: boolean
@@ -2091,15 +2633,23 @@ export type BillingCapabilities = {
    */
   can_manage_billing: boolean
   /**
-   * - Answers: should the client offer member-management controls?
-   * - True: the user is a member of the workspace whose role is owner.
+   * - Answers: should the client show the member-management section (the
+   * member list with its per-member actions, and the invitation list)?
+   * - True: the user is a member of the workspace whose role is owner, or a
+   * Workspace admin (a member with `workspace_admin`, where Projects is
+   * enabled for the workspace).
    * - False: never explained. There is no denied_reasons key for this field.
-   * - Not: authorization; individual target restrictions still apply. Not invite
-   * capacity (can_invite_members), seat quantity (can_change_seats) or billing
-   * management (can_manage_billing). Independent of tier, subscription status,
-   * cancellation, past-due payment and billing provisioning.
-   * - False when: the user is not a member, or is a member whose role is not
-   * owner. Nothing else closes it.
+   * - Not: authorization, and not any one action. It does not say the user may
+   * change a role, appoint or remove a Workspace admin, or act on a given
+   * member: a Workspace admin may remove ordinary members only and changes no
+   * role. Offer each per-member action from that member's
+   * `capabilities.can_change_role` and `capabilities.can_remove`, never from
+   * this field. Not invite capacity (can_invite_members), seat quantity
+   * (can_change_seats) or billing management (can_manage_billing).
+   * Independent of tier, subscription status, cancellation, past-due payment
+   * and billing provisioning.
+   * - False when: the user is not a member, or is a member who is neither an
+   * owner nor a Workspace admin. Nothing else closes it.
    *
    */
   can_manage_members: boolean
@@ -2267,15 +2817,15 @@ export type BillingCapabilities = {
    * reason from their denied_reasons in the same order. This fallback
    * stays closed whenever can_top_up is false.
    * - Not: authorization to enable, edit or charge auto top-up, and not
-   * setup readiness, which auto_top_up_setup reports. auto_top_up_enabled
-   * still gates the rollout.
+   * setup readiness, which auto_top_up_setup reports.
    *
    */
   can_view_auto_top_up: boolean
   /**
    * - Answers: should the client show the member auto top-up notice that
    * sends a non-owner to a workspace owner?
-   * - True: the actor is a member but not an owner, and the workspace
+   * - True: the actor is a member but not an owner, may see the
+   * workspace's usage (can_view_workspace_usage), and the workspace
    * passes workspace eligibility checks other than stopped manual
    * purchases. Paused and past-due billing still hide it.
    * Render it as received; never derive
@@ -2284,8 +2834,13 @@ export type BillingCapabilities = {
    * first refusal.
    * - When billing-api omits this field, ingest serves true for a member
    * who is not an owner, with no reason.
+   * - Whenever ingest serves can_view_workspace_usage false to a
+   * non-owner, it serves this false too, unless billing-api already
+   * refused it with workspace_owner or not_a_member. The reason is the
+   * can_view_workspace_usage reason when one is served, and absent
+   * otherwise (for example when ingest cannot read the workspace).
    * - Not: authorization to buy credits or change auto top-up.
-   * auto_top_up_enabled still gates the rollout.
+   * Auto top-up availability does not grant management permission.
    *
    */
   can_view_auto_top_up_member_notice: boolean
@@ -2294,13 +2849,51 @@ export type BillingCapabilities = {
    */
   can_view_own_usage?: boolean
   /**
-   * Whether to offer the workspace invitation list. True for a current owner while workspace features are available. A false capability may have its matching denied_reasons key; absence means no recognized explanation. This is not capacity to send another invitation; use can_invite_members. The owner-only list route stays authoritative and can include expired invitations despite the word pending.
+   * Whether to offer the workspace invitation list. True for a current owner, and for a Workspace admin where Projects is enabled for the workspace, while workspace features are available. A false capability may have its matching denied_reasons key; absence means no recognized explanation. This is not capacity to send another invitation; use can_invite_members. It does not say every listed invitation can be resent or revoked: a Workspace admin may act on member invitations only. The list route stays authoritative and can include expired invitations despite the word pending.
    */
   can_view_pending_invites: boolean
+  /**
+   * - Answers: should the client show the owner notice that members will
+   * stop seeing the credit balance once Projects turns on?
+   * - True: the actor is a current workspace owner, the workspace has been
+   * selected for the notice, and Projects is not yet on for the
+   * workspace. Render it as received.
+   * - False: any of those does not hold, or the selection cannot be read.
+   * No denied_reasons key explains it.
+   * - Optional for rolling deployments; absent means false.
+   * - Not: a statement that Projects is on, or when it will turn on, and
+   * not permission for any write.
+   *
+   */
+  can_view_projects_owner_notice?: boolean
   /**
    * Whether to offer whole-workspace usage analytics. True only for a current workspace owner with usage attribution enabled. Members use can_view_own_usage instead. False with no matching denied_reasons key means unknown or unavailable guidance. This does not authorize a read.
    */
   can_view_team_usage: boolean
+  /**
+   * Whether to offer `project=unallocated` on GET /api/billing/usage/timeseries. True only where that route accepts it: a team workspace with Projects on, for an actor who may read the whole workspace's usage. This does not authorize a read.
+   */
+  can_view_unallocated_usage: boolean
+  /**
+   * - Answers: should the client show the workspace's credit balance and its
+   * workspace-wide usage totals, and request GET /api/billing/balance at
+   * all?
+   * - True: the user is a member of the workspace and is an owner or a
+   * Workspace admin; or the workspace is personal; or Projects is not
+   * enabled for the workspace, where every member keeps them.
+   * - False: explained by denied_reasons.can_view_workspace_usage.
+   * - Not: the user's own usage, which every member keeps: an ordinary
+   * member's usage reads answer with their own rows. Not whole-workspace
+   * per-person analytics (can_view_team_usage), top-up (can_top_up) or
+   * billing management (can_manage_billing). Independent of tier,
+   * subscription status and billing provisioning. Not authorization: the
+   * balance route refuses on the same rule itself.
+   * - False when: the user is not a member, or is an ordinary member (neither
+   * owner nor Workspace admin) of a team workspace where Projects is
+   * enabled.
+   *
+   */
+  can_view_workspace_usage: boolean
 }
 
 /**
@@ -2308,11 +2901,10 @@ export type BillingCapabilities = {
  */
 export type BillingCapabilitiesResponse = {
   /**
-   * Whether auto top-up is rolled out to this user: the auto_top_up_enabled
-   * rollout flag, evaluated by ingest the same way GET /api/features
-   * evaluates it. Any evaluation failure reads as false. It gates
-   * visibility only; capabilities.can_manage_auto_top_up still decides
-   * who may manage auto top-up.
+   * Whether auto top-up is available to this authenticated user. Always true;
+   * retained for client compatibility after permanent availability. This
+   * is not authorization or setup readiness: capabilities.can_manage_auto_top_up
+   * decides who may manage it, and auto_top_up_setup reports prerequisites.
    *
    */
   auto_top_up_enabled: boolean
@@ -2346,6 +2938,13 @@ export type BillingCapabilitiesResponse = {
    *
    */
   billing_web_checkout_ui: 'embedded' | 'full_page'
+  /**
+   * Whether billing-web may offer hosted methods for a one-off top-up.
+   * Evaluated for the authenticated actor; missing or failed evaluation
+   * is false. Does not grant payment permission or guarantee wallet availability.
+   *
+   */
+  billing_web_topup_hosted_methods?: boolean
   /**
    * Whether a cancel requested now ends the plan today instead of at the
    * end of the billing period. True only when can_cancel is true, the
@@ -2385,6 +2984,10 @@ export type BillingCapabilitiesResponse = {
    * Whether any workspace billing operation needs support reconciliation (paid_ungrantable or supersede_uncancelled), across all operation types including automatic top-ups, and independent of an active plan. Shown only when can_manage_billing is true; true requests the payment support banner, not proof of a charge. False means the local read found no parked operation. Omitted for non-managers, unavailable reads, older servers or disabled billing; omission means unknown, not a healthy payment state.
    */
   has_parked_billing_operation?: boolean
+  /**
+   * Whether POST /api/billing/budgets/held-jobs/resume with no job_ids would find at least one job held by a budget that this caller may resume: for a workspace owner, any member's held job in the workspace; for anyone else, only their own. Jobs in a named project count only where the caller may queue work in that project now. Answers whether to show the "Resume all" notice; it does not predict the outcome, since a resume asks the budget again and a job can stay held as budget_exceeded. It carries no count. False means the read found no such job, or that this credential cannot call the resume (a billing handoff session, or an OAuth grant without comfy-cloud:jobs:write where scopes are enforced). Omitted when the read failed, with billing disabled, or on older servers; omission means unknown, so show no notice. The response may be cached for up to 30 seconds, so refetch after a resume.
+   */
+  has_resumable_held_jobs?: boolean
   /**
    * Whether this actor may use payment management to recover an outstanding
    * subscription payment. True only when can_manage_billing is true, the
@@ -2699,7 +3302,7 @@ export type BillingCapabilityDenials = {
   /**
    * Why can_invite_members is false. Present only when that capability is false; absent means no recognized explanation, never permission. This does not authorize the action or explain a sibling capability. First reached wins in the order below; mutually exclusive lifecycle statuses do not compete.
    * - not_a_member: The actor is not a workspace member.
-   * - not_workspace_owner: The actor does not have the workspace owner role.
+   * - not_workspace_owner: The actor is neither a workspace owner nor a Workspace admin.
    * - invite_capacity_reached: No invitation capacity is available, including a failed capacity read.
    *
    */
@@ -2757,7 +3360,7 @@ export type BillingCapabilityDenials = {
   /**
    * Why can_manage_members is false. Present only when that capability is false; absent means no recognized explanation, never permission. This does not authorize the action or explain a sibling capability. First reached wins in the order below; mutually exclusive lifecycle statuses do not compete.
    * - not_a_member: The actor is not a workspace member.
-   * - not_workspace_owner: The actor does not have the workspace owner role.
+   * - not_workspace_owner: The actor is neither a workspace owner nor a Workspace admin.
    *
    */
   can_manage_members?: 'not_a_member' | 'not_workspace_owner'
@@ -2904,7 +3507,7 @@ export type BillingCapabilityDenials = {
    * - not_a_member: The actor is not a workspace member.
    * - not_workspace_owner: The actor is a member whose role is not owner.
    * - creator_only_provisioning: Only the creator can act on this personal workspace's billing until its billing identity is provisioned.
-   * - no_subscription: The workspace has no subscription, so it has no billing period to budget over.
+   * - no_subscription: Setting a budget requires a paid subscription.
    * - free_plan: The plan is FREE, whose usage is not charged spend.
    * - subscription_ended: The subscription has stopped for good, ended or canceled with no end date ahead.
    * - subscription_not_started: The subscription is scheduled and has not started.
@@ -3069,9 +3672,10 @@ export type BillingCapabilityDenials = {
     | 'subscription_status_unrecognized'
     | 'topup_purchases_paused'
   /**
-   * Why can_view_auto_top_up_member_notice is false. Present only when that capability is false; absent means no recognized explanation, never permission. This does not authorize the action or explain a sibling capability. First reached wins in the order below: the role refusal, then the workspace refusals in the order can_top_up reaches them.
+   * Why can_view_auto_top_up_member_notice is false. Present only when that capability is false; absent means no recognized explanation, never permission. This does not authorize the action or explain a sibling capability. First reached wins in the order below: the role refusals, then the workspace refusals in the order can_top_up reaches them.
    * - not_a_member: The actor is not a workspace member.
    * - workspace_owner: The actor is a workspace owner, who sees the owner auto top-up card (can_view_auto_top_up) instead.
+   * - not_workspace_owner: The actor is neither a workspace owner nor a Workspace admin, in a team workspace where Projects is enabled, and so may not see the workspace's usage (can_view_workspace_usage is false).
    * - payment_past_due: The failed subscription payment must be resolved before credits can be bought, including a paused workspace.
    * - tier_not_self_serve: The existing subscription tier is unrecognized.
    * - subscription_status_unrecognized: The subscription status is unrecognized.
@@ -3081,6 +3685,7 @@ export type BillingCapabilityDenials = {
   can_view_auto_top_up_member_notice?:
     | 'not_a_member'
     | 'workspace_owner'
+    | 'not_workspace_owner'
     | 'payment_past_due'
     | 'tier_not_self_serve'
     | 'subscription_status_unrecognized'
@@ -3090,7 +3695,7 @@ export type BillingCapabilityDenials = {
    */
   can_view_own_usage?: 'not_a_member' | 'usage_attribution_unavailable'
   /**
-   * Why can_view_pending_invites is false. Permission refusals precede unavailable feature or entitlement facts; first reached wins in enum order. A present key implies refusal. Missing means unknown, including a disabled team-workspaces feature or an unavailable membership read, never permission. This explains only this capability and does not authorize a mutation.
+   * Why can_view_pending_invites is false. not_workspace_owner here means the actor is neither a workspace owner nor a Workspace admin. Permission refusals precede unavailable feature or entitlement facts; first reached wins in enum order. A present key implies refusal. Missing means unknown, including a disabled team-workspaces feature or an unavailable membership read, never permission. This explains only this capability and does not authorize a mutation.
    */
   can_view_pending_invites?: 'not_a_member' | 'not_workspace_owner'
   /**
@@ -3100,6 +3705,13 @@ export type BillingCapabilityDenials = {
     | 'not_a_member'
     | 'not_workspace_owner'
     | 'usage_attribution_unavailable'
+  /**
+   * Why can_view_workspace_usage is false. Present only when that capability is false; absent means no recognized explanation, never permission. This does not authorize the action or explain a sibling capability. First reached wins in the order below; mutually exclusive lifecycle statuses do not compete.
+   * - not_a_member: The actor is not a workspace member.
+   * - not_workspace_owner: The actor is neither a workspace owner nor a Workspace admin, in a team workspace where Projects is enabled.
+   *
+   */
+  can_view_workspace_usage?: 'not_a_member' | 'not_workspace_owner'
 }
 
 /**
@@ -3255,7 +3867,7 @@ export type BillingHandoffCheckoutRequest = {
  */
 export type BillingHandoffCreateRequest = {
   /**
-   * Credit amount the top-up checkout opens with, in cents. Whole dollars within the manual top-up limits (`min_topup_cents` to `max_topup_cents` on GET /api/billing/balance). Allowed only with intent top-up, else 400 INVALID_REQUEST; omitted, billing-web uses its default. Sent in the entry URL's query after intent. Not a credential; the checkout validates the amount again.
+   * Optional whole-dollar prefill between the minimum and the $10,000 hard maximum. The receiver quotes and enforces the workspace's current `max_topup_cents`; issuing a handoff does not authorize a purchase. Allowed only with intent top-up, else 400 INVALID_REQUEST; omitted, billing-web uses its default. Sent in the entry URL's query after intent. Not a credential.
    */
   amount_cents?: number
   /**
@@ -3641,7 +4253,7 @@ export type BillingOpStatusResponse = {
   phase?: 'awaiting_payment_method' | 'awaiting_invoice_payment' | 'in_progress'
   plan?: BillingOpReceiptPlan
   /**
-   * Typed next action for a failed operation. Absent for pending and succeeded operations.
+   * General next action for a failed operation. For a carried-balance top-up with a hosted recovery offer, use topup_checkout_recovery instead.
    */
   recovery_action?:
     | 'retry'
@@ -3662,6 +4274,16 @@ export type BillingOpStatusResponse = {
    *
    */
   status: 'pending' | 'succeeded' | 'failed' | 'reconciliation_needed'
+  /**
+   * When present, offer hosted Checkout at this exact amount for the
+   * failed interactive top-up. Only the initiating owner sees the
+   * offer after a carried debit prevented payment and invoice cleanup
+   * succeeded. Send the original purchase ID and this operation ID to
+   * POST /api/billing/topup/checkout/recover, which rechecks current
+   * purchase eligibility. Absent means no hosted checkout offer.
+   *
+   */
+  topup_checkout_recovery?: TopUpPurchaseAmount
   topup_purchase_amount?: TopUpPurchaseAmount
 }
 
@@ -3670,12 +4292,54 @@ export type BillingOpStatusResponse = {
  */
 export type BillingPlansResponse = {
   /**
+   * What Cancel plan does to the workspace's projects once the subscription ends. Present only when the workspace has a subscription and Projects is on for it.
+   */
+  cancel_project_change?: PlanProjectChange
+  /**
    * Current plan slug if subscribed
    */
   current_plan_slug?: string
   plans: Array<Plan>
   subscription_payment_recovery?: SubscriptionPaymentRecovery
   team_credit_stops?: TeamCreditStops
+}
+
+export type BillingProfileSessionRequest = {
+  /**
+   * Exact Cloud Plan and Credits URL for this workspace.
+   */
+  return_url: string
+  /**
+   * Send the skipped_reload_id from address-status when present. Omit for a reviewed correction. A stale or missing required ID returns 409.
+   */
+  skipped_reload_id?: string
+  workspace_id: string
+}
+
+/**
+ * Answers "should this client show and apply a promotion right now?". Non-null means yes: show the offer, put `promotion_code` on plan links and follow `auto_apply` at checkout. Null means no promotion is running, and clients show and apply nothing. It is not a statement about the caller: it does not say this visitor or workspace qualifies, and a code restricted to first-time customers is still refused at checkout for anyone else.
+ */
+export type BillingPromotion = {
+  /**
+   * Answers "may checkout apply `promotion_code` from the link without a click?". True means apply it on load, once per checkout, and respect the customer removing it. False means fill it in and wait for the customer. It is not a promise that Stripe accepts the code for this customer.
+   */
+  auto_apply: boolean
+  /**
+   * When Stripe stops accepting the code, for display ("ends Monday"). Null when the code has no expiry. Always present. Clients do not need to hide the offer at this time themselves: `promotion` turns null when the code expires.
+   */
+  ends_at: string | null
+  /**
+   * The discount of the coupon behind the code, as a percentage (20 for 20% off), for display. Read from Stripe, so the number clients show is the one checkout applies. Null when the coupon takes a fixed amount off: show the offer without a number. Always present. It is not the price the customer pays, and it says nothing about which plans or billing periods the coupon covers.
+   */
+  percent_off: number | null
+  /**
+   * The customer-facing Stripe promotion code of the running campaign. Clients put it on plan links and may show it. It is the only code checkout may apply without a click; any other code in a link waits for the customer to apply it.
+   */
+  promotion_code: string
+} | null
+
+export type BillingPromotionResponse = {
+  promotion: BillingPromotion
 }
 
 /**
@@ -3708,6 +4372,10 @@ export type BillingStatusResponse = {
    */
   billing_rail?: 'stripe'
   billing_status?: BillingStatus
+  /**
+   * Whether an administrator has blocked this workspace, so Comfy services refuse its requests. A blocked workspace also reports has_funds false; read this field to tell the two apart. Omitted by older servers and billing-disabled deployments.
+   */
+  blocked?: boolean
   /**
    * When the subscription will become inactive (if canceled)
    */
@@ -3835,7 +4503,7 @@ export type BillingStatusResponse = {
    */
   usage_period_end?: string
   /**
-   * Start of the billing period that current-period usage views and workspace budgets are counted over. Together with usage_period_end it answers "which range is this period's usage?"; request usage for exactly this pair so the usage page and a budget's spend show the same number. On an annual plan it is the monthly anniversary, so it must not be read as the plan's renewal term (that is current_period_start and renewal_date). On a monthly plan the two pairs usually agree, but render each as received: they are resolved separately and can differ for a subscription whose stored period is missing or out of date. Present exactly when usage_period_end is: omitted when the workspace has no subscription, or its subscription is scheduled, ended, or canceled and past its end.
+   * Start of the billing period that current-period usage views and workspace budgets are counted over. Together with usage_period_end it answers "which range is this period's usage?"; request usage for exactly this pair so the usage page and a budget's spend show the same number. On an annual plan it is the monthly anniversary, so it must not be read as the plan's renewal term (that is current_period_start and renewal_date). On a monthly plan the two pairs usually agree, but render each as received: they are resolved separately and can differ for a subscription whose stored period is missing or out of date. Present exactly when usage_period_end is: omitted when the workspace has no subscription, or its subscription is scheduled, ended, or canceled and past its end. Budgets then use the UTC calendar month when the absence of a cycle is known.
    */
   usage_period_start?: string
 }
@@ -3858,7 +4526,7 @@ export type BillingTaxId = {
 }
 
 /**
- * A budget with its spend in the workspace's current billing period. Amounts come in credits and in micro-USD; a client shows credits as received and never converts.
+ * A budget with its spend in the workspace's current billing period. This is the subscription cycle or, when there is no cycle, the UTC calendar month. Only a workspace whose subscription is unresolved has no budget period. Amounts come in credits and in micro-USD; a client shows credits as received and never converts.
  *
  */
 export type Budget = {
@@ -3956,7 +4624,7 @@ export type Budget = {
   percent_used: number
   repeat: BudgetRepeat
   /**
-   * When spend next resets to 0: the end of the current billing period. Null when the workspace has no billing period.
+   * When spend next resets to 0: the end of the current billing period. With no subscription cycle, spend resets at 00:00 UTC on the first of the next month. Null when the budget period could not be resolved.
    *
    */
   resets_at: string | null
@@ -4062,6 +4730,78 @@ export type BudgetCreateRequest = {
   scope_kind: BudgetScopeKind
 }
 
+/**
+ * A selected job that stayed where it was, and why.
+ */
+export type BudgetHeldJobNotResumed = {
+  /**
+   * The budget that still refuses the job, present for `budget_exceeded` when billing named one. The same object a refused submit carries: an owner gets its amounts, anyone else gets only `scope_kind`, `resets_at` and `set_by`.
+   */
+  budget?: {
+    [key: string]: unknown
+  }
+  /**
+   * The billing policy's reason, present for `budget_exceeded`, `budget_check_unavailable` and `spend_denied`. For a budget it is `workspace_cap_exceeded`, `user_cap_exceeded` or `api_key_cap_exceeded`.
+   */
+  denied_reason?: string
+  job_id: string
+  /**
+   * Why the job did not move. One value per job, the first that applies:
+   * - `not_found`: no such job in this workspace, it is another member's and the caller is not an owner, or it is in a project the caller may not queue work in. They look the same on purpose.
+   * - `not_held`: the job is not in `held_budget`; it was already resumed, cancelled or finished.
+   * - `budget_exceeded`: a hard budget that applies to the job is still used up. `denied_reason` and `budget` say which.
+   * - `budget_check_unavailable`: the budget check could not be made, or billing answered without enforcing budgets. Nothing is wrong with the job; retry shortly.
+   * - `spend_denied`: the workspace may not spend for another reason, named in `denied_reason` (for example `no_funds`).
+   * - `no_free_slot`: the job's submitter or the workspace is at its concurrent-jobs limit, or the queue was busy. Retry when a running job ends.
+   * - `failed`: the server could not move the job. Retry.
+   *
+   */
+  reason:
+    | 'not_found'
+    | 'not_held'
+    | 'budget_exceeded'
+    | 'budget_check_unavailable'
+    | 'spend_denied'
+    | 'no_free_slot'
+    | 'failed'
+}
+
+/**
+ * Which held jobs to resume. An empty body resumes every held job the caller may resume.
+ */
+export type BudgetHeldJobsResumeRequest = {
+  /**
+   * `next_cursor` from the previous answer, to continue a resume of every held job where that call stopped. Ignored when `job_ids` is given. Opaque; send it back unchanged.
+   */
+  cursor?: string
+  /**
+   * The jobs to resume. Absent or empty means every held job the caller may resume: the whole workspace's for an owner, their own for any other member.
+   */
+  job_ids?: Array<string>
+}
+
+/**
+ * The outcome of one resume call. Every selected job is in exactly one of the two lists.
+ */
+export type BudgetHeldJobsResumeResult = {
+  /**
+   * Answers "are there held jobs this call did not look at?". True only for a call with no `job_ids` that stopped at its 100-job limit; call again with `cursor` set to `next_cursor` to continue. It does not say whether the jobs in `not_resumed` can be resumed later; read their `reason` for that.
+   */
+  more_held: boolean
+  /**
+   * Present exactly when `more_held` is true. Send it as `cursor` to look at the held jobs after the ones this call looked at. It moves past jobs that stayed held, so repeating the call without it looks at the same jobs again.
+   */
+  next_cursor?: string
+  /**
+   * Jobs that did not move, each with the reason. `[]`, never `null`.
+   */
+  not_resumed: Array<BudgetHeldJobNotResumed>
+  /**
+   * Jobs that left `held_budget` and are queued again. `[]`, never `null`.
+   */
+  resumed: Array<string>
+}
+
 export type BudgetHistory = {
   changes: Array<BudgetChange>
 }
@@ -4088,6 +4828,24 @@ export type BudgetList = {
    */
   auto_top_up_conflict: boolean
   budgets: Array<Budget>
+  /**
+   * Answers one UI question: which Budgets layout does this caller get?
+   * `owner`: `budgets` is every live budget of the workspace. Show the
+   * full list.
+   * `member`: `budgets` is only the budget set on the caller, if there
+   * is one. Show the member view.
+   * It names the list this response carries, so the layout and the
+   * list always agree. Not permission to edit: `can_set_budgets` on
+   * `GET /api/billing/capabilities` answers that, and an `owner` viewer
+   * can still be refused a write, for example on a plan without
+   * budgets. Render it as received; do not rebuild it from the role or
+   * from the capabilities.
+   * Absent while billing-api does not send it yet (a rollout with an
+   * older billing-api): ingest never guesses it. A client then falls
+   * back to the layout the capabilities imply.
+   *
+   */
+  viewer?: 'owner' | 'member'
 }
 
 /**
@@ -4151,6 +4909,28 @@ export type BudgetWriteResult = {
    */
   auto_top_up_conflict: boolean
   budget: Budget
+  /**
+   * Answers one UI question after a budget is changed: how many jobs
+   * does this budget still hold that this caller may resume? A held job
+   * never resumes on its own, so raising a cap leaves them held.
+   * Counts the workspace's jobs in `held_budget` whose hold was made
+   * by this budget (a job held because the budget check was
+   * unavailable names no budget and is not counted), limited as POST
+   * /api/billing/budgets/held-jobs/resume limits a workspace owner:
+   * with Projects on, a job in a named project counts only where the
+   * caller may queue work in that project now, and every named-project
+   * job counts as none while Projects is off. Read in the same request,
+   * after the change.
+   * 0 means no such job, or that this credential cannot call the
+   * resume (an OAuth grant without comfy-cloud:jobs:write where scopes
+   * are enforced). Omitted when the read failed, on older servers, and
+   * on budget create; omission means unknown, so show no count.
+   * Served on PATCH /api/billing/budgets/{id} only. It does not
+   * predict a resume: the resume asks the budget again, and a job can
+   * stay held as budget_exceeded. Render it as received.
+   *
+   */
+  held_jobs_count?: number
 }
 
 /**
@@ -4161,6 +4941,15 @@ export type BulkRevokeApiKeysResponse = {
    * Number of API keys that were revoked
    */
   revoked_count: number
+}
+
+export type CccAccountNames = {
+  /**
+   * Account ID to display name. Requested accounts without a usable name are absent.
+   */
+  names: {
+    [key: string]: string
+  }
 }
 
 export type CccActivityItem = {
@@ -4289,6 +5078,10 @@ export type CccCatalogState = {
 }
 
 export type CccCheckedReviewReceipt = {
+  /**
+   * Present only when publishing this selection needs confirm_large_removal: each template surface it would take more than half, and at least 5, of the Live records off. Absent otherwise, so a client that parses this receipt strictly keeps working until it learns the key. It is not a refusal by itself; publish refuses only without the confirmation.
+   */
+  large_removals?: Array<CccSurfaceRemoval>
   publish_enabled: boolean
   receipt_version: 1
   selected_count: number
@@ -4330,6 +5123,26 @@ export type CccCreatorsPage = {
 }
 
 /**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export type CccEditorRecord = {
+  draft: Cccjson
+  /**
+   * The getCCCRevisionItem body at state.live_rev; null when the record has no Live version.
+   */
+  live: Cccjson | null
+  /**
+   * The getCCCDraftItem body of each media record the Draft head refers to, ordered by uid.
+   */
+  media: Array<Cccjson>
+  /**
+   * The listCCCAdminItems row for the record; null when the list has no row for it.
+   */
+  page: CccPageRow | null
+  state: CccCatalogState
+}
+
+/**
  * One immutable save: the flat CCCJSON read plus the status of the catalog revision that holds it and its save time.
  */
 export type CccHistoryItem = Cccjson & {
@@ -4356,7 +5169,7 @@ export type CccHistoryPage = {
 }
 
 /**
- * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens.
+ * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create accepts any expected_draft_rev up to the current Draft, because a create cannot overwrite anything; its Draft-number check refuses only a newer one, with 409. Other refusals still apply, such as a reused Idempotency-Key with a different body. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
  */
 export type Cccjson = {
   /**
@@ -4373,6 +5186,10 @@ export type Cccjson = {
   readonly digest?: string
   readonly draft_generation?: number
   readonly edit_sequence?: number
+  /**
+   * RFC3339 UTC time the record first went public on the Hub; null before that, including while a scheduled launch is still ahead. Draft item read only.
+   */
+  readonly first_published_at?: string | null
   /**
    * Tombstone flag. false may be sent back; true is refused (use restore).
    */
@@ -4393,6 +5210,10 @@ export type Cccjson = {
    * Account that saved this edit.
    */
   readonly saved_by_uid?: string
+  /**
+   * RFC3339 UTC time the record first went live on cloud_templates or local_templates; null before that, including while a scheduled launch is still ahead. Draft item read only.
+   */
+  readonly template_first_published_at?: string | null
   /**
    * Server-assigned logical resource UID.
    */
@@ -4416,6 +5237,14 @@ export type CccLegacyTarget = {
 }
 
 export type CccMediaConstraint = {
+  /**
+   * True when a file that is still the file the template importer copied (its content hash equals the import receipt) is exempt from this constraint.
+   */
+  exempt_imported?: boolean
+  /**
+   * True when a pinned image, video or audio file that the record's current Live version already has in the same field (equal content hash) is exempt from this constraint's type and size rules. A file without file_version_uid and a Live file of another type are not.
+   */
+  exempt_live?: boolean
   max_bytes?: number
   max_height?: number
   max_width?: number
@@ -4461,6 +5290,14 @@ export type CccPageRow = {
    * Credited account, not the saver.
    */
   author_uid: string
+  /**
+   * The template list category id of the Draft head template_category, built from its English group and title (lower case, white space as -). Empty unless both are set, and for a removed page.
+   */
+  category_key: string
+  /**
+   * Preserved original creator of the page. For an imported page this is the creator from the source, not the person who ran the import. Saves never change it. An account ID, not a display name, and not the credited author_uid.
+   */
+  created_by_uid: string
   description: string
   /**
    * Show on the Hub in the Draft head; false when unset.
@@ -4502,6 +5339,10 @@ export type CccPageRow = {
    */
   slug: string
   /**
+   * The Draft head sort_order, the position among templates; null when unset and for a removed page.
+   */
+  sort_order: number | null
+  /**
    * The first that applies, in this order. hidden also covers a page that is not on the hub surface.
    */
   status:
@@ -4511,6 +5352,14 @@ export type CccPageRow = {
     | 'hidden'
     | 'scheduled'
     | 'live'
+  /**
+   * The Draft head available_surfaces, in document order, whether or not the page is enabled. Empty when the page lists no surface. It says where the page is listed, not whether it is shown there.
+   */
+  surfaces: Array<string>
+  /**
+   * The Draft head template_name; empty when unset and for a removed page.
+   */
+  template_name: string
   title: string
   type: 'model' | 'workflow' | 'app'
   uid: string
@@ -4522,6 +5371,29 @@ export type CccPageRow = {
    * Draft head start time as RFC3339, or an empty string when unset.
    */
   visible_from: string
+}
+
+/**
+ * Page counts of the admin quick views. Read the counts; do not rebuild them from /pages rows.
+ */
+export type CccPageViewCounts = {
+  /**
+   * Pages with no card picture (missing=cover), plus pages with a card picture whose title or slug looks like a test page: test, testing, untitled, asdf or tmp as a whole word, with no ASCII letter or digit beside it, in any letter case. For those test pages q is a case-insensitive substring of title and slug only, not of name or uid. A page is counted once.
+   */
+  attention: number
+  /**
+   * Pages with no Live version (state=draft) whose preserved original creator is the caller (created_by=<caller>). Not the pages the caller saved last.
+   */
+  my_drafts: number
+  /**
+   * Pages whose Draft head lists hub and neither template surface (surface=hub&template=false), enabled or not. Not only pages the Hub shows.
+   */
+  showcases: number
+  state: CccPagesState
+  /**
+   * Pages whose Draft head lists cloud_templates or local_templates (surface=cloud_templates&surface=local_templates), enabled or not.
+   */
+  templates: number
 }
 
 /**
@@ -4553,10 +5425,84 @@ export type CccPagesState = {
   previous_live_rev: number | null
 }
 
+export type CccPendingCounts = {
+  /**
+   * Of those pages, the ones whose pending save the caller made last (saved_by_uid), not the credited author.
+   */
+  mine: number
+  /**
+   * Pending pages the unfiltered staging read lists. Media files are not counted.
+   */
+  pages: number
+  state: CccCatalogState
+}
+
+/**
+ * A model or service provider row and its logo pin, for catalog staff.
+ */
+export type CccProvider = {
+  /**
+   * Other lowercase names that resolve to this provider
+   */
+  aliases: Array<string>
+  display_name: string
+  /**
+   * Lowercase provider name
+   */
+  key: string
+  /**
+   * The pinned logo media version; null when the provider has no logo. It is public only once that version is published.
+   */
+  logo: {
+    uid: string
+    version: string
+  } | null
+  usage: {
+    models: number
+    templates: number
+  }
+  /**
+   * Edit version for a later replace
+   */
+  version: string
+}
+
+/**
+ * Every provider row, for the editor's Logos picker.
+ */
+export type CccProviderList = {
+  providers: Array<{
+    /**
+     * Other lowercase names that resolve to this provider
+     */
+    aliases: Array<string>
+    display_name: string
+    /**
+     * Lowercase provider name
+     */
+    key: string
+    /**
+     * The pinned logo media version; null when the provider has no logo.
+     */
+    logo: {
+      /**
+       * True when the catalog serves this pinned version to everyone now. False while that version is not published. It does not say whether a model or template shows the logo.
+       */
+      public: boolean
+      uid: string
+      version: string
+    } | null
+    /**
+     * Edit version for a later replace
+     */
+    version: string
+  }>
+}
+
 export type CccPublicItemsPage = ContentCatalogProjection & {
   has_more: boolean
   /**
-   * Opaque continuation bound to this query and publication identity; omitted on the last page.
+   * Opaque continuation bound to this query. It continues after a publication or revert at the current Live; omitted on the last page.
    */
   next_cursor?: string
   page_size: number
@@ -4596,6 +5542,16 @@ export type CccPublicationRule = {
    */
   resolves_to?: string
   /**
+   * Absent means the rule applies to every record of its types. When set, the rule applies only to a record whose available_surfaces lists one of these, and not to a record with enabled false or a visibility other than public. A record value of the wrong shape counts as listed and live, so the rule applies. An editor must read this key before it shows the rule as a requirement. GET /api/v1/catalog/schemas/{type}/{schema_version} lists a rule with this key only when the request sets surface_rules=true. The template rules carry cloud_templates and local_templates.
+   */
+  surfaces?: Array<
+    | 'hub'
+    | 'cloud_templates'
+    | 'local_templates'
+    | 'desktop_starters'
+    | 'nvidia_performance_tests'
+  >
+  /**
    * Content types the rule applies to; absent means every type.
    */
   types?: Array<'model' | 'workflow' | 'app' | 'template_set'>
@@ -4631,6 +5587,76 @@ export type CccSiteTagUsageItem = {
   tag: string
 }
 
+/**
+ * One app page at its Draft head, with only what a Desktop card shows.
+ */
+export type CccStaffApp = {
+  /**
+   * Badges configured on this draft's card. A crown is a display choice and does not determine whether a run costs credits.
+   */
+  badges?: Array<CccStaffAppBadge>
+  description: string
+  /**
+   * The Draft head's compatibility.desktop.draft_page, returned only where catalog-api has draft links turned on (staging and production), and there present when it is an https address on a comfy-website-preview-pr-<n>.vercel.app preview deploy whose path starts with /apps/<slug>/, with no query or fragment. Absent when draft links are off, and when unset or anything else.
+   */
+  draft_page?: string
+  /**
+   * Show on the Hub in the Draft head; false when unset.
+   */
+  enabled: boolean
+  /**
+   * The Draft head's compatibility.website.href when it is a path under /hub/ on comfy.org, for example /hub/apps/reshoot/. Absent when unset or anything else.
+   */
+  hub_page?: string
+  /**
+   * The Draft head lists desktop_starters in available_surfaces.
+   */
+  on_desktop: boolean
+  /**
+   * The Draft head lists hub in available_surfaces.
+   */
+  on_hub: boolean
+  /**
+   * Path under /api/v1/catalog of the card picture, /staff-apps/{uid}/picture/{version}. Absent when the page has no image picture.
+   */
+  picture?: string
+  /**
+   * Empty when the page has no address yet.
+   */
+  slug: string
+  /**
+   * As on /pages. It does not say whether the app is on the public Desktop list.
+   */
+  status: 'not_live' | 'unpublished' | 'hidden' | 'scheduled' | 'live'
+  title: string
+  uid: string
+}
+
+export type CccStaffAppBadge = {
+  description?: {
+    en: string
+    'zh-CN'?: string
+  }
+  id: string
+  style: 'crown' | 'chip' | 'label'
+  text: {
+    en: string
+    'zh-CN'?: string
+  }
+}
+
+/**
+ * One page of the comfy.org staff app list.
+ */
+export type CccStaffAppsPage = {
+  has_more: boolean
+  items: Array<CccStaffApp>
+  /**
+   * Opaque; send it back with the same limit.
+   */
+  next_cursor?: string
+}
+
 export type CccStaffPermissions = {
   account_id: string
   /**
@@ -4648,6 +5674,27 @@ export type CccStaffPermissions = {
   updated_at: string
   updated_by: string
   version: number
+}
+
+/**
+ * One Drafts screen row. kind page holds a pending page and every pending file it uses; kind orphans holds pending files that no pending page uses.
+ */
+export type CccStagingGroup = {
+  files: Array<CccStagingRow>
+  kind: 'page' | 'orphans'
+  /**
+   * orphans only: the first page in the files' uses that is not deleted. Absent when no such page exists. It is not a pending page.
+   */
+  owner?: {
+    title?: string
+    uid?: string
+  }
+  page?: CccStagingRow
+  /**
+   * page only: the files of this group that another pending page also uses, anywhere in the complete pending set, whatever the filters, who or page. Discarding the page discards the page and its files minus these. Empty when none; absent on orphans groups.
+   */
+  shared_file_uids?: Array<string>
+  [key: string]: unknown
 }
 
 export type CccStagingMediaUse = {
@@ -4673,6 +5720,13 @@ export type CccStagingMediaUse = {
 }
 
 export type CccStagingPresentation = {
+  /**
+   * Model, workflow and app rows only: the eligible Live page that holds this row's Hub address now, as the staff Live detail read resolves it. Empty when no Live page holds it. Absent when more than one Live page matches the address or the slug is no page path.
+   */
+  address_owner?: {
+    title?: string
+    uid?: string
+  }
   media_name?: string
   preview?: {
     kind: 'image' | 'video'
@@ -4722,11 +5776,47 @@ export type CccStagingResource = {
  * Staging read. Page and selection rows are sparse; detail and the legacy read return full content.
  */
 export type CccStagingReview = {
+  /**
+   * groups and groups_selection only: the All and Mine tab numbers. They count pending page rows (every type except media) of the complete pending set, whatever the filters and who. They are not the number of groups shown; that is page.total.
+   */
+  counts?: {
+    /**
+     * Pending page rows the caller saved.
+     */
+    mine: number
+    /**
+     * Pending page rows.
+     */
+    pages: number
+  }
+  /**
+   * groups and groups_selection only: the Drafts screen rows in display order. Rows have the page representation's sparse shape; groups_selection rows carry no preview.
+   */
+  groups?: Array<CccStagingGroup>
   items?: Array<CccStagingRow>
-  representation?: 'page' | 'selection' | 'detail'
+  /**
+   * groups and groups_selection only: the complete unfiltered pending set, for discard-changes with filter {}. count is every pending row, pages and files; selection_digest equals what the unfiltered selection read returns in the same state. They do not describe the filtered groups.
+   */
+  pending?: {
+    count: number
+    selection_digest: string
+  }
+  representation?:
+    | 'page'
+    | 'selection'
+    | 'detail'
+    | 'groups'
+    | 'groups_selection'
+  /**
+   * Digest of the matching rows. Absent on groups and groups_selection; use pending.selection_digest for discard-changes.
+   */
   selection_digest?: string
   state?: CccCatalogState
   unresolved_count?: number
+  /**
+   * groups and groups_selection only: the who the groups were kept by.
+   */
+  who?: 'everyone' | 'mine'
   [key: string]: unknown
 }
 
@@ -4744,6 +5834,45 @@ export type CccStagingRow = {
   [key: string]: unknown
 }
 
+/**
+ * One available_surfaces value.
+ */
+export type CccSurface = {
+  /**
+   * Which app list the surface is.
+   */
+  description: string
+  id:
+    | 'hub'
+    | 'cloud_templates'
+    | 'local_templates'
+    | 'desktop_starters'
+    | 'nvidia_performance_tests'
+  /**
+   * Short display name for an editor.
+   */
+  label: string
+  /**
+   * True for a workflow templates list. Template publish rules apply only to records on a template surface.
+   */
+  template: boolean
+}
+
+/**
+ * How many Live records a publish takes off one template surface.
+ */
+export type CccSurfaceRemoval = {
+  /**
+   * Live records on the surface before the publish.
+   */
+  live: number
+  /**
+   * Records the publish takes off it: a delete, a disable, staff-only, a later schedule or leaving the surface.
+   */
+  removed: number
+  surface: 'cloud_templates' | 'local_templates'
+}
+
 export type CccTypeSchema = {
   contract_version: string
   environment: string
@@ -4752,6 +5881,9 @@ export type CccTypeSchema = {
    * Content types only.
    */
   publication?: {
+    /**
+     * The type's publication rules. A rule with surfaces, such as a template rule on cloud_templates and local_templates, applies only to a record that lists one of those surfaces and is enabled and public; an editor must not show it as a requirement on any other record.
+     */
     rules: Array<CccPublicationRule>
   }
   /**
@@ -4765,12 +5897,16 @@ export type CccTypeSchema = {
    * Content types only. The readOnly CCCJSON properties; a save never applies them.
    */
   server_fields?: Array<string>
+  /**
+   * Content types only. The available_surfaces values this type allows, in display order, from the same declaration the save validator and the items surface filter read. A surface is one app's whole list. An empty list means this type lists no surface (a template set); an editor shows no surface picker for it.
+   */
+  surfaces?: Array<CccSurface>
   type: 'model' | 'workflow' | 'app' | 'template_set' | 'media'
 }
 
 export type CccWebsiteCardFacet = {
   /**
-   * Staff-only eligible facet count
+   * Eligible facet count. Staff card pages and shelves-shape root tabs only.
    */
   count?: number
   label: string
@@ -4829,6 +5965,10 @@ export type CccWebsiteModelDirectory = {
 export type CccWebsiteRootPageInfo = {
   has_more: boolean
   page_size: 24
+  /**
+   * Eligible cards of this kind. Only on the shelves shape.
+   */
+  total?: number
 }
 
 export type CccWebsiteRootPresentation = {
@@ -4856,6 +5996,21 @@ export type CccWebsiteRootTabs = {
   apps: CccWebsiteRootTab
   models: CccWebsiteRootTab
   workflows: CccWebsiteRootTab
+}
+
+export type CccWebsiteSectionDirectory = {
+  items: Array<{
+    /**
+     * Canonical Hub path without a trailing slash, by the cards route rule: an authored slug that already starts with /hub/ is kept, any other gets /hub/workflows/ or /hub/apps/
+     */
+    slug: string
+    /**
+     * Localized title when reviewed, otherwise source title
+     */
+    title: string
+    uid: string
+  }>
+  revision_id: number
 }
 
 /**
@@ -4899,6 +6054,92 @@ export type CancelSubscriptionResponse = {
 }
 
 /**
+ * A selected page that left the pending list after the review, with the save that holds its Draft head now. Only `uid` is set when its head could not be read. `saved_by_uid` and `saved_at` always name that save. `reason` says why the page left the list.
+ */
+export type CatalogChangedRecord = {
+  current_revision_uid?: string
+  /**
+   * Absent when not known.
+   */
+  is_deleted?: boolean
+  /**
+   * Set only when reason is published. When the page was published.
+   */
+  published_at?: string
+  /**
+   * Set only when reason is published. The account that published the page.
+   */
+  published_by_uid?: string
+  /**
+   * `published` means a publish made the reviewed save Live; it writes no new save, so `saved_by_uid` and `saved_at` still name the reviewed save, and `published_by_uid` and `published_at` name the publish. `discarded` means a discard put the Live value back; `saved_by_uid` is the person who discarded it. `deleted` means the Draft head deletes the page. `saved` means another save made the page equal to Live. Absent when it could not be read.
+   */
+  reason?: 'saved' | 'published' | 'discarded' | 'deleted'
+  /**
+   * When the Draft head was saved.
+   */
+  saved_at?: string
+  /**
+   * The account that saved the Draft head.
+   */
+  saved_by_uid?: string
+  uid: string
+}
+
+/**
+ * A refused catalog request. `code` says why.
+ */
+export type CatalogCodeAnswer = {
+  code: 'CONFLICT' | 'IDEMPOTENCY_KEY_EXPIRED' | 'IDEMPOTENCY_KEY_REUSED'
+  /**
+   * What happened and what to do, for a person to read.
+   */
+  message: string
+}
+
+/**
+ * A refused catalog change. `code` says why. The other fields belong to one code each.
+ */
+export type CatalogConflictAnswer = {
+  /**
+   * SELECTION_CHANGED. Selected pages that left the pending list, at most 50, and fewer when the body would pass 16 KiB.
+   */
+  changed?: Array<CatalogChangedRecord>
+  code:
+    | 'CONFLICT'
+    | 'IDEMPOTENCY_KEY_EXPIRED'
+    | 'RECORD_CHANGED'
+    | 'SELECTION_CHANGED'
+  /**
+   * RECORD_CHANGED. The revision that holds the record now.
+   */
+  current_revision_uid?: string
+  /**
+   * RECORD_CHANGED. True when that save deleted the record.
+   */
+  is_deleted?: boolean
+  /**
+   * What happened and what to do, for a person to read.
+   */
+  message: string
+  /**
+   * SELECTION_CHANGED. Pages that left the pending list and are not in `changed`.
+   */
+  omitted?: number
+  /**
+   * RECORD_CHANGED. When that revision was saved. Absent when it could not be read.
+   */
+  saved_at?: string
+  /**
+   * RECORD_CHANGED. The account that saved that revision.
+   */
+  saved_by_uid?: string
+  /**
+   * RECORD_CHANGED. The record that was refused.
+   */
+  uid?: string
+}
+
+/**
  * Display data for one governable partner provider.
  */
 export type CatalogProvider = {
@@ -4914,6 +6155,200 @@ export type CatalogProvider = {
    * Permanent policy identifier (e.g. "kling", "openai"). Not client-derivable (merged vendors such as OpenAI+Sora).
    */
   provider_id: string
+}
+
+/**
+ * A catalog busy or fault answer. Send the request again only when `retryable` is true.
+ */
+export type CatalogRetryAnswer = {
+  code: 'CATALOG_BUSY' | 'CATALOG_ERROR'
+  /**
+   * What happened and what to do, for a person to read.
+   */
+  message: string
+  /**
+   * The Retry-After header value. Set only when `retryable` is true.
+   */
+  retry_after_seconds?: number
+  /**
+   * True only for `CATALOG_BUSY`.
+   */
+  retryable: boolean
+}
+
+/**
+ * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
+ */
+export type CatalogTemplate = {
+  date?: string
+  /**
+   * The long description when one exists, else the description. Translated when a translation exists.
+   */
+  description: string
+  /**
+   * Left out on `cloud_templates`. On `local_templates` it holds only `local`, `desktop`, `mac` or `windows`.
+   */
+  includeOnDistributions?: Array<string>
+  /**
+   * Sample input file name to its SHA-256, lower-case hex. It has exactly the keys of `inputUrls`.
+   */
+  inputSha256: {
+    [key: string]: string
+  }
+  inputUrls: CatalogTemplateFileUrls
+  /**
+   * The template's sample input and output ports, as in the static file
+   */
+  io?: {
+    [key: string]: unknown
+  }
+  isApp?: boolean
+  logos?: Array<{
+    provider: string | Array<string>
+  }>
+  mediaSubtype: string
+  /**
+   * The thumbnail's media type, for example `image`. With no thumbnail it comes from `mediaSubtype`: mp3, wav, flac and ogg give `audio`, mp4, webm and mov give `video`, and any other value gives `image`.
+   */
+  mediaType: string
+  minComfyUIVersion?: string
+  models?: Array<string>
+  /**
+   * The stable template name, for example `image_z_image_turbo`. Deep links and telemetry use it.
+   */
+  name: string
+  openSource?: boolean
+  requiresCustomNodes?: Array<string>
+  searchRank?: number
+  /**
+   * Download size in bytes. A plain JSON number with no format, as in the static index.json, so generated clients keep it exact (Go int) and sort it with number math (zod number, never BigInt).
+   */
+  size?: number
+  tags?: Array<string>
+  /**
+   * Paths to the one or two thumbnails in catalog media. On `cloud_templates` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local_templates` it always holds the catalog paths. It is positional: the thumbnail, then the comparison image. When the first cannot be delivered, it is empty.
+   */
+  thumbnailUrls: Array<string>
+  thumbnailVariant?: string
+  title: string
+  tutorialUrl?: string
+  /**
+   * Popularity: the template's Cloud runs over the last 14 days once the usage sync has run, else the record's own value
+   */
+  usage?: number
+  /**
+   * SHA-256 of the graph file, lower-case hex
+   */
+  workflowSha256: string
+  /**
+   * Path to the graph in catalog media, `/api/v1/catalog/media/<uid>/<version>`
+   */
+  workflowUrl: string
+}
+
+/**
+ * One category of the static file. A category title is translated one time per group, so a template without a translation cannot create a second category.
+ */
+export type CatalogTemplateCategory = {
+  /**
+   * Translated group name, for example 基礎 for Foundation, or English. Templates are grouped by the English name.
+   */
+  category?: string
+  icon?: string
+  isEssential?: boolean
+  moduleName: string
+  templates: Array<CatalogTemplate>
+  /**
+   * Translated category title, or English
+   */
+  title: string
+  type?: string
+}
+
+export type CatalogTemplateFacetValues = Array<{
+  count: number
+  value: string
+}>
+
+/**
+ * The sidebar items and the values of the three filter menus, each with a count. All, Popular and Partner Nodes carry only a key. A Basics item also carries its category's translated title and icon, and no group. A grouped category also carries its title, type, icon and group.
+ */
+export type CatalogTemplateFacets = {
+  categories: Array<{
+    count: number
+    /**
+     * The sidebar group of a real category: the group's key and its translated title, for example `{"key": "foundation", "title": "基礎"}`. The app shows each category under its group in facet order. All, Popular, Basics and Partner Nodes carry none.
+     */
+    group?: {
+      key: string
+      title: string
+    }
+    icon?: string
+    key: string
+    title?: string
+    type?: string
+  }>
+  models: CatalogTemplateFacetValues
+  runs_on: CatalogTemplateFacetValues
+  tags: CatalogTemplateFacetValues
+}
+
+/**
+ * Sample input file name to its path in catalog media. A file that catalog media cannot store has no entry, and the client keeps its old path.
+ */
+export type CatalogTemplateFileUrls = {
+  [key: string]: string
+}
+
+/**
+ * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud_templates` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local_templates` it lists every such logo.
+ */
+export type CatalogTemplateLogoUrls = {
+  [key: string]: string
+}
+
+/**
+ * One query-mode item. Every field of a full-list template, plus its category key and title.
+ */
+export type CatalogTemplatePageItem = CatalogTemplate & {
+  category: {
+    key: string
+    title: string
+  }
+}
+
+/**
+ * Full-list mode (`view=full`). Every template of the surface and language, grouped by category in the order of the static `/templates/index.json`. Additive only: clients ignore fields they do not know. Its required fields (`categories`) never appear in `CatalogTemplatesPage`, which keeps the 200 `oneOf` exclusive.
+ */
+export type CatalogTemplatesFullList = {
+  categories: Array<CatalogTemplateCategory>
+  logoUrls: CatalogTemplateLogoUrls
+  /**
+   * Names the catalog state. Two pods with the same catalog state give the same id. Not a version to pin.
+   */
+  snapshot_id: string
+}
+
+/**
+ * Query mode (the default). One ranked page. Facets and `logoUrls` come on the first page only. Each facet is counted with its own filter removed. Additive only.
+ */
+export type CatalogTemplatesPage = {
+  facets?: CatalogTemplateFacets
+  items: Array<CatalogTemplatePageItem>
+  logoUrls?: CatalogTemplateLogoUrls
+  /**
+   * Absent on the last page
+   */
+  next_cursor?: string
+  /**
+   * First page only. Templates in the selected category and `is_app` scope (and `distribution` on `local_templates`) before the search and the filters: the modal's "Showing n of total".
+   */
+  scope_total?: number
+  snapshot_id: string
+  /**
+   * Templates that match the query
+   */
+  total: number
 }
 
 /**
@@ -4980,7 +6415,7 @@ export type CloudWorkflowCompatibility = {
   /**
    * The posted models Comfy Cloud's model list does not have in the posted folder and, for a signed-in caller, whose upload a run would pick (the newest with that name among the caller's own uploads and the public model catalog) is not in the posted folder either, in the order they were posted. A value VAELoader offers that is not a file in `vae` (`pixel_space`, a TAESD name), posted under `vae`, is not listed when the VAELoader a browser on Comfy Cloud (no pick) is served lists it. Absent when the request has no `models`.
    */
-  missing_models?: Array<CompatibilityModel>
+  missing_models?: Array<MissingCompatibilityModel>
   /**
    * The posted node types a browser on Comfy Cloud (no pick) is not served, hidden ones included, in the order they were posted.
    */
@@ -4988,7 +6423,7 @@ export type CloudWorkflowCompatibility = {
 }
 
 /**
- * A model file and the ComfyUI model folder it is read from.
+ * A model loader value and the ComfyUI model folder its input reads.
  */
 export type CompatibilityModel = {
   /**
@@ -4996,7 +6431,7 @@ export type CompatibilityModel = {
    */
   folder: string
   /**
-   * The file name, such as `sd_xl_base_1.0.safetensors`.
+   * The loader value, such as `sd_xl_base_1.0.safetensors` or `pixel_space`.
    */
   name: string
 }
@@ -5127,10 +6562,12 @@ export type CreateSessionResponse = {
  */
 export type CreateTopupCheckoutRequest = {
   /**
-   * Amount to charge in cents, before any promotion code the customer
-   * enters. Whole dollars only, from $5.00 to `max_topup_cents` on GET /api/billing/balance. The
-   * credits granted are derived server-side from this amount and
-   * cannot be set by the caller.
+   * Amount to charge in cents, before any discount: whole dollars from
+   * the minimum up to this workspace's `max_topup_cents` on GET
+   * /api/billing/balance. The server enforces the maximum (400
+   * `INVALID_AMOUNT` with `details.reason` `above_max`); there is no
+   * schema maximum. The credits granted are derived server-side from
+   * this amount and cannot be set by the caller.
    *
    */
   amount_cents: number
@@ -5191,7 +6628,7 @@ export type CreateTopupQuoteRequest = {
  */
 export type CreateTopupRequest = {
   /**
-   * Amount to charge and grant as credits (in cents). Minimum $5.00; maximum `max_topup_cents` on GET /api/billing/balance (400 INVALID_AMOUNT above it).
+   * Amount to charge and grant as credits (in cents). Minimum $5.00; maximum this workspace's `max_topup_cents` on GET /api/billing/balance (400 INVALID_AMOUNT with `details.reason` `above_max` above it).
    */
   amount_cents: number
   /**
@@ -5443,6 +6880,16 @@ export type DeployToCloudError = {
 }
 
 /**
+ * The version cut with the model added.
+ */
+export type DeploymentBuildModelRelease = {
+  /**
+   * comfy-builder's id of the new Release.
+   */
+  releaseId: string
+}
+
+/**
  * Which of the posted node types each of the workspace's deployments, and Comfy Cloud, does not have.
  */
 export type DeploymentCompatibility = {
@@ -5464,6 +6911,47 @@ export type DeploymentCompatibilityRequest = {
 }
 
 /**
+ * One model file added to a deployment: comfy-deploy's DeploymentModel (an entry of its GET /v1/deployments/{id}/models, and its POST 202), passed through as written; the fields are comfy-deploy's.
+ */
+export type DeploymentModel = {
+  /**
+   * Why the file could not be added, or why its removal did not finish, for the log; set once the entry has failed, and kept if it is then removed. Not for display, and the editor cannot tell the two apart: it says "<file> was not added to or removed from this deployment. Remove it, then add it again if you still need it."
+   */
+  failure?: string
+  /**
+   * The file's name in that folder.
+   */
+  filename: string
+  /**
+   * The entry's id, the model_id that DELETE .../deployments/{deployment_id}/models/{model_id} takes. Not the upload's blobId.
+   */
+  id: string
+  /**
+   * The file's size as its upload declared it.
+   */
+  sizeBytes: number
+  /**
+   * `adding` until the deployment's workers can use the file, `ready` once they can, `failed` where it could not be added or where its removal did not finish, and `removing` once a removal was asked. A failed removal leaves the file where the workers may still load it, and removing the entry again retries it.
+   */
+  status: 'adding' | 'ready' | 'failed' | 'removing'
+  /**
+   * The model folder the file is in, for example `loras` or `checkpoints`.
+   */
+  type: string
+}
+
+/**
+ * comfy-deploy's DeploymentModelList (its GET /v1/deployments/{id}/models 200), passed through as written: every model file added to the deployment, oldest first.
+ */
+export type DeploymentModelList = {
+  /**
+   * Always true: adding a model file is on for every caller, so the editor shows its Add button. Not whether this deployment can take the file now: the add still answers its own refusal.
+   */
+  addEnabled: boolean
+  models: Array<DeploymentModel>
+}
+
+/**
  * comfy-builder's BlobUpload (its POST /v1/blobs 201), passed through as written; the fields are comfy-builder's.
  */
 export type DeploymentModelUpload = {
@@ -5472,7 +6960,7 @@ export type DeploymentModelUpload = {
    */
   blobId: string
   /**
-   * True when the request said `reuse: true` and the workspace already held these exact bytes: blobId names that blob, uploadUrl, expiresAt and parts are absent, and nothing is uploaded. False on every fresh upload, which comes in one of two forms: a single upload carries uploadUrl and expiresAt, and one the request asked for with `parts: true` carries `parts`, each piece with its own link, and neither uploadUrl nor expiresAt. Branch on this, not on uploadUrl being absent.
+   * True when the request allowed reuse and the workspace already held these bytes: blobId names a blob on them, uploadUrl, expiresAt and parts are absent, and nothing is uploaded. False on every fresh upload, which comes in one of two forms: a single upload carries uploadUrl and expiresAt, and one the request asked for with `parts: true` carries `parts`, each piece with its own link, and neither uploadUrl nor expiresAt. Branch on this, not on uploadUrl being absent.
    */
   deduplicated: boolean
   /**
@@ -5565,7 +7053,7 @@ export type DeploymentModelUploadRequest = {
    */
   parts?: boolean
   /**
-   * True lets comfy-builder answer with a blob the workspace already holds for these bytes, `deduplicated: true` and no uploadUrl.
+   * Whether comfy-builder may answer with a blob the workspace already holds for these bytes, `deduplicated: true` and no uploadUrl. False always gets a fresh upload. True or absent is reuse; comfy-builder's CreateBlobRequest.reuse says what it matches.
    */
   reuse?: boolean
   sha256: string
@@ -5594,9 +7082,40 @@ export type DeploymentNodeCompatibility = {
    */
   missing_node_types: Array<string>
   /**
-   * True when the node list of the Release this deployment runs could not be read, so it was not checked: the Release is not built yet or is gone, comfy-builder could not be reached or refused the caller, its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when the Release is gone or its archive is corrupt or too large to ever load, see below; for any other fault, an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (the newest deployments' Releases are read first), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
+   * True when the node list of the Release this deployment runs could not be read, so it was not checked: comfy-builder answered its catalog not found within the last 30 seconds (its build has no ready target yet, or the Release is gone; read again after that), comfy-builder could not be reached or refused the caller, its catalog is partial (a declared pack failed to load) and the build's list of unsupported packs could not be read (with the list, a node the partial catalog lacks is answered as a submit to it is: present when Comfy Cloud has it from one of those packs), its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when its archive is corrupt or too large to ever load, see below; for any other fault, the catalog not found or an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (ready deployments' Releases are read first, then the rest, newest first in each), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
    */
   unknown: boolean
+}
+
+/**
+ * A deployment start refused on billing grounds. `code` and `message` are always present; the hard-cap fields are present only when a budget refused the start.
+ */
+export type DeploymentStartPaymentRequired = {
+  /**
+   * All exhausted hard budgets, visible to workspace Owners.
+   */
+  blocking_budgets?: Array<SpendBudgetDetail>
+  budget?: SpendBudgetDetail
+  /**
+   * Present when the deployment refusal matches an existing error catalog entry.
+   */
+  catalog_id?: string
+  charge?: RefusalCharge
+  code: string
+  /**
+   * The billing policy reason for a hard-budget refusal.
+   */
+  denied_reason?: string
+  /**
+   * For a hard-budget refusal, this is `budget_exceeded`.
+   */
+  error_type?: string
+  message: string
+  [key: string]: unknown
+}
+
+export type DesktopLoginCodeCancelRequest = {
+  code: string
 }
 
 /**
@@ -5688,6 +7207,16 @@ export type DesktopLoginCodeRedeemResponse = {
 }
 
 /**
+ * A one-time Firebase custom token for the Desktop grant's user.
+ */
+export type DesktopWebSessionResponse = {
+  /**
+   * Firebase custom token. Valid for one hour; sign in with it at once.
+   */
+  custom_token: string
+}
+
+/**
  * First rejected op in an abort-remainder batch.
  */
 export type DocOpFailure = {
@@ -5757,6 +7286,14 @@ export type DocSubscribedData = {
   message?: string
   ok: boolean
   /**
+   * Node classes a catalog_mismatch refusal named, sorted and de-duplicated. Only classes the agent's current node catalog defines are listed; a class the catalog does not know is user content and is never sent. Present only with catalog_mismatch, for telemetry.
+   */
+  refused_classes?: Array<string>
+  /**
+   * The doc host's uncapped count of catalog problems behind a catalog_mismatch refusal, including classes not listed in refused_classes. Present only with catalog_mismatch.
+   */
+  refused_total?: number
+  /**
    * Current document sequence. On an accepted subscription, omission means sequence 0 (the document has not been minted yet).
    */
   seq?: number
@@ -5806,7 +7343,7 @@ export type ErrorResponse = {
    */
   denied_reasons?: WorkspaceCreationDenials
   /**
-   * Optional open object carrying structured, machine-readable context about the error (e.g. offending field names, validation specifics). Absent for most errors; consumers must not assume any particular shape.
+   * Optional open object carrying structured, machine-readable context about the error (e.g. offending field names, validation specifics). Absent for most errors; consumers must not assume any particular shape. One documented key: a manual top-up refused because the amount is above the workspace's `max_topup_cents` answers 400 `INVALID_AMOUNT` with `details.reason` `above_max`; below-minimum and part-dollar refusals carry no reason.
    */
   details?: {
     [key: string]: unknown
@@ -5880,6 +7417,10 @@ export type ExchangeTokenResponse = {
  */
 export type ExecutionError = {
   /**
+   * Stable frontend error-catalog identity supplied by the Cloud error producer. Absent while a producer has not migrated; clients must retain their message matcher for an absent or unknown id.
+   */
+  catalog_id?: string
+  /**
    * Input values at time of failure (empty object if not available)
    */
   current_inputs: {
@@ -5899,6 +7440,12 @@ export type ExecutionError = {
    * Python exception type (e.g., "RuntimeError")
    */
   exception_type: string
+  /**
+   * Present when ComfyUI rejected the whole prompt at validation (exception_type ValidationError): the rejected nodes, keyed by node id, in the shape ComfyUI's /prompt returns and cleaned and capped like a prompt_outputs_skipped event's node_errors.
+   */
+  node_errors?: {
+    [key: string]: PromptOutputsSkippedNodeError
+  }
   /**
    * ID of the node that failed
    */
@@ -6710,6 +8257,43 @@ export type JobAssetsResponse = {
 }
 
 /**
+ * The facts the queue shows for a job held by a budget decision: why it is held, the budget that stopped it, and whether the caller may resume it. The client renders these as received and derives none of them from the caller's role.
+ */
+export type JobBudgetHold = {
+  /**
+   * The budget that stopped the job, as billing reported it when the job was held. Later changes to the budget or its spend are not reflected here; read `GET /api/billing/budgets` for the current figures. Absent when the hold names no budget, as with `budget_check_unavailable`.
+   */
+  budget?: JobHeldBudget
+  /**
+   * Answers one UI question: may this caller press Resume on this job.
+   *
+   * - True: the job is in the caller's current workspace, and the
+   * caller either submitted it or is an Owner of that workspace.
+   * For a job in a project other than the default, the project
+   * must also take new runs from the caller.
+   * - False: anyone else who can read the job, such as a project
+   * member reading another member's run, or staff reading a job in
+   * a workspace they are not signed in to. Also false for everyone
+   * while the job's project is read-only because the workspace's
+   * plan does not include Projects, and when the project's state
+   * could not be read.
+   *
+   * Not a promise that the resume goes through: resuming checks the
+   * budget again and the job stays held while the budget still
+   * refuses it. Not permission to change the budget (that is
+   * `can_set_budgets` on `GET /api/billing/capabilities`), to manage
+   * members, or to cancel the job. It is about this job only and says
+   * nothing about other held jobs in the workspace.
+   *
+   */
+  can_resume: boolean
+  /**
+   * Billing's reason for the hold, recorded when the job was held and not updated afterwards. A used-up hard budget is `workspace_cap_exceeded`, `user_cap_exceeded` or `api_key_cap_exceeded`, which names whose budget stopped the job. `budget_check_unavailable` is a hold made because the budget could not be checked; it does not mean a budget is used up. Treat any other value as a hold with no further explanation.
+   */
+  reason: string
+}
+
+/**
  * Response for POST /api/jobs/{job_id}/cancel. Returned on both fresh cancels and idempotent no-ops.
  */
 export type JobCancelResponse = {
@@ -6752,6 +8336,22 @@ export type JobDeployment = {
  * Full job details including workflow and outputs
  */
 export type JobDetailResponse = {
+  /**
+   * Why the job is held and whether the caller may resume it. Present only while `status` is `held_budget`; absent for every other status.
+   */
+  budget_hold?: JobBudgetHold
+  /**
+   * Whether the caller's role lets them cancel this run: they started it and their current role still allows cancelling their own (a submitter now a Viewer gets false), or their role changes every member's runs in its project. Permission only, not whether the run's status can still be cancelled. Set on `GET /api/jobs` and `GET /api/jobs/{job_id}`; absent when it could not be decided.
+   */
+  can_cancel?: boolean
+  /**
+   * Whether `DELETE /api/jobs/{job_id}` would take this run: only its submitter may, while their current role still allows it, and not while its project is frozen. A Project admin is false on another member's run. Permission only, not whether the run's status allows it. Set on `GET /api/jobs` and `GET /api/jobs/{job_id}`; absent when it could not be decided.
+   */
+  can_delete?: boolean
+  /**
+   * The saved workflow the job ran from, as checked at submit. Its fields are null when the job has no capture, the caller cannot read the saved workflow (same rule as `GET /api/workflows/{id}`), or the capture could not be read. Absent unless the request sets `include_capture=true`, and absent when lineage is off for the caller's workspace. `pin: verified` means the editor canvas submitted with the job matched `workflow_version_id`; it does not prove the executed API prompt was that version.
+   */
+  capture?: LineageCapture
   /**
    * Job creation timestamp (Unix timestamp in milliseconds)
    */
@@ -6862,9 +8462,15 @@ export type JobDetailResponse = {
    */
   queue_reason?: 'concurrency_limit' | 'capacity'
   /**
-   * User-friendly job status
+   * Job status for display. A held_budget job is paused by a budget decision, occupies no worker slot and requires explicit resume or cancellation.
    */
-  status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled'
+  status:
+    | 'pending'
+    | 'in_progress'
+    | 'completed'
+    | 'failed'
+    | 'cancelled'
+    | 'held_budget'
   /**
    * Last update timestamp (Unix timestamp in milliseconds)
    */
@@ -6896,7 +8502,9 @@ export type JobDetailResponse = {
    * UUID of the cloud workflow version this job is pinned to, if the
    * submission carried one (see PromptRequest's workflow_version_id).
    * Absent for jobs submitted without that association, including
-   * every job submitted through the public API v2 today.
+   * every job submitted through the public API v2 today. Set from the
+   * submission and never checked against the canvas: read
+   * `capture.pin` before treating this version as the canvas that ran.
    *
    */
   workflow_version_id?: string
@@ -6919,6 +8527,18 @@ export type JobDetailResponse = {
  * Lightweight job data for list views (workflow and full outputs excluded)
  */
 export type JobEntry = {
+  /**
+   * Why the job is held and whether the caller may resume it. Present only while `status` is `held_budget`; absent for every other status.
+   */
+  budget_hold?: JobBudgetHold
+  /**
+   * Whether the caller's role lets them cancel this run: they started it and their current role still allows cancelling their own (a submitter now a Viewer gets false), or their role changes every member's runs in its project. Permission only, not whether the run's status can still be cancelled. Set on `GET /api/jobs` and `GET /api/jobs/{job_id}`; absent when it could not be decided.
+   */
+  can_cancel?: boolean
+  /**
+   * Whether `DELETE /api/jobs/{job_id}` would take this run: only its submitter may, while their current role still allows it, and not while its project is frozen. A Project admin is false on another member's run. Permission only, not whether the run's status allows it. Set on `GET /api/jobs` and `GET /api/jobs/{job_id}`; absent when it could not be decided.
+   */
+  can_delete?: boolean
   /**
    * Job creation timestamp (Unix timestamp in milliseconds)
    */
@@ -6966,9 +8586,15 @@ export type JobEntry = {
    */
   project_id?: string
   /**
-   * User-friendly job status
+   * Job status for display. A held_budget job is paused by a budget decision, occupies no worker slot and requires explicit resume or cancellation.
    */
-  status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled'
+  status:
+    | 'pending'
+    | 'in_progress'
+    | 'completed'
+    | 'failed'
+    | 'cancelled'
+    | 'held_budget'
   /**
    * UUID identifying the workflow graph definition
    */
@@ -6999,6 +8625,71 @@ export type JobExecutionMetaEntry = {
    */
   real_node_id?: string
   [key: string]: unknown
+}
+
+/**
+ * A budget as billing reported it when a job was held. Every caller who can read the job gets `scope_kind`, `resets_at` and `set_by`. The identifiers, the mode and the amounts are present only for an Owner of the job's workspace; their absence means the caller may not see them, never zero.
+ */
+export type JobHeldBudget = {
+  /**
+   * Budget ID. Owner only.
+   */
+  id?: string
+  /**
+   * The limit in credits. Owner only.
+   */
+  limit_credits?: number
+  /**
+   * The limit in millionths of a US dollar. Owner only.
+   */
+  limit_micro_usd?: number
+  /**
+   * The budget's mode when the job was held, `hard` for a budget that stops spend. Owner only.
+   */
+  mode?: string
+  /**
+   * When the budget's current period ends and its spend starts again from zero.
+   */
+  resets_at: string
+  /**
+   * The workspace ID, the member's user ID or the API key's prefix, by `scope_kind`. Owner only.
+   */
+  scope_id?: string
+  /**
+   * What the budget limits: `workspace`, `member` or `api_key`.
+   */
+  scope_kind: string
+  /**
+   * ID of the user who last set the budget.
+   */
+  set_by: string
+  /**
+   * Spend counted against the limit when the job was held, in credits. Owner only.
+   */
+  spent_credits?: number
+  /**
+   * Spend counted against the limit when the job was held, in millionths of a US dollar. Owner only.
+   */
+  spent_micro_usd?: number
+}
+
+/**
+ * A job's inputs as the caller sees them.
+ */
+export type JobInputsResponse = {
+  inputs: Array<LineageInput>
+  /**
+   * True when every file input the stored graph names has a recorded input link. Says nothing about whether the caller can read the matched record. Also false for a scan, a removed graph, or a call that left slots unresolved past its per-call cap (`reason: too_many_inputs`), none of which depends on the caller. Do not read false as an error: it says the list may be partial.
+   */
+  inputs_complete: boolean
+  /**
+   * False when no input links were recorded (jobs from before recording, or a lost write): `inputs` then come from a best-effort scan of the stored graph, each with `reason: not_recorded`, and an empty list does not mean the job read nothing.
+   */
+  inputs_recorded: boolean
+  /**
+   * Whether the job's stored graph is the one that ran: `intact` or `removed`. Null when the job has no capture. Open: clients tolerate unknown values.
+   */
+  stored_graph: string | null
 }
 
 /**
@@ -7076,15 +8767,32 @@ export type JobStatusResponse = {
    */
   last_state_update?: string
   /**
-   * Current job status
+   * Raw job lifecycle state. A held_budget job is paused until explicitly resumed or cancelled. Historical schema values waiting_to_dispatch, pending, in_progress and completed are retained for client compatibility.
    */
   status:
+    | 'submitted'
+    | 'preprocessing'
+    | 'queued_limited'
+    | 'queued_waiting'
+    | 'held_budget'
+    | 'allocated'
+    | 'preparing'
+    | 'pending_execution'
+    | 'executing'
+    | 'executed'
+    | 'cancel_requested'
+    | 'cancel_pending'
+    | 'erroring'
+    | 'cancelling_preparing'
+    | 'cancelled'
+    | 'non_retryable_error'
+    | 'error'
+    | 'lost'
+    | 'success'
     | 'waiting_to_dispatch'
     | 'pending'
     | 'in_progress'
     | 'completed'
-    | 'error'
-    | 'cancelled'
   /**
    * When the job was last updated
    */
@@ -7166,6 +8874,122 @@ export type LabelRef = {
 }
 
 /**
+ * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the linked saved workflow, or it has been deleted, every field is null, `pin` included. A job linked to no saved workflow returns only `pin: none`. So an all-null capture never says which workflow, nor whether it is hidden, deleted or (on the job detail) not recorded yet: show it as not available. The fork ids are also null when not captured or not readable.
+ */
+export type LineageCapture = {
+  cloud_workflow_id: string | null
+  /**
+   * The version this one was copied from.
+   */
+  forked_from_version_id: string | null
+  /**
+   * The workflow this one was copied from.
+   */
+  forked_from_workflow_id: string | null
+  /**
+   * Whether the submitted canvas matched `workflow_version_id`: `verified`, `mismatch`, or `none` (no checked version). `none` with `cloud_workflow_id` null means the job was not linked to a saved workflow (an unsaved canvas, or no saved version matched). Null, with every other field null too, means a workflow is linked but the caller cannot read it or it was deleted. On `GET /api/jobs/{job_id}` it also means the capture is not recorded yet or could not be read. Open: clients tolerate unknown values.
+   */
+  pin: string | null
+  /**
+   * The number of `workflow_version_id` within its workflow (1, 2, ...). Null when `workflow_version_id` is null or that version is gone.
+   */
+  version: number | null
+  /**
+   * The saved workflow's current name. Null exactly when `cloud_workflow_id` is.
+   */
+  workflow_name: string | null
+  workflow_version_id: string | null
+} | null
+
+/**
+ * Copies of the same file with the same owner, sources and edit ("N copies of the same upload"). Carries no owner id.
+ */
+export type LineageGroup = {
+  asset_ids: Array<string>
+  count: number
+  /**
+   * Set when the records were made by editing another file; `sources` then match that file.
+   */
+  edit: {
+    /**
+     * True for `edited`: the uploader's claim, which the server did not verify. False for `stripped`, the server's own record.
+     */
+    claimed: boolean
+    /**
+     * `edited` or `stripped`. Open: clients tolerate unknown values.
+     */
+    via: string
+  } | null
+  /**
+   * Readable outputs these records may have been made from.
+   */
+  sources: Array<LineageSource>
+  /**
+   * More readable sources matched than are listed.
+   */
+  sources_truncated: boolean
+}
+
+/**
+ * One input slot. When `state` is `unavailable`, `via`, `match`, `digest` and `asset_id` are null and `groups` is empty, so missing and restricted look the same.
+ */
+export type LineageInput = {
+  /**
+   * The matched record, set only when the caller can read it (`state` `ok` or `external`); null otherwise.
+   */
+  asset_id: string | null
+  /**
+   * `blake3:<hex>` of the bytes the job read.
+   */
+  digest: string | null
+  /**
+   * The first 10 readable candidate records, newest first, grouped as one card per set of copies with the same owner, sources and edit. Hidden records are never listed or counted. Empty, with `truncated` true, once the call's budget for looking up sources is spent.
+   */
+  groups: Array<LineageGroup>
+  /**
+   * Position within a list-valued input; 0 otherwise.
+   */
+  item_index: number
+  /**
+   * How the record was matched; `digest` for every input today. Open: clients tolerate unknown values.
+   */
+  match: string | null
+  node_id: string
+  /**
+   * Set when the slot could not be checked against the graph: `not_recorded` (from a scan), `graph_removed` (the stored graph was removed, so which output used this input is unknown) or `too_many_inputs` (left unresolved past the per-call cap). Open: clients tolerate unknown values.
+   */
+  reason: string | null
+  /**
+   * The input name on the node.
+   */
+  slot: string
+  /**
+   * Opaque token naming this slot for `/lineage/sources`. Null when there is nothing to page.
+   */
+  slot_ref: string | null
+  /**
+   * `ok` (one readable record), `ambiguous` (several readable candidates), `deleted` (only soft-deleted records the caller can read remain), `external` (a readable record imported from a URL) or `unavailable` (everything else: nothing readable remains, someone else's deleted or hidden record, or a local file, whose `via` is null). Open: clients tolerate unknown values and render an unknown `state` as `unavailable`.
+   */
+  state: string
+  /**
+   * True when `groups` is not every readable match: the scan stopped at its candidate cap, more than 10 records matched, or the call's source budget ran out. Page on with `GET /api/assets/{id}/lineage/sources` and `slot_ref`.
+   */
+  truncated: boolean
+  /**
+   * How the job got the file: `upload` or `output_ref` today. Open: clients tolerate unknown values.
+   */
+  via: string | null
+}
+
+export type LineageSource = {
+  asset_id: string
+  /**
+   * The output's job; null unless the caller can read it.
+   */
+  job_id: string | null
+}
+
+/**
  * A page of access changes, newest first.
  */
 export type ListAccessEventsResponse = {
@@ -7221,16 +9045,45 @@ export type ListMembersResponse = {
 }
 
 /**
+ * The people the caller may add to a project.
+ */
+export type ListProjectMemberCandidatesResponse = {
+  /**
+   * Workspace members not in the project, in the order they joined the workspace. Someone left out cannot be added by this caller: a `PUT` for a person outside the workspace answers 422 `not_workspace_member`.
+   */
+  candidates: Array<ProjectMemberCandidate>
+}
+
+/**
  * The people in a project.
  */
 export type ListProjectMembersResponse = {
+  /**
+   * The people who hold a membership in the project, with their project role. It does not list everyone who can open the project: owners and Workspace admins reach it without a membership (`workspace_access`).
+   */
   members: Array<ProjectMember>
+  /**
+   * Everyone who reaches the project through their workspace role, the owners and Workspace admins, whether or not they also hold a membership (someone who does is in `members` too). They carry no project role and no member actions. Absent for the default project, which every workspace member is in.
+   */
+  workspace_access?: Array<ProjectWorkspaceAccessMember>
 }
 
 /**
  * The projects the caller can view, with the workspace's project quota.
  */
 export type ListProjectsResponse = {
+  /**
+   * Whether the caller may change `members_run_in_default_project` through PUT /api/workspaces/{id}/members-run-in-default-project: the owner or a Workspace admin. Answers whether to enable the toggle.
+   */
+  can_change_members_run_in_default_project: boolean
+  /**
+   * Whether the caller may run in the workspace's default project now. Answers whether to start the caller in the default project and whether to offer Run there; when false, start them in one of their projects. It is false only when `members_run_in_default_project` is false and the caller is neither the owner nor a Workspace admin. It says nothing about viewing the default project's runs, assets or workflows, nor about running in any other project.
+   */
+  can_run_in_default_project: boolean
+  /**
+   * The workspace setting: whether members who are not the owner or a Workspace admin may run in the default project. For the setting's toggle; do not read it as whether the caller may run there, which is `can_run_in_default_project`.
+   */
+  members_run_in_default_project: boolean
   /**
    * Only projects the caller may view, the default project first.
    */
@@ -7284,7 +9137,7 @@ export type ListWorkspacesResponse = {
   default_workspace_id?: string
   denied_reasons?: WorkspaceCreationDenials
   /**
-   * Owner membership count at which new workspace creation is refused, including the personal workspace. This is a creation-only threshold; other owner assignments can raise the actual count above it.
+   * This account's owner membership count at which new workspace creation is refused, including the personal workspace. Staff can set it per account, so it differs between accounts: render this value and never a client-side constant. Served for every account, including one an SSO organization manages, where can_create_workspace is false for that reason instead. This is a creation-only threshold; other owner assignments can raise the actual count above it.
    */
   max_owned_workspaces: number
   workspaces: Array<WorkspaceWithRole>
@@ -7342,6 +9195,31 @@ export type Member = {
    * Whether this member is a Workspace admin: a member who may create projects, act as Project admin in every project other than the default, and invite and remove ordinary members. `role` stays `member`. Absent where Projects is not enabled for the workspace, which reads as false. It does not answer whether the member may manage billing or change roles; only an owner may.
    */
   workspace_admin?: boolean
+}
+
+/**
+ * Whether members who are not the owner or a Workspace admin may run in the workspace's default project.
+ */
+export type MembersRunInDefaultProject = {
+  allowed: boolean
+}
+
+/**
+ * A missing model loader value and how to address it in Run on Comfy Cloud.
+ */
+export type MissingCompatibilityModel = {
+  /**
+   * The posted ComfyUI model folder.
+   */
+  folder: string
+  /**
+   * The posted model loader value.
+   */
+  name: string
+  /**
+   * True directs Run on Comfy Cloud to Deploy because this value is supplied by the loader rather than by a file in the posted folder (for example, a missing VAELoader TAESD value in `vae`). False directs the editor to the missing-models card; upload eligibility still depends on the file, folder, and workspace. Current servers include this field on every entry. When an older server omits it, the resolution is unknown.
+   */
+  requires_deployment?: boolean
 }
 
 /**
@@ -7514,6 +9392,33 @@ export type ModelUploadTransferReport = {
   size_bytes: number
 }
 
+export type MonthlyLimitSkip = {
+  /**
+   * Recovery action for this caller. Null means this session cannot act. The owner may still be able to help.
+   */
+  action: 'change_monthly_limit' | null
+  /**
+   * Original total including tax in USD cents.
+   */
+  attempted_total_cents: number
+  /**
+   * Stable key for deduplicating this notice across retries.
+   */
+  id: string
+  /**
+   * Why the reload stopped before payment.
+   */
+  reason: 'monthly_limit'
+  /**
+   * USD cents left at that attempt. Read settings for the current budget.
+   */
+  remaining_limit_cents: number
+  /**
+   * Time of the first blocked attempt.
+   */
+  skipped_at: string
+}
+
 /**
  * The next charge to the card on file, as Stripe's invoice preview reported it, after proration, discounts, tax and account credit.
  */
@@ -7637,10 +9542,44 @@ export type OAuthAuthorizeRedirectResponse = {
 }
 
 /**
+ * Present when the user approves this sign-in for their whole account,
+ * not for one workspace, so the consent page asks for no workspace. The
+ * page then shows only the app, the account (`user_email`) and one
+ * Continue button: no workspace list, scopes or redirect URI. Continue
+ * posts `workspace_id` below with the usual decision, and the POST
+ * checks it as it checks a pick. The click stays: the app is a public
+ * client, so it is the only sign that the user started this sign-in.
+ *
+ * Set only for a first-party app whose grant may mint workspace tokens
+ * for every workspace the user belongs to: the client is on
+ * `WORKSPACE_MINT_OAUTH_CLIENTS` (Comfy Desktop), the request holds
+ * `comfy-cloud:workspace-token:mint` for the `comfy-cloud` audience, and
+ * `IngestConfig.OAuthCrossWorkspaceMintDisabled` is off. The app opens
+ * and switches workspaces itself. Absent for every other client, for a
+ * Desktop build that does not ask for the mint scope, while
+ * cross-workspace mints are switched off, and when the account has
+ * neither a personal workspace the page would list nor exactly one
+ * workspace: show the full consent screen with the workspace list.
+ *
+ */
+export type OAuthConsentAccountSignIn = {
+  /**
+   * The workspace to post as `workspace_id` when the user continues:
+   * their personal workspace, else (an SSO org has switched personal
+   * off) their only workspace. The grant is anchored to it, and the
+   * sign-in refreshes only while it stays usable. It is not the
+   * workspace the app opens.
+   *
+   */
+  workspace_id: string
+}
+
+/**
  * Server-side state describing the OAuth consent decision the user is being asked to make. Returned by GET /oauth/authorize when a valid Cloud session exists; the frontend renders the consent UI from this payload and POSTs the decision back. Browser never sees the original OAuth params on resume.
  *
  */
 export type OAuthConsentChallenge = {
+  account_sign_in?: OAuthConsentAccountSignIn
   /**
    * Human-readable name of the OAuth client requesting authorization, from oauth_clients.display_name.
    */
@@ -7682,6 +9621,18 @@ export type OAuthConsentChallenge = {
    * Scopes the client is requesting for this resource. The frontend should present these for the user to approve.
    */
   scopes: Array<string>
+  /**
+   * Display name of that account. Omitted when it has none.
+   */
+  user_display_name?: string
+  /**
+   * Email of the account the decision is made for: the signed-in
+   * session this challenge was read with. The consent page shows it so
+   * the user can check the account before continuing. Omitted when the
+   * session carries no email.
+   *
+   */
+  user_email?: string
   verified_client?: OAuthConsentVerifiedClient
   /**
    * Workspaces the user can select from. Membership is re-checked on POST.
@@ -7983,7 +9934,26 @@ export type PendingInvite = {
    */
   invited_at: string
   /**
-   * Invite token for constructing invite links. Empty for expired invites.
+   * Whether the invite can still be accepted, by the server's clock.
+   * Answers "does this email already have a live invite?" and "is this
+   * invite expired?"; clients read it instead of comparing
+   * `expires_at` with their own clock or checking `token`.
+   * - `pending`: the invite can still be accepted. Inviting the same
+   * email again is refused with 409 `CONFLICT` until the invite
+   * expires or is revoked.
+   * - `expired`: the invite can no longer be accepted. Inviting the
+   * same email again replaces it with a fresh invite.
+   * Absent only from servers that predate this field; treat absent as
+   * `pending`.
+   *
+   */
+  status?: 'pending' | 'expired'
+  /**
+   * Invite token for constructing invite links. Absent for expired
+   * invites, and for invites the caller may not manage (a Workspace
+   * admin gets the token of member invites only). Not an expiry
+   * signal: read `status` for that.
+   *
    */
   token?: string
 }
@@ -8064,6 +10034,10 @@ export type Plan = {
    * Per-member price in cents (base + one seat)
    */
   price_cents: number
+  /**
+   * What moving the workspace to this plan does to its projects. For a per-credit Team plan it answers for the credit stop this plan's action targets (the current stop on the current plan, otherwise the slider's default); team_credit_stops carries the answer for every stop. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
   seat_summary: PlanSeatSummary
   /**
    * Plan identifier (e.g., "pro-monthly", "team-standard-annual")
@@ -8139,6 +10113,20 @@ export type PlanAvailabilityReason =
   | 'requires_team'
   | 'requires_personal'
 
+/**
+ * A project named by a plan change.
+ */
+export type PlanChangeProject = {
+  /**
+   * Project ID
+   */
+  id: string
+  /**
+   * Project name
+   */
+  name: string
+}
+
 export type PlanFeatureItem = {
   /**
    * Stable semantic display identifier; additions appear in generated client types.
@@ -8171,6 +10159,20 @@ export type PlanFeatureItem = {
    * English fallback for this display item; available items also appear in features.
    */
   text: string
+}
+
+/**
+ * What a plan change does to the workspace's projects, judged by the same rule that freezes them. It answers whether the downgrade confirmation must name projects that freeze, or say that nothing freezes and only new projects are blocked. The change applies when the plan change takes effect (effective_at on the preview, the end date for a cancellation). Both fields empty or false means the change does nothing to projects and needs no projects confirmation. It is not a permission: subscribe and cancel do not check it, and it does not say who may manage projects.
+ */
+export type PlanProjectChange = {
+  /**
+   * The projects the caller can view (as GET /api/projects lists them) that take changes now and would freeze on the target plan, oldest first. The workspace owner and Workspace admins see every one; a member sees only the projects they belong to, so the list can be shorter than what freezes. A frozen project stays readable and nothing in it is deleted. The default project never freezes. Empty when none the caller can view would, including projects that are frozen already.
+   */
+  freezes_projects: Array<PlanChangeProject>
+  /**
+   * True when, after this change, new projects are blocked and nothing freezes: the target plan includes Projects and the workspace has at least as many projects as it allows, where the current plan has room for another, as on a move to a lower Team level. Creating a project is refused while the workspace stays at or over the limit. False when creating is already refused on the current plan (at or over its limit, or Projects frozen), and whenever freezes_projects is not empty.
+   */
+  over_project_limit: boolean
 }
 
 /**
@@ -8264,6 +10266,7 @@ export type PreviewPlanInfo = {
  * Request body for previewing the cost of a plan subscription change.
  */
 export type PreviewSubscribeRequest = {
+  billing_address?: BillingAddress
   /**
    * Client-minted identifier for one checkout attempt, generated when
    * the customer starts checkout and sent on every request and
@@ -8302,6 +10305,10 @@ export type PreviewSubscribeResponse = {
   allowed: boolean
   amount_due_cents?: number
   /**
+   * The first invoice requires a quote with automatic tax before payment.
+   */
+  automatic_tax?: boolean
+  /**
    * Credit from the customer's existing account balance applied to
    * today's charge (the invoice's starting balance, capped at the
    * total). Present only on Stripe-rated quotes that invoice today in
@@ -8311,6 +10318,7 @@ export type PreviewSubscribeResponse = {
    *
    */
   balance_applied_cents?: number
+  billing_address_prefill?: BillingAddress
   /**
    * The date the current subscription is set to end because a
    * cancellation is scheduled. Present only when a cancellation is
@@ -8375,6 +10383,10 @@ export type PreviewSubscribeResponse = {
    *
    */
   payment_method_configuration_id?: string
+  /**
+   * What this change does to the workspace's projects, for the plan and team_credit_stop_id previewed. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
   /**
    * Normalized promotion code accepted by Stripe.
    */
@@ -8468,6 +10480,10 @@ export type PreviewSubscribeResponse = {
    */
   subtotal_cents?: number
   /**
+   * First invoice tax in cents. Absent while waiting for a billing address.
+   */
+  tax_cents?: number
+  /**
    * Type of subscription transition
    */
   transition_type:
@@ -8495,6 +10511,15 @@ export type PreviousPlan = {
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export type Project = {
+  /**
+   * Whether the caller may cancel their own runs in this project. Stays true in a frozen project for a role that may cancel. Render as received; the cancel route still checks.
+   */
+  can_cancel_runs: boolean
+  /**
+   * Whether to show Share for workflows in this project: whether the project allows publishing or public links from it. False in every project but the default, whatever the role; refused with `project_content_not_publishable`. Project-level: the publish routes still check email and token scope. Not identity: read `is_default`.
+   */
+  can_publish: boolean
+  capabilities: ProjectCapabilities
   create_time: string
   /**
    * User who created the project. Absent on the default project, which no one creates.
@@ -8509,6 +10534,10 @@ export type Project = {
    * Whether this is the workspace's default project, which holds work that names no project. Every workspace member is in it, and it cannot be renamed or given members.
    */
   is_default: boolean
+  /**
+   * How many people were added to the project as its members, the people `GET /api/projects/{id}/members` lists. It does not count workspace owners and Workspace admins, who reach every project through their workspace role, so do not read it as everyone who can open the project. Absent on the default project, which has no member list: every workspace member is in it.
+   */
+  member_count?: number
   /**
    * The caller's project role. Absent when the caller's access comes from their workspace role (an owner or Workspace admin) or the project is the default one. Use `permissions`, not this, to decide what to show.
    */
@@ -8531,6 +10560,20 @@ export type Project = {
 }
 
 /**
+ * What `PATCH /api/projects/{id}` would let the caller change, by the same checks it makes. Render each as received. Not mutation authorization: the PATCH still checks. Both are false on the default project and on a frozen project.
+ */
+export type ProjectCapabilities = {
+  /**
+   * Whether the caller may change where the project's runs go (`shared_cloud_allowed`). Independent of `can_edit`.
+   */
+  can_change_run_on: boolean
+  /**
+   * Whether the caller may change the project's name and description.
+   */
+  can_edit: boolean
+}
+
+/**
  * A person in a project, with their project role.
  */
 export type ProjectMember = {
@@ -8539,9 +10582,17 @@ export type ProjectMember = {
    */
   added_by_user_id?: string
   /**
+   * What the caller may do to this member. Present on each row of `GET /api/projects/{id}/members`; absent from the `PUT` answer. Absent means unknown, not permission.
+   */
+  capabilities?: ProjectMemberCapabilities
+  /**
    * When they were added to the project
    */
   create_time: string
+  /**
+   * Why a capability of this row is false, keyed by the capability. Absent when every capability is true.
+   */
+  denied_reasons?: ProjectMemberDenials
   /**
    * The member's email address, or an empty string if none is on file.
    */
@@ -8555,6 +10606,56 @@ export type ProjectMember = {
 }
 
 /**
+ * A workspace member the caller may add to the project.
+ */
+export type ProjectMemberCandidate = {
+  /**
+   * Their email address, or an empty string if none is on file.
+   */
+  email: string
+  /**
+   * Their display name
+   */
+  name: string
+  /**
+   * The project roles the caller may give this person, least first. Offer only these.
+   */
+  roles: Array<ProjectRole>
+  user_id: string
+  /**
+   * Present when this person already reaches the project through their workspace role. Adding them is accepted and changes nothing they can do there while they hold that role. Absent for an ordinary member.
+   */
+  workspace_access?: ProjectWorkspaceAccess
+}
+
+/**
+ * What the caller may do to one project member, from the same checks the member routes make. Render each as received; do not rebuild them from `my_role`, `permissions` or the workspace role. Read them per row: a rule may depend on the member. Neither is permission to add someone; that is `GET /api/projects/{id}/member-candidates`.
+ */
+export type ProjectMemberCapabilities = {
+  /**
+   * Whether `PUT /api/projects/{id}/members/{userId}` would give this member another role. False in a frozen project. A Project admin may change their own role, the project's last Project admin included: owners and Workspace admins always reach the project. Not permission to remove them.
+   */
+  can_change_role: boolean
+  /**
+   * Whether `DELETE /api/projects/{id}/members/{userId}` would remove this member. Still true in a frozen project, which keeps accepting removals. True for the caller's own row and for the last Project admin when the caller manages members. Not permission to change their role.
+   */
+  can_remove: boolean
+}
+
+/**
+ * `permission_denied`: the caller does not manage the project's members (`project.members` write). `project_frozen`: the project is frozen and takes no role changes; it still takes removals. New values may be added.
+ */
+export type ProjectMemberDenialReason = 'permission_denied' | 'project_frozen'
+
+/**
+ * Why a capability is false, keyed by the capability. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export type ProjectMemberDenials = {
+  can_change_role?: ProjectMemberDenialReason
+  can_remove?: ProjectMemberDenialReason
+}
+
+/**
  * A workspace member to add to a project, with their project role.
  */
 export type ProjectMemberInput = {
@@ -8563,7 +10664,7 @@ export type ProjectMemberInput = {
 }
 
 /**
- * What the caller may do with one kind of thing in a project. `write` includes `read`. On things that belong to one person (runs, assets, usage) the level carries a scope: `_own` covers what the caller created and `_all` covers everyone's, and `_all` includes `_own`.
+ * What the caller may do with one kind of thing in a project. `write` includes `read`. On things that belong to one person (runs, assets, usage) the level carries a scope: `_own` covers what the caller created and `_all` covers everyone's, and `_all` includes `_own`. `project.queue` and `project.assets` give the caller's grant, whose scope is what they may change; which rows they see is `project.queue.read` and `project.assets.read`, which can be wider. Use the `.read` keys for visibility.
  */
 export type ProjectPermissionLevel =
   | 'read'
@@ -8582,9 +10683,13 @@ export type ProjectPermissions = {
    */
   project?: ProjectPermissionLevel
   /**
-   * View and download assets; rename, tag and delete the caller's own (`write_own`) or anyone's (`write_all`).
+   * Rename, tag and delete the caller's own assets (`write_own`) or anyone's (`write_all`). Which assets the caller views and downloads is `project.assets.read`.
    */
   'project.assets'?: ProjectPermissionLevel
+  /**
+   * Which assets the caller views and downloads: their own (`read_own`) or every member's (`read_all`). Present whenever `project.assets` is, and can be wider than its scope.
+   */
+  'project.assets.read'?: ProjectPermissionLevel
   /**
    * See the project's deployments (`read`); create and change them, and turn Comfy's shared machines on or off for the project (`write`).
    */
@@ -8594,9 +10699,13 @@ export type ProjectPermissions = {
    */
   'project.members'?: ProjectPermissionLevel
   /**
-   * See runs; submit, cancel and delete the caller's own (`write_own`) or anyone's (`write_all`).
+   * Submit, cancel and delete the caller's own runs (`write_own`) or anyone's (`write_all`). Which runs the caller sees is `project.queue.read`.
    */
   'project.queue'?: ProjectPermissionLevel
+  /**
+   * Which runs the caller sees: their own (`read_own`) or every member's (`read_all`). Present whenever `project.queue` is, and can be wider than its scope: an Editor sees every member's runs and changes only their own.
+   */
+  'project.queue.read'?: ProjectPermissionLevel
   /**
    * See the caller's own usage in the project (`read_own`), or the project's totals and each member's (`read_all`).
    */
@@ -8616,9 +10725,13 @@ export type ProjectQuota = {
    */
   active: number
   /**
-   * Whether to offer the caller "New project": true when the caller holds `workspace.projects` write and the workspace is under its limit. Do not rebuild it from `max_active` and `active`.
+   * Whether to offer the caller "New project": true when the caller holds `workspace.projects` write and the workspace is under its limit. Do not rebuild it from `max_active` and `active`. This, not `denied_reasons`, answers whether the caller may create.
    */
   can_create: boolean
+  /**
+   * Why `can_create` is false, keyed by the fact it explains. Present exactly when `can_create` is false.
+   */
+  denied_reasons?: ProjectQuotaDenials
   /**
    * The most projects the workspace's plan allows, not counting the default project.
    */
@@ -8626,9 +10739,45 @@ export type ProjectQuota = {
 }
 
 /**
- * A person's role in one project. A Runner runs existing workflows. A Builder also creates and edits workflows. A Project admin also manages the project, its members and its deployments.
+ * Why the caller may not create a project. `permission_denied`: the caller does not hold `workspace.projects` write (only owners and Workspace admins do), whatever the workspace's limit; hide "New project" rather than show a limit. A create answers 403 `permission_denied`. `limit_reached`: the caller may create projects but the workspace has as many as its plan allows; show the project limit and a way to change plans. A create answers 409 `project_limit_reached`. `frozen`: the caller may create projects but the workspace's plan no longer includes Projects, so its projects are read-only and none can be created until the plan includes Projects again. A create answers 403 `projects_not_available`. A caller without permission is answered `permission_denied` even when the workspace is also at its limit or frozen. Treat a value not listed here as "may not create".
  */
-export type ProjectRole = 'runner' | 'builder' | 'project_admin'
+export type ProjectQuotaCreateDenialReason =
+  | 'permission_denied'
+  | 'limit_reached'
+  | 'frozen'
+
+/**
+ * Why a quota fact is false, keyed by the fact. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export type ProjectQuotaDenials = {
+  can_create?: ProjectQuotaCreateDenialReason
+}
+
+/**
+ * A person's role in one project. A Viewer sees the project's workflows and every member's runs and assets, read-only, and runs nothing. An Editor also runs, creates and edits workflows and manages the project's deployments. A Project admin also manages the project and its members.
+ */
+export type ProjectRole = 'viewer' | 'editor' | 'project_admin'
+
+/**
+ * How someone reaches every project of the workspace through their workspace role: as an owner, or as a Workspace admin. Either acts as a Project admin in the project. Not a project role, and not a membership: they cannot be removed from the project or given a role there; that is a change to their workspace role.
+ */
+export type ProjectWorkspaceAccess = 'workspace_owner' | 'workspace_admin'
+
+/**
+ * A person who reaches the project through their workspace role.
+ */
+export type ProjectWorkspaceAccessMember = {
+  access: ProjectWorkspaceAccess
+  /**
+   * Their email address, or an empty string if none is on file.
+   */
+  email: string
+  /**
+   * Their display name
+   */
+  name: string
+  user_id: string
+}
 
 /**
  * Error response for ComfyUI prompt execution.
@@ -8718,6 +10867,31 @@ export type PromptOutputsSkippedValidationError = {
 }
 
 /**
+ * Payment or hard-budget refusal for ComfyUI prompt execution.
+ */
+export type PromptPaymentRequired = {
+  /**
+   * All exhausted hard budgets, visible to workspace Owners.
+   */
+  blocking_budgets?: Array<SpendBudgetDetail>
+  budget?: SpendBudgetDetail
+  charge?: RefusalCharge
+  /**
+   * The billing policy reason for a hard-budget refusal.
+   */
+  denied_reason?: string
+  /**
+   * The existing prompt error payload for this payment refusal.
+   */
+  error?: unknown
+  /**
+   * For a hard-budget refusal, this is `budget_exceeded`.
+   */
+  error_type?: string
+  [key: string]: unknown
+}
+
+/**
  * Request body for submitting a ComfyUI workflow prompt for execution.
  */
 export type PromptRequest = {
@@ -8749,6 +10923,15 @@ export type PromptRequest = {
    * UUID identifying the cloud workflow entity to associate with this job
    */
   workflow_id?: string
+  /**
+   * Path of the saved workflow file the editor ran, such as
+   * `workflows/folder/name.json`, for a workflow outside any project.
+   * Optional and advisory: the server links the job to a saved workflow
+   * only after its own name and content checks, and ignores it when
+   * `workflow_id` or `workflow_version_id` is sent. Never stored.
+   *
+   */
+  workflow_path?: string
   /**
    * UUID identifying the workflow version to associate with this job
    */
@@ -8811,6 +10994,34 @@ export type ProviderPolicyEntry = {
    * Catalog provider identifier.
    */
   provider_id: string
+}
+
+export type PublicModel = {
+  /**
+   * Path under the models root, as `GET /api/assets` reports it
+   * (e.g. `models/checkpoints/x.safetensors`). Absent when it cannot
+   * be built safely.
+   *
+   */
+  file_path?: string
+  id: string
+  /**
+   * The model's file name, as loaders show it.
+   */
+  name: string
+  /**
+   * Bytes on disk. Absent when never measured, not zero.
+   */
+  size?: number
+  /**
+   * The public http(s) URL the model was downloaded from, when known.
+   */
+  source_url?: string
+  tags: Array<string>
+}
+
+export type PublicModelsResponse = {
+  models: Array<PublicModel>
 }
 
 /**
@@ -8930,7 +11141,7 @@ export type QueueInfo = {
  */
 export type QueueManageRequest = {
   /**
-   * If true, clear all pending jobs from the queue
+   * If true, cancel the caller’s pending and budget-held jobs in this workspace
    */
   clear?: boolean
   /**
@@ -8958,6 +11169,18 @@ export type QueueManageResponse = {
  */
 export type RateLimitExceededError = {
   error: string
+}
+
+/**
+ * What a refused request charged. Present on `402` refusals only; treat a missing object as unknown. Facts cover the refused request, not earlier requests of the same turn.
+ */
+export type RefusalCharge = {
+  /**
+   * Whether the refused request took credits. A one-time free grant added while the request was being checked is not counted.
+   */
+  credits_charged: 'yes' | 'no' | 'unknown'
+  free_run_consumed: 'yes' | 'no' | 'unknown'
+  gpu_billed: 'yes' | 'no' | 'unknown'
 }
 
 /**
@@ -8994,7 +11217,7 @@ export type ReleaseUnsupportedPacks = {
 }
 
 /**
- * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. hosted_invoice_url is a bearer payment link.
+ * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. Carries no payment link: clients send the owner to the Stripe customer portal to pay.
  */
 export type RenewalInvoice = {
   /**
@@ -9006,13 +11229,16 @@ export type RenewalInvoice = {
    */
   currency: string
   /**
-   * Stripe-hosted page where the customer can pay the invoice.
-   */
-  hosted_invoice_url: string
-  /**
    * When Stripe will next retry automatically; absent when no retry is scheduled.
    */
   next_payment_attempt?: string
+}
+
+export type RequestAccountDeletionBody = {
+  /**
+   * The account's email, typed back by the user.
+   */
+  confirm_email: string
 }
 
 /**
@@ -9135,10 +11361,6 @@ export type RevokeAllSessionsResponse = {
 }
 
 export type SsoDiscoverResponse = {
-  /**
-   * Display name of the organization, when `sso` is true
-   */
-  organization_name?: string
   /**
    * When `sso` is true: whether the organization requires SSO (true) or only offers it (false, an organization in optional mode, whose people keep their other sign-ins). Absent means required.
    */
@@ -9294,6 +11516,48 @@ export type SetProjectMemberRequest = {
   role: ProjectRole
 }
 
+export type SkippedAutoReload =
+  | ({
+      reason: 'monthly_limit'
+    } & MonthlyLimitSkip)
+  | ({
+      reason: 'billing_address_missing'
+    } & BillingAddressSkip)
+
+/**
+ * The exhausted budget. Workspace Owners also receive its ID, scope ID, mode, and amounts.
+ */
+export type SpendBudgetDetail = {
+  id?: string
+  limit_credits?: number
+  limit_micro_usd?: number
+  mode?: string
+  resets_at: string
+  scope_id?: string
+  scope_kind: string
+  set_by: string
+  spent_credits?: number
+  spent_micro_usd?: number
+}
+
+/**
+ * How the effective balance divides between Plan and Top-up credits once pending usage is taken out. Answers "what do the Plan and Top-up rows show, and how much usage is still uncovered". plan_cents + top_up_cents - uncovered_usage_cents equals the effective balance. Show each value as received: pending charges are already taken out of all three. Not the credits granted or held (those are the separate gross balances), and not whether a run may start. Fractional cents.
+ */
+export type SpendableBalance = {
+  /**
+   * Plan credits left to spend, in cents. Never negative.
+   */
+  plan_cents: number
+  /**
+   * Top-up credits left to spend, in cents. Never negative.
+   */
+  top_up_cents: number
+  /**
+   * Usage that neither credit covers, in cents, as a positive number. Later grants cover it before they add to the rows above. Above 0 only when both of them are 0.
+   */
+  uncovered_usage_cents: number
+}
+
 /**
  * The deployment a start was asked for, and its status after the ask.
  */
@@ -9374,6 +11638,8 @@ export type SubscribeRequest = {
   /**
    * Client-provided key to prevent duplicate operations.
    * If a billing op with this key already exists, returns the existing op instead of creating a new one.
+   * If that op failed, the request is refused with 400 PREVIOUS_OPERATION_FAILED; retry with a new key.
+   * If that op is parked until someone reconciles it, the request is refused with 400 BILLING_RECONCILIATION_REQUIRED.
    *
    */
   idempotency_key?: string
@@ -9765,6 +12031,116 @@ export type TasksListResponse = {
 }
 
 /**
+ * Workspace certificate review state. Receipt alone never changes the active Stripe tax treatment.
+ */
+export type TaxExemption = TaxExemptionState & {
+  /**
+   * Show upload only when true. False for ineligible accounts, readers without billing management, and pending, approved or declined submissions. This is a presentation hint only. Upload rechecks access and state.
+   */
+  can_upload: boolean
+  /**
+   * First effective day for approved.
+   */
+  effective_from?: string
+  /**
+   * Last effective day for approved or expired.
+   */
+  effective_to?: string
+  /**
+   * Sanitized display name in all states except none and not_eligible.
+   */
+  file_name?: string
+  /**
+   * Billing legal name when available to the caller.
+   */
+  legal_name?: string
+  /**
+   * Customer-facing correction requested for needs_changes.
+   */
+  reason?: string
+  /**
+   * Approved requires a confirmed Stripe application. Hide the section for not_eligible.
+   */
+  status:
+    | 'not_eligible'
+    | 'none'
+    | 'under_review'
+    | 'needs_changes'
+    | 'declined'
+    | 'approved'
+    | 'expired'
+  /**
+   * Submission time for under_review, always UTC with a trailing Z.
+   */
+  submitted_at?: string
+  workspace_id: string
+}
+
+export type TaxExemptionApproved = {
+  effective_from: string
+  effective_to: string
+  file_name: string
+  status: 'approved'
+}
+
+export type TaxExemptionDeclined = {
+  file_name: string
+  status: 'declined'
+}
+
+export type TaxExemptionExpired = {
+  effective_to: string
+  file_name: string
+  status: 'expired'
+}
+
+export type TaxExemptionNeedsChanges = {
+  file_name: string
+  reason: string
+  status: 'needs_changes'
+}
+
+export type TaxExemptionNone = {
+  status: 'none'
+}
+
+export type TaxExemptionNotEligible = {
+  status: 'not_eligible'
+}
+
+export type TaxExemptionState =
+  | ({
+      status: 'not_eligible'
+    } & TaxExemptionNotEligible)
+  | ({
+      status: 'none'
+    } & TaxExemptionNone)
+  | ({
+      status: 'under_review'
+    } & TaxExemptionUnderReview)
+  | ({
+      status: 'needs_changes'
+    } & TaxExemptionNeedsChanges)
+  | ({
+      status: 'declined'
+    } & TaxExemptionDeclined)
+  | ({
+      status: 'approved'
+    } & TaxExemptionApproved)
+  | ({
+      status: 'expired'
+    } & TaxExemptionExpired)
+
+export type TaxExemptionUnderReview = {
+  file_name: string
+  status: 'under_review'
+  /**
+   * Submission time, always UTC with a trailing Z.
+   */
+  submitted_at: string
+}
+
+/**
  * A selectable preset on the team pricing slider. Echoed on subscribe via
  * team_credit_stop_id; the backend owns the resolved amounts. credits is a
  * RAW monthly credit count (not cents). Save% is derived by the FE as
@@ -9809,6 +12185,10 @@ export type TeamCreditStopPrice = {
    * Post-discount (bold) price in cents
    */
   price_cents: number
+  /**
+   * What moving the workspace to the per-credit Team plan at this stop and billing period does to its projects. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
 }
 
 /**
@@ -9846,10 +12226,72 @@ export type TeamCreditStops = {
 }
 
 /**
+ * The template catalog cache of local ComfyUI, for support.
+ */
+export type TemplateCatalogStatus = {
+  /**
+   * Origin of the Comfy Content Catalog, chosen by --comfy-api-base
+   */
+  catalog_url: string
+  /**
+   * The ComfyUI version the cached lists were fetched for
+   */
+  comfyui_version: string
+  lists: Array<{
+    /**
+     * ETag of the cached full list
+     */
+    etag: string | null
+    /**
+     * Unix time of the last successful fetch or 304 check
+     */
+    fetched_at: number
+    /**
+     * Why the last check failed, or null after a successful one
+     */
+    last_error: string | null
+    locale: string
+    /**
+     * snapshot_id of the cached full list
+     */
+    snapshot_id: string
+    /**
+     * catalog, or cache when the last check failed
+     */
+    source: 'catalog' | 'cache'
+    /**
+     * Number of templates in the cached list
+     */
+    templates: number
+  }>
+}
+
+/**
  * One persisted tool call attached to an assistant message's content.tool_calls (services/agent/internal/persist.ToolCallSummary), so a chat reload can render the tool-call history a turn produced. Display data only — raw arguments/results are never projected here. The optional produced_asset field is a strict exception containing only the server-recorded id/hash from a successful asset-producing media call. Only terminal rows (status ok/error) are ever surfaced; a row a dead turn left in pending/running has no wire-status mapping and is dropped rather than shown as a perpetual-progress chip.
  * This object is projected at read time by services/agent/internal/persist.ToolCallsForThread from agent_tool_calls; it is never stored in agent_messages.content, so there is no legacy persisted shape. Because of that projection the contract holds for every row ever served: tool_call_id is always present (it falls back to id for rows written before the column existed), status is always one of the enum values (the audit-table word "ok" is translated by ToolCallWireStatus), and duration_ms is always an integer when present. Clients (the frontend's zPersistedToolCallSummary) must not relax these fields to parse "historical" rows — a row that fails this schema is a server bug (BE-20134).
  */
 export type ToolCallSummary = {
+  /**
+   * The compare pairs a successful wait_for_job or get_output call recorded: the same objects its live agent_tool_call frame carried (see AgentToolCallData.compare_pairs), re-validated field by field when projected. Omitted for every other tool, failed calls, malformed results and rows outside the history window.
+   */
+  compare_pairs?: Array<{
+    after: {
+      filename: string
+      node_id: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    align: 'exact' | 'cover'
+    before: {
+      filename: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    job_id: string
+    job_started_at: string
+    kind: 'upscale' | 'edit'
+    v: 1
+  }>
   /**
    * Omitted when zero.
    */
@@ -9903,7 +12345,7 @@ export type TopUpPurchaseAmount = {
 
 /**
  * Turns auto top-up on after this purchase's payment succeeds; the server does it, so never follow with PUT /api/billing/auto-reload. Absent leaves auto top-up unchanged. Owner who may manage auto top-up only. Hosted checkout shows a $0.00 "Auto top-up" line and consent covering future top-ups.
- * PUT /api/billing/auto-reload's enabled-save rules apply before anything is charged (400 INVALID_AUTO_TOP_UP); 400 AUTO_TOP_UP_NOT_ELIGIBLE when setup is unavailable or frozen except for a missing default card; 400 AUTO_TOP_UP_NOT_AVAILABLE when first enrollment is outside the rollout.
+ * PUT /api/billing/auto-reload's enabled-save rules apply before anything is charged (400 INVALID_AUTO_TOP_UP); 400 AUTO_TOP_UP_NOT_ELIGIBLE when setup is unavailable or frozen except for a missing default card.
  * Auto top-up charges the default card. With none, the paid card is saved off-session and becomes the default; an existing default is kept and a new card is not saved. On the interactive route a new card's confirmation token must use setup_future_usage off_session exactly when there is no default card.
  * A replay with other settings is refused. The outcome is auto_top_up_activation on the checkout read (hosted) or GET /api/billing/ops/{id} (interactive).
  *
@@ -9930,6 +12372,22 @@ export type TopupPurchase = {
    */
   auto_top_up?: TopupAutoTopUpSettings
   /**
+   * Outcome of hosted enrollment, independent of the credit grant.
+   */
+  auto_top_up_activation?: 'pending' | 'on' | 'failed' | 'not_attempted'
+  /**
+   * Only on failed enrollment. consent_changed means a later settings, default card or spending limit change prevented activation. The credit purchase succeeded. Use the generic message for an absent or unrecognized reason.
+   */
+  auto_top_up_activation_reason?: 'consent_changed'
+  /**
+   * Present only for a fresh purchase eligible for hosted enrollment. A token is valid only for hosted checkout. Echo only after explicit confirmation of these exact terms.
+   */
+  auto_top_up_consent_token?: string
+  /**
+   * True asks to save the paid card as the default for future reloads. False uses the existing default card.
+   */
+  auto_top_up_save_card?: boolean
+  /**
    * The latest payment attempt; read GET /api/billing/ops/{id} for its details.
    */
   billing_op_id?: string
@@ -9937,6 +12395,10 @@ export type TopupPurchase = {
    * The latest attempt's operation status.
    */
   billing_op_status?: string
+  /**
+   * Monthly limit in cents fixed at purchase creation, including tax on automatic reloads. Present only on purchases bound to hosted enrollment. These purchases can never use in-page payment, even after a tax rollback. If the current quote no longer requires hosted checkout, start a new purchase. Keep the original monthly_budget_cents omission on submit.
+   */
+  effective_monthly_budget_cents?: number
   expires_at: string
   purchase_id: string
   /**
@@ -9964,6 +12426,17 @@ export type TopupQuoteResponse = {
    */
   amount_cents: number
   /**
+   * The workspace's effective balance (credits minus pending
+   * draft-invoice charges) plus this top-up, in display credits,
+   * rounded to the nearest whole credit. An overrun smaller than half
+   * a credit rounds to 0, so use `runs_paused_after`, not this value's
+   * sign, to tell whether the top-up covers the overrun. Render it as
+   * is; do not recompute it from the balance. Omitted when the balance
+   * cannot be read authoritatively.
+   *
+   */
+  balance_after_credits?: number
+  /**
    * Display credits at 211 per dollar, rounded half up. The top-up
    * itself grants `amount_cents` of balance.
    *
@@ -9977,6 +12450,10 @@ export type TopupQuoteResponse = {
    */
   expires_at: string
   /**
+   * True when a new manual purchase must use hosted Checkout to confirm the final total including tax. Omitted or false permits the ordinary payment selection. This is not authorization. A purchase ID must stay bound on the hosted route.
+   */
+  hosted_checkout_required?: boolean
+  /**
    * Environment-configured Stripe payment method configuration for
    * one-time credit top-up checkout. Omitted when not configured.
    * This metadata does not establish interactive payment eligibility,
@@ -9989,6 +12466,18 @@ export type TopupQuoteResponse = {
    *
    */
   payment_method_configuration_id?: string
+  /**
+   * Whether the credit funds gate still holds runs after this top-up
+   * settles: its verdict on the unrounded balance, true when it is zero
+   * or below. A `balance_after_credits` of 0 can come with either value,
+   * because Metronome keeps fractional cents; read this field, not the
+   * sign of `balance_after_credits`. It answers only the funds gate:
+   * Cloud checks subscription eligibility separately, so false does not
+   * promise a run is admitted, and it says nothing about whether the
+   * payment succeeds. Omitted with `balance_after_credits`.
+   *
+   */
+  runs_paused_after?: boolean
 }
 
 /**
@@ -10138,6 +12627,10 @@ export type UsageBreakdownRow = {
 export type UsageBucket = {
   cost_micros: number
   group_key: string
+  /**
+   * True when the bucket ends within two hours before `as_of`, or after it: usage is still being reported for it, so its cost may grow. Set only in a team workspace where Projects is on; absent elsewhere and on a bucket that is complete.
+   */
+  pending?: boolean
   period_end: string
   period_start: string
 }
@@ -10156,7 +12649,7 @@ export type UsageGroupLabel = {
    */
   deployment_name?: string
   /**
-   * Human-readable name for the key: a person's name, a product line's label, a model's name (`Not specified` for `unspecified`: charges that name no model, such as Agent rounds, partner calls that send none, and Comfy Cloud GPU time), or the key's owner and prefix.
+   * Human-readable name for the key: a person's name, a product line's label, a model's name (`<partner> · Model not reported` for `unspecified/<api_name>`: a partner's calls that send no model; `Not specified` for `unspecified` and for an `unspecified/<api_name>` whose partner is unknown: charges that name no model or partner, such as Agent rounds and Comfy Cloud GPU time), or the key's owner and prefix.
    */
   display_name?: string
   /**
@@ -10200,7 +12693,7 @@ export type UsageGroupLabel = {
    */
   owner_user_id?: string
   /**
-   * Only for `model` on a ledger-served answer: the partner the model's charges came through, as the partner catalog's provider id (the id workspace provider policy uses). Absent for a model whose charges name no known partner, a deployment and `unspecified`.
+   * Only for `model` on a ledger-served answer: the partner the model's charges came through, as the partner catalog's provider id (the id workspace provider policy uses). Present on `unspecified/<api_name>` when the partner is known. Absent for a model whose charges name no known partner, a deployment and `unspecified`.
    */
   provider?: string
   /**
@@ -10213,11 +12706,15 @@ export type UsageGroupLabel = {
  * Present, with empty groups, buckets and breakdown, when the requested grouping is not served for this workspace. Render as unavailable, not as zero spend.
  */
 export type UsageNotAvailable = {
-  reason: 'no_attribution_source' | 'filter_needs_ledger'
+  reason:
+    | 'no_attribution_source'
+    | 'filter_needs_ledger'
+    | 'too_many_deployments'
+    | 'deployments_unavailable'
 }
 
 /**
- * Mixed units, deliberately. `spend_micros` here (and `cost_micros` on UsageBucket / UsageBreakdownRow) is genuinely MICROS -- 1/1,000,000 of the currency unit -- because it comes from Metronome's usage figures. The `balance` breakdown below is CENTS, and its `*_micros` names are a misnomer; use its `*_cents` fields.
+ * Mixed units, deliberately. `spend_micros` here (and `cost_micros` on UsageBucket / UsageBreakdownRow) is genuinely MICROS -- 1/1,000,000 of the currency unit -- because it comes from Metronome's usage figures. The `balance` breakdown below is CENTS, and its `*_micros` names are a misnomer; use its `*_cents` fields. `balance` is omitted, never null, when it could not be read, the workspace has no billing account, or the caller may not see it (can_view_workspace_usage is false).
  */
 export type UsageSummary = {
   balance?: UsageBalance
@@ -10438,13 +12935,17 @@ export type WorkflowResponse = {
   created_at: string
   created_by: string
   default_view?: 'workflow' | 'app'
+  /**
+   * Whether the calling user deleting this workflow now would be recorded as restorable (30 days by default). True when the caller did not create this workflow; false when the caller created it. Set only for a workflow in a project other than the default, in a team workspace where Projects is enabled. Absent in the default project, in a personal workspace, or when Projects is off; absence means no restore promise. Answers only whether a delete would be recorded for restore, not whether the caller has permission to delete this workflow or whether the project is frozen.
+   */
+  delete_restorable?: boolean
   description?: string
   forked_from?: WorkflowForkedFrom
   id: string
   latest_version: number
   name?: string
   /**
-   * The project this workflow belongs to. Where Projects is enabled for the workspace it is always set, and work in the default project carries the default project's ID. Elsewhere it is absent. It does not say whether the workspace uses Projects; read `projects_in_use` on `GET /api/projects` for that.
+   * The project this workflow belongs to, set only for a workflow in a project other than the default. Absent means the workflow is in the workspace's default project, whether or not Projects is enabled for the workspace: the default project's ID is never sent here. Absent does not mean the caller lacks access to the workflow's project. It does not say whether the workspace uses Projects; read `projects_in_use` on `GET /api/projects` for that.
    */
   project_id?: string
   updated_at: string
@@ -10596,7 +13097,7 @@ export type WorkspaceCreationLimitError = {
   code: 'OWNED_WORKSPACE_LIMIT'
   denied_reasons: WorkspaceCreationDenials
   /**
-   * Owner membership threshold for new workspace creation, including the personal workspace. Other owner assignments can raise the actual count above it.
+   * The threshold this refusal applied: this account's owner membership limit for new workspace creation, including the personal workspace. Staff can set it per account, so it differs between accounts. Other owner assignments can raise the actual count above it.
    */
   max_owned_workspaces: number
   message: string
@@ -10694,16 +13195,20 @@ export type WorkspaceDeploymentList = {
    */
   gone_default_deployment_id?: string
   /**
-   * The deployment this browser had picked, present only when it is no longer one of the workspace's live deployments (deleted, or no longer the workspace's). Every catalog read and submit already ran this browser on Comfy Cloud for it. The response leaves the cookie untouched, so an older listing cannot overwrite a newer pick. The stale cookie remains an explicit browser pick (pick_source `browser`), so a workspace default set later does not move this browser. The browser is on Comfy Cloud and picked_deployment_id is absent. Subsequent listings report the same gone id until the cookie changes or expires.
+   * The deployment this browser had picked, present only when it is no longer one of the workspace's live deployments (deleted, or no longer the workspace's). When pick_required is false (the default project or with Projects off), every catalog read and submit already ran this browser on Comfy Cloud for it; when pick_required is true (a non-default selected project), there is no Comfy Cloud fallback and the person must pick again. The response leaves the cookie untouched, so an older listing cannot overwrite a newer pick. The stale cookie remains an explicit browser pick (pick_source `browser`), so a workspace default set later does not move this browser. picked_deployment_id is absent. Subsequent listings report the same gone id until the cookie changes or expires.
    */
   gone_picked_deployment_id?: string
   items: Array<WorkspaceDeployment>
+  /**
+   * Whether the caller must pick a deployment before submitting a run in the selected project because the server will not fall back to Comfy Cloud. True in any project, including the default project and with Projects off, when the browser's pick belongs to another project (submit refuses it). Also true when, in a non-default selected project, the browser's pick is gone (submit refuses it), or there is no deployment pick and the project does not allow shared Comfy Cloud. Otherwise false: in the default project and when Projects is off a gone pick falls back to Comfy Cloud, and in a non-default project the browser's pick is a live deployment of that project or there is no deployment pick and the project allows shared Comfy Cloud. Do not infer this from gone_picked_deployment_id or shared_cloud_allowed alone.
+   */
+  pick_required: boolean
   /**
    * Where the current pick came from: `browser`, this browser's own pick cookie (a deployment, or Comfy Cloud with picked_deployment_id absent); `workspace_default`, the workspace's default deployment because the browser has no pick. Absent when there is neither.
    */
   pick_source?: 'browser' | 'workspace_default'
   /**
-   * The deployment this browser is on: its own pick, read from its pick cookie, or the workspace's default deployment when the browser has no pick (BE-17480); absent when the browser runs on Comfy Cloud. It is always one of the listed deployments: a pick or a default whose deployment is not among them (deleted, or no longer the workspace's) runs on Comfy Cloud, and is reported in gone_picked_deployment_id or gone_default_deployment_id instead. pick_source says which of the two it is.
+   * The deployment this browser is on: its own pick, read from its pick cookie, or the workspace's default deployment when the browser has no pick (BE-17480); absent when the browser runs on Comfy Cloud. It is one of the listed deployments, except for a browser pick of another project's deployment, which is reported here though it is not listed and requires a new pick (pick_required). A pick or a default whose deployment is gone (deleted, or no longer the workspace's) is reported in gone_picked_deployment_id or gone_default_deployment_id instead. pick_source says which of the two it is.
    */
   picked_deployment_id?: string
 }
@@ -10713,11 +13218,15 @@ export type WorkspaceDeploymentList = {
  */
 export type WorkspaceMemberCapabilities = {
   /**
-   * Whether the actor may switch this member to the other supported role. Requires current owner authority and respects directory management, creator protection and the last-owner guard. Non-creator self-demotion is allowed when another owner remains. Not mutation authorization.
+   * Whether the actor may switch this member to the other supported role. Requires current owner authority and respects directory management, creator protection and the last-owner guard. Non-creator self-demotion is allowed when another owner remains. Always false for a Workspace admin, who changes no role. It does not answer whether the actor may set or clear this member's `workspace_admin`; use can_grant_workspace_admin. Not mutation authorization.
    */
   can_change_role: boolean
   /**
-   * Whether the actor may remove this member. Requires current owner authority, refuses self-removal and protects the creator. Directory management alone does not refuse the existing removal route. Not permission to leave the workspace; use can_leave_workspace.
+   * Whether the caller may grant or revoke this member's Workspace admin, from the role and target check that `PUT` (grant) and `DELETE` (revoke) `/api/workspace/members/{userId}/admin` make. True only for a current owner looking at a member who is not an owner; false for an owner's row (the routes answer 409 `target_is_owner`), so false for the caller's own row. Directory management does not refuse it. Absent while Projects is off for the workspace, where nobody is a Workspace admin. Not mutation authorization: the routes still check the credential's OAuth scope. Not permission to change this member's role (can_change_role) or to remove them (can_remove), and not whether they are a Workspace admin now (`Member.workspace_admin`).
+   */
+  can_grant_workspace_admin?: boolean
+  /**
+   * Whether the actor may remove this member. True for a current owner, and for a Workspace admin when this member is an ordinary member: an admin is never offered an owner or another Workspace admin. Refuses self-removal and protects the creator. Directory management alone does not refuse the existing removal route. Not permission to change this member's role (can_change_role) and not permission to leave the workspace; use can_leave_workspace.
    */
   can_remove: boolean
   /**
@@ -10775,6 +13284,20 @@ export type WorkspaceWithRole = {
  */
 export type AssetWritable = {
   /**
+   * Set only on a `workspace_library` listing: true when the model policy of the Release that the caller's deployment runs (its own pick or the workspace default) blocks this model, so a Run that names it is refused. Absent when the policy allows it, when there is no policy, and on every other listing.
+   */
+  blocked_by_model_policy?: boolean
+  /**
+   * Deprecated: use `can_modify` instead. Whether the caller's role lets them rename, retag or delete this asset: they created it and their current role still allows changing their own (a creator now a Viewer gets false), or their role changes every member's assets in its project. False while its project is frozen and for any asset of another workspace. Permission only. Set on `GET /api/assets` and `GET /api/assets/{id}`; absent elsewhere and when it could not be decided.
+   *
+   * @deprecated
+   */
+  can_edit?: boolean
+  /**
+   * Whether the caller may rename, tag or delete this asset. This is the field clients render for rename/tag/delete controls; render as received. Must not be read as mutation authorization (the mutation routes still check) or a guarantee that delete will not be refused for an asset in use (`409 ASSET_IN_USE`). Unlike `can_edit`, this field is always present (failing closed to `false` when the authz lookup fails), is also set on create responses, and includes immutability (`is_immutable`).
+   */
+  can_modify: boolean
+  /**
    * Timestamp when the asset was created
    */
   created_at: string
@@ -10831,7 +13354,7 @@ export type AssetWritable = {
    */
   project_id?: string
   /**
-   * Durable, owner-gated short link to this asset's content (relative `/api/s/{id}` path). Stable across the underlying signed URL's expiry — resolving it re-mints a fresh signed URL on every request — so it is safe to persist or share into chat, unlike `preview_url`. Only the minting user can resolve it. Omitted when the short-link surface is disabled or the asset has no resolvable content hash.
+   * Short link to this asset's content (relative `/api/s/{id}` path). Stable across the underlying signed URL's expiry — resolving it re-mints a fresh signed URL on every request — so it is safe to persist or share into chat, unlike `preview_url`. Two producers set it: server-side auto-mint (a durable, owner-gated link that only the minting user can resolve), and the opt-in `short_link` query parameter on `GET /api/assets/{id}`, whose value selects a durable owner-gated (`default`) or a ≤5 minute public bearer (`ephemeral_tool_chain`) link. Omitted when neither producer applies, the short-link surface is disabled, the asset has no resolvable content hash, or the asset is in a project other than the default.
    */
   short_url?: string | null
   /**
@@ -10862,6 +13385,25 @@ export type AssetCreatedWritable = AssetWritable & {
    * Whether this was a new asset creation (true) or returned existing (false)
    */
   created_new: boolean
+}
+
+/**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export type CccEditorRecordWritable = {
+  /**
+   * The getCCCRevisionItem body at state.live_rev; null when the record has no Live version.
+   */
+  live: unknown
+  /**
+   * The getCCCDraftItem body of each media record the Draft head refers to, ordered by uid.
+   */
+  media: Array<unknown>
+  /**
+   * The listCCCAdminItems row for the record; null when the list has no row for it.
+   */
+  page: CccPageRow | null
+  state: CccCatalogState
 }
 
 /**
@@ -10923,6 +13465,119 @@ export type ListAssetsResponseWritable = {
 }
 
 /**
+ * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+ */
+export type CatalogTemplatesCategory = string
+
+/**
+ * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+ */
+export type CatalogTemplatesComfyUsageSource = string
+
+/**
+ * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
+ */
+export type CatalogTemplatesComfyuiVersion = string
+
+/**
+ * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+ */
+export type CatalogTemplatesCursor = string
+
+/**
+ * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ */
+export type CatalogTemplatesDistribution = Array<
+  'local' | 'desktop' | 'mac' | 'windows'
+>
+
+/**
+ * An ETag from an earlier answer. A match returns 304.
+ */
+export type CatalogTemplatesIfNoneMatch = string
+
+/**
+ * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+ */
+export type CatalogTemplatesIsApp = boolean
+
+/**
+ * Query mode. Items on one page.
+ */
+export type CatalogTemplatesLimit = number
+
+/**
+ * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+ */
+export type CatalogTemplatesLocale =
+  | 'en'
+  | 'zh'
+  | 'zh-TW'
+  | 'ru'
+  | 'ja'
+  | 'ko'
+  | 'fr'
+  | 'es'
+  | 'ar'
+  | 'tr'
+  | 'pt-BR'
+  | 'fa'
+  | 'he'
+  | 'it'
+
+/**
+ * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+ */
+export type CatalogTemplatesMediaType = Array<string>
+
+/**
+ * Query mode. Model names. Values are OR. Parameters are AND.
+ */
+export type CatalogTemplatesModel = Array<string>
+
+/**
+ * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+ */
+export type CatalogTemplatesName = Array<string>
+
+/**
+ * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+ */
+export type CatalogTemplatesQ = string
+
+/**
+ * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+ */
+export type CatalogTemplatesRunsOn = Array<string>
+
+/**
+ * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+ */
+export type CatalogTemplatesSort =
+  | 'default'
+  | 'recommended'
+  | 'popular'
+  | 'newest'
+  | 'alphabetical'
+  | 'size'
+  | 'relevance'
+
+/**
+ * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+ */
+export type CatalogTemplatesSurface = 'cloud_templates' | 'local_templates'
+
+/**
+ * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+ */
+export type CatalogTemplatesTag = Array<string>
+
+/**
+ * The mode. `page` (the default) is query mode. `full` returns the whole list.
+ */
+export type CatalogTemplatesView = 'page' | 'full'
+
+/**
  * The blobId the model upload route answered
  */
 export type DeploymentModelUploadBlobId = string
@@ -10956,9 +13611,13 @@ export type MediaWorkspaceId = string
 
 /**
  * The project a request acts in. The operations that list it are the
- * ones that read it: they list workflows, runs or assets, or create
- * one. Absent means the workspace's default project, which is how
- * existing clients keep working.
+ * ones that read it: they list workflows, runs or assets, count asset
+ * tags, check an asset hash, create one or import a model, export assets, clear the
+ * caller's queue or History, pick the deployment a browser runs on or
+ * list the deployments it may pick, or serve the editor that deployment
+ * (the node, extension and model lists). Absent means
+ * the workspace's default project, which is how existing clients keep
+ * working.
  *
  * An operation on one existing workflow, run or asset does not take
  * it: the row's own project decides. Any other operation that creates
@@ -10969,6 +13628,19 @@ export type MediaWorkspaceId = string
  * project that does not exist, or that the caller may not view, is 404
  * `not_found`; the two look the same. Where Projects is not enabled for
  * the workspace the header is ignored.
+ *
+ * A Cloud JWT that carries a `project_id` claim acts only in that
+ * project. Without the header such a request acts in the claimed
+ * project; a header naming any other project, the default project
+ * included, is 403 `permission_denied`, and so is any such request
+ * where Projects is not enabled for the workspace. The refusal says the
+ * token is bound to another project, not what the caller's role allows.
+ * An operation that does not take this parameter, or that takes it only
+ * to pick the editor's deployment, refuses such a token with the same
+ * 403, and one open to anonymous callers answers it as an anonymous
+ * caller. The exceptions are billing status, partner-node renewal and
+ * revoke, secret resolution, and the permission check, which refuses
+ * any project but the token's.
  *
  */
 export type ProjectId = string
@@ -11171,7 +13843,7 @@ export type AgentGetDraftErrors = {
    */
   401: ErrorResponse | AgentError
   /**
-   * Forbidden (workflow not found or cross-workspace). An ingest refusal, such as the web session's, is ErrorResponse; the agent service's is AgentError.
+   * Forbidden (workflow not found, or not the caller's to read: one answer, AgentError). An ingest refusal, such as the web session's, is ErrorResponse.
    */
   403: ErrorResponse | AgentError
   /**
@@ -11245,6 +13917,43 @@ export type GetAgentEventsError =
 
 export type AgentGetExecutionsData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -11318,6 +14027,99 @@ export type AgentGetExecutionsResponses = {
 
 export type AgentGetExecutionsResponse =
   AgentGetExecutionsResponses[keyof AgentGetExecutionsResponses]
+
+export type AgentGetFeaturesData = {
+  body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path?: never
+  query?: {
+    /**
+     * The thread whose current selection is asked for. A canonical UUID.
+     */
+    thread_id?: string
+  }
+  url: '/api/agent/features'
+}
+
+export type AgentGetFeaturesErrors = {
+  /**
+   * `thread_id` is not a canonical UUID, or the session's workspace id is invalid.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * No model control. Ingest-raised (ErrorResponse): the caller is not enrolled in the agent-in-app-experience flag gating the whole /api/agent surface. Agent-raised: the agent service does not serve this route, or `thread_id` names no thread of the caller's in this project. Show no control and send messages as today.
+   */
+  404: ErrorResponse | AgentError
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The selections could not be read (retryable; keep the last list for this view, or show no control). Ingest also answers 503 when the agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret).
+   */
+  503: ErrorResponse | AgentError
+}
+
+export type AgentGetFeaturesError =
+  AgentGetFeaturesErrors[keyof AgentGetFeaturesErrors]
+
+export type AgentGetFeaturesResponses = {
+  /**
+   * The caller's selections.
+   */
+  200: AgentFeatures
+}
+
+export type AgentGetFeaturesResponse =
+  AgentGetFeaturesResponses[keyof AgentGetFeaturesResponses]
 
 export type AgentGetIdentityData = {
   body?: never
@@ -11404,11 +14206,11 @@ export type AgentLlmAdmitErrors = {
    */
   404: ErrorResponse
   /**
-   * Agent service unavailable (the binary proceeds).
+   * LLM proxy unavailable (the binary proceeds).
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret).
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET).
    */
   503: ErrorResponse
 }
@@ -11443,9 +14245,118 @@ export type AgentLlmAdmitResponses = {
 export type AgentLlmAdmitResponse =
   AgentLlmAdmitResponses[keyof AgentLlmAdmitResponses]
 
+export type AgentLlmChatCompletionsData = {
+  /**
+   * Opaque OpenAI Chat Completions request body, passed through to the upstream. Not modeled here — the LLM proxy owns the contract.
+   */
+  body: {
+    [key: string]: unknown
+  }
+  path?: never
+  query?: never
+  url: '/api/agent/llm/v1/chat/completions'
+}
+
+export type AgentLlmChatCompletionsErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * The pre-turn admission gate declined the turn for a payment reason: the workspace is out of credits or has been blocked. Not retryable as-is — resolve the account condition first.
+   */
+  402: AgentAdmissionError
+  /**
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem. The LLM proxy also answers 403 with `error.type` `permission_error` and message `content_restricted` (reason `csam_known`, `csam_turn_stopped` or `csam_unscannable`) when the round carries a known CSAM image, an image link, file part or repeated key the scan cannot check, or its turn was stopped after a match (BE-25688, off by default): nothing was forwarded, and the turn must end without a retry or another model.
+   */
+  403: ErrorResponse | AgentLlmOpenAiError
+  /**
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the upstream llm-proxy does not mount this route.
+   */
+  404: ErrorResponse
+  /**
+   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached llm-proxy, so nothing ran, and no Retry-After is sent. AgentLLMOpenAIError (`error` is an object): llm-proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or the provider throttled the call.
+   */
+  429: RateLimitExceededError | AgentLlmOpenAiError
+  /**
+   * LLM proxy unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
+   */
+  503: ErrorResponse
+}
+
+export type AgentLlmChatCompletionsError =
+  AgentLlmChatCompletionsErrors[keyof AgentLlmChatCompletionsErrors]
+
+export type AgentLlmChatCompletionsResponses = {
+  /**
+   * The upstream response, streamed back chunk-by-chunk (Server-Sent Events for a streamed request).
+   */
+  200: string
+}
+
+export type AgentLlmChatCompletionsResponse =
+  AgentLlmChatCompletionsResponses[keyof AgentLlmChatCompletionsResponses]
+
+export type AgentLlmFeaturesData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/agent/llm/v1/features'
+}
+
+export type AgentLlmFeaturesErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the LLM proxy does not serve this route. Either means "not enabled".
+   */
+  404: ErrorResponse
+  /**
+   * The LLM proxy is unavailable, or its answer exceeded 1 MiB. The binary keeps its cached answer.
+   */
+  502: ErrorResponse
+  /**
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET), or the proxy could not read the selections (retryable).
+   */
+  503: ErrorResponse
+}
+
+export type AgentLlmFeaturesError =
+  AgentLlmFeaturesErrors[keyof AgentLlmFeaturesErrors]
+
+export type AgentLlmFeaturesResponses = {
+  /**
+   * Opaque features document, passed through from the LLM proxy. Not modeled here — the proxy owns the contract.
+   */
+  200: {
+    [key: string]: unknown
+  }
+}
+
+export type AgentLlmFeaturesResponse =
+  AgentLlmFeaturesResponses[keyof AgentLlmFeaturesResponses]
+
 export type AgentLlmMessagesData = {
   /**
-   * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — the agent's LLM proxy owns the contract.
+   * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — llm-proxy owns the contract.
    */
   body: {
     [key: string]: unknown
@@ -11477,15 +14388,15 @@ export type AgentLlmMessagesErrors = {
    */
   404: ErrorResponse
   /**
-   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached the agent, so nothing ran, and no Retry-After is sent. AgentLLMError (`error` is an object): the agent's LLM proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or Anthropic throttled the call.
+   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached llm-proxy, so nothing ran, and no Retry-After is sent. AgentLLMError (`error` is an object): llm-proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or Anthropic throttled the call.
    */
   429: RateLimitExceededError | AgentLlmError
   /**
-   * Agent service unavailable
+   * LLM proxy unavailable
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers.
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
    */
   503: ErrorResponse
 }
@@ -11502,6 +14413,66 @@ export type AgentLlmMessagesResponses = {
 
 export type AgentLlmMessagesResponse =
   AgentLlmMessagesResponses[keyof AgentLlmMessagesResponses]
+
+export type AgentLlmResponsesData = {
+  /**
+   * Opaque OpenAI Responses request body, passed through to the upstream. Not modeled here — the LLM proxy owns the contract.
+   */
+  body: {
+    [key: string]: unknown
+  }
+  path?: never
+  query?: never
+  url: '/api/agent/llm/v1/responses'
+}
+
+export type AgentLlmResponsesErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * The pre-turn admission gate declined the turn for a payment reason: the workspace is out of credits or has been blocked. Not retryable as-is — resolve the account condition first.
+   */
+  402: AgentAdmissionError
+  /**
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem. The LLM proxy also answers 403 with `error.type` `permission_error` and message `content_restricted` (reason `csam_known`, `csam_turn_stopped` or `csam_unscannable`) when the round carries a known CSAM image, an image link, file part or repeated key the scan cannot check, or its turn was stopped after a match (BE-25688, off by default): nothing was forwarded, and the turn must end without a retry or another model.
+   */
+  403: ErrorResponse | AgentLlmOpenAiError
+  /**
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the upstream llm-proxy does not mount this route.
+   */
+  404: ErrorResponse
+  /**
+   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached llm-proxy, so nothing ran, and no Retry-After is sent. AgentLLMOpenAIError (`error` is an object): llm-proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or the provider throttled the call.
+   */
+  429: RateLimitExceededError | AgentLlmOpenAiError
+  /**
+   * LLM proxy unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
+   */
+  503: ErrorResponse
+}
+
+export type AgentLlmResponsesError =
+  AgentLlmResponsesErrors[keyof AgentLlmResponsesErrors]
+
+export type AgentLlmResponsesResponses = {
+  /**
+   * The upstream response, streamed back chunk-by-chunk (Server-Sent Events for a streamed request).
+   */
+  200: string
+}
+
+export type AgentLlmResponsesResponse =
+  AgentLlmResponsesResponses[keyof AgentLlmResponsesResponses]
 
 export type AgentLlmTracesData = {
   /**
@@ -11527,7 +14498,7 @@ export type AgentLlmTracesErrors = {
    */
   403: ForbiddenError
   /**
-   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off), or the relay is not enabled on the agent service (AGENT_LOCAL_TRACES off).
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off), or the relay is not enabled on the llm-proxy (Langfuse configuration is incomplete).
    */
   404: ErrorResponse
   /**
@@ -11543,11 +14514,11 @@ export type AgentLlmTracesErrors = {
    */
   429: ErrorResponse
   /**
-   * The agent service or Langfuse is unavailable (retryable).
+   * llm-proxy or Langfuse is unavailable (retryable).
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret).
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET).
    */
   503: ErrorResponse
 }
@@ -11564,6 +14535,65 @@ export type AgentLlmTracesResponses = {
 
 export type AgentLlmTracesResponse =
   AgentLlmTracesResponses[keyof AgentLlmTracesResponses]
+
+export type AgentPutModelPreferenceData = {
+  body: AgentModelSelection
+  path?: never
+  query?: never
+  url: '/api/agent/model-preference'
+}
+
+export type AgentPutModelPreferenceErrors = {
+  /**
+   * The body is not a selection's send object (not JSON, a missing or malformed model_id, or an unknown key). An ingest refusal is ErrorResponse; the agent service's is AgentError.
+   */
+  400: ErrorResponse | AgentError
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * No model control: the caller is not enrolled in the agent-in-app-experience flag (ErrorResponse), or the agent service does not serve this route. Keep the previous selection.
+   */
+  404: ErrorResponse | AgentError
+  /**
+   * Request body over the route's 4 KiB cap.
+   */
+  413: ErrorResponse
+  /**
+   * Nothing was saved. `model_unavailable`: the selection is not one the caller may choose now (re-read the features and ask again). `model_selection_disabled`: selection is not enabled for the caller (re-read the features; the control disappears).
+   */
+  422: AgentModelUnavailable | AgentModelSelectionDisabled
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), or the selections could not be read (retryable).
+   */
+  503: ErrorResponse | AgentError
+}
+
+export type AgentPutModelPreferenceError =
+  AgentPutModelPreferenceErrors[keyof AgentPutModelPreferenceErrors]
+
+export type AgentPutModelPreferenceResponses = {
+  /**
+   * The committed selection.
+   */
+  200: AgentModelSelectionSaved
+}
+
+export type AgentPutModelPreferenceResponse =
+  AgentPutModelPreferenceResponses[keyof AgentPutModelPreferenceResponses]
 
 export type AgentGetRunModeData = {
   body?: never
@@ -11841,8 +14871,96 @@ export type AgentDeleteSkillResponses = {
 export type AgentDeleteSkillResponse =
   AgentDeleteSkillResponses[keyof AgentDeleteSkillResponses]
 
+export type AgentListBuiltinSkillsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/agent/skills/builtin'
+}
+
+export type AgentListBuiltinSkillsErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * The caller is not enrolled in the cohort gate fronting the skill routes: the agent-skill-packs flag, or the agent-in-app-experience flag gating the whole /api/agent surface. Both default off and fail closed (a missing evaluation context resolves to false), and both answer 404 rather than 403 so the surface is invisible when off. Ingest-raised, so the body is the standard ErrorResponse shape.
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers.
+   */
+  503: ErrorResponse
+}
+
+export type AgentListBuiltinSkillsError =
+  AgentListBuiltinSkillsErrors[keyof AgentListBuiltinSkillsErrors]
+
+export type AgentListBuiltinSkillsResponses = {
+  /**
+   * The skills the agent itself ships.
+   */
+  200: AgentBuiltinSkillListResponse
+}
+
+export type AgentListBuiltinSkillsResponse =
+  AgentListBuiltinSkillsResponses[keyof AgentListBuiltinSkillsResponses]
+
 export type AgentListThreadsData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -11916,6 +15034,43 @@ export type AgentListThreadsResponse =
 
 export type AgentCreateThreadData = {
   body?: AgentThreadCreateRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/agent/threads'
@@ -11957,8 +15112,138 @@ export type AgentCreateThreadResponses = {
 export type AgentCreateThreadResponse =
   AgentCreateThreadResponses[keyof AgentCreateThreadResponses]
 
+export type AgentDeleteThreadData = {
+  body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path: {
+    /**
+     * Thread ID (canonical UUID).
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/agent/threads/{id}'
+}
+
+export type AgentDeleteThreadErrors = {
+  /**
+   * The thread ID is not a canonical UUID.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The caller holds no thread with that ID in this workspace and project (including repeat deletes), or the caller is not enrolled in the agent-in-app-experience feature flag (ingest-raised 404 uses ErrorResponse; agent-raised 404 uses AgentError).
+   */
+  404: ErrorResponse | AgentError
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * Either the active turn's cancellation request did not land or could not be confirmed (`AgentCancelUnconfirmed` with `Retry-After` — the thread was not deleted and retrying is safe), or the agent proxy is not configured to forward safely (`ErrorResponse`).
+   */
+  503: ErrorResponse | AgentCancelUnconfirmed
+}
+
+export type AgentDeleteThreadError =
+  AgentDeleteThreadErrors[keyof AgentDeleteThreadErrors]
+
+export type AgentDeleteThreadResponses = {
+  /**
+   * The thread was deleted.
+   */
+  204: void
+}
+
+export type AgentDeleteThreadResponse =
+  AgentDeleteThreadResponses[keyof AgentDeleteThreadResponses]
+
 export type AgentAnswerAskData = {
   body: AgentAnswerRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Thread ID
@@ -12034,6 +15319,43 @@ export type AgentAnswerAskResponse =
 
 export type AgentGetMessagesData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Thread ID
@@ -12086,6 +15408,43 @@ export type AgentGetMessagesResponse =
 
 export type AgentPostMessageData = {
   body: AgentPostMessageRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Thread ID. Use the literal "new" to open a fresh thread in the same call.
@@ -12114,7 +15473,7 @@ export type AgentPostMessageErrors = {
    */
   403: ErrorResponse | AgentError
   /**
-   * The selected model is unavailable, or one or more attachments name a file type the agent does not accept. A model refusal writes no thread or message row and does not substitute another model. An attachment refusal names the offending references and carries the full accepted policy, so the client can explain the refusal without hardcoding the list.
+   * The selected model is unavailable (including an `option_id` that is not one of the caller's selections, and the role name `title`), or one or more attachments name a file type the agent does not accept. A model refusal writes no thread or message row and does not substitute another model. An attachment refusal names the offending references and carries the full accepted policy, so the client can explain the refusal without hardcoding the list.
    */
   422: AgentAttachmentError | AgentModelUnavailable
   /**
@@ -12130,9 +15489,9 @@ export type AgentPostMessageErrors = {
    */
   502: ErrorResponse
   /**
-   * The workspace's billing status could not be checked right now (a temporary outage, not a payment problem). Retry the request after the delay given in the Retry-After header.
+   * Temporarily unable to start the turn. A billing-status outage returns AgentAdmissionError with Retry-After. The agent returns AgentError when it is shutting down or cannot read a recorded thread's model configuration, including a missing features route. These agent refusals write no message and start no turn; retry without changing the recorded model.
    */
-  503: AgentAdmissionError
+  503: AgentAdmissionError | AgentError
 }
 
 export type AgentPostMessageError =
@@ -12150,6 +15509,43 @@ export type AgentPostMessageResponse =
 
 export type AgentCancelMessageData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Thread ID
@@ -12216,6 +15612,413 @@ export type AgentCancelMessageResponses = {
 export type AgentCancelMessageResponse =
   AgentCancelMessageResponses[keyof AgentCancelMessageResponses]
 
+export type AgentPutThreadModelSelectionData = {
+  body: AgentModelSelection
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path: {
+    /**
+     * Thread ID, a canonical UUID.
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/agent/threads/{id}/model-selection'
+}
+
+export type AgentPutThreadModelSelectionErrors = {
+  /**
+   * The thread id is not a canonical UUID, or the body is not a selection's send object. An ingest refusal is ErrorResponse; the agent service's is AgentError.
+   */
+  400: ErrorResponse | AgentError
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * No model control: the caller is not enrolled in the agent-in-app-experience flag (ErrorResponse), or the agent service does not serve this route; or no such thread of the caller's in this project.
+   */
+  404: ErrorResponse | AgentError
+  /**
+   * Request body over the route's 4 KiB cap.
+   */
+  413: ErrorResponse
+  /**
+   * Nothing was saved. `model_unavailable`: the selection is not one the caller may choose now (re-read the features and ask again). `model_selection_disabled`: selection is not enabled for the caller (re-read the features; the control disappears).
+   */
+  422: AgentModelUnavailable | AgentModelSelectionDisabled
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), or the selections could not be read (retryable).
+   */
+  503: ErrorResponse | AgentError
+}
+
+export type AgentPutThreadModelSelectionError =
+  AgentPutThreadModelSelectionErrors[keyof AgentPutThreadModelSelectionErrors]
+
+export type AgentPutThreadModelSelectionResponses = {
+  /**
+   * The committed selection.
+   */
+  200: AgentModelSelectionSaved
+}
+
+export type AgentPutThreadModelSelectionResponse =
+  AgentPutThreadModelSelectionResponses[keyof AgentPutThreadModelSelectionResponses]
+
+export type AgentStartTurnData = {
+  body: AgentStartTurnRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path: {
+    /**
+     * Thread ID. Use the literal "new" to open a fresh thread in the same call.
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/agent/threads/{id}/turns'
+}
+
+export type AgentStartTurnErrors = {
+  /**
+   * Invalid request body: `prompt` is missing, or `workflow` was sent for an existing thread. An ingest refusal is ErrorResponse; the agent service's is AgentError.
+   */
+  400: ErrorResponse | AgentError
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * Declined for a payment reason: the workspace is out of credits or has been blocked.
+   */
+  402: AgentAdmissionError
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The route is not enabled in this environment
+   */
+  404: unknown
+  /**
+   * Either the thread already has a running turn (`type` `TURN_IN_PROGRESS`), or the caller's run mode is not `auto` (`code` `run_mode_not_auto`, with the stored mode in `run_mode`).
+   */
+  409: AgentError
+  /**
+   * The selected model is unavailable, or an attachment names a file type the agent does not accept
+   */
+  422: AgentAttachmentError | AgentModelUnavailable
+  /**
+   * Rate limit exceeded: the request was refused before it reached the agent, so nothing ran. The body is a fixed message with no code to branch on.
+   */
+  429: RateLimitExceededError
+  /**
+   * Internal server error
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * Temporarily unable to start the turn: a billing-status outage (AgentAdmissionError with Retry-After), the agent is shutting down, or the run mode could not be read. Nothing was written; retry.
+   */
+  503: AgentAdmissionError | AgentError
+}
+
+export type AgentStartTurnError =
+  AgentStartTurnErrors[keyof AgentStartTurnErrors]
+
+export type AgentStartTurnResponses = {
+  /**
+   * Turn accepted; it runs asynchronously
+   */
+  202: AgentUnattendedTurnAccepted
+}
+
+export type AgentStartTurnResponse =
+  AgentStartTurnResponses[keyof AgentStartTurnResponses]
+
+export type AgentGetTurnData = {
+  body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path: {
+    /**
+     * Thread ID, from the 202 that started the turn.
+     */
+    id: string
+    /**
+     * Turn ID, from the 202 that started the turn.
+     */
+    turn_id: string
+  }
+  query?: never
+  url: '/api/agent/threads/{id}/turns/{turn_id}'
+}
+
+export type AgentGetTurnErrors = {
+  /**
+   * Thread or turn id is not a UUID, or session workspace selection refused (workspace_id_invalid)
+   */
+  400: ErrorResponse | AgentError
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Turn not found in a thread the caller owns, or the route is not enabled
+   */
+  404: unknown
+  /**
+   * Internal server error
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * Turn results unavailable
+   */
+  503: unknown
+}
+
+export type AgentGetTurnError = AgentGetTurnErrors[keyof AgentGetTurnErrors]
+
+export type AgentGetTurnResponses = {
+  /**
+   * The turn's status and what it has produced so far
+   */
+  200: AgentTurnResult
+}
+
+export type AgentGetTurnResponse =
+  AgentGetTurnResponses[keyof AgentGetTurnResponses]
+
+export type AgentCancelTurnData = {
+  body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path: {
+    /**
+     * Thread ID, from the 202 that started the turn.
+     */
+    id: string
+    /**
+     * Turn ID, from the 202 that started the turn.
+     */
+    turn_id: string
+  }
+  query?: never
+  url: '/api/agent/threads/{id}/turns/{turn_id}/cancel'
+}
+
+export type AgentCancelTurnErrors = {
+  /**
+   * Thread or turn id is not a UUID, or session workspace selection refused (workspace_id_invalid)
+   */
+  400: ErrorResponse | AgentError
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * Turn not found in a thread the caller owns, the turn is no longer running, or the route is not enabled
+   */
+  404: unknown
+  /**
+   * The turn has already ended
+   */
+  409: AgentError
+  /**
+   * Internal server error
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The cancel could not be requested or its outcome is unknown; retry
+   */
+  503: AgentError
+}
+
+export type AgentCancelTurnError =
+  AgentCancelTurnErrors[keyof AgentCancelTurnErrors]
+
+export type AgentCancelTurnResponses = {
+  /**
+   * Cancellation requested
+   */
+  202: AgentCancelAccepted
+}
+
+export type AgentCancelTurnResponse =
+  AgentCancelTurnResponses[keyof AgentCancelTurnResponses]
+
 export type AgentGetUsageStatusData = {
   body?: never
   path?: never
@@ -12272,9 +16075,13 @@ export type ListAssetsData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -12285,6 +16092,19 @@ export type ListAssetsData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -12368,15 +16188,26 @@ export type ListAssetsData = {
      */
     order?: 'asc' | 'desc'
     /**
-     * Whether to include public/shared assets in results
+     * Whether to include public/shared assets in results. Defaults to
+     * false: leave it out and only the caller's own assets are listed.
+     * In a project other than the default (`X-Comfy-Project-ID`), public
+     * assets are listed there too, read-only, as are the caller's own
+     * models from the default project.
+     *
      */
     include_public?: boolean
     /**
      * List the workspace's model library: every member's private model
      * rows in this workspace, not only the caller's, and none of the
      * public catalog. A browser that runs on a picked deployment gets the
-     * whole library, not only the Release's models, so its loader
-     * dropdowns can offer a model the deployment downloads for the job.
+     * library, not only the Release's models, so its loader dropdowns can
+     * offer a model the deployment downloads for the job. Every library
+     * row is listed, whatever the Release's model policy says. For a
+     * browser bound to a deployment (its own pick or the workspace
+     * default), each row that policy blocks carries
+     * `blocked_by_model_policy: true`, so a client can show it as blocked
+     * rather than leave it out; a Run that names it is refused. A policy
+     * that cannot be read marks no row.
      * Needs `models` among the tags (`tags_all` or `include_tags`), else
      * 400 `INVALID_TAG_FILTER`. Honoured only while the
      * `runtime_library_models_enabled` flag is on for the caller;
@@ -12499,9 +16330,13 @@ export type CreateAssetData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -12512,6 +16347,19 @@ export type CreateAssetData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -12633,7 +16481,13 @@ export type GetAssetByIdData = {
      */
     id: string
   }
-  query?: never
+  query?: {
+    /**
+     * When present and the caller owns the asset, the response's `short_url` field carries a short link of the requested kind for that asset. Omit this parameter (the default) to receive a response identical to the no-param baseline. The value selects the link's lifetime and auth model: use `ephemeral_tool_chain` for short-lived (≤5 minute) machine-to-machine handoffs — these are public bearer links where the link ID itself is the credential, so anyone holding the link can resolve it (intended for pasting into an agent/MCP tool chain); use `default` for durable (30 day) human-revisitable links, which are owner-gated and resolvable only by the authenticated owner. Links are always minted under the authenticated request owner's identity; the auth model is selected by the server and is never settable by the caller. When present, this parameter replaces server-side auto-mint for the request, so the returned `short_url` is always of the requested kind. A caller who does not own the asset (for example, one reading a public asset, or their own asset read from another workspace) gets no `short_url`, and an asset in a project other than the default gets no `short_url` whatever the value. An asset without a settled content-moderation verdict (only `clean`, or `skipped` for content never selected for a scan, qualifies: not flagged, and not pending, still scanning or failed to scan) gets no `ephemeral_tool_chain` link.
+     *
+     */
+    short_link?: 'ephemeral_tool_chain' | 'default'
+  }
   url: '/api/assets/{id}'
 }
 
@@ -12684,8 +16538,11 @@ export type UpdateAssetData = {
     name?: string
     /**
      * Updated preview asset ID. Must be your own asset in this workspace.
+     * `null` removes the asset's preview link. An EXR or HDR asset can't
+     * be its own preview.
+     *
      */
-    preview_id?: string
+    preview_id?: string | null
     /**
      * Updated custom metadata
      */
@@ -12706,7 +16563,7 @@ export type UpdateAssetData = {
 export type UpdateAssetErrors = {
   /**
    * Invalid request — no fields provided, or `preview_id` is the zero UUID
-   * (`INVALID_PREVIEW_ID`).
+   * or names an EXR or HDR asset itself (`INVALID_PREVIEW_ID`).
    *
    */
   400: ErrorResponse
@@ -12788,6 +16645,10 @@ export type GetAssetContentErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetAssetContentError =
@@ -12802,6 +16663,119 @@ export type GetAssetContentResponses = {
 
 export type GetAssetContentResponse =
   GetAssetContentResponses[keyof GetAssetContentResponses]
+
+export type GetAssetLineageData = {
+  body?: never
+  path: {
+    /**
+     * Asset ID
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/assets/{id}/lineage'
+}
+
+export type GetAssetLineageErrors = {
+  /**
+   * The path `id` is not a UUID (refused before the handler runs), or `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `asset_not_found`: unknown, or not readable by the caller.
+   */
+  404: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
+   */
+  429: ErrorResponse
+}
+
+export type GetAssetLineageError =
+  GetAssetLineageErrors[keyof GetAssetLineageErrors]
+
+export type GetAssetLineageResponses = {
+  /**
+   * OK
+   */
+  200: AssetLineageResponse
+}
+
+export type GetAssetLineageResponse =
+  GetAssetLineageResponses[keyof GetAssetLineageResponses]
+
+export type GetAssetLineageSourcesData = {
+  body?: never
+  path: {
+    /**
+     * Asset ID
+     */
+    id: string
+  }
+  query: {
+    /**
+     * Opaque slot token from `GET /api/assets/{id}/lineage`. Do not build or edit one.
+     */
+    slot_ref: string
+    /**
+     * The previous page's `next_cursor`, unchanged. Opaque and not signed: the server re-derives scope and access from `slot_ref` alone on every page and treats the cursor only as an untrusted scan position.
+     */
+    cursor?: string
+    /**
+     * Most records per page. Above 50 is read as 50; zero or less is `422` `invalid_request`.
+     */
+    limit?: number
+  }
+  url: '/api/assets/{id}/lineage/sources'
+}
+
+export type GetAssetLineageSourcesErrors = {
+  /**
+   * `invalid_cursor`: the cursor is not well-formed. Also an `id` that is not a UUID, and `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `asset_not_found` when the asset is unknown or not readable by the caller; `job_not_found` for a bad `slot_ref`.
+   */
+  404: ErrorResponse
+  /**
+   * `invalid_request`: `limit` is zero or less.
+   */
+  422: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
+   */
+  429: ErrorResponse
+}
+
+export type GetAssetLineageSourcesError =
+  GetAssetLineageSourcesErrors[keyof GetAssetLineageSourcesErrors]
+
+export type GetAssetLineageSourcesResponses = {
+  /**
+   * OK
+   */
+  200: AssetLineageSourcesResponse
+}
+
+export type GetAssetLineageSourcesResponse =
+  GetAssetLineageSourcesResponses[keyof GetAssetLineageSourcesResponses]
 
 export type RemoveAssetTagsData = {
   body: {
@@ -12937,6 +16911,43 @@ export type CreateAssetDownloadData = {
       [key: string]: unknown
     }
   }
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/assets/download'
@@ -13022,6 +17033,43 @@ export type CreateAssetExportData = {
       | 'preserve'
       | 'asset_id'
       | 'group_by_job_time'
+  }
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
   }
   path?: never
   query?: never
@@ -13136,9 +17184,13 @@ export type CreateAssetFromHashData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -13149,6 +17201,19 @@ export type CreateAssetFromHashData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -13265,9 +17330,46 @@ export type PostAssetsFromWorkflowResponse =
 
 export type CheckAssetByHashData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
-     * Blake3 hash of the asset in format 'blake3:hex_digest'
+     * The asset's stored hash, matched exactly: the blake3 hex digest plus the file extension, as an upload stores it (`{hex}.{extension}`). A value without a `.`, such as `blake3:{hex}`, one containing `/`, `\` or `..`, or one outside 3 to 256 characters is refused with 400.
      */
     hash: string
   }
@@ -13310,6 +17412,43 @@ export type CheckAssetByHashResponses = {
 
 export type ImportPublishedAssetsData = {
   body: ImportPublishedAssetsRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/assets/import'
@@ -13346,6 +17485,58 @@ export type ImportPublishedAssetsResponses = {
 
 export type ImportPublishedAssetsResponse2 =
   ImportPublishedAssetsResponses[keyof ImportPublishedAssetsResponses]
+
+export type CreateLineageTraceExportData = {
+  body: {
+    /**
+     * The assets to trace, 1 to 50.
+     */
+    asset_ids: Array<string>
+  }
+  path?: never
+  query?: never
+  url: '/api/assets/lineage/export'
+}
+
+export type CreateLineageTraceExportErrors = {
+  /**
+   * `INVALID_REQUEST`: `asset_ids` is empty or names more than 50 assets. Also an id that is not a UUID, and `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * `not_found`: the workspace lacks the lineage read flag.
+   */
+  404: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many trace exports by this user in the current clock hour.
+   */
+  429: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type CreateLineageTraceExportError =
+  CreateLineageTraceExportErrors[keyof CreateLineageTraceExportErrors]
+
+export type CreateLineageTraceExportResponses = {
+  /**
+   * Accepted - trace task queued
+   */
+  202: AssetDownloadResponse
+}
+
+export type CreateLineageTraceExportResponse =
+  CreateLineageTraceExportResponses[keyof CreateLineageTraceExportResponses]
 
 export type PruneAssetsData = {
   body?: never
@@ -13481,6 +17672,43 @@ export type GetAssetSeedStatusResponse =
 
 export type GetAssetTagHistogramData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -13538,7 +17766,9 @@ export type GetAssetTagHistogramData = {
      */
     limit?: number
     /**
-     * Whether to include public/shared assets in results
+     * Whether to include public/shared assets in results. Defaults to
+     * false: leave it out and only the caller's own assets are listed.
+     *
      */
     include_public?: boolean
   }
@@ -13599,6 +17829,41 @@ export type StartModelUploadData = {
   }
   headers?: {
     /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+    /**
      * The browser page's HTTPS origin, or local ComfyUI's loopback http://localhost:<port> or http://127.0.0.1:<port>, forwarded when opening a resumable session so its later responses carry CORS headers for that page.
      */
     Origin?: string
@@ -13655,6 +17920,43 @@ export type CompleteModelUploadData = {
      */
     tags: Array<string>
     upload_analytics?: ModelUploadAnalytics
+  }
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
   }
   path: {
     /**
@@ -13828,6 +18130,41 @@ export type CreateDesktopLoginCodeResponses = {
 export type CreateDesktopLoginCodeResponse =
   CreateDesktopLoginCodeResponses[keyof CreateDesktopLoginCodeResponses]
 
+export type CancelDesktopLoginCodeData = {
+  body: DesktopLoginCodeCancelRequest
+  path?: never
+  query?: never
+  url: '/api/auth/desktop-login-codes/cancel'
+}
+
+export type CancelDesktopLoginCodeErrors = {
+  /**
+   * Missing login code
+   */
+  400: ErrorResponse
+  /**
+   * Firebase authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Login code store unavailable
+   */
+  503: ErrorResponse
+}
+
+export type CancelDesktopLoginCodeError =
+  CancelDesktopLoginCodeErrors[keyof CancelDesktopLoginCodeErrors]
+
+export type CancelDesktopLoginCodeResponses = {
+  /**
+   * No pending sign-in remains for this code
+   */
+  204: void
+}
+
+export type CancelDesktopLoginCodeResponse =
+  CancelDesktopLoginCodeResponses[keyof CancelDesktopLoginCodeResponses]
+
 export type ExchangeDesktopLoginCodeData = {
   body: DesktopLoginCodeExchangeRequest
   path?: never
@@ -13848,6 +18185,10 @@ export type ExchangeDesktopLoginCodeErrors = {
    * Unknown, expired, or already-consumed code
    */
   404: ErrorResponse
+  /**
+   * The browser cancelled this sign-in (DESKTOP_LOGIN_CANCELLED). Stop polling.
+   */
+  410: ErrorResponse
   /**
    * Service unavailable - login code store or token minting not available
    */
@@ -13909,6 +18250,45 @@ export type RedeemDesktopLoginCodeResponses = {
 
 export type RedeemDesktopLoginCodeResponse =
   RedeemDesktopLoginCodeResponses[keyof RedeemDesktopLoginCodeResponses]
+
+export type CreateDesktopWebSessionData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/auth/desktop-web-session'
+}
+
+export type CreateDesktopWebSessionErrors = {
+  /**
+   * `INVALID_CREDENTIAL`, or `oauth_grant_ended`: the grant was signed out
+   */
+  401: ErrorResponse
+  /**
+   * `auth_type_not_allowed` (not an OAuth access token, or a token derived from one; answered by the auth policy), `CREDENTIAL_UNSUPPORTED` (not the Desktop grant's own access token), `insufficient_scope` (no `comfy-cloud:web-session:mint`), or `web_session_unavailable` (an SSO sign-in, or no single enabled Firebase account)
+   */
+  403: ErrorResponse
+  /**
+   * Too many web sessions issued to this user, or too many refused, in the current clock hour
+   */
+  429: ErrorResponse
+  /**
+   * `desktop_web_session_disabled` (not switched on), or `SERVICE_UNAVAILABLE` (Firebase could not be reached)
+   */
+  503: ErrorResponse
+}
+
+export type CreateDesktopWebSessionError =
+  CreateDesktopWebSessionErrors[keyof CreateDesktopWebSessionErrors]
+
+export type CreateDesktopWebSessionResponses = {
+  /**
+   * Custom token minted
+   */
+  200: DesktopWebSessionResponse
+}
+
+export type CreateDesktopWebSessionResponse =
+  CreateDesktopWebSessionResponses[keyof CreateDesktopWebSessionResponses]
 
 export type CreateBillingHandoffData = {
   body: BillingHandoffCreateRequest
@@ -14291,7 +18671,7 @@ export type ExchangeTokenErrors = {
    */
   401: ErrorResponse
   /**
-   * A refused web session request. `code` is `origin_not_allowed`, `cross_site_request` or `csrf_invalid` (see the `WebSessionAuth` scheme). While `web_session_enabled` is off for the user, and for a credential this route does not take, the body is instead `{"error": {"message", "type": "auth_type_not_allowed"}, "accepted": [...]}`. An API key whose user is not allowed to use it, whose workspace was deleted, or whose registry account is on the free tier gets `code` `FORBIDDEN`. `sso_required`: an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not that organization's, or the target workspace is an SSO organization's and the account is not on its domains or the credential is not its SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization`: the target workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled`: the target is the account's personal workspace and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization.
+   * A refused web session request. `code` is `origin_not_allowed`, `cross_site_request` or `csrf_invalid` (see the `WebSessionAuth` scheme). While `web_session_enabled` is off for the user, and for a credential this route does not take, the body is instead `{"error": {"message", "type": "auth_type_not_allowed"}, "accepted": [...]}`. An API key whose user is not allowed to use it, whose workspace was deleted, or whose registry account is on the free tier gets `code` `FORBIDDEN`. `sso_required`: an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not that organization's, or the target workspace is an SSO organization's and the account is not on its domains or the credential is not its SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization`: the target workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled`: the target is the account's personal workspace and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `WORKSPACE_BLOCKED`: the target workspace is blocked.
    */
   403: ErrorResponse
   /**
@@ -14358,6 +18738,41 @@ export type RevokePartnerNodeSessionsResponses = {
 
 export type RevokePartnerNodeSessionsResponse =
   RevokePartnerNodeSessionsResponses[keyof RevokePartnerNodeSessionsResponses]
+
+export type GetBillingAddressStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/billing/address-status'
+}
+
+export type GetBillingAddressStatusErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Insufficient billing scope
+   */
+  403: ErrorResponse
+}
+
+export type GetBillingAddressStatusError =
+  GetBillingAddressStatusErrors[keyof GetBillingAddressStatusErrors]
+
+export type GetBillingAddressStatusResponses = {
+  /**
+   * Workspace correction status
+   */
+  200: BillingAddressStatus
+}
+
+export type GetBillingAddressStatusResponse =
+  GetBillingAddressStatusResponses[keyof GetBillingAddressStatusResponses]
 
 export type GetBillingAutoReloadData = {
   body?: never
@@ -14489,7 +18904,7 @@ export type GetBillingAutoReloadPreviewErrors = {
    */
   409: ErrorResponse
   /**
-   * `AUTO_TOP_UP_NOT_ELIGIBLE` (setup not ready, or no readable balance) or `AUTO_TOP_UP_NOT_AVAILABLE` (not in the rollout).
+   * `AUTO_TOP_UP_NOT_ELIGIBLE` (setup not ready, or no readable balance).
    */
   422: ErrorResponse
   /**
@@ -14557,6 +18972,49 @@ export type GetBillingBalanceResponses = {
 
 export type GetBillingBalanceResponse =
   GetBillingBalanceResponses[keyof GetBillingBalanceResponses]
+
+export type CreateBillingProfileSessionData = {
+  body: BillingProfileSessionRequest
+  path?: never
+  query?: never
+  url: '/api/billing/billing-profile-session'
+}
+
+export type CreateBillingProfileSessionErrors = {
+  /**
+   * Invalid request or return URL
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The workspace or address correction eligibility changed
+   */
+  409: ErrorResponse
+  /**
+   * Unable to confirm eligibility or create a Stripe session
+   */
+  503: ErrorResponse
+}
+
+export type CreateBillingProfileSessionError =
+  CreateBillingProfileSessionErrors[keyof CreateBillingProfileSessionErrors]
+
+export type CreateBillingProfileSessionResponses = {
+  /**
+   * Single-use redirect URL
+   */
+  200: PaymentPortalResponse
+}
+
+export type CreateBillingProfileSessionResponse =
+  CreateBillingProfileSessionResponses[keyof CreateBillingProfileSessionResponses]
 
 export type ListBillingBudgetsData = {
   body?: never
@@ -14648,8 +19106,8 @@ export type CreateBillingBudgetErrors = {
   404: ErrorResponse
   /**
    * `budget_exists` (the scope already has a live budget) or
-   * `no_billing_period` (`repeat: current_period` on a workspace with
-   * no open paid subscription term).
+   * `no_billing_period` (`repeat: current_period` when the budget period
+   * cannot be resolved).
    *
    */
   409: ErrorResponse
@@ -14775,7 +19233,7 @@ export type UpdateBillingBudgetErrors = {
    */
   404: ErrorResponse
   /**
-   * `no_billing_period`: `repeat: current_period` on a workspace with no open paid subscription term.
+   * `no_billing_period`: `repeat: current_period` when the budget period cannot be resolved.
    */
   409: ErrorResponse
   /**
@@ -14852,6 +19310,45 @@ export type GetBillingBudgetHistoryResponses = {
 
 export type GetBillingBudgetHistoryResponse =
   GetBillingBudgetHistoryResponses[keyof GetBillingBudgetHistoryResponses]
+
+export type ResumeHeldBudgetJobsData = {
+  body?: BudgetHeldJobsResumeRequest
+  path?: never
+  query?: never
+  url: '/api/billing/budgets/held-jobs/resume'
+}
+
+export type ResumeHeldBudgetJobsErrors = {
+  /**
+   * `INVALID_REQUEST`: the body is not valid, or `job_ids` holds more than 100 ids.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type ResumeHeldBudgetJobsError =
+  ResumeHeldBudgetJobsErrors[keyof ResumeHeldBudgetJobsErrors]
+
+export type ResumeHeldBudgetJobsResponses = {
+  /**
+   * What happened to each selected job.
+   */
+  200: BudgetHeldJobsResumeResult
+}
+
+export type ResumeHeldBudgetJobsResponse =
+  ResumeHeldBudgetJobsResponses[keyof ResumeHeldBudgetJobsResponses]
 
 export type GetBillingCapabilitiesData = {
   body?: never
@@ -15405,6 +19902,37 @@ export type PreviewSubscribeResponses = {
 export type PreviewSubscribeResponse2 =
   PreviewSubscribeResponses[keyof PreviewSubscribeResponses]
 
+export type GetBillingPromotionData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/billing/promotion'
+}
+
+export type GetBillingPromotionErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * `code` is `workspace_access_denied`: the selected workspace is unknown, deleted, or the user is not a member; the three look the same. This route also serves anonymous callers, so the session's other refusals fall back to an anonymous request. See the `WebSessionAuth` scheme.
+   */
+  403: ErrorResponse
+}
+
+export type GetBillingPromotionError =
+  GetBillingPromotionErrors[keyof GetBillingPromotionErrors]
+
+export type GetBillingPromotionResponses = {
+  /**
+   * The promotion running right now, or null
+   */
+  200: BillingPromotionResponse
+}
+
+export type GetBillingPromotionResponse =
+  GetBillingPromotionResponses[keyof GetBillingPromotionResponses]
+
 export type AcceptRetentionOfferData = {
   body: RetentionAcceptRequest
   path?: never
@@ -15598,7 +20126,7 @@ export type SubscribeData = {
 
 export type SubscribeErrors = {
   /**
-   * Invalid request (e.g., invalid plan slug, incompatible plan)
+   * Invalid request (e.g., invalid plan slug, incompatible plan). PREVIOUS_OPERATION_FAILED: the billing op named by `idempotency_key` failed, so replaying that key can never succeed; retry with a new key. BILLING_RECONCILIATION_REQUIRED: the workspace's billing state needs someone to reconcile it, for example because a parked billing op holds the workspace, whether or not it is the op named by `idempotency_key`; neither a replay nor a new key can succeed until then, so send the user to support.
    */
   400: ErrorResponse
   /**
@@ -15639,7 +20167,7 @@ export type CancelSubscriptionData = {
 
 export type CancelSubscriptionErrors = {
   /**
-   * Invalid request (for example, no active subscription). Ambiguous legacy Stripe state uses code BILLING_RECONCILIATION_REQUIRED.
+   * Invalid request (for example, no active subscription). Ambiguous legacy Stripe state, or a parked billing op holding the workspace, uses code BILLING_RECONCILIATION_REQUIRED: only support can clear it, so do not retry.
    */
   400: ErrorResponse
   /**
@@ -15682,7 +20210,7 @@ export type ResubscribeData = {
 
 export type ResubscribeErrors = {
   /**
-   * Invalid request (e.g., no active subscription, not in cancellation grace period)
+   * Invalid request (e.g., no active subscription, not in cancellation grace period). SUBSCRIPTION_CHANGE_IN_PROGRESS: another subscription change holds the workspace; retry after it completes. BILLING_RECONCILIATION_REQUIRED: a parked billing op holds the workspace and only support can clear it, so send the user to support rather than retrying.
    */
   400: ErrorResponse
   /**
@@ -15753,6 +20281,105 @@ export type RevertScheduledChangeResponses = {
 export type RevertScheduledChangeResponse2 =
   RevertScheduledChangeResponses[keyof RevertScheduledChangeResponses]
 
+export type GetBillingTaxExemptionData = {
+  body?: never
+  path?: never
+  query: {
+    workspace_id: string
+  }
+  url: '/api/billing/tax-exemption'
+}
+
+export type GetBillingTaxExemptionErrors = {
+  /**
+   * Malformed request
+   */
+  400: ErrorResponse
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Access denied
+   */
+  403: ErrorResponse
+  /**
+   * Review service unavailable
+   */
+  503: ErrorResponse
+}
+
+export type GetBillingTaxExemptionError =
+  GetBillingTaxExemptionErrors[keyof GetBillingTaxExemptionErrors]
+
+export type GetBillingTaxExemptionResponses = {
+  /**
+   * Current workspace certificate status
+   */
+  200: TaxExemption
+}
+
+export type GetBillingTaxExemptionResponse =
+  GetBillingTaxExemptionResponses[keyof GetBillingTaxExemptionResponses]
+
+export type SubmitBillingTaxExemptionData = {
+  body: {
+    file: Blob | File
+    workspace_id: string
+  }
+  path?: never
+  query?: never
+  url: '/api/billing/tax-exemption'
+}
+
+export type SubmitBillingTaxExemptionErrors = {
+  /**
+   * Malformed request
+   */
+  400: ErrorResponse
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Access denied
+   */
+  403: ErrorResponse
+  /**
+   * Submission already under review
+   */
+  409: ErrorResponse
+  /**
+   * PDF exceeds 3 MB (3,000,000 bytes)
+   */
+  413: ErrorResponse
+  /**
+   * PDF required
+   */
+  415: ErrorResponse
+  /**
+   * Invalid PDF
+   */
+  422: ErrorResponse
+  /**
+   * Review service unavailable
+   */
+  503: ErrorResponse
+}
+
+export type SubmitBillingTaxExemptionError =
+  SubmitBillingTaxExemptionErrors[keyof SubmitBillingTaxExemptionErrors]
+
+export type SubmitBillingTaxExemptionResponses = {
+  /**
+   * Current workspace certificate status
+   */
+  200: TaxExemption
+}
+
+export type SubmitBillingTaxExemptionResponse =
+  SubmitBillingTaxExemptionResponses[keyof SubmitBillingTaxExemptionResponses]
+
 export type CreateTopupData = {
   body: CreateTopupRequest
   path?: never
@@ -15781,6 +20408,10 @@ export type CreateTopupErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * `BILLING_SERVICE_ERROR`: billing could not decide the top-up right now (for example, the workspace's top-up limit could not be read); no billing operation was created. Retry after `Retry-After`.
+   */
+  503: ErrorResponse
 }
 
 export type CreateTopupError = CreateTopupErrors[keyof CreateTopupErrors]
@@ -15826,7 +20457,7 @@ export type CreateTopupCheckoutErrors = {
    */
   404: ErrorResponse
   /**
-   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly. `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key. `TOPUP_ENROLLMENT_PURCHASE_REQUIRED` requires a purchase with confirmed auto top-up terms.
    */
   409: ErrorResponse
   /**
@@ -15855,6 +20486,154 @@ export type CreateTopupCheckoutResponses = {
 
 export type CreateTopupCheckoutResponse2 =
   CreateTopupCheckoutResponses[keyof CreateTopupCheckoutResponses]
+
+export type PurchaseTopupCheckoutData = {
+  body: CreateTopupCheckoutRequest & {
+    /**
+     * Required with auto_top_up on fresh purchases. Echo the purchase's token only after explicitly confirming the card, threshold, target and tax-inclusive monthly limit.
+     */
+    auto_top_up_consent_token?: string
+    /**
+     * Ignored. Billing derives the Stripe key from the purchase.
+     */
+    idempotency_key?: string
+    /**
+     * The open purchase. Its amount and any auto top-up enrollment must match. No prior payment attempts are allowed.
+     */
+    purchase_id: string
+  }
+  path?: never
+  query?: never
+  url: '/api/billing/topup/checkout/purchase'
+}
+
+export type PurchaseTopupCheckoutErrors = {
+  /**
+   * Bad request (invalid amount or return URL)
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden. Buying credits is an owner action: the route is
+   * registered on the workspace-owner group, so a workspace member
+   * is rejected by middleware before the handler runs. Email
+   * verification is enforced on the same group.
+   * `TOPUP_PURCHASES_PAUSED` means credit purchases are paused; no
+   * session was created.
+   *
+   */
+  403: ErrorResponse
+  /**
+   * Not found (feature flag disabled for this caller)
+   */
+  404: ErrorResponse
+  /**
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   */
+  409: ErrorResponse
+  /**
+   * `TOPUP_RATE_LIMITED`: the workspace made too many top-ups in a short time; no session was created. A later purchase is admitted again.
+   */
+  429: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+  /**
+   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase, return URL and expected operation if supplied.
+   */
+  503: ErrorResponse
+}
+
+export type PurchaseTopupCheckoutError =
+  PurchaseTopupCheckoutErrors[keyof PurchaseTopupCheckoutErrors]
+
+export type PurchaseTopupCheckoutResponses = {
+  /**
+   * Checkout session created
+   */
+  200: CreateTopupCheckoutResponse
+}
+
+export type PurchaseTopupCheckoutResponse =
+  PurchaseTopupCheckoutResponses[keyof PurchaseTopupCheckoutResponses]
+
+export type RecoverTopupCheckoutData = {
+  body: CreateTopupCheckoutRequest & {
+    /**
+     * Failed operation that must still be the purchase's latest attempt.
+     */
+    expected_billing_op_id: string
+    /**
+     * Ignored. Billing derives the Stripe key from the purchase and failed operation.
+     */
+    idempotency_key?: string
+    /**
+     * Original purchase for the carried-balance recovery.
+     */
+    purchase_id: string
+  }
+  path?: never
+  query?: never
+  url: '/api/billing/topup/checkout/recover'
+}
+
+export type RecoverTopupCheckoutErrors = {
+  /**
+   * Bad request (invalid amount or return URL)
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden. Buying credits is an owner action: the route is
+   * registered on the workspace-owner group, so a workspace member
+   * is rejected by middleware before the handler runs. Email
+   * verification is enforced on the same group.
+   * `TOPUP_PURCHASES_PAUSED` means credit purchases are paused; no
+   * session was created.
+   *
+   */
+  403: ErrorResponse
+  /**
+   * Not found (feature flag disabled for this caller)
+   */
+  404: ErrorResponse
+  /**
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   */
+  409: ErrorResponse
+  /**
+   * `TOPUP_RATE_LIMITED`: the workspace made too many top-ups in a short time; no session was created. A later purchase is admitted again.
+   */
+  429: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+  /**
+   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase, return URL and expected operation if supplied.
+   */
+  503: ErrorResponse
+}
+
+export type RecoverTopupCheckoutError =
+  RecoverTopupCheckoutErrors[keyof RecoverTopupCheckoutErrors]
+
+export type RecoverTopupCheckoutResponses = {
+  /**
+   * Checkout session created
+   */
+  200: CreateTopupCheckoutResponse
+}
+
+export type RecoverTopupCheckoutResponse =
+  RecoverTopupCheckoutResponses[keyof RecoverTopupCheckoutResponses]
 
 export type ListTopupCheckoutsData = {
   body?: never
@@ -15987,7 +20766,10 @@ export type CreateInteractiveTopupErrors = {
    */
   404: ErrorResponse
   /**
-   * Immutable request mismatch, another pending operation, or billing reconciliation required. Do not start another purchase while unresolved.
+   * Immutable request mismatch, another pending operation, billing reconciliation required, or a failed operation under this key.
+   * `PREVIOUS_OPERATION_FAILED` is terminal: the operation under this idempotency key failed for good, and the same key keeps answering this 409.
+   * The next Pay may start a new purchase with a new key. Unlike 503 `TOPUP_STATE_UNKNOWN`, which keeps the original request and key, nothing is left to retry under this key.
+   * Any other 409 keeps the original operation: do not start another purchase while it is unresolved.
    * With purchase_id, nothing was charged by this request and GET /api/billing/topup/purchases/{id} has the purchase's outcome:
    * `PURCHASE_ATTEMPT_IN_PROGRESS` (an earlier attempt is unresolved), `PURCHASE_ALREADY_PAID`, `PURCHASE_SUPERSEDED` (a newer purchase or hosted checkout replaced it),
    * `PURCHASE_EXPIRED`, or `PURCHASE_MISMATCH` (amount or auto_top_up differ from the purchase).
@@ -16149,6 +20931,10 @@ export type CreateTopupQuoteErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * `BILLING_SERVICE_ERROR`: billing could not quote right now (for example, the workspace's top-up limit could not be read). Retry after `Retry-After`.
+   */
+  503: ErrorResponse
 }
 
 export type CreateTopupQuoteError =
@@ -16182,7 +20968,8 @@ export type GetBillingUsageTimeSeriesData = {
      * `not_available` set. For every workspace `product_line` and
      * `model` are read from the ledger when the range starts on or
      * after the environment's ledger start, and from the invoice otherwise; a model the
-     * ledger has no name for is `unspecified`. Under Serverless the model
+     * ledger has no name for is `unspecified/<api_name>` when its charges
+     * name their partner and `unspecified` otherwise. Under Serverless the model
      * level is the deployment: `<deployment id>` for its GPU time and
      * `<deployment id>/storage` for its storage, each with a
      * `group_labels` entry naming the deployment and the `cost_kind`. Group keys for
@@ -16215,7 +21002,7 @@ export type GetBillingUsageTimeSeriesData = {
      */
     filter_product_line?: string
     /**
-     * Keep only spend on this model (a key the `model` grouping returns, `unspecified` for none). See `filter_product_line`.
+     * Keep only spend on this model (a key the `model` grouping returns, `unspecified/<api_name>` or `unspecified` for none). See `filter_product_line`.
      */
     filter_model?: string
     /**
@@ -16226,6 +21013,35 @@ export type GetBillingUsageTimeSeriesData = {
      * Keep only spend from this source (a key the `source` grouping returns, or `unattributed`), or every source of one kind (`api_key` for every API key, `deployment` for every deployment). See `filter_product_line`.
      */
     filter_source?: string
+    /**
+     * Keep one project's usage: a project id (`p-<uuid>`), `default` for
+     * the workspace's default project (its own id reads as `default`), or
+     * `unallocated` for deployment spend that no project's deployments
+     * account for. Read only in a team workspace where Projects is on;
+     * elsewhere it is ignored and the answer is the workspace's.
+     *
+     * A project read is served from the usage ledger only, for the
+     * `product_line`, `model`, `person` and `source` groupings of a
+     * workspace enabled for usage attribution; any other read answers an
+     * empty series with `not_available` reason `filter_needs_ledger`.
+     * Deployment spend is placed by the project's deployments, which the
+     * server lists from the deployment service, deleted ones included.
+     * Where it cannot list them, or the list is over 1,000, the answer is
+     * an empty series with `not_available` reason
+     * `deployments_unavailable` or `too_many_deployments`, never a
+     * partial number.
+     *
+     * Owners and Workspace admins may read any project and
+     * `unallocated`. A Project admin reads their project whole. Anyone
+     * else reads only their own rows in the project. `unallocated` is
+     * refused (403 `permission_denied`) to anyone but an owner or
+     * Workspace admin; offer it only when GET /api/billing/capabilities
+     * answers `can_view_unallocated_usage` true. A project id that is malformed is 400
+     * `project_id_invalid`; one that is not in the workspace, or that the
+     * caller may not view, is 404 `not_found`.
+     *
+     */
+    project?: string
     granularity?: 'hour' | 'day' | 'month'
     starting_on?: string
     ending_before?: string
@@ -16236,7 +21052,7 @@ export type GetBillingUsageTimeSeriesData = {
 
 export type GetBillingUsageTimeSeriesErrors = {
   /**
-   * Invalid time range or filter value
+   * Invalid time range, filter value or project id
    */
   400: ErrorResponse
   /**
@@ -16247,6 +21063,10 @@ export type GetBillingUsageTimeSeriesErrors = {
    * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
    */
   403: ForbiddenError
+  /**
+   * The project `project` names is not in the workspace, or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
   /**
    * Upstream or internal error
    */
@@ -16462,6 +21282,43 @@ export type GetEmbeddingsResponse =
 
 export type GetModelFoldersData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/experiment/models'
@@ -16476,6 +21333,10 @@ export type GetModelFoldersErrors = {
    * `code` is `workspace_access_denied`: the selected workspace is unknown, deleted, or the user is not a member; the three look the same. This route also serves anonymous callers, so the session's other refusals fall back to an anonymous request. See the `WebSessionAuth` scheme.
    */
   403: ErrorResponse
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
   /**
    * Internal server error
    */
@@ -16497,6 +21358,43 @@ export type GetModelFoldersResponse =
 
 export type GetModelsInFolderData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * The folder name to list models from
@@ -16517,7 +21415,7 @@ export type GetModelsInFolderErrors = {
    */
   403: ErrorResponse
   /**
-   * Folder not found or no models in folder
+   * Folder not found or no models in folder; or `code` `not_found` for a project `X-Comfy-Project-ID` names that does not exist or that the caller may not view
    */
   404: ErrorResponse
   /**
@@ -16640,6 +21538,43 @@ export type GetNodeByIdResponses = {
 
 export type GetExtensionsData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/extensions'
@@ -16654,6 +21589,10 @@ export type GetExtensionsErrors = {
    * `code` is `workspace_access_denied`: the selected workspace is unknown, deleted, or the user is not a member; the three look the same. This route also serves anonymous callers, so the session's other refusals fall back to an anonymous request. See the `WebSessionAuth` scheme.
    */
   403: ErrorResponse
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
 }
 
 export type GetExtensionsError = GetExtensionsErrors[keyof GetExtensionsErrors]
@@ -16704,7 +21643,7 @@ export type GetFeaturesResponses = {
      */
     'agent-credit-usage-summary'?: 'control' | 'treatment'
     /**
-     * Authenticated assignment for the Agent free-use notice placement experiment. Current Cloud responses include it and default to control when the caller is unauthenticated, evaluation is unavailable, or no treatment is assigned. It remains optional in the client contract, as agent-starter-prompt-set does, so older environments mid-rolling-deploy and partial feature fixtures fail closed rather than decoding an absent field as the empty string, which is not a member of this enum.
+     * Authenticated assignment for the Agent free-use notice placement experiment. Current Cloud responses include it and default to control when the caller is unauthenticated, evaluation is unavailable, or no treatment is assigned. It remains optional in the client contract so older environments mid-rolling-deploy and partial feature fixtures fail closed rather than decoding an absent field as the empty string, which is not a member of this enum.
      */
     'agent-free-use-message-placement'?:
       | 'control'
@@ -16713,14 +21652,15 @@ export type GetFeaturesResponses = {
       | 'above-input'
       | 'inside-input'
     /**
-     * Authenticated assignment for the Agent starter-prompt experiment. Current Cloud responses include it and default to control when the caller is unauthenticated, evaluation is unavailable, or no treatment is assigned. It remains optional in the client contract so older environments and partial feature fixtures fail closed. Reading this field does not constitute experiment exposure; the frontend emits the custom exposure event only after rendering the starter prompt surface.
-     */
-    'agent-starter-prompt-set'?: 'control' | 'test'
-    /**
      * The signed-in caller's arm in the local agent free-credit experiment (PostHog flag agent-gratis-cents-local-experiment): control or treatment. It answers which arm the caller is in, not whether credit has been granted, and does not depend on the grant being issued.
      * Absent, never null or empty, when no arm is resolved: unauthenticated callers, a failed or unavailable flag evaluation, or no variant assigned yet. It has no default; a consumer treats absence as "no arm known" and shows no free-credit surface, without recording the caller as outside the experiment. Served on this HTTP response only, never in the WebSocket feature_flags push, and dynamic configuration cannot set it.
      */
     agent_gratis_local_arm?: 'control' | 'treatment'
+    agent_proactive_greeting_assignment?: AgentProactiveGreetingAssignment
+    /**
+     * Whether clients should expose the Cloud Asset API surface. This is a capability declaration; asset routes are not gated on it. The assets feature-gate evaluator defaults to true, and FeatureFlagOverrides.assets.DisableAll sets it to false. Always present on Cloud; may be absent from older servers. Local ComfyUI reports the flag according to --enable-assets.
+     */
+    assets?: boolean
     /**
      * Origin of the billing-web deployment paired with this Cloud environment (e.g. https://billing.comfy.org). Absent when BILLING_WEB_URL is not configured on the server, so a client can tell "not configured" from "configured as empty".
      */
@@ -16798,6 +21738,14 @@ export type GetFeaturesResponses = {
      */
     private_workflow_links_enabled?: boolean
     /**
+     * Served assignment for the prompt editor surface experiment: where the text widget's Expand opens a long prompt. Control opens a centred dialog; panel opens the prompt in the right side panel. It is omitted while the flag is inactive, evaluation is unavailable, the caller is anonymous, or no valid assignment is present, so clients cannot mistake the off state for a randomized control. Reading this field is not exposure; the frontend records exposure on the first Expand.
+     */
+    'prompt-editor-surface'?: 'control' | 'panel'
+    /**
+     * Local ComfyUI only: a random id that is new on every server start. A client that reconnects and gets a different value knows the server restarted, so node definitions it loaded earlier may be stale. Not settable with --feature-flag.
+     */
+    server_boot_id?: string
+    /**
      * Global switch, the same for every caller and readable without credentials. When true, the frontend shows enterprise single sign-on (the SSO sign-in entry and SSO workspace states); when false it shows today's app. It gates no backend behaviour. Defaults to false.
      */
     sso_enabled?: boolean
@@ -16809,6 +21757,14 @@ export type GetFeaturesResponses = {
      * Whether the server supports preview metadata
      */
     supports_preview_metadata?: boolean
+    /**
+     * Local ComfyUI only: whether the server serves core workflow templates from the Comfy Content Catalog on /api/v1/catalog/templates and /api/v1/catalog/media. True with --templates-source auto, unless --offline or the ComfyUI version is not a plain x.y.z. Not settable with --feature-flag.
+     */
+    template_catalog?: boolean
+    /**
+     * Whether to offer the unified Platform shell. Evaluates the PostHog rollout for signed-in and signed-out callers. Defaults to false when unavailable.
+     */
+    unified_platform_enabled?: boolean
     /**
      * Global switch, the same for every caller and readable without credentials. When true, first-party sites send the credentialed /api/features read and take behaviour from its per-user unified_web_session. It grants nothing itself. Defaults to false.
      */
@@ -17170,6 +22126,43 @@ export type GetLegacyHistoryErrors = {
 
 export type ManageHistoryData = {
   body: HistoryManageRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/history'
@@ -17188,6 +22181,10 @@ export type ManageHistoryErrors = {
    * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
    */
   403: ForbiddenError
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
   /**
    * Internal server error
    */
@@ -17221,6 +22218,43 @@ export type GetLegacyHistoryByIdErrors = {
 
 export type GetHistoryData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -17879,6 +22913,43 @@ export type GetI18nResponse = GetI18nResponses[keyof GetI18nResponses]
 
 export type CreateInputUploadUrlData = {
   body: InputUploadUrlRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/inputs/upload-url'
@@ -17926,6 +22997,43 @@ export type CreateInputUploadUrlResponse =
 
 export type InterruptJobData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/interrupt'
@@ -17947,7 +23055,8 @@ export type InterruptJobErrors = {
   /**
    * `prompt_id` is not one of the caller's jobs in this workspace, or
    * is not a job ID (a 36-character UUID) at all. Code NOT_FOUND;
-   * nothing was cancelled.
+   * nothing was cancelled. Or the project `X-Comfy-Project-ID` names
+   * does not exist or the caller may not view it (`not_found`).
    *
    */
   404: ErrorResponse
@@ -18100,9 +23209,13 @@ export type ListJobsData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -18114,13 +23227,26 @@ export type ListJobsData = {
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
      *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
      */
     'X-Comfy-Project-ID'?: string
   }
   path?: never
   query?: {
     /**
-     * Filter by one or more statuses (comma-separated). If not provided, returns all jobs.
+     * Filter by one or more statuses (comma-separated). Use held_budget for jobs paused by a budget decision. Omit to return all jobs.
      */
     status?: string
     /**
@@ -18234,11 +23360,11 @@ export type DeleteJobErrors = {
    */
   403: ForbiddenError
   /**
-   * Job not found or does not belong to the user
+   * Job not found, does not belong to the user, or is in a project where the caller may not delete it
    */
   404: ErrorResponse
   /**
-   * A linked asset cannot be deleted because it is referenced by another resource, e.g. a workflow version (error code: ASSET_IN_USE); the job is left in place
+   * A linked asset cannot be deleted because it is referenced by another resource, e.g. a workflow version, or because content moderation still holds it (error code: ASSET_IN_USE for both; a moderation hold is deliberately not distinguishable); the job and every linked asset are left in place
    */
   409: ErrorResponse
   /**
@@ -18268,10 +23394,14 @@ export type GetJobDetailData = {
   }
   query?: {
     /**
-     * When present, each output item in the response receives a `short_url` field containing a short link for that asset. Omit this parameter (the default) to receive a response identical to the no-param baseline. The value selects the link's lifetime and auth model: use `ephemeral_tool_chain` for short-lived (≤5 minute) machine-to-machine handoffs — these are public bearer links where the link ID itself is the credential, so anyone holding the link can resolve it (intended for pasting into an agent/MCP tool chain); use `default` for durable (30 day) human-revisitable links, which are owner-gated and resolvable only by the authenticated owner. Links are always minted under the authenticated request owner's identity; the auth model is selected by the server and is never settable by the caller.
+     * When present, each output item in the response receives a `short_url` field containing a short link for that asset. Omit this parameter (the default) to receive a response identical to the no-param baseline. The value selects the link's lifetime and auth model: use `ephemeral_tool_chain` for short-lived (≤5 minute) machine-to-machine handoffs — these are public bearer links where the link ID itself is the credential, so anyone holding the link can resolve it (intended for pasting into an agent/MCP tool chain); use `default` for durable (30 day) human-revisitable links, which are owner-gated and resolvable only by the authenticated owner. Links are always minted under the authenticated request owner's identity; the auth model is selected by the server and is never settable by the caller. A run in a project other than the default gets no `short_url` whatever the value: its outputs have no short link.
      *
      */
     short_link?: 'ephemeral_tool_chain' | 'default'
+    /**
+     * Set `true` to receive `capture`. Omitted or `false`, `capture` is absent and the response costs nothing extra.
+     */
+    include_capture?: boolean
   }
   url: '/api/jobs/{job_id}'
 }
@@ -18413,6 +23543,53 @@ export type CancelJobResponses = {
 
 export type CancelJobResponse = CancelJobResponses[keyof CancelJobResponses]
 
+export type GetJobInputsData = {
+  body?: never
+  path: {
+    /**
+     * Job identifier (UUID)
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/jobs/{job_id}/inputs'
+}
+
+export type GetJobInputsErrors = {
+  /**
+   * The path `job_id` is not a UUID (refused before the handler runs), or `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `job_not_found`: unknown, or not readable by the caller.
+   */
+  404: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
+   */
+  429: ErrorResponse
+}
+
+export type GetJobInputsError = GetJobInputsErrors[keyof GetJobInputsErrors]
+
+export type GetJobInputsResponses = {
+  /**
+   * OK
+   */
+  200: JobInputsResponse
+}
+
+export type GetJobInputsResponse =
+  GetJobInputsResponses[keyof GetJobInputsResponses]
+
 export type CancelJobsData = {
   body: JobsCancelRequest
   path?: never
@@ -18515,6 +23692,43 @@ export type GetNodeReplacementsResponse =
 
 export type GetNodeInfoData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -18545,6 +23759,10 @@ export type GetNodeInfoErrors = {
    * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
    */
   403: ForbiddenError
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
 }
 
 export type GetNodeInfoError = GetNodeInfoErrors[keyof GetNodeInfoErrors]
@@ -18611,7 +23829,7 @@ export type ListProjectsError = ListProjectsErrors[keyof ListProjectsErrors]
 
 export type ListProjectsResponses = {
   /**
-   * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0` and `can_create: false`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
+   * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0`, `can_create: false` and, for a caller who could otherwise create, `denied_reasons: {can_create: frozen}`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
    */
   200: ListProjectsResponse
 }
@@ -18765,6 +23983,54 @@ export type UpdateProjectResponses = {
 
 export type UpdateProjectResponse =
   UpdateProjectResponses[keyof UpdateProjectResponses]
+
+export type ListProjectMemberCandidatesData = {
+  body?: never
+  path: {
+    /**
+     * Project ID
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/projects/{id}/member-candidates'
+}
+
+export type ListProjectMemberCandidatesErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * `permission_denied`: the caller lacks `project.members` write; `details.permission` names it. `project_frozen`: the project is frozen and takes no new members. Or `projects_not_available`: the workspace's plan does not include Projects, or Projects is turned off
+   */
+  403: ErrorResponse
+  /**
+   * `not_found`: the project does not exist, or the caller may not view it. The two look the same.
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type ListProjectMemberCandidatesError =
+  ListProjectMemberCandidatesErrors[keyof ListProjectMemberCandidatesErrors]
+
+export type ListProjectMemberCandidatesResponses = {
+  /**
+   * The people the caller may add
+   */
+  200: ListProjectMemberCandidatesResponse
+}
+
+export type ListProjectMemberCandidatesResponse2 =
+  ListProjectMemberCandidatesResponses[keyof ListProjectMemberCandidatesResponses]
 
 export type ListProjectMembersData = {
   body?: never
@@ -18924,6 +24190,43 @@ export type SetProjectMemberResponse =
 
 export type GetPromptInfoData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/prompt'
@@ -18965,9 +24268,13 @@ export type ExecutePromptData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -18979,8 +24286,25 @@ export type ExecutePromptData = {
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
      *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
      */
     'X-Comfy-Project-ID'?: string
+    /**
+     * The Release the editor loaded its node list from, for a browser that picked a developer-platform deployment. When the deployment runs another Release now, the submission is refused with a 409 `RELEASE_CHANGED` before its workflow is validated, and nothing is queued. Without it the submission is answered as before.
+     */
+    'Comfy-Loaded-Release'?: string
   }
   path?: never
   query?: never
@@ -18989,7 +24313,7 @@ export type ExecutePromptData = {
 
 export type ExecutePromptErrors = {
   /**
-   * Invalid prompt, or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   * Invalid prompt, or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid). An `error` whose `details` is `deployment_not_permitted` says the run's project may not use the target, and nothing ran: `error.deployment_id` names a picked deployment that belongs to another project, and `error.target` `shared_cloud` says the project does not run on Comfy Cloud. The caller picks another target. It says nothing about the caller's role. An `error` whose `details` is `deployment_stopped` (type `PLATFORM_REFUSED`) says the picked deployment takes no jobs until someone acts on platform.comfy.org, and nothing ran: `error.deployment_id` names it. When ingest read its status itself, `error.deployment_status` is that status (stopping, stop_failed, stopped or failed) and `error.can_start` says whether Start (POST /api/workspaces/{id}/deployments/{deployment_id}/start) brings it back, as the listing's can_start does. When the deployment stopped after ingest read it ready, the platform refused the run and neither is sent: read them from the listing. A cached listing may still show it running: name it in the listing's refused_deployment_id.
    */
   400: PromptErrorResponse
   /**
@@ -18997,13 +24321,17 @@ export type ExecutePromptErrors = {
    */
   401: ErrorResponse
   /**
-   * The account's plan does not allow this submission; nothing was queued and retrying without changing the plan never succeeds. Disambiguated by the body's `error.type`, NOT by parsing `error.message`: `PAYMENT_REQUIRED` (no active subscription, no funds, blocked tier), `CLOUD_SUBSCRIPTION_REQUIRED`, `FREE_TIER_EXHAUSTED`, `PARTNER_NODE_PAYMENT_REQUIRED`, or `MODEL_PAYMENT_REQUIRED`. A `PAYMENT_REQUIRED` body may also carry `error.reason`, the billing policy's reason for the refusal, e.g. `subscription_inactive`, `no_funds` or `manual_block`; treat an absent or unknown reason as the generic refusal.
+   * The account cannot run this submission; nothing was queued and retrying unchanged will not resolve the refusal. Disambiguated by the body's `error.type`, NOT by parsing `error.message`: `PAYMENT_REQUIRED` (no active subscription, no funds, blocked tier), `CLOUD_SUBSCRIPTION_REQUIRED`, `FREE_TIER_EXHAUSTED`, `PARTNER_NODE_PAYMENT_REQUIRED`, or `MODEL_PAYMENT_REQUIRED`. A `PAYMENT_REQUIRED` body may also carry `error.reason`, the billing policy's reason for the refusal, e.g. `subscription_inactive`, `no_funds` or `manual_block`; treat an absent or unknown reason as the generic refusal. When the free-tier master switch is enabled, `CLOUD_SUBSCRIPTION_REQUIRED` may carry `error.reason: google_sign_in_required` for the Google-session gate. This identifies the gate hit, not a promise of unused allowance or partner-node eligibility; later free-tier checks still apply. A hard cap responds with top-level `error_type: budget_exceeded`, `denied_reason` and `budget`. Only workspace Owners receive amounts and `blocking_budgets`. The response includes `charge` facts when submission is refused because of a hard budget, subscription requirement, missing workspace, workspace billing gate, exhausted free allowance, or paid-only partner node or model. A job sent to a developer-platform deployment that the platform refuses because a budget was reached answers the same hard-cap body, with the member's view of `budget` (kind, reset time and who set it) whatever the caller's role; its job is put into error, as for any platform refusal. Any other platform 402 is `PLATFORM_REFUSED` with `error.details: insufficient_credits`.
    */
-  402: PromptErrorResponse
+  402: PromptPaymentRequired
   /**
-   * Workspace governance policy blocks one or more partner providers (error.type PARTNER_NODE_DISABLED; error.class_types lists the offending nodes, error.providers the disabled providers), or a refused request with `code` and `message` (see SessionWriteForbidden).
+   * Workspace governance policy blocks one or more partner providers (error.type PARTNER_NODE_DISABLED; error.class_types lists the offending nodes, error.providers the disabled providers), or error.type DEFAULT_PROJECT_RUN_NOT_PERMITTED with error.code `default_project_run_not_permitted`: the run is in the workspace's default project, Projects is on, the workspace's plan includes Projects, its `members_run_in_default_project` setting is off and the caller is neither its owner nor a Workspace admin. Nothing was queued; the caller can run in a project they are a member of. Or a refused request with `code` and `message` (see SessionWriteForbidden).
    */
   403: PromptErrorResponse
+  /**
+   * The request's `Comfy-Loaded-Release` names a Release other than the one the picked deployment runs now (error.type `RELEASE_CHANGED`; error.release_id is the Release it runs now). Nothing was queued; reload that Release before submitting again. Answered before the workflow is validated.
+   */
+  409: PromptErrorResponse
   /**
    * Workflow JSON too large
    */
@@ -19017,7 +24345,7 @@ export type ExecutePromptErrors = {
    */
   500: PromptErrorResponse
   /**
-   * Service unavailable
+   * Service unavailable. A hard budget check outage carries `error_type: budget_check_unavailable` and `denied_reason`.
    */
   503: PromptErrorResponse
 }
@@ -19088,8 +24416,72 @@ export type GetProvidersResponses = {
 export type GetProvidersResponse =
   GetProvidersResponses[keyof GetProvidersResponses]
 
+export type ListPublicModelsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/public_models'
+}
+
+export type ListPublicModelsErrors = {
+  /**
+   * The catalog could not be read in full
+   */
+  503: ErrorResponse
+}
+
+export type ListPublicModelsError =
+  ListPublicModelsErrors[keyof ListPublicModelsErrors]
+
+export type ListPublicModelsResponses = {
+  /**
+   * The public model catalog
+   */
+  200: PublicModelsResponse
+}
+
+export type ListPublicModelsResponse =
+  ListPublicModelsResponses[keyof ListPublicModelsResponses]
+
 export type GetQueueInfoData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/queue'
@@ -19128,6 +24520,43 @@ export type GetQueueInfoResponse =
 
 export type ManageQueueData = {
   body: QueueManageRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/queue'
@@ -19146,6 +24575,10 @@ export type ManageQueueErrors = {
    * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
    */
   403: ForbiddenError
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
   /**
    * Internal server error
    */
@@ -19166,6 +24599,43 @@ export type ManageQueueResponse =
 
 export type GetReleaseUnsupportedPacksData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/release/unsupported-packs'
@@ -19184,6 +24654,10 @@ export type GetReleaseUnsupportedPacksErrors = {
    * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
    */
   403: ForbiddenError
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
 }
 
 export type GetReleaseUnsupportedPacksError =
@@ -19666,6 +25140,116 @@ export type UpdateSettingByIdResponses = {
 export type UpdateSettingByIdResponse =
   UpdateSettingByIdResponses[keyof UpdateSettingByIdResponses]
 
+export type GetSignedOutNodeInfoData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * A share listed for signed-out reads
+     */
+    share_id: string
+  }
+  url: '/api/signed_out/object_info'
+}
+
+export type GetSignedOutNodeInfoErrors = {
+  /**
+   * The share is not listed for signed-out reads
+   */
+  404: ErrorResponse
+  /**
+   * The node list is not ready
+   */
+  500: ErrorResponse
+}
+
+export type GetSignedOutNodeInfoError =
+  GetSignedOutNodeInfoErrors[keyof GetSignedOutNodeInfoErrors]
+
+export type GetSignedOutNodeInfoResponses = {
+  /**
+   * Success
+   */
+  200: {
+    [key: string]: NodeInfo
+  }
+}
+
+export type GetSignedOutNodeInfoResponse =
+  GetSignedOutNodeInfoResponses[keyof GetSignedOutNodeInfoResponses]
+
+export type GetSignedOutShareData = {
+  body?: never
+  path: {
+    /**
+     * The share ID of the published workflow.
+     */
+    share_id: string
+  }
+  query?: never
+  url: '/api/signed_out/shares/{share_id}'
+}
+
+export type GetSignedOutShareErrors = {
+  /**
+   * The share is not one a signed-out visitor may open, or it does not exist
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type GetSignedOutShareError =
+  GetSignedOutShareErrors[keyof GetSignedOutShareErrors]
+
+export type GetSignedOutShareResponses = {
+  /**
+   * The published workflow, with no asset statuses
+   */
+  200: PublishedWorkflowDetail
+}
+
+export type GetSignedOutShareResponse =
+  GetSignedOutShareResponses[keyof GetSignedOutShareResponses]
+
+export type GetSignedOutShareSnapshotData = {
+  body?: never
+  path: {
+    /**
+     * The share ID of the published workflow.
+     */
+    share_id: string
+    /**
+     * Which saved copy, the desktop or the phone layout.
+     */
+    variant: 'desktop' | 'phone'
+  }
+  query?: never
+  url: '/api/signed_out/shares/{share_id}/snapshot/{variant}'
+}
+
+export type GetSignedOutShareSnapshotErrors = {
+  /**
+   * No saved copy may be shown: the share is not one a signed-out visitor may open, the variant is unknown, or no copy is stored
+   */
+  404: ErrorResponse
+}
+
+export type GetSignedOutShareSnapshotError =
+  GetSignedOutShareSnapshotErrors[keyof GetSignedOutShareSnapshotErrors]
+
+export type GetSignedOutShareSnapshotResponses = {
+  /**
+   * The saved copy, as stored
+   */
+  200: string
+}
+
+export type GetSignedOutShareSnapshotResponse =
+  GetSignedOutShareSnapshotResponses[keyof GetSignedOutShareSnapshotResponses]
+
 export type GetSystemStatsData = {
   body?: never
   path?: never
@@ -19695,6 +25279,43 @@ export type GetSystemStatsResponse =
 
 export type ListTagsData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -19718,7 +25339,10 @@ export type ListTagsData = {
      */
     include_zero?: boolean
     /**
-     * Whether to include public/shared assets when counting tags
+     * Whether to include public/shared assets when counting tags.
+     * Defaults to false: leave it out and only the caller's own assets
+     * are counted.
+     *
      */
     include_public?: boolean
   }
@@ -19926,6 +25550,50 @@ export type GetTaskResponses = {
 
 export type GetTaskResponse = GetTaskResponses[keyof GetTaskResponses]
 
+export type RefreshTemplateCatalogData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/templates/refresh'
+}
+
+export type RefreshTemplateCatalogErrors = {
+  /**
+   * Called again within 10 seconds (`REFRESH_TOO_SOON`)
+   */
+  429: ErrorResponse
+}
+
+export type RefreshTemplateCatalogError =
+  RefreshTemplateCatalogErrors[keyof RefreshTemplateCatalogErrors]
+
+export type RefreshTemplateCatalogResponses = {
+  /**
+   * The cache after the check
+   */
+  200: TemplateCatalogStatus
+}
+
+export type RefreshTemplateCatalogResponse =
+  RefreshTemplateCatalogResponses[keyof RefreshTemplateCatalogResponses]
+
+export type GetTemplateCatalogStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/templates/status'
+}
+
+export type GetTemplateCatalogStatusResponses = {
+  /**
+   * The template catalog cache
+   */
+  200: TemplateCatalogStatus
+}
+
+export type GetTemplateCatalogStatusResponse =
+  GetTemplateCatalogStatusResponses[keyof GetTemplateCatalogStatusResponses]
+
 export type UploadImageData = {
   body: {
     /**
@@ -19948,9 +25616,13 @@ export type UploadImageData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -19961,6 +25633,19 @@ export type UploadImageData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -20032,9 +25717,13 @@ export type UploadMaskData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -20045,6 +25734,19 @@ export type UploadMaskData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -20183,6 +25885,92 @@ export type GetUserResponses = {
 }
 
 export type GetUserResponse = GetUserResponses[keyof GetUserResponses]
+
+export type GetAccountDeletionEligibilityData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/user/deletion'
+}
+
+export type GetAccountDeletionEligibilityErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type GetAccountDeletionEligibilityError =
+  GetAccountDeletionEligibilityErrors[keyof GetAccountDeletionEligibilityErrors]
+
+export type GetAccountDeletionEligibilityResponses = {
+  /**
+   * Eligibility facts
+   */
+  200: AccountDeletionEligibility
+}
+
+export type GetAccountDeletionEligibilityResponse =
+  GetAccountDeletionEligibilityResponses[keyof GetAccountDeletionEligibilityResponses]
+
+export type RequestAccountDeletionData = {
+  body: RequestAccountDeletionBody
+  path?: never
+  query?: never
+  url: '/api/user/deletion'
+}
+
+export type RequestAccountDeletionErrors = {
+  /**
+   * confirm_email is missing or does not match (code EMAIL_MISMATCH)
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * The sign-in behind the token is older than 5 minutes, the session came from a Firebase custom token, or the credential is not a Firebase ID token (code RECENT_SIGN_IN_REQUIRED).
+   */
+  403: ErrorResponse
+  /**
+   * Self-serve deletion is switched off (code NOT_FOUND)
+   */
+  404: ErrorResponse
+  /**
+   * A blocker stops the deletion (code ACCOUNT_DELETION_BLOCKED)
+   */
+  409: AccountDeletionBlockedError
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type RequestAccountDeletionError =
+  RequestAccountDeletionErrors[keyof RequestAccountDeletionErrors]
+
+export type RequestAccountDeletionResponses = {
+  /**
+   * Deletion requested. The account is locked out now; the data is erased by the deletion workflow afterwards.
+   */
+  202: AccountDeletionRequested
+}
+
+export type RequestAccountDeletionResponse =
+  RequestAccountDeletionResponses[keyof RequestAccountDeletionResponses]
 
 export type GetUserdataData = {
   body?: never
@@ -20378,9 +26166,21 @@ export type PostUserdataFileErrors = {
    */
   409: string
   /**
+   * The body is larger than the most one userdata file may hold, or larger than this server can buffer. A workflow file (under `workflows/`, ending in `.json`) may hold 16 MiB (16,777,216 bytes), and any other file 32 MiB (33,554,432 bytes). A request whose Content-Length is over the cap is refused before the server reads its body; a chunked body is read up to the cap. Nothing was written, and sending the same body again gets the same answer.
+   */
+  413: string
+  /**
+   * Another request is saving, deleting or moving the same file, and this save could not lock it in time. Nothing was written. The save can be sent again after Retry-After; the next try is not promised the lock, and saves of one file have no order.
+   */
+  429: string
+  /**
    * General error
    */
   500: string
+  /**
+   * This server's upload buffer budget was full while it read the body. Nothing was written. The save can be sent again after Retry-After. `code` is `UPLOAD_BUDGET_EXHAUSTED`.
+   */
+  503: ErrorResponse
 }
 
 export type PostUserdataFileError =
@@ -20644,6 +26444,50 @@ export type GetUsersInfoResponses = {
 export type GetUsersInfoResponse =
   GetUsersInfoResponses[keyof GetUsersInfoResponses]
 
+export type GetCccAccountNamesData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * 1 to 100 comma-separated account IDs, for example the saved_by_uid values of a /pages response.
+     */
+    ids: string
+  }
+  url: '/api/v1/catalog/account-names'
+}
+
+export type GetCccAccountNamesErrors = {
+  /**
+   * Missing, unknown, repeated or invalid ids; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Catalog or the Cloud account directory unavailable
+   */
+  503: unknown
+}
+
+export type GetCccAccountNamesError =
+  GetCccAccountNamesErrors[keyof GetCccAccountNamesErrors]
+
+export type GetCccAccountNamesResponses = {
+  /**
+   * Names of the requested accounts that have one; private no-store
+   */
+  200: CccAccountNames
+}
+
+export type GetCccAccountNamesResponse =
+  GetCccAccountNamesResponses[keyof GetCccAccountNamesResponses]
+
 export type GetCccActivityData = {
   body?: never
   path?: never
@@ -20673,9 +26517,13 @@ export type GetCccActivityErrors = {
    */
   403: ForbiddenError
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccActivityError =
@@ -20690,45 +26538,6 @@ export type GetCccActivityResponses = {
 
 export type GetCccActivityResponse =
   GetCccActivityResponses[keyof GetCccActivityResponses]
-
-export type GetCatalogAgentInstructionsData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/api/v1/catalog/agents'
-}
-
-export type GetCatalogAgentInstructionsErrors = {
-  /**
-   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
-   */
-  400: ErrorResponse
-  /**
-   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
-   */
-  401: ErrorResponse
-  /**
-   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
-   */
-  403: ForbiddenError
-  /**
-   * Catalog disabled or unavailable
-   */
-  503: unknown
-}
-
-export type GetCatalogAgentInstructionsError =
-  GetCatalogAgentInstructionsErrors[keyof GetCatalogAgentInstructionsErrors]
-
-export type GetCatalogAgentInstructionsResponses = {
-  /**
-   * Editing instructions from this deployed catalog API build; private no-store
-   */
-  200: string
-}
-
-export type GetCatalogAgentInstructionsResponse =
-  GetCatalogAgentInstructionsResponses[keyof GetCatalogAgentInstructionsResponses]
 
 export type GetCccAuthoringContextData = {
   body?: never
@@ -20751,9 +26560,13 @@ export type GetCccAuthoringContextErrors = {
    */
   403: ForbiddenError
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccAuthoringContextError =
@@ -20827,7 +26640,7 @@ export type ListCccWebsiteCardsErrors = {
    */
   409: unknown
   /**
-   * Catalog unavailable or card budget exceeded
+   * Catalog unavailable, card budget exceeded, or the pod busy. A page with a cursor waits at most 2 s for one of the few slots each pod keeps for cursor pages, then gets 503 with Retry-After: 1 and X-Comfy-Catalog-Busy: 1.
    */
   503: unknown
 }
@@ -20938,13 +26751,42 @@ export type BatchCccItemsErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or idempotency mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * More than 100 items or 2 MiB of body. Nothing was saved.
    */
-  503: unknown
+  413: {
+    /**
+     * Body size sent, in bytes: the whole body when it was read, or the Content-Length header when that was over max_bytes. Absent when bytes_read is set.
+     */
+    bytes?: number
+    /**
+     * Set only for a body with no Content-Length that went over max_bytes: the bytes read before the server stopped reading. The body was at least this size.
+     */
+    bytes_read?: number
+    code: 'BATCH_TOO_LARGE'
+    /**
+     * Items the batch sent. Absent when the body was over max_bytes, because it was not read to the end.
+     */
+    items?: number
+    max_bytes: number
+    max_items: number
+    message: string
+  }
+  /**
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
+   */
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type BatchCccItemsError = BatchCccItemsErrors[keyof BatchCccItemsErrors]
@@ -20984,17 +26826,21 @@ export type DiscardCccChangesErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale state/selection/exact version or idempotency mismatch; no partial discard
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Invalid confirmed selection or remaining Draft dependency/pin conflict; no partial discard
+   * Invalid confirmed selection or remaining Draft dependency/pin conflict; no partial discard; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type DiscardCccChangesError =
@@ -21035,9 +26881,13 @@ export type GetCccFinalReviewErrors = {
    */
   422: unknown
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccFinalReviewError =
@@ -21074,17 +26924,21 @@ export type ReviewCccCheckedPublicationErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale reviewed state or selected item no longer pending
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
    * Invalid explicit selection or candidate dependencies; bounded field_errors include the affected resource_uid when known
    */
   422: Cccjson
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReviewCccCheckedPublicationError =
@@ -21121,17 +26975,21 @@ export type ReviewCccCheckedReceiptErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale reviewed state or selected item no longer pending
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
    * Invalid explicit selection or candidate dependencies; bounded field_errors include affected resource_uid
    */
   422: Cccjson
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReviewCccCheckedReceiptError =
@@ -21171,13 +27029,21 @@ export type CreateCccItemErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale Draft/edit token or idempotency payload mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
    */
-  503: unknown
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type CreateCccItemError = CreateCccItemErrors[keyof CreateCccItemErrors]
@@ -21225,13 +27091,21 @@ export type DeleteCccItemErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or idempotency mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
    */
-  503: unknown
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type DeleteCccItemError = DeleteCccItemErrors[keyof DeleteCccItemErrors]
@@ -21273,9 +27147,13 @@ export type GetCccDraftItemErrors = {
    */
   404: unknown
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccDraftItemError =
@@ -21321,13 +27199,21 @@ export type ReplaceCccItemErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or idempotency payload mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
    */
-  503: unknown
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReplaceCccItemError =
@@ -21342,6 +27228,55 @@ export type ReplaceCccItemResponses = {
 
 export type ReplaceCccItemResponse =
   ReplaceCccItemResponses[keyof ReplaceCccItemResponses]
+
+export type GetCccEditorRecordData = {
+  body?: never
+  path: {
+    uid: string
+  }
+  query?: never
+  url: '/api/v1/catalog/draft/items/{uid}/editor'
+}
+
+export type GetCccEditorRecordErrors = {
+  /**
+   * Invalid UID or unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Resource missing or outside canonical owner scope
+   */
+  404: unknown
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type GetCccEditorRecordError =
+  GetCccEditorRecordErrors[keyof GetCccEditorRecordErrors]
+
+export type GetCccEditorRecordResponses = {
+  /**
+   * Draft, Live, list row and referenced media of one record from one snapshot
+   */
+  200: CccEditorRecord
+}
+
+export type GetCccEditorRecordResponse =
+  GetCccEditorRecordResponses[keyof GetCccEditorRecordResponses]
 
 export type RestoreCccItemVersionData = {
   body: {
@@ -21377,13 +27312,21 @@ export type RestoreCccItemVersionErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or idempotency mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
    */
-  503: unknown
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type RestoreCccItemVersionError =
@@ -21441,21 +27384,25 @@ export type UploadCccMediaErrors = {
    */
   404: unknown
   /**
-   * Stale Draft or reused retry key with different input
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
    * Request body exceeds bounded upload envelope
    */
   413: unknown
   /**
-   * Invalid fields or unsupported/unsafe bytes
+   * Invalid fields or unsupported/unsafe bytes; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Private storage or dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type UploadCccMediaError =
@@ -21501,17 +27448,21 @@ export type DeleteCccMediaErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or retry mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Invalid exact edit tokens or non-Media target
+   * Invalid exact edit tokens or non-Media target; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type DeleteCccMediaError =
@@ -21567,21 +27518,25 @@ export type ReplaceCccMediaFileErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or retry mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
    * Request body exceeds bounded upload envelope
    */
   413: unknown
   /**
-   * Invalid fields or unsupported/unsafe bytes
+   * Invalid fields or unsupported/unsafe bytes; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Private storage or dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReplaceCccMediaFileError =
@@ -21622,9 +27577,13 @@ export type RequestCccUploadUrlErrors = {
    */
   422: Cccjson
   /**
-   * Direct-upload storage or catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type RequestCccUploadUrlError =
@@ -21664,17 +27623,21 @@ export type PublishCccDraftErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale reviewed state or decisions or conflicting retry; nothing published
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known.
+   * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known. code large_removal_unconfirmed means the publish would take more than half, and at least 5, of the Live records off a template surface (cloud_templates or local_templates) and confirm_large_removal was not true: removals lists each such surface with its Live count and the count removed (a delete, a disable, staff-only, a later schedule or leaving the surface). Sending the same selection again with confirm_large_removal true publishes it, and the publish audit row stores the confirmation and the counts; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type PublishCccDraftError =
@@ -21682,7 +27645,7 @@ export type PublishCccDraftError =
 
 export type PublishCccDraftResponses = {
   /**
-   * New Live, previous Live and fresh Draft state after atomic commit
+   * New Live, previous Live and Draft state after atomic commit. The Draft is a new one, or the same one when Live advanced below it.
    */
   200: Cccjson
 }
@@ -21690,11 +27653,112 @@ export type PublishCccDraftResponses = {
 export type PublishCccDraftResponse =
   PublishCccDraftResponses[keyof PublishCccDraftResponses]
 
+export type CreateCccPublishJobData = {
+  body: Cccjson
+  headers: {
+    'Idempotency-Key': string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/draft/publish-jobs'
+}
+
+export type CreateCccPublishJobErrors = {
+  /**
+   * Unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * Invalid review numbers or pins, a file that is not one of its page's own media files, or code IDEMPOTENCY_KEY_REUSED; no job was stored.
+   */
+  422: Cccjson
+  /**
+   * Three answers. `code` `PUBLISH_JOBS_PAUSED`, with the message "Publishing is paused for maintenance. Try again later." and Retry-After: publish jobs are paused for maintenance (CATALOG_PUBLISH_JOBS_PAUSED) and no job was stored. A resend of a job already stored with the same Idempotency-Key and body still answers 202 with that job, and the job read still answers. `code` `CATALOG_BUSY` (`retryable` true), with Retry-After and X-Comfy-Catalog-Busy: the heavy lane stayed full, a lock wait ran out or the store ran out of time (see CatalogBusy). Wait the Retry-After seconds, then send the same request again with the same Idempotency-Key, which stores the job at most once. An empty body: the catalog is not available in this environment, or ingest lost its connection to catalog-api during the request. In the second case the job can already be stored, so send the same request again with the same Idempotency-Key, and do not report that the catalog is off.
+   */
+  503: Cccjson
+}
+
+export type CreateCccPublishJobError =
+  CreateCccPublishJobErrors[keyof CreateCccPublishJobErrors]
+
+export type CreateCccPublishJobResponses = {
+  /**
+   * The job is stored. A new job is queued; a retry with the same Idempotency-Key and body returns the job's current state. Poll GET /api/v1/catalog/draft/publish-jobs/{job_id}.
+   */
+  202: Cccjson
+}
+
+export type CreateCccPublishJobResponse =
+  CreateCccPublishJobResponses[keyof CreateCccPublishJobResponses]
+
+export type GetCccPublishJobData = {
+  body?: never
+  path: {
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/catalog/draft/publish-jobs/{job_id}'
+}
+
+export type GetCccPublishJobErrors = {
+  /**
+   * Invalid job ID or unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * No such job
+   */
+  404: unknown
+  /**
+   * Catalog unavailable
+   */
+  503: unknown
+}
+
+export type GetCccPublishJobError =
+  GetCccPublishJobErrors[keyof GetCccPublishJobErrors]
+
+export type GetCccPublishJobResponses = {
+  /**
+   * The job's state, counts and decided pages
+   */
+  200: Cccjson
+}
+
+export type GetCccPublishJobResponse =
+  GetCccPublishJobResponses[keyof GetCccPublishJobResponses]
+
 export type GetCccStagingData = {
   body?: never
   path?: never
   query?: {
-    representation?: 'page' | 'selection' | 'detail'
+    representation?:
+      | 'page'
+      | 'selection'
+      | 'detail'
+      | 'publication'
+      | 'groups'
+      | 'groups_selection'
+    /**
+     * groups, groups_selection and detail with a groups cursor only. mine keeps the groups the caller saved; it does not change counts.
+     */
+    who?: 'everyone' | 'mine'
     limit?: number
     cursor?: string
     sort?: 'name' | 'latest'
@@ -21728,13 +27792,17 @@ export type GetCccStagingErrors = {
    */
   403: ForbiddenError
   /**
-   * The frozen page, selection or detail belongs to a stale Draft generation
+   * `code` `CONFLICT` on a read. The list page, cursor, frozen selection or detail belongs to an older Draft, or the cursor expired. Nothing was changed. Read the list again from the first page.
    */
-  409: unknown
+  409: CatalogCodeAnswer
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccStagingError = GetCccStagingErrors[keyof GetCccStagingErrors]
@@ -21773,17 +27841,21 @@ export type StageCccChangesErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale review, changed matching count or conflicting retry
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Invalid status/filter/tokens/count or missing unfiltered confirmation
+   * Nothing was changed. An empty body with no Content-Type means an invalid status, filter, review, count or selection, or a missing confirmation for an unfiltered action; fix the request. A JSON body with `code` `IDEMPOTENCY_KEY_REUSED` means this Idempotency-Key was already used for a different request; use a new key for a new request.
    */
-  422: unknown
+  422: CatalogCodeAnswer
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type StageCccChangesError =
@@ -21798,6 +27870,49 @@ export type StageCccChangesResponses = {
 
 export type StageCccChangesResponse =
   StageCccChangesResponses[keyof StageCccChangesResponses]
+
+export type GetCccPendingCountsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/draft/staging/counts'
+}
+
+export type GetCccPendingCountsErrors = {
+  /**
+   * Unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type GetCccPendingCountsError =
+  GetCccPendingCountsErrors[keyof GetCccPendingCountsErrors]
+
+export type GetCccPendingCountsResponses = {
+  /**
+   * Pending page counts at the returned catalog state
+   */
+  200: CccPendingCounts
+}
+
+export type GetCccPendingCountsResponse =
+  GetCccPendingCountsResponses[keyof GetCccPendingCountsResponses]
 
 export type ListContentCatalogItemsData = {
   body?: never
@@ -21824,8 +27939,20 @@ export type ListContentCatalogItemsData = {
     sort?: 'sort_order' | 'title'
     limit?: number
     cursor?: string
+    locale?:
+      | 'en'
+      | 'zh-CN'
+      | 'ja'
+      | 'zh-TW'
+      | 'ko'
+      | 'es'
+      | 'pt-BR'
+      | 'ru'
+      | 'fr'
+      | 'tr'
+      | 'ar'
     /**
-     * Compatibility detail lookup, exclusive with all other query parameters. Select at most one eligible record by canonical path, UID or website detail slug, expanding the verified primary API file for that workflow only. A miss returns an empty page, never the collection. Collection reads never open API blobs. kind is a legacy alias for type and cannot be combined with type; slug accepts a canonical Hub pathname or native slug.
+     * Compatibility detail lookup. Only locale may accompany workflow_slug. Select at most one eligible record by canonical path, UID or website detail slug, expanding the verified primary API file for that workflow only. A miss returns an empty page, never the collection. Collection reads never open API blobs. kind is a legacy alias for type and cannot be combined with type; slug accepts a canonical Hub pathname or native slug.
      */
     workflow_slug?: string
   }
@@ -21838,7 +27965,7 @@ export type ListContentCatalogItemsErrors = {
    */
   400: ErrorResponse
   /**
-   * Cursor publication identity or public authority changed, or a guarded request was not a single detail lookup
+   * Public authority changed, or a guarded request was not a single detail lookup. A cursor does not cause it; a cursor continues after a publication.
    */
   409: ErrorResponse
   /**
@@ -21930,9 +28057,13 @@ export type GetCccItemHistoryErrors = {
    */
   404: unknown
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccItemHistoryError =
@@ -22149,10 +28280,37 @@ export type ListCccAdminItemsData = {
      */
     enabled?: boolean
     /**
+     * true keeps pages whose Draft head lists cloud_templates or local_templates, enabled or not; false keeps pages that list neither. It combines with surface, so surface=hub&template=false lists Hub showcases.
+     */
+    template?: boolean
+    /**
      * Exact page UIDs; repeat to read several pages, for example one page in the editor.
      */
     uid?: Array<string>
     missing?: Array<'cover'>
+    /**
+     * draft has no Live version; published is Live with no saved edits; changes is Live with saved edits. Repeat for OR.
+     */
+    state?: Array<'draft' | 'published' | 'changes'>
+    /**
+     * An available_surfaces id that the Draft head lists, enabled or not, or none for a page that lists no surface. Repeat for OR; the Templates page sends cloud_templates and local_templates.
+     */
+    surface?: Array<
+      | 'hub'
+      | 'cloud_templates'
+      | 'local_templates'
+      | 'desktop_starters'
+      | 'nvidia_performance_tests'
+      | 'none'
+    >
+    /**
+     * public is visibility public; team is any other visibility (staff only). Repeat for OR.
+     */
+    audience?: Array<'public' | 'team'>
+    /**
+     * Account ID of the page's preserved original creator. For an imported page this is the creator from the source, not the person who ran the import.
+     */
+    created_by?: string
     sort?: 'saved_desc' | 'title_asc'
     limit?: number
     cursor?: string
@@ -22174,13 +28332,17 @@ export type ListCccAdminItemsErrors = {
    */
   403: ForbiddenError
   /**
-   * The cursor belongs to a stale Draft snapshot
+   * A save since the cursor was made, unless the cursor continues by key; or a keyset cursor while a raw write keeps a head beyond the Draft. The body is `code` `CONFLICT` and asks for the first page. Nothing was changed. Read the list again from the first page.
    */
-  409: unknown
+  409: CatalogCodeAnswer
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ListCccAdminItemsError =
@@ -22195,6 +28357,54 @@ export type ListCccAdminItemsResponses = {
 
 export type ListCccAdminItemsResponse =
   ListCccAdminItemsResponses[keyof ListCccAdminItemsResponses]
+
+export type GetCccPageViewCountsData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Search text, as q on /pages.
+     */
+    q?: string
+  }
+  url: '/api/v1/catalog/pages/view-counts'
+}
+
+export type GetCccPageViewCountsErrors = {
+  /**
+   * Unknown or repeated parameter, or q longer than 300 characters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type GetCccPageViewCountsError =
+  GetCccPageViewCountsErrors[keyof GetCccPageViewCountsErrors]
+
+export type GetCccPageViewCountsResponses = {
+  /**
+   * The quick-view counts at the returned catalog state; private no-store
+   */
+  200: CccPageViewCounts
+}
+
+export type GetCccPageViewCountsResponse =
+  GetCccPageViewCountsResponses[keyof GetCccPageViewCountsResponses]
 
 export type ListCccStaffPermissionsData = {
   body?: never
@@ -22373,9 +28583,13 @@ export type ResolveCccStaffAccountErrors = {
    */
   403: ForbiddenError
   /**
-   * No unique active account matches that email
+   * No active account matches that email
    */
   404: unknown
+  /**
+   * More than one active account matches that email; no candidate is returned
+   */
+  409: unknown
   /**
    * Email verification body exceeds 2 KiB
    */
@@ -22490,6 +28704,246 @@ export type HeadCccPreviewMediaBytesResponses = {
   200: unknown
 }
 
+export type ListCccProvidersData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/providers'
+}
+
+export type ListCccProvidersErrors = {
+  /**
+   * Query parameters are not accepted
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type ListCccProvidersError =
+  ListCccProvidersErrors[keyof ListCccProvidersErrors]
+
+export type ListCccProvidersResponses = {
+  /**
+   * Every provider
+   */
+  200: CccProviderList
+}
+
+export type ListCccProvidersResponse =
+  ListCccProvidersResponses[keyof ListCccProvidersResponses]
+
+export type CreateCccProviderData = {
+  body: {
+    name: string
+  }
+  headers: {
+    'Idempotency-Key': string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/providers'
+}
+
+export type CreateCccProviderErrors = {
+  /**
+   * Malformed JSON, unknown fields, query parameters or missing Idempotency-Key
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
+   */
+  409: CatalogConflictAnswer
+  /**
+   * application/json required
+   */
+  415: unknown
+  /**
+   * Name cannot be stored (blank, over 100 characters, or control characters). Outer spaces are trimmed first; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
+   */
+  422: ErrorResponse
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type CreateCccProviderError =
+  CreateCccProviderErrors[keyof CreateCccProviderErrors]
+
+export type CreateCccProviderResponses = {
+  /**
+   * Existing provider the name resolves to
+   */
+  200: CccProvider
+  /**
+   * Provider created with no logo
+   */
+  201: CccProvider
+}
+
+export type CreateCccProviderResponse =
+  CreateCccProviderResponses[keyof CreateCccProviderResponses]
+
+export type GetCccProviderData = {
+  body?: never
+  path: {
+    /**
+     * Provider name or alias, matched ignoring case.
+     */
+    name: string
+  }
+  query?: never
+  url: '/api/v1/catalog/providers/{name}'
+}
+
+export type GetCccProviderErrors = {
+  /**
+   * Query parameters are not accepted
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * No provider has this name or alias
+   */
+  404: ErrorResponse
+  /**
+   * Invalid provider name
+   */
+  422: ErrorResponse
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type GetCccProviderError =
+  GetCccProviderErrors[keyof GetCccProviderErrors]
+
+export type GetCccProviderResponses = {
+  /**
+   * Provider
+   */
+  200: CccProvider
+}
+
+export type GetCccProviderResponse =
+  GetCccProviderResponses[keyof GetCccProviderResponses]
+
+export type ReplaceCccProviderLogoData = {
+  body: {
+    /**
+     * The provider's version from the last read
+     */
+    expected_version: string
+    media_uid: string
+    /**
+     * The Media file's Draft head revision
+     */
+    media_version: string
+  }
+  headers: {
+    'Idempotency-Key': string
+  }
+  path: {
+    /**
+     * Provider name or alias, matched ignoring case.
+     */
+    name: string
+  }
+  query?: never
+  url: '/api/v1/catalog/providers/{name}/logo'
+}
+
+export type ReplaceCccProviderLogoErrors = {
+  /**
+   * Malformed JSON, unknown fields, a missing field, a media_uid or media_version that is not a UUID, query parameters or missing Idempotency-Key
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * No provider has this name or alias
+   */
+  404: ErrorResponse
+  /**
+   * `code` `CONFLICT` when expected_version is stale, media_version is not the file's Draft head, a large template removal is pending (code PENDING_LARGE_REMOVAL), which a publisher must publish first. `code` `IDEMPOTENCY_KEY_EXPIRED` when the Idempotency-Key is older than 30 days and its result is gone; the first request may have saved its change, so read the provider to check.
+   */
+  409: ErrorResponse
+  /**
+   * application/json required
+   */
+  415: unknown
+  /**
+   * A provider name the catalog cannot store, not a Media file of this catalog, a file that is not an image, or a file that does not pass publication checks; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
+   */
+  422: Cccjson
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type ReplaceCccProviderLogoError =
+  ReplaceCccProviderLogoErrors[keyof ReplaceCccProviderLogoErrors]
+
+export type ReplaceCccProviderLogoResponses = {
+  /**
+   * Provider pinned to the published logo
+   */
+  200: CccProvider
+}
+
+export type ReplaceCccProviderLogoResponse =
+  ReplaceCccProviderLogoResponses[keyof ReplaceCccProviderLogoResponses]
+
 export type GetCccPublicCacheAuthorityData = {
   body?: never
   path?: never
@@ -22499,7 +28953,7 @@ export type GetCccPublicCacheAuthorityData = {
 
 export type GetCccPublicCacheAuthorityErrors = {
   /**
-   * Current authority unavailable; do not reuse an earlier artifact
+   * Current authority unavailable, and the pod has no earlier authority still inside its valid_until (at most one minute after its as_of); do not reuse an earlier artifact
    */
   503: unknown
 }
@@ -22554,9 +29008,13 @@ export type GetCccRevisionItemErrors = {
    */
   404: unknown
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccRevisionItemError =
@@ -22599,6 +29057,10 @@ export type GetCccWebsiteRootPresentationData = {
      * Live revision selected once at page entry. Redis requires both this revision and the selected authority pin. On an origin miss the revision must match current Live.
      */
     revision_id?: number
+    /**
+     * shelves returns only what a listing first screen shows: every model and app, and per workflow category the first 24 workflows by recommended rank plus category highlights. The rest is read through cards. Tabs then carry page.total and facet counts over every eligible card, so the body does not grow with the number of workflows, and more than 5000 eligible cards are not refused. Absent returns the complete root, unchanged. Until Ingest caches this shape (Comfy-Org/cloud#21088), a request with shape=shelves skips the Ingest Redis artifact and reaches catalog-api even when pinned, so a pin replaced by a newer publication answers 409 there instead of a cached copy.
+     */
+    shape?: 'shelves'
   }
   url: '/api/v1/catalog/root-presentation'
 }
@@ -22609,14 +29071,17 @@ export type GetCccWebsiteRootPresentationErrors = {
    */
   400: unknown
   /**
-   * Public authority changed or the supplied pin is invalid
+   * Public authority changed or the supplied pin is invalid. An empty body with no Content-Type means a stale selection (a revision_id unlike current Live, or a pin unlike the current authority token) or an invalid pin, refused before any build. A JSON body with code ROOT_LIVE_MOVED means the selection was current when the build started, but Live or the authority token moved before the build finished (for example a publish job chunk); a mixed root is never sent. Ingest answers a pinned request whose origin read gets ROOT_LIVE_MOVED like a 5xx, with the filtered last good root of the locale marked STALE, and answers 409 only when it has no last good root. Every other 409 passes through Ingest as 409.
    */
-  409: unknown
+  409: ErrorResponse
   /**
    * Current complete presentation unavailable or over budget
    */
   503: unknown
 }
+
+export type GetCccWebsiteRootPresentationError =
+  GetCccWebsiteRootPresentationErrors[keyof GetCccWebsiteRootPresentationErrors]
 
 export type GetCccWebsiteRootPresentationResponses = {
   /**
@@ -22628,13 +29093,49 @@ export type GetCccWebsiteRootPresentationResponses = {
 export type GetCccWebsiteRootPresentationResponse =
   GetCccWebsiteRootPresentationResponses[keyof GetCccWebsiteRootPresentationResponses]
 
+export type GetCccWebsiteRootPublicUidsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/root-public-uids'
+}
+
+export type GetCccWebsiteRootPublicUidsErrors = {
+  /**
+   * Any query parameter
+   */
+  400: unknown
+  /**
+   * Catalog unavailable, or more than 200000 public records
+   */
+  503: unknown
+}
+
+export type GetCccWebsiteRootPublicUidsResponses = {
+  /**
+   * Current Live revision and the public uids
+   */
+  200: {
+    revision_id: number
+    uids: Array<string>
+  }
+}
+
+export type GetCccWebsiteRootPublicUidsResponse =
+  GetCccWebsiteRootPublicUidsResponses[keyof GetCccWebsiteRootPublicUidsResponses]
+
 export type GetCccTypeSchemaData = {
   body?: never
   path: {
     type: 'model' | 'workflow' | 'app' | 'template_set' | 'media'
     schema_version: number
   }
-  query?: never
+  query?: {
+    /**
+     * true returns every publication rule, including the rules that set surfaces. Omitted or false returns only the rules without surfaces, so a reader that does not read the surfaces key (such as a skill pack downloaded before the key existed) never applies a surface rule to every record. The content editor and current skill packs send surface_rules=true. Publish and final review always check every rule, whatever a reader asked for.
+     */
+    surface_rules?: boolean
+  }
   url: '/api/v1/catalog/schemas/{type}/{schema_version}'
 }
 
@@ -22659,6 +29160,158 @@ export type GetCccTypeSchemaResponses = {
 export type GetCccTypeSchemaResponse =
   GetCccTypeSchemaResponses[keyof GetCccTypeSchemaResponses]
 
+export type ListCccWebsiteSectionDirectoryData = {
+  body?: never
+  headers?: {
+    /**
+     * Optional exact public cache version; unchanged before and after the complete directory fill. Invalid, repeated or superseded tokens fail with 409 and no response body.
+     */
+    'X-Comfy-Catalog-Authority'?: string
+  }
+  path?: never
+  query: {
+    kind: 'WORKFLOW' | 'APP'
+    locale?:
+      | 'en'
+      | 'zh-CN'
+      | 'ja'
+      | 'zh-TW'
+      | 'ko'
+      | 'es'
+      | 'pt-BR'
+      | 'ru'
+      | 'fr'
+      | 'tr'
+      | 'ar'
+  }
+  url: '/api/v1/catalog/section-directory'
+}
+
+export type ListCccWebsiteSectionDirectoryErrors = {
+  /**
+   * Invalid, repeated or unsupported query parameter
+   */
+  400: unknown
+  /**
+   * Public cache version changed; restart from current authority
+   */
+  409: unknown
+  /**
+   * Catalog unavailable or directory budget exceeded
+   */
+  503: unknown
+}
+
+export type ListCccWebsiteSectionDirectoryResponses = {
+  /**
+   * Complete eligible directory of one record kind
+   */
+  200: CccWebsiteSectionDirectory
+}
+
+export type ListCccWebsiteSectionDirectoryResponse =
+  ListCccWebsiteSectionDirectoryResponses[keyof ListCccWebsiteSectionDirectoryResponses]
+
+export type ListCccStaffAppsData = {
+  body?: never
+  path?: never
+  query?: {
+    limit?: number
+    cursor?: string
+  }
+  url: '/api/v1/catalog/staff-apps'
+}
+
+export type ListCccStaffAppsErrors = {
+  /**
+   * Unknown or repeated parameter, a bad limit or a cursor from another limit; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * The cursor belongs to a stale Draft snapshot
+   */
+  409: unknown
+  /**
+   * Dedicated catalog or account verification unavailable
+   */
+  503: unknown
+}
+
+export type ListCccStaffAppsError =
+  ListCccStaffAppsErrors[keyof ListCccStaffAppsErrors]
+
+export type ListCccStaffAppsResponses = {
+  /**
+   * One page of app rows and the optional opaque next_cursor
+   */
+  200: CccStaffAppsPage
+}
+
+export type ListCccStaffAppsResponse =
+  ListCccStaffAppsResponses[keyof ListCccStaffAppsResponses]
+
+export type GetCccStaffAppPictureData = {
+  body?: never
+  path: {
+    uid: string
+    version: string
+  }
+  query?: never
+  url: '/api/v1/catalog/staff-apps/{uid}/picture/{version}'
+}
+
+export type GetCccStaffAppPictureErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Not an app, no image picture, another version, unavailable, or a query string
+   */
+  404: unknown
+  /**
+   * Requested range is outside the file
+   */
+  416: unknown
+  /**
+   * Account verification unavailable
+   */
+  503: unknown
+}
+
+export type GetCccStaffAppPictureError =
+  GetCccStaffAppPictureErrors[keyof GetCccStaffAppPictureErrors]
+
+export type GetCccStaffAppPictureResponses = {
+  /**
+   * The picture bytes; private no-store
+   */
+  200: Blob | File
+  /**
+   * Requested byte range (Range header) of the same bytes, after the same checks
+   */
+  206: Blob | File
+}
+
+export type GetCccStaffAppPictureResponse =
+  GetCccStaffAppPictureResponses[keyof GetCccStaffAppPictureResponses]
+
 export type GetCccStateData = {
   body?: never
   path?: never
@@ -22680,9 +29333,13 @@ export type GetCccStateErrors = {
    */
   403: ForbiddenError
   /**
-   * Dedicated catalog unavailable; no legacy fallback
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccStateError = GetCccStateErrors[keyof GetCccStateErrors]
@@ -22721,9 +29378,13 @@ export type GetCccSiteTagsErrors = {
    */
   403: ForbiddenError
   /**
-   * Catalog unavailable or tag budget exceeded
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccSiteTagsError =
@@ -22738,6 +29399,258 @@ export type GetCccSiteTagsResponses = {
 
 export type GetCccSiteTagsResponse =
   GetCccSiteTagsResponses[keyof GetCccSiteTagsResponses]
+
+export type ListCatalogTemplatesData = {
+  body?: never
+  headers?: {
+    /**
+     * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+     */
+    'Comfy-Usage-Source'?: string
+    /**
+     * An ETag from an earlier answer. A match returns 304.
+     */
+    'If-None-Match'?: string
+  }
+  path?: never
+  query: {
+    /**
+     * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+     */
+    surface: 'cloud_templates' | 'local_templates'
+    /**
+     * The mode. `page` (the default) is query mode. `full` returns the whole list.
+     */
+    view?: 'page' | 'full'
+    /**
+     * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+     */
+    locale?:
+      | 'en'
+      | 'zh'
+      | 'zh-TW'
+      | 'ru'
+      | 'ja'
+      | 'ko'
+      | 'fr'
+      | 'es'
+      | 'ar'
+      | 'tr'
+      | 'pt-BR'
+      | 'fa'
+      | 'he'
+      | 'it'
+    /**
+     * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
+     */
+    comfyui_version?: string
+    /**
+     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     */
+    distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
+    /**
+     * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+     */
+    q?: string
+    /**
+     * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+     */
+    category?: string
+    /**
+     * Query mode. Model names. Values are OR. Parameters are AND.
+     */
+    model?: Array<string>
+    /**
+     * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+     */
+    tag?: Array<string>
+    /**
+     * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+     */
+    runs_on?: Array<string>
+    /**
+     * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+     */
+    media_type?: Array<string>
+    /**
+     * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+     */
+    name?: Array<string>
+    /**
+     * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+     */
+    is_app?: boolean
+    /**
+     * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+     */
+    sort?:
+      | 'default'
+      | 'recommended'
+      | 'popular'
+      | 'newest'
+      | 'alphabetical'
+      | 'size'
+      | 'relevance'
+    /**
+     * Query mode. Items on one page.
+     */
+    limit?: number
+    /**
+     * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+     */
+    cursor?: string
+  }
+  url: '/api/v1/catalog/templates'
+}
+
+export type ListCatalogTemplatesErrors = {
+  /**
+   * `INVALID_REQUEST`: an unknown, repeated or invalid parameter, a query string the server cannot parse, a query parameter with `view=full`, or `sort=relevance` without `q`
+   */
+  400: ErrorResponse
+  /**
+   * Sent by the edge to a public caller over the per-IP limit, or by the origin when its search lane or search index memory budget is full (a request with `q`), in the same JSON error format
+   */
+  429: ErrorResponse
+  /**
+   * `CATALOG_NOT_READY`: the pod has no snapshot yet, its snapshot was last confirmed current 1 hour ago or more, the surface has no published templates, or the mode is not available yet. When ingest cannot reach catalog-api, or catalog-api does not run, ingest answers 503 with no body and no Retry-After, like every catalog route. Local ComfyUI answers 503 `CATALOG_NOT_READY` with no Retry-After when it cannot reach the catalog (both modes) and, for `view=full`, has nothing cached. A client must treat any 503 as not ready
+   */
+  503: ErrorResponse
+}
+
+export type ListCatalogTemplatesError =
+  ListCatalogTemplatesErrors[keyof ListCatalogTemplatesErrors]
+
+export type ListCatalogTemplatesResponses = {
+  /**
+   * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has an ETag, weak for `view=full` because the gzip and the plain body share it. `Access-Control-Allow-Origin` is always `*` with no credentials, so the edge copy serves every origin. `X-Catalog-Snapshot` equals `snapshot_id`.
+   */
+  200: CatalogTemplatesFullList | CatalogTemplatesPage
+}
+
+export type ListCatalogTemplatesResponse =
+  ListCatalogTemplatesResponses[keyof ListCatalogTemplatesResponses]
+
+export type HeadCatalogTemplatesData = {
+  body?: never
+  headers?: {
+    /**
+     * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+     */
+    'Comfy-Usage-Source'?: string
+    /**
+     * An ETag from an earlier answer. A match returns 304.
+     */
+    'If-None-Match'?: string
+  }
+  path?: never
+  query: {
+    /**
+     * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+     */
+    surface: 'cloud_templates' | 'local_templates'
+    /**
+     * The mode. `page` (the default) is query mode. `full` returns the whole list.
+     */
+    view?: 'page' | 'full'
+    /**
+     * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+     */
+    locale?:
+      | 'en'
+      | 'zh'
+      | 'zh-TW'
+      | 'ru'
+      | 'ja'
+      | 'ko'
+      | 'fr'
+      | 'es'
+      | 'ar'
+      | 'tr'
+      | 'pt-BR'
+      | 'fa'
+      | 'he'
+      | 'it'
+    /**
+     * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
+     */
+    comfyui_version?: string
+    /**
+     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     */
+    distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
+    /**
+     * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+     */
+    q?: string
+    /**
+     * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+     */
+    category?: string
+    /**
+     * Query mode. Model names. Values are OR. Parameters are AND.
+     */
+    model?: Array<string>
+    /**
+     * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+     */
+    tag?: Array<string>
+    /**
+     * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+     */
+    runs_on?: Array<string>
+    /**
+     * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+     */
+    media_type?: Array<string>
+    /**
+     * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+     */
+    name?: Array<string>
+    /**
+     * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+     */
+    is_app?: boolean
+    /**
+     * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+     */
+    sort?:
+      | 'default'
+      | 'recommended'
+      | 'popular'
+      | 'newest'
+      | 'alphabetical'
+      | 'size'
+      | 'relevance'
+    /**
+     * Query mode. Items on one page.
+     */
+    limit?: number
+    /**
+     * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+     */
+    cursor?: string
+  }
+  url: '/api/v1/catalog/templates'
+}
+
+export type HeadCatalogTemplatesErrors = {
+  /**
+   * A query GET refuses, without a body
+   */
+  400: unknown
+  /**
+   * CATALOG_NOT_READY, with Retry-After: 5 and without a body
+   */
+  503: unknown
+}
+
+export type HeadCatalogTemplatesResponses = {
+  /**
+   * The GET headers, without a body
+   */
+  200: unknown
+}
 
 export type GetLegacyUserdataV2Data = {
   body?: never
@@ -22793,6 +29706,10 @@ export type GetVhsQueryVideoErrors = {
    * Internal server error, such as the auth policy failing to look up the workspace `workspace_id` names.
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsQueryVideoError =
@@ -22895,6 +29812,10 @@ export type GetVhsViewAudioErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsViewAudioError =
@@ -22975,6 +29896,10 @@ export type GetVhsViewVideoErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsViewVideoError =
@@ -23082,6 +30007,10 @@ export type ViewFileErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * With `channel` or `res`: the pod's upload buffer budget, which the image's bytes and decoded pixels are charged to, is exhausted; retry after the Retry-After seconds. `code` is `UPLOAD_BUDGET_EXHAUSTED`. Also answered, with `code` `SERVICE_UNAVAILABLE` and `message` `authentication service unavailable`, when a store read failed while checking the credential; nothing was done, so the request is safe to resend.
+   */
+  503: ErrorResponse
 }
 
 export type ViewFileError = ViewFileErrors[keyof ViewFileErrors]
@@ -23168,6 +30097,10 @@ export type GetApiViewVideoAliasErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetApiViewVideoAliasError =
@@ -23207,9 +30140,13 @@ export type ListWorkflowsData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -23220,6 +30157,19 @@ export type ListWorkflowsData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -23284,9 +30234,13 @@ export type CreateWorkflowData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -23297,6 +30251,19 @@ export type CreateWorkflowData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -23542,9 +30509,13 @@ export type ForkWorkflowData = {
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
-     * ones that read it: they list workflows, runs or assets, or create
-     * one. Absent means the workspace's default project, which is how
-     * existing clients keep working.
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
      *
      * An operation on one existing workflow, run or asset does not take
      * it: the row's own project decides. Any other operation that creates
@@ -23555,6 +30526,19 @@ export type ForkWorkflowData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -23682,7 +30666,7 @@ export type CreateWorkflowVersionErrors = {
    */
   401: ErrorResponse
   /**
-   * Forbidden - not the workflow owner
+   * Forbidden. Among the causes are no write access in the workflow's project (`permission_denied`), a frozen project (`project_frozen`), and the session-write refusals shared by every cookie-accepting write route. A workflow the caller may not see, including another member's default-project workflow, answers 404, not 403.
    */
   403: ErrorResponse
   /**
@@ -23718,6 +30702,43 @@ export type CreateWorkflowVersionResponse =
 
 export type GetPublishedWorkflowData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * The share ID of the published workflow.
@@ -24031,7 +31052,7 @@ export type ListWorkspaceInvitesErrors = {
    */
   401: ErrorResponse
   /**
-   * Owner role required
+   * Owner role, or Workspace admin, required
    */
   403: ErrorResponse
   /**
@@ -24070,7 +31091,7 @@ export type CreateWorkspaceInviteErrors = {
    */
   401: ErrorResponse
   /**
-   * Owner role required or personal workspace (invites not allowed)
+   * Owner role, or Workspace admin, required; or personal workspace (invites not allowed)
    */
   403: ErrorResponse
   /**
@@ -24126,7 +31147,7 @@ export type RevokeWorkspaceInviteErrors = {
    */
   401: ErrorResponse
   /**
-   * Owner role required
+   * Owner role, or Workspace admin, required; or the caller is a Workspace admin and the invite is an owner invite
    */
   403: ErrorResponse
   /**
@@ -24174,7 +31195,7 @@ export type ResendWorkspaceInviteErrors = {
    */
   401: ErrorResponse
   /**
-   * Owner role required
+   * Owner role, or Workspace admin, required; or the caller is a Workspace admin and the invite is an owner invite
    */
   403: ErrorResponse
   /**
@@ -24373,7 +31394,7 @@ export type RemoveWorkspaceMemberErrors = {
    */
   401: ErrorResponse
   /**
-   * Owner role required, cannot remove yourself, the original owner of a personal workspace cannot be removed (`CANNOT_REMOVE_ORIGINAL_OWNER`), or the creator of a team workspace cannot be removed (`CANNOT_REMOVE_CREATOR`)
+   * Owner role, or Workspace admin, required (`FORBIDDEN`); the caller is a Workspace admin and the member is an owner or another Workspace admin (`NOT_OWNER`); cannot remove yourself; the original owner of a personal workspace cannot be removed (`CANNOT_REMOVE_ORIGINAL_OWNER`), or the creator of a team workspace cannot be removed (`CANNOT_REMOVE_CREATOR`)
    */
   403: ErrorResponse
   /**
@@ -24713,7 +31734,7 @@ export type CreateWorkspaceErrors = {
    */
   404: ErrorResponse
   /**
-   * The account already owns the maximum number of live workspaces
+   * The account already owns its limit of live workspaces (max_owned_workspaces)
    */
   409: WorkspaceCreationLimitError
   /**
@@ -24964,7 +31985,7 @@ export type SetWorkspaceDefaultDeploymentErrors = {
    */
   404: ErrorResponse
   /**
-   * Validation error, including a deployment_id that is not one of the workspace's deployments or has been deleted
+   * Validation error, including a deployment_id that is not one of the workspace's deployments or has been deleted. `code` `deployment_not_permitted` is a deployment that belongs to a project other than the default: the workspace default applies in the default project alone.
    */
   422: ErrorResponse
   /**
@@ -25045,6 +32066,43 @@ export type ClearWorkspaceDeploymentResponse =
 
 export type PickWorkspaceDeploymentData = {
   body: PickWorkspaceDeploymentRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Workspace ID (w-{uuid} format)
@@ -25069,11 +32127,11 @@ export type PickWorkspaceDeploymentErrors = {
    */
   403: ErrorResponse
   /**
-   * Workspace not found, or the caller is not a member of it
+   * Workspace not found, or the caller is not a member of it; or `code` `not_found` for a project that does not exist or that the caller may not view
    */
   404: ErrorResponse
   /**
-   * Validation error, including a deployment_id that is not one of the workspace's deployments or has been deleted
+   * Validation error, including a deployment_id that is not one of the workspace's deployments or has been deleted. `code` `deployment_not_permitted` is a live deployment that belongs to a project other than the one the pick is made in; nothing is picked. It says which project the deployment is in, not what the caller's role allows.
    */
   422: ErrorResponse
   /**
@@ -25101,6 +32159,43 @@ export type PickWorkspaceDeploymentResponse =
 
 export type GetWorkspaceDeploymentCpuServerData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Workspace ID (w-{uuid} format)
@@ -25125,7 +32220,7 @@ export type GetWorkspaceDeploymentCpuServerErrors = {
    */
   403: ForbiddenError
   /**
-   * Workspace not found, or the caller is not a member
+   * Workspace not found, or the caller is not a member; or `code` `not_found` for a project that does not exist or that the caller may not view
    */
   404: ErrorResponse
   /**
@@ -25153,6 +32248,43 @@ export type GetWorkspaceDeploymentCpuServerResponse =
 
 export type ListWorkspaceDeploymentsData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Workspace ID (w-{uuid} format)
@@ -25164,6 +32296,10 @@ export type ListWorkspaceDeploymentsData = {
      * The deployments this browser started (POST /api/workspaces/{id}/deployments/{deployment_id}/start answered 202), one parameter each. A cached listing that still offers Start (can_start) on any of them predates its start, so it is listed again; if comfy-deploy cannot be reached for that, the answer is the 503, never the listing from before the start. Send each on every listing until one asked for after its start offers Start on it again or no longer lists it: each ingest server keeps its own cache, so a later listing can reach one that cached the deployment as stopped. An id the listing does not offer Start on costs nothing.
      */
     started_deployment_id?: Array<string>
+    /**
+     * The deployments a run from this browser was refused on as not running (POST /api/prompt answered 400 with `error.details` `deployment_stopped`), one parameter each. A cached listing that still lists any of them in a status other than stopping, stop_failed, stopped or failed may predate the stop, so it is listed again; if comfy-deploy cannot be reached for that, the answer is the 503, never the listing from before the stop. Send each on every listing until one lists it in one of those statuses or no longer lists it, and for no more than 30 s after the refusal (each ingest server keeps its own cache, fresh for 30 s): a deployment started again elsewhere stays running, and naming it longer lists it again on every call. An id the listing already shows as not running, or does not list, costs nothing.
+     */
+    refused_deployment_id?: Array<string>
   }
   url: '/api/workspaces/{id}/deployments'
 }
@@ -25182,7 +32318,7 @@ export type ListWorkspaceDeploymentsErrors = {
    */
   403: ErrorResponse
   /**
-   * Workspace not found, or the caller is not a member
+   * Workspace not found, or the caller is not a member; or the project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
    */
   404: ErrorResponse
   /**
@@ -25200,13 +32336,81 @@ export type ListWorkspaceDeploymentsError =
 
 export type ListWorkspaceDeploymentsResponses = {
   /**
-   * The workspace's live deployments, newest first
+   * The selected project's live deployments, newest first
    */
   200: WorkspaceDeploymentList
 }
 
 export type ListWorkspaceDeploymentsResponse =
   ListWorkspaceDeploymentsResponses[keyof ListWorkspaceDeploymentsResponses]
+
+export type AddWorkspaceDeploymentBuildModelData = {
+  body: AddDeploymentBuildModelRequest
+  path: {
+    /**
+     * Workspace ID (w-{uuid} format)
+     */
+    id: string
+    /**
+     * One of the workspace's deployments (dep-{uuid} format)
+     */
+    deployment_id: string
+  }
+  query?: never
+  url: '/api/workspaces/{id}/deployments/{deployment_id}/build-models'
+}
+
+export type AddWorkspaceDeploymentBuildModelErrors = {
+  /**
+   * `code` `INVALID_REQUEST`: a field is empty or the filename is not a safe relative path; or comfy-builder's own refusal of the save or the cut, with its status and body unchanged; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: DeploymentModelsRefusalBody
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * comfy-deploy's or comfy-builder's own refusal, with its status and body unchanged: `{error, message}`, `error` its machine-readable code and `message` written for the person.
+   */
+  402: PlatformPassthroughBody
+  /**
+   * An API key (these routes need a signed-in session), or the rollout flag is off for this account, as `code` and `message`; or the platform's own 403, unchanged. For a web session, `code` may also be one of the SessionWriteForbidden refusals. A credential these routes never take, such as `X-ComfyAPI-Secret`, and the session while `web_session_enabled` is off for the user, get ingest's authentication refusal instead, AuthTypeNotAllowedError with `accepted` and no `code`, before any other check. See DeploymentModelsForbiddenBody.
+   */
+  403: DeploymentModelsForbiddenBody
+  /**
+   * Workspace not found, the caller is not a member, the deployment id is not one, the deployment is deleted, or comfy-builder does not name the Build its Release was cut from: ingest's own refusal, `code` `NOT_FOUND`. Or the platform's own 404, its body unchanged and without `code`.
+   */
+  404: DeploymentModelsRefusalBody
+  /**
+   * `code` `MODEL_NAME_TAKEN`: the Build already lists a model on this path (type and filename joined by `/`, so a subfolder may sit in either) from another upload, the filename given or taken from that upload's name or link. `code` `MODEL_NAME_UNKNOWN`: the Build lists an upload of this type with no filename and comfy-builder's newest 100 model uploads do not name it; give that model a filename in the Build. `code` `BUILD_CHANGED`: twice, another save changed the Build between this save and the cut, and the new Release does not stage this upload on this path. Or comfy-builder's own 409, unchanged: the save found the Build changed twice, or the workspace has reached its release limit.
+   */
+  409: DeploymentModelsRefusalBody
+  /**
+   * comfy-deploy's or comfy-builder's own refusal, with its status and body unchanged: `{error, message}`, `error` its machine-readable code and `message` written for the person.
+   */
+  429: PlatformPassthroughBody
+  /**
+   * Ingest could not read the workspace or mint the caller's token (`code` `INTERNAL_ERROR` and `message`, before any platform call); or the platform's own 500, unchanged, which need not carry a `code`: comfy-builder answers a storage or database failure with only `message`.
+   */
+  500: PlatformPassthroughBody
+  /**
+   * comfy-deploy or comfy-builder could not be asked, refused the token ingest minted (its 401), or is not configured in this environment, as `code` and `message`; or the platform's own 503, unchanged, such as comfy-deploy's `{error, message}` for a request that ran past its deadline.
+   */
+  503: PlatformPassthroughBody
+}
+
+export type AddWorkspaceDeploymentBuildModelError =
+  AddWorkspaceDeploymentBuildModelErrors[keyof AddWorkspaceDeploymentBuildModelErrors]
+
+export type AddWorkspaceDeploymentBuildModelResponses = {
+  /**
+   * The new version was cut; poll it by its releaseId
+   */
+  200: DeploymentBuildModelRelease
+}
+
+export type AddWorkspaceDeploymentBuildModelResponse =
+  AddWorkspaceDeploymentBuildModelResponses[keyof AddWorkspaceDeploymentBuildModelResponses]
 
 export type CreateWorkspaceDeploymentModelUploadData = {
   body: DeploymentModelUploadRequest
@@ -25238,7 +32442,7 @@ export type CreateWorkspaceDeploymentModelUploadErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -25298,7 +32502,7 @@ export type CompleteWorkspaceDeploymentModelUploadErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -25362,7 +32566,7 @@ export type RefreshWorkspaceDeploymentModelUploadPartsErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -25422,7 +32626,7 @@ export type ListWorkspaceDeploymentModelsErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -25442,7 +32646,7 @@ export type ListWorkspaceDeploymentModelsResponses = {
   /**
    * comfy-deploy's model list, unchanged
    */
-  200: PlatformPassthroughBody
+  200: DeploymentModelList
 }
 
 export type ListWorkspaceDeploymentModelsResponse =
@@ -25478,7 +32682,7 @@ export type AddWorkspaceDeploymentModelErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -25502,7 +32706,7 @@ export type AddWorkspaceDeploymentModelResponses = {
   /**
    * comfy-deploy's new entry, unchanged
    */
-  202: PlatformPassthroughBody
+  202: DeploymentModel
 }
 
 export type AddWorkspaceDeploymentModelResponse =
@@ -25542,7 +32746,7 @@ export type RemoveWorkspaceDeploymentModelErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -25598,9 +32802,9 @@ export type StartWorkspaceDeploymentErrors = {
    */
   401: ErrorResponse
   /**
-   * comfy-deploy refused the start on billing grounds (`code` `PAYMENT_REQUIRED`): no credit balance or subscription, or a spend block
+   * comfy-deploy refused the start on billing grounds (`code` `PAYMENT_REQUIRED`): no credit balance or subscription, or a spend block. Known pre-start billing refusals include charge facts. When comfy-deploy names a hard budget as the reason (`denied_reason`), the answer also carries the hard-cap fields of a prompt refusal: `error_type: budget_exceeded`, `denied_reason` and `budget`, and, for workspace Owners, the budget's amounts and `blocking_budgets`. Buying credits does not lift a budget.
    */
-  402: ErrorResponse
+  402: DeploymentStartPaymentRequired
   /**
    * An API key (starting needs a signed-in session), or the rollout flag is off for this account. For a web session, `code` may also be one of the SessionWriteForbidden refusals (`csrf_invalid`, `workspace_access_denied`, `origin_not_allowed`, `cross_site_request`).
    */
@@ -25691,6 +32895,54 @@ export type CheckWorkspaceDeploymentCompatibilityResponses = {
 
 export type CheckWorkspaceDeploymentCompatibilityResponse =
   CheckWorkspaceDeploymentCompatibilityResponses[keyof CheckWorkspaceDeploymentCompatibilityResponses]
+
+export type SetMembersRunInDefaultProjectData = {
+  body: MembersRunInDefaultProject
+  path: {
+    /**
+     * Workspace ID (w-{uuid} format)
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/workspaces/{id}/members-run-in-default-project'
+}
+
+export type SetMembersRunInDefaultProjectErrors = {
+  /**
+   * `invalid_request`: no body. Or `workspace_id_invalid`; see `SessionWorkspaceIDInvalid`.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * `permission_denied`: the caller lacks `workspace.projects` write; `details.permission` names it. Or `projects_not_available`: Projects is turned off for the workspace. For a web session, `code` may also be one of the SessionWriteForbidden refusals.
+   */
+  403: ErrorResponse
+  /**
+   * `not_found`: `id` is not the caller's current workspace
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type SetMembersRunInDefaultProjectError =
+  SetMembersRunInDefaultProjectErrors[keyof SetMembersRunInDefaultProjectErrors]
+
+export type SetMembersRunInDefaultProjectResponses = {
+  /**
+   * The setting's value after the change
+   */
+  200: MembersRunInDefaultProject
+}
+
+export type SetMembersRunInDefaultProjectResponse =
+  SetMembersRunInDefaultProjectResponses[keyof SetMembersRunInDefaultProjectResponses]
 
 export type GetCurrentWorkspaceData = {
   body?: never
@@ -26304,6 +33556,10 @@ export type GetViewCompatAliasErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetViewCompatAliasError =
@@ -26321,6 +33577,43 @@ export type GetViewCompatAliasResponse =
 
 export type GetWebsocketData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -26337,6 +33630,23 @@ export type GetWebsocketData = {
      */
     workspace_id?: string
     /**
+     * `X-Comfy-Project-ID` where a browser cannot send a header; both
+     * must agree when both are sent. Each `status` frame's
+     * `queue_remaining` is computed as `GET /api/prompt` computes it at
+     * that moment, in this project: every creator's runs for a role that
+     * reads them all, the caller's own otherwise. `status` frames are
+     * sent on connect and when the caller's own runs change state, so a
+     * count of every creator's runs is not refreshed when only another
+     * member's run changes. A frame whose count could not be read omits
+     * `queue_remaining`. The project is chosen when the socket opens, so
+     * a client that changes project reconnects. A project the caller
+     * cannot view refuses the upgrade with 404 `not_found`; a token
+     * socket that loses access to it is closed at its next credential
+     * re-check.
+     *
+     */
+    project_id?: string
+    /**
      * Stable client identifier used to associate the WebSocket
      * connection with the frontend session. If omitted, the server
      * generates one.
@@ -26349,7 +33659,7 @@ export type GetWebsocketData = {
 
 export type GetWebsocketErrors = {
   /**
-   * `code` is `workspace_id_invalid`: the `workspace_id` value is malformed, conflicts with `X-Comfy-Workspace-ID`, or, with the flag on, names another workspace than the token's own.
+   * `code` is `workspace_id_invalid`: the `workspace_id` value is malformed, conflicts with `X-Comfy-Workspace-ID`, or, with the flag on, names another workspace than the token's own. `project_id_invalid`: the `project_id` value is malformed or conflicts with `X-Comfy-Project-ID`.
    */
   400: ErrorResponse
   /**
@@ -26357,9 +33667,13 @@ export type GetWebsocketErrors = {
    */
   401: ErrorResponse
   /**
-   * A refused upgrade. A web session refusal has `code` `origin_not_allowed` (no `Origin`, or one that is not trusted), `cross_site_request` or `workspace_access_denied` (see the `WebSessionAuth` scheme). An unverified email or an account scheduled for deletion is `FORBIDDEN`. With the flag off, the cookie gets AuthTypeNotAllowedError instead.
+   * A refused upgrade. A web session refusal has `code` `origin_not_allowed` (no `Origin`, or one that is not trusted), `cross_site_request` or `workspace_access_denied` (see the `WebSessionAuth` scheme). An unverified email or an account scheduled for deletion is `FORBIDDEN`. With the flag off, the cookie gets AuthTypeNotAllowedError instead. A token bound to one project, used for another or where Projects is off, is `permission_denied`.
    */
   403: ForbiddenError
+  /**
+   * `code` is `not_found`: the project the request names is not one the caller can view.
+   */
+  404: ErrorResponse
 }
 
 export type GetWebsocketError = GetWebsocketErrors[keyof GetWebsocketErrors]

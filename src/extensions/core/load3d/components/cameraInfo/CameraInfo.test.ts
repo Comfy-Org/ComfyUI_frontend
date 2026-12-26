@@ -1,12 +1,12 @@
-import { render, screen } from '@testing-library/vue'
-import * as VueUse from '@vueuse/core'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import * as VueUse from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { fromPartial } from '@total-typescript/shoehorn'
-
+import { resolveSubjectModelFile } from '@/extensions/core/load3d/cameraInfo/subjectModelFile'
 import type { ComponentWidget } from '@/types/domWidget'
 
 const i18n = createI18n({
@@ -23,18 +23,18 @@ const i18n = createI18n({
           none: 'None',
           target: 'Target',
           cameraTranslate: 'Cam pos',
-          cameraRotate: 'Cam rot'
-        }
-      }
-    }
-  }
+          cameraRotate: 'Cam rot',
+        },
+      },
+    },
+  },
 })
 
 type ApiMocks = Record<string, ReturnType<typeof vi.fn>>
 
 const holder = vi.hoisted(() => ({
   modeRef: null as { value: string } | null,
-  api: null as ApiMocks | null
+  api: null as ApiMocks | null,
 }))
 
 vi.mock<unknown>(
@@ -49,13 +49,16 @@ vi.mock<unknown>(
       handleMouseLeave: vi.fn(),
       setGizmosVisible: vi.fn(),
       setTransformGizmoMode: vi.fn(),
-      setLookThrough: vi.fn()
+      setLookThrough: vi.fn(),
+      showSubjectModel: vi.fn(),
     }
     holder.modeRef = modeRef
     holder.api = api
     return { useCameraInfo: () => ({ ...api, mode: modeRef }) }
-  }
+  },
 )
+
+vi.mock(import('@/extensions/core/load3d/cameraInfo/subjectModelFile'))
 
 vi.mock(import('@vueuse/core'), { spy: true })
 
@@ -63,12 +66,12 @@ beforeEach(() => {
   vi.mocked(VueUse.useElementSize).mockReturnValue({
     width: ref(600),
     height: ref(400),
-    stop: vi.fn()
+    stop: vi.fn(),
   })
 })
 
 const liveGraphNodes = vi.hoisted(() => ({
-  reloads: new Set<() => void>()
+  reloads: new Set<() => void>(),
 }))
 
 vi.mock(import('@/composables/useLiveGraphNode'), async () => {
@@ -80,7 +83,7 @@ vi.mock(import('@/composables/useLiveGraphNode'), async () => {
       liveGraphNodes.reloads.add(reload)
       onScopeDispose(() => liveGraphNodes.reloads.delete(reload))
       return computed(() => node.value)
-    }
+    },
   }
 })
 
@@ -99,13 +102,13 @@ function renderComponent() {
     type: 'cameraInfo',
     get node() {
       return node
-    }
+    },
   })
   const rendered = render(CameraInfo, {
     props: { widget },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   function reloadGraph({ nodeKept }: { nodeKept: boolean }) {
     node = nodeKept ? fromPartial<WidgetNode>({}) : undefined
@@ -134,6 +137,21 @@ describe('CameraInfo toolbar', () => {
 
     unmount()
     expect(api().cleanup).toHaveBeenCalledOnce()
+  })
+
+  it('releases the viewport while its container is still in the document', () => {
+    const { unmount } = renderComponent()
+    const container = api().initialize.mock.lastCall?.[0]
+    const connectedAtCleanup: boolean[] = []
+    api().cleanup.mockImplementationOnce(() =>
+      connectedAtCleanup.push(
+        container instanceof HTMLElement && container.isConnected,
+      ),
+    )
+
+    unmount()
+
+    expect(connectedAtCleanup).toEqual([true])
   })
 
   it('toggles gizmo visibility when the gizmos button is clicked', async () => {
@@ -178,6 +196,35 @@ describe('CameraInfo toolbar', () => {
   })
 })
 
+describe('CameraInfo subject model', () => {
+  beforeEach(() => {
+    setMode('orbit')
+  })
+
+  it('shows the model file feeding the mesh input on mount', () => {
+    vi.mocked(resolveSubjectModelFile).mockReturnValue('3d/frog.obj')
+
+    renderComponent()
+
+    expect(api().showSubjectModel).toHaveBeenLastCalledWith('3d/frog.obj')
+  })
+
+  it('follows the model file as it changes and clears', async () => {
+    const modelFile = ref<string>()
+    vi.mocked(resolveSubjectModelFile).mockImplementation(() => modelFile.value)
+    renderComponent()
+    expect(api().showSubjectModel).toHaveBeenLastCalledWith(undefined)
+
+    modelFile.value = 'robot.glb'
+    await nextTick()
+    expect(api().showSubjectModel).toHaveBeenLastCalledWith('robot.glb')
+
+    modelFile.value = undefined
+    await nextTick()
+    expect(api().showSubjectModel).toHaveBeenLastCalledWith(undefined)
+  })
+})
+
 describe('CameraInfo transform gizmo reconciliation', () => {
   beforeEach(() => {
     setMode('orbit')
@@ -191,7 +238,7 @@ describe('CameraInfo transform gizmo reconciliation', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cam rot' }))
     expect(api().setTransformGizmoMode).toHaveBeenLastCalledWith(
-      'camera-rotate'
+      'camera-rotate',
     )
 
     setMode('orbit')
@@ -214,7 +261,7 @@ describe('CameraInfo transform gizmo reconciliation', () => {
     await nextTick()
 
     expect(api().setTransformGizmoMode).toHaveBeenLastCalledWith(
-      'camera-rotate'
+      'camera-rotate',
     )
   })
 

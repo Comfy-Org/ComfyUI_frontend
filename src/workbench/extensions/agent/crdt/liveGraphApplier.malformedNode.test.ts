@@ -1,20 +1,20 @@
 import {
   applyOps,
   nodesMap,
-  OPAQUE_WIDGETS_KEY
+  OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'
@@ -26,7 +26,47 @@ class TestSink extends LGraphNode {
   }
 }
 
-const CATALOG: WidgetCatalog = { types: { TestSink: { widget_order: [] } } }
+/** Shaped like cg-use-everywhere's node: one declared input, grown on connect. */
+class AnythingEverywhere extends LGraphNode {
+  constructor() {
+    super('Anything Everywhere')
+    this.addInput('anything', '*')
+  }
+}
+
+class TestSource extends LGraphNode {
+  constructor() {
+    super('Test Source')
+    this.addOutput('value', '*')
+  }
+}
+
+const SAM3_INPUTS = [
+  ['sam3_model', 'SAM3_MODEL'],
+  ['images', 'IMAGE'],
+  ['positive_points', 'STRING'],
+  ['negative_points', 'STRING'],
+  ['bbox', 'BBOX'],
+  ['mask', 'MASK'],
+  ['frame_index', 'INT'],
+] as const
+
+/** Seven declared inputs, as the core SAM3_VideoTrack node has. */
+class Sam3VideoTrack extends LGraphNode {
+  constructor() {
+    super('SAM3_VideoTrack')
+    for (const [name, type] of SAM3_INPUTS) this.addInput(name, type)
+  }
+}
+
+const CATALOG: WidgetCatalog = {
+  types: {
+    TestSink: { widget_order: [] },
+    TestSource: { widget_order: [] },
+    'Anything Everywhere': { widget_order: [] },
+    SAM3_VideoTrack: { widget_order: [] },
+  },
+}
 const CONTEXT = { actor: 'agent:test:turn-1', opIds: ['op-1'] }
 const HUMAN_ACTOR = 'human:user-1:tab-1'
 const NODE_ID = 149
@@ -38,7 +78,7 @@ function sinkNode(slot: Record<string, unknown>) {
     type: 'TestSink',
     pos: [400, 0],
     size: [200, 100],
-    inputs: [slot]
+    inputs: [slot],
   }
 }
 
@@ -69,18 +109,27 @@ function diagnosticStringChars(value: unknown): number {
   if (Array.isArray(value)) {
     return value.reduce(
       (total, entry) => total + diagnosticStringChars(entry),
-      0
+      0,
     )
   }
   if (value === null || typeof value !== 'object') return 0
   return Object.values(value).reduce(
     (total, entry) => total + diagnosticStringChars(entry),
-    0
+    0,
   )
+}
+
+function stampAsOperation(doc: Y.Doc, actor = HUMAN_ACTOR) {
+  doc
+    .getMap('__stamps')
+    .set(JSON.stringify(['node', String(NODE_ID)]), [1, actor, 'op-1'])
 }
 
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSink', TestSink)
+  LiteGraph.registerNodeType('TestSource', TestSource)
+  LiteGraph.registerNodeType('Anything Everywhere', AnythingEverywhere)
+  LiteGraph.registerNodeType('SAM3_VideoTrack', Sam3VideoTrack)
 })
 
 describe('LiveGraphApplier malformed node report', () => {
@@ -88,7 +137,7 @@ describe('LiveGraphApplier malformed node report', () => {
     const slot = { name: 'image', link: null }
     const { graph, doc, applyCollected } = setup({
       nodes: [sinkNode(slot)],
-      links: []
+      links: [],
     })
 
     applyCollected()
@@ -97,7 +146,7 @@ describe('LiveGraphApplier malformed node report', () => {
     const [error, options] = onlyReport()
     expect(error).toHaveProperty(
       'message',
-      'Document node 149 (TestSink) is malformed: inputs.0.type Invalid input'
+      'Document node 149 (TestSink) is malformed: inputs.0.type Invalid input',
     )
     expect(options).toMatchObject({
       errorType: 'agent_graph_node_malformed',
@@ -107,24 +156,108 @@ describe('LiveGraphApplier malformed node report', () => {
         issues: 'inputs.0.type Invalid input',
         classType: 'TestSink',
         valueShapes: 'inputs.0.type invalid_union absent',
-        producer: { origin: 'unstamped' }
-      }
+        producer: { origin: 'unstamped' },
+      },
     })
     expect(nodesMap(doc).get('149')?.toJSON().inputs).toEqual([slot])
+  })
+
+  it('names the keys a slot does carry when its name is absent', () => {
+    const { doc, applyCollected } = setup({
+      nodes: [
+        sinkNode({
+          type: 'INT',
+          link: null,
+          widget: { name: 'seed' },
+          label: 'seed',
+        }),
+      ],
+      links: [],
+    })
+    stampAsOperation(doc)
+
+    applyCollected()
+
+    expect(onlyReportContext()).toMatchObject({
+      valueShapes: 'inputs.0.name invalid_type absent',
+      absentKeyParents:
+        'inputs.0 {label:string,link:null,type:string,widget:object:1}',
+    })
+  })
+
+  it('counts keys outside the slot schema instead of naming them', () => {
+    const { doc, applyCollected } = setup({
+      nodes: [sinkNode({ type: 'INT', link: null, customerProjectAlpha: 1 })],
+      links: [],
+    })
+    stampAsOperation(doc)
+
+    applyCollected()
+
+    const parents = String(onlyReportContext().absentKeyParents)
+    expect(parents).toBe('inputs.0 {link:null,type:string,other:1}')
+    expect(parents).not.toContain('customerProjectAlpha')
+  })
+
+  it('leaves absentKeyParents empty when no required key is absent', () => {
+    const { applyCollected } = setup({
+      nodes: [sinkNode({ name: 'image', type: null, link: null })],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(onlyReportContext()).toMatchObject({ absentKeyParents: '' })
+  })
+
+  it('shapes each parent once and a bounded number of parents', () => {
+    const { doc, applyCollected } = setup({
+      nodes: [
+        {
+          ...sinkNode({}),
+          inputs: Array.from({ length: 10 }, () => ({ link: null })),
+        },
+      ],
+      links: [],
+    })
+    stampAsOperation(doc)
+
+    applyCollected()
+
+    const parents = String(onlyReportContext().absentKeyParents).split('; ')
+    expect(parents).toEqual([
+      'inputs.0 {link:null}',
+      'inputs.1 {link:null}',
+      'inputs.2 {link:null}',
+      'inputs.3 {link:null}',
+      '+6',
+    ])
   })
 
   it('creates a node whose slot type is a list of types', () => {
     const { graph, applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', type: ['IMAGE', 'MASK'], link: null })],
-      links: []
+      links: [],
     })
 
     applyCollected()
 
     expect(graph.getNodeById(toNodeId(NODE_ID))?.inputs[0]?.type).toEqual([
       'IMAGE',
-      'MASK'
+      'MASK',
     ])
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('creates a node whose combo slot type has an empty option list', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [sinkNode({ name: 'sampler', type: [], link: null })],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(graph.getNodeById(toNodeId(NODE_ID))?.inputs[0]?.type).toEqual([])
     expect(reportError).not.toHaveBeenCalled()
   })
 
@@ -133,17 +266,17 @@ describe('LiveGraphApplier malformed node report', () => {
     (mode) => {
       const { graph, doc, applyCollected } = setup({
         nodes: [sinkNode({ name: 'image', type: 'IMAGE', link: null })],
-        links: []
+        links: [],
       })
       nodesMap(doc).get(String(NODE_ID))?.set('mode', mode)
 
       applyCollected()
 
       expect(graph.getNodeById(toNodeId(NODE_ID))?.mode).toBe(
-        LGraphEventMode.ALWAYS
+        LGraphEventMode.ALWAYS,
       )
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('keeps the live mode when the document mode stops being a number', () => {
@@ -151,10 +284,10 @@ describe('LiveGraphApplier malformed node report', () => {
       nodes: [
         {
           ...sinkNode({ name: 'image', type: 'IMAGE', link: null }),
-          mode: LGraphEventMode.BYPASS
-        }
+          mode: LGraphEventMode.BYPASS,
+        },
       ],
-      links: []
+      links: [],
     })
     applyCollected()
 
@@ -174,7 +307,7 @@ describe('LiveGraphApplier malformed node report', () => {
   it('reports an opaque widget record with a length key instead of configuring from it', () => {
     const { graph, doc, applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', type: 'IMAGE', link: null })],
-      links: []
+      links: [],
     })
     const node = nodesMap(doc).get(String(NODE_ID))
     assert(node instanceof Y.Map)
@@ -185,7 +318,7 @@ describe('LiveGraphApplier malformed node report', () => {
     expect(graph.getNodeById(toNodeId(NODE_ID))).toBeNull()
     const [, options] = onlyReport()
     expect(options).toMatchObject({
-      context: { valueShapes: `${OPAQUE_WIDGETS_KEY} custom object:2` }
+      context: { valueShapes: `${OPAQUE_WIDGETS_KEY} custom object:2` },
     })
   })
 
@@ -194,18 +327,17 @@ describe('LiveGraphApplier malformed node report', () => {
     [{ name: 'image', type: undefined }, 'invalid_union undefined'],
     [{ name: 'image', type: null }, 'invalid_union null'],
     [{ name: 'image', type: true }, 'invalid_union boolean'],
-    [{ name: 'image', type: [] }, 'too_small array:0[]'],
     [{ name: 'image', type: {} }, 'invalid_union object:0'],
     [{ name: 'image', type: { name: 'IMAGE' } }, 'invalid_union object:1'],
     [{ name: 'image', type: [0, 0] }, 'invalid_union array:2[number,number]'],
     [
       { name: 'image', type: [null, 'IMAGE'] },
-      'invalid_union array:2[null,string]'
+      'invalid_union array:2[null,string]',
     ],
     [
       { name: 'image', type: ['IMAGE', [1]] },
-      'invalid_union array:2[string,array]'
-    ]
+      'invalid_union array:2[string,array]',
+    ],
   ])(
     'separates %o, which zod collapses to one message, as %s',
     ([slot, issue]) => {
@@ -215,17 +347,17 @@ describe('LiveGraphApplier malformed node report', () => {
 
       const [, options] = onlyReport()
       expect(options).toMatchObject({
-        context: { valueShapes: `inputs.0.type ${issue}` }
+        context: { valueShapes: `inputs.0.type ${issue}` },
       })
-    }
+    },
   )
 
   it('keeps the real array length while shaping a bounded number of elements', () => {
     const { applyCollected } = setup({
       nodes: [
-        sinkNode({ name: 'image', type: Array.from({ length: 40 }, () => 0) })
+        sinkNode({ name: 'image', type: Array.from({ length: 40 }, () => 0) }),
       ],
-      links: []
+      links: [],
     })
 
     applyCollected()
@@ -242,32 +374,32 @@ describe('LiveGraphApplier malformed node report', () => {
         {
           ...sinkNode({ name: 'image' }),
           inputs: Array.from({ length: 60 }, (_, index) => ({
-            name: `slot${index}`
-          }))
-        }
+            name: `slot${index}`,
+          })),
+        },
       ],
-      links: []
+      links: [],
     })
     doc
       .getMap('__stamps')
       .set(JSON.stringify(['node', String(NODE_ID)]), [
         1,
         HUMAN_ACTOR,
-        'op'.repeat(800)
+        'op'.repeat(800),
       ])
 
     applyCollected()
 
     const context = onlyReportContext()
     expect(diagnosticStringChars(context)).toBeLessThanOrEqual(
-      DIAGNOSTIC_BUDGET
+      DIAGNOSTIC_BUDGET,
     )
     expect(context).toMatchObject({ nodeId: '149', classType: 'TestSink' })
     expect(context.valueShapes).toBe('')
     expect(context.producer).toMatchObject({
       origin: 'operation',
       actorKind: 'human',
-      opId: expect.stringMatching(/\+\d+$/)
+      opId: expect.stringMatching(/\+\d+$/),
     })
   })
 
@@ -280,11 +412,11 @@ describe('LiveGraphApplier malformed node report', () => {
       'many-short-strings',
       'many short strings',
       'agent_graph_many_short_strings',
-      { values: Array.from({ length: 600 }, () => 'aa') }
+      { values: Array.from({ length: 600 }, () => 'aa') },
     ])
 
     expect(diagnosticStringChars(onlyReportContext())).toBeLessThanOrEqual(
-      DIAGNOSTIC_BUDGET
+      DIAGNOSTIC_BUDGET,
     )
   })
 
@@ -299,10 +431,10 @@ describe('LiveGraphApplier malformed node report', () => {
       node_id: NODE_ID,
       class_type: 'TestSink',
       pos: [400, 0],
-      node: sinkNode({ name: 'image', type: null })
+      node: sinkNode({ name: 'image', type: null }),
     } satisfies Op
     expect(applyOps(doc, [add], CATALOG).outcomes).toEqual([
-      { op_id: add.op_id, outcome: 'applied' }
+      { op_id: add.op_id, outcome: 'applied' },
     ])
 
     applier.applyChanges(doc, collector.take(), CONTEXT)
@@ -317,19 +449,19 @@ describe('LiveGraphApplier malformed node report', () => {
           origin: 'operation',
           actorKind: 'human',
           opId: add.op_id,
-          version: 1
-        }
-      }
+          version: 1,
+        },
+      },
     })
     expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain(
-      'user-1'
+      'user-1',
     )
   })
 
   it('still reports when the producer ledger is unreadable', () => {
     const { doc, applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', link: null })],
-      links: []
+      links: [],
     })
     doc.getMap('meta').set('schema_version', 'unreadable')
 
@@ -337,17 +469,17 @@ describe('LiveGraphApplier malformed node report', () => {
 
     const [, options] = onlyReport()
     expect(options).toMatchObject({
-      context: { producer: { origin: 'unreadable' } }
+      context: { producer: { origin: 'unreadable' } },
     })
   })
 
   it.for<[string, unknown]>([
     ['a non-array stamp', 'malformed'],
-    ['a stamp whose version is not a number', ['1', 'agent:a:b', 'op-1']]
+    ['a stamp whose version is not a number', ['1', 'agent:a:b', 'op-1']],
   ])('reports %s as an unreadable producer', ([, stamp]) => {
     const { doc, applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', link: null })],
-      links: []
+      links: [],
     })
     doc.getMap('__stamps').set(JSON.stringify(['node', String(NODE_ID)]), stamp)
 
@@ -355,14 +487,14 @@ describe('LiveGraphApplier malformed node report', () => {
 
     const [, options] = onlyReport()
     expect(options).toMatchObject({
-      context: { producer: { origin: 'unreadable' } }
+      context: { producer: { origin: 'unreadable' } },
     })
   })
 
   it('reports a node that stays malformed once, not once per frame that reads it', () => {
     const { doc, collector, applier, applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', link: null })],
-      links: []
+      links: [],
     })
     applyCollected()
 
@@ -377,7 +509,7 @@ describe('LiveGraphApplier malformed node report', () => {
   it('reports again after the node is repaired and malformed a second time', () => {
     const { doc, collector, applier, applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', link: null })],
-      links: []
+      links: [],
     })
     applyCollected()
     onlyReport()
@@ -397,12 +529,189 @@ describe('LiveGraphApplier malformed node report', () => {
     }
 
     reslot({ name: 'image', type: 'IMAGE', link: null }, 'repaired')
-    reslot({ name: 'image', type: [], link: null }, 'broken again')
+    reslot({ name: 'image', type: {}, link: null }, 'broken again')
 
     const calls = vi.mocked(reportError).mock.calls
     expect(calls).toHaveLength(2)
     expect(calls[1]?.[1]).toMatchObject({
-      context: { valueShapes: 'inputs.0.type too_small array:0[]' }
+      context: { valueShapes: 'inputs.0.type invalid_union object:0' },
     })
   })
+})
+
+describe('LiveGraphApplier unnamed slots in a user workflow', () => {
+  function onlyToleranceReport() {
+    const [error, options] = onlyReport()
+    expect(options).toMatchObject({
+      errorType: 'agent_graph_node_unnamed_slot_tolerated',
+      level: 'warning',
+      sentryMode: 'never',
+    })
+    return { error, options }
+  }
+
+  it('creates an Anything Everywhere node whose grown inputs carry only a link', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          id: NODE_ID,
+          type: 'Anything Everywhere',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [
+            { name: 'anything', type: '*', link: null },
+            { link: 31 },
+            { link: 32 },
+          ],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    expect(node?.inputs.map(({ name, type }) => [name, type])).toEqual([
+      ['anything', '*'],
+      ['', '*'],
+      ['', '*'],
+    ])
+    const { options } = onlyToleranceReport()
+    expect(options.context).toMatchObject({
+      nodeId: String(NODE_ID),
+      classType: 'Anything Everywhere',
+      slots: 'inputs.1; inputs.2',
+    })
+  })
+
+  it('lands links on the unnamed inputs at their document index', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+        { id: 2, type: 'TestSource', pos: [0, 100], size: [100, 50] },
+        {
+          id: NODE_ID,
+          type: 'Anything Everywhere',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [
+            { name: 'anything', type: '*', link: null },
+            { link: 31 },
+            { link: 32 },
+          ],
+        },
+      ],
+      links: [
+        [31, 1, 0, NODE_ID, 1, '*'],
+        [32, 2, 0, NODE_ID, 2, '*'],
+      ],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    const origins = node?.inputs.map((input) =>
+      input.link == null ? null : graph.links.get(input.link)?.origin_id,
+    )
+    expect(origins).toEqual([null, toNodeId(1), toNodeId(2)])
+  })
+
+  it('still skips an unnamed user-workflow slot whose type is null', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [sinkNode({ type: null, link: null })],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(graph.getNodeById(toNodeId(NODE_ID))).toBeNull()
+    expect(onlyReport()[1]).toMatchObject({
+      errorType: 'agent_graph_node_malformed',
+    })
+  })
+
+  it('creates a SAM3_VideoTrack node whose extra eighth input has no name', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          id: NODE_ID,
+          type: 'SAM3_VideoTrack',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [
+            ...SAM3_INPUTS.map(([name, type]) => ({ name, type, link: null })),
+            { type: 'INT', link: null },
+          ],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    expect(node?.inputs).toHaveLength(8)
+    expect(node?.inputs[6]?.name).toBe('frame_index')
+    expect(node?.inputs[7]).toMatchObject({ name: '', type: 'INT' })
+    const { options } = onlyToleranceReport()
+    expect(options.context).toMatchObject({ slots: 'inputs.7' })
+  })
+
+  it('tolerates an unnamed output as it does an unnamed input', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          ...sinkNode({ name: 'image', type: 'IMAGE', link: null }),
+          outputs: [{ links: [] }],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(graph.getNodeById(toNodeId(NODE_ID))?.outputs[0]).toMatchObject({
+      name: '',
+      type: '*',
+    })
+    expect(onlyToleranceReport().options.context).toMatchObject({
+      slots: 'outputs.0',
+    })
+  })
+
+  it('tolerates the node once, not once per frame that reads it', () => {
+    const { doc, collector, applier, applyCollected } = setup({
+      nodes: [sinkNode({ type: 'IMAGE', link: null })],
+      links: [],
+    })
+    applyCollected()
+
+    doc.transact(() => {
+      nodesMap(doc).get(String(NODE_ID))?.set('title', 'renamed')
+    })
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    onlyToleranceReport()
+  })
+
+  it.for<[string, string]>([
+    ['an agent', 'agent:thread-1:turn-1'],
+    ['a human', HUMAN_ACTOR],
+  ])(
+    'still skips and reports a node %s operation wrote with an unnamed slot',
+    ([, actor]) => {
+      const { graph, doc, applyCollected } = setup({
+        nodes: [sinkNode({ type: 'IMAGE', link: null })],
+        links: [],
+      })
+      stampAsOperation(doc, actor)
+
+      applyCollected()
+
+      expect(graph.getNodeById(toNodeId(NODE_ID))).toBeNull()
+      expect(onlyReport()[1]).toMatchObject({
+        errorType: 'agent_graph_node_malformed',
+      })
+    },
+  )
 })

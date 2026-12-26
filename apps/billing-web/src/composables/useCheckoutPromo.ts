@@ -1,19 +1,18 @@
-import { computed, shallowReadonly, shallowRef } from 'vue'
-
 import type { PreviewSubscribeResult } from '@comfyorg/account-core/billing'
+import { computed, shallowReadonly, shallowRef } from 'vue'
 
 import type {
   PromoEntry,
   PromoEntryEvent,
-  PromoPrefill
+  PromoPrefill,
 } from '@/checkout/promoEntry'
 import {
   hasUnappliedDraft,
   initialPromoEntry,
   promoRejectionOf,
-  reducePromoEntry
+  reducePromoEntry,
 } from '@/checkout/promoEntry'
-import type { PromoMemory } from '@/checkout/promoMemory'
+import type { PromoMemory, PromoRemoval } from '@/checkout/promoMemory'
 import { codeToRemember } from '@/checkout/promoMemory'
 
 interface CheckoutPromoOptions {
@@ -25,6 +24,7 @@ interface CheckoutPromoOptions {
   readonly requote: (promotionCode?: string) => Promise<PreviewSubscribeResult>
   /** Where an applied code outlives a reload or a provider return. */
   readonly memory: PromoMemory
+  readonly removal?: PromoRemoval
 }
 
 /**
@@ -37,11 +37,25 @@ export function useCheckoutPromo({
   prefill,
   live,
   requote,
-  memory
+  memory,
+  removal,
 }: CheckoutPromoOptions) {
   const entry = shallowRef<PromoEntry>(
-    initialPromoEntry(prefill, memory.recall())
+    initialPromoEntry(
+      prefill?.promotionCode !== undefined &&
+        removal?.removed(prefill.promotionCode)
+        ? undefined
+        : prefill,
+      memory.recall(),
+    ),
   )
+
+  function isCarriedCode(code: string): boolean {
+    return (
+      prefill?.promotionCode !== undefined &&
+      code.toUpperCase() === prefill.promotionCode.trim().toUpperCase()
+    )
+  }
 
   function dispatch(event: PromoEntryEvent) {
     const kept = codeToRemember(entry.value)
@@ -70,36 +84,56 @@ export function useCheckoutPromo({
     dispatch(
       code === undefined
         ? { type: 'applyRejected', reason: 'invalid' }
-        : { type: 'applyAccepted', code }
+        : { type: 'applyAccepted', code },
     )
   }
 
+  function holdsCarriedCode(): boolean {
+    const current = entry.value
+    return (
+      current.kind === 'editing' &&
+      prefill?.promotionCode !== undefined &&
+      current.draft === prefill.promotionCode
+    )
+  }
+
+  async function applyCarried(claim: () => boolean): Promise<boolean> {
+    if (!holdsCarriedCode() || !live() || !claim()) return false
+    await apply()
+    return true
+  }
+
   async function remove() {
-    if (!live() || entry.value.kind !== 'applied') return
+    const current = entry.value
+    if (!live() || current.kind !== 'applied') return
     dispatch({ type: 'removeRequested' })
     const result = await requote()
     dispatch({
-      type: result.status === 'ok' ? 'removeSettled' : 'removeFailed'
+      type: result.status === 'ok' ? 'removeSettled' : 'removeFailed',
     })
+    if (result.status === 'ok' && isCarriedCode(current.code))
+      removal?.remember(current.code)
   }
 
   return {
     entry: shallowReadonly(entry),
     /** A re-quote for the code is in flight, so the price on screen is not final. */
     busy: computed(
-      () => entry.value.kind === 'applying' || entry.value.kind === 'removing'
+      () => entry.value.kind === 'applying' || entry.value.kind === 'removing',
     ),
     unapplied: computed(() => hasUnappliedDraft(entry.value)),
     appliedCode: computed(() =>
-      entry.value.kind === 'applied' ? entry.value.code : undefined
+      entry.value.kind === 'applied' ? entry.value.code : undefined,
     ),
     open: () => intend({ type: 'opened' }),
     edit: (draft: string) => intend({ type: 'edited', draft }),
     dismiss: () => intend({ type: 'dismissed' }),
     apply,
+    /** Applies the code the entry URL carried, while the field still holds it untouched and `claim` grants the attempt; resolves whether it tried. */
+    applyCarried,
     remove,
     expire: () => dispatch({ type: 'expired' }),
     /** The quote takes no code, so whatever the link carried is dropped. */
-    withdraw: () => dispatch({ type: 'dismissed' })
+    withdraw: () => dispatch({ type: 'dismissed' }),
   }
 }

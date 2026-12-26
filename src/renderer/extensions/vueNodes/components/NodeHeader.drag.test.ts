@@ -4,15 +4,16 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
 import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyApp } from '@/scripts/app'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
+import type { ComfyApp } from '@/scripts/app'
 
 const mockApp = vi.hoisted(() => {
   let rootGraph: LGraph | undefined
@@ -22,7 +23,7 @@ const mockApp = vi.hoisted(() => {
     },
     set rootGraph(graph: LGraph | undefined) {
       rootGraph = graph
-    }
+    },
   }
 })
 
@@ -37,8 +38,8 @@ vi.mock(import('@/scripts/app'), async () => {
       nodeOutputs: {},
       nodePreviewImages: {},
       canvas: { setDirty: vi.fn() },
-      dragOverNode: null
-    })
+      dragOverNode: null,
+    }),
   }
 })
 
@@ -49,7 +50,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const pointerY = 20
@@ -59,6 +60,8 @@ function renderNode() {
   const graph = new LGraph()
   mockApp.rootGraph = graph
   useCanvasStore().currentGraph = graph
+  // Upstream ignores node presses while no canvas is mounted.
+  useCanvasStore().canvas = { allow_interaction: true } as LGraphCanvas
   const nodeData: NodeState = {
     id: toNodeId('1'),
     graphId: graph.id,
@@ -68,13 +71,13 @@ function renderNode() {
     flags: {},
     inputs: [],
     outputs: [],
-    properties: {}
+    properties: {},
   }
   return render(LGraphNode, {
     props: { nodeData },
     global: {
-      plugins: [getActivePinia()!, i18n]
-    }
+      plugins: [getActivePinia()!, i18n],
+    },
   })
 }
 
@@ -83,30 +86,30 @@ async function press(
   header: HTMLElement,
   x: number,
   distance: number,
-  move: boolean
+  move: boolean,
 ) {
   const end = x + distance
   await user.pointer({
     keys: '[MouseLeft>]',
     target: header,
-    coords: { x, y: pointerY }
+    coords: { x, y: pointerY },
   })
   if (move) {
     await user.pointer({
       target: header,
-      coords: { x: end, y: pointerY }
+      coords: { x: end, y: pointerY },
     })
   }
   await user.pointer({
     keys: '[/MouseLeft]',
     target: header,
-    coords: { x: end, y: pointerY }
+    coords: { x: end, y: pointerY },
   })
 }
 
 async function doubleClickHeader(header: HTMLElement) {
   header.dispatchEvent(
-    new MouseEvent('dblclick', { bubbles: true, cancelable: true })
+    new MouseEvent('dblclick', { bubbles: true, cancelable: true }),
   )
   await nextTick()
 }
@@ -120,8 +123,8 @@ function cancelPointer(header: HTMLElement, x: number) {
       clientX: x,
       clientY: pointerY,
       button: 0,
-      buttons: 0
-    })
+      buttons: 0,
+    }),
   )
 }
 
@@ -131,26 +134,26 @@ describe('NodeHeader title rename', () => {
       name: 'opens the title editor after a stationary double-click',
       distance: () => 0,
       move: false,
-      showsEditor: true
+      showsEditor: true,
     },
     {
       name: 'opens the title editor when the second press stays inside the click drift',
       distance: () => CanvasPointer.maxClickDrift,
       move: true,
-      showsEditor: true
+      showsEditor: true,
     },
     {
       name: 'keeps the title editor closed when the second press moves past the click drift',
       distance: () => CanvasPointer.maxClickDrift + 1,
       move: true,
-      showsEditor: false
+      showsEditor: false,
     },
     {
       name: 'keeps the title editor closed when the second press is released past the click drift',
       distance: () => CanvasPointer.maxClickDrift + 1,
       move: false,
-      showsEditor: false
-    }
+      showsEditor: false,
+    },
   ])('$name', async ({ distance, move, showsEditor }) => {
     renderNode()
     const header = screen.getByTestId('node-header-1')
@@ -186,11 +189,11 @@ describe('NodeHeader title rename', () => {
     await user.pointer({
       keys: '[MouseLeft>]',
       target: header,
-      coords: { x: 10, y: pointerY }
+      coords: { x: 10, y: pointerY },
     })
     await user.pointer({
       target: header,
-      coords: { x: end, y: pointerY }
+      coords: { x: end, y: pointerY },
     })
     cancelPointer(header, end)
     await press(userEvent.setup(), header, 12, 0, false)

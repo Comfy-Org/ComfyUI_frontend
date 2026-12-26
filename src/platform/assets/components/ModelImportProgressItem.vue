@@ -1,18 +1,18 @@
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
-import type { TaskId } from '@/platform/tasks/services/taskService'
 import type { AssetDownload } from '@/platform/assets/stores/assetDownloadStore'
-import { isDownloadCancelled } from '@/platform/assets/stores/assetDownloadStore'
-import { cn } from '@comfyorg/tailwind-utils'
+import { isDownloadCanceled } from '@/platform/assets/stores/assetDownloadStore'
+import type { TaskId } from '@/platform/tasks/services/taskService'
 
-const { job, isCancelling = false } = defineProps<{
+const { job, isCanceling = false } = defineProps<{
   job: AssetDownload
-  isCancelling?: boolean
+  isCanceling?: boolean
 }>()
 const emit = defineEmits<{ cancel: [taskId: TaskId] }>()
 
@@ -23,7 +23,16 @@ const isCompleted = computed(() => job.status === 'completed')
 const isFailed = computed(() => job.status === 'failed')
 const isRunning = computed(() => job.status === 'running')
 const isPending = computed(() => job.status === 'created')
-const isCancelled = computed(() => isDownloadCancelled(job.status))
+const isCanceled = computed(() => isDownloadCanceled(job.status))
+const isBuildModel = computed(() => job.source === 'build')
+const runningLabel = computed(() => {
+  const step = job.buildStep
+  if (!step) return `${progressPercent.value}%`
+  if (step.kind === 'deploying') return t('progressToast.deploying')
+  if (step.step === undefined || step.of === undefined)
+    return t('progressToast.building')
+  return t('progressToast.buildingStep', { step: step.step, of: step.of })
+})
 </script>
 
 <template>
@@ -44,11 +53,15 @@ const isCancelled = computed(() => isDownloadCancelled(job.status))
 
       <template v-else-if="isCompleted">
         <Badge variant="label" severity="contrast">
-          {{ t('progressToast.finished') }}
+          {{
+            isBuildModel
+              ? t('progressToast.ready')
+              : t('progressToast.finished')
+          }}
         </Badge>
       </template>
 
-      <template v-else-if="isCancelled">
+      <template v-else-if="isCanceled">
         <Badge variant="label" severity="secondary">
           {{ t('electronFileDownload.cancelled') }}
         </Badge>
@@ -56,7 +69,7 @@ const isCancelled = computed(() => isDownloadCancelled(job.status))
 
       <template v-else-if="isRunning">
         <Loader size="sm" class="text-foreground" />
-        <span class="text-xs"> {{ progressPercent }}% </span>
+        <span class="text-xs">{{ runningLabel }}</span>
       </template>
 
       <template v-else-if="isPending">
@@ -66,14 +79,13 @@ const isCancelled = computed(() => isDownloadCancelled(job.status))
       </template>
 
       <Button
-        v-if="isRunning || isPending"
+        v-if="(isRunning || isPending) && !isBuildModel"
         variant="muted-textonly"
         size="sm"
-        :aria-label="t('electronFileDownload.cancel')"
-        :disabled="isCancelling"
+        :disabled="isCanceling"
         @click="emit('cancel', job.taskId)"
       >
-        {{ t('g.cancel') }}
+        {{ t('electronFileDownload.cancel') }}
       </Button>
     </div>
   </div>

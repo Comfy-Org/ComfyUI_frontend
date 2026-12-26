@@ -1,30 +1,30 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 import { app } from '@/scripts/app'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const deprecatedTypes = new Set([
   'ImageBatch',
   'NoReplacement',
-  'UninstalledTarget'
+  'UninstalledTarget',
 ])
 
 function createNode(type: string): LGraphNode {
   class ComfyNode extends LGraphNode {
     static override nodeData = {
       name: type,
-      deprecated: deprecatedTypes.has(type)
+      deprecated: deprecatedTypes.has(type),
     }
   }
   return new ComfyNode(type, type)
@@ -37,21 +37,21 @@ function replacementTo(oldId: string, newId: string): NodeReplacement[] {
       old_node_id: oldId,
       old_widget_ids: null,
       input_mapping: null,
-      output_mapping: null
-    }
+      output_mapping: null,
+    },
   ]
 }
 
 function listedNodeIds(): unknown[] {
   return useDeprecatedNodesStore().nodeTypes.map((nodeType) =>
-    typeof nodeType === 'string' ? nodeType : nodeType.nodeId
+    typeof nodeType === 'string' ? nodeType : nodeType.nodeId,
   )
 }
 
 function setNodeMode(
   graph: LGraph,
   node: LGraphNode,
-  newMode: LGraphEventMode
+  newMode: LGraphEventMode,
 ): void {
   const oldMode = node.mode
   node.mode = newMode
@@ -60,7 +60,7 @@ function setNodeMode(
     nodeId: node.id,
     property: 'mode',
     oldValue: oldMode,
-    newValue: newMode
+    newValue: newMode,
   })
 }
 
@@ -69,11 +69,11 @@ beforeEach(() => {
   useNodeReplacementStore().replacements = {
     ImageBatch: replacementTo('ImageBatch', 'BatchImagesNode'),
     KSampler: replacementTo('KSampler', 'BatchImagesNode'),
-    UninstalledTarget: replacementTo('UninstalledTarget', 'NotInstalled')
+    UninstalledTarget: replacementTo('UninstalledTarget', 'NotInstalled'),
   }
   LiteGraph.registerNodeType(
     'BatchImagesNode',
-    class BatchImagesNode extends LGraphNode {}
+    class BatchImagesNode extends LGraphNode {},
   )
 })
 
@@ -83,38 +83,38 @@ describe('useDeprecatedNodesStore rescan', () => {
       name: 'a deprecated node with an installed replacement',
       type: 'ImageBatch',
       mode: LGraphEventMode.ALWAYS,
-      expected: ['1']
+      expected: ['1'],
     },
     {
       name: 'a node that is not deprecated',
       type: 'KSampler',
       mode: LGraphEventMode.ALWAYS,
-      expected: []
+      expected: [],
     },
     {
       name: 'a deprecated node without a replacement',
       type: 'NoReplacement',
       mode: LGraphEventMode.ALWAYS,
-      expected: []
+      expected: [],
     },
     {
       name: 'a replacement that is not installed',
       type: 'UninstalledTarget',
       mode: LGraphEventMode.ALWAYS,
-      expected: []
+      expected: [],
     },
     {
       name: 'a bypassed deprecated node',
       type: 'ImageBatch',
       mode: LGraphEventMode.BYPASS,
-      expected: []
+      expected: [],
     },
     {
       name: 'a muted deprecated node',
       type: 'ImageBatch',
       mode: LGraphEventMode.NEVER,
-      expected: []
-    }
+      expected: [],
+    },
   ])('lists $expected for $name', ({ type, mode, expected }) => {
     const graph = new LGraph()
     const node = createNode(type)

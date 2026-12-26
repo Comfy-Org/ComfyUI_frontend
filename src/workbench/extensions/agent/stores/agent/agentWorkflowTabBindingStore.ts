@@ -1,14 +1,20 @@
-import { useEventListener, useLocalStorage } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { toRaw, watch } from 'vue'
+import { computed, shallowReactive, toRaw, watch } from 'vue'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import {
+  lenientJsonSerializer,
+  useSafeLocalStorage,
+} from '@/platform/storage/useSafeStorage'
 import { areWorkflowIdsEquivalent } from '@/platform/workflow/core/utils/workflowId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getWorkspaceId,
-  StorageKeys
+  getAccountStorageScope,
+  StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 
 const BINDING_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -42,14 +48,14 @@ function isPersistedBinding(value: unknown): value is PersistedBinding {
 
 function liveBindings(
   bindings: Record<string, unknown>,
-  now: number
+  now: number,
 ): PersistedBindings {
   return Object.fromEntries(
     Object.entries(bindings).filter(
       (entry): entry is [string, PersistedBinding] =>
         isPersistedBinding(entry[1]) &&
-        entry[1].confirmedAt + BINDING_TTL_MS >= now
-    )
+        entry[1].confirmedAt + BINDING_TTL_MS >= now,
+    ),
   )
 }
 
@@ -57,16 +63,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function readStoredBindings(key: string): string | null | undefined {
+function readStoredBindings(
+  storage: Storage,
+  key: string,
+): string | null | undefined {
   try {
-    return localStorage.getItem(key)
+    return storage.getItem(key)
   } catch {
     return undefined
   }
 }
 
 function parseBindings(
-  serialized: string | null | undefined
+  serialized: string | null | undefined,
 ): Record<string, unknown> | undefined {
   if (serialized === undefined) return undefined
   if (serialized === null) return {}
@@ -99,30 +108,41 @@ export const useAgentWorkflowTabBindingStore = defineStore(
   'agentWorkflowTabBinding',
   () => {
     clearLegacyAgentStorage()
-    const storageKey = StorageKeys.agentWorkflowTabBindings(getWorkspaceId())
-    const tabByWorkflow = useLocalStorage<PersistedBindings>(
-      storageKey,
+    const storageKeyRef = computed(() =>
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+    )
+    const bindingsStorage = safeLocalStorage.asStorage()
+    const tabByWorkflow = useSafeLocalStorage<PersistedBindings>(
+      storageKeyRef,
       {},
       {
-        listenToStorageChanges: false
-      }
+        listenToStorageChanges: false,
+        serializer: lenientJsonSerializer<PersistedBindings>({}, isRecord),
+      },
     )
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
     const workflows = useWorkflowStore()
-    const boundInstances = new Map<string, ComfyWorkflow>()
-    const refusedInstances = new Map<string, ComfyWorkflow>()
+    const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+
+    watch(storageKeyRef, () => {
+      boundInstances.clear()
+      refusedInstances.clear()
+      tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
+      workflows.openWorkflows
+        .map((tab) => ({ tab, path: tab.path }))
+        .forEach((open) => adoptOpenTab(open, false))
+    })
 
     function isStorageEventForBindings(event: StorageEvent): boolean {
-      try {
-        if (event.storageArea !== localStorage) return false
-      } catch {
-        return false
-      }
-      return event.key === null || event.key === storageKey
+      return (
+        event.storageArea === bindingsStorage &&
+        (event.key === null || event.key === storageKeyRef.value)
+      )
     }
 
     function nextBindingsFrom(
-      stored: Record<string, unknown>
+      stored: Record<string, unknown>,
     ): PersistedBindings {
       const now = Date.now()
       const next = liveBindings(stored, now)
@@ -137,7 +157,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         )
           next[workflowId] = {
             ...incoming,
-            confirmedAt: Math.max(incoming.confirmedAt, current.confirmedAt)
+            confirmedAt: Math.max(incoming.confirmedAt, current.confirmedAt),
           }
       }
       return next
@@ -160,7 +180,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
 
     function syncFromStorage(event: StorageEvent): void {
       if (!isStorageEventForBindings(event)) return
-      const serialized = readStoredBindings(storageKey)
+      const serialized = readStoredBindings(
+        bindingsStorage,
+        storageKeyRef.value,
+      )
       if (serialized === JSON.stringify(tabByWorkflow.value)) return
       const stored = parseBindings(serialized)
       if (stored === undefined) return
@@ -196,7 +219,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     function claimable(
       workflowId: string,
       record: PersistedBinding,
-      tab: ComfyWorkflow
+      tab: ComfyWorkflow,
     ): boolean {
       if (refusedInstances.get(workflowId) === toRaw(tab)) return false
       const graphId = graphIdOf(tab)
@@ -207,10 +230,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
 
     function blockedByOccupant(
       workflowId: string,
-      record: PersistedBinding
+      record: PersistedBinding,
     ): boolean {
       const occupant = workflows.openWorkflows.find(
-        (tab) => tab.path === record.tabPath
+        (tab) => tab.path === record.tabPath,
       )
       return (
         occupant !== undefined &&
@@ -286,8 +309,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         Object.entries(tabByWorkflow.value).filter(
           ([workflowId, record]) =>
             moving.has(workflowId) ||
-            !moves.some(({ path }) => path === record.tabPath)
-        )
+            !moves.some(({ path }) => path === record.tabPath),
+        ),
       )
       for (const workflowId of Object.keys(tabByWorkflow.value)) {
         if (Object.hasOwn(next, workflowId)) continue
@@ -299,10 +322,26 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         next[workflowId] = {
           tabPath: path,
           graphId: graphIdOf(tab) ?? record.graphId,
-          confirmedAt: Date.now()
+          confirmedAt: Date.now(),
         }
       }
       tabByWorkflow.value = next
+    }
+
+    function refuseDestinationRecord(
+      open: OpenTab[],
+      previous: OpenTab[],
+    ): void {
+      for (const { tab, path } of open) {
+        const before = previous.find((entry) => entry.tab === tab)
+        if (before === undefined || before.path === path) continue
+        const workflowId = recordIdFor(path)
+        if (workflowId === undefined || isVerifiedOwner(workflowId, tab))
+          continue
+        if (open.some((entry) => isVerifiedOwner(workflowId, entry.tab)))
+          refusedInstances.set(workflowId, toRaw(tab))
+        else unbindWorkflow(workflowId)
+      }
     }
 
     watch(
@@ -313,14 +352,15 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           .filter(({ tab }) => !open.some((entry) => entry.tab === tab))
           .forEach(releaseClosedTab)
         followRenamedTabs(open, previous)
+        refuseDestinationRecord(open, previous)
         open.forEach((entry) => adoptOpenTab(entry))
       },
-      { immediate: true }
+      { immediate: true },
     )
 
     function matchesWorkflow(
       workflowId: string,
-      workflow: ComfyWorkflow
+      workflow: ComfyWorkflow,
     ): boolean {
       return !workflow.isTemporary || isVerifiedOwner(workflowId, workflow)
     }
@@ -336,8 +376,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         [workflowId]: {
           tabPath,
           graphId: workflow ? (graphIdOf(workflow) ?? null) : null,
-          confirmedAt: Date.now()
-        }
+          confirmedAt: Date.now(),
+        },
       }
     }
 
@@ -356,13 +396,34 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         : undefined
     }
 
+    function workflowIdForGraph(rootGraph: LGraph): string | undefined {
+      const exactOwners = workflows.openWorkflows.filter(
+        (tab) => tab.graph === rootGraph,
+      )
+      if (exactOwners.length !== 0)
+        return exactOwners.length === 1
+          ? workflowIdFor(exactOwners[0].path)
+          : undefined
+      const identityOwners = workflows.openWorkflows.filter((tab) => {
+        const graphId = graphIdOf(tab)
+        return (
+          graphId !== undefined &&
+          areWorkflowIdsEquivalent(graphId, rootGraph.id, tab.legacyId)
+        )
+      })
+      return identityOwners.length === 1
+        ? workflowIdFor(identityOwners[0].path)
+        : undefined
+    }
+
     return {
       bind,
       unbind,
       unbindWorkflow,
       matchesWorkflow,
       tabPathFor,
-      workflowIdFor
+      workflowIdFor,
+      workflowIdForGraph,
     }
-  }
+  },
 )

@@ -3,9 +3,8 @@ import { z } from 'zod'
 
 import {
   getBuildTimeComfyCloudBaseUrl,
-  getComfyCloudBaseUrl
+  getComfyCloudBaseUrl,
 } from '@/config/comfyApi'
-import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 
 export const LOCAL_HANDOFF_PARAM = 'from_local'
 
@@ -14,14 +13,14 @@ const WORKFLOW = 'comfy-local-handoff:workflow'
 
 export const zLocalHandoffReady = z.object({
   type: z.literal(READY),
-  nonce: z.string()
+  nonce: z.string(),
 })
 
 export const zLocalHandoffWorkflow = z.object({
   type: z.literal(WORKFLOW),
   nonce: z.string(),
   filename: z.string(),
-  workflow: z.unknown()
+  workflow: z.unknown(),
 })
 
 type LocalHandoffReady = z.infer<typeof zLocalHandoffReady>
@@ -34,7 +33,7 @@ export function localHandoffReady(nonce: string): LocalHandoffReady {
 export function localHandoffWorkflow(
   nonce: string,
   filename: string,
-  workflow: unknown
+  workflow: unknown,
 ): LocalHandoffWorkflow {
   return { type: WORKFLOW, nonce, filename, workflow }
 }
@@ -74,10 +73,24 @@ export function isLocalOrigin(origin: string): boolean {
   }
 }
 
+const CLOUD_CHECK_HOSTNAMES = new Set(['localhost', '127.0.0.1'])
+
+export function acceptsCloudChecks(origin: string): boolean {
+  try {
+    const url = new URL(origin)
+    return (
+      url.protocol === 'http:' &&
+      url.port !== '' &&
+      CLOUD_CHECK_HOSTNAMES.has(url.hostname)
+    )
+  } catch {
+    return false
+  }
+}
+
 /** The Cloud receiver accepts a browser handoff only from a local origin. */
 export function canHandOffToCloud(): boolean {
   return (
-    !!trustedCloudHandoffOrigin() &&
-    (handsPopupsToSystemBrowser() || isLocalOrigin(window.location.origin))
+    !!trustedCloudHandoffOrigin() && acceptsCloudChecks(window.location.origin)
   )
 }

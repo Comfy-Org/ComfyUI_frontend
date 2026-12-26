@@ -1,62 +1,115 @@
-/**
- * V2 Storage I/O - localStorage read/write with error handling.
- *
- * Handles quota management, orphan cleanup, and graceful degradation.
- */
+import { reportError } from '@comfyorg/telemetry/reportError'
 
+import type {
+  SafeStorage,
+  StorageWriteOutcome,
+} from '@/base/storage/safeStorage'
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@/base/storage/safeStorage'
+import { KEPT_BUILD_KEY } from '@/platform/workspace/platformFrame/platformFrameBuild'
+
+import {
+  clearMirroredPayloads,
+  deleteMirroredPayload,
+  deleteMirroredPayloads,
+  decodeDraftPayload,
+  draftIndexKey,
+  draftPayloadStorage,
+  encodeDraftPayload,
+  isDraftPayloadStoreReady,
+  localDraftPayloadPrefix,
+  mirroredPayloadIds,
+  readMirroredPayload,
+  rollbackMirroredPayload,
+  writeMirroredPayload,
+} from './draftPayloadStore'
 import type {
   ActivePathPointer,
   DraftIndexV2,
   DraftPayloadV2,
-  OpenPathsPointer
+  OpenPathsPointer,
 } from './draftTypes'
-import { KEPT_BUILD_KEY } from '@/platform/workspace/platformFrame/platformFrameBuild'
-
+import { isDraftIndexV2 } from './draftTypes'
 import { StorageKeys } from './storageKeys'
 
 type StorageAvailability = 'available' | 'unavailable'
+type WorkflowStorageFencePolicy = 'identity' | 'workspace'
+export interface WorkflowStorageFence {
+  release(): void
+  releaseAndResumePersistence(): boolean
+}
+const workflowStorageAuthFenceToken = Symbol('workflow-storage-auth-fence')
+export interface WorkflowStorageAuthFence {
+  readonly [workflowStorageAuthFenceToken]: true
+}
 type WorkflowStorageState =
   | { status: 'ready'; availability: StorageAvailability }
   | {
       status: 'transitioning'
-      reason: 'workspace'
       resumeAvailability: StorageAvailability
-      ownerId: symbol
-    }
-  | {
-      status: 'transitioning'
-      reason: 'logout'
-      resumeAvailability: StorageAvailability
+      transitions: ReadonlyMap<symbol, WorkflowStorageFencePolicy>
     }
 
 let workflowStorageState: WorkflowStorageState = {
   status: 'ready',
-  availability: 'available'
+  availability: 'available',
 }
-const pendingPersistenceFlushes = new Set<() => void>()
-
-export function registerWorkflowPersistenceFlush(
+interface PendingWorkflowPersistence {
   flush: () => void
-): () => void {
-  pendingPersistenceFlushes.add(flush)
-  return () => pendingPersistenceFlushes.delete(flush)
+  cancel: () => void
+  resumeAfterAbort: () => void
 }
 
-function flushPendingWorkflowPersistence(): void {
-  for (const flush of pendingPersistenceFlushes) {
+let authStateFence:
+  | {
+      fence: WorkflowStorageFence
+      owner: WorkflowStorageAuthFence
+    }
+  | undefined
+
+const pendingWorkflowPersistence = new Set<PendingWorkflowPersistence>()
+
+export function registerWorkflowPersistence(
+  pending: PendingWorkflowPersistence,
+): () => void {
+  pendingWorkflowPersistence.add(pending)
+  return () => pendingWorkflowPersistence.delete(pending)
+}
+
+const workflowPersistenceErrorTypes = {
+  flush: 'failure_flushing_workflow_persistence',
+  cancel: 'failure_cancelling_workflow_persistence',
+  resumeAfterAbort: 'failure_resuming_workflow_persistence',
+} satisfies Record<keyof PendingWorkflowPersistence, string>
+
+function runPendingWorkflowPersistence(
+  operation: keyof PendingWorkflowPersistence,
+): void {
+  for (const pending of pendingWorkflowPersistence) {
     try {
-      flush()
+      pending[operation]()
     } catch (error) {
-      console.warn('Failed to flush pending workflow persistence', error)
+      reportError(error, {
+        surface: 'workspace',
+        errorType: workflowPersistenceErrorTypes[operation],
+        level: 'error',
+      })
     }
   }
 }
 
 export function isStorageAvailable(): boolean {
   return (
+    safeLocalStorage.isPersistent &&
     workflowStorageState.status === 'ready' &&
     workflowStorageState.availability === 'available'
   )
+}
+
+export function isWorkflowStorageTransitioning(): boolean {
+  return workflowStorageState.status === 'transitioning'
 }
 
 export function markStorageUnavailable(): void {
@@ -67,51 +120,41 @@ export function markStorageUnavailable(): void {
 }
 
 function isStorageReadable(): boolean {
-  return workflowStorageState.status === 'transitioning'
-    ? workflowStorageState.resumeAvailability === 'available'
-    : workflowStorageState.availability === 'available'
+  if (workflowStorageState.status === 'ready') {
+    return workflowStorageState.availability === 'available'
+  }
+  return (
+    [...workflowStorageState.transitions.values()].every(
+      (policy) => policy === 'workspace',
+    ) && workflowStorageState.resumeAvailability === 'available'
+  )
 }
 
 /** @internal Test-only: do not call from production code paths. */
 export function resetStorageAvailable(): void {
   workflowStorageState = { status: 'ready', availability: 'available' }
+  authStateFence = undefined
+  allowNextSignOutDraftCleanup()
 }
 
-function isQuotaExceeded(error: unknown): boolean {
-  return (
-    error instanceof DOMException &&
-    (error.name === 'QuotaExceededError' ||
-      error.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
-      error.code === 22 ||
-      error.code === 1014)
-  )
-}
-
-function isValidIndex(value: unknown): value is DraftIndexV2 {
-  if (typeof value !== 'object' || value === null) return false
-  const obj = value as Record<string, unknown>
-  return (
-    obj.v === 2 &&
-    typeof obj.updatedAt === 'number' &&
-    Array.isArray(obj.order) &&
-    typeof obj.entries === 'object' &&
-    obj.entries !== null
-  )
+function isDraftWritten(outcome: StorageWriteOutcome): boolean {
+  if (outcome.result === 'failed') throw outcome.error
+  return outcome.result === 'ok'
 }
 
 /**
  * Reads and parses the draft index from localStorage.
  */
 export function readIndex(workspaceId: string): DraftIndexV2 | null {
-  if (!isStorageReadable()) return null
+  if (!isStorageReadable() || !isDraftPayloadStoreReady()) return null
 
   try {
-    const key = StorageKeys.draftIndex(workspaceId)
-    const json = localStorage.getItem(key)
+    const key = draftIndexKey(workspaceId)
+    const json = safeLocalStorage.getItem(key)
     if (!json) return null
 
     const parsed = JSON.parse(json)
-    if (!isValidIndex(parsed)) return null
+    if (!isDraftIndexV2(parsed)) return null
 
     return parsed
   } catch {
@@ -123,68 +166,88 @@ export function readIndex(workspaceId: string): DraftIndexV2 | null {
  * Writes the draft index to localStorage.
  */
 export function writeIndex(workspaceId: string, index: DraftIndexV2): boolean {
-  if (!isStorageAvailable()) return false
+  if (!isStorageAvailable() || !isDraftPayloadStoreReady()) return false
 
-  try {
-    const key = StorageKeys.draftIndex(workspaceId)
-    localStorage.setItem(key, JSON.stringify(index))
-    return true
-  } catch (error) {
-    if (isQuotaExceeded(error)) return false
-    throw error
-  }
+  const key = draftIndexKey(workspaceId)
+  return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(index)))
 }
 
-/**
- * Reads a draft payload from localStorage.
- */
+function payloadId(workspaceId: string, draftKey: string): string {
+  return `${workspaceId}:${draftKey}`
+}
+
 export function readPayload(
   workspaceId: string,
-  draftKey: string
+  draftKey: string,
 ): DraftPayloadV2 | null {
   if (!isStorageReadable()) return null
+  const storage = draftPayloadStorage()
+  if (storage === 'pending') return null
+  if (storage === 'indexedDB')
+    return readMirroredPayload(payloadId(workspaceId, draftKey))
 
   try {
-    const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
-    const json = localStorage.getItem(key)
+    const prefix = localDraftPayloadPrefix(workspaceId)
+    if (prefix === null) return null
+    const key = `${prefix}${draftKey}`
+    const json = safeLocalStorage.getItem(key)
     if (!json) return null
 
-    return JSON.parse(json) as DraftPayloadV2
+    return decodeDraftPayload(json)
   } catch {
     return null
   }
 }
 
-/**
- * Writes a draft payload to localStorage.
- */
 export function writePayload(
   workspaceId: string,
   draftKey: string,
-  payload: DraftPayloadV2
+  payload: DraftPayloadV2,
 ): boolean {
   if (!isStorageAvailable()) return false
+  const storage = draftPayloadStorage()
+  if (storage === 'pending') return false
+  if (storage === 'indexedDB')
+    return writeMirroredPayload(payloadId(workspaceId, draftKey), payload)
 
-  try {
-    const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
-    localStorage.setItem(key, JSON.stringify(payload))
-    return true
-  } catch (error) {
-    if (isQuotaExceeded(error)) return false
-    throw error
-  }
+  const raw = encodeDraftPayload(payload)
+  if (raw === null) return false
+  const prefix = localDraftPayloadPrefix(workspaceId, payload)
+  if (prefix === null) return false
+  const key = `${prefix}${draftKey}`
+  if (!isDraftWritten(safeLocalStorage.write(key, raw))) return false
+  if (decodeDraftPayload(raw) !== null) return true
+  safeLocalStorage.removeItem(key)
+  return false
 }
 
 /**
- * Deletes a draft payload from localStorage.
+ * Undoes `failed` after its index write failed, restoring `previous` (or
+ * removing the payload) unless a newer write replaced it.
  */
-export function deletePayload(workspaceId: string, draftKey: string): void {
-  try {
-    const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
-    localStorage.removeItem(key)
-  } catch {
-    // Ignore errors during deletion
+export function rollbackPayload(
+  workspaceId: string,
+  draftKey: string,
+  failed: DraftPayloadV2,
+  previous: DraftPayloadV2 | null,
+): void {
+  if (draftPayloadStorage() === 'indexedDB') {
+    rollbackMirroredPayload(payloadId(workspaceId, draftKey), failed, previous)
+    return
   }
+  if (previous) writePayload(workspaceId, draftKey, previous)
+  else deletePayload(workspaceId, draftKey)
+}
+
+export function deletePayload(workspaceId: string, draftKey: string): void {
+  const storage = draftPayloadStorage()
+  if (storage === 'pending') return
+  if (storage === 'indexedDB') {
+    deleteMirroredPayload(payloadId(workspaceId, draftKey))
+    return
+  }
+  const prefix = localDraftPayloadPrefix(workspaceId)
+  if (prefix !== null) safeLocalStorage.removeItem(`${prefix}${draftKey}`)
 }
 
 /**
@@ -196,27 +259,21 @@ export function deletePayloads(workspaceId: string, draftKeys: string[]): void {
   }
 }
 
-/**
- * Gets all draft payload keys for a workspace from localStorage.
- */
 export function getPayloadKeys(workspaceId: string): string[] {
   if (!isStorageReadable()) return []
-
-  const prefix = `${StorageKeys.prefixes.draftPayload}${workspaceId}:`
-  const keys: string[] = []
-
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (key?.startsWith(prefix)) {
-        keys.push(key.slice(prefix.length))
-      }
-    }
-  } catch {
-    return []
+  const storage = draftPayloadStorage()
+  if (storage === 'pending') return []
+  if (storage === 'indexedDB') {
+    const idPrefix = `${workspaceId}:`
+    return mirroredPayloadIds(idPrefix).map((id) => id.slice(idPrefix.length))
   }
 
-  return keys
+  const prefix = localDraftPayloadPrefix(workspaceId)
+  if (prefix === null) return []
+  return safeLocalStorage
+    .keys()
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => key.slice(prefix.length))
 }
 
 export interface LocalStorageUsage {
@@ -231,21 +288,24 @@ export interface LocalStorageUsage {
 export function measureLocalStorage(): LocalStorageUsage | null {
   const draftPrefixes = [
     StorageKeys.prefixes.draftIndex,
-    StorageKeys.prefixes.draftPayload
+    StorageKeys.prefixes.draftPayload,
+    StorageKeys.prefixes.draftIndexV3,
+    StorageKeys.prefixes.draftPayloadRescue,
   ]
   const usage: LocalStorageUsage = {
     storageTotalBytes: 0,
     storageDraftBytes: 0,
     storageKeyCount: 0,
     largestOtherStorageKey: null,
-    largestOtherStorageKeyBytes: 0
+    largestOtherStorageKeyBytes: 0,
   }
 
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (key === null) continue
-      const bytes = (key.length + (localStorage.getItem(key)?.length ?? 0)) * 2
+    const store = safeLocalStorage.asStorage()
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i)
+      if (key === null) return null
+      const bytes = (key.length + (store.getItem(key)?.length ?? 0)) * 2
       usage.storageTotalBytes += bytes
       usage.storageKeyCount++
       if (draftPrefixes.some((prefix) => key.startsWith(prefix))) {
@@ -267,7 +327,7 @@ export function measureLocalStorage(): LocalStorageUsage | null {
  */
 export function deleteOrphanPayloads(
   workspaceId: string,
-  indexKeys: Set<string>
+  indexKeys: Set<string>,
 ): number {
   const payloadKeys = getPayloadKeys(workspaceId)
   let deleted = 0
@@ -287,12 +347,11 @@ function findAndMigratePointer<T extends { workspaceId: string }>(
   prefix: string,
   targetWorkspaceId: string,
   isValid: (value: unknown) => value is T,
-  previousKey: string | null
+  previousKey: string | null,
 ): T | null {
   const candidateKeys = previousKey ? [previousKey] : []
-  for (let i = 0; i < sessionStorage.length; i++) {
-    const storageKey = sessionStorage.key(i)
-    if (storageKey?.startsWith(prefix) && storageKey !== previousKey) {
+  for (const storageKey of safeSessionStorage.keys()) {
+    if (storageKey.startsWith(prefix) && storageKey !== previousKey) {
       candidateKeys.push(storageKey)
     }
   }
@@ -301,8 +360,9 @@ function findAndMigratePointer<T extends { workspaceId: string }>(
     if (storageKey === newKey) continue
     const pointer = readSessionValue(storageKey, isValid)
     if (pointer?.workspaceId !== targetWorkspaceId) continue
-    sessionStorage.setItem(newKey, JSON.stringify(pointer))
-    sessionStorage.removeItem(storageKey)
+    if (safeSessionStorage.setItem(newKey, JSON.stringify(pointer)) !== 'ok')
+      return null
+    safeSessionStorage.removeItem(storageKey)
     return pointer
   }
   return null
@@ -313,19 +373,19 @@ function readSessionPointer<T extends { workspaceId: string }>(
   prefix: string,
   targetWorkspaceId: string | undefined,
   isValid: (value: unknown) => value is T,
-  previousKey: string | null
+  previousKey: string | null,
 ): T | null {
   try {
-    const json = sessionStorage.getItem(key)
+    const json = safeSessionStorage.getItem(key)
     if (json) {
       const pointer: unknown = JSON.parse(json)
       if (!isValid(pointer)) {
-        sessionStorage.removeItem(key)
+        safeSessionStorage.removeItem(key)
       } else if (
         targetWorkspaceId &&
         pointer.workspaceId !== targetWorkspaceId
       ) {
-        sessionStorage.removeItem(key)
+        safeSessionStorage.removeItem(key)
       } else {
         return pointer
       }
@@ -337,7 +397,7 @@ function readSessionPointer<T extends { workspaceId: string }>(
         prefix,
         targetWorkspaceId,
         isValid,
-        previousKey
+        previousKey,
       )
     }
 
@@ -351,21 +411,17 @@ function writeSessionPointer<T extends { workspaceId: string }>(
   key: string,
   prefix: string,
   pointer: T,
-  isValid: (value: unknown) => value is T
+  isValid: (value: unknown) => value is T,
 ): void {
   if (!isStorageAvailable()) return
 
-  let saved = true
-  try {
-    sessionStorage.setItem(key, JSON.stringify(pointer))
-  } catch {
-    saved = false
-  }
+  const saved =
+    safeSessionStorage.setItem(key, JSON.stringify(pointer)) === 'ok'
   removeSessionPointers(
     prefix,
     pointer.workspaceId,
     isValid,
-    saved ? key : null
+    saved ? key : null,
   )
 }
 
@@ -373,28 +429,23 @@ function removeSessionPointers(
   prefix: string,
   workspaceId: string,
   isValid: (value: unknown) => value is { workspaceId: string },
-  keepKey: string | null
+  keepKey: string | null,
 ): void {
-  try {
-    const staleKeys: string[] = []
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const storageKey = sessionStorage.key(i)
-      if (!storageKey?.startsWith(prefix) || storageKey === keepKey) continue
-      if (readSessionValue(storageKey, isValid)?.workspaceId === workspaceId) {
-        staleKeys.push(storageKey)
-      }
+  const staleKeys: string[] = []
+  for (const storageKey of safeSessionStorage.keys()) {
+    if (!storageKey.startsWith(prefix) || storageKey === keepKey) continue
+    if (readSessionValue(storageKey, isValid)?.workspaceId === workspaceId) {
+      staleKeys.push(storageKey)
     }
-    for (const storageKey of staleKeys) sessionStorage.removeItem(storageKey)
-  } catch {
-    return
   }
+  for (const storageKey of staleKeys) safeSessionStorage.removeItem(storageKey)
 }
 
 function readSessionValue<T>(
   key: string,
-  isValid: (value: unknown) => value is T
+  isValid: (value: unknown) => value is T,
 ): T | null {
-  const json = sessionStorage.getItem(key)
+  const json = safeSessionStorage.getItem(key)
   if (!json) return null
   try {
     const value: unknown = JSON.parse(json)
@@ -412,7 +463,7 @@ function readSessionValue<T>(
 export function readActivePath(
   clientId: string | null,
   targetWorkspaceId?: string,
-  previousClientId: string | null = null
+  previousClientId: string | null = null,
 ): ActivePathPointer | null {
   return (
     (clientId
@@ -421,13 +472,13 @@ export function readActivePath(
           StorageKeys.prefixes.activePath,
           targetWorkspaceId,
           isValidActivePathPointer,
-          previousClientId ? StorageKeys.activePath(previousClientId) : null
+          previousClientId ? StorageKeys.activePath(previousClientId) : null,
         )
       : null) ??
     (targetWorkspaceId
       ? readLocalPointer<ActivePathPointer>(
           StorageKeys.lastActivePath(targetWorkspaceId),
-          isValidActivePathPointer
+          isValidActivePathPointer,
         )
       : null)
   )
@@ -439,35 +490,31 @@ export function readActivePath(
  */
 export function writeActivePath(
   clientId: string,
-  pointer: ActivePathPointer
+  pointer: ActivePathPointer,
 ): void {
   const json = JSON.stringify(pointer)
   writeSessionPointer(
     StorageKeys.activePath(clientId),
     StorageKeys.prefixes.activePath,
     pointer,
-    isValidActivePathPointer
+    isValidActivePathPointer,
   )
   writeStorage(
-    localStorage,
+    safeLocalStorage,
     StorageKeys.lastActivePath(pointer.workspaceId),
-    json
+    json,
   )
 }
 
 /** Inverse of {@link writeActivePath}: drops both pointers it writes. */
 export function clearActivePath(clientId: string, workspaceId: string): void {
-  try {
-    sessionStorage.removeItem(StorageKeys.activePath(clientId))
-    localStorage.removeItem(StorageKeys.lastActivePath(workspaceId))
-  } catch {
-    return
-  }
+  safeSessionStorage.removeItem(StorageKeys.activePath(clientId))
+  safeLocalStorage.removeItem(StorageKeys.lastActivePath(workspaceId))
   removeSessionPointers(
     StorageKeys.prefixes.activePath,
     workspaceId,
     isValidActivePathPointer,
-    null
+    null,
   )
 }
 
@@ -479,7 +526,7 @@ export function clearActivePath(clientId: string, workspaceId: string): void {
 export function readOpenPaths(
   clientId: string | null,
   targetWorkspaceId?: string,
-  previousClientId: string | null = null
+  previousClientId: string | null = null,
 ): OpenPathsPointer | null {
   return (
     (clientId
@@ -488,13 +535,13 @@ export function readOpenPaths(
           StorageKeys.prefixes.openPaths,
           targetWorkspaceId,
           isValidOpenPathsPointer,
-          previousClientId ? StorageKeys.openPaths(previousClientId) : null
+          previousClientId ? StorageKeys.openPaths(previousClientId) : null,
         )
       : null) ??
     (targetWorkspaceId
       ? readLocalPointer<OpenPathsPointer>(
           StorageKeys.lastOpenPaths(targetWorkspaceId),
-          isValidOpenPathsPointer
+          isValidOpenPathsPointer,
         )
       : null)
   )
@@ -506,19 +553,19 @@ export function readOpenPaths(
  */
 export function writeOpenPaths(
   clientId: string,
-  pointer: OpenPathsPointer
+  pointer: OpenPathsPointer,
 ): void {
   const json = JSON.stringify(pointer)
   writeSessionPointer(
     StorageKeys.openPaths(clientId),
     StorageKeys.prefixes.openPaths,
     pointer,
-    isValidOpenPathsPointer
+    isValidOpenPathsPointer,
   )
   writeStorage(
-    localStorage,
+    safeLocalStorage,
     StorageKeys.lastOpenPaths(pointer.workspaceId),
-    json
+    json,
   )
 }
 
@@ -532,22 +579,30 @@ function isValidActivePathPointer(value: unknown): value is ActivePathPointer {
   return hasWorkspaceId(obj) && typeof obj.path === 'string'
 }
 
+function isValidDraftKeys(value: unknown): value is Record<string, string> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false
+  }
+  return Object.values(value).every((entry) => typeof entry === 'string')
+}
+
 function isValidOpenPathsPointer(value: unknown): value is OpenPathsPointer {
   if (typeof value !== 'object' || value === null) return false
   const obj = value as Record<string, unknown>
   return (
     hasWorkspaceId(obj) &&
     Array.isArray(obj.paths) &&
-    typeof obj.activeIndex === 'number'
+    typeof obj.activeIndex === 'number' &&
+    (obj.draftKeys === undefined || isValidDraftKeys(obj.draftKeys))
   )
 }
 
 function readLocalPointer<T>(
   key: string,
-  validate: (value: unknown) => value is T
+  validate: (value: unknown) => value is T,
 ): T | null {
   try {
-    const json = localStorage.getItem(key)
+    const json = safeLocalStorage.getItem(key)
     if (!json) return null
     const parsed = JSON.parse(json)
     return validate(parsed) ? parsed : null
@@ -556,14 +611,10 @@ function readLocalPointer<T>(
   }
 }
 
-function writeStorage(storage: Storage, key: string, value: string): void {
+function writeStorage(storage: SafeStorage, key: string, value: string): void {
   if (!isStorageAvailable()) return
 
-  try {
-    storage.setItem(key, value)
-  } catch {
-    // Best effort — silently degrade when storage is full or unavailable
-  }
+  storage.setItem(key, value)
 }
 
 const legacyLocalRestoreKeys = [
@@ -572,7 +623,7 @@ const legacyLocalRestoreKeys = [
   'Comfy.OpenWorkflowsPaths',
   'Comfy.ActiveWorkflowIndex',
   'Comfy.PreviousWorkflow',
-  'workflow'
+  'workflow',
 ]
 
 const legacyAgentKeys = [
@@ -580,7 +631,7 @@ const legacyAgentKeys = [
   'Comfy.Agent.WorkflowTabBindings',
   'Comfy.Agent.WorkflowTabBindings.v2',
   'Comfy.Agent.ChatTitles',
-  'Comfy.Agent.DeletedThreads'
+  'Comfy.Agent.DeletedThreads',
 ]
 
 const sessionRestorePrefixes = [
@@ -589,157 +640,275 @@ const sessionRestorePrefixes = [
   'Comfy.PreviousWorkflow:',
   'Comfy.OpenWorkflowsPaths:',
   'Comfy.ActiveWorkflowIndex:',
-  'workflow:'
+  'workflow:',
 ]
 
 const sessionRestoreKeys = [
   'Comfy.PreviousWorkflow',
   'Comfy.OpenWorkflowsPaths',
-  'Comfy.ActiveWorkflowIndex'
+  'Comfy.ActiveWorkflowIndex',
 ]
 
 function removeStorageKeys(
-  storage: Storage,
+  storage: SafeStorage,
   keys: string[],
-  prefixes: string[] = []
-): void {
+  prefixes: string[] = [],
+): boolean {
   try {
-    for (let i = storage.length - 1; i >= 0; i--) {
-      const key = storage.key(i)
+    const backend = storage.asStorage()
+    const storedKeys = Array.from({ length: backend.length }, (_, i) =>
+      backend.key(i),
+    )
+    let removed = true
+    for (const key of storedKeys) {
+      if (key === null) return false
       if (
-        key &&
         (keys.includes(key) ||
-          prefixes.some((prefix) => key.startsWith(prefix)))
-      ) {
-        try {
-          storage.removeItem(key)
-        } catch {
-          continue
-        }
-      }
+          prefixes.some((prefix) => key.startsWith(prefix))) &&
+        !storage.remove(key).ok
+      )
+        removed = false
     }
+    return removed
   } catch {
-    return
+    return false
   }
 }
 
 export function clearLegacyAgentStorage(): void {
-  removeStorageKeys(localStorage, legacyAgentKeys)
+  removeStorageKeys(safeLocalStorage, legacyAgentKeys)
 }
 
 export function clearWorkflowRestoreState(): void {
-  removeStorageKeys(localStorage, legacyLocalRestoreKeys)
-  removeStorageKeys(sessionStorage, sessionRestoreKeys, sessionRestorePrefixes)
+  removeStorageKeys(safeLocalStorage, legacyLocalRestoreKeys)
+  removeStorageKeys(
+    safeSessionStorage,
+    sessionRestoreKeys,
+    sessionRestorePrefixes,
+  )
 }
 
-export function prepareWorkflowWorkspaceTransition(): () => void {
-  let ownerId: symbol | undefined
-  if (workflowStorageState.status === 'ready') {
-    flushPendingWorkflowPersistence()
-    ownerId = Symbol('workflow-storage-transition')
-    workflowStorageState = {
-      status: 'transitioning',
-      reason: 'workspace',
-      resumeAvailability: workflowStorageState.availability,
-      ownerId
-    }
-  }
+export function prepareWorkflowWorkspaceTransition(): WorkflowStorageFence {
+  runPendingWorkflowPersistence('flush')
+  const fence = acquireWorkflowStorageFence('workspace')
   clearWorkflowRestoreState()
 
-  return () => {
-    if (
-      workflowStorageState.status !== 'transitioning' ||
-      workflowStorageState.reason !== 'workspace' ||
-      workflowStorageState.ownerId !== ownerId
-    )
-      return
-
-    workflowStorageState = {
-      status: 'ready',
-      availability: workflowStorageState.resumeAvailability
-    }
-  }
+  return fence
 }
 
-export function prepareWorkflowLogoutTransition(): void {
+export function prepareWorkflowLogoutTransition(): WorkflowStorageFence {
+  allowNextSignOutDraftCleanup()
+  const fence = acquireWorkflowStorageFence('identity')
+  runPendingWorkflowPersistence('cancel')
+  return fence
+}
+
+export function fenceWorkflowStorageForAuthState(): WorkflowStorageAuthFence {
+  if (authStateFence) return authStateFence.owner
+  authStateFence = {
+    fence: acquireWorkflowStorageFence('identity'),
+    owner: { [workflowStorageAuthFenceToken]: true },
+  }
+  runPendingWorkflowPersistence('cancel')
+  return authStateFence.owner
+}
+
+export function releaseWorkflowStorageAuthFence(
+  owner?: WorkflowStorageAuthFence,
+): void {
+  if (!authStateFence) return
+  if (owner && owner !== authStateFence.owner) return
+  const fence = authStateFence
+  authStateFence = undefined
+  fence.fence.release()
+}
+
+export function abortWorkflowStorageAuthFence(
+  owner: WorkflowStorageAuthFence,
+): boolean {
+  if (!authStateFence || owner !== authStateFence.owner) return false
+  const fence = authStateFence
+  authStateFence = undefined
+  return fence.fence.releaseAndResumePersistence()
+}
+
+function acquireWorkflowStorageFence(
+  policy: WorkflowStorageFencePolicy,
+): WorkflowStorageFence {
+  const transition = Symbol(policy)
+  const resumeAvailability =
+    workflowStorageState.status === 'ready'
+      ? workflowStorageState.availability
+      : workflowStorageState.resumeAvailability
+  const transitions =
+    workflowStorageState.status === 'ready'
+      ? new Map<symbol, WorkflowStorageFencePolicy>()
+      : new Map(workflowStorageState.transitions)
+  transitions.set(transition, policy)
   workflowStorageState = {
     status: 'transitioning',
-    reason: 'logout',
-    resumeAvailability:
-      workflowStorageState.status === 'transitioning'
-        ? workflowStorageState.resumeAvailability
-        : workflowStorageState.availability
+    resumeAvailability,
+    transitions,
+  }
+  const settle = (resumeAfterAbort: boolean): boolean => {
+    const resumed = removeWorkflowStorageTransition(transition)
+    if (resumed && resumeAfterAbort) {
+      runPendingWorkflowPersistence('resumeAfterAbort')
+    }
+    return resumed
+  }
+  return {
+    release: () => {
+      settle(false)
+    },
+    releaseAndResumePersistence: () => settle(true),
   }
 }
 
-export function isLogoutTransition(): boolean {
-  return (
-    workflowStorageState.status === 'transitioning' &&
-    workflowStorageState.reason === 'logout'
-  )
-}
-
-export function completeWorkflowLogoutTransition(): void {
+function removeWorkflowStorageTransition(transition: symbol): boolean {
   if (
     workflowStorageState.status !== 'transitioning' ||
-    workflowStorageState.reason !== 'logout'
+    !workflowStorageState.transitions.has(transition)
   )
-    return
+    return false
+
+  const transitions = new Map(workflowStorageState.transitions)
+  transitions.delete(transition)
+  if (transitions.size > 0) {
+    workflowStorageState = { ...workflowStorageState, transitions }
+    return false
+  }
 
   workflowStorageState = {
     status: 'ready',
-    availability: workflowStorageState.resumeAvailability
+    availability: workflowStorageState.resumeAvailability,
+  }
+  return true
+}
+
+export function isIdentityTransition(): boolean {
+  return (
+    workflowStorageState.status === 'transitioning' &&
+    [...workflowStorageState.transitions.values()].includes('identity')
+  )
+}
+
+function isV1DraftKey(key: string): boolean {
+  return (
+    key === 'Comfy.Workflow.Drafts' ||
+    key === 'Comfy.Workflow.DraftOrder' ||
+    key.startsWith('Comfy.Workflow.Drafts:') ||
+    key.startsWith('Comfy.Workflow.DraftOrder:')
+  )
+}
+
+/** Removes V1 draft keys, which no code path reads since V2 drafts replaced them. */
+export function clearV1DraftStorage(): void {
+  for (const key of safeLocalStorage.keys()) {
+    if (isV1DraftKey(key)) safeLocalStorage.removeItem(key)
   }
 }
 
 /** Removes V1 and pre-account-scope draft keys, which cloud never reads. */
 export function clearUnscopedDraftStorage(): void {
-  const { draftIndex, draftPayload } = StorageKeys.prefixes
+  const { draftIndex, draftPayload, draftIndexV3, draftPayloadRescue } =
+    StorageKeys.prefixes
   const scopedSegments = [
     [draftIndex, 2],
-    [draftPayload, 3]
+    [draftPayload, 3],
+    [draftIndexV3, 2],
+    [draftPayloadRescue, 3],
   ] as const
-  try {
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const key = localStorage.key(i)
-      if (!key) continue
-      const unscoped =
-        key === 'Comfy.Workflow.Drafts' ||
-        key === 'Comfy.Workflow.DraftOrder' ||
-        key.startsWith('Comfy.Workflow.Drafts:') ||
-        key.startsWith('Comfy.Workflow.DraftOrder:') ||
-        scopedSegments.some(
-          ([prefix, segments]) =>
-            key.startsWith(prefix) &&
-            key.slice(prefix.length).split(':').length < segments
-        )
-      if (unscoped) localStorage.removeItem(key)
-    }
-  } catch {
-    return
+  for (const key of safeLocalStorage.keys()) {
+    const unscoped =
+      isV1DraftKey(key) ||
+      scopedSegments.some(
+        ([prefix, segments]) =>
+          key.startsWith(prefix) &&
+          key.slice(prefix.length).split(':').length < segments,
+      )
+    if (unscoped) safeLocalStorage.removeItem(key)
+  }
+  deleteMirroredPayloads((id) => id.split(':').length < 3)
+}
+
+/** Removes agent keys from before Cloud scoped them to the account, which nothing reads. */
+export function clearUnscopedAgentStorage(): void {
+  const prefixes = [
+    StorageKeys.prefixes.agentThread,
+    StorageKeys.prefixes.agentWorkflowTabBindings,
+    StorageKeys.prefixes.agentChatTitles,
+    StorageKeys.prefixes.agentDeletedThreads,
+    StorageKeys.prefixes.agentComposerDraft,
+    StorageKeys.prefixes.agentPendingSendDraft,
+  ]
+  for (const key of safeLocalStorage.keys()) {
+    const prefix = prefixes.find((candidate) => key.startsWith(candidate))
+    if (prefix && !key.slice(prefix.length).includes(':'))
+      safeLocalStorage.removeItem(key)
   }
 }
 
-export function clearAllWorkflowStorage(): void {
+let signOutDraftCleanup: Promise<boolean> | undefined
+
+/** Lets the next sign-out clear drafts again instead of joining the last one. */
+export function allowNextSignOutDraftCleanup(): void {
+  signOutDraftCleanup = undefined
+}
+
+function clearDraftsOncePerSignOut(): Promise<boolean> {
+  if (signOutDraftCleanup) return signOutDraftCleanup
+  const cleanup = clearDrafts().then((cleared) => {
+    if (!cleared && signOutDraftCleanup === cleanup)
+      allowNextSignOutDraftCleanup()
+    return cleared
+  })
+  signOutDraftCleanup = cleanup
+  return cleanup
+}
+
+function clearDrafts(): Promise<boolean> {
+  const indexesCleared = removeStorageKeys(
+    safeLocalStorage,
+    [],
+    [StorageKeys.prefixes.draftIndex, StorageKeys.prefixes.draftIndexV3],
+  )
+  return clearMirroredPayloads().then(
+    (payloadsCleared) => indexesCleared && payloadsCleared,
+  )
+}
+
+export function clearAllWorkflowStorage(
+  clearStoredDrafts: () => Promise<boolean> = clearDrafts,
+): Promise<boolean> {
   const localPrefixes = [
-    StorageKeys.prefixes.draftIndex,
-    StorageKeys.prefixes.draftPayload,
     StorageKeys.prefixes.lastActivePath,
     StorageKeys.prefixes.lastOpenPaths,
     'Comfy.Workflow.Drafts:',
-    'Comfy.Workflow.DraftOrder:'
+    'Comfy.Workflow.DraftOrder:',
   ]
 
-  removeStorageKeys(localStorage, legacyLocalRestoreKeys, localPrefixes)
-  removeStorageKeys(sessionStorage, sessionRestoreKeys, sessionRestorePrefixes)
+  const localCleared = removeStorageKeys(
+    safeLocalStorage,
+    legacyLocalRestoreKeys,
+    localPrefixes,
+  )
+  const sessionCleared = removeStorageKeys(
+    safeSessionStorage,
+    sessionRestoreKeys,
+    sessionRestorePrefixes,
+  )
+  return clearStoredDrafts().then(
+    (draftsCleared) => localCleared && sessionCleared && draftsCleared,
+  )
 }
 
-export function clearAllWorkspaceStorage(): void {
-  clearAllWorkflowStorage()
+export function clearAllWorkspaceStorage(): Promise<boolean> {
+  const cleared = clearAllWorkflowStorage(clearDraftsOncePerSignOut)
   clearLegacyAgentStorage()
-  removeStorageKeys(sessionStorage, [KEPT_BUILD_KEY])
+  removeStorageKeys(safeSessionStorage, [KEPT_BUILD_KEY])
   removeStorageKeys(
-    localStorage,
+    safeLocalStorage,
     [],
     [
       StorageKeys.prefixes.agentThread,
@@ -748,7 +917,8 @@ export function clearAllWorkspaceStorage(): void {
       StorageKeys.prefixes.agentDeletedThreads,
       StorageKeys.prefixes.agentComposerDraft,
       StorageKeys.prefixes.agentPendingSendDraft,
-      StorageKeys.prefixes.agentSkillDrafts
-    ]
+      StorageKeys.prefixes.agentSkillDrafts,
+    ],
   )
+  return cleared
 }

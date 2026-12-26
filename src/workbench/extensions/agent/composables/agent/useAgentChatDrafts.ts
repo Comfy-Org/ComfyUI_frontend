@@ -53,9 +53,9 @@ export function useAgentChatDrafts(options: {
     options.threadId.value === null
       ? draftKeyForOrigin({
           kind: 'blank',
-          blankChatId: options.activeBlankChatId.value
+          blankChatId: options.activeBlankChatId.value,
         })
-      : draftKeyForOrigin({ kind: 'thread', threadId: options.threadId.value })
+      : draftKeyForOrigin({ kind: 'thread', threadId: options.threadId.value }),
   )
 
   const draftGeneration = ref(0)
@@ -67,7 +67,7 @@ export function useAgentChatDrafts(options: {
       promptQueueStore.activateQueue(key)
       composerStore.activateDraft(key)
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
 
   function uploadScope(): string {
@@ -88,6 +88,7 @@ export function useAgentChatDrafts(options: {
     }
     promptQueueStore.rekeyQueue(blankChatId, nextKey)
     composerStore.rekeyDraft(blankChatId, nextKey)
+    composerStore.rekeySavedDraft(blankChatId, nextKey, threadId)
   }
 
   function discardChatDraft(threadId: string): void {
@@ -96,6 +97,7 @@ export function useAgentChatDrafts(options: {
     promptQueueStore.discardQueue(key)
     composerStore.discardDraft(key)
     composerStore.discardPendingSendBackupsForThread(threadId)
+    composerStore.discardSavedDraftForThread(threadId)
   }
 
   return {
@@ -104,6 +106,6 @@ export function useAgentChatDrafts(options: {
     uploadScope,
     resetUploadScope,
     rekeyBlankDraft,
-    discardChatDraft
+    discardChatDraft,
   }
 }

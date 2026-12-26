@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import LocateNodeButton from '@/platform/workflowErrors/panel/LocateNodeButton.vue'
@@ -9,18 +9,18 @@ describe('LocateNodeButton', () => {
     render(LocateNodeButton, { props: { label: 'Locate node on canvas' } })
 
     expect(
-      screen.getByRole('button', { name: 'Locate node on canvas' })
+      screen.getByRole('button', { name: 'Locate node on canvas' }),
     ).toHaveAttribute('aria-label', 'Locate node on canvas')
   })
 
   it('emits locate when clicked', async () => {
     const user = userEvent.setup()
     const { emitted } = render(LocateNodeButton, {
-      props: { label: 'Locate node on canvas' }
+      props: { label: 'Locate node on canvas' },
     })
 
     await user.click(
-      screen.getByRole('button', { name: 'Locate node on canvas' })
+      screen.getByRole('button', { name: 'Locate node on canvas' }),
     )
 
     expect(emitted().locate).toHaveLength(1)
@@ -33,11 +33,11 @@ describe('LocateNodeButton', () => {
       components: { LocateNodeButton },
       setup: () => ({ onAncestorClick }),
       template:
-        '<div @click="onAncestorClick"><LocateNodeButton label="Locate node on canvas" /></div>'
+        '<div @click="onAncestorClick"><LocateNodeButton label="Locate node on canvas" /></div>',
     })
 
     await user.click(
-      screen.getByRole('button', { name: 'Locate node on canvas' })
+      screen.getByRole('button', { name: 'Locate node on canvas' }),
     )
 
     expect(onAncestorClick).not.toHaveBeenCalled()
@@ -46,12 +46,12 @@ describe('LocateNodeButton', () => {
   it('emits locate on keyboard activation', async () => {
     const user = userEvent.setup()
     const { emitted } = render(LocateNodeButton, {
-      props: { label: 'Locate node on canvas' }
+      props: { label: 'Locate node on canvas' },
     })
 
     await user.tab()
     expect(
-      screen.getByRole('button', { name: 'Locate node on canvas' })
+      screen.getByRole('button', { name: 'Locate node on canvas' }),
     ).toHaveFocus()
     await user.keyboard('{Enter}')
 

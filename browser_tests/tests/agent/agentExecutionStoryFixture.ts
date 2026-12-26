@@ -1,20 +1,19 @@
+import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
+import type { AgentCancelAccepted } from '@comfyorg/ingest-types'
+import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import { agentTest } from '@e2e/fixtures/agentPanelFixture'
+import {
+  MESSAGE_ID,
+  THREAD_ID,
+  WORKFLOW_ID,
+} from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
+import { AgentExecutionHelper } from '@e2e/fixtures/helpers/AgentExecutionHelper'
+import { AgentMultiAutogrowRealignHarness } from '@e2e/fixtures/helpers/AgentMultiAutogrowRealignHarness'
+import { AssetsHelper } from '@e2e/fixtures/helpers/AssetsHelper'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-import type { AgentCancelAccepted } from '@comfyorg/ingest-types'
-
-import type { JobDetail } from '@comfyorg/api-client/jobTypes'
-
-import { agentTest } from '@e2e/fixtures/agentPanelFixture'
-import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import { AgentExecutionHelper } from '@e2e/fixtures/helpers/AgentExecutionHelper'
-import { AssetsHelper } from '@e2e/fixtures/helpers/AssetsHelper'
-import { AgentMultiAutogrowRealignHarness } from '@e2e/fixtures/helpers/AgentMultiAutogrowRealignHarness'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import {
-  MESSAGE_ID,
-  THREAD_ID
-} from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const JOB_CANCEL_ROUTE_PATTERN =
@@ -93,11 +92,11 @@ export const agentExecutionStoryTest = agentTest.extend<{
     await execution.install()
     const accepted: AgentCancelAccepted = { status: 'cancelling' }
     await page.route('**/api/agent/threads/*/messages/*/cancel', (route) =>
-      route.fulfill({ ...jsonRoute(accepted), status: 202 })
+      route.fulfill({ ...jsonRoute(accepted), status: 202 }),
     )
     await harness.targetActiveWorkflow()
     await use({ harness, execution })
-  }
+  },
 })
 
 /**
@@ -108,7 +107,7 @@ export const agentExecutionStoryTest = agentTest.extend<{
  */
 export async function startStoryTurn(
   harness: AgentMultiAutogrowRealignHarness,
-  text: string
+  text: string,
 ): Promise<void> {
   // `harness.agentPanel.composer`, not a hand-rolled locator: the composer's
   // accessible name is the `agent.placeholder` /
@@ -119,7 +118,7 @@ export async function startStoryTurn(
     .getByRole('button', { name: enMessages.agent.send })
     .click()
   await expect(
-    harness.panel.getByText(enMessages.agent.thinking).first()
+    harness.panel.getByText(enMessages.agent.thinking).first(),
   ).toBeVisible()
   await harness.hostSocket.waitForSubscribe()
   await expect(harness.targetNode).toBeVisible()
@@ -127,19 +126,22 @@ export async function startStoryTurn(
 
 /** Ends the live turn from the host and waits for the panel to go idle. */
 export async function settleStoryTurn(
-  harness: AgentMultiAutogrowRealignHarness
+  harness: AgentMultiAutogrowRealignHarness,
 ): Promise<void> {
   harness.hostSocket.send({
     type: 'agent_message_done',
-    data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+    data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
   })
   await expect(
-    harness.panel.getByRole('button', { name: enMessages.agent.stop })
+    harness.panel.getByRole('button', { name: enMessages.agent.stop }),
   ).toHaveCount(0)
 }
 
 /** The agent's `run` tool call frame, `running` or settled. */
-export function runToolCallFrame(status: 'running' | 'success') {
+export function runToolCallFrame(
+  status: 'running' | 'success',
+  jobId?: string,
+) {
   return {
     type: 'agent_tool_call' as const,
     data: {
@@ -147,8 +149,10 @@ export function runToolCallFrame(status: 'running' | 'success') {
       tool_name: 'run',
       status,
       ...(status === 'success' && { duration_ms: 1200 }),
+      ...(status === 'success' &&
+        jobId && { job_id: jobId, job_workflow_id: WORKFLOW_ID }),
       message_id: MESSAGE_ID,
-      thread_id: THREAD_ID
-    }
+      thread_id: THREAD_ID,
+    },
   }
 }

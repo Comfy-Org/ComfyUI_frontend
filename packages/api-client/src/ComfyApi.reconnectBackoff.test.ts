@@ -6,7 +6,7 @@ import type { ComfyApiPorts } from './ComfyApi'
 const ports: ComfyApiPorts = {
   isCloud: false,
   featureFlagOverride: () => undefined,
-  onFreeMemory: () => {}
+  onFreeMemory: () => {},
 }
 
 class FakeWebSocket {
@@ -22,7 +22,7 @@ class FakeWebSocket {
   addEventListener = vi.fn(
     (event: string, handler: (event: unknown) => void) => {
       this.handlers[event] = handler
-    }
+    },
   )
   close = vi.fn(() => {
     this.readyState = FakeWebSocket.CLOSED

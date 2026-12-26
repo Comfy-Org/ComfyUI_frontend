@@ -1,51 +1,57 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 vi.mock(import('firebase/auth'))
 import {
+  assert,
   afterEach,
   beforeEach,
   describe,
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import type { Mocked } from 'vitest'
 import { computed, defineComponent, effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-let setupScope: EffectScope
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
-import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
-import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 
-import type { ComfyExtension } from '@/types/comfy'
-import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
-import type { EntryPath } from '@/platform/onboarding/onboardingTours'
-import type { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
-import {
-  CONSENT_DIALOG_KEY,
-  useAgentConsent
-} from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
-import type { ConsentOfferHooks } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { AgentConsentTrigger } from '@comfyorg/telemetry/types'
-import type { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas
-} from '@/utils/__tests__/canvasTestUtils'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+let setupScope: EffectScope
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { AgentConsentTrigger } from '@comfyorg/telemetry/types'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { useExtensionService } from '@/platform/extensions/services/extensionService'
+import type { EntryPath } from '@/platform/onboarding/onboardingTours'
+import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import type { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
+import { useDialogStore } from '@/stores/dialogStore'
+import type { ComfyExtension } from '@/types/comfy'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@/utils/__tests__/canvasTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import {
+  CONSENT_DIALOG_KEY,
+  useAgentConsent,
+} from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import type { ConsentOfferHooks } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import * as automaticPanelOpens from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'
+import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
+import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 let agentStore: Mocked<ReturnType<typeof useAgentPanelStore>>
 let workflowStore: ReturnType<typeof useWorkflowStore>
@@ -57,10 +63,10 @@ const isAuthInitialized = ref(true)
 type FirstRunScreenState = 'released' | 'visible' | 'handoff'
 const firstRunScreenState = ref<FirstRunScreenState>('released')
 const gettingStartedVisible = computed(
-  () => firstRunScreenState.value === 'visible'
+  () => firstRunScreenState.value === 'visible',
 )
 const firstRunHoldsScreen = computed(
-  () => firstRunScreenState.value !== 'released'
+  () => firstRunScreenState.value !== 'released',
 )
 const isLocalFirstRun = ref(false)
 const activeTour = ref<EntryPath | null>(null)
@@ -79,13 +85,13 @@ function beginFirstRunScreenHandoff(): void {
   firstRunScreenState.value = 'handoff'
 }
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
-  { spy: true }
+  { spy: true },
 )
 
 const mockedConsent = fromPartial<ReturnType<typeof useAgentConsent>>({
@@ -93,13 +99,13 @@ const mockedConsent = fromPartial<ReturnType<typeof useAgentConsent>>({
     async (
       _trigger: AgentConsentTrigger,
       onAccept: () => void,
-      hooks?: ConsentOfferHooks
+      hooks?: ConsentOfferHooks,
     ) => {
       if (hooks?.canShow?.() === false) return
       onAccept()
-    }
+    },
   ),
-  resumeAcceptAfterReload: vi.fn(async () => {})
+  resumeAcceptAfterReload: vi.fn(async () => {}),
 })
 let realResumeAcceptAfterReload: ReturnType<
   typeof useAgentConsent
@@ -109,8 +115,13 @@ const mocks = vi.hoisted(() => ({
   capturedExtensions: [] as ComfyExtension[],
   failNextRegistration: false,
   isCloud: true,
-  isDesktop: false
+  isDesktop: false,
 }))
+
+vi.mock(
+  import('@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'),
+  () => ({ hostAllowsAgentAutoOpen: vi.fn(() => true) }),
+)
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: __DISTRIBUTION__,
@@ -120,7 +131,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isNightly: __IS_NIGHTLY__,
   get isDesktop() {
     return mocks.isDesktop
-  }
+  },
 }))
 
 vi.mock(
@@ -131,9 +142,9 @@ vi.mock(
         gettingStartedVisible,
         firstRunHoldsScreen,
         isLocalFirstRun,
-        whenStartupDecided: () => startupDecision
-      })
-  })
+        whenStartupDecided: () => startupDecision,
+      }),
+  }),
 )
 
 vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
@@ -145,22 +156,22 @@ vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
           throw new Error(`Extension named '${ext.name}' already registered.`)
         }
         mocks.capturedExtensions.push(ext)
-      }
-    })
+      },
+    }),
 }))
 
 vi.mock(
   import('@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'),
   () => ({
-    registerWorkflowTabActivityTracker: vi.fn(() => () => {})
-  })
+    registerWorkflowTabActivityTracker: vi.fn(() => () => {}),
+  }),
 )
 
 const READY_AGENT = { state: 'ready', reason: null } as const
 
 function setAgentReady(ready: boolean): void {
   Object.assign(agentStore, {
-    comfyAgent: ready ? { ...READY_AGENT } : undefined
+    comfyAgent: ready ? { ...READY_AGENT } : undefined,
   })
 }
 
@@ -186,23 +197,23 @@ const flush = (): Promise<void> =>
 const notOffered = async () =>
   vi.mocked(
     (await import('@comfyorg/telemetry')).useTelemetry()!
-      .trackAgentConsentNotOffered
+      .trackAgentConsentNotOffered,
   )
 
 const offerExited = async () =>
   vi.mocked(
     (await import('@comfyorg/telemetry')).useTelemetry()!
-      .trackAgentConsentOfferExited
+      .trackAgentConsentOfferExited,
   )
 
 async function loadEntryAndSetup(): Promise<void> {
   registerAgentPanelExtension()
   const ext = mocks.capturedExtensions.find(
-    (e) => e.name === 'Comfy.AgentPanel'
+    (e) => e.name === 'Comfy.AgentPanel',
   )
   expect(ext).toBeDefined()
   await setupScope.run(() =>
-    ext!.setup!({} as Parameters<NonNullable<ComfyExtension['setup']>>[0])
+    ext!.setup!({} as Parameters<NonNullable<ComfyExtension['setup']>>[0]),
   )
   await nextTick()
 }
@@ -227,7 +238,7 @@ describe('AgentPanel extension flag gate', () => {
     const currentUserService = vi.mocked(useCurrentUser())
     currentUserService.resolvedUserInfo = computed(() => currentUser.value)
     currentUserService.isAuthInitialized = computed(
-      () => isAuthInitialized.value
+      () => isAuthInitialized.value,
     )
     currentUserService.isLoggedIn = computed(() => currentUser.value !== null)
     mocks.isCloud = true
@@ -241,7 +252,7 @@ describe('AgentPanel extension flag gate', () => {
     workspaceStore = useTeamWorkspaceStore()
     Object.assign(workspaceStore, {
       activeWorkspaceId: 'workspace-a',
-      isSwitching: false
+      isSwitching: false,
     })
     Object.assign(consentStore, { accepted: true })
     Object.assign(consentStore, { identity: 'account-a/workspace-a' })
@@ -259,19 +270,19 @@ describe('AgentPanel extension flag gate', () => {
     activeTour.value = null
     startupDecision = Promise.resolve(true)
     vi.spyOn(useOnboardingTourStore(), 'activeTour', 'get').mockImplementation(
-      () => activeTour.value
+      () => activeTour.value,
     )
     localStorage.clear()
     useCanvasStore().stopNodePicking()
     workflowStore.activeWorkflow = createMockLoadedWorkflow({
       instanceId: 'first-workflow-instance',
-      path: 'workflows/first.json'
+      path: 'workflows/first.json',
     })
   })
 
   describe.for([
     { platform: 'Cloud', cloud: true, desktop: false },
-    { platform: 'Desktop', cloud: false, desktop: true }
+    { platform: 'Desktop', cloud: false, desktop: true },
   ])('startup consent card on $platform', ({ cloud, desktop }) => {
     beforeEach(() => {
       mocks.isCloud = cloud
@@ -282,7 +293,7 @@ describe('AgentPanel extension flag gate', () => {
       vi.mocked(useAgentConsent().withConsent).mockImplementation(
         async (_trigger, _onAccept, hooks) => {
           if (hooks?.canShow?.() === false) return
-        }
+        },
       )
     })
 
@@ -294,7 +305,7 @@ describe('AgentPanel extension flag gate', () => {
           setAgentReady(false)
           await nextTick()
           canShow = hooks?.canShow?.()
-        }
+        },
       )
 
       await loadEntryAndSetup()
@@ -309,7 +320,7 @@ describe('AgentPanel extension flag gate', () => {
       localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, '2')
       localStorage.setItem(
         'Comfy.AgentConsent.IntroductionResponded.account-a.workspace-a',
-        'true'
+        'true',
       )
 
       await loadEntryAndSetup()
@@ -337,7 +348,7 @@ describe('AgentPanel extension flag gate', () => {
       localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, '2')
       localStorage.setItem(
         'Comfy.AgentConsent.IntroductionResponded.account-a.workspace-a',
-        'true'
+        'true',
       )
 
       await loadEntryAndSetup()
@@ -374,7 +385,7 @@ describe('AgentPanel extension flag gate', () => {
           currentUser.value = null
           await nextTick()
           canShow = hooks?.canShow?.()
-        }
+        },
       )
 
       await loadEntryAndSetup()
@@ -395,7 +406,7 @@ describe('AgentPanel extension flag gate', () => {
 
       localStorage.setItem(
         'Comfy.AgentConsent.IntroductionResponded.account-a.workspace-a',
-        'true'
+        'true',
       )
       setAgentReady(false)
       await nextTick()
@@ -422,7 +433,7 @@ describe('AgentPanel extension flag gate', () => {
       expect(await offerExited()).toHaveBeenCalledWith({
         exit: 'activation_window_complete',
         stage: 'startup',
-        retry_armed: false
+        retry_armed: false,
       })
     })
 
@@ -431,13 +442,13 @@ describe('AgentPanel extension flag gate', () => {
       {
         session: 'signed in on first visit',
         user: { id: 'account-a' },
-        visits: '0'
+        visits: '0',
       },
       {
         session: 'signed in on second visit',
         user: { id: 'account-a' },
-        visits: '1'
-      }
+        visits: '1',
+      },
     ])('offers consent on startup when $session', async ({ user, visits }) => {
       currentUser.value = user
       localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, visits)
@@ -448,13 +459,13 @@ describe('AgentPanel extension flag gate', () => {
       expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
       expect(agentStore.isVisible).toBe(true)
       expect(vi.mocked(useAgentConsent().withConsent).mock.calls[0][0]).toBe(
-        'first_load'
+        'first_load',
       )
     })
 
     it.for([
       { session: 'signed out', user: null },
-      { session: 'signed in', user: { id: 'account-a' } }
+      { session: 'signed in', user: { id: 'account-a' } },
     ])(
       'leaves the panel and card closed when $session after the two activation visits',
       async ({ user }) => {
@@ -466,7 +477,7 @@ describe('AgentPanel extension flag gate', () => {
 
         expect(agentStore.isVisible).toBe(false)
         expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
@@ -478,8 +489,8 @@ describe('AgentPanel extension flag gate', () => {
         },
         release: () => {
           activeTour.value = null
-        }
-      }
+        },
+      },
     ])(
       'waits for an active $surface before offering signed-out consent',
       async ({ hold, release }) => {
@@ -494,14 +505,14 @@ describe('AgentPanel extension flag gate', () => {
         await flush()
 
         expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('queues consent after sign-in from another entry despite a previous introduction response', async () => {
       currentUser.value = null
       localStorage.setItem(
         'Comfy.AgentConsent.IntroductionResponded.signed-out',
-        'true'
+        'true',
       )
 
       await loadEntryAndSetup()
@@ -519,8 +530,8 @@ describe('AgentPanel extension flag gate', () => {
       expect(agentStore.isVisible).toBe(false)
       expect(
         localStorage.getItem(
-          'Comfy.AgentConsent.IntroductionResponded.signed-out'
-        )
+          'Comfy.AgentConsent.IntroductionResponded.signed-out',
+        ),
       ).toBe('true')
     })
 
@@ -529,14 +540,14 @@ describe('AgentPanel extension flag gate', () => {
         restore: 'auth',
         user: null,
         initialized: false,
-        workspaceId: 'workspace-a'
+        workspaceId: 'workspace-a',
       },
       {
         restore: 'workspace',
         user: { id: 'account-a' },
         initialized: true,
-        workspaceId: null
-      }
+        workspaceId: null,
+      },
     ])(
       'opens only the startup panel when initial $restore arrives late after an earlier Skip',
       async ({ user, initialized, workspaceId }) => {
@@ -546,7 +557,7 @@ describe('AgentPanel extension flag gate', () => {
         Object.assign(consentStore, { identity: null })
         localStorage.setItem(
           'Comfy.AgentConsent.IntroductionResponded.account-a.workspace-a',
-          'true'
+          'true',
         )
         localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, '1')
         await loadEntryAndSetup()
@@ -560,15 +571,158 @@ describe('AgentPanel extension flag gate', () => {
 
         expect(agentStore.isVisible).toBe(true)
         expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
-      }
+      },
     )
+
+    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4801854722
+    it('binds a close made while the workspace resolves to that workspace only', async () => {
+      Object.assign(workspaceStore, { activeWorkspaceId: null })
+      Object.assign(consentStore, { identity: null })
+
+      await loadEntryAndSetup()
+      await flush()
+      expect(agentStore.isOpen).toBe(true)
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+
+      agentStore.close('close_button')
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-a' })
+      Object.assign(consentStore, { identity: 'account-a/workspace-a' })
+      await flush()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+
+      currentUser.value = null
+      await flush()
+      currentUser.value = { id: 'account-b' }
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+      Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+      await flush()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('binds a close made before auth initializes to the account that signs in', async () => {
+      currentUser.value = null
+      isAuthInitialized.value = false
+      Object.assign(consentStore, { identity: null })
+
+      await loadEntryAndSetup()
+      await flush()
+      expect(agentStore.isOpen).toBe(true)
+
+      agentStore.close('close_button')
+      currentUser.value = { id: 'account-a' }
+      Object.assign(consentStore, { identity: 'account-a/workspace-a' })
+      isAuthInitialized.value = true
+      await flush()
+
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(await offerExited()).toHaveBeenCalledWith(
+        expect.objectContaining({ exit: 'activation_window_complete' }),
+      )
+    })
+
+    async function loadWithWorkspacePending() {
+      Object.assign(workspaceStore, { activeWorkspaceId: null })
+      Object.assign(consentStore, { identity: null })
+      await loadEntryAndSetup()
+      await flush()
+    }
+
+    async function replaceAccountAndLoadWorkspace() {
+      currentUser.value = { id: 'account-b' }
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+      Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+      await flush()
+    }
+
+    it('does not carry a close before auth restores to a replacement account', async () => {
+      currentUser.value = null
+      isAuthInitialized.value = false
+      await loadWithWorkspacePending()
+      agentStore.close('close_button')
+
+      currentUser.value = { id: 'account-a' }
+      isAuthInitialized.value = true
+      await flush()
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('does not carry a close while the first workspace loads to a replacement account', async () => {
+      await loadWithWorkspacePending()
+      agentStore.close('close_button')
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('does not carry a cross-tab close while the first workspace loads to a replacement account', async () => {
+      await loadWithWorkspacePending()
+      const detector = vi
+        .spyOn(automaticPanelOpens, 'isAutomaticPanelOpensEndedEvent')
+        .mockReturnValueOnce(true)
+      window.dispatchEvent(new StorageEvent('storage'))
+      detector.mockRestore()
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('drops a close made while the workspace resolved once that account signs out', async () => {
+      Object.assign(workspaceStore, { activeWorkspaceId: null })
+      Object.assign(consentStore, { identity: null })
+
+      await loadEntryAndSetup()
+      await flush()
+      agentStore.close('close_button')
+
+      currentUser.value = null
+      await flush()
+      currentUser.value = { id: 'account-b' }
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+      Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+      await flush()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4801854751
+    it('does not show a startup card that was still loading when the user closed the panel', async () => {
+      let release = () => {}
+      const loading = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let canShow: boolean | undefined
+      vi.mocked(useAgentConsent().withConsent).mockImplementationOnce(
+        async (_trigger, _onAccept, hooks) => {
+          await loading
+          canShow = hooks?.canShow?.()
+        },
+      )
+
+      await loadEntryAndSetup()
+      await vi.waitFor(() =>
+        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
+      )
+      expect(agentStore.isOpen).toBe(true)
+
+      agentStore.close('close_button')
+      release()
+      await flush()
+
+      expect(canShow).toBe(false)
+      expect(await offerExited()).toHaveBeenCalledWith(
+        expect.objectContaining({ exit: 'activation_window_complete' }),
+      )
+    })
 
     it('keeps an external sign-in queued until its workspace resolves', async () => {
       currentUser.value = null
       Object.assign(consentStore, { identity: null })
       localStorage.setItem(
         'Comfy.AgentConsent.IntroductionResponded.signed-out',
-        'true'
+        'true',
       )
       await loadEntryAndSetup()
       await flush()
@@ -586,16 +740,16 @@ describe('AgentPanel extension flag gate', () => {
 
     it.for([
       { session: 'signed out', user: null },
-      { session: 'signed in', user: { id: 'account-a' } }
+      { session: 'signed in', user: { id: 'account-a' } },
     ])(
-      'remembers a $session Skip across launches and opens the panel only for the two activation visits',
+      'remembers a $session Skip across launches and stops opening the panel once the user closes it',
       async ({ user }) => {
         currentUser.value = user
         vi.mocked(useAgentConsent().withConsent).mockImplementationOnce(
           async (_trigger, _onAccept, hooks) => {
             if (hooks?.canShow?.() === false) return
             useAgentConsentIntroductionStore().markResponded()
-          }
+          },
         )
         const relaunch = async (): Promise<void> => {
           agentStore.close('close_button')
@@ -611,20 +765,22 @@ describe('AgentPanel extension flag gate', () => {
         expect(agentStore.isVisible).toBe(true)
 
         await relaunch()
-        expect(agentStore.isVisible).toBe(true)
-        expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
+        expect(agentStore.isVisible).toBe(false)
+        expect(
+          localStorage.getItem('Comfy.AgentPanel.autoOpenEnded'),
+        ).not.toBeNull()
         expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
 
         await relaunch()
         expect(agentStore.isVisible).toBe(false)
         expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it.for([
       { state: 'unknown', agent: undefined },
       { state: 'starting', agent: { state: 'starting', reason: null } },
-      { state: 'failed', agent: { state: 'failed', reason: 'not_found' } }
+      { state: 'failed', agent: { state: 'failed', reason: 'not_found' } },
     ] as const)(
       'does not offer or open for $state, but recovers on late readiness',
       async ({ agent }) => {
@@ -640,7 +796,7 @@ describe('AgentPanel extension flag gate', () => {
         await flush()
         expect(agentStore.isVisible).toBe(true)
         expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('offers again on a later startup when the earlier card was only dismissed', async () => {
@@ -655,7 +811,7 @@ describe('AgentPanel extension flag gate', () => {
       await flush()
       expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
       expect(
-        useAgentConsentIntroductionStore().hasResponded('signed-out')
+        useAgentConsentIntroductionStore().hasResponded('signed-out'),
       ).toBe(false)
       setAgentReady(true)
       await flush()
@@ -668,7 +824,7 @@ describe('AgentPanel extension flag gate', () => {
 
       expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2)
       expect(
-        useAgentConsentIntroductionStore().hasResponded('signed-out')
+        useAgentConsentIntroductionStore().hasResponded('signed-out'),
       ).toBe(false)
     })
 
@@ -705,10 +861,10 @@ describe('AgentPanel extension flag gate', () => {
       currentUser.value = null
       localStorage.setItem(
         'Comfy.AgentConsent.IntroductionResponded.signed-out',
-        'true'
+        'true',
       )
       Object.assign(useAgentConsentIntroductionStore(), {
-        isContinuingSignIn: true
+        isContinuingSignIn: true,
       })
       await loadEntryAndSetup()
       await flush()
@@ -720,7 +876,7 @@ describe('AgentPanel extension flag gate', () => {
 
       Object.assign(consentStore, { accepted: true })
       Object.assign(useAgentConsentIntroductionStore(), {
-        isContinuingSignIn: false
+        isContinuingSignIn: false,
       })
       await flush()
       expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
@@ -766,7 +922,7 @@ describe('AgentPanel extension flag gate', () => {
     const DEFERRED_KEY = 'Comfy.AgentPanel.firstSessionDeferred.default'
     const deferredReports = async () =>
       (await notOffered()).mock.calls.filter(
-        ([metadata]) => metadata.reason === 'first_session_deferred'
+        ([metadata]) => metadata.reason === 'first_session_deferred',
       )
 
     beforeEach(() => {
@@ -778,7 +934,7 @@ describe('AgentPanel extension flag gate', () => {
       Object.assign(consentStore, { accepted: false, isChecking: false })
       agentStore.isOpen = false
       vi.mocked(useAgentConsent().withConsent).mockImplementation(
-        () => new Promise(() => {})
+        () => new Promise(() => {}),
       )
     })
 
@@ -790,10 +946,10 @@ describe('AgentPanel extension flag gate', () => {
       expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
       expect(
         localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY),
-        'the two automatic opens belong to the following launches'
+        'the two automatic opens belong to the following launches',
       ).toBeNull()
       expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({
-        reason: 'first_session_deferred'
+        reason: 'first_session_deferred',
       })
       expect(localStorage.getItem(DEFERRED_KEY)).not.toBeNull()
     })
@@ -882,7 +1038,7 @@ describe('AgentPanel extension flag gate', () => {
       const spy = vi
         .spyOn(settingStore, 'get')
         .mockImplementation((key) =>
-          key === 'Comfy.TutorialCompleted' ? true : get(key)
+          key === 'Comfy.TutorialCompleted' ? true : get(key),
         )
       onTestFinished(() => spy.mockRestore())
       startupDecision = new Promise(() => {})
@@ -898,7 +1054,7 @@ describe('AgentPanel extension flag gate', () => {
 
       await loadEntryAndSetup()
       await vi.waitFor(() =>
-        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation'),
       )
       expect(await deferredReports()).toEqual([])
     })
@@ -913,8 +1069,8 @@ describe('AgentPanel extension flag gate', () => {
       expect(agentStore.open).not.toHaveBeenCalled()
       expect(
         localStorage.getItem(
-          'Comfy.AgentPanel.firstSessionDeferred.local-user-b'
-        )
+          'Comfy.AgentPanel.firstSessionDeferred.local-user-b',
+        ),
       ).toBe('true')
     })
 
@@ -930,7 +1086,7 @@ describe('AgentPanel extension flag gate', () => {
 
       await loadEntryAndSetup()
       await vi.waitFor(() =>
-        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation'),
       )
       expect(await deferredReports()).toEqual([])
     })
@@ -940,7 +1096,7 @@ describe('AgentPanel extension flag gate', () => {
 
       await loadEntryAndSetup()
       await vi.waitFor(() =>
-        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation'),
       )
     })
 
@@ -948,16 +1104,16 @@ describe('AgentPanel extension flag gate', () => {
       currentUser.value = { id: 'account-a' }
       sessionStorage.setItem(
         'Comfy.AgentPanel.PendingSignInAccept',
-        JSON.stringify({ draft: 'make it blue', savedAt: Date.now() })
+        JSON.stringify({ draft: 'make it blue', savedAt: Date.now() }),
       )
       onTestFinished(() =>
-        sessionStorage.removeItem('Comfy.AgentPanel.PendingSignInAccept')
+        sessionStorage.removeItem('Comfy.AgentPanel.PendingSignInAccept'),
       )
 
       await loadEntryAndSetup()
 
       expect(
-        useAgentConsent().resumeAcceptAfterReload
+        useAgentConsent().resumeAcceptAfterReload,
       ).toHaveBeenCalledExactlyOnceWith({ draft: 'make it blue' })
     })
   })
@@ -971,7 +1127,7 @@ describe('AgentPanel extension flag gate', () => {
           Object.assign(consentStore, { accepted: true })
         })
         onAccept()
-      }
+      },
     )
     expect(agentStore.isOpen).toBe(true)
 
@@ -980,29 +1136,32 @@ describe('AgentPanel extension flag gate', () => {
 
     expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
     expect(vi.mocked(useAgentConsent().withConsent).mock.calls[0][0]).toBe(
-      'first_load'
+      'first_load',
     )
     expect(agentStore.open).not.toHaveBeenCalled()
     expect(
-      useTelemetry()?.trackAgentPanelOpened
-    ).toHaveBeenCalledExactlyOnceWith({ source: 'restored' })
+      useTelemetry()?.trackAgentPanelOpened,
+    ).toHaveBeenCalledExactlyOnceWith({
+      source: 'restored',
+      auth_state: 'signed_in',
+    })
   })
 
   it.for([
     { session: 'cloud logged in without consent', user: { id: 'account-a' } },
-    { session: 'local logged out', user: null }
+    { session: 'local logged out', user: null },
   ])('opens after startup for $session', async ({ user }) => {
     setAgentReady(true)
     currentUser.value = user
     Object.assign(consentStore, { accepted: false, isChecking: false })
     agentStore.isOpen = false
     vi.mocked(useAgentConsent().withConsent).mockImplementation(
-      () => new Promise(() => {})
+      () => new Promise(() => {}),
     )
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(agentStore.open).toHaveBeenCalledWith('activation')
+      expect(agentStore.open).toHaveBeenCalledWith('activation'),
     )
 
     expect(agentStore.isVisible).toBe(true)
@@ -1011,8 +1170,8 @@ describe('AgentPanel extension flag gate', () => {
       expect(useAgentConsent().withConsent).toHaveBeenCalledWith(
         'first_load',
         expect.any(Function),
-        expect.any(Object)
-      )
+        expect.any(Object),
+      ),
     )
   })
 
@@ -1029,7 +1188,7 @@ describe('AgentPanel extension flag gate', () => {
 
     decide(true)
     await vi.waitFor(() =>
-      expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+      expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation'),
     )
   })
 
@@ -1040,7 +1199,7 @@ describe('AgentPanel extension flag gate', () => {
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+      expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation'),
     )
 
     expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
@@ -1054,7 +1213,7 @@ describe('AgentPanel extension flag gate', () => {
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
+      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2'),
     )
 
     expect(agentStore.open).not.toHaveBeenCalled()
@@ -1089,7 +1248,7 @@ describe('AgentPanel extension flag gate', () => {
     expect(await offerExited()).toHaveBeenCalledWith({
       exit: 'activation_window_complete',
       stage: 'startup',
-      retry_armed: false
+      retry_armed: false,
     })
   })
 
@@ -1108,15 +1267,15 @@ describe('AgentPanel extension flag gate', () => {
         hooks?.canShow?.()
         accept = onAccept
         await pending
-      }
+      },
     )
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
     await vi.waitFor(() =>
-      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
+      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2'),
     )
     expect(agentStore.isOpen).toBe(true)
 
@@ -1129,7 +1288,10 @@ describe('AgentPanel extension flag gate', () => {
     expect(agentStore.open).not.toHaveBeenCalled()
   })
 
-  it('opens the panel on Agree when the second-visit card first appears over a closed panel', async () => {
+  // A user close answers the offer and keeps the card away (see "does not show
+  // a startup card that was still loading when the user closed the panel"), so
+  // the panel here goes away without one.
+  it('opens the panel on Agree when the second-visit card first appears over a panel nobody closed', async () => {
     localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, '1')
     setAgentReady(true)
     Object.assign(consentStore, { accepted: false, isChecking: false })
@@ -1143,18 +1305,18 @@ describe('AgentPanel extension flag gate', () => {
             resolve()
           }
         })
-      }
+      },
     )
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
     await vi.waitFor(() =>
-      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
+      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2'),
     )
 
-    agentStore.close('close_button')
+    agentStore.isOpen = false
     show()
     await flush()
 
@@ -1168,7 +1330,7 @@ describe('AgentPanel extension flag gate', () => {
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+      expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation'),
     )
 
     agentStore.close('close_button')
@@ -1193,12 +1355,12 @@ describe('AgentPanel extension flag gate', () => {
       async (_trigger, onAccept) => {
         accept = onAccept
         await pending
-      }
+      },
     )
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
     setAgentReady(false)
     await nextTick()
@@ -1219,7 +1381,7 @@ describe('AgentPanel extension flag gate', () => {
     await nextTick()
 
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
     expect(agentStore.open).not.toHaveBeenCalled()
   })
@@ -1227,16 +1389,16 @@ describe('AgentPanel extension flag gate', () => {
   it.for([
     {
       surface: 'the Getting Started screen is up',
-      arrange: () => showFirstRunScreen()
+      arrange: () => showFirstRunScreen(),
     },
     {
       surface: 'a coachmark tour is active',
-      arrange: () => void (activeTour.value = 'appMode')
+      arrange: () => void (activeTour.value = 'appMode'),
     },
     {
       surface: 'the desktop sign-in approval is open',
-      arrange: () => openDialog()
-    }
+      arrange: () => openDialog(),
+    },
   ])('withholds the automatic offer while $surface', async ({ arrange }) => {
     setAgentReady(true)
     arrange()
@@ -1260,12 +1422,12 @@ describe('AgentPanel extension flag gate', () => {
     await flush()
     expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
     expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({
-      reason: 'first_run_screen'
+      reason: 'first_run_screen',
     })
 
     releaseFirstRunScreen()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
   })
 
@@ -1288,7 +1450,7 @@ describe('AgentPanel extension flag gate', () => {
 
     activeTour.value = null
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
   })
 
@@ -1298,7 +1460,7 @@ describe('AgentPanel extension flag gate', () => {
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
 
     expect(await notOffered()).not.toHaveBeenCalled()
@@ -1319,7 +1481,7 @@ describe('AgentPanel extension flag gate', () => {
 
     decide(true)
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
   })
 
@@ -1348,7 +1510,7 @@ describe('AgentPanel extension flag gate', () => {
 
     activeTour.value = null
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
   })
 
@@ -1370,7 +1532,7 @@ describe('AgentPanel extension flag gate', () => {
 
     decide(true)
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
   })
 
@@ -1384,12 +1546,12 @@ describe('AgentPanel extension flag gate', () => {
     vi.mocked(useAgentConsent().withConsent).mockImplementationOnce(
       async () => {
         await pending
-      }
+      },
     )
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
     activeTour.value = 'appMode'
     await flush()
@@ -1409,19 +1571,19 @@ describe('AgentPanel extension flag gate', () => {
         activeTour.value = 'appMode'
         await flush()
         if (hooks?.canShow?.() === false) return
-      }
+      },
     )
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
     await flush()
     expect(agentStore.open).not.toHaveBeenCalled()
 
     activeTour.value = null
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2)
+      expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2),
     )
     expect(agentStore.open).not.toHaveBeenCalled()
   })
@@ -1439,32 +1601,68 @@ describe('AgentPanel extension flag gate', () => {
     expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
   })
 
+  describe('when the Desktop host says no to automatic opens', () => {
+    beforeEach(() => {
+      mocks.isCloud = false
+      mocks.isDesktop = true
+      vi.mocked(hostAllowsAgentAutoOpen).mockReturnValue(false)
+      setAgentReady(true)
+      Object.assign(consentStore, { accepted: false, isChecking: false })
+      agentStore.isOpen = false
+    })
+
+    it('neither opens the panel nor offers the card, and spends no visit', async () => {
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBeNull()
+      expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
+        exit: 'host_declined',
+        stage: 'startup',
+        retry_armed: false,
+      })
+    })
+
+    it('reports nothing once the introduction is already answered', async () => {
+      useAgentConsentIntroductionStore().markResponded()
+
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(await offerExited()).not.toHaveBeenCalled()
+    })
+  })
+
   describe('reports why the automatic offer stayed silent', () => {
     it.for([
       {
         reason: 'first_run_screen',
         arrange: () => {
           showFirstRunScreen()
-        }
+        },
       },
       {
         reason: 'tour_active',
         arrange: () => {
           activeTour.value = 'appMode'
-        }
+        },
       },
       {
         reason: 'dialog_open',
         arrange: () => {
           openDialog()
-        }
+        },
       },
       {
         reason: 'boot_undecided',
         arrange: () => {
           startupDecision = Promise.resolve(false)
-        }
-      }
+        },
+      },
     ] as const)(
       'reports $reason once however often the offer re-runs',
       async ({ reason, arrange }) => {
@@ -1484,7 +1682,7 @@ describe('AgentPanel extension flag gate', () => {
 
         expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({ reason })
         expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
@@ -1492,21 +1690,21 @@ describe('AgentPanel extension flag gate', () => {
         name: 'the user accepted',
         change: () => {
           Object.assign(consentStore, { accepted: true })
-        }
+        },
       },
       {
         name: 'the panel was switched off',
         change: async () => {
           setAgentReady(false)
           await nextTick()
-        }
+        },
       },
       {
         name: 'consent is being checked again',
         change: () => {
           Object.assign(consentStore, { isChecking: true })
-        }
-      }
+        },
+      },
     ])(
       'stays quiet about an undecided boot when $name meanwhile',
       async ({ change }) => {
@@ -1524,7 +1722,7 @@ describe('AgentPanel extension flag gate', () => {
         await flush()
 
         expect(await notOffered()).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('reports the first-run screen over a dialog sitting on top of it', async () => {
@@ -1538,7 +1736,7 @@ describe('AgentPanel extension flag gate', () => {
       await flush()
 
       expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({
-        reason: 'first_run_screen'
+        reason: 'first_run_screen',
       })
       expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
     })
@@ -1548,7 +1746,7 @@ describe('AgentPanel extension flag gate', () => {
       Object.assign(consentStore, { accepted: false, isChecking: false })
       localStorage.setItem(
         'Comfy.AgentConsent.IntroductionResponded.account-a.workspace-b',
-        'true'
+        'true',
       )
       vi.mocked(useAgentConsent().withConsent).mockImplementationOnce(
         async (_trigger, _onAccept, hooks) => {
@@ -1556,12 +1754,12 @@ describe('AgentPanel extension flag gate', () => {
           activeTour.value = 'appMode'
           await flush()
           hooks?.canShow?.()
-        }
+        },
       )
 
       await loadEntryAndSetup()
       await vi.waitFor(() =>
-        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
       )
       await flush()
 
@@ -1581,7 +1779,7 @@ describe('AgentPanel extension flag gate', () => {
 
       expect(await notOffered()).toHaveBeenCalledTimes(2)
       expect(await notOffered()).toHaveBeenLastCalledWith({
-        reason: 'tour_active'
+        reason: 'tour_active',
       })
     })
 
@@ -1590,8 +1788,8 @@ describe('AgentPanel extension flag gate', () => {
         name: 'the account or workspace is still unknown',
         arrange: () => {
           Object.assign(workspaceStore, { activeWorkspaceId: null })
-        }
-      }
+        },
+      },
     ])('reports nothing for a held offer when $name', async ({ arrange }) => {
       setAgentReady(true)
       activeTour.value = 'appMode'
@@ -1619,14 +1817,14 @@ describe('AgentPanel extension flag gate', () => {
         exit: 'consent_unresolved',
         arrange: () => {
           Object.assign(consentStore, { isChecking: true })
-        }
+        },
       },
       {
         exit: 'consent_already_accepted',
         arrange: () => {
           Object.assign(consentStore, { accepted: true })
-        }
-      }
+        },
+      },
     ] as const)(
       'reports $exit once however often the offer re-runs',
       async ({ exit, arrange }) => {
@@ -1641,11 +1839,11 @@ describe('AgentPanel extension flag gate', () => {
         expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
           exit,
           stage: 'offer',
-          retry_armed: false
+          retry_armed: false,
         })
         expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
         expect(await notOffered()).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('reports an offer refused because another attempt is still in flight', async () => {
@@ -1658,12 +1856,12 @@ describe('AgentPanel extension flag gate', () => {
       vi.mocked(useAgentConsent().withConsent).mockImplementationOnce(
         async () => {
           await pending
-        }
+        },
       )
 
       await loadEntryAndSetup()
       await vi.waitFor(() =>
-        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
       )
       await rerunFlagGate()
       await flush()
@@ -1671,7 +1869,7 @@ describe('AgentPanel extension flag gate', () => {
       expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
         exit: 'offer_in_flight',
         stage: 'offer',
-        retry_armed: false
+        retry_armed: false,
       })
       finish()
       await pending
@@ -1691,7 +1889,7 @@ describe('AgentPanel extension flag gate', () => {
       expect(await offerExited()).toHaveBeenCalledWith({
         exit: 'card_already_seen',
         stage: 'offer',
-        retry_armed: false
+        retry_armed: false,
       })
     })
 
@@ -1701,14 +1899,14 @@ describe('AgentPanel extension flag gate', () => {
         stage: 'load',
         arrange: () => {
           vi.mocked(consentStore.load).mockResolvedValue(true)
-        }
+        },
       },
       {
         exit: 'consent_read_failed',
         stage: 'load',
         arrange: () => {
           vi.mocked(consentStore.load).mockRejectedValue(new Error('offline'))
-        }
+        },
       },
       {
         exit: 'startup_probe_failed',
@@ -1719,8 +1917,8 @@ describe('AgentPanel extension flag gate', () => {
           // window before the extension attaches its own catch.
           rejected.catch(() => {})
           startupDecision = rejected
-        }
-      }
+        },
+      },
     ] as const)(
       'reports $exit at the $stage stage',
       async ({ exit, stage, arrange }) => {
@@ -1734,9 +1932,9 @@ describe('AgentPanel extension flag gate', () => {
         expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
           exit,
           stage,
-          retry_armed: false
+          retry_armed: false,
         })
-      }
+      },
     )
 
     it('reports why an undecided boot was also ineligible', async () => {
@@ -1759,7 +1957,7 @@ describe('AgentPanel extension flag gate', () => {
       expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
         exit: 'consent_unresolved',
         stage: 'startup',
-        retry_armed: false
+        retry_armed: false,
       })
     })
 
@@ -1776,7 +1974,7 @@ describe('AgentPanel extension flag gate', () => {
       await loadEntryAndSetup()
       await flush()
       expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({
-        reason: 'dialog_open'
+        reason: 'dialog_open',
       })
       expect(await offerExited()).not.toHaveBeenCalled()
 
@@ -1789,7 +1987,7 @@ describe('AgentPanel extension flag gate', () => {
       expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
         exit: 'consent_read_failed',
         stage: 'load',
-        retry_armed: true
+        retry_armed: true,
       })
     })
 
@@ -1820,12 +2018,12 @@ describe('AgentPanel extension flag gate', () => {
       expect(await offerExited()).toHaveBeenNthCalledWith(1, {
         exit: 'consent_read_failed',
         stage: 'load',
-        retry_armed: true
+        retry_armed: true,
       })
       expect(await offerExited()).toHaveBeenNthCalledWith(2, {
         exit: 'consent_read_failed',
         stage: 'load',
-        retry_armed: false
+        retry_armed: false,
       })
     })
 
@@ -1855,7 +2053,7 @@ describe('AgentPanel extension flag gate', () => {
       vi.mocked(consentStore.load).mockReturnValueOnce(
         new Promise<boolean>((_, reject) => {
           fail = reject
-        })
+        }),
       )
 
       await loadEntryAndSetup()
@@ -1870,7 +2068,7 @@ describe('AgentPanel extension flag gate', () => {
       expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
         exit: 'consent_read_failed',
         stage: 'load',
-        retry_armed: false
+        retry_armed: false,
       })
     })
   })
@@ -1887,7 +2085,7 @@ describe('AgentPanel extension flag gate', () => {
 
     closeDialog()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
   })
 
@@ -1899,7 +2097,7 @@ describe('AgentPanel extension flag gate', () => {
     await loadEntryAndSetup()
     await flush()
     expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({
-      reason: 'dialog_open'
+      reason: 'dialog_open',
     })
 
     // The screen clears, but the retry's consent read fails - a cloud session
@@ -1921,7 +2119,7 @@ describe('AgentPanel extension flag gate', () => {
     await flush()
     closeDialog()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
   })
 
@@ -1940,7 +2138,7 @@ describe('AgentPanel extension flag gate', () => {
 
     closeDialog()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
   })
 
@@ -1952,19 +2150,19 @@ describe('AgentPanel extension flag gate', () => {
         openDialog()
         await flush()
         if (hooks?.canShow?.() === false) return
-      }
+      },
     )
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
     await flush()
     expect(agentStore.open).not.toHaveBeenCalled()
 
     closeDialog()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2)
+      expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2),
     )
   })
 
@@ -1980,22 +2178,22 @@ describe('AgentPanel extension flag gate', () => {
         openDialog()
         await flush()
         if (hooks?.canShow?.() === false) await pendingOffer
-      }
+      },
     )
 
     await loadEntryAndSetup()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
 
     closeDialog()
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
     settleOffer()
 
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2)
+      expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2),
     )
   })
 
@@ -2054,7 +2252,7 @@ describe('AgentPanel extension flag gate', () => {
     Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
     Object.assign(consentStore, { identity: 'account-a/workspace-b/1' })
     await vi.waitFor(() =>
-      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
     )
 
     Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-a' })
@@ -2098,13 +2296,13 @@ describe('AgentPanel extension flag gate', () => {
     {
       outcome: 'succeeds',
       load: () => Promise.resolve(false),
-      offers: 2
+      offers: 2,
     },
     {
       outcome: 'fails',
       load: () => Promise.reject(new Error('offline')),
-      offers: 1
-    }
+      offers: 1,
+    },
   ])(
     'rechecks a missed account change once when the next consent load $outcome',
     async ({ load, offers }) => {
@@ -2118,7 +2316,7 @@ describe('AgentPanel extension flag gate', () => {
 
       await loadEntryAndSetup()
       await vi.waitFor(() =>
-        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce(),
       )
       vi.mocked(consentStore.load).mockClear()
       currentUser.value = { id: 'account-b' }
@@ -2131,12 +2329,12 @@ describe('AgentPanel extension flag gate', () => {
       await vi.waitFor(() => expect(consentStore.load).toHaveBeenCalledTimes(2))
 
       expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(offers)
-    }
+    },
   )
 
   it.for([
     { userId: 'account-b', workspaceId: 'workspace-a' },
-    { userId: 'account-a', workspaceId: 'workspace-b' }
+    { userId: 'account-a', workspaceId: 'workspace-b' },
   ])(
     'offers independently for $userId / $workspaceId',
     async ({ userId, workspaceId }) => {
@@ -2147,7 +2345,7 @@ describe('AgentPanel extension flag gate', () => {
           openDialog(CONSENT_DIALOG_KEY)
           await flush()
           closeDialog(CONSENT_DIALOG_KEY)
-        }
+        },
       )
 
       await loadEntryAndSetup()
@@ -2158,7 +2356,7 @@ describe('AgentPanel extension flag gate', () => {
       Object.assign(workspaceStore, { activeWorkspaceId: workspaceId })
       Object.assign(consentStore, { identity: `${userId}/${workspaceId}` })
       await vi.waitFor(() =>
-        expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2)
+        expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2),
       )
 
       currentUser.value = { id: 'account-a' }
@@ -2167,7 +2365,7 @@ describe('AgentPanel extension flag gate', () => {
       await flush()
 
       expect(useAgentConsent().withConsent).toHaveBeenCalledTimes(2)
-    }
+    },
   )
 
   it('withholds the automatic card when storage cannot be written', async () => {
@@ -2182,7 +2380,7 @@ describe('AgentPanel extension flag gate', () => {
 
     expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
     expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({
-      reason: 'storage_unavailable'
+      reason: 'storage_unavailable',
     })
   })
 
@@ -2204,7 +2402,7 @@ describe('AgentPanel extension flag gate', () => {
 
     expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
     expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({
-      reason: 'storage_unavailable'
+      reason: 'storage_unavailable',
     })
   })
 
@@ -2213,7 +2411,7 @@ describe('AgentPanel extension flag gate', () => {
     Object.assign(consentStore, { accepted: false, isChecking: false })
     localStorage.setItem(
       'Comfy.AgentConsent.IntroductionResponded.account-a.workspace-a',
-      'true'
+      'true',
     )
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new Error('Storage unavailable')
@@ -2242,16 +2440,14 @@ describe('AgentPanel extension flag gate', () => {
     expect(await offerExited()).toHaveBeenCalledWith({
       exit: 'activation_window_complete',
       stage: 'startup',
-      retry_armed: false
+      retry_armed: false,
     })
   })
 
   it('treats unreadable storage as past the automatic launches', async () => {
     setAgentReady(true)
     Object.assign(consentStore, { accepted: false, isChecking: false })
-    vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
-      throw new Error('Storage unavailable')
-    })
+    vi.spyOn(safeLocalStorage, 'backend', 'get').mockReturnValue('memory')
 
     await loadEntryAndSetup()
     await flush()
@@ -2260,8 +2456,32 @@ describe('AgentPanel extension flag gate', () => {
     expect(await offerExited()).toHaveBeenCalledWith({
       exit: 'activation_window_complete',
       stage: 'startup',
-      retry_armed: false
+      retry_armed: false,
     })
+  })
+
+  it('keeps a saved visit count that later cannot be read past the automatic launches', async () => {
+    setAgentReady(true)
+    Object.assign(consentStore, { accepted: false, isChecking: false })
+    localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, '2')
+    const nativeGetItem = Storage.prototype.getItem
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+      if (key === ACTIVATION_VISITS_STORAGE_KEY)
+        throw new DOMException('blocked', 'SecurityError')
+      return nativeGetItem.call(localStorage, key)
+    })
+
+    await loadEntryAndSetup()
+    await flush()
+    vi.mocked(localStorage.getItem).mockRestore()
+
+    expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+    expect(await offerExited()).toHaveBeenCalledWith({
+      exit: 'activation_window_complete',
+      stage: 'startup',
+      retry_armed: false,
+    })
+    expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
   })
 
   it('stays silent when the saved consent cannot be read', async () => {
@@ -2298,22 +2518,41 @@ describe('AgentPanel extension flag gate', () => {
     expect(agentStore.gateSettled).toBe(false)
   })
 
+  it('keeps the panel off while the editor runs on a custom deployment (PM-2802)', async () => {
+    const deploymentPick = useDeploymentPickStore()
+    deploymentPick.bootDeployment = undefined
+    setAgentReady(true)
+
+    await loadEntryAndSetup()
+    expect(agentStore.enabled).toBe(true)
+
+    deploymentPick.bootDeployment = fromPartial({
+      deployment_id: 'dep-custom',
+    })
+    await nextTick()
+    expect(agentStore.enabled).toBe(false)
+
+    deploymentPick.bootDeployment = null
+    await nextTick()
+    expect(agentStore.enabled).toBe(true)
+  })
+
   it('enables the panel once ComfyUI reports its agent ready', async () => {
     Object.assign(agentStore, {
-      comfyAgent: { state: 'starting', reason: null }
+      comfyAgent: { state: 'starting', reason: null },
     })
 
     await loadEntryAndSetup()
     expect(agentStore.enabled).toBe(false)
 
     Object.assign(agentStore, {
-      comfyAgent: { state: 'ready', reason: null }
+      comfyAgent: { state: 'ready', reason: null },
     })
     await nextTick()
     expect(agentStore.enabled).toBe(true)
 
     Object.assign(agentStore, {
-      comfyAgent: { state: 'failed', reason: 'unknown' }
+      comfyAgent: { state: 'failed', reason: 'unknown' },
     })
     await nextTick()
     expect(agentStore.enabled).toBe(false)
@@ -2357,7 +2596,7 @@ describe('AgentPanel extension flag gate', () => {
     const { registerAgentPanelExtension } = await import('./agentPanel')
     registerAgentPanelExtension()
     const extension = mocks.capturedExtensions.find(
-      (item) => item.name === 'Comfy.AgentPanel'
+      (item) => item.name === 'Comfy.AgentPanel',
     )
     const canvasStore = useCanvasStore()
     canvasStore.isPickingNodes = true
@@ -2426,14 +2665,14 @@ describe('AgentPanel extension flag gate', () => {
     const { registerAgentPanelExtension } = await import('./agentPanel')
     registerAgentPanelExtension()
     const extension = mocks.capturedExtensions.find(
-      (item) => item.name === 'Comfy.AgentPanel'
+      (item) => item.name === 'Comfy.AgentPanel',
     )
     const rootGraph = new LGraph()
     const rootNode = new LGraphNode('Renamed root')
     rootNode.id = toNodeId('shared')
     rootGraph.add(rootNode)
     const subgraph = createTestSubgraph({
-      id: '12345678-1234-1234-1234-123456789abc'
+      id: '12345678-1234-1234-1234-123456789abc',
     })
     const subgraphNode = new LGraphNode('Renamed subgraph')
     subgraphNode.id = toNodeId('shared')
@@ -2441,37 +2680,41 @@ describe('AgentPanel extension flag gate', () => {
     rootGraph.subgraphs.set(subgraph.id, subgraph)
     const composer = useAgentComposerStore()
     const workflow = workflowStore.activeWorkflow
-    if (!workflow) throw new Error('expected an active workflow')
+    assert.exists(workflow, 'expected an active workflow')
     composer.setNodeScope(workflow.instanceId)
     composer.setNodes([
       { id: 'shared', title: 'Old root' },
       {
         id: 'shared',
         locatorId: createNodeLocatorId(subgraph.id, subgraphNode.id),
-        title: 'Old subgraph'
+        address: '11/shared',
+        title: 'Old subgraph',
       },
-      { id: 'missing', title: 'Missing' }
+      { id: 'missing', title: 'Missing' },
     ])
     agentStore.isOpen = false
     const canvasStore = useCanvasStore()
     canvasStore.isPickingNodes = false
     const canvas = createTestCanvas(
       rootGraph,
-      createMockCanvasRenderingContext2D()
+      createMockCanvasRenderingContext2D(),
     )
     onTestFinished(() => canvas.unbindEvents())
     canvasStore.canvas = canvas
     canvas.select(rootNode)
 
-    await extension!.afterLoadGraph!(fromPartial({ rootGraph, canvas }))
+    await extension!.afterLoadGraph!(
+      fromPartial({ rootGraphOrUndefined: rootGraph, canvas }),
+    )
 
     expect(composer.nodes).toEqual([
       { id: 'shared', title: 'Renamed root' },
       {
         id: 'shared',
         locatorId: '12345678-1234-1234-1234-123456789abc:shared',
-        title: 'Renamed subgraph'
-      }
+        address: '11/shared',
+        title: 'Renamed subgraph',
+      },
     ])
     expect([...canvas.selectedItems]).toEqual([rootNode])
     expect(canvasStore.isPickingNodes).toBe(false)
@@ -2481,7 +2724,7 @@ describe('AgentPanel extension flag gate', () => {
     const { registerAgentPanelExtension } = await import('./agentPanel')
     registerAgentPanelExtension()
     const extension = mocks.capturedExtensions.find(
-      (item) => item.name === 'Comfy.AgentPanel'
+      (item) => item.name === 'Comfy.AgentPanel',
     )
     const composer = useAgentComposerStore()
     composer.setNodeScope('another-workflow-instance')
@@ -2491,7 +2734,9 @@ describe('AgentPanel extension flag gate', () => {
     node.id = toNodeId(12)
     graph.add(node)
 
-    await extension!.afterLoadGraph!(fromPartial({ rootGraph: graph }))
+    await extension!.afterLoadGraph!(
+      fromPartial({ rootGraphOrUndefined: graph }),
+    )
 
     expect(composer.nodes).toEqual([{ id: '12', title: 'Original title' }])
   })
@@ -2502,7 +2747,7 @@ describe('AgentPanel extension flag gate', () => {
     const storePending = (savedAt = Date.now()) =>
       sessionStorage.setItem(
         PENDING_KEY,
-        JSON.stringify({ draft: 'make it blue', savedAt })
+        JSON.stringify({ draft: 'make it blue', savedAt }),
       )
 
     beforeEach(() => {
@@ -2519,14 +2764,14 @@ describe('AgentPanel extension flag gate', () => {
     it('is finished before consent is read', async () => {
       let finishResume = () => {}
       resume().mockImplementationOnce(
-        () => new Promise<void>((resolve) => (finishResume = resolve))
+        () => new Promise<void>((resolve) => (finishResume = resolve)),
       )
 
       await loadEntryAndSetup()
       Object.assign(consentStore, { identity: 'account-a/workspace-b' })
       await nextTick()
       expect(resume()).toHaveBeenCalledExactlyOnceWith({
-        draft: 'make it blue'
+        draft: 'make it blue',
       })
       expect(sessionStorage.getItem(PENDING_KEY)).toBeNull()
       expect(consentStore.load).not.toHaveBeenCalled()
@@ -2543,24 +2788,24 @@ describe('AgentPanel extension flag gate', () => {
         label: 'Missing model',
         severity: 'error',
         problems: [{ category: 'missing_model', message: 'model missing' }],
-        workflowPath: 'workflows/errored.json'
+        workflowPath: 'workflows/errored.json',
       }
       sessionStorage.setItem(
         PENDING_KEY,
-        JSON.stringify({ draft: '', errorContext, savedAt: Date.now() })
+        JSON.stringify({ draft: '', errorContext, savedAt: Date.now() }),
       )
 
       await loadEntryAndSetup()
 
       expect(resume()).toHaveBeenCalledExactlyOnceWith({
         draft: '',
-        errorContext
+        errorContext,
       })
     })
 
     it.for([
       { case: 'problems is not a list', problems: 'not a list' },
-      { case: 'a problem is null', problems: [null] }
+      { case: 'a problem is null', problems: [null] },
     ])(
       'keeps the draft but drops an error context when $case',
       async ({ problems }) => {
@@ -2573,30 +2818,30 @@ describe('AgentPanel extension flag gate', () => {
               count: 1,
               label: 'Missing media',
               severity: 'warning',
-              problems
+              problems,
             },
-            savedAt: Date.now()
-          })
+            savedAt: Date.now(),
+          }),
         )
 
         await loadEntryAndSetup()
 
         expect(resume()).toHaveBeenCalledExactlyOnceWith({
-          draft: 'make it blue'
+          draft: 'make it blue',
         })
-      }
+      },
     )
 
     it('keeps the draft but drops an error context with a non-finite count', async () => {
       sessionStorage.setItem(
         PENDING_KEY,
-        `{"draft":"make it blue","errorContext":{"scope":"card","count":1e400,"label":"Missing media","severity":"warning","problems":[]},"savedAt":${Date.now()}}`
+        `{"draft":"make it blue","errorContext":{"scope":"card","count":1e400,"label":"Missing media","severity":"warning","problems":[]},"savedAt":${Date.now()}}`,
       )
 
       await loadEntryAndSetup()
 
       expect(resume()).toHaveBeenCalledExactlyOnceWith({
-        draft: 'make it blue'
+        draft: 'make it blue',
       })
     })
 
@@ -2606,14 +2851,14 @@ describe('AgentPanel extension flag gate', () => {
         JSON.stringify({
           draft: 'make it blue',
           errorContext: { scope: 'card', problems: 'not a list' },
-          savedAt: Date.now()
-        })
+          savedAt: Date.now(),
+        }),
       )
 
       await loadEntryAndSetup()
 
       expect(resume()).toHaveBeenCalledExactlyOnceWith({
-        draft: 'make it blue'
+        draft: 'make it blue',
       })
     })
 
@@ -2695,7 +2940,7 @@ describe('AgentPanel extension flag gate', () => {
     it('drops it when another account takes over during the switch wait, through the real resume', async () => {
       resume().mockImplementation(realResumeAcceptAfterReload)
       vi.mocked(consentStore.ensureScope).mockResolvedValue(
-        'account-b/workspace-a'
+        'account-b/workspace-a',
       )
       vi.mocked(consentStore.accept).mockResolvedValue(true)
       Object.assign(workspaceStore, { isSwitching: true })

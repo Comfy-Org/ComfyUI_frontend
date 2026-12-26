@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { ISerialisedNode } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -14,7 +15,7 @@ import {
   loadShapeDefs,
   measureFormProof,
   runPack,
-  shapeDefsPath
+  shapeDefsPath,
 } from './matrix_runner'
 
 const HERE = import.meta.dirname
@@ -43,7 +44,7 @@ afterEach(() => {
 describe('matrix runner', () => {
   it.for([
     { renderer: 'legacy', matrixVue: '', selectedMode: false },
-    { renderer: 'Vue', matrixVue: '1', selectedMode: true }
+    { renderer: 'Vue', matrixVue: '1', selectedMode: true },
   ])(
     'records $renderer initialization and post-pack mutation',
     { timeout: 60_000 },
@@ -62,14 +63,14 @@ describe('matrix runner', () => {
           entry: async () => {
             modeDuringLoad = LiteGraph.vueNodesMode
             LiteGraph.vueNodesMode = !LiteGraph.vueNodesMode
-          }
+          },
         },
         ['entry'],
-        'renderer-mutator'
+        'renderer-mutator',
       )
 
       const row = JSON.parse(
-        fs.readFileSync(path.join(outputDir, 'renderer-mutator.json'), 'utf8')
+        fs.readFileSync(path.join(outputDir, 'renderer-mutator.json'), 'utf8'),
       ) as {
         loadedOk?: unknown
         vueNodesMode?: unknown
@@ -80,8 +81,144 @@ describe('matrix runner', () => {
       expect(row.loadedOk).toBe(1)
       expect(row.vueNodesMode).toBe(!selectedMode)
       expect(row.registryForms).toBeUndefined()
-    }
+    },
   )
+
+  it.for([
+    {
+      patch: 'every root graph',
+      roots: 'per-workflow',
+      patchTarget: (graph: LGraph): LGraph => Object.getPrototypeOf(graph),
+      createRootGraph: () => new LGraph(),
+      matches: true,
+    },
+    {
+      patch: 'only the setup-time root graph',
+      roots: 'per-workflow',
+      patchTarget: (graph: LGraph): LGraph => graph,
+      createRootGraph: () => new LGraph(),
+      matches: false,
+    },
+    {
+      patch: 'only the setup-time root graph',
+      roots: 'shared',
+      patchTarget: (graph: LGraph): LGraph => graph,
+      createRootGraph: undefined,
+      matches: true,
+    },
+  ])(
+    'records whether a second workflow on $roots roots serialises the same when setup patches $patch',
+    { timeout: 30_000 },
+    async ({ patchTarget, createRootGraph, matches }) => {
+      outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'matrix-runner-'))
+      vi.stubEnv('MATRIX_OUT', outputDir)
+      vi.stubEnv('MATRIX_VUE', '')
+      const { app } = await import('@/scripts/app')
+      Reflect.set(app, 'createRootGraph', createRootGraph)
+      onTestFinished(() => {
+        Reflect.deleteProperty(app, 'createRootGraph')
+      })
+
+      await runPack(
+        'setup-patcher',
+        {
+          entry: async () => {
+            app.registerExtension({
+              name: 'matrix.setupPatcher',
+              setup() {
+                const target = patchTarget(app.rootGraph)
+                const serialize = target.serialize
+                vi.spyOn(target, 'serialize').mockImplementation(function (
+                  this: LGraph,
+                  ...args
+                ) {
+                  const data = serialize.apply(this, args)
+                  data.extra = { ...data.extra, patched: true }
+                  return data
+                })
+              },
+            })
+          },
+        },
+        ['entry'],
+        'setup-patcher',
+      )
+
+      const row = JSON.parse(
+        fs.readFileSync(path.join(outputDir, 'setup-patcher.json'), 'utf8'),
+      ) as {
+        lifecycle?: Record<string, string>
+        serialized?: string
+        perWorkflowRoots?: boolean
+        secondRoot?: { serialisationMatches?: boolean }
+      }
+
+      expect(row.lifecycle?.setup).toBe('OK')
+      expect(row.perWorkflowRoots).toBe(createRootGraph !== undefined)
+      expect(JSON.parse(row.serialized ?? '{}').extra.patched).toBe(true)
+      expect(row.secondRoot?.serialisationMatches).toBe(matches)
+    },
+  )
+
+  it('records a second load whose snapshot throws on both roots as a mismatch', async () => {
+    outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'matrix-runner-'))
+    vi.stubEnv('MATRIX_OUT', outputDir)
+    vi.stubEnv('MATRIX_VUE', '')
+    vi.spyOn(LGraph.prototype, 'serialize').mockImplementation(() => {
+      throw new Error('serialize unavailable')
+    })
+
+    await runPack('serialize-unavailable', {}, [], 'serialize-unavailable')
+
+    const row = JSON.parse(
+      fs.readFileSync(
+        path.join(outputDir, 'serialize-unavailable.json'),
+        'utf8',
+      ),
+    ) as { secondRoot?: Record<string, unknown> }
+
+    expect(row.secondRoot).toMatchObject({
+      serialisationMatches: false,
+      firstSerialised: 'THREW Error: serialize unavailable',
+      secondSerialised: 'THREW Error: serialize unavailable',
+    })
+  }, 30_000)
+
+  it('finishes the row when a lifecycle hook never settles and names the hook that threw', async () => {
+    outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'matrix-runner-'))
+    vi.stubEnv('MATRIX_OUT', outputDir)
+    vi.stubEnv('MATRIX_VUE', '')
+    const { app } = await import('@/scripts/app')
+
+    await runPack(
+      'hanging-setup',
+      {
+        entry: async () => {
+          app.registerExtension({
+            name: 'matrix.hangingSetup',
+            init() {
+              throw new Error('init needs a canvas')
+            },
+            setup: () => new Promise<void>(() => {}),
+          })
+        },
+      },
+      ['entry'],
+      'hanging-setup',
+    )
+
+    const row = JSON.parse(
+      fs.readFileSync(path.join(outputDir, 'hanging-setup.json'), 'utf8'),
+    ) as {
+      incomplete?: boolean
+      lifecycle?: Record<string, string>
+      hookErrorMethods?: string[]
+    }
+
+    expect(row.incomplete).toBeUndefined()
+    expect(row.lifecycle?.setup).toMatch(/setup did not settle/)
+    expect(row.hookErrorMethods).toEqual(['init'])
+  }, 60_000)
 
   it(
     'drives more than eight frontend-registered node types from one pack',
@@ -94,7 +231,7 @@ describe('matrix runner', () => {
       vi.stubEnv('MATRIX_REGISTRY_FORMS', '')
       const nodeTypes = Array.from(
         { length: 12 },
-        (_, index) => `matrix-many-types-${String(index).padStart(2, '0')}`
+        (_, index) => `matrix-many-types-${String(index).padStart(2, '0')}`,
       )
       await runPack(
         'many-types',
@@ -103,17 +240,17 @@ describe('matrix runner', () => {
             for (const nodeType of nodeTypes) {
               LiteGraph.registerNodeType(
                 nodeType,
-                class MatrixManyTypesNode extends LGraphNode {}
+                class MatrixManyTypesNode extends LGraphNode {},
               )
             }
-          }
+          },
         },
         ['entry'],
-        'many-types'
+        'many-types',
       )
 
       const row = JSON.parse(
-        fs.readFileSync(path.join(outputDir, 'many-types.json'), 'utf8')
+        fs.readFileSync(path.join(outputDir, 'many-types.json'), 'utf8'),
       ) as {
         driveTypes?: Record<string, string>
         driveTypesOmitted?: number
@@ -129,9 +266,9 @@ describe('matrix runner', () => {
       expect(drivenTypes).toEqual(nodeTypes)
       expect(Object.keys(row.formProof?.driven ?? {})).toEqual(nodeTypes)
       expect(row.formProof?.driven[nodeTypes[11]]).toBe(
-        'widgets_not_serialized'
+        'widgets_not_serialized',
       )
-    }
+    },
   )
 
   it(
@@ -145,7 +282,7 @@ describe('matrix runner', () => {
       vi.stubEnv('MATRIX_REGISTRY_FORMS', '')
       const nodeTypes = Array.from(
         { length: 65 },
-        (_, index) => `matrix-capped-types-${String(index).padStart(2, '0')}`
+        (_, index) => `matrix-capped-types-${String(index).padStart(2, '0')}`,
       )
       await runPack(
         'capped-types',
@@ -154,17 +291,17 @@ describe('matrix runner', () => {
             for (const nodeType of nodeTypes) {
               LiteGraph.registerNodeType(
                 nodeType,
-                class MatrixCappedTypesNode extends LGraphNode {}
+                class MatrixCappedTypesNode extends LGraphNode {},
               )
             }
-          }
+          },
         },
         ['entry'],
-        'capped-types'
+        'capped-types',
       )
 
       const row = JSON.parse(
-        fs.readFileSync(path.join(outputDir, 'capped-types.json'), 'utf8')
+        fs.readFileSync(path.join(outputDir, 'capped-types.json'), 'utf8'),
       ) as {
         newTypes?: string[]
         driveTypes?: Record<string, string>
@@ -175,10 +312,10 @@ describe('matrix runner', () => {
       expect(row.newTypes).toEqual(nodeTypes)
       expect(Object.keys(row.driveTypes ?? {})).toEqual(nodeTypes.slice(0, 64))
       expect(Object.keys(row.formProof?.driven ?? {})).toEqual(
-        nodeTypes.slice(0, 64)
+        nodeTypes.slice(0, 64),
       )
       expect(row.driveTypesOmitted).toBe(1)
-    }
+    },
   )
 
   it(
@@ -208,45 +345,45 @@ describe('matrix runner', () => {
                       configurable: true,
                       get() {
                         throw new Error('driven-measurement-name')
-                      }
+                      },
                     })
                   }
                 }
-              }
+              },
             )
-          }
+          },
         },
         ['entry'],
-        'driven-measurement-failure'
+        'driven-measurement-failure',
       )
 
       const row: unknown = JSON.parse(
         fs.readFileSync(
           path.join(outputDir, 'driven-measurement-failure.json'),
-          'utf8'
-        )
+          'utf8',
+        ),
       )
       expect(row).toMatchObject({
         formAgreement: {
-          harnessError: expect.stringContaining('driven-measurement-name')
-        }
+          harnessError: expect.stringContaining('driven-measurement-name'),
+        },
       })
 
       const result = spawnSync('python3', [reporter], {
         encoding: 'utf8',
-        env: { ...process.env, MATRIX_OUT: outputDir }
+        env: { ...process.env, MATRIX_OUT: outputDir },
       })
 
       expect(result.status).toBe(0)
       expect(result.stdout).toContain('recorded a measurement error')
       expect(result.stdout).toContain('driven-measurement-name')
       expect(result.stdout).toContain(
-        'measurement errors or unknown verdicts prevent a clean conclusion'
+        'measurement errors or unknown verdicts prevent a clean conclusion',
       )
       expect(result.stdout).not.toContain(
-        'No disagreeing form in this population'
+        'No disagreeing form in this population',
       )
-    }
+    },
   )
 
   it(
@@ -272,26 +409,26 @@ describe('matrix runner', () => {
                     throw new Error('driven-serialize-throw')
                   }
                 }
-              }
+              },
             )
-          }
+          },
         },
         ['entry'],
-        'driven-serialize-throw'
+        'driven-serialize-throw',
       )
 
       const row: unknown = JSON.parse(
         fs.readFileSync(
           path.join(outputDir, 'driven-serialize-throw.json'),
-          'utf8'
-        )
+          'utf8',
+        ),
       )
       expect(row).toMatchObject({
         ops: {
-          serialize: { err: expect.stringContaining('driven-serialize-throw') }
-        }
+          serialize: { err: expect.stringContaining('driven-serialize-throw') },
+        },
       })
-    }
+    },
   )
 
   it(
@@ -320,30 +457,30 @@ describe('matrix runner', () => {
                     data.widgets_values_named = { second: 2, first: 1 }
                   }
                 }
-              }
+              },
             )
-          }
+          },
         },
         ['entry'],
-        'driven-form-disagreement'
+        'driven-form-disagreement',
       )
 
       const row: unknown = JSON.parse(
         fs.readFileSync(
           path.join(outputDir, 'driven-form-disagreement.json'),
-          'utf8'
-        )
+          'utf8',
+        ),
       )
       expect(row).toMatchObject({
         formNodes: expect.arrayContaining([
           expect.objectContaining({
             t: nodeType,
             v: 'emitDisagree:keyOrder',
-            src: 'driven'
-          })
-        ])
+            src: 'driven',
+          }),
+        ]),
       })
-    }
+    },
   )
 })
 
@@ -378,15 +515,15 @@ describe('form/values agreement channel', () => {
             beforeRegisterNodeDef(nodeType) {
               if (Reflect.get(nodeType, 'comfyClass') !== 'KSampler') return
               Reflect.set(nodeType.prototype, 'onSerialize', onSerialize)
-            }
+            },
           })
-        }
+        },
       },
       ['entry'],
-      pack
+      pack,
     )
     const row: unknown = JSON.parse(
-      fs.readFileSync(path.join(outputDir, `${pack}.json`), 'utf8')
+      fs.readFileSync(path.join(outputDir, `${pack}.json`), 'utf8'),
     )
     if (!isRecord(row) || !Array.isArray(row.formNodes)) return []
     return row.formNodes.filter(isFormNode).filter((n) => n.t === 'KSampler')
@@ -400,7 +537,7 @@ describe('form/values agreement channel', () => {
         if (Array.isArray(data.widgets_values))
           data.widgets_values = data.widgets_values.map(() => 0)
       },
-      expected: 'emitAgree'
+      expected: 'emitAgree',
     },
     {
       name: 'reversed named keys disagree',
@@ -409,10 +546,10 @@ describe('form/values agreement channel', () => {
         const named = data.widgets_values_named
         if (isRecord(named))
           data.widgets_values_named = Object.fromEntries(
-            Object.entries(named).reverse()
+            Object.entries(named).reverse(),
           )
       },
-      expected: 'emitDisagree:keyOrder'
+      expected: 'emitDisagree:keyOrder',
     },
     {
       name: 'truncated positional values skew',
@@ -421,7 +558,7 @@ describe('form/values agreement channel', () => {
         if (Array.isArray(data.widgets_values))
           data.widgets_values = data.widgets_values.slice(0, -1)
       },
-      expected: 'emitAgree:positionalSkew'
+      expected: 'emitAgree:positionalSkew',
     },
     {
       name: 'no named projection',
@@ -430,7 +567,7 @@ describe('form/values agreement channel', () => {
         data.widgets_values = { whatever: 1 }
         delete data.widgets_values_named
       },
-      expected: 'noNamed'
+      expected: 'noNamed',
     },
     {
       name: 'orphan named key is ignored',
@@ -440,7 +577,7 @@ describe('form/values agreement channel', () => {
         if (isRecord(named))
           data.widgets_values_named = { ...named, orphan: 'ignored' }
       },
-      expected: 'emitAgree'
+      expected: 'emitAgree',
     },
     {
       name: 'a hook that drops a named widget value declines',
@@ -452,8 +589,8 @@ describe('form/values agreement channel', () => {
           data.widgets_values_named = Object.fromEntries(kept)
         }
       },
-      expected: 'decline:hook_changed_serialized_widgets'
-    }
+      expected: 'decline:hook_changed_serialized_widgets',
+    },
   ])('$name', { timeout: 30_000 }, async ({ pack, onSerialize, expected }) => {
     const ksamplers = await run(pack, onSerialize)
     expect(ksamplers).toHaveLength(1)
@@ -506,7 +643,7 @@ type MeasuredRow = Required<Pick<MatrixRow, 'formProof' | 'registryForms'>>
 
 async function rowFor(
   name: string,
-  install?: () => Promise<void> | void
+  install?: () => Promise<void> | void,
 ): Promise<MeasuredRow> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'matrix-form-'))
   outputDirs.push(dir)
@@ -517,7 +654,7 @@ async function rowFor(
   await runPack(name, { entry: async () => install?.() }, ['entry'], name)
 
   const row = JSON.parse(
-    fs.readFileSync(path.join(dir, `${name}.json`), 'utf8')
+    fs.readFileSync(path.join(dir, `${name}.json`), 'utf8'),
   ) as MatrixRow
   expect(row.incomplete).toBeUndefined()
   const { formProof, registryForms } = row
@@ -529,7 +666,7 @@ async function rowFor(
 
 function serializingPack(
   name: string,
-  serializer: (serialised: ISerialisedNode) => void
+  serializer: (serialized: ISerialisedNode) => void,
 ) {
   return async () => {
     const { useExtensionService } =
@@ -538,14 +675,14 @@ function serializingPack(
       name: `matrix.test.${name}`,
       beforeRegisterNodeDef(nodeType: typeof LGraphNode) {
         nodeType.prototype.onSerialize = serializer
-      }
+      },
     })
   }
 }
 
 function numericNamePack(
   name: string,
-  serializer?: (this: LGraphNode, serialised: ISerialisedNode) => void
+  serializer?: (this: LGraphNode, serialized: ISerialisedNode) => void,
 ) {
   return async () => {
     const { useExtensionService } =
@@ -556,7 +693,7 @@ function numericNamePack(
         const configure = nodeType.prototype.configure
         nodeType.prototype.configure = function (
           this: LGraphNode,
-          info: ISerialisedNode
+          info: ISerialisedNode,
         ) {
           configure.call(this, info)
           const widgets = this.widgets ?? []
@@ -565,7 +702,7 @@ function numericNamePack(
           })
         }
         if (serializer) nodeType.prototype.onSerialize = serializer
-      }
+      },
     })
   }
 }
@@ -593,7 +730,7 @@ describe('form proof', () => {
       expect(verdictFor(proof, 'KSampler')).toBe('provable')
       expect(verdictFor(proof, 'VAEDecode')).toBe('widgets_not_serialized')
       expect(proof.needsForm).toEqual([])
-    }
+    },
   )
 
   it(
@@ -607,13 +744,13 @@ describe('form proof', () => {
         serializingPack('form-rebuilt', function (data) {
           seen.push('rebuilt')
           data.widgets_values = [...(data.widgets_values ?? [])]
-        })
+        }),
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe('values_replaced')
       expect(seen).toContain('rebuilt')
       expect(formProof.needsForm).toEqual([])
-    }
+    },
   )
 })
 
@@ -634,14 +771,14 @@ describe('form proof, hooks that remove nodes', () => {
       graph,
       [],
       () => null,
-      captureSerializationEntryPoints(LGraphNode)
+      captureSerializationEntryPoints(LGraphNode),
     )
 
     expect(proof.graph[`MatrixRemoved#${String(removed.id)}`]).toBe(
-      '!removed_by_hook'
+      '!removed_by_hook',
     )
     expect(proof.graph[`MatrixRemover#${String(remover.id)}`]).not.toBe(
-      '!removed_by_hook'
+      '!removed_by_hook',
     )
   })
 })
@@ -650,7 +787,7 @@ describe('emitted value correspondence', () => {
   const widget = (name: string, value: unknown, serialize = true) => ({
     name,
     value,
-    serialize
+    serialize,
   })
   const named = (entries: [string, unknown][]) => {
     const record: Record<string, unknown> = {}
@@ -663,11 +800,11 @@ describe('emitted value correspondence', () => {
       emittedValuesMatch(
         named([
           ['2', 22],
-          ['1', 11]
+          ['1', 11],
         ]),
         [22, 11],
-        [widget('2', 22), widget('1', 11)]
-      )
+        [widget('2', 22), widget('1', 11)],
+      ),
     ).toBe(true)
   })
 
@@ -676,18 +813,18 @@ describe('emitted value correspondence', () => {
       emittedValuesMatch(
         named([
           ['2', 22],
-          ['1', 11]
+          ['1', 11],
         ]),
         [22, 11],
-        [widget('1', 11), widget('2', 22)]
-      )
+        [widget('1', 11), widget('2', 22)],
+      ),
     ).toBe(false)
   })
 
   it('refuses equal-valued widgets swapped after core wrote the values', () => {
     const equal = named([
       ['a', 0],
-      ['b', 0]
+      ['b', 0],
     ])
     const swapped = [widget('b', 0), widget('a', 0)]
 
@@ -700,8 +837,8 @@ describe('emitted value correspondence', () => {
       emittedValuesMatch(
         named([['a', 11]]),
         [11],
-        [widget('a', 11, false), widget('b', 22)]
-      )
+        [widget('a', 11, false), widget('b', 22)],
+      ),
     ).toBe(false)
   })
 
@@ -710,11 +847,11 @@ describe('emitted value correspondence', () => {
       emittedValuesMatch(
         named([
           ['b', { x: 1 }],
-          ['a', 11]
+          ['a', 11],
         ]),
         [{ x: 1 }, 11],
-        [widget('c', 0, false), widget('b', { x: 1 }), widget('a', 11)]
-      )
+        [widget('c', 0, false), widget('b', { x: 1 }), widget('a', 11)],
+      ),
     ).toBe(true)
   })
 })
@@ -735,7 +872,7 @@ describe('form proof, hooks that rewrite in place', () => {
               const configure = nodeType.prototype.configure
               nodeType.prototype.configure = function (
                 this: LGraphNode,
-                info: ISerialisedNode
+                info: ISerialisedNode,
               ) {
                 configure.call(this, info)
                 if (!this.widgets || this.widgets.length < 3) return
@@ -753,16 +890,16 @@ describe('form proof, hooks that rewrite in place', () => {
                   },
                   set(next) {
                     value = next
-                  }
+                  },
                 })
               }
-            }
+            },
           })
-        }
+        },
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe('values_replaced')
-    }
+    },
   )
 
   it(
@@ -773,11 +910,11 @@ describe('form proof, hooks that rewrite in place', () => {
         'form-reversed',
         serializingPack('form-reversed', function (data) {
           data.widgets_values?.reverse()
-        })
+        }),
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe('values_replaced')
-    }
+    },
   )
 
   it(
@@ -788,11 +925,11 @@ describe('form proof, hooks that rewrite in place', () => {
         'form-hole',
         serializingPack('form-hole', function (data) {
           if (data.widgets_values) delete data.widgets_values[0]
-        })
+        }),
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe('values_replaced')
-    }
+    },
   )
 
   it(
@@ -803,11 +940,11 @@ describe('form proof, hooks that rewrite in place', () => {
         'form-widgets-reordered',
         serializingPack('form-widgets-reordered', function (this: LGraphNode) {
           this.widgets?.reverse()
-        })
+        }),
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe('values_replaced')
-    }
+    },
   )
 
   it(
@@ -821,19 +958,19 @@ describe('form proof, hooks that rewrite in place', () => {
           function (this: LGraphNode) {
             const widgets = this.widgets
             const index = widgets?.findIndex(
-              (widget) => widget.name === 'steps'
+              (widget) => widget.name === 'steps',
             )
             if (!widgets || index == null || index < 0) return
             const [disabled] = widgets.splice(index, 1)
             disabled.serialize = false
             if (index === 0) widgets.push(disabled)
             else widgets.unshift(disabled)
-          }
-        )
+          },
+        ),
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe('provable')
-    }
+    },
   )
 
   it(
@@ -842,11 +979,11 @@ describe('form proof, hooks that rewrite in place', () => {
     async () => {
       const { formProof } = await rowFor(
         'form-numeric-names',
-        numericNamePack('form-numeric-names')
+        numericNamePack('form-numeric-names'),
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe('provable')
-    }
+    },
   )
 
   it(
@@ -860,7 +997,7 @@ describe('form proof, hooks that rewrite in place', () => {
           'form-serialize-flags-swapped',
           function (this: LGraphNode) {
             const first = this.widgets?.find(
-              (widget) => widget.name === 'steps'
+              (widget) => widget.name === 'steps',
             )
             const second = this.widgets?.find((widget) => widget.name === 'cfg')
             if (!first || !second) return
@@ -873,12 +1010,12 @@ describe('form proof, hooks that rewrite in place', () => {
             const firstSerializes = first.serialize
             first.serialize = second.serialize
             second.serialize = firstSerializes
-          }
-        )
+          },
+        ),
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe('values_replaced')
-    }
+    },
   )
 
   it(
@@ -894,15 +1031,15 @@ describe('form proof, hooks that rewrite in place', () => {
             Object.defineProperty(nodeType.prototype, 'onSerialize', {
               value: () => {},
               writable: false,
-              configurable: true
+              configurable: true,
             })
-          }
+          },
         })
       })
 
       expect(formProof.err).toBeUndefined()
       expect(verdictFor(formProof, 'KSampler')).toBe('provable')
-    }
+    },
   )
 
   it(
@@ -914,17 +1051,17 @@ describe('form proof, hooks that rewrite in place', () => {
         Object.defineProperty(this, 'onSerialize', {
           value: fixedHook,
           writable: true,
-          configurable: false
+          configurable: false,
         })
       }
       const { formProof } = await rowFor(
         'form-fixed-own-hook',
-        serializingPack('form-fixed-own-hook', fixedHook)
+        serializingPack('form-fixed-own-hook', fixedHook),
       )
 
       expect(formProof.err).toBeUndefined()
       expect(verdictFor(formProof, 'KSampler')).toBe('provable')
-    }
+    },
   )
 
   it(
@@ -936,20 +1073,20 @@ describe('form proof, hooks that rewrite in place', () => {
         () => {
           const base = LGraphNode.prototype.serialize
           LGraphNode.prototype.serialize = function (this: LGraphNode) {
-            const serialised = base.call(this)
-            serialised.widgets_values?.reverse()
-            return serialised
+            const serialized = base.call(this)
+            serialized.widgets_values?.reverse()
+            return serialized
           }
-        }
+        },
       )
 
       expect(verdictFor(formProof, 'KSampler')).toBe(
-        'class_may_rewrite_payload'
+        'class_may_rewrite_payload',
       )
       expect(registryForms.histogram).toEqual({
-        class_may_rewrite_payload: registryForms.classes
+        class_may_rewrite_payload: registryForms.classes,
       })
-    }
+    },
   )
 })
 
@@ -969,7 +1106,7 @@ describe('form proof, temporary nodes', () => {
 
       expect(temporary.length).toBeGreaterThan(1)
       expect(temporary.filter((node) => node.graph)).toEqual([])
-    }
+    },
   )
 })
 
@@ -982,13 +1119,13 @@ describe('form proof, shapes nothing can describe', () => {
         'form-object',
         serializingPack('form-object', function (data) {
           Object.assign(data, { widgets_values: { seed: 1 } })
-        })
+        }),
       )
       const proof = formProof
 
       expect(verdictFor(proof, 'KSampler')).toBe('values_not_positional')
       expect(proof.needsForm).toContain(keyFor(proof, 'KSampler'))
-    }
+    },
   )
 
   it(
@@ -999,15 +1136,15 @@ describe('form proof, shapes nothing can describe', () => {
         'form-throws',
         serializingPack('form-throws', () => {
           throw new Error('pack serializer exploded')
-        })
+        }),
       )
 
       expect(new Set(Object.values(formProof.graph))).toEqual(
-        new Set(['!serialize_threw'])
+        new Set(['!serialize_threw']),
       )
       expect(formProof.err).toBeUndefined()
       expect(registryForms.err).toBeUndefined()
-    }
+    },
   )
 })
 
@@ -1021,7 +1158,7 @@ describe('registry form census', () => {
     const projection = loadShapeDefs()
     expect(Object.keys(projection).length).toBeGreaterThan(3000)
     const projected = Object.fromEntries(
-      Object.keys(fixture).map((name) => [name, projection[name]])
+      Object.keys(fixture).map((name) => [name, projection[name]]),
     )
     expect(JSON.stringify(projected)).toBe(JSON.stringify(fixture))
   })
@@ -1045,7 +1182,7 @@ describe('registry form census', () => {
       expect(census.registerErrors).toEqual([])
       const verdicts = Object.values(census.histogram).reduce(
         (a, b) => a + b,
-        0
+        0,
       )
       expect(verdicts).toBe(census.classes)
       expect(census.histogram.provable).toBeGreaterThan(0)
@@ -1053,11 +1190,11 @@ describe('registry form census', () => {
       const rollups = Object.values(census.byModule)
       expect(rollups.reduce((a, [, n]) => a + n, 0)).toBe(census.classes)
       expect(rollups.reduce((a, [p]) => a + p, 0)).toBe(
-        census.histogram.provable
+        census.histogram.provable,
       )
       expect(rollups.length).toBeGreaterThan(1)
       expect(census.digest).toMatch(/^[0-9a-f]{64}$/)
-    }
+    },
   )
 
   it(
@@ -1068,25 +1205,25 @@ describe('registry form census', () => {
       const probes = registryForms.subgraph
       expect(probes.map((p) => p.scenario)).toEqual([
         'promoted-only',
-        'plus-custom-widget'
+        'plus-custom-widget',
       ])
 
       const refusedButProvableAtHookSite = {
         coreIsLastWriter: false,
         verdict: 'class_may_rewrite_payload',
-        ifAssumedFinalAtHookSite: 'provable'
+        ifAssumedFinalAtHookSite: 'provable',
       }
       expect(probes.map((p) => p.err)).toEqual([undefined, undefined])
       expect(probes.map((p) => (p.widgets ?? 0) > 0)).toEqual([true, true])
       expect(probes).toMatchObject([
         refusedButProvableAtHookSite,
-        refusedButProvableAtHookSite
+        refusedButProvableAtHookSite,
       ])
 
       const [, withExtra] = probes
       expect(withExtra.wrongOrder).toEqual(['text', 'EXTRA'])
       expect(withExtra.finalValues).toHaveLength(1)
-    }
+    },
   )
 
   it(
@@ -1096,16 +1233,16 @@ describe('registry form census', () => {
       const { registryForms } = await rowFor('census-patcher', () => {
         const base = LGraphNode.prototype.serialize
         LGraphNode.prototype.serialize = function (this: LGraphNode) {
-          const serialised = base.call(this)
-          serialised.widgets_values = [...(serialised.widgets_values ?? [])]
-          return serialised
+          const serialized = base.call(this)
+          serialized.widgets_values = [...(serialized.widgets_values ?? [])]
+          return serialized
         }
       })
 
       expect(registryForms.prototypePatched.serialize).toBe(true)
       expect(registryForms.histogram).toEqual({
-        class_may_rewrite_payload: registryForms.classes
+        class_may_rewrite_payload: registryForms.classes,
       })
-    }
+    },
   )
 })

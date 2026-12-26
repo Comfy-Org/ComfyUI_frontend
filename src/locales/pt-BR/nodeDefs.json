@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "Gera uma partitura ABC e um plano YAML. Ambos podem ser editados ou conectados a Gerar Música.",
+    "display_name": "Gerar ABC do ACE Music Flash",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Número de tokens recentes verificados quanto a repetições. Zero desativa a penalidade."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "legenda"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "duration": {
+        "name": "duração"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Número de passagens pelas camadas compartilhadas do modelo de linguagem para cada token gerado."
+      },
+      "lyrics": {
+        "name": "letra"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "plano",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "Adicionar Camada",
     "inputs": {
@@ -498,7 +573,7 @@
     }
   },
   "BakeTextureFromViews": {
-    "description": "Projeta imagens de volta no layout UV da malha: renderize com Render Mesh, edite ou regenere as imagens e, em seguida, asse-as usando a mesma malha e câmeras. Os texels não cobertos por nenhuma vista mantêm a própria textura da malha (ou as cores dos vértices). Produz a base_color para Apply Texture to Mesh e uma mask de confiança indicando quão bem as vistas enxergaram cada texel. Renderizações feitas com uma transformação de modelo do visualizador não se alinham.",
+    "description": "Projeta imagens de volta no layout UV da malha: renderize com Renderizar Malha, edite ou gere as imagens novamente e, em seguida, faça o bake delas com a mesma malha e câmeras. Os texels não cobertos por nenhuma visualização mantêm a própria textura da malha (ou cores de vértice). Gera a imagem da textura assada para Aplicar Textura à Malha e uma máscara de confiança de quão bem as visualizações enxergaram cada texel. Renderizações feitas com uma transformação de modelo do visualizador não se alinham.",
     "display_name": "Assar Textura a Partir de Vistas",
     "inputs": {
       "blend_exponent": {
@@ -532,7 +607,7 @@
     },
     "outputs": {
       "0": {
-        "name": "base_color",
+        "name": "imagem",
         "tooltip": null
       },
       "1": {
@@ -830,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Aplica atenção esparsa em blocos às camadas de atenção do modelo qualificadas, reduzindo o processamento para sequências longas. O ganho de velocidade aumenta com o comprimento da sequência, pois sequências curtas geralmente são mais rápidas com atenção densa. Fora de start_percent/end_percent, com dense_blocks e abaixo de min_tokens, o modelo usa o backend de atenção densa do modelo. Use o nó Backend de Atenção do Modelo para selecionar essa alternativa.",
+    "description": "Aplica atenção esparsa por blocos às camadas de atenção qualificadas do modelo, reduzindo o processamento para sequências longas. O ganho de velocidade aumenta com o comprimento da sequência, pois sequências curtas geralmente são mais rápidas com atenção densa. Fora de start/end_percent, com dense_blocks, abaixo de min_tokens e com Seamless Tiling, o modelo usa o backend de atenção densa do modelo. Use o nó Model Attention Backend para selecionar essa alternativa.",
     "display_name": "Atenção Esparsa em Blocos do Modelo",
     "inputs": {
       "dense_blocks": {
@@ -843,7 +918,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "Tokens extras com maior pontuação aos quais cada bloco de consulta atende além dos blocos selecionados. Mais próximo de denso para mais tempo de atenção; 256 é recomendado, 0 desativa. Ignorado para VSA."
+        "tooltip": "Tokens adicionais com maior pontuação aos quais cada bloco de consulta presta atenção além de seus blocos selecionados. Mais próximo de denso para mais tempo de atenção; recomenda-se 256, 0 desativa. Usado por sol-attn e sla; ignorado por spark-attn e vsa."
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +930,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "Método usado para escolher blocos de chave para atenção completa no nível de token. sol-attn: Sparsifying Online Attention usa um limiar adaptativo que não exige treinamento para cada cabeça de atenção e bloco de consulta. sla: Sparse-Linear Attention mantém uma porcentagem fixa dos blocos de chave com maior pontuação; use apenas com pesos de modelo treinados para esse padrão. vsa: Video Sparse Attention (FastVideo) usa divisão em blocos de cubos de vídeo 3D e um ramo de atenção grosseira aprendido; requer pesos de modelo FastH3."
+        "tooltip": "Método usado para escolher blocos de chave para atenção completa no nível de token. spark-attn: Spark-Attn (arXiv:2611.24256) não requer treinamento; ele reagrupa os tokens de cada cabeça para que cada bloco contenha chaves semelhantes, mantém exatamente uma porcentagem fixa dos blocos de chave e resume o restante por linha de consulta. sol-attn: Sparsifying Online Attention usa um limite adaptativo sem treinamento para cada cabeça de atenção e bloco de consulta. sla: Sparse-Linear Attention mantém uma porcentagem fixa dos blocos de chave com maior pontuação; use apenas com pesos de modelo treinados para esse padrão. vsa: Video Sparse Attention (FastVideo) usa divisão de vídeo 3D em blocos e um ramo de atenção grosseira aprendido; requer pesos de modelo treinados com VSA, como FastH3."
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "Somente MiniMax-H3. exact_kv: cada consulta atende exatamente às linhas compactadas de texto/áudio/referência (~3% de custo). exact_kv_and_rows: adicionalmente executa de forma densa as linhas de consulta do áudio-alvo (mantém o áudio gerado intacto)."
+        "tooltip": "Somente MiniMax-H3. exact_kv: cada consulta atende exatamente às linhas compactadas de texto/áudio/referência (~3% do custo). exact_kv_and_rows: além disso, executa densamente as linhas de consulta do áudio de destino (mantém o áudio gerado intacto); com spark-attn, todas as linhas de condicionamento. text_and_audio: como exact_kv_and_rows apenas para texto e áudio; imagens/vídeos de referência e quadros-guia usam esparsidade com o vídeo de destino (mais rápido com referências grandes). off: tudo esparso."
       },
       "start_percent": {
         "name": "start_percent",
@@ -1696,6 +1771,39 @@
       }
     }
   },
+  "BriaUpscaleExact": {
+    "description": "Amplie uma imagem em até 4x com Bria Upscale Exact, que preserva os detalhes originais. Entrada de até 16,8 megapixels e saída de até 70 megapixels.",
+    "display_name": "Bria Upscale Exact",
+    "inputs": {
+      "auto_downscale": {
+        "name": "auto_downscale",
+        "tooltip": "Reduza o fator quando a saída excederia 70 megapixels e primeiro reduza a resolução de imagens com mais de 16,8 megapixels."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "image": {
+        "name": "imagem"
+      },
+      "moderation": {
+        "name": "moderação",
+        "tooltip": "Configurações de moderação"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "A seed controla os detalhes finos que o modelo adiciona; a mesma seed e imagem fornecem o mesmo resultado."
+      },
+      "upscale_factor": {
+        "name": "upscale_factor",
+        "tooltip": "Fator pelo qual multiplicar a largura e a altura da imagem. A saída é limitada a 70 megapixels."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "BriaVideoEraser": {
     "description": "Apague de um vídeo tudo o que uma máscara por quadro cobrir com o Bria e preencha a lacuna. A máscara deve ser branca no que deve ser removido e preta em todo o restante. O Bria aceita clipes de no máximo 5,1 segundos a 20 a 30 quadros por segundo, com dimensões de pixels pares; o áudio é mantido por padrão. O clipe retornado pode ter alguns quadros a menos que a entrada.",
     "display_name": "Removedor de Vídeo Bria",
@@ -1910,7 +2018,7 @@
     "inputs": {
       "draft_task_id": {
         "name": "draft_task_id",
-        "tooltip": "A saída draft_task_id de um nó Seedance 2.5 executado com o modelo Seedance 2.5 Draft, ou um ID de tarefa de rascunho colado. Defina o controle de seed desse nó como fixo; caso contrário, a próxima execução gerará um novo rascunho em vez de reutilizar o que você analisou. Um rascunho pode ser renderizado por 7 dias após sua criação."
+        "tooltip": "A saída draft_task_id de um nó Seedance executado com o modelo Seedance 2.5 Draft, ou um ID de tarefa de rascunho colado. Defina o controle de seed desse nó como fixo; caso contrário, a próxima execução gerará um novo rascunho em vez de reutilizar o que você revisou. Um rascunho pode ser renderizado por 7 dias após sua criação."
       },
       "resolution": {
         "name": "resolução",
@@ -1928,8 +2036,8 @@
     }
   },
   "ByteDance2FirstLastFrameNode": {
-    "description": "Gere vídeo usando Seedance 2.0 a partir de uma imagem do primeiro frame e, opcionalmente, uma imagem do último frame.",
-    "display_name": "ByteDance Seedance 2.0 Primeiro-Último-Frame para Vídeo",
+    "description": "Gere vídeo usando Seedance 2.6, 2.5 ou 2.0 a partir de uma imagem do primeiro quadro e de uma imagem opcional do último quadro.",
+    "display_name": "ByteDance Seedance 2.6 de Primeiro-Último-Quadro para Vídeo",
     "inputs": {
       "control_after_generate": {
         "name": "controle após gerar"
@@ -1952,7 +2060,7 @@
       },
       "model": {
         "name": "modelo",
-        "tooltip": "Seedance 2.5 para o modelo mais recente, vídeos de até 30 segundos e saída em 4k e mp4/mov; Seedance 2.5 Draft para uma prévia rápida em 480p, cujo draft_task_id renderiza o resultado final em 1080p ou 4k no nó Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos em 480p e 720p de até 30 segundos; Seedance 2.0 para máxima qualidade e 4k; Fast para otimização de velocidade; Mini para a geração mais rápida e de menor custo."
+        "tooltip": "Seedance 2.6 para o modelo mais recente, vídeos de 720p a 4k de até 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de até 30 segundos; Seedance 2.5 Draft para uma prévia rápida em 480p, cujo draft_task_id renderiza o resultado final em 1080p ou 4k no nó Seedance 2.5 Draft para Vídeo Final; Seedance 2.5 Flash para vídeos em 480p e 720p de até 30 segundos; Seedance 2.0 para máxima qualidade e 4k; Fast para otimização de velocidade; Mini para a geração mais rápida e de menor custo."
       },
       "model_duration": {
         "name": "duração"
@@ -1997,7 +2105,7 @@
       },
       "model": {
         "name": "modelo",
-        "tooltip": "Seedance 2.5 para o modelo mais recente, vídeos de até 30 segundos e saída em 4k e mp4/mov; Seedance 2.5 Draft para uma prévia rápida em 480p, cujo draft_task_id renderiza o resultado final em 1080p ou 4k no nó Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos em 480p e 720p de até 30 segundos; Seedance 2.0 para máxima qualidade e 4k; Fast para otimização de velocidade; Mini para a geração mais rápida e de menor custo."
+        "tooltip": "Seedance 2.6 para o modelo mais recente, vídeos de 720p a 4k de até 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de até 30 segundos; Seedance 2.5 Draft para uma prévia rápida em 480p, cujo draft_task_id renderiza o resultado final em 1080p ou 4k no nó Seedance 2.5 Draft para Vídeo Final; Seedance 2.5 Flash para vídeos em 480p e 720p de até 30 segundos; Seedance 2.0 para máxima qualidade e 4k; Fast para otimização de velocidade; Mini para a geração mais rápida e de menor custo."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2042,15 +2150,15 @@
     }
   },
   "ByteDance2ReferenceNodeV2": {
-    "description": "Gere, edite ou estenda vídeos usando Seedance 2.5 ou 2.0 com imagens, vídeos e áudio de referência. Compatível com referência multimodal, edição de vídeo e extensão de vídeo.",
-    "display_name": "ByteDance Seedance 2.5 Referência para Vídeo",
+    "description": "Gere, edite ou estenda vídeos usando Seedance 2.6, 2.5 ou 2.0 com imagens, vídeos e áudio de referência. Compatível com referência multimodal, edição de vídeo e extensão de vídeo.",
+    "display_name": "ByteDance Seedance 2.6 de Referência para Vídeo",
     "inputs": {
       "control_after_generate": {
         "name": "controlar após gerar"
       },
       "model": {
         "name": "model",
-        "tooltip": "Seedance 2.5 para o modelo mais recente, vídeos de até 30 segundos e saída em 4k e mp4/mov; Seedance 2.5 Draft para uma prévia rápida em 480p, cujo draft_task_id renderiza o resultado final em 1080p ou 4k no nó Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos em 480p e 720p de até 30 segundos; Seedance 2.0 para máxima qualidade e 4k; Fast para otimização de velocidade; Mini para a geração mais rápida e de menor custo."
+        "tooltip": "Seedance 2.6 para o modelo mais recente, vídeos de 720p a 4k de até 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de até 30 segundos; Seedance 2.5 Draft para uma prévia rápida em 480p, cujo draft_task_id renderiza o resultado final em 1080p ou 4k no nó Seedance 2.5 Draft para Vídeo Final; Seedance 2.5 Flash para vídeos em 480p e 720p de até 30 segundos; Seedance 2.0 para máxima qualidade e 4k; Fast para otimização de velocidade; Mini para a geração mais rápida e de menor custo."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2099,15 +2207,15 @@
     }
   },
   "ByteDance2TextToVideoNode": {
-    "description": "Gere vídeo usando modelos Seedance 2.0 a partir de um prompt de texto.",
-    "display_name": "ByteDance Seedance 2.0 Texto para Vídeo",
+    "description": "Gere vídeo usando os modelos Seedance 2.6, 2.5 ou 2.0 com base em um prompt de texto.",
+    "display_name": "ByteDance Seedance 2.6 de Texto para Vídeo",
     "inputs": {
       "control_after_generate": {
         "name": "controle após gerar"
       },
       "model": {
         "name": "modelo",
-        "tooltip": "Seedance 2.5 para o modelo mais recente, vídeos de até 30 segundos e saída em 4k e mp4/mov; Seedance 2.5 Draft para uma prévia rápida em 480p, cujo draft_task_id renderiza o resultado final em 1080p ou 4k no nó Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos em 480p e 720p de até 30 segundos; Seedance 2.0 para máxima qualidade e 4k; Fast para otimização de velocidade; Mini para a geração mais rápida e de menor custo."
+        "tooltip": "Seedance 2.6 para o modelo mais recente, vídeos de 720p a 4k de até 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de até 30 segundos; Seedance 2.5 Draft para uma prévia rápida em 480p, cujo draft_task_id renderiza o resultado final em 1080p ou 4k no nó Seedance 2.5 Draft para Vídeo Final; Seedance 2.5 Flash para vídeos em 480p e 720p de até 30 segundos; Seedance 2.0 para máxima qualidade e 4k; Fast para otimização de velocidade; Mini para a geração mais rápida e de menor custo."
       },
       "model_duration": {
         "name": "duração"
@@ -2304,6 +2412,115 @@
       }
     }
   },
+  "ByteDanceSeed3DImageToMesh": {
+    "description": "Transforme fotos de um objeto em uma malha 3D sem textura com ByteDance Seed3D 3.0, para impressão 3D ou como modelo base. A vista frontal é obrigatória; uma vista traseira corrige o lado que a frontal não consegue mostrar.",
+    "display_name": "ByteDance Seed3D 3.0: Imagem(ns) para Malha",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "O relevo fino da superfície começa na qualidade alta. Os modelos de qualidade baixa e média têm cerca de 2 unidades de largura; os de qualidade alta ou superior, cerca de 1."
+      },
+      "geometry_quality_face_count": {
+        "name": "face_count"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "image_bottom"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToModel": {
+    "description": "Transforme fotos de um objeto em um modelo 3D com textura usando ByteDance Seed3D 3.0. A vista frontal é obrigatória; uma vista traseira corrige o lado que a frontal não consegue mostrar.",
+    "display_name": "ByteDance Seed3D 3.0: Imagem(ns) para Modelo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "O relevo fino da superfície começa na qualidade alta. Os modelos de qualidade baixa e média têm cerca de 2 unidades de largura; os de qualidade alta ou superior, cerca de 1."
+      },
+      "geometry_quality_face_count": {
+        "name": "contagem_de_faces"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "imagem_inferior"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da seed."
+      },
+      "texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "modelo_3d",
+        "tooltip": null
+      },
+      "1": {
+        "name": "cor_base",
+        "tooltip": null
+      },
+      "2": {
+        "name": "metálico",
+        "tooltip": null
+      },
+      "3": {
+        "name": "aspereza",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedAudio": {
     "description": "Gere fala, música, efeitos sonoros e diálogos com vários falantes a partir de um único prompt com ByteDance Seed Audio 1.0. Descreva a(s) voz(es), emoção, ambiente, música de fundo e efeitos sonoros no prompt, e inclua as falas a serem ditas. Opcionalmente, escolha uma voz predefinida integrada, clone vozes de até 3 clipes de referência (marcados com {'@'}Audio1-3 no prompt) ou derive uma voz de uma imagem de personagem. Até 2 minutos de áudio por execução. O modelo multilíngue oferece suporte a 20 idiomas e controle de tempo baseado em marcações de tempo.",
     "display_name": "ByteDance Seed Audio 1.0",
@@ -2350,6 +2567,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "Gere fala, diálogos com vários locutores e músicas com letras, com ambiente, efeitos sonoros e música ao redor, a partir de um único prompt com o ByteDance Seed Audio 1.5. Clone até 6 vozes de clipes, use uma voz predefinida ou deixe uma imagem de personagem escolher a voz. Áudio de até 6 minutos.",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "pitch_rate": {
+        "name": "taxa_de_tom",
+        "tooltip": "Deslocamento de tom em semitons."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Escreva entre aspas as palavras exatas a serem faladas ou cantadas; o modelo recusa prompts sem palavras faladas, portanto prompts apenas com efeitos sonoros ou música falham. Descreva vozes, emoção e sons fora das aspas. Consulte os clipes de voz como @Audio1, @Audio2, ... na ordem dos soquetes. Para uma duração definida, use marcas de tempo como [0.0s:5.0s] ou diga o que preenche o restante (por exemplo, 'a música continua até o fim'); caso contrário, o modelo pode divagar. Até 6 minutos."
+      },
+      "reference_mode": {
+        "name": "modo_de_referência"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      },
+      "speech_rate": {
+        "name": "taxa_de_fala",
+        "tooltip": "Acelera (positivo) ou desacelera (negativo) a fala finalizada."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "legendas",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "Separa áudio (2 s a 6 min) em vocais, efeitos sonoros e música com o ByteDance Seed Audio 1.5. Funciona melhor com diálogos, filmes e vídeos; músicas são frequentemente recusadas pelo filtro de conteúdo da ByteDance.",
+    "display_name": "Separação de Faixas do ByteDance Seed Audio 1.5",
+    "inputs": {
+      "audio": {
+        "name": "áudio"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "vocais",
+        "tooltip": null
+      },
+      "1": {
+        "name": "efeitos",
+        "tooltip": null
+      },
+      "2": {
+        "name": "música",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "Adicione voz a um vídeo com o ByteDance Seed Audio 1.5: fala sincronizada à imagem, com ambiente, efeitos sonoros e música correspondentes. Clone até 6 vozes de clipes ou use uma voz predefinida. Retorna o vídeo com sua nova trilha sonora, apenas a trilha sonora e legendas.",
+    "display_name": "ByteDance Seed Audio 1.5 de Vídeo para Áudio",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "pitch_rate": {
+        "name": "taxa_de_tom",
+        "tooltip": "Deslocamento de tom em semitons."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Escreva entre aspas as palavras exatas a serem faladas ou cantadas; o modelo recusa prompts sem palavras faladas, portanto prompts apenas com efeitos sonoros ou música falham. Descreva vozes, emoção e sons fora das aspas. Consulte os clipes de voz como @Audio1, @Audio2, ... na ordem dos soquetes. Em um vídeo em que alguém fala, escreva o que essa pessoa diz; ela mantém a própria voz. O áudio tem a mesma duração do vídeo."
+      },
+      "reference_mode": {
+        "name": "modo_de_referência"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "De 4 segundos a 6 minutos. Vídeos maiores que 1920x1080 são reduzidos, e o vídeo de saída mantém esse tamanho."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "legendas",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "Traduza a fala de um vídeo para outro idioma com o ByteDance Seed Audio 1.5, mantendo as vozes dos falantes, a música de fundo e os efeitos sonoros. Retorna o vídeo dublado, sua nova trilha sonora e legendas nos idiomas de destino e original.",
+    "display_name": "Tradução de Vídeo do ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "dialogue_enhancement": {
+        "name": "aprimoramento de diálogo",
+        "tooltip": "Eleva a voz dublada acima da música de fundo."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      },
+      "target_language": {
+        "name": "idioma_de_destino"
+      },
+      "translation": {
+        "name": "tradução"
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "De 4 segundos a 6 minutos, com fala audível. Vídeos maiores que 1920x1080 são reduzidos, e o vídeo de saída mantém esse tamanho."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "legendas",
+        "tooltip": null
+      },
+      "3": {
+        "name": "legendas de origem",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "Gere respostas de texto com os modelos Seed 2.0 da ByteDance. Forneça um prompt de texto e, opcionalmente, uma ou mais imagens ou vídeos para contexto multimodal.",
     "display_name": "ByteDance Seed",
@@ -2380,6 +2747,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "Converta texto em fala com ByteDance Seed TTS 3.0: 538 vozes que falam 119 idiomas e dialetos, com tags de áudio como [laughs] ou [whispering] no texto para direcionar a interpretação. Retorna o áudio e legendas SRT.",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "language": {
+        "name": "idioma",
+        "tooltip": "Define o sotaque ou dialeto; não traduz o texto. auto o detecta a partir do texto."
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "Remove Markdown, como # e **, para que não seja lido em voz alta."
+      },
+      "pitch": {
+        "name": "tom",
+        "tooltip": "Deslocamento de tom em semitons."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "A seed controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da seed."
+      },
+      "speed": {
+        "name": "velocidade"
+      },
+      "text": {
+        "name": "texto",
+        "tooltip": "Até 10.000 caracteres. Tags de áudio como [excited], [whispering], [laughs] ou [sighs] alteram a interpretação a partir do ponto em que aparecem; nada entre colchetes é falado."
+      },
+      "voice": {
+        "name": "voz",
+        "tooltip": "Todas as vozes podem falar todos os idiomas."
+      },
+      "volume": {
+        "name": "volume"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "legendas",
+        "tooltip": "SRT, uma legenda por frase. Vazio para idiomas sem legendas e quando ByteDance retorna tempos para apenas parte de um texto longo."
       }
     }
   },
@@ -2632,6 +3047,29 @@
       "prompt": {
         "name": "prompt",
         "tooltip": "Prompt de texto para criar ou editar uma imagem."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceTalkingAvatarNode": {
+    "description": "Anime um retrato em um vídeo sincronizado com os lábios da pessoa falando ou cantando o áudio.",
+    "display_name": "Avatar Falante da ByteDance",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_seed": {
+        "name": "semente"
       }
     },
     "outputs": {
@@ -3279,6 +3717,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "Transcrição de chat, mídia embutida e salvamento do estado do modelo. Cada execução do fluxo de trabalho corresponde a um turno.",
+    "display_name": "Chat",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "Mapeia sockets de mídia para nomes de tags, por exemplo {\"media0\":\"image2\",\"media1\":\"image1\"}. Sockets não atribuídos usam <image>."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Recebe uma mensagem do Chat e carrega o estado salvo do modelo.",
+    "display_name": "Entrada de Chat",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Carregar Checkpoint com Configuração (OBSOLETO)",
     "inputs": {
@@ -3477,7 +3955,8 @@
         "tooltip": "Imagem(ns) para aplicar a transformação de cor."
       },
       "method": {
-        "name": "method"
+        "name": "method",
+        "tooltip": "reinhard_lab: corresponde à média e à dispersão Lab. mkl_lab: corresponde à covariância Lab. histogram: corresponde aos histogramas RGB. wavelet: usa as baixas frequências da referência, preservando os detalhes finos. Precisa da mesma imagem como referência (por exemplo, a entrada antes do aumento de resolução) e ignora source_stats."
       },
       "source_stats": {
         "name": "source_stats",
@@ -3962,6 +4441,15 @@
       },
       "conditioning_to": {
         "name": "condicionamento_para"
+      }
+    }
+  },
+  "ConditioningEmpty": {
+    "description": "Condicionamento sem um prompt, para modelos que não usam um. Não precisa de codificador de texto.",
+    "display_name": "Condicionamento vazio",
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -4629,12 +5117,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Várias câmeras ao redor do alvo da primeira câmera: por padrão, uma rotação em plataforma giratória, inclinada se desejado, além de vistas diretamente de cima e de baixo. Render Mesh renderiza uma imagem por câmera; Bake Texture From Views as projeta de volta.",
+    "description": "Várias câmeras ao redor do alvo da primeira câmera: uma plataforma giratória por padrão, inclinada se desejado, além de vistas diretamente de cima e de baixo. Render Mesh renderiza uma imagem por câmera; Bake Texture From Views as projeta de volta. Conecte uma malha em vez de uma câmera para orbitar uma câmera frontal que a enquadra.",
     "display_name": "Criar Órbita de Câmera",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Primeira câmera da órbita. Uma lista de câmeras cria uma órbita para cada câmera nela."
+        "tooltip": "Primeira câmera da órbita. Uma lista de câmeras orbita todas as câmeras nela. Uma malha começa a partir de uma câmera frontal que a enquadra."
       },
       "count": {
         "name": "quantidade",
@@ -4646,7 +5134,15 @@
       },
       "poles": {
         "name": "polos",
-        "tooltip": "Vistas diretamente de cima e/ou de baixo do alvo, adicionadas após a órbita. O topo da imagem delas aponta para longe da primeira câmera."
+        "tooltip": "Vistas diretamente de cima e/ou de baixo do alvo, adicionadas após a órbita. O topo da imagem delas aponta para longe da câmera de entrada."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Inclinação da câmera de entrada até a primeira câmera da órbita, positiva para cima como o pitch de Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Giro da câmera de entrada até a primeira câmera da órbita, na direção de yaw de Create Camera Info."
       },
       "yaw": {
         "name": "guinada",
@@ -5221,6 +5717,131 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "Codifica as imagens e voxeliza a malha na estrutura esparsa do primeiro estágio do Direct3D-V3. Os estágios são 512, 1024 e 1536, cada um com seu próprio modelo; a cascata pode começar em qualquer um deles, e Direct3D-V3 Upsample Stage configura os posteriores.",
+    "display_name": "Condicionamento Direct3D-V3",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "A parte traseira do personagem, vista de frente e iluminada como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, mesclando-a onde a superfície está voltada para essa vista."
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "mask de primeiro plano da imagem traseira."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "A parte inferior do personagem, vista diretamente de baixo com as costas na parte superior da imagem, iluminada como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, mesclando-a onde a superfície está voltada para essa vista."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Máscara de primeiro plano da imagem inferior."
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+."
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "A imagem frontal, alinhada à malha. Renderizações em argila ou imagens de mapa normal fornecem o maior nível de detalhe da superfície; detalhes pintados apenas em uma foto colorida são, em sua maioria, perdidos."
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "mask de primeiro plano, por exemplo, de Remove Background. Sem uma, a imagem inteira é o assunto."
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "O lado esquerdo do personagem, visto de frente e iluminado como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, mesclando-a onde a superfície está voltada para essa vista."
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "mask de primeiro plano da imagem esquerda."
+      },
+      "mesh": {
+        "name": "malha",
+        "tooltip": "A malha grosseira na orientação da imagem frontal."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Grade SDF deste estágio; use o modelo da mesma resolução. As imagens também são codificadas para os estágios posteriores."
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "O lado direito do personagem, visto de frente e iluminado como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, mesclando-a onde a superfície está voltada para essa vista."
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "mask de primeiro plano da imagem direita."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "A parte superior do personagem, vista diretamente de cima com as costas na parte superior da imagem, iluminada como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, mesclando-a onde a superfície está voltada para essa vista."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Máscara de primeiro plano da imagem superior."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positivo",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativo",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "Extrai a superfície do SDF amostrado (Surface Nets) no referencial da malha de entrada.",
+    "display_name": "Decodificação Direct3D-V3",
+    "inputs": {
+      "samples": {
+        "name": "amostras"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "malha",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "Configura o próximo estágio da cascata a partir do latent amostrado do estágio anterior: decodifica-o e o voxeliza na resolução mais alta, com os recursos de imagem do primeiro estágio.",
+    "display_name": "Estágio de aumento de resolução Direct3D-V3",
+    "inputs": {
+      "positive": {
+        "name": "positivo",
+        "tooltip": "O positivo do estágio anterior."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Grade SDF deste estágio; use o modelo com a mesma resolução."
+      },
+      "samples": {
+        "name": "amostras",
+        "tooltip": "O latent amostrado do estágio anterior."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positivo",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativo",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "Desativar Ruído",
     "outputs": {
@@ -5657,6 +6278,22 @@
       },
       "width": {
         "name": "width"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "Áudio Latent Vazio do ACE Music Flash",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "segundos"
       }
     },
     "outputs": {
@@ -6282,6 +6919,10 @@
         "name": "language",
         "tooltip": "Sugestão de idioma ISO 639-1 (ex.: 'en', 'zh'). O idioma é detectado automaticamente de qualquer forma."
       },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Modelo a ser usado para conversão de fala em texto."
+      },
       "precise_timestamps": {
         "name": "precise_timestamps",
         "tooltip": "Retorna segmentos com marcação de tempo no nível de palavra."
@@ -6303,7 +6944,7 @@
     }
   },
   "FishAudioTextToSpeech": {
-    "description": "Converta texto em fala. Oferece suporte a indicações de emoção no texto ([happy], [whispering] no s2.1-pro; (happy) no s1), [directions] em linguagem simples e tags de palavras `<whisper>...</whisper>` no drama-3, além de diálogos com vários falantes por meio das tags {'@'}Voice1/{'@'}Voice2 com várias vozes conectadas.",
+    "description": "Converte texto em fala. Compatível com indicações de emoção no texto ([happy], [whispering] no s2.1-pro; (happy) no s1), [instruções] em linguagem natural e tags de palavras, como `<whisper>...</whisper>`, no s3-pro e drama-3, além de diálogo com vários falantes por meio das tags {'@'}Voice1/{'@'}Voice2 com várias vozes conectadas.",
     "display_name": "Fish Audio Texto para Fala",
     "inputs": {
       "control_after_generate": {
@@ -6318,12 +6959,6 @@
       },
       "model_speed": {
         "name": "speed"
-      },
-      "model_temperature": {
-        "name": "temperature"
-      },
-      "model_top_p": {
-        "name": "top_p"
       },
       "model_volume": {
         "name": "volume"
@@ -6486,6 +7121,202 @@
       },
       "width": {
         "name": "largura"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageNode": {
+    "description": "Gera uma imagem com FLUX 3.1 Image a partir de um prompt ou edita e combina até 10 imagens de referência. Faça referência às imagens no prompt como imagem 1, imagem 2 e assim por diante.",
+    "display_name": "Imagem FLUX 3.1",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "proporção_da_tela",
+        "tooltip": "'auto' escolhe com base no prompt ou segue uma única referência; 'match image 1' mantém o enquadramento da imagem 1."
+      },
+      "bounding_boxes": {
+        "name": "caixas_delimitadoras",
+        "tooltip": "Caixas opcionais de Criar Caixas Delimitadoras que posicionam objetos ou texto. As posições são relativas ao quadro de saída. Um clique posiciona um objeto nesse ponto, com cerca de 10% do quadro."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "grounding": {
+        "name": "embasamento",
+        "tooltip": "Permite que o modelo pesquise na web fatos e imagens de referência. 'auto' pesquisa quando o prompt precisa; 'force' sempre pesquisa."
+      },
+      "images": {
+        "name": "imagens",
+        "tooltip": "Imagens de referência opcionais, até 10 (9 com uma máscara). A máscara e \"corresponder à imagem 1\" se aplicam à imagem 1."
+      },
+      "mask": {
+        "name": "máscara",
+        "tooltip": "As áreas brancas da imagem 1 podem mudar, e as áreas pretas permanecem como estão. Deve ter a proporção da imagem 1."
+      },
+      "mode": {
+        "name": "modo",
+        "tooltip": "quality é melhor para texto, muitas referências e detalhes finos; fast custa menos."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "O que gerar ou a edição a realizar. Faça referência às imagens como imagem 1, imagem 2 e às caixas como <box_1>, <box_2>."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "'match image 1' mantém o tamanho da imagem 1, até 4K."
+      },
+      "safety_tolerance": {
+        "name": "tolerância_de_segurança",
+        "tooltip": "Tolerância da moderação; 0 é o mais restrito."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "Anima uma imagem com o FLUX 3.1: ela se torna o quadro de abertura de um clipe com áudio sincronizado.",
+    "display_name": "Flux 3.1 de Imagem para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Proporção da imagem de saída. 'auto' é escolhida com base no prompt e em todas as entradas."
+      },
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "duration": {
+        "name": "duração",
+        "tooltip": "Duração do clipe em segundos."
+      },
+      "mode": {
+        "name": "modo",
+        "tooltip": "'quality' oferece o melhor resultado, especialmente com referências; 'fast' retorna mais cedo e custa menos por segundo."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Como a cena deve se mover e soar; o prompt é interpretado e expandido antes da geração."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Resolução de saída. Os tamanhos são múltiplos de 32, portanto 720p em 16:9 é 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Tolerância de moderação; 0 é o mais rigoroso."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Semente para determinar se o nó deve ser executado novamente; o FLUX escolhe a própria semente, portanto os resultados reais não são determinísticos, independentemente deste valor."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "O quadro de abertura do clipe."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "Gera um vídeo com áudio sincronizado a partir de 1 a 8 referências via FLUX 3.1: as imagens trazem sujeitos e cenários, um clip empresta seu movimento ou é editado no lugar, e o áudio se torna a trilha sonora ou a voz. Faça referência a eles no prompt como {'@'}Image1, {'@'}Video1 e {'@'}Audio1.",
+    "display_name": "Flux 3.1 Referência para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Proporção de aspecto da saída. 'auto' é escolhida com base no prompt e em quaisquer entradas."
+      },
+      "audios": {
+        "name": "áudios",
+        "tooltip": "Áudios de referência de até 60 segundos cada, referenciados como @Audio1, @Audio2 e assim por diante."
+      },
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "duration": {
+        "name": "duração",
+        "tooltip": "Duração do clip em segundos."
+      },
+      "images": {
+        "name": "imagens",
+        "tooltip": "Imagens de referência, referenciadas no prompt como @Image1, @Image2 e assim por diante."
+      },
+      "mode": {
+        "name": "modo",
+        "tooltip": "'quality' oferece o melhor resultado, especialmente com referências; 'fast' retorna mais rápido e custa menos por segundo."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "O que o clip deve mostrar e como deve soar, e para que serve cada referência; faça referência a elas como @Image1, @Video1 e @Audio1. Para editar um clip, conecte-o como um vídeo e diga o que muda e o que permanece."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Resolução de saída. Os tamanhos são múltiplos de 32, portanto 720p em 16:9 é 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Tolerância de moderação; 0 é o mais rigoroso."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Semente para determinar se o nó deve ser executado novamente; o FLUX escolhe a própria semente, portanto os resultados reais não são determinísticos, independentemente deste valor."
+      },
+      "videos": {
+        "name": "vídeos",
+        "tooltip": "Clips de referência, referenciados como @Video1, @Video2 e assim por diante. Apenas os primeiros 20 segundos de cada um são usados."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "Gera um vídeo com áudio sincronizado a partir de um prompt de texto via FLUX 3.1.",
+    "display_name": "Flux 3.1 Texto para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Proporção de aspecto da saída. 'auto' é escolhida com base no prompt e em quaisquer entradas."
+      },
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "duration": {
+        "name": "duração",
+        "tooltip": "Duração do clip em segundos."
+      },
+      "mode": {
+        "name": "modo",
+        "tooltip": "'quality' oferece o melhor resultado, especialmente com referências; 'fast' retorna mais rápido e custa menos por segundo."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "O que você quer, em linguagem simples; o prompt é interpretado e expandido antes da geração. Descreva separadamente o som ambiente, a música e a fala para obter áudio em camadas."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Resolução de saída. Os tamanhos são múltiplos de 32, portanto 720p em 16:9 é 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Tolerância de moderação; 0 é o valor mais restrito."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Semente para determinar se o nó deve ser executado novamente; o FLUX escolhe sua própria semente, portanto os resultados reais não são determinísticos independentemente deste valor."
       }
     },
     "outputs": {
@@ -7578,7 +8409,7 @@
       },
       "threshold": {
         "name": "limiar",
-        "tooltip": "`result` será verdadeiro quando a pontuação for pelo menos este valor. Imagens limpas e nítidas recebem cerca de 7 a 8; as muito danificadas, cerca de 3 a 5."
+        "tooltip": "`result` é verdadeiro quando a pontuação é pelo menos este valor. Imagens limpas e nítidas pontuam cerca de 7 a 8,5; as muito danificadas, cerca de 2 a 5."
       },
       "video": {
         "name": "vídeo",
@@ -7621,7 +8452,7 @@
       },
       "threshold": {
         "name": "limiar",
-        "tooltip": "A resposta é sim quando a probabilidade de sim é pelo menos este valor. Respostas claramente sim recebem uma pontuação de cerca de 0,85 a 0,92; portanto, 0,9 ou mais rejeita muitas delas."
+        "tooltip": "A resposta é sim quando a probabilidade de sim é pelo menos este valor. Respostas claramente positivas pontuam cerca de 0,97 a 0,99 com gemini-decision-2 e cerca de 0,85 a 0,92 com gemini-decision-1."
       },
       "video": {
         "name": "vídeo",
@@ -7877,6 +8708,129 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "Gere ou edite imagens com Gemini Nano Banana 3.",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "plano de fundo",
+        "tooltip": "'transparent' retorna imagens com um canal alfa. 'auto' deixa o modelo decidir."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "images": {
+        "name": "imagens",
+        "tooltip": "Imagens de referência opcionais, até 14."
+      },
+      "input_detail": {
+        "name": "input_detail",
+        "tooltip": "Quanto detalhe o modelo lê de cada imagem de entrada. Raramente altera os resultados; níveis mais altos custam um pouco mais. 'auto' usa o padrão do Google (alto). Com uma máscara, a imagem 1 sempre usa o padrão."
+      },
+      "mask": {
+        "name": "máscara",
+        "tooltip": "Pinte de branco o que deve mudar na imagem 1, incluindo sombras, e descreva somente essa alteração. Cinza acima de 50% conta como branco, portanto bordas suaves não têm efeito, e a edição pode se misturar ligeiramente além da borda. A saída mantém o tamanho da imagem 1, redimensionado para o intervalo de 512 x 512 a 2048 x 2048 se necessário — a resolução é ignorada."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Prompt de texto que descreve a imagem a gerar ou as edições a aplicar."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Tamanho da saída. 'custom' define os pixels exatos: largura × altura, no máximo 2048 × 2048 pixels no total, com proporção de até 8:1."
+      },
+      "resolution_aspect_ratio": {
+        "name": "proporção de aspecto"
+      },
+      "response_modalities": {
+        "name": "modalidades de resposta"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "O modelo ignora a semente. Altere-a para executar o nó novamente com as mesmas entradas."
+      },
+      "system_prompt": {
+        "name": "prompt do sistema",
+        "tooltip": "Instruções fundamentais que determinam o comportamento de uma IA. Não é enviado com uma máscara: as edições com máscara do Google não aceitam um prompt de sistema."
+      },
+      "thinking_level": {
+        "name": "nível de raciocínio"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "imagens",
+        "tooltip": "Imagens do mesmo tamanho são produzidas como um único lote. Se os tamanhos forem diferentes, cada imagem será produzida separadamente, e os próximos nós serão executados uma vez por imagem."
+      },
+      "1": {
+        "name": "texto",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "Transforme um design em um SVG em camadas editável, edite-o ou crie um novo a partir de um prompt com o Gemini Nano Banana 3.",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "images": {
+        "name": "imagens",
+        "tooltip": "Designs opcionais para converter ou imagens de referência, até 14."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Descreva o SVG a criar ou a conversão e as edições a aplicar ao design de entrada."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Nitidez das fotos incorporadas ao SVG quando ampliadas ou impressas. Ambas têm a mesma aparência em tamanho normal."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "O modelo ignora a semente. Altere-a para executar o nó novamente com as mesmas entradas."
+      },
+      "system_prompt": {
+        "name": "prompt do sistema",
+        "tooltip": "Instruções fundamentais que determinam o comportamento de uma IA."
+      },
+      "thinking_level": {
+        "name": "nível de raciocínio",
+        "tooltip": "Níveis mais altos adicionam mais detalhes vetoriais, mas levam mais tempo e custam mais."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "imagem",
+        "tooltip": "Renderização do design final feita pelo próprio Google."
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "Amplie imagens com Gemini Nano Banana 3. O modelo redesenha detalhes finos, portanto textos pequenos e texturas podem mudar.",
+    "display_name": "Gemini Nano Banana 3 — Ampliação",
+    "inputs": {
+      "image": {
+        "name": "imagem",
+        "tooltip": "Cada imagem de um lote é ampliada e cobrada separadamente."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "2K: 2x, até cerca de 4 MP. 4K: 4x para entradas de até cerca de 2 MP; caso contrário, 2x, até cerca de 16,7 MP. 8K: 4x, requer uma entrada maior que cerca de 2 MP ou com um lado longo de 4096 px. Entradas que já estão no limite retornam no tamanho limite, que pode ser menor que a entrada."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "imagens",
+        "tooltip": "Imagens do mesmo tamanho são retornadas como um único lote. Se os tamanhos forem diferentes, cada imagem é retornada separadamente e os próximos nós são executados uma vez por imagem."
+      }
+    }
+  },
   "GeminiNode": {
     "description": "Gere respostas em texto com o modelo Gemini AI do Google. Você pode fornecer múltiplos tipos de entrada (texto, imagens, áudio, vídeo) como contexto para gerar respostas mais relevantes e significativas.",
     "display_name": "Google Gemini",
@@ -7987,6 +8941,97 @@
       },
       "model_video_processing": {
         "name": "video_processing"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToDialog": {
+    "description": "Transforme um roteiro para duas pessoas em uma faixa de diálogo com os modelos Gemini 3.8 TTS do Google. Escreva uma linha por fala como 'Nome: texto'.",
+    "display_name": "Google Gemini Texto para Diálogo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Flash-Lite é mais rápido e barato, mas pode omitir o fim de textos longos em chinês ou japonês e ler incorretamente listas longas de números."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      },
+      "speaker_1_language": {
+        "name": "idioma do locutor 1",
+        "tooltip": "Qualquer voz pode falar outros idiomas; esta lista agrupa as vozes por seu sotaque nativo."
+      },
+      "speaker_1_language_voice": {
+        "name": "voz"
+      },
+      "speaker_1_name": {
+        "name": "nome do locutor 1"
+      },
+      "speaker_1_style": {
+        "name": "estilo do locutor 1",
+        "tooltip": "Aplicado a todas as falas deste locutor, a menos que uma linha defina seu próprio (estilo)."
+      },
+      "speaker_2_language": {
+        "name": "idioma_do_falante_2",
+        "tooltip": "Qualquer voz pode falar outros idiomas; esta lista agrupa as vozes pelo sotaque nativo delas."
+      },
+      "speaker_2_language_voice": {
+        "name": "voz"
+      },
+      "speaker_2_name": {
+        "name": "nome_do_falante_2"
+      },
+      "speaker_2_style": {
+        "name": "estilo_do_falante_2",
+        "tooltip": "Aplicado a todas as falas deste falante, a menos que uma fala defina seu próprio (estilo)."
+      },
+      "text": {
+        "name": "texto",
+        "tooltip": "Uma linha por fala como 'Nome: texto', usando os nomes dos locutores abaixo, até 5.000 caracteres. 'Nome (sussurrando): texto' define um estilo para essa linha. Linhas sem um nome continuam a fala anterior."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "description": "Transforma texto em fala com os modelos Gemini 3.8 TTS do Google, em vozes agrupadas por idioma e sotaque.",
+    "display_name": "Google Gemini Texto para Fala",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "language": {
+        "name": "idioma",
+        "tooltip": "Qualquer voz pode falar outros idiomas; esta lista agrupa as vozes pelo sotaque nativo delas."
+      },
+      "language_voice": {
+        "name": "voz"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Flash-Lite é mais rápido e mais barato, mas pode ignorar o final de textos longos em chinês ou japonês e ler incorretamente listas longas de números."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      },
+      "style": {
+        "name": "estilo",
+        "tooltip": "Como falar, por exemplo, 'caloroso e calmo' ou 'sussurrando'. Deixe em branco para usar a entonação natural da voz."
+      },
+      "text": {
+        "name": "texto",
+        "tooltip": "Falado palavra por palavra, com até 5.000 caracteres. Tags como <laugh>, <sigh> ou <short pause> são interpretadas; instruções como 'alegremente' devem ficar no estilo, caso contrário serão lidas em voz alta."
       }
     },
     "outputs": {
@@ -8758,6 +9803,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "Gera um vídeo que começa com um primeiro quadro, termina com um último quadro ou ambos, usando o modelo HappyWan.",
+    "display_name": "HappyWan Imagem para Vídeo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "model_audio": {
+        "name": "áudio"
+      },
+      "model_duration": {
+        "name": "duração"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "proporção"
+      },
+      "model_resolution": {
+        "name": "resolução"
+      },
+      "model_seed": {
+        "name": "semente"
+      },
+      "model_watermark": {
+        "name": "marca-d'água"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "último_quadro",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "Gera um vídeo a partir de um prompt de texto e de imagens, vídeos e áudio de referência opcionais usando o modelo HappyWan. As mídias de referência podem ser combinadas livremente e mencionadas no prompt como {'@'}Image1, {'@'}Video1, {'@'}Audio1.",
+    "display_name": "HappyWan Referência para Vídeo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "model_audio": {
+        "name": "áudio"
+      },
+      "model_duration": {
+        "name": "duração"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "proporção"
+      },
+      "model_resolution": {
+        "name": "resolução"
+      },
+      "model_seed": {
+        "name": "semente"
+      },
+      "model_watermark": {
+        "name": "marca-d’água"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "último_quadro",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "Edita um vídeo com instruções de texto e imagens, vídeos e áudio de referência opcionais usando o modelo HappyWan. A saída mantém a duração e o formato do vídeo de entrada.",
+    "display_name": "Edição de Vídeo HappyWan",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "model_audio": {
+        "name": "áudio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolução"
+      },
+      "model_seed": {
+        "name": "semente"
+      },
+      "model_watermark": {
+        "name": "marca-d’água"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "último_quadro",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "Estende um vídeo para frente ou para trás usando o modelo HappyWan. A saída contém apenas a nova parte; junte-a ao original usando Concatenar Vídeo.",
+    "display_name": "Extensão de Vídeo HappyWan",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "model_audio": {
+        "name": "áudio"
+      },
+      "model_duration": {
+        "name": "duração"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolução"
+      },
+      "model_seed": {
+        "name": "semente"
+      },
+      "model_watermark": {
+        "name": "marca-d’água"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "último_quadro",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "Gere um vídeo falado de um avatar do HeyGen com o HeyGen Avatar 6, guiado por um roteiro de texto ou pelo seu próprio áudio.",
     "display_name": "HeyGen Avatar 6 Identidade para Vídeo",
@@ -9353,6 +10557,270 @@
       }
     }
   },
+  "Hi3DImageToModelNode": {
+    "description": "Gere um modelo 3D a partir de uma imagem com Hi3D v3.0.",
+    "display_name": "Hi3D: Imagem para Modelo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "image": {
+        "name": "imagem"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Flash é o mais rápido e escolhe sua própria contagem de faces."
+      },
+      "model_format": {
+        "name": "formato"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "semente"
+      },
+      "model_texture": {
+        "name": "textura"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "Transforme uma imagem em uma malha de relevo imprimível com Hi3D. Os tamanhos estão em milímetros.",
+    "display_name": "Hi3D: Imagem para Relevo",
+    "inputs": {
+      "background": {
+        "name": "plano de fundo",
+        "tooltip": "Remover recorta o relevo ao contorno do assunto; manter o constrói sobre uma placa de base."
+      },
+      "background_strength": {
+        "name": "intensidade"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "format": {
+        "name": "formato"
+      },
+      "height_mm": {
+        "name": "height_mm",
+        "tooltip": "Altura do relevo."
+      },
+      "image": {
+        "name": "imagem"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      },
+      "style": {
+        "name": "estilo"
+      },
+      "width_mm": {
+        "name": "width_mm",
+        "tooltip": "Largura da imagem inteira, incluindo margens transparentes."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "Gere um modelo 3D a partir de uma vista frontal, além de vistas traseira, esquerda e direita opcionais, com Hi3D v3.0.",
+    "display_name": "Hi3D: Várias vistas para modelo",
+    "inputs": {
+      "back": {
+        "name": "back"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "front": {
+        "name": "front"
+      },
+      "left": {
+        "name": "left"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_face_count": {
+        "name": "face_count"
+      },
+      "model_format": {
+        "name": "format"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_texture": {
+        "name": "texture"
+      },
+      "right": {
+        "name": "right"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "Reduza um modelo texturizado a algumas cores chapadas para impressão 3D multimaterial com Hi3D.",
+    "display_name": "Hi3D: Modelo multicolorido",
+    "inputs": {
+      "colors": {
+        "name": "colors",
+        "tooltip": "0 usa quantas cores forem necessárias."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "format": {
+        "name": "format",
+        "tooltip": "O 3MF abre em fatiadores; não tem prévia."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Um modelo GLB texturizado."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "Corte um modelo em partes imprimíveis com Hi3D. Cada parte é uma malha separada no GLB.",
+    "display_name": "Hi3D: Dividir modelo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "mode": {
+        "name": "mode"
+      },
+      "mode_joint": {
+        "name": "joint"
+      },
+      "mode_merge_joints": {
+        "name": "merge_joints"
+      },
+      "mode_template": {
+        "name": "template"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Modelo GLB, STL ou OBJ de até 200 MB."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "Aplique textura a um modelo GLB existente a partir de uma vista frontal e, opcionalmente, de vistas traseira, esquerda e direita com Hi3D. A geometria é mantida.",
+    "display_name": "Hi3D: Texturizar modelo (várias vistas)",
+    "inputs": {
+      "back": {
+        "name": "traseira"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "front": {
+        "name": "frente"
+      },
+      "left": {
+        "name": "esquerda"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Qualquer modelo GLB, com textura ou não."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Adiciona um mapa de metálico-rugosidade."
+      },
+      "right": {
+        "name": "direita"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "Aplique textura a um modelo GLB existente a partir de uma imagem de referência com Hi3D. A geometria é mantida.",
+    "display_name": "Hi3D: Modelo com Textura",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "image": {
+        "name": "imagem"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Flash cria uma textura de 4096 px; Qualidade, de 8192 px."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Qualquer modelo GLB, com textura ou não."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Adiciona um mapa de metálico-rugosidade."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
   "HiDreamO1PatchSeamSmoothing": {
     "description": "Média da saída do modelo em várias posições de grade de patch deslocadas durante a fase final da amostragem. Cancela as emendas.",
     "display_name": "Suavização de Emendas de Patches HiDream-O1",
@@ -9842,20 +11310,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "Expande um prompt para a legenda JSON que o Ideogram 4.6 lê, instruída da forma como a LoRA de prompt mágico foi treinada. Com imagens de referência, escreve uma legenda de instrução de edição.",
+    "display_name": "Prompt Mágico Ideogram 4.6",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "Qwen3-VL-8B com a LoRA de prompt mágico aplicada. Codifique a legenda com o codificador de texto sem a LoRA."
+      },
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "height": {
+        "name": "altura"
+      },
+      "images": {
+        "name": "imagens",
+        "tooltip": "Imagens de referência; a primeira é a imagem que está sendo editada. Mesma ordem da cadeia ReferenceLatent."
+      },
+      "max_length": {
+        "name": "max_length"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "semente"
+      },
+      "temperature": {
+        "name": "temperatura",
+        "tooltip": "0 é decodificação gulosa. Os padrões são as configurações de amostragem da LoRA."
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "largura",
+        "tooltip": "Tamanho de saída; somente sua proporção é usada e apenas sem imagens de referência. Sem largura e altura, o prompt mágico escolhe o enquadramento por conta própria, portanto alterar o tamanho de saída não o executa novamente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "legenda",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "Restaura da referência os pixels que uma edição não alterou, para que não se desviem ao longo de edições repetidas. Uma edição que altera toda a imagem apenas levemente, como uma reestilização sutil, pode ser parcialmente revertida. Uma imagem gerada no tamanho da referência arredondado para baixo para múltiplos de 32 é primeiro redimensionada de volta ao tamanho da referência; imagens de qualquer outro tamanho passam sem alterações.",
+    "display_name": "Ideogram 4.6 Snapback",
+    "inputs": {
+      "blur": {
+        "name": "desfoque",
+        "tooltip": "Sigma gaussiano da diferença antes do limite."
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "Diferença média de RGB (0-255), após o desfoque, a partir da qual um pixel é considerado alterado."
+      },
+      "feather": {
+        "name": "suavização de borda",
+        "tooltip": "Largura em pixels da mesclagem das áreas alteradas com a referência."
+      },
+      "image": {
+        "name": "imagem",
+        "tooltip": "A edição decodificada."
+      },
+      "mask": {
+        "name": "máscara",
+        "tooltip": "Áreas que sempre mantêm os pixels editados."
+      },
+      "reference": {
+        "name": "referência",
+        "tooltip": "A imagem que está sendo editada (a primeira referência)."
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "Ajusta as cores da edição para corresponder à referência logo fora das áreas alteradas."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Agendador Ideogram 4",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "Deslocamento de resolução da média do agendamento: mu + alpha * log(pixels / 512^2). 0.5 para Ideogram 4, 0.25 para Ideogram 4.6."
+      },
       "height": {
         "name": "altura"
       },
       "mu": {
-        "name": "mu"
+        "name": "mu",
+        "tooltip": "0.0 para Ideogram 4, 1.25 para Ideogram 4.6."
       },
       "std": {
-        "name": "std"
+        "name": "std",
+        "tooltip": "1.75 para Ideogram 4, 2.25 para Ideogram 4.6."
       },
       "steps": {
-        "name": "passos"
+        "name": "passos",
+        "tooltip": "20 para Ideogram 4, 12 para Ideogram 4.6."
       },
       "width": {
         "name": "largura"
@@ -10213,7 +11776,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "Desfoque de Imagem",
+    "display_name": "Desfocar imagem/máscara",
     "inputs": {
       "blur_radius": {
         "name": "raio_de_desfoque"
@@ -10227,6 +11790,7 @@
     },
     "outputs": {
       "0": {
+        "name": "desfocada",
         "tooltip": null
       }
     }
@@ -10563,6 +12127,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "Desloca a imagem com repetição nas bordas e, opcionalmente, a repete em uma grade para verificar se ela se repete sem emendas.",
+    "display_name": "Deslocar Imagem",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Número de cópias unidas lado a lado."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Número de cópias unidas de cima para baixo."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Deslocamento como porcentagem do tamanho da imagem ou em pixels."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "Carregador de Checkpoint Somente Imagem (modelo img2vid)",
     "inputs": {
@@ -10766,7 +12362,7 @@
     }
   },
   "ImageSharpen": {
-    "display_name": "Aumentar Nitidez da Imagem",
+    "display_name": "Aumentar nitidez da imagem/máscara",
     "inputs": {
       "alpha": {
         "name": "alfa"
@@ -10783,6 +12379,7 @@
     },
     "outputs": {
       "0": {
+        "name": "nítida",
         "tooltip": null
       }
     }
@@ -11158,6 +12755,25 @@
       }
     }
   },
+  "KandinskyImageSRScheduler": {
+    "description": "Sigmas para o Kandinsky ImageSR, que amostra em uma única etapa Euler. A criatividade define o sigma inicial. Amplie a imagem com bicúbica pela escala, divida-a em blocos de 1024x1024 ou maiores com 25{'%'} de sobreposição, codifique-os com o FLUX.1 VAE e una os blocos decodificados com a mesma sobreposição. Blocos maiores pontuam um pouco mais e usam mais VRAM.",
+    "display_name": "Agendador Kandinsky ImageSR",
+    "inputs": {
+      "creativity": {
+        "name": "criatividade",
+        "tooltip": "Valores maiores geram mais detalhes novos. Valores fracionários interpolam entre os níveis de referência."
+      },
+      "scale": {
+        "name": "escala",
+        "tooltip": "O fator pelo qual a imagem foi ampliada, 4 para qualquer valor maior. Valores entre 1, 2 e 4 interpolam entre os níveis de referência."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "KarrasScheduler": {
     "display_name": "KarrasScheduler",
     "inputs": {
@@ -11177,6 +12793,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Renderize um rascunho Kling 4.5 em 480p como o mesmo vídeo em 1080p, com as mesmas tomadas, movimento e áudio. Cada execução é cobrada novamente à tarifa de 1080p pela duração do rascunho.",
+    "display_name": "Kling 4.5 Rascunho para Final",
+    "inputs": {
+      "model": {
+        "name": "modelo"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "resolução"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "Gere um vídeo com áudio que começa em um quadro inicial, termina em um quadro final ou usa ambos, com duração de 3 a 45 segundos. O vídeo assume a proporção do quadro inicial ou, quando ele for o único, do quadro final.",
+    "display_name": "Kling 4.5 Imagem para Vídeo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "model_duration": {
+        "name": "duração"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolução"
+      },
+      "model_seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "ID Kling de um resultado em 480p. Conecte-o ao Kling 4.5 Rascunho para Final para renderizar a versão final em 1080p."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "Gere um vídeo com áudio a partir de um prompt de texto, com duração de 3 a 45 segundos.",
+    "display_name": "Kling 4.5 Texto para Vídeo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "duração"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolução"
+      },
+      "model_seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "ID Kling de um resultado em 480p. Conecte-o ao Kling 4.5 Rascunho para Final para renderizar a versão final em 1080p."
       }
     }
   },
@@ -14266,11 +15971,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "Extraia um matte alfa em escala de cinza (o branco é o primeiro plano) que corresponda ao vídeo de entrada quadro a quadro. Use Obter Componentes de Vídeo e Imagem para Máscara para transformá-lo em uma máscara. O áudio não é mantido.",
+    "description": "Extrai um matte alfa em tons de cinza (branco é o primeiro plano) que corresponde ao vídeo de entrada quadro a quadro. Máscaras opcionais selecionam qual assunto receberá o matte. Use Get Video Components e Image To Mask para transformar o matte em uma máscara. O áudio não é mantido.",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "controlar após gerar"
+      },
+      "mask_count": {
+        "name": "contagem_de_máscaras",
+        "tooltip": "Quantas máscaras de assunto enviar. Com 0, o LTX aplica matte ao assunto principal. Comece com uma máscara no quadro 0; mais máscaras distribuídas pelo clipe mantêm um assunto rápido rastreado."
       },
       "seed": {
         "name": "semente",
@@ -14278,12 +15987,72 @@
       },
       "video": {
         "name": "vídeo",
-        "tooltip": "Até 10 segundos, no máximo 3840x2160 em qualquer orientação."
+        "tooltip": "No máximo 3840x2160 em qualquer orientação, com lado menor de pelo menos 480. Até 3072 quadros em 1080p, 2800 quadros em 1440p e 720 quadros em 4K."
       }
     },
     "outputs": {
       "0": {
         "name": "matte",
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoCompositing": {
+    "description": "Integra à tomada um elemento colado sobre a filmagem: LTX ajusta sua luz e cor, suaviza as bordas e adiciona sombras de contato e reflexos. Mantém o tamanho, a taxa de quadros, a contagem de quadros e o áudio.",
+    "display_name": "Composição de Vídeo LTX",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Opcional. Descreva a tomada finalizada: o elemento colado e onde ele fica, de onde vem a luz e as sombras ou reflexos desejados. Mencionar outro objeto ou posição faz com que LTX adicione um."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Semente para determinar se o nó deve ser executado novamente; os resultados reais não são determinísticos, independentemente da semente."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "A composição preliminar: o elemento já posicionado sobre a filmagem. De 20 a 60 fps, até 20 segundos, no mínimo 448x256 e no máximo 3840x2176 em qualquer orientação. Até 761 quadros em 1080p, 417 quadros em 1440p e 185 quadros em 4K."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "Renderiza um layout 3D, como uma renderização em argila ou um playblast da viewport, com a aparência de uma imagem de referência. O layout define a câmera, o movimento e a temporização; a imagem de aparência se torna o primeiro quadro. Mantém o tamanho, a taxa de quadros, a contagem de quadros e o áudio.",
+    "display_name": "Layout de vídeo LTX para renderização",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "keyframes": {
+        "name": "quadros-chave",
+        "tooltip": "Quantos quadros adicionais do layout renderizado fixar no clipe."
+      },
+      "look": {
+        "name": "aparência",
+        "tooltip": "O primeiro quadro do layout renderizado com a aparência final, por exemplo, com um modelo de edição de imagem. Ele é recortado ao centro para o vídeo. Uma aparência que mostra outra cena substitui o conteúdo do layout."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Descreva a renderização. A imagem de aparência conduz o resultado, portanto o padrão funciona quando ela corresponde ao layout. Objetos nomeados aqui podem aparecer mesmo que o layout não tenha nenhum."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Semente para determinar se o nó deve ser executado novamente; os resultados reais são não determinísticos independentemente da semente."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "O layout. De 20 a 60 fps, até 385 quadros, lado maior de no máximo 1920 e lado menor de pelo menos 512."
+      }
+    },
+    "outputs": {
+      "0": {
         "tooltip": null
       }
     }
@@ -14331,6 +16100,43 @@
       "video": {
         "name": "vídeo",
         "tooltip": "No máximo 3840x2160 em qualquer orientação. Até 273 quadros em 1080p, 193 quadros em 1440p e 65 quadros em 4K."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoShotEdit": {
+    "description": "Edite uma tomada a partir de quadros editados: o LTX aplica a alteração mostrada nas imagens estáticas (recolorir, remover, substituir, adicionar, realuminar, reestilizar) a todo o clipe. Mantém o tamanho, a taxa de quadros, a contagem de quadros e o áudio.",
+    "display_name": "LTX Video: Editar tomada",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "edit_strength": {
+        "name": "edit_strength",
+        "tooltip": "O quanto a edição se mantém ao longo do clipe. Abaixo de aproximadamente 0.85, as edições voltam gradualmente à fonte; aumente-o quando uma realuminação ou reestilização desaparecer gradualmente."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Descreva a edição. As imagens estáticas determinam o resultado, portanto o padrão funciona quando elas mostram a edição."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Semente para determinar se o nó deve ser executado novamente; os resultados reais não são determinísticos, independentemente da semente."
+      },
+      "stills": {
+        "name": "imagens estáticas",
+        "tooltip": "Quantas imagens estáticas editadas fixar no clipe. Uma no quadro 0 basta para uma tomada contínua; adicione uma logo após cada corte e uma onde uma panorâmica revelar novo conteúdo."
+      },
+      "stills_frame_1": {
+        "name": "frame_1"
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "20 a 30 fps, até 241 quadros, no máximo 1920x1080 em qualquer orientação."
       }
     },
     "outputs": {
@@ -14765,6 +16571,125 @@
     "outputs": {
       "0": {
         "name": "prompt",
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ImageToVideoApi": {
+    "description": "Anime um primeiro quadro ou faça a transição de um primeiro quadro para um último quadro em um vídeo 1080p de 4 a 30 segundos com áudio nativo.",
+    "display_name": "MAGI-2 Imagem para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "auto seleciona a proporção mais próxima do primeiro quadro. O MAGI-2 estica os quadros para a proporção escolhida."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Alterar a seed executa o nó novamente; os resultados do MAGI-2 variam mesmo com a mesma seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "Gere um vídeo 1080p de 4 a 30 segundos com áudio nativo, orientado por imagens, vídeos e áudios de referência para manter personagens, locais, movimentos de câmera ou vozes consistentes.",
+    "display_name": "MAGI-2 Referência para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Faça referência às referências como @Image1, @Video1, @Audio1 (numeradas por tipo, na ordem de entrada; cada imagem de um lote é contabilizada)."
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "Clipes com mais de 30 s são cortados para os primeiros 30 s, e cada tipo é limitado a 30 s no total. Áudios com menos de 2 s são preenchidos com silêncio; o vídeo deve ter pelo menos 2 s."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Até 10 imagens no total."
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "Clipes com mais de 30 s são cortados para os primeiros 30 s, e cada tipo é limitado a 30 s no total. Áudios com menos de 2 s são preenchidos com silêncio; o vídeo deve ter pelo menos 2 s."
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Alterar a seed executa o nó novamente; os resultados do MAGI-2 variam mesmo com a mesma seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "Gere um vídeo 1080p de 4 a 30 segundos com áudio nativo a partir de um prompt de texto.",
+    "display_name": "MAGI-2 Texto para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Alterar a seed executa o nó novamente; os resultados do MAGI-2 variam mesmo com a mesma seed."
+      }
+    },
+    "outputs": {
+      "0": {
         "tooltip": null
       }
     }
@@ -15318,12 +17243,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "Aplicar uma ação de animação específica a um personagem previamente rigado.",
+    "description": "Aplique uma animação da biblioteca ou um clipe de Vídeo para Movimento a um personagem previamente preparado com rig.",
     "display_name": "Meshy: Animar Modelo",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "Visite https://docs.meshy.ai/en/api/animation-library para uma lista de valores disponíveis."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "Um clipe de Vídeo para Movimento a ser reproduzido em vez de action_id. O rig deve ser bípede."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -15344,6 +17273,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "Remodele um modelo Meshy sem textura a partir de um prompt de uma frase. O resultado é um novo GLB sem textura e de alta poligonagem.",
+    "display_name": "Meshy: Modelo de Edição",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "ID da tarefa de um modelo Meshy sem textura: Texto para Modelo, Imagem ou Várias Imagens para Modelo com textura desativada, ou uma edição anterior. Modelos texturizados, Smart Topology e de baixa poligonagem são recusados. Conecte este ou model_3d."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Um arquivo GLB sem textura e estanque para editar em vez de um ID de tarefa; o Meshy recusa arquivos texturizados e arquivos com furos. Conecte este ou meshy_task_id."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Uma frase que descreva uma mudança de forma: adicione, remova, amplie ou remodele uma parte. O modelo inteiro pode mudar. Para cor ou material, use Modelo de Textura."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Até 5 imagens que mostrem como a alteração deve ficar."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Não é enviado ao Meshy. Altere-a para executar novamente a edição com as mesmas entradas."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "GLB sem textura e de alta poligonagem. O Modelo de Textura o aceita como está; ele excede o limite de rigging, portanto o Modelo de Rig o recusa."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: Imagem para Modelo",
     "inputs": {
@@ -15354,7 +17322,8 @@
         "name": "imagem"
       },
       "model": {
-        "name": "modelo"
+        "name": "modelo",
+        "tooltip": "meshy-7 é executado em meshy-7.1."
       },
       "pose_mode": {
         "name": "modo_de_pose",
@@ -15388,7 +17357,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "modo_de_simetria"
+        "name": "modo_de_simetria",
+        "tooltip": "Não é enviado ao Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -15396,7 +17366,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Resolução da passagem ultra: 2k executa em 2048³, 4k em 4096³ para o máximo detalhe de superfície. 4k requer meshy-7.1 ou mais recente. Usado apenas quando ultra_mode está ativado."
+        "tooltip": "Resolução da passagem ultra: 2k a executa em 2048³, 4k em 4096³ para o máximo detalhe de superfície. 4k requer meshy-7.5, meshy-7.1 ou mais recente. Usado somente quando ultra_mode está ativado."
       }
     },
     "outputs": {
@@ -15419,7 +17389,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Gere uma malha triangular pronta para jogos diretamente com uma contagem de faces alvo.",
+    "description": "Gere uma malha pronta para jogos diretamente com uma contagem de faces desejada: triângulos com meshy-t2.5, quadriláteros ou triângulos com meshy-t3-preview. Os quadriláteros são mantidos na saída FBX; o GLB é triangulado.",
     "display_name": "Meshy: Imagem para Modelo (Topologia Inteligente)",
     "inputs": {
       "control_after_generate": {
@@ -15452,7 +17422,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Número aproximado de triângulos na malha gerada."
+        "tooltip": "Número aproximado de faces na malha gerada. Quadriláteros de meshy-t3-preview: 100 a 15.000."
       }
     },
     "outputs": {
@@ -15565,7 +17535,8 @@
         "name": "imagens"
       },
       "model": {
-        "name": "modelo"
+        "name": "modelo",
+        "tooltip": "meshy-7 é executado em meshy-7.1."
       },
       "pose_mode": {
         "name": "modo_de_pose",
@@ -15599,11 +17570,16 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "modo_de_simetria"
+        "name": "modo_de_simetria",
+        "tooltip": "Não é enviado ao Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
-        "tooltip": "Executa uma passagem extra de refinamento em 2048³ para geometria de maior fidelidade com detalhes de superfície mais finos."
+        "tooltip": "Execute uma passagem extra de refinamento para obter geometria de maior fidelidade com detalhes de superfície mais finos."
+      },
+      "ultra_resolution": {
+        "name": "ultra_resolution",
+        "tooltip": "Resolução da passagem ultra: 2k a executa em 2048³, 4k em 4096³ para o máximo detalhe de superfície. 4k requer meshy-7.5 ou mais recente. Usado somente quando ultra_mode está ativado."
       }
     },
     "outputs": {
@@ -15637,7 +17613,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "modelo"
+        "name": "modelo",
+        "tooltip": "meshy-7 é executado em meshy-7.1."
       },
       "texture_image": {
         "name": "imagem_de_textura",
@@ -15675,6 +17652,10 @@
     "description": "Fornece um personagem com rig em formatos padrão. O auto-rigging atualmente não é adequado para malhas sem textura, ativos não humanóides ou ativos humanóides com estrutura de membros e corpo indefinida.",
     "display_name": "Meshy: Rig de Modelo",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped para um humanoide, quadruped para um animal de quatro patas. A Verificação de Rigging informa qual se encaixa."
+      },
       "height_meters": {
         "name": "altura_metros",
         "tooltip": "A altura aproximada do modelo do personagem em metros. Isso auxilia na escala e precisão do rig."
@@ -15684,7 +17665,7 @@
       },
       "texture_image": {
         "name": "imagem_de_textura",
-        "tooltip": "Imagem de textura de cor base UV-desdobrada do modelo."
+        "tooltip": "Não enviada ao Meshy."
       }
     },
     "outputs": {
@@ -15706,6 +17687,34 @@
       }
     }
   },
+  "MeshyRiggingCheckNode": {
+    "description": "Pergunte ao Meshy se um modelo finalizado pode receber rig e ser animado, e qual tipo de animação é adequado, antes de executar Modelo de Rig.",
+    "display_name": "Meshy: Verificação de Rigging",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "ID da tarefa de um modelo Meshy finalizado: saída de Texto, Imagem ou Várias Imagens para Modelo, Modelo de Textura ou Modelo de Edição."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "compatível com rig",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animável",
+        "tooltip": "Se o Modelo de Animação pode animar o modelo depois que ele receber rig."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped, quadruped ou other. Defina animation_type no Modelo de Rig como quadruped quando ele indicar isso."
+      },
+      "3": {
+        "name": "motivos",
+        "tooltip": "Motivos pelos quais o modelo não pode receber rig nem ser animado, um motivo por linha. Vazio quando puder."
+      }
+    }
+  },
   "MeshyTextToModelNode": {
     "display_name": "Meshy: Texto para Modelo",
     "inputs": {
@@ -15713,7 +17722,8 @@
         "name": "controle_após_gerar"
       },
       "model": {
-        "name": "modelo"
+        "name": "modelo",
+        "tooltip": "meshy-7 é executado em meshy-7.1."
       },
       "pose_mode": {
         "name": "modo_de_pose",
@@ -15748,7 +17758,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Resolução da passagem ultra: 2k executa em 2048³, 4k em 4096³ para o máximo detalhe de superfície. 4k requer meshy-7.1 ou mais recente. Usado apenas quando ultra_mode está ativado."
+        "tooltip": "Resolução da passagem ultra: 2k a executa em 2048³, 4k em 4096³ para o máximo detalhe de superfície. 4k requer meshy-7.5, meshy-7.1 ou mais recente. Usado somente quando ultra_mode está ativado."
       }
     },
     "outputs": {
@@ -15771,7 +17781,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Gere uma malha triangular pronta para jogos diretamente com uma contagem de faces alvo.",
+    "description": "Gere uma malha pronta para jogos diretamente com uma contagem de faces desejada: triângulos com meshy-t2.5, quadriláteros ou triângulos com meshy-t3-preview. Os quadriláteros são mantidos na saída FBX; o GLB é triangulado.",
     "display_name": "Meshy: Texto para Modelo (Topologia Inteligente)",
     "inputs": {
       "control_after_generate": {
@@ -15792,7 +17802,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Número aproximado de triângulos na malha gerada."
+        "tooltip": "Número aproximado de faces na malha gerada. Quadriláteros de meshy-t3-preview: 100 a 15.000."
       }
     },
     "outputs": {
@@ -15908,7 +17918,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "modelo"
+        "name": "modelo",
+        "tooltip": "Todas as opções geram texturas com meshy-7."
       },
       "pbr": {
         "name": "pbr"
@@ -15937,6 +17948,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "Transforma um vídeo de uma pessoa em um clipe de movimento para Animar Modelo. Filme uma pessoa com o corpo inteiro no enquadramento, de 2 a 60 segundos.",
+    "display_name": "Meshy: Vídeo para Movimento",
+    "inputs": {
+      "video": {
+        "name": "vídeo"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -16019,6 +18049,96 @@
       }
     }
   },
+  "MetaMuseVideoApi": {
+    "description": "Gera um vídeo com áudio a partir de um prompt de texto, opcionalmente guiado por imagens e áudio de referência, usando o modelo Muse Video da Meta.",
+    "display_name": "Meta Muse Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Modelo a usar."
+      },
+      "model_duration": {
+        "name": "duração"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "proporção"
+      },
+      "model_seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoEditApi": {
+    "description": "Edita ou segue vídeos existentes, orientado por um prompt de texto, usando o modelo Muse Video da Meta.",
+    "display_name": "Edição de vídeo Meta Muse",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Modelo a ser usado."
+      },
+      "model_duration": {
+        "name": "duração"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "proporção"
+      },
+      "model_seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoExtendApi": {
+    "description": "Estende um vídeo existente, orientado por um prompt de texto, usando o modelo Muse Video da Meta.",
+    "display_name": "Extensão de vídeo Meta Muse",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Modelo a ser usado."
+      },
+      "model_duration": {
+        "name": "duração"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "proporção"
+      },
+      "model_seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MiniMaxH3AddGuide": {
     "description": "Ancore uma imagem, um clip curto, áudio ou um clip com sua trilha sonora em qualquer quadro de um vídeo MiniMax H3. Encadeie vários nós para ancorar vários quadros.",
     "display_name": "Adicionar guia para MiniMax H3",
@@ -16061,6 +18181,10 @@
     "description": "Define janelas de contexto para o MiniMax H3. As janelas começam nos blocos de 17 quadros do modelo para manter o vídeo e o áudio sincronizados.",
     "display_name": "Janelas de Contexto do MiniMax H3",
     "inputs": {
+      "carry_frames": {
+        "name": "carry_frames",
+        "tooltip": "Quadros no fim da janela anterior que cada janela mantém fixos durante as etapas sequenciais. Deve ser 17*n + 5; valores iguais ou superiores à sobreposição mantêm toda a sobreposição."
+      },
       "context_length": {
         "name": "context_length",
         "tooltip": "O comprimento da janela de contexto em quadros reais. Deve ser 17*n + 5."
@@ -16080,6 +18204,10 @@
       "model": {
         "name": "modelo",
         "tooltip": "O modelo ao qual aplicar janelas de contexto durante a amostragem."
+      },
+      "sequential_steps": {
+        "name": "sequential_steps",
+        "tooltip": "Etapas amostradas janela por janela antes da finalização conjunta, com cada janela continuando a partir do fim da anterior. Mantém contínuas tomadas longas de texto para vídeo e substitui FreeNoise; 0 amostra todas as etapas conjuntamente."
       },
       "split_conds_to_windows": {
         "name": "split_conds_to_windows",
@@ -19861,6 +21989,61 @@
       }
     }
   },
+  "MossImageNode": {
+    "description": "Gera uma imagem com o MOSS Image a partir de um prompt, com caixas delimitadoras opcionais que posicionam objetos e texto.",
+    "display_name": "Imagem MOSS",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "proporção_da_imagem"
+      },
+      "bounding_boxes": {
+        "name": "bounding_boxes",
+        "tooltip": "Caixas opcionais de Criar Caixas Delimitadoras que posicionam objetos ou texto na imagem. As posições são relativas à tela, portanto forneça a proporção da imagem."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "guidance_scale": {
+        "name": "escala_de_orientação",
+        "tooltip": "Quão rigorosamente seguir o prompt. O MOSS recomenda de 3 a 6; valores maiores para prompts curtos."
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "SFT renderiza texto com mais confiabilidade. Base é o modelo anterior ao ajuste fino, com uma aparência diferente."
+      },
+      "negative_prompt": {
+        "name": "prompt_negativo",
+        "tooltip": "O que mostrar menos. Não tem efeito na escala de orientação 1."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "O que gerar. Com caixas delimitadoras, descreva aqui a cena e o estilo gerais. O prompt e as caixas funcionam melhor juntos abaixo de 10.000 caracteres."
+      },
+      "prompt_enhance": {
+        "name": "aprimorar_prompt",
+        "tooltip": "Permite que o MOSS reescreva o prompt com mais detalhes, o que ajuda principalmente prompts curtos. Os resultados passam a variar mesmo com a mesma semente. Não é usado nem cobrado quando há caixas delimitadoras conectadas."
+      },
+      "resolution": {
+        "name": "resolução"
+      },
+      "seed": {
+        "name": "semente"
+      },
+      "steps": {
+        "name": "etapas",
+        "tooltip": "Menos etapas são mais rápidas, mas menos detalhadas. O MOSS recomenda pelo menos 50."
+      },
+      "watermark": {
+        "name": "marca-d'água",
+        "tooltip": "Se deve adicionar uma marca-d'água \"Gerado por IA\" à imagem."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MultiGPU_WorkUnits": {
     "description": "Prepara o modelo para ter a amostragem acelerada via divisão de unidades de trabalho.\n\nDeve ser colocado após nós que modificam o próprio objeto do modelo, como nós de compilação ou troca de atenção.\n\nFora essas exceções, este nó pode ser colocado em qualquer ordem.",
     "display_name": "Divisão de CFG MultiGPU",
@@ -20027,6 +22210,39 @@
       }
     }
   },
+  "OpenAIChatNodeV2": {
+    "description": "Gere respostas de texto com os modelos GPT da OpenAI. Forneça um prompt de texto e, opcionalmente, imagens ou arquivos como contexto.",
+    "display_name": "OpenAI ChatGPT",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "O modelo usado para gerar a resposta."
+      },
+      "model_max_output_tokens": {
+        "name": "max_output_tokens"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_system_prompt": {
+        "name": "system_prompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "OpenAIGPTImage1": {
     "description": "Gera imagens de forma síncrona via endpoint GPT Image 2 da OpenAI.",
     "display_name": "OpenAI GPT Image 2",
@@ -20040,11 +22256,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "Usado apenas quando `size` é 'Custom'. Deve ser um múltiplo de 16 (apenas para GPT Image 2)."
+        "tooltip": "Usado somente quando `size` é 'Personalizado'. Deve ser um múltiplo de 16."
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "Usado apenas quando `size` é 'Custom'. Deve ser um múltiplo de 16 (apenas para GPT Image 2)."
+        "tooltip": "Usado somente quando `size` é 'Personalizado'. Deve ser um múltiplo de 16."
       },
       "image": {
         "name": "imagem",
@@ -20075,7 +22291,7 @@
       },
       "size": {
         "name": "tamanho",
-        "tooltip": "Tamanho da imagem"
+        "tooltip": "Tamanho da imagem. Selecione 'Personalizado' para usar a largura e a altura personalizadas."
       }
     },
     "outputs": {
@@ -20268,6 +22484,25 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "OpenModelState": {
+    "description": "Carrega um estado do modelo de models/model_states ou inicia um novo estado.",
+    "display_name": "Carregar ou criar estado do modelo",
+    "inputs": {
+      "filename": {
+        "name": "nome do arquivo"
+      },
+      "mode": {
+        "name": "modo",
+        "tooltip": "load state continua um estado existente ou inicia vazio caso ele não exista. create state sempre inicia vazio e substitui o estado existente, se houver."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_state",
         "tooltip": null
       }
     }
@@ -21674,6 +23909,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "Anima uma imagem em um vídeo de até 60 segundos com PixVerse V7, opcionalmente com áudio nativo. A saída mantém a proporção da imagem de entrada.",
+    "display_name": "PixVerse V7: Imagem para Vídeo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "image": {
+        "name": "imagem"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Configurações do modelo e da geração."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "qualidade"
+      },
+      "model_seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "Gera um vídeo de até 60 segundos a partir de imagens, vídeos e áudio de referência com PixVerse V7. Nomeie as referências no prompt, por exemplo, '{'@'}Image1 dança como {'@'}Video1 ao ritmo de {'@'}Audio1'.",
+    "display_name": "PixVerse V7: Referência para Vídeo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Configurações de modelo e geração."
+      },
+      "model_aspect_ratio": {
+        "name": "proporção_de_aspecto"
+      },
+      "model_duration_seconds": {
+        "name": "duração_em_segundos"
+      },
+      "model_generate_audio": {
+        "name": "gerar_áudio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "qualidade"
+      },
+      "model_seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "Gera um vídeo de até 60 segundos a partir de um prompt de texto com o PixVerse V7, opcionalmente com áudio nativo.",
+    "display_name": "Texto para Vídeo do PixVerse V7",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Configurações de modelo e geração."
+      },
+      "model_aspect_ratio": {
+        "name": "proporção_de_aspecto"
+      },
+      "model_duration_seconds": {
+        "name": "duração_em_segundos"
+      },
+      "model_generate_audio": {
+        "name": "gerar_áudio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "qualidade"
+      },
+      "model_seed": {
+        "name": "semente"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "PolyexponentialScheduler",
     "inputs": {
@@ -22118,7 +24461,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "Taxa de quadros da saída. 'source' mantém a taxa do vídeo, até 60. Uma taxa mais alta é interpolada. Saída acima de 30 fps custa o dobro."
+        "tooltip": "Taxa de quadros de saída. 'source' mantém a taxa do vídeo, até 60. Uma taxa mais alta é interpolada. A saída acima de 30 fps custa o dobro, exceto com turbo."
       },
       "target": {
         "name": "destino",
@@ -22126,7 +24469,7 @@
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "Ampliação mais rápida com detalhes mais suaves, pelo mesmo preço."
+        "tooltip": "Upscale mais rápido, com detalhes mais suaves, por um preço menor."
       },
       "video": {
         "name": "vídeo",
@@ -22246,6 +24589,76 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "QuiverIconsNode": {
+    "description": "Gere um conjunto coeso de SVGs de ícones a partir de uma única descrição de estilo compartilhada usando Quiver AI.",
+    "display_name": "Conjunto de Ícones Quiver",
+    "inputs": {
+      "colors": {
+        "name": "cores",
+        "tooltip": "Cores hexadecimais separadas por vírgulas das quais o conjunto deve ser desenhado, como #0f172a, #f97316. Deixe vazio para que o modelo escolha."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "fill_style": {
+        "name": "fill_style",
+        "tooltip": "Se os ícones são desenhados como contornos ou formas preenchidas."
+      },
+      "height": {
+        "name": "altura",
+        "tooltip": "Altura da tela SVG de saída (viewBox), em unidades do usuário. Defina a largura e a altura para controlar o tamanho e a proporção da saída; deixe uma delas em 0 para que o modelo escolha, o que normalmente resulta em uma tela quadrada."
+      },
+      "line_cap": {
+        "name": "line_cap",
+        "tooltip": "Como as extremidades abertas dos traços são desenhadas."
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "Modelo com o qual desenhar o conjunto. Telos raciocina mais sobre estrutura e preserva melhor os detalhes em ícones complexos, por aproximadamente o mesmo preço."
+      },
+      "save_style": {
+        "name": "save_style",
+        "tooltip": "Solicite que Quiver salve o estilo desta execução e retorne seu ID, para que execuções posteriores possam ampliar o conjunto. Sujeito à política de armazenamento da sua organização Quiver."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Semente para determinar se o nó deve ser executado novamente; os resultados reais não são determinísticos, independentemente da semente."
+      },
+      "stroke_width": {
+        "name": "stroke_width",
+        "tooltip": "Largura exata do traço para cada contorno, em unidades do usuário. 0 permite que o modelo escolha."
+      },
+      "style_prompt": {
+        "name": "style_prompt",
+        "tooltip": "A aparência compartilhada por todos os ícones do conjunto, como espessura do traço, extremidades das linhas, cantos, cor e quanto detalhe usar."
+      },
+      "style_ref": {
+        "name": "style_ref",
+        "tooltip": "Um ID de estilo salvo de uma execução anterior, para desenhar novos temas nesse mesmo estilo. Tem precedência sobre o prompt de estilo, as imagens de referência e os controles de estilo abaixo."
+      },
+      "style_reference_images": {
+        "name": "style_reference_images",
+        "tooltip": "Até 14 ícones existentes dos quais copiar o estilo."
+      },
+      "subjects": {
+        "name": "temas",
+        "tooltip": "Um tema de ícone por linha, até 9. Os temas devem ser diferentes entre si; linhas em branco são ignoradas."
+      },
+      "width": {
+        "name": "largura",
+        "tooltip": "Largura da tela SVG de saída (viewBox), em unidades do usuário. Defina a largura e a altura para controlar o tamanho e a proporção da saída; deixe uma delas em 0 para que o modelo escolha, o que normalmente resulta em uma tela quadrada."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "Um SVG por tema, na ordem em que os temas foram listados."
+      },
+      "1": {
+        "name": "style_ref",
+        "tooltip": "O ID de estilo salvo, quando save_style solicitou um e Quiver o salvou. Insira-o novamente em style_ref para adicionar temas no mesmo estilo."
       }
     }
   },
@@ -22680,6 +25093,43 @@
       }
     }
   },
+  "RecastProNode": {
+    "description": "Substitua uma ou duas pessoas ou animais em um vídeo pelas pessoas ou animais das suas fotos, mantendo o movimento, a câmera, os cortes e o som do vídeo.",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "keep_original_outfit": {
+        "name": "manter_roupa_original",
+        "tooltip": "Ativado: as novas pessoas sempre mantêm as roupas das pessoas que substituem. Desativado: elas também as mantêm, a menos que o prompt peça as roupas das fotos."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Opcional: quem se torna quem. Faça referência às fotos como @Image1, @Image2, ..., por exemplo, 'Substitua o homem à esquerda por @Image1 e a mulher por @Image2.' Nomeie todas as fotos ou nenhuma. No máximo duas pessoas ou animais."
+      },
+      "reference_images": {
+        "name": "imagens_de_referência",
+        "tooltip": "De 1 a 10 fotos da nova pessoa ou animal, ou das duas novas pessoas ou animais, com pelo menos 256x256 e uma proporção de aspecto de 0,4 a 2,5. Sem um prompt, todas as fotos devem mostrar o mesmo."
+      },
+      "resolution": {
+        "name": "resolução"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "Vídeo de origem, de 5 a 45 segundos, com pelo menos 256x256."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "RecordAudio": {
     "display_name": "Gravar Áudio",
     "inputs": {
@@ -23093,7 +25543,7 @@
       },
       "model": {
         "name": "modelo",
-        "tooltip": "O modelo a ser usado para a geração. Os modelos recraftv4_styles foram criados para geração com estilo consistente e sempre exigem um style_id ou style_references; recraftv4_1_flash é o modelo mais rápido e mais barato e não oferece suporte a estilos."
+        "tooltip": "O modelo a ser usado para geração. Os modelos recraftv4_styles são desenvolvidos para geração com consistência de estilo e sempre exigem um style_id ou style_references; recraftv4_1_flash executa o Recraft V4.1 Flash V2, o modelo mais rápido e mais barato, e não oferece suporte a estilos."
       },
       "model_size": {
         "name": "tamanho"
@@ -23204,6 +25654,14 @@
     "inputs": {
       "image": {
         "name": "image"
+      },
+      "shape_stacking": {
+        "name": "shape_stacking",
+        "tooltip": "hierarchical posiciona as formas em camadas umas sobre as outras; cut_out cria formas que nunca se sobrepõem, para plotters, cortadores de vinil e serigrafia."
+      },
+      "version": {
+        "name": "version",
+        "tooltip": "v1_pro (Vectorizer Pro) produz SVGs mais limpos, com curvas suaves, linhas retas e cantos nítidos, ideal para lettering e formas complexas."
       }
     },
     "outputs": {
@@ -23309,6 +25767,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "correspondências",
         "tooltip": null
       }
     }
@@ -23463,6 +25925,10 @@
       "image": {
         "name": "imagem",
         "tooltip": "Imagem de entrada para remover o fundo"
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Tamanho quadrado para o qual a imagem é redimensionada antes da inferência. Use o tamanho em que o modelo foi treinado, por exemplo, 1024 para BiRefNet e 2048 para BiRefNet_HR."
       }
     },
     "outputs": {
@@ -24114,6 +26580,10 @@
       "0": {
         "name": "arquivo_modelo",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
       }
     }
   },
@@ -24191,6 +26661,53 @@
       "0": {
         "name": "arquivo_modelo",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_PolyGen": {
+    "description": "Crie um modelo low-poly limpo a partir de imagens, texto, uma tarefa do Rodin ou um modelo 3D existente.",
+    "display_name": "Rodin 3D Low-Poly Inteligente",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Não é enviada ao Rodin. Altere-a para executar novamente com as mesmas entradas."
+      },
+      "source": {
+        "name": "fonte"
+      },
+      "source_face_count": {
+        "name": "face_count"
+      },
+      "source_geometry_file_format": {
+        "name": "geometry_file_format"
+      },
+      "source_material": {
+        "name": "material"
+      },
+      "source_mesh_mode": {
+        "name": "mesh_mode"
+      },
+      "source_resolution": {
+        "name": "resolução"
+      },
+      "source_texture_mode": {
+        "name": "texture_mode"
+      },
+      "source_uhd_texture": {
+        "name": "uhd_texture"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
+        "tooltip": null
       }
     }
   },
@@ -24218,6 +26735,44 @@
       },
       "1": {
         "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_Rigging": {
+    "description": "Adicione um esqueleto e pesos de skinning a um personagem ou criatura 3D, com uma animação padrão opcional.",
+    "display_name": "Rigging do Rodin 3D",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Um arquivo GLB, FBX, OBJ, STL ou USDZ de um personagem, em pé e voltado para a frente: +Y para cima e +Z para a frente, ou +Z para cima e -Y para a frente para STL. Conecte este ou rodin_task_id."
+      },
+      "rodin_task_id": {
+        "name": "rodin_task_id",
+        "tooltip": "ID da tarefa de um nó Rodin Gen-2.5. Conecte este ou model_3d."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "Não é enviada ao Rodin. Altere-a para executar novamente com as mesmas entradas."
+      },
+      "skeleton": {
+        "name": "esqueleto",
+        "tooltip": "auto seleciona o esqueleto mais próximo. Escolha um você mesmo para adicionar uma animação."
+      },
+      "skeleton_export_format": {
+        "name": "export_format"
+      },
+      "skinning_method": {
+        "name": "skinning_method",
+        "tooltip": "Como a superfície acompanha os ossos. Tente o outro se partes esticarem ou rasgarem."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
         "tooltip": null
       }
     }
@@ -24383,74 +26938,6 @@
       "video": {
         "name": "vídeo",
         "tooltip": "Vídeo de entrada para editar. Deve ter entre 2 e 30 segundos a 30 fps ou menos."
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayFirstLastFrameNode": {
-    "description": "Envie os quadros-chave inicial e final, escreva um prompt e gere um vídeo. Transições mais complexas, como casos em que o quadro final é completamente diferente do inicial, podem se beneficiar da duração mais longa de 10s. Isso dará mais tempo para a geração fazer uma transição suave entre as duas entradas. Antes de começar, revise estas melhores práticas para garantir que suas seleções de entrada ajudarão no sucesso da geração: https://help.runwayml.com/hc/en-us/articles/34170748696595-Creating-with-Keyframes-on-Gen-3.",
-    "display_name": "Runway Quadro Inicial-Final para Vídeo",
-    "inputs": {
-      "control_after_generate": {
-        "name": "controle após gerar"
-      },
-      "duration": {
-        "name": "duração"
-      },
-      "end_frame": {
-        "name": "quadro_final",
-        "tooltip": "Quadro final a ser usado para o vídeo. Suportado apenas para gen3a_turbo."
-      },
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Prompt de texto para a geração"
-      },
-      "ratio": {
-        "name": "proporção"
-      },
-      "seed": {
-        "name": "semente",
-        "tooltip": "Semente aleatória para a geração"
-      },
-      "start_frame": {
-        "name": "quadro_inicial",
-        "tooltip": "Quadro inicial a ser usado para o vídeo"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayImageToVideoNodeGen3a": {
-    "description": "Gere um vídeo a partir de um único quadro inicial usando o modelo Gen3a Turbo. Antes de começar, revise estas melhores práticas para garantir que suas seleções de entrada ajudarão no sucesso da geração: https://help.runwayml.com/hc/en-us/articles/33927968552339-Creating-with-Act-One-on-Gen-3-Alpha-and-Turbo.",
-    "display_name": "Runway Imagem para Vídeo (Gen3a Turbo)",
-    "inputs": {
-      "control_after_generate": {
-        "name": "controle após gerar"
-      },
-      "duration": {
-        "name": "duração"
-      },
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Prompt de texto para a geração"
-      },
-      "ratio": {
-        "name": "proporção"
-      },
-      "seed": {
-        "name": "semente",
-        "tooltip": "Semente aleatória para a geração"
-      },
-      "start_frame": {
-        "name": "quadro_inicial",
-        "tooltip": "Quadro inicial a ser usado para o vídeo"
       }
     },
     "outputs": {
@@ -25101,6 +27588,34 @@
       },
       "2": {
         "name": "latent"
+      }
+    }
+  },
+  "SampleAceMusicFlash": {
+    "display_name": "Amostrador ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "condicionamento"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "model": {
+        "name": "modelo"
+      },
+      "sampler": {
+        "name": "amostrador"
+      },
+      "seed": {
+        "name": "semente"
+      },
+      "steps": {
+        "name": "etapas"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -25940,6 +28455,24 @@
       }
     }
   },
+  "SaveModelState": {
+    "description": "Grava um estado do modelo em models/model_states, adicionando .safetensors automaticamente.",
+    "display_name": "Salvar estado do modelo",
+    "inputs": {
+      "filename": {
+        "name": "nome do arquivo"
+      },
+      "model_state": {
+        "name": "model_state"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_state",
+        "tooltip": "O estado salvo, para encadear ou encerrar um loop."
+      }
+    }
+  },
   "SavePointCloud": {
     "display_name": "Salvar Nuvem de Pontos",
     "inputs": {
@@ -26136,6 +28669,46 @@
       },
       "shift_y": {
         "name": "deslocamento_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Faz o modelo gerar imagens que se encaixam perfeitamente em mosaico ao envolver a atenção nas bordas da imagem. Compatível com Flux.1, Flux.3, Krea 2, Qwen Image e Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 e 4.6, MOSS-Image, MiniMax H3 (cada quadro de vídeo é envolvido) e MiniMax H3 Image. Combine-o com Ladrilhamento sem emendas (VAE).",
+    "display_name": "Ladrilhamento sem emendas",
+    "inputs": {
+      "model": {
+        "name": "modelo"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Faz com que o VAE codifique e decodifique com as bordas da imagem conectadas, para que imagens em mosaico não tenham emendas.",
+    "display_name": "Ladrilhamento sem emendas (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {
@@ -27579,7 +30152,7 @@
   },
   "Tencent3DPartNode": {
     "description": "Realiza automaticamente a identificação e geração de componentes com base na estrutura do modelo.",
-    "display_name": "Hunyuan3D: Parte 3D",
+    "display_name": "Hy3D: Parte 3D",
     "inputs": {
       "control_after_generate": {
         "name": "controlar após gerar"
@@ -27602,7 +30175,7 @@
   },
   "Tencent3DTextureEditNode": {
     "description": "Após inserir o modelo 3D, realize a repintura da textura do modelo 3D.",
-    "display_name": "Hunyuan3D: Edição de Textura 3D",
+    "display_name": "Hy3D: Edição de textura 3D",
     "inputs": {
       "control_after_generate": {
         "name": "control after generate"
@@ -27631,6 +30204,137 @@
       },
       "2": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hy3D 3.6: Imagem(ns) para Modelo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "face_count": {
+        "name": "contagem de faces",
+        "tooltip": "Meta aproximada; o resultado pode ser diferente."
+      },
+      "generate_type": {
+        "name": "tipo de geração",
+        "tooltip": "Geometria retorna uma malha sem textura apenas como GLB, que a saída OBJ também contém."
+      },
+      "generate_type_bake_lighting": {
+        "name": "iluminação pré-calculada"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "resolução da textura"
+      },
+      "image": {
+        "name": "imagem",
+        "tooltip": "Vista frontal."
+      },
+      "image_back": {
+        "name": "imagem traseira"
+      },
+      "image_left": {
+        "name": "imagem esquerda"
+      },
+      "image_right": {
+        "name": "imagem direita"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "imagem de textura",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metálico",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "rugosidade",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hy3D 3.6: Texto para Modelo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "face_count": {
+        "name": "contagem de faces",
+        "tooltip": "Meta aproximada; o resultado pode ser diferente."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometria retorna uma malha sem textura apenas como GLB, que a saída OBJ também contém."
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Até 1024 caracteres."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      },
+      "style": {
+        "name": "estilo",
+        "tooltip": "qinghuaci é porcelana azul e branca."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metálico",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "rugosidade",
         "tooltip": null
       }
     }
@@ -27671,7 +30375,7 @@
     }
   },
   "TencentImageToModelNode": {
-    "display_name": "Hunyuan3D: Imagem(ns) para Modelo (Pro)",
+    "display_name": "Hy3D: Imagem(ns) para Modelo",
     "inputs": {
       "control_after_generate": {
         "name": "controle após gerar"
@@ -27739,7 +30443,7 @@
   },
   "TencentModelTo3DUVNode": {
     "description": "Realiza o desdobramento UV em um modelo 3D para gerar textura UV. O modelo de entrada deve ter menos de 30.000 faces.",
-    "display_name": "Hunyuan3D: Modelo para UV",
+    "display_name": "Hy3D: Modelo para UV",
     "inputs": {
       "control_after_generate": {
         "name": "controlar após gerar"
@@ -27770,7 +30474,7 @@
   },
   "TencentSmartTopologyNode": {
     "description": "Realiza retopologia inteligente em um modelo 3D. Suporta formatos GLB/OBJ; máximo de 200MB; recomendado para modelos de alta poligonagem.",
-    "display_name": "Hunyuan3D: Topologia Inteligente",
+    "display_name": "Hy3D: Topologia Inteligente",
     "inputs": {
       "control_after_generate": {
         "name": "controlar após gerar"
@@ -27800,7 +30504,7 @@
     }
   },
   "TencentTextToModelNode": {
-    "display_name": "Hunyuan3D: Texto para Modelo (Pro)",
+    "display_name": "Hy3D: Texto para Modelo",
     "inputs": {
       "control_after_generate": {
         "name": "controle após gerar"
@@ -27842,6 +30546,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "Gere tokens de música e condicionamento com ACE Music v1 Flash (https://acemusic.ai). Conecte segundos ao Áudio Latent ACE Music Flash Vazio.",
+    "display_name": "ACE Music Flash Gerar Música",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Conecte Gerar ABC, cole uma partitura ou deixe vazio para música sem partitura."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Número de tokens recentes verificados quanto a repetição. Zero desativa a penalidade."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "legenda"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "duration": {
+        "name": "duração",
+        "tooltip": "Duração máxima em segundos. A música pode terminar antes."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Número de passagens pelas camadas compartilhadas do modelo de linguagem para cada token gerado."
+      },
+      "lyrics": {
+        "name": "letra"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "Número de tokens recentes verificados quanto à repetição. Zero desativa a penalidade."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "semente"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "Gere uma partitura aqui se a entrada ABC estiver vazia."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "segundos",
         "tooltip": null
       }
     }
@@ -28292,9 +31092,13 @@
       "max_length": {
         "name": "comprimento_máximo"
       },
+      "model_state": {
+        "name": "model_state",
+        "tooltip": "Continua a conversa mantida por este estado do modelo e a estende com este turno. O prompt deve ser um único turno de texto."
+      },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodificação especulativa com a cabeça de previsão de múltiplos tokens do checkpoint. Não tem efeito sem pesos de MTP. auto adapta a profundidade e a largura do rascunho às correspondências de tokens observadas e ao custo de execução; 2-5 fixa uma profundidade de rascunho constante; os modos de árvore fixam tanto a largura quanto a profundidade. A saída amostrada permanece corretamente distribuída, mas difere da saída sem MTP para a mesma seed."
+        "tooltip": "Decodificação especulativa. auto usa MTP nativo adaptável quando disponível. dflash8 e dflash16 fixam a largura de verificação do DFlash incluído; dflash auto se adapta entre eles. off usa geração comum. A saída amostrada difere da geração comum para a mesma semente."
       },
       "prompt": {
         "name": "prompt"
@@ -28348,6 +31152,10 @@
       "1": {
         "name": "raciocínio",
         "tooltip": null
+      },
+      "2": {
+        "name": "model_state",
+        "tooltip": "Uma cópia do estado de entrada estendida por este turno; a entrada permanece como estava."
       }
     }
   },
@@ -28368,7 +31176,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodificação especulativa com a cabeça de previsão de múltiplos tokens do checkpoint. Não tem efeito sem pesos de MTP. auto adapta a profundidade e a largura do rascunho às correspondências de tokens observadas e ao custo de execução; 2-5 fixa uma profundidade de rascunho constante; os modos de árvore fixam tanto a largura quanto a profundidade. A saída amostrada permanece corretamente distribuída, mas difere da saída sem MTP para a mesma seed."
+        "tooltip": "Decodificação especulativa. auto usa MTP nativo adaptável quando disponível. dflash8 e dflash16 fixam a largura de verificação do DFlash incluído; dflash auto se adapta entre eles. off usa geração comum. A saída amostrada difere da geração comum para a mesma semente."
       },
       "prompt": {
         "name": "prompt"
@@ -28440,9 +31248,13 @@
       "max_length": {
         "name": "max_length"
       },
+      "model_state": {
+        "name": "model_state",
+        "tooltip": "Continua a conversa mantida por este estado do modelo e a estende com este turno. O prompt deve ser um único turno de texto."
+      },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodificação especulativa com a cabeça de previsão de múltiplos tokens do checkpoint. Não tem efeito sem pesos de MTP. auto adapta a profundidade e a amplitude do rascunho às correspondências de tokens observadas e ao custo de execução; 2-5 fixa uma profundidade de rascunho constante; os modos de árvore fixam tanto a amplitude quanto a profundidade. A saída amostrada mantém a distribuição correta, mas difere da saída sem MTP para a mesma seed."
+        "tooltip": "Decodificação especulativa. auto usa MTP nativo adaptável quando disponível. dflash8 e dflash16 fixam a largura de verificação do DFlash incluído; dflash auto se adapta entre eles. off usa geração comum. A saída amostrada difere da geração comum para a mesma semente."
       },
       "prompt": {
         "name": "prompt"
@@ -28495,6 +31307,10 @@
       "1": {
         "name": "raciocínio",
         "tooltip": null
+      },
+      "2": {
+        "name": "model_state",
+        "tooltip": "Uma cópia do estado de entrada estendida por este turno; a entrada permanece como estava."
       }
     }
   },
@@ -29256,7 +32072,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Número máximo de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 M de faces no padrão v3.x, 2 M em detailed). O Tripo limita silenciosamente: v2.5 a 500.000, malhas de quads a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -29280,7 +32096,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Saída de malha de quads. O Tripo fornece malhas de quads como FBX, portanto o resultado chega pela saída FBX e a saída GLB permanece vazia."
+        "tooltip": "Saída de malha de quads. Tripo fornece malhas de quads como FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -29303,6 +32119,10 @@
       },
       "texture_seed": {
         "name": "semente_da_textura"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29316,11 +32136,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Preenchido apenas quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -29333,7 +32153,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4 M de faces no padrão v3.x, 2 M em detailed). O Tripo limita silenciosamente: v2.5 em 500.000, malhas quad em 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29357,7 +32177,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Saída de malha quad. O Tripo fornece malhas quad como FBX, portanto o resultado chega na saída FBX e a saída GLB permanece vazia."
+        "tooltip": "Saída de malha de quads. Tripo fornece malhas de quads como FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -29376,6 +32196,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29385,11 +32209,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Preenchido somente quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -29425,7 +32249,7 @@
     }
   },
   "TripoImportModelNode": {
-    "description": "Importe um modelo 3D externo (por exemplo, do Rodin, Hunyuan3D ou de um arquivo local) para o Tripo para usá-lo com os nós de pós-processamento do Tripo: Texture, Rig, Convert. GLB é recomendado: as texturas só permanecem após a importação quando estão incorporadas no arquivo. Observe que texturizar um modelo importado requer um prompt de textura.",
+    "description": "Importe um modelo 3D externo (por exemplo, do Rodin, Hy3D ou de um arquivo local) para o Tripo e use-o com os nós de pós-processamento do Tripo: Textura, Rig e Converter. Recomenda-se GLB: as texturas só são mantidas na importação quando estão incorporadas ao arquivo. Observe que texturizar um modelo importado requer um prompt de textura.",
     "display_name": "Tripo: Importar Modelo",
     "inputs": {
       "model_3d": {
@@ -29476,7 +32300,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Número máximo de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 M de faces no padrão v3.x, 2 M em detailed). O Tripo limita silenciosamente: v2.5 a 500.000, malhas de quads a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -29509,7 +32333,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Saída de malha de quads. O Tripo fornece malhas de quads como FBX, portanto o resultado chega pela saída FBX e a saída GLB permanece vazia."
+        "tooltip": "Saída de malha de quads. Tripo fornece malhas de quads como FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -29528,6 +32352,10 @@
       },
       "texture_seed": {
         "name": "semente_da_textura"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29541,11 +32369,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Preenchido apenas quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -29767,11 +32595,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Preenchido somente quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -29827,11 +32655,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado, caso contrário GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Preenchido apenas quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -29890,11 +32718,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Preenchido apenas quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -29932,11 +32760,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Preenchido quando out_format é glb."
+        "tooltip": "O modelo em out_format. GLB e FBX contêm o mesmo arquivo."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Preenchido quando out_format é fbx."
+        "tooltip": "O modelo em out_format. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -29961,7 +32789,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Saída de malha quad. O Tripo entrega malhas quad como FBX, portanto o resultado chega na saída FBX e a saída GLB permanece vazia."
+        "tooltip": "Saída de malha de quads. O Tripo fornece malhas de quads como FBX."
       }
     },
     "outputs": {
@@ -29975,11 +32803,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Preenchido apenas quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -30036,11 +32864,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Preenchido quando out_format é glb."
+        "tooltip": "O modelo em out_format. GLB e FBX contêm o mesmo arquivo."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Preenchido quando out_format é fbx."
+        "tooltip": "O modelo em out_format. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -30132,11 +32960,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Vazio quando o modelo de origem é FBX."
+        "tooltip": "O modelo no formato do modelo de origem: FBX para uma origem FBX, como uma malha de quads; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Preenchido apenas quando o modelo de origem é FBX, por exemplo, uma malha de quads."
+        "tooltip": "O modelo no formato do modelo de origem: FBX para uma origem FBX, como uma malha de quads; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "3": {
         "name": "atlas de UV",
@@ -30248,7 +33076,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Número máximo de faces. -1 permite que a Tripo escolha adaptativamente (cerca de 1,4 M de faces no padrão v3.x, 2 M em detailed). A Tripo limita silenciosamente: v2.5 a 500.000, malhas quad a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -30275,7 +33103,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Saída de malha quad. A Tripo fornece malhas quad como FBX, portanto o resultado chega à saída FBX e a saída GLB permanece vazia."
+        "tooltip": "Saída de malha de quads. O Tripo fornece malhas de quads como FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -30295,6 +33123,10 @@
       },
       "texture_seed": {
         "name": "semente_da_textura"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30308,11 +33140,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Preenchido apenas quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -30325,7 +33157,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detailed). O Tripo limita silenciosamente: v2.5 a 500.000, malhas quad a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30352,7 +33184,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Saída de malha quad. O Tripo fornece malhas quad como FBX, portanto o resultado chega na saída FBX e a saída GLB permanece vazia."
+        "tooltip": "Saída de malha de quads. O Tripo fornece malhas de quads como FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -30368,6 +33200,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30377,11 +33213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Vazio quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Preenchido somente quando quad está ativado."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX quando quad está ativado; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -30392,8 +33228,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Modelo de textura: v3.0 para malhas geradas com v3.x, v2.5 para malhas geradas com v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30441,11 +33276,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Vazio quando a fonte é uma malha de quadriláteros ou uma importação FBX."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX para malhas de quads e importações FBX; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "O Tripo retorna FBX para malhas de quadriláteros e importações FBX; vazio caso contrário."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX para malhas de quads e importações FBX; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -30456,8 +33291,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Modelo de textura: v3.0 para malhas geradas com v3.x, v2.5 para malhas geradas com v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,11 +33331,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Vazio quando a origem é uma malha de quads ou uma importação FBX."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX para malhas de quads e importações FBX; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "O Tripo retorna FBX para malhas de quads e importações FBX; vazio caso contrário."
+        "tooltip": "O modelo conforme retornado pelo Tripo: FBX para malhas de quads e importações FBX; caso contrário, GLB. GLB e FBX contêm o mesmo arquivo."
       }
     }
   },
@@ -31390,6 +34224,69 @@
       },
       "model_target_language": {
         "name": "idioma_destino"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "Transforme uma imagem estática e uma faixa de fala em um vídeo falado com sincronização labial usando o VEED Fabric 2.0. Feito para tomadas longas, de até 5 minutos; o vídeo tem a mesma duração do áudio.",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "áudio",
+        "tooltip": "Fala para sincronizar os lábios, de 1 a 300 segundos. Define a duração do vídeo."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "image": {
+        "name": "imagem",
+        "tooltip": "Imagem com um rosto claramente visível. O vídeo é 16:9, 9:16, 1:1 ou próximo de 3:2 ou 2:3; a imagem é recortada para a proporção mais próxima dessas."
+      },
+      "resolution": {
+        "name": "resolução"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabricH3Node": {
+    "description": "Transforme uma imagem estática e uma faixa de fala em um vídeo falante com sincronização labial usando o VEED Fabric H3. O prompt pode orientar gestos, objetos, emoção e movimento de câmera; o vídeo terá a mesma duração do áudio.",
+    "display_name": "VEED Fabric H3",
+    "inputs": {
+      "audio": {
+        "name": "áudio",
+        "tooltip": "Fala para sincronização labial, de 1 a 14 segundos. Define a duração do vídeo."
+      },
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "image": {
+        "name": "imagem",
+        "tooltip": "Imagem com um rosto claramente visível. O vídeo mantém sua proporção de aspecto."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Opcional. Descreva o que você quer ver: gestos, objetos, emoção e um movimento de câmera, por exemplo: \"Levanta a caneca, toma um gole e continua falando. Câmera estática.\" Não escreva as palavras faladas."
+      },
+      "resolution": {
+        "name": "resolução",
+        "tooltip": "Lado menor do vídeo. O modelo renderiza em 768p; 1080p e 2k são ampliados a partir disso."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados são não determinísticos, independentemente da semente."
       }
     },
     "outputs": {
@@ -32374,6 +35271,103 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "description": "Substitua pessoas em um vídeo por personagens de imagens usando o Viggle Remake, mantendo o movimento, a câmera, o tempo e o áudio do vídeo. O custo aumenta conforme a duração do vídeo-guia.",
+    "display_name": "Viggle Remake",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "mode": {
+        "name": "modo",
+        "tooltip": "planner planeja a edição primeiro, em cerca de 736p. normal é o mais barato: 480p, um personagem, e pode alterar o estilo da cena. agent permite que um agente de IA execute toda a edição, em cerca de 736p, e aceita vídeos de até 60 s."
+      },
+      "mode_seed": {
+        "name": "semente"
+      },
+      "mode_targets": {
+        "name": "alvos"
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "O vídeo-guia, de até 100 MB: 5–16 s para normal e planner, 5–60 s para agent. A saída é de 24 fps."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixNode": {
+    "description": "Substitua a pessoa principal em um vídeo por um personagem de uma imagem, mantendo o movimento do vídeo, usando o Viggle. O custo aumenta conforme a duração da saída.",
+    "display_name": "Viggle Video Remix",
+    "inputs": {
+      "background": {
+        "name": "plano de fundo",
+        "tooltip": "original mantém a cena do vídeo; solid aplica uma cor uniforme atrás do personagem."
+      },
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "image": {
+        "name": "imagem",
+        "tooltip": "O personagem que substitui a pessoa principal no vídeo. Uma imagem."
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "V4 mantém as proporções e os detalhes do personagem; V3 torna o personagem mais esbelto, aproximando-o das proporções humanas."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "A fonte de movimento. Apenas a pessoa principal (na frente, no centro) é substituída; as outras permanecem. 0,5-90 s, até 100 MB."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixTransparentNode": {
+    "description": "Substitua a pessoa principal de um vídeo por um personagem de uma imagem usando Viggle e retorne os quadros mais uma máscara do personagem. Use Join Image with Alpha e Save WEBM para criar um vídeo transparente. O custo aumenta conforme a duração da saída.",
+    "display_name": "Viggle Video Remix (Transparente)",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "image": {
+        "name": "imagem",
+        "tooltip": "O personagem que substitui a pessoa principal no vídeo. Uma imagem."
+      },
+      "model": {
+        "name": "modelo",
+        "tooltip": "V4 mantém as proporções e os detalhes do personagem; V3 torna o personagem mais esbelto, aproximando-o das proporções humanas."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "A fonte de movimento. Apenas a pessoa principal (na frente, no centro) é substituída; as outras permanecem. 0,5-60 s, até 100 MB."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "imagens",
+        "tooltip": "Quadros a 25 fps."
+      },
+      "1": {
+        "name": "máscara",
+        "tooltip": "1 onde está o plano de fundo. Use Join Image with Alpha e Save WEBM para um vídeo transparente; adicione Invert Mask antes de Image Composite Masked."
       }
     }
   },
@@ -34495,6 +37489,35 @@
     "outputs": {
       "0": {
         "name": "malha",
+        "tooltip": null
+      }
+    }
+  },
+  "YuE2EncodeAceMusicFlashAudioCodes": {
+    "description": "Codifica códigos de áudio do ACE Music Flash Generate Music com o codificador de texto YuE2. Conecte segundos a Áudio latent YuE2 vazio.",
+    "display_name": "YuE2 Codificar códigos de áudio do ACE Music Flash",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "CLIP do checkpoint YuE2."
+      },
+      "conditioning": {
+        "name": "condicionamento",
+        "tooltip": "Condicionamento do ACE Music Flash Generate Music."
+      },
+      "lyrics": {
+        "name": "letras"
+      },
+      "style": {
+        "name": "estilo"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "segundos",
         "tooltip": null
       }
     }

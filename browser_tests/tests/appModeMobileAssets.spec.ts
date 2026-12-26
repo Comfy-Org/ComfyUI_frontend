@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -11,11 +11,11 @@ test.describe('App mode mobile assets', { tag: ['@mobile'] }, () => {
     await mobile.navigateTab('assets')
     await expect(mobile.contentPanel).toHaveAccessibleName('Assets')
     await expect(
-      mobile.contentPanel.getByRole('tab', { name: 'Generated' })
+      mobile.contentPanel.getByRole('tab', { name: 'Generated' }),
     ).toBeVisible()
 
     await expect(
-      mobile.contentPanel.getByTestId(TestIds.sidebar.closeButton)
+      mobile.contentPanel.getByTestId(TestIds.sidebar.closeButton),
     ).toHaveCount(0)
   })
 })

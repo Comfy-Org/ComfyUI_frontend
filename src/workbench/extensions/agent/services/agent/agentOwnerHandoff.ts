@@ -1,4 +1,4 @@
-import { peekLastAgentCredential } from './agentAuth'
+import { peekLastAgentCredential } from '@/platform/auth/agentAuth'
 
 /**
  * Mailbox for the credential an account switch is leaving behind.
@@ -22,7 +22,7 @@ import { peekLastAgentCredential } from './agentAuth'
 let pendingPreviousCredential: string | null = null
 
 export function rememberPreviousCredentialForHandoff(
-  credential: string | null
+  credential: string | null,
 ): void {
   pendingPreviousCredential = credential
 }
