@@ -177,8 +177,7 @@ test.describe(
               try {
                 if (operation === 'unpack') return graph.unpackSubgraph(host)
                 canvas.selectNode(host)
-                canvas.deleteSelected()
-                return !graph.nodes.includes(host)
+                return canvas.deleteSelected()
               } finally {
                 second.setGraph = original
               }
