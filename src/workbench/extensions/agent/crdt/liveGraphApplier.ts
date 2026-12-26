@@ -145,7 +145,6 @@ export interface FrameChanges {
 
   interiorDefinitions?: ReadonlySet<string>
 
-  /** Definitions the document replaced or whose `name` it changed. */
   definitionNames?: ReadonlySet<string>
 
   /** Interior node ids each definition's document `nodes` map deleted. */
@@ -2043,11 +2042,6 @@ export class LiveGraphApplier {
     failures.kinds.set(kind, (failures.kinds.get(kind) ?? 0) + 1)
   }
 
-  /**
-   * Applies what a frame removed from or replaced in the subgraph
-   * definitions, then registers and renames the definitions the document
-   * now holds.
-   */
   private applyDefinitionChanges(
     graph: LGraph,
     doc: Y.Doc,
@@ -2072,7 +2066,6 @@ export class LiveGraphApplier {
     this.applyDefinitionNames(graph, doc, changes.definitionNames, context)
   }
 
-  /** Deletes, creates and updates the root nodes a frame changed. */
   private applyNodeChanges(
     graph: LGraph,
     doc: Y.Doc,
@@ -2129,14 +2122,6 @@ export class LiveGraphApplier {
     this.registerIndividually(graph, registrable, failed, reserved)
   }
 
-  /**
-   * Renames a live definition to the name the document now holds, through
-   * the same assignment the breadcrumb rename uses. Instances whose title
-   * still shows the old name follow it; an instance title anyone changed is
-   * left as it is. Only definitions the document replaced or renamed in this
-   * frame are touched, so an unsent local rename is not reverted by an
-   * unrelated frame.
-   */
   private applyDefinitionNames(
     graph: LGraph,
     doc: Y.Doc,
@@ -2858,11 +2843,6 @@ export class LiveGraphApplier {
     }
   }
 
-  /**
-   * Resolves a deleted document link key of `definitionId` to the live link
-   * to remove: none when no live link holds it, or when a document link the
-   * definition still holds joins the same endpoints and slots.
-   */
   private deletedLinkResolver(
     doc: Y.Doc,
     subgraph: Subgraph,
@@ -2925,12 +2905,6 @@ export class LiveGraphApplier {
     return linkId === undefined ? undefined : subgraph.links.get(linkId)
   }
 
-  /**
-   * The live link holding deleted boundary link `key`, found by the IO slot
-   * and endpoint it joined (`join`): the canvas re-mints ids for subgraph IO
-   * links, so the document id can name an unrelated link. Only when the join
-   * does not resolve is the live link under the same id the candidate.
-   */
   private liveIoLinkOfDeleted(
     subgraph: LGraph,
     key: string,
@@ -5839,10 +5813,6 @@ function sameItem(a: DocItemId, b: DocItemId): boolean {
   return a.client === b.client && a.clock === b.clock
 }
 
-/**
- * Removes interior link `live`. A link into a subgraph output is removed
- * through that output, since `removeLink` alone leaves its link id behind.
- */
 function removeInteriorLink(subgraph: Subgraph, live: LLink): void {
   const output =
     live.target_id === SUBGRAPH_OUTPUT_ID

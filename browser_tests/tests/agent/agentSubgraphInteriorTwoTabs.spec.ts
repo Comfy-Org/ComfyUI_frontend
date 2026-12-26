@@ -23,6 +23,10 @@ import {
   agentSubgraphHostDoc,
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import {
+  definitionNameOf,
+  savedCanvas,
+} from '@e2e/fixtures/utils/agentSubgraphWorkflow'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
@@ -354,7 +358,6 @@ async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
 const SECOND_DEFINITION_ID = '7d1c2f0e-5a4b-4c3d-9e8f-26026a698000'
 const SECOND_HOST_ID = 12
 
-/** The seed workflow plus an empty second subgraph and a root instance of it. */
 function withSecondDefinition(): WorkflowJSON {
   const seed = structuredClone(subgraphWorkflow)
   const [definition] = seed.definitions.subgraphs
@@ -383,11 +386,6 @@ function withSecondDefinition(): WorkflowJSON {
 
 const REPLACEMENT_ENCODER_ID = 50
 
-/**
- * Has the host delete the seed text encoder and add a same-type replacement
- * that feeds the sampler's positive input, as an Agent replacing a node does.
- */
-/** An encoder like the seed one under `id`, inside the subgraph or at the root. */
 function encoderAdd(
   host: HostDoc,
   id: number,
@@ -432,7 +430,6 @@ interface SeedDefinition {
   links?: { origin_id: string | number; target_id: string | number }[]
 }
 
-/** `definition` without interior node `nodeId` and the links that touch it. */
 function withoutInterior(nodeId: number) {
   return (definition: SeedDefinition): SeedDefinition => ({
     ...definition,
@@ -447,7 +444,6 @@ function withoutInterior(nodeId: number) {
   })
 }
 
-/** Each wire from a subgraph input, as `input->node type:input name`. */
 function documentInputWires(host: HostDoc): string[] {
   const definition = zComfyWorkflow.parse(host.projection()).definitions
     ?.subgraphs[0]
@@ -463,10 +459,6 @@ function documentInputWires(host: HostDoc): string[] {
     .sort()
 }
 
-/**
- * The subgraph input wires the canvas holds, the ones it would save, and the
- * link ids each input still lists.
- */
 function canvasInputWires(page: Page) {
   return page.evaluate(() => {
     const graph = window.app!.canvas.graph!
@@ -502,7 +494,6 @@ function canvasInputWires(page: Page) {
   })
 }
 
-/** A `define_subgraph` `host` accepts as a replacement of its stored definition. */
 function replaceSeedDefinition(
   host: HostDoc,
   edit: (definition: SeedDefinition) => SeedDefinition = (d) => d,
@@ -527,42 +518,6 @@ function replaceSeedDefinition(
   throw new Error('No replacement digest ordered after the stored one')
 }
 
-function isWorkflowJson(value: unknown): value is WorkflowJSON {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'nodes' in value &&
-    Array.isArray(value.nodes) &&
-    'links' in value &&
-    Array.isArray(value.links)
-  )
-}
-
-/** The workflow the canvas on `page` would save. */
-async function savedCanvas(page: Page): Promise<WorkflowJSON> {
-  const saved: unknown = await page.evaluate(() =>
-    window.app!.graph.serialize(),
-  )
-  if (!isWorkflowJson(saved)) throw new Error('Canvas did not serialize')
-  return saved
-}
-
-/** The name a `define_subgraph` gives its definition. */
-function definitionNameOf(op: Parameters<HostDoc['apply']>[0][number]): string {
-  const definition: unknown =
-    op.op === 'define_subgraph' ? op.subgraph_definition : undefined
-  const name =
-    typeof definition === 'object' &&
-    definition !== null &&
-    'name' in definition
-      ? definition.name
-      : undefined
-  if (typeof name !== 'string')
-    throw new Error('Expected a named define_subgraph')
-  return name
-}
-
-/** An interior copy of the seed node of `type` under `id`. */
 function interiorSeedCopyAdd(
   host: HostDoc,
   type: string,
@@ -592,7 +547,6 @@ function interiorSeedCopyAdd(
   }
 }
 
-/** Each tab shows node `visibleId` and exactly `counts` nodes per type. */
 async function expectInteriorTypes(
   tabs: Tab[],
   visibleId: string,
@@ -660,7 +614,6 @@ function replaceSeedEncoder(host: HostDoc): void {
   ])
 }
 
-/** The subgraph seed, with the instance titled `title` when one is given. */
 function seedWithInstanceTitle(
   title: string | undefined,
 ): typeof subgraphWorkflow {
@@ -674,7 +627,6 @@ function seedWithInstanceTitle(
   }
 }
 
-/** The definition name the canvas would save, and the instance title it shows. */
 function savedNameAndTitle(page: Page, definitionId: string) {
   return page.evaluate((id) => {
     const root = window.app!.canvas.graph!.rootGraph
