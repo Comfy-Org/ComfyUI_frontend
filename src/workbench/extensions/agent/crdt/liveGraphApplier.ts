@@ -1563,6 +1563,12 @@ export class LiveGraphApplier {
   /** The root graph each pairing in {@link interiorIds} was recorded against. */
   private readonly interiorPairingRoots = new Map<string, LGraph>()
   /**
+   * Interior links this applier built through a pairing without proof, per
+   * definition: link id to {@link linkEnds} at build time. Such a link is the
+   * pairing's own work, so no later frame may count it as evidence for it.
+   */
+  private readonly unprovenBuiltLinks = new Map<string, Map<string, string>>()
+  /**
    * Deleted renumbered seeds already decided per definition. A replayed frame
    * carries the same deletes, and after the first attempt removed the seed the
    * only same-type node left may be an unrelated one, so a doc id is decided
@@ -2968,10 +2974,14 @@ export class LiveGraphApplier {
       // The reset discarded the load's proof. A link the replacement and the
       // canvas already shared still proves a renumbered pair, so pair on it
       // first.
-      const linksById = linksHeldBefore(
+      const linksById = withoutUnprovenBuilt(
         subgraph,
-        linkIndex(definitionId),
-        heldBefore.get(definitionId),
+        linksHeldBefore(
+          subgraph,
+          linkIndex(definitionId),
+          heldBefore.get(definitionId),
+        ),
+        this.prunedUnprovenBuilt(subgraph, definitionId),
       )
       this.setInteriorIds(
         definitionId,
@@ -3096,8 +3106,10 @@ export class LiveGraphApplier {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       if (!mapping?.byContent.size || !subgraph) continue
       const present = docLinks.get(definitionId)
-      const linksById = linksByLinkId(
-        [...keys].flatMap((key) => present?.get(key) ?? []),
+      const linksById = withoutUnprovenBuilt(
+        subgraph,
+        linksByLinkId([...keys].flatMap((key) => present?.get(key) ?? [])),
+        this.unprovenBuiltLinks.get(definitionId),
       )
       if (!linksById.size) continue
       const evidence: LinkEvidence = {
@@ -3383,6 +3395,42 @@ export class LiveGraphApplier {
     if (!recorded) this.setInteriorIds(definitionId, mapping)
   }
 
+  /**
+   * Records `link`, just built for document interiors `docIds`, when any of
+   * them resolved through a pairing without proof.
+   */
+  private noteUnprovenBuilt(
+    subgraph: LGraph,
+    definitionId: string,
+    link: LLink,
+    docIds: readonly string[],
+  ): void {
+    const mapping = this.interiorIds.get(definitionId)
+    if (!mapping || !docIds.some((id) => pairedOnGuess(mapping, id))) return
+    const live = subgraph.links.get(link.id) ?? link
+    let built = this.unprovenBuiltLinks.get(definitionId)
+    if (!built) this.unprovenBuiltLinks.set(definitionId, (built = new Map()))
+    built.set(String(link.id), linkEnds(live))
+  }
+
+  /**
+   * The links {@link noteUnprovenBuilt} recorded for `definitionId`, dropping
+   * any the canvas no longer holds between the same endpoints.
+   */
+  private prunedUnprovenBuilt(
+    subgraph: LGraph,
+    definitionId: string,
+  ): ReadonlyMap<string, string> | undefined {
+    const built = this.unprovenBuiltLinks.get(definitionId)
+    if (!built) return undefined
+    for (const [id, ends] of built) {
+      const live = subgraph.links.get(toLinkId(Number(id)))
+      if (!live || linkEnds(live) !== ends) built.delete(id)
+    }
+    if (!built.size) this.unprovenBuiltLinks.delete(definitionId)
+    return built
+  }
+
   private liveInteriorNode(
     subgraph: LGraph,
     definitionId: string,
@@ -3443,7 +3491,11 @@ export class LiveGraphApplier {
         addInteriorKey(this.ambiguousFeeds, definitionId, key)
       return
     }
-    if (source.connect(input, target)) return
+    const built = source.connect(input, target)
+    if (built) {
+      this.noteUnprovenBuilt(subgraph, definitionId, built, [link.target])
+      return
+    }
     this.reportTerminal(
       `interior-link-refused:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -3491,7 +3543,13 @@ export class LiveGraphApplier {
       origin.connect(originSlot, target, targetSlot, undefined, {
         requestedId: toLinkId(link.id),
       }) ?? origin.connect(originSlot, target, targetSlot)
-    if (created) return
+    if (created) {
+      this.noteUnprovenBuilt(subgraph, definitionId, created, [
+        link.origin,
+        link.target,
+      ])
+      return
+    }
     this.reportOnce(
       `interior-link:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -4872,6 +4930,19 @@ function pairedWithoutProof(
   return liveId !== undefined && String(liveId) !== docId
 }
 
+/**
+ * Whether `mapping` pairs `docId` with another live id on content or count
+ * alone, so a link built through the pair is no evidence for it.
+ */
+function pairedOnGuess(mapping: InteriorMapping, docId: string): boolean {
+  const liveId = mapping.get(docId)
+  return (
+    liveId !== undefined &&
+    String(liveId) !== docId &&
+    (mapping.unproven.has(docId) || mapping.byContent.has(docId))
+  )
+}
+
 class InteriorPairing {
   private readonly mapping = new InteriorMapping()
 
@@ -5456,6 +5527,26 @@ function linksHeldBefore(
   for (const [id, link] of linksById) {
     const live = subgraph.links.get(toLinkId(link.id))
     if (live && held.get(id) === linkEnds(live)) kept.set(id, link)
+  }
+  return kept
+}
+
+/**
+ * `linksById` without the links this applier built through a pairing without
+ * proof that `subgraph` still holds between the same endpoints.
+ */
+function withoutUnprovenBuilt(
+  subgraph: LGraph,
+  linksById: ReadonlyMap<string, InteriorLink>,
+  built: ReadonlyMap<string, string> | undefined,
+): Map<string, InteriorLink> {
+  const kept = new Map(linksById)
+  if (!built?.size) return kept
+  for (const id of linksById.keys()) {
+    const ends = built.get(id)
+    const live =
+      ends === undefined ? undefined : subgraph.links.get(toLinkId(Number(id)))
+    if (live && linkEnds(live) === ends) kept.delete(id)
   }
   return kept
 }

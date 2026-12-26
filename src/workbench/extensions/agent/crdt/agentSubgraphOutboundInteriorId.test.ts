@@ -415,6 +415,67 @@ describe('outbound document id of a live interior', () => {
       ).toBeUndefined()
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058881455
+    it('refuses a content-only pairing proven only by a link an earlier reset frame built', () => {
+      const state = start([])
+      const own = contentTwin(state)
+      const fresh = connect(state.graph, state.hostDoc)
+      expect(fresh.send()).toMatchObject({ applied: true })
+      const replacement = new Y.Doc()
+      Y.applyUpdate(replacement, Y.encodeStateAsUpdate(state.hostDoc))
+      const ops = [
+        peerOp(peerPrompt(50, 5), 1),
+        peerOp(
+          {
+            op: 'connect',
+            path: ['1'],
+            link_id: 900,
+            from_node: 7,
+            from_slot: 0,
+            to_node: 50,
+            to_slot: 0,
+            link_type: 'NUMBER',
+          },
+          2,
+        ),
+      ]
+      expect(
+        applyOps(replacement, ops, CATALOG).outcomes.map((o) => o.outcome),
+      ).toEqual(['applied', 'applied'])
+      // The first reset frame builds link 900 from 42 through the content-only
+      // pairing. A second reset to the same lineage finds the canvas holding
+      // it before that frame, but the link is still the pairing's own work.
+      resetTo({ ...state, ...fresh }, replacement)
+      expect(own.outputs[0].links ?? []).toHaveLength(1)
+      const again = new Y.Doc()
+      Y.applyUpdate(again, Y.encodeStateAsUpdate(replacement))
+      const follower = resetTo({ ...state, ...fresh }, again)
+      expect(
+        outbound(
+          { projection: fresh.projection, follower, subgraph: state.subgraph },
+          own,
+        ),
+      ).toBeUndefined()
+    })
+
+    it('keeps a link-proven pairing across two resets once the colliding root is deleted', () => {
+      const state = start([7], { linked: true })
+      const seed = byValue(state, 1)
+      expect(String(seed.id)).not.toBe('7')
+      resetTo(state, mint(structuredClone(state.seed), CATALOG))
+      const follower = resetTo(
+        state,
+        mint(structuredClone(state.seed), CATALOG),
+      )
+      removeCollidingRoot(state, 7)
+      expect(
+        outbound(
+          { projection: state.projection, follower, subgraph: state.subgraph },
+          seed,
+        ),
+      ).toBe('7')
+    })
+
     it('still refuses a pairing no link proves once the colliding root is deleted', () => {
       const state = start([7])
       const seed = byValue(state, 1)

@@ -673,7 +673,11 @@ async function removeRootNode(page: Page, id: number): Promise<void> {
  * an edit the new lineage makes after its first frame, so that frame has
  * been applied.
  */
-async function resetLineage(tab: Tab, host: HostDoc): Promise<void> {
+async function resetLineage(
+  tab: Tab,
+  host: HostDoc,
+  lineageSeq = 2,
+): Promise<void> {
   const subscribes = tab.socket.subscribeCount()
   tab.socket.addWorkflow(AGENT_SUBGRAPH_WORKFLOW_ID, host)
   tab.socket.send({
@@ -682,14 +686,39 @@ async function resetLineage(tab: Tab, host: HostDoc): Promise<void> {
       v: DOC_PROTOCOL_VERSION,
       workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
       seq: 1,
-      lineage_seq: 2,
+      lineage_seq: lineageSeq,
       actor: 'system:test-reset',
     },
   })
   await expect
     .poll(() => tab.socket.subscribeCount())
     .toBeGreaterThan(subscribes)
-  await deliverMarked(tab, host, [], 'the new lineage edited this prompt')
+  await deliverMarked(
+    tab,
+    host,
+    [],
+    lineageSeq === 2
+      ? 'the new lineage edited this prompt'
+      : `lineage ${lineageSeq} edited this prompt`,
+  )
+}
+
+/**
+ * Resets `tab` to `build(seq)` for each lineage in `lineageSeqs`, in order,
+ * and returns the last host, or `current` when there is none.
+ */
+async function resetLineages(
+  tab: Tab,
+  current: HostDoc,
+  lineageSeqs: readonly number[],
+  build: (lineageSeq: number) => HostDoc,
+): Promise<HostDoc> {
+  let host = current
+  for (const lineageSeq of lineageSeqs) {
+    host = build(lineageSeq)
+    await resetLineage(tab, host, lineageSeq)
+  }
+  return host
 }
 
 /**
@@ -1376,82 +1405,98 @@ test.describe(
       })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058627620
-    test('FE-5428 does not delete a renumbered seed sampler whose only link is one the lineage reset built', async ({
-      browser,
-      agentFlagEnabled,
-    }) => {
-      test.setTimeout(180000)
-      const seed = collidingRootSamplerWorkflow({ samplerLinks: false })
-      const host = agentSubgraphHostDoc(seed)
-      const sockets: AgentFollowerHostSocket[] = []
-      const first = await openTab(
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058881455
+    for (const { builtBy, laterLineages } of [
+      { builtBy: 'the lineage reset', laterLineages: [] },
+      { builtBy: 'an earlier lineage reset', laterLineages: [3] },
+    ])
+      test(`FE-5428 does not delete a renumbered seed sampler whose only link is one ${builtBy} built`, async ({
         browser,
         agentFlagEnabled,
-        host,
-        sockets,
-        seed,
-      )
-      try {
-        expect(
-          (await canvasShape(first.tab.page, first.tab.seedIds)).links,
-        ).toEqual([])
-        // The new lineage adds encoder 50 feeding the sampler's positive
-        // input. The canvas never held that link: the reset frame builds it
-        // through the pairing it would otherwise prove.
-        const replacement = agentSubgraphHostDoc(seed, 2)
-        const { encoder } = seedNodes(replacement)
-        const id = REPLACEMENT_ENCODER_ID
-        replacement.apply([
-          {
-            op: 'add_node',
-            path: [HOST_ID],
-            node_id: id,
-            class_type: encoder.type,
-            pos: [100, 900],
-            node: {
-              ...encoder,
-              id,
-              pos: [100, 900],
-              inputs: encoder.inputs?.map((input) => ({
-                ...input,
-                link: null,
-              })),
-              outputs: encoder.outputs?.map((output) => ({
-                ...output,
-                links: [],
-              })),
-            },
-          },
-          {
-            op: 'connect',
-            path: [HOST_ID],
-            link_id: 61,
-            from_node: id,
-            from_slot: 0,
-            to_node: ROOT_COLLIDER_ID,
-            to_slot: 1,
-            link_type: 'CONDITIONING',
-          },
-        ])
-        await resetLineage(first.tab, replacement)
-        await expect
-          .poll(
-            async () =>
-              (await canvasShape(first.tab.page, first.tab.seedIds)).links,
-          )
-          .toEqual(['new CLIPTextEncode:0->KSampler:1'])
-        await deleteSamplerAfterCollider(
+      }) => {
+        test.setTimeout(180000)
+        const seed = collidingRootSamplerWorkflow({ samplerLinks: false })
+        const host = agentSubgraphHostDoc(seed)
+        const sockets: AgentFollowerHostSocket[] = []
+        const first = await openTab(
           browser,
           agentFlagEnabled,
-          first.tab,
-          replacement,
-          false,
-          [`${id} CLIPTextEncode`],
+          host,
+          sockets,
+          seed,
         )
-      } finally {
-        await first.close()
-      }
-    })
+        const id = REPLACEMENT_ENCODER_ID
+        // Each new lineage adds encoder 50 feeding the sampler's positive
+        // input. The canvas never held that link: the first reset frame
+        // builds it through the pairing it would otherwise prove, and a later
+        // reset finds it held only because that frame built it.
+        const lineage = (version: number) => {
+          const replacement = agentSubgraphHostDoc(seed, version)
+          const { encoder } = seedNodes(replacement)
+          replacement.apply([
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: id,
+              class_type: encoder.type,
+              pos: [100, 900],
+              node: {
+                ...encoder,
+                id,
+                pos: [100, 900],
+                inputs: encoder.inputs?.map((input) => ({
+                  ...input,
+                  link: null,
+                })),
+                outputs: encoder.outputs?.map((output) => ({
+                  ...output,
+                  links: [],
+                })),
+              },
+            },
+            {
+              op: 'connect',
+              path: [HOST_ID],
+              link_id: 61,
+              from_node: id,
+              from_slot: 0,
+              to_node: ROOT_COLLIDER_ID,
+              to_slot: 1,
+              link_type: 'CONDITIONING',
+            },
+          ])
+          return replacement
+        }
+        try {
+          expect(
+            (await canvasShape(first.tab.page, first.tab.seedIds)).links,
+          ).toEqual([])
+          const firstReplacement = lineage(2)
+          await resetLineage(first.tab, firstReplacement)
+          await expect
+            .poll(
+              async () =>
+                (await canvasShape(first.tab.page, first.tab.seedIds)).links,
+            )
+            .toEqual(['new CLIPTextEncode:0->KSampler:1'])
+          const replacement = await resetLineages(
+            first.tab,
+            firstReplacement,
+            laterLineages,
+            lineage,
+          )
+          await deleteSamplerAfterCollider(
+            browser,
+            agentFlagEnabled,
+            first.tab,
+            replacement,
+            false,
+            [`${id} CLIPTextEncode`],
+          )
+        } finally {
+          await first.close()
+        }
+      })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058253417
     test('FE-5428 deletes a renumbered seed sampler once a later link the canvas already held proves its content-only pairing', async ({
