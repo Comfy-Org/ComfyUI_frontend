@@ -4,6 +4,7 @@ import type {
   AgentFreeUseNoticeMetadata,
   AgentPaywallSurface,
   AgentStopMethod,
+  AgentThreadStartSource,
 } from '@comfyorg/telemetry/types'
 import { useTimeoutFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
@@ -143,6 +144,13 @@ const {
   greeting?: AgentGreeting
   blocked?: boolean
 }>()
+type AgentPanelNewChatSource =
+  | Extract<
+      AgentThreadStartSource,
+      'new_chat_button' | 'skills_create_with_agent' | 'skills_edit_with_agent'
+    >
+  | 'history_back'
+
 const emit = defineEmits<{
   send: [
     text: string,
@@ -164,7 +172,7 @@ const emit = defineEmits<{
   retryPending: [clientMessageId: string]
   deletePending: [clientMessageId: string]
   standingPaywallShown: []
-  newChat: [source: 'new_chat_button' | 'history_back']
+  newChat: [source: AgentPanelNewChatSource]
   startTour: []
   toggleSize: []
   close: []
@@ -263,9 +271,7 @@ watch(
   { immediate: true },
 )
 
-function onNewChat(
-  source: 'new_chat_button' | 'history_back' = 'new_chat_button',
-): void {
+function onNewChat(source: AgentPanelNewChatSource = 'new_chat_button'): void {
   view.value = { screen: 'chat' }
   emit('newChat', source)
 }
@@ -372,14 +378,14 @@ function onManageSkills(): void {
 const SKILL_TOKEN_SENTINEL = '\u0000'
 
 function onCreateSkillWithAgent(): void {
-  onNewChat('new_chat_button')
+  onNewChat('skills_create_with_agent')
   composerStore.setText(t('agent.createSkillPrompt'))
   composerStore.markSuggestedPrompt()
   composerStore.focusAtEnd()
 }
 
 function onEditSkillWithAgent(pack: SkillPack): void {
-  onNewChat('new_chat_button')
+  onNewChat('skills_edit_with_agent')
   const template = t('agent.editSkillPrompt', {
     skill: SKILL_TOKEN_SENTINEL,
   })

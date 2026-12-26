@@ -160,7 +160,9 @@ describe('AgentPanel skills screen', () => {
 
       await userEvent.click(screen.getByRole('button', { name: buttonName }))
 
-      expect(onNewChat).toHaveBeenCalledExactlyOnceWith('new_chat_button')
+      expect(onNewChat).toHaveBeenCalledExactlyOnceWith(
+        'skills_create_with_agent',
+      )
       expect(useAgentPanelStore().view).toEqual({ screen: 'chat' })
       expect(emitted().send).toBeUndefined()
       expect(composer.prompt.text).toBe('Create a skill that ')
@@ -205,7 +207,7 @@ describe('AgentPanel skills screen', () => {
       await screen.findByRole('menuitem', { name: 'Edit with the agent' }),
     )
 
-    expect(onNewChat).toHaveBeenCalledExactlyOnceWith('new_chat_button')
+    expect(onNewChat).toHaveBeenCalledExactlyOnceWith('skills_edit_with_agent')
     expect(useAgentPanelStore().view).toEqual({ screen: 'chat' })
     expect(emitted().send).toBeUndefined()
     expect(composer.prompt).toEqual({

@@ -56,6 +56,7 @@ import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { i18n } from '@/i18n'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
+import type { SkillPack } from '@/platform/skills/types'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
@@ -14392,22 +14393,22 @@ describe('AgentPanelRoot workflow binding', () => {
     },
   )
 
+  const PORTRAIT_SKILL_PACK: SkillPack = {
+    id: 'portrait',
+    name: 'portrait',
+    description: 'Compose a portrait',
+    body: 'Private instructions',
+    body_hash: 'hash',
+    created_at: '2026-10-06T00:00:00Z',
+    updated_at: '2026-10-06T00:00:00Z',
+  }
+
   function seedPortraitSkill(): void {
     const skills = useSkillPacksStore()
     skills.flagsEnabled = true
     skills.hasLoaded = true
     skills.catalogConfirmed = true
-    skills.packs = [
-      {
-        id: 'portrait',
-        name: 'portrait',
-        description: 'Compose a portrait',
-        body: 'Private instructions',
-        body_hash: 'hash',
-        created_at: '2026-10-06T00:00:00Z',
-        updated_at: '2026-10-06T00:00:00Z',
-      },
-    ]
+    skills.packs = [PORTRAIT_SKILL_PACK]
     vi.spyOn(skills, 'startFlagGate').mockResolvedValue()
     vi.spyOn(skills, 'refreshPacks').mockResolvedValue()
     vi.spyOn(skills, 'refreshPacksInBackground').mockResolvedValue()
@@ -18253,6 +18254,76 @@ describe('AgentPanelRoot workflow binding', () => {
       ),
     )
   })
+
+  it.for([
+    {
+      label: 'Create a skill with the agent (empty Skills screen)',
+      packs: [] as SkillPack[],
+      expectedSource: 'skills_create_with_agent',
+      trigger: async () => {
+        await userEvent.click(
+          await screen.findByRole('button', {
+            name: 'Create a skill with the agent',
+          }),
+        )
+      },
+    },
+    {
+      label: 'Create with the agent (populated Skills screen)',
+      packs: [PORTRAIT_SKILL_PACK],
+      expectedSource: 'skills_create_with_agent',
+      trigger: async () => {
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'Create with the agent' }),
+        )
+      },
+    },
+    {
+      label: 'Edit with the agent (skill row menu)',
+      packs: [PORTRAIT_SKILL_PACK],
+      expectedSource: 'skills_edit_with_agent',
+      trigger: async () => {
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'Options for portrait' }),
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', { name: 'Edit with the agent' }),
+        )
+      },
+    },
+    {
+      label: 'regular New chat button from the Skills screen',
+      packs: [] as SkillPack[],
+      expectedSource: 'new_chat_button',
+      trigger: async () => {
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'New chat' }),
+        )
+      },
+    },
+  ])(
+    'attributes the thread started from $label to $expectedSource',
+    async ({ packs, expectedSource, trigger }) => {
+      makeTab('wf-42')
+      mockMessagesEndpoint('wf-42')
+      seedPortraitSkill()
+      useSkillPacksStore().packs = packs
+      useAgentPanelStore().view = { screen: 'skills' }
+      telemetry.trackAgentThreadStarted.mockClear()
+
+      renderWithSelectedTarget()
+      await trigger()
+      expect(telemetry.trackAgentThreadStarted).not.toHaveBeenCalled()
+
+      await sendFromComposer('always upscale')
+
+      await vi.waitFor(() =>
+        expect(
+          telemetry.trackAgentThreadStarted,
+        ).toHaveBeenCalledExactlyOnceWith({ source: expectedSource }),
+      )
+    },
+  )
 
   it('opens an attached workflow imported as its own draft as the turn result tab', async () => {
     const current = makeTab('wf-42')
