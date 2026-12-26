@@ -253,6 +253,12 @@ describe('load3dLazy', () => {
       loads: true,
     },
     {
+      case: 'only a Preview3DAdvanced node',
+      root: ['Preview3DAdvanced'],
+      subgraph: [],
+      loads: true,
+    },
+    {
       case: 'a 3D node in a subgraph',
       root: ['KSampler'],
       subgraph: ['Preview3D'],
