@@ -192,6 +192,111 @@ describe('historical workflow restoration', () => {
     )
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5061645059
+  it('keeps the original document after Save As when a partial listing names it', async () => {
+    const { workflows, bindings, current, resolver, listCloudWorkflows } =
+      setup()
+    const copy = createMockLoadedWorkflow({
+      path: 'workflows/copy.json',
+      filename: 'copy',
+      isTemporary: false,
+    })
+    workflows.attachWorkflow(copy)
+    workflows.openWorkflowsInBackground({ right: [copy.path] })
+    await nextTick()
+    bindings.bind('wf-source', current.path)
+    listCloudWorkflows.mockResolvedValue(listing([], false))
+    await resolver.refreshCloudWorkflowIds()
+    workflows.reportSavedAs(current, copy)
+    await nextTick()
+    listCloudWorkflows.mockResolvedValue(
+      listing([{ id: 'wf-source', name: 'current' }], false),
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.chatWorkflowFor('wf-source')?.path).toBe(copy.path)
+    expect(resolver.boundOrOpenWorkflowFor('wf-source')?.path).toBe(
+      current.path,
+    )
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5061645059
+  it('fails closed between same-name Save As copies while a partial listing names the original', async () => {
+    const { workflows, bindings, current, resolver, listCloudWorkflows } =
+      setup()
+    const copy = createMockLoadedWorkflow({
+      path: 'workflows/folder/current.json',
+      filename: 'current',
+      isTemporary: false,
+    })
+    workflows.attachWorkflow(copy)
+    workflows.openWorkflowsInBackground({ right: [copy.path] })
+    await nextTick()
+    bindings.bind('wf-source', current.path)
+    listCloudWorkflows.mockResolvedValue(listing([], false))
+    await resolver.refreshCloudWorkflowIds()
+    workflows.reportSavedAs(current, copy)
+    await nextTick()
+    listCloudWorkflows.mockResolvedValue(
+      listing([{ id: 'wf-source', name: 'current' }], false),
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.chatWorkflowFor('wf-source')?.path).toBe(copy.path)
+    // The listed name now fits two saved tabs, so neither is guessed.
+    expect(resolver.boundOrOpenWorkflowFor('wf-source')).toBeNull()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5061645063
+  it('keeps the original document after Save As across a reload while unlisted', async () => {
+    const {
+      workflows,
+      bindings,
+      current,
+      resolver,
+      listCloudWorkflows,
+      getCloudWorkflow,
+      getWorkflowDraft,
+      getWorkflowContent,
+      getWorkflowSidebarFile,
+    } = setup()
+    const copy = createMockLoadedWorkflow({
+      path: 'workflows/copy.json',
+      filename: 'copy',
+      isTemporary: false,
+    })
+    workflows.attachWorkflow(copy)
+    workflows.openWorkflowsInBackground({ right: [copy.path] })
+    await nextTick()
+    bindings.bind('wf-source', current.path)
+    listCloudWorkflows.mockResolvedValue(listing([], false))
+    await resolver.refreshCloudWorkflowIds()
+    workflows.reportSavedAs(current, copy)
+    await nextTick()
+    expect(resolver.boundOrOpenWorkflowFor('wf-source')?.path).toBe(
+      current.path,
+    )
+
+    bindings.$dispose()
+    const reloaded = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    const reloadedResolver = useAgentWorkflowResolver({
+      workflows,
+      bindings: reloaded,
+      listCloudWorkflows,
+      getCloudWorkflow,
+      getWorkflowDraft,
+      getWorkflowContent,
+      getWorkflowSidebarFile,
+    })
+    await reloadedResolver.refreshCloudWorkflowIds()
+
+    expect(reloadedResolver.chatWorkflowFor('wf-source')?.path).toBe(copy.path)
+    expect(reloadedResolver.boundOrOpenWorkflowFor('wf-source')?.path).toBe(
+      current.path,
+    )
+  })
+
   it.for([false, true])(
     'switches to a known open target without refreshing Cloud metadata (bound: %s)',
     async (bound) => {
