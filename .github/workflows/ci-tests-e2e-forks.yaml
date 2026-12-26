@@ -35,6 +35,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Resolve PR from workflow_run context
         id: pr
@@ -70,28 +72,47 @@ jobs:
           run_id: ${{ github.event.workflow_run.id }}
           name: playwright-report-.*
           name_is_regexp: true
-          path: reports
+          path: ${{ runner.temp }}/fork-playwright/reports
           if_no_artifact_found: warn
 
       - name: Handle Test Completion — deploy and generate section
-        if: steps.route.outputs.handle == 'true' && github.event.action == 'completed' && hashFiles('reports/**') != ''
+        if: steps.route.outputs.handle == 'true' && github.event.action == 'completed'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PLAYWRIGHT_FORK_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_SHA: ${{ github.event.workflow_run.head_sha }}
           WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SUMMARY_FILE: playwright-section.md
-          BRANCH_NAME: ${{ github.event.workflow_run.head_branch }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          DEPLOY_BRANCH: fork-pr-${{ steps.pr.outputs.number }}
+          PLAYWRIGHT_REPORTS_DIR: ${{ runner.temp }}/fork-playwright/reports
         run: |
+          if ! [[ "$DEPLOY_BRANCH" =~ ^fork-pr-[1-9][0-9]*$ ]]; then
+            echo "Error: refusing to deploy fork Playwright reports to branch '$DEPLOY_BRANCH'" >&2
+            exit 1
+          fi
+
+          shopt -s nullglob
+          reports=("$PLAYWRIGHT_REPORTS_DIR"/playwright-report-*)
+          if [ ${#reports[@]} -eq 0 ]; then
+            printf '%s\n' '## 🎭 Playwright: ⚠️ No reports to deploy' > "$SUMMARY_FILE"
+            echo "No fork Playwright reports were downloaded; nothing to deploy"
+            exit 0
+          fi
+
           # Rename merged report if exists
-          [ -d "reports/playwright-report-chromium-merged" ] && \
-            mv reports/playwright-report-chromium-merged reports/playwright-report-chromium
+          [ -d "$PLAYWRIGHT_REPORTS_DIR/playwright-report-chromium-merged" ] && \
+            mv "$PLAYWRIGHT_REPORTS_DIR/playwright-report-chromium-merged" "$PLAYWRIGHT_REPORTS_DIR/playwright-report-chromium"
+
+          for report in "$PLAYWRIGHT_REPORTS_DIR"/playwright-report-*; do
+            bash tools/ci/src/cicd/sanitize-fork-pages-artifact.sh "$report"
+          done
 
           chmod +x tools/ci/src/cicd/pr-playwright-deploy-and-comment.sh
           ./tools/ci/src/cicd/pr-playwright-deploy-and-comment.sh \
-            "${{ steps.pr.outputs.number }}" \
-            "$BRANCH_NAME" \
+            "$PR_NUMBER" \
+            "$DEPLOY_BRANCH" \
             "completed"
 
       - name: Read and upsert playwright section
