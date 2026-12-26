@@ -67,25 +67,30 @@
     <ContextMenu :model="rowMenuItems" @close-auto-focus="restoreRowFocus">
       <Table
         data-testid="keybinding-table-container"
-        class="max-sm:overflow-visible max-sm:rounded-none max-sm:border-0 max-sm:[&_table]:block"
+        :class="
+          cn(
+            isCompactLayout &&
+              'overflow-visible rounded-none border-0 [&_table]:block',
+          )
+        "
         @pointerdown.capture="contextMenuTarget = null"
         @contextmenu.capture="contextMenuTarget = null"
       >
-        <TableHeader class="max-sm:block">
-          <TableRow class="max-sm:flex max-sm:border-0 max-sm:pb-1">
+        <TableHeader :class="isCompactLayout && 'block'">
+          <TableRow :class="isCompactLayout && 'flex border-0 pb-1'">
             <TableSortHead
               v-model:direction="commandSortDirection"
-              class="max-sm:w-auto max-sm:px-2"
+              :class="isCompactLayout && 'w-auto px-2'"
             >
               {{ $t('g.command') }}
             </TableSortHead>
-            <TableHead class="w-3/10 max-sm:hidden">
+            <TableHead class="w-3/10" :class="isCompactLayout && 'hidden'">
               {{ $t('g.keybinding') }}
             </TableHead>
-            <TableHead class="w-4/25 max-sm:hidden">
+            <TableHead class="w-4/25" :class="isCompactLayout && 'hidden'">
               {{ $t('g.source') }}
             </TableHead>
-            <TableHead class="w-36 max-sm:hidden">
+            <TableHead class="w-36" :class="isCompactLayout && 'hidden'">
               <span class="sr-only">{{ $t('g.actions') }}</span>
             </TableHead>
           </TableRow>
@@ -95,7 +100,7 @@
           as-child
           orientation="vertical"
         >
-          <TableBody class="max-sm:block">
+          <TableBody :class="isCompactLayout && 'block'">
             <KeybindingCommandRows
               v-for="command in visibleCommands"
               :key="command.id"
@@ -154,6 +159,7 @@ import TableRow from '@comfyorg/design-system/table/TableRow'
 import TableSortHead from '@comfyorg/design-system/table/TableSortHead'
 import type { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useMediaQuery } from '@vueuse/core'
 import { RovingFocusGroup } from 'reka-ui'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -186,7 +192,10 @@ const commandStore = useCommandStore()
 const dialogStore = useDialogStore()
 const { t } = useI18n()
 const toast = useToast()
-const isDesktop = useMediaQuery('(min-width: 640px)')
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+const isCompactLayout = useMediaQuery(PHONE_LAYOUT_QUERY)
+const isDesktop = computed(() => !isCompactLayout.value)
 
 const presetNames = ref<string[]>([])
 

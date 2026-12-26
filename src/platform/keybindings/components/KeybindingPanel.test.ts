@@ -86,6 +86,30 @@ function getVisibleCommandIds(container: Element) {
 }
 
 describe('KeybindingPanel', () => {
+  it('uses card rows on short landscape phones', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('(max-height: 500px) and (pointer: coarse)'),
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    registerCommand('command-cards', 'Cards')
+    renderPanel()
+
+    expect(screen.getByRole('row', { name: /Cards/ })).toHaveClass(
+      'grid',
+      'rounded-lg',
+    )
+  })
+
   it('activates focused rows from the keyboard and exposes expansion', async () => {
     const user = userEvent.setup()
     registerCommand('command-multi', 'Multiple bindings', ['A', 'B'])

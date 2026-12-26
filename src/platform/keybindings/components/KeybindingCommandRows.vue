@@ -4,7 +4,7 @@
       :id="command.rowId"
       :data-state="selected ? 'selected' : undefined"
       :aria-expanded="command.expandable ? expanded : undefined"
-      class="max-sm:mb-2 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-1 max-sm:rounded-lg max-sm:border max-sm:border-border/50 max-sm:bg-secondary/20 max-sm:p-2"
+      :class="rowClass"
       @click="emit('activate')"
       @dblclick="emit('rowDblclick')"
       @contextmenu="emit('rowContextmenu', $event)"
@@ -13,18 +13,8 @@
       @keydown.shift.f10.self.prevent="dispatchKeyboardContextMenu"
       @keydown.space.self.prevent="emit('activate')"
     >
-      <TableCell
-        class="p-1 max-sm:col-span-2 max-sm:row-start-1 max-sm:p-0 max-sm:whitespace-normal"
-      >
-        <div
-          :class="
-            cn(
-              'flex min-w-0 items-center gap-1 truncate max-sm:overflow-visible max-sm:whitespace-normal',
-              !command.expandable && 'pl-5 max-sm:pl-0',
-            )
-          "
-          :title="command.id"
-        >
+      <TableCell :class="labelCellClass">
+        <div :class="labelClass" :title="command.id">
           <i
             v-if="command.expandable"
             :class="
@@ -51,31 +41,25 @@
           {{ command.label }}
         </div>
       </TableCell>
-      <TableCell
-        class="p-1 max-sm:col-span-2 max-sm:row-start-2 max-sm:p-0 max-sm:whitespace-normal"
-      >
+      <TableCell :class="keybindingsCellClass">
         <KeybindingList
           :keybindings="command.keybindings"
           :is-modified="command.isModified"
         />
       </TableCell>
-      <TableCell
-        class="p-1 max-sm:col-span-2 max-sm:row-start-4 max-sm:p-0 max-sm:text-xs max-sm:text-muted-foreground"
-      >
+      <TableCell :class="sourceCellClass">
         <span class="block truncate" :title="command.source">{{
           command.source || '-'
         }}</span>
       </TableCell>
-      <TableCell
-        class="p-1 max-sm:col-span-2 max-sm:row-start-3 max-sm:justify-self-end max-sm:p-0"
-      >
+      <TableCell :class="actionsCellClass">
         <div class="flex justify-end" @click.stop @dblclick.stop>
           <Button
             v-if="command.keybindings.length === 1"
             :tooltip="$t('g.edit')"
             variant="textonly"
             size="icon"
-            class="max-sm:size-11"
+            :class="actionButtonClass"
             :aria-label="$t('g.edit')"
             @click="emit('edit', command.keybindings[0])"
           >
@@ -85,7 +69,7 @@
             :tooltip="$t('g.addNewKeybinding')"
             variant="textonly"
             size="icon"
-            class="max-sm:size-11"
+            :class="actionButtonClass"
             :aria-label="$t('g.addNewKeybinding')"
             @click="emit('add')"
           >
@@ -95,7 +79,7 @@
             :tooltip="$t('g.reset')"
             variant="textonly"
             size="icon"
-            class="max-sm:size-11"
+            :class="actionButtonClass"
             :aria-label="$t('g.reset')"
             :disabled="!command.isModified"
             @click="emit('reset')"
@@ -106,7 +90,7 @@
             :tooltip="$t('g.delete')"
             variant="textonly"
             size="icon"
-            class="max-sm:size-11"
+            :class="actionButtonClass"
             :aria-label="$t('g.delete')"
             :disabled="command.keybindings.length === 0"
             @click="emit('remove')"
@@ -117,24 +101,19 @@
       </TableCell>
     </TableRow>
   </RovingFocusItem>
-  <TableRow v-if="expanded" class="max-sm:border-0 max-sm:hover:bg-transparent">
-    <TableCell
-      colspan="4"
-      class="p-0 max-sm:block max-sm:w-full max-sm:whitespace-normal"
-    >
+  <TableRow v-if="expanded" :class="expandedRowClass">
+    <TableCell colspan="4" :class="expandedCellClass">
       <div
-        class="pl-4 max-sm:pr-1 max-sm:pb-2 max-sm:pl-2"
+        :class="expandedContentClass"
         data-testid="keybinding-expansion-content"
       >
         <div
           v-for="(binding, index) in command.keybindings"
           :key="binding.combo.serialize()"
           data-testid="keybinding-expansion-binding"
-          class="flex items-center justify-between border-b border-border/50 py-1.5 last:border-b-0 max-sm:flex-wrap max-sm:gap-2"
+          :class="bindingRowClass"
         >
-          <div
-            class="flex items-center gap-4 max-sm:min-w-0 max-sm:flex-1 max-sm:flex-wrap max-sm:gap-2"
-          >
+          <div :class="bindingInfoClass">
             <span class="text-muted-foreground">{{ command.label }}</span>
             <KeyComboDisplay
               :key-combo="binding.combo"
@@ -146,7 +125,7 @@
               :tooltip="$t('g.edit')"
               variant="textonly"
               size="icon"
-              class="max-sm:size-11"
+              :class="actionButtonClass"
               :aria-label="$t('g.edit')"
               @click="emit('edit', binding)"
             >
@@ -156,7 +135,7 @@
               :tooltip="$t('g.removeKeybinding')"
               variant="textonly"
               size="icon"
-              class="max-sm:size-11"
+              :class="actionButtonClass"
               :aria-label="$t('g.removeKeybinding')"
               @click="emit('removeSingle', index)"
             >
@@ -179,10 +158,16 @@ import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 import type { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useMediaQuery } from '@vueuse/core'
 import { RovingFocusItem } from 'reka-ui'
+import { computed } from 'vue'
 
 import KeybindingList from './KeybindingList.vue'
 import KeyComboDisplay from './KeyComboDisplay.vue'
+
+const isCompactLayout = useMediaQuery(
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)',
+)
 
 const { command, expanded, selected } = defineProps<{
   command: Pick<ComfyCommandImpl, 'id' | 'source'> & {
@@ -206,6 +191,80 @@ const emit = defineEmits<{
   rowContextmenu: [event: Event]
   rowDblclick: []
 }>()
+
+const rowClass = computed(() =>
+  cn(
+    isCompactLayout.value &&
+      'mb-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 rounded-lg border border-border/50 bg-secondary/20 p-2',
+  ),
+)
+
+const labelCellClass = computed(() =>
+  cn(
+    'p-1',
+    isCompactLayout.value && 'col-span-2 row-start-1 p-0 whitespace-normal',
+  ),
+)
+
+const labelClass = computed(() =>
+  cn(
+    'flex min-w-0 items-center gap-1 truncate',
+    isCompactLayout.value && 'overflow-visible whitespace-normal',
+    !command.expandable && (isCompactLayout.value ? 'pl-0' : 'pl-5'),
+  ),
+)
+
+const keybindingsCellClass = computed(() =>
+  cn(
+    'p-1',
+    isCompactLayout.value && 'col-span-2 row-start-2 p-0 whitespace-normal',
+  ),
+)
+
+const sourceCellClass = computed(() =>
+  cn(
+    'p-1',
+    isCompactLayout.value &&
+      'col-span-2 row-start-4 p-0 text-xs text-muted-foreground',
+  ),
+)
+
+const actionsCellClass = computed(() =>
+  cn(
+    'p-1',
+    isCompactLayout.value && 'col-span-2 row-start-3 justify-self-end p-0',
+  ),
+)
+
+const actionButtonClass = computed(() =>
+  isCompactLayout.value ? 'size-11' : undefined,
+)
+
+const expandedRowClass = computed(() =>
+  isCompactLayout.value ? 'border-0 hover:bg-transparent' : undefined,
+)
+
+const expandedCellClass = computed(() =>
+  cn('p-0', isCompactLayout.value && 'block w-full whitespace-normal'),
+)
+
+const expandedContentClass = computed(() =>
+  cn(isCompactLayout.value ? 'pr-1 pb-2 pl-2' : 'pl-4'),
+)
+
+const bindingRowClass = computed(() =>
+  cn(
+    'flex items-center justify-between border-b border-border/50 py-1.5 last:border-b-0',
+    isCompactLayout.value && 'flex-wrap gap-2',
+  ),
+)
+
+const bindingInfoClass = computed(() =>
+  cn(
+    'flex items-center gap-4',
+    isCompactLayout.value && 'min-w-0 flex-1 flex-wrap gap-2',
+  ),
+)
 
 function dispatchKeyboardContextMenu(event: KeyboardEvent) {
   if (!(event.currentTarget instanceof HTMLElement)) return
