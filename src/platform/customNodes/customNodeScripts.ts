@@ -19,17 +19,37 @@ import {
 import type { CustomNodeFailureDiagnostic } from '@/platform/telemetry/customNodeLoadTelemetry'
 import { api } from '@/scripts/api'
 
-const INLINED_CLOUD_EXTENSIONS = new Set([
-  '/extensions/cloud/rum.js',
-  '/extensions/cloud/sentry.js',
-])
+const INLINED_CLOUD_EXTENSIONS = new Set(['rum.js', 'sentry.js'])
 
 export function getExtensionPath(script: string): string | undefined {
   try {
     const pathname = new URL(script, window.location.href).pathname
-    return pathname.match(/^\/extensions\/[^/]+\//)?.[0]
+    const packSegment = pathname.match(/^\/extensions\/([^/]+)\//)?.[1]
+    if (!packSegment) return undefined
+
+    // Servers may put immutable identity in the pack segment so relative
+    // module imports keep their current depth. Keep settings keyed by the
+    // canonical pack path, not by a content revision or Cloud Release.
+    const canonicalPack = packSegment
+      .replace(/@v1-[0-9a-f]{32}$/, '')
+      .replace(
+        /@w-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+        '',
+      )
+    return `/extensions/${canonicalPack}/`
   } catch {
     return undefined
+  }
+}
+
+function isInlinedCloudExtension(script: string): boolean {
+  try {
+    const pathname = new URL(script, window.location.href).pathname
+    if (getExtensionPath(pathname) !== '/extensions/cloud/') return false
+    const relative = pathname.replace(/^\/extensions\/[^/]+\//, '')
+    return INLINED_CLOUD_EXTENSIONS.has(relative)
+  } catch {
+    return false
   }
 }
 
@@ -46,7 +66,7 @@ export function shouldLoadCustomNodeScript(
   },
 ): boolean {
   if (script.includes('extensions/core')) return false
-  if (isCloudBuild && INLINED_CLOUD_EXTENSIONS.has(script)) return false
+  if (isCloudBuild && isInlinedCloudExtension(script)) return false
   if (disableAllCustomExtensions) return false
 
   const extensionPath = getExtensionPath(script)
