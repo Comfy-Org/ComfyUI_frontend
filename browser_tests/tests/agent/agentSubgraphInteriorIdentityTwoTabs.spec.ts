@@ -541,6 +541,15 @@ interface ReshapedDefinition {
   links: { id: number; target_slot: number }[]
 }
 
+/** Make the sampler's connection callback throw, as a faulty extension would. */
+function breakSamplerConnectionsChange(): void {
+  const subgraph = [...window.app!.rootGraph.subgraphs.values()][0]
+  const sampler = subgraph.nodes.find((n) => n.type === 'KSampler')!
+  sampler.onConnectionsChange = () => {
+    throw new Error('extension connection callback failed')
+  }
+}
+
 function slotState(page: Page): Promise<SlotState> {
   return page.evaluate((hostId) => {
     const root = window.app!.rootGraph
@@ -1337,8 +1346,15 @@ test.describe(
     const reshapes: {
       mode: string
       reshape: (next: ReshapedDefinition) => void
+      prepare?: (page: Page) => Promise<void>
     }[] = [
       { mode: 'unchanged', reshape: () => {} },
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429289
+      {
+        mode: 'a throwing origin callback',
+        reshape: () => {},
+        prepare: (page) => page.evaluate(breakSamplerConnectionsChange),
+      },
       {
         mode: 'rename',
         reshape: (next) => {
@@ -1353,7 +1369,7 @@ test.describe(
         },
       },
     ]
-    for (const { mode, reshape } of reshapes) {
+    for (const { mode, reshape, prepare = async () => {} } of reshapes) {
       test(`boundary delete with ${mode} after save and reopen`, async ({
         browser,
         agentFlagEnabled,
@@ -1407,6 +1423,7 @@ test.describe(
             const ids = graph.outputs[0].linkIds
             ids.push(ids[0])
           })
+          await Promise.all(fresh.tabs.map(({ page }) => prepare(page)))
           const replacement = withoutPeerOutputLink(saved)
           reshape(replacement as unknown as ReshapedDefinition)
           fresh.broadcast(host.seedDefinition(replacement))

@@ -5845,17 +5845,23 @@ function disconnectInteriorLink(subgraph: Subgraph, live: LLink): void {
   }
 
   // disconnect() walks the whole slot. Visit the live cable only once and
-  // never disconnect a replacement sharing the slot.
-  if (output?.linkIds.length && output.linkIds.every((id) => id === live.id)) {
-    output.linkIds.length = 1
-    output.disconnect()
-  } else {
-    subgraph.removeLink(live.id)
+  // never disconnect a replacement sharing the slot. disconnect() removes the
+  // link before notifying the origin node and clears the slot after, so a
+  // throwing callback must not leave the deleted id behind.
+  try {
+    if (
+      output?.linkIds.length &&
+      output.linkIds.every((id) => id === live.id)
+    ) {
+      output.linkIds.length = 1
+      output.disconnect()
+    } else subgraph.removeLink(live.id)
+  } finally {
     if (output) prune(output.linkIds)
-  }
-  if (live.origin_id === SUBGRAPH_INPUT_ID) {
-    const input = subgraph.inputs.at(live.origin_slot)
-    if (input) prune(input.linkIds)
+    if (live.origin_id === SUBGRAPH_INPUT_ID) {
+      const input = subgraph.inputs.at(live.origin_slot)
+      if (input) prune(input.linkIds)
+    }
   }
 }
 
