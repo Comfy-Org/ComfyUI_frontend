@@ -105,7 +105,38 @@ import { serializeWorkflowReferences } from '@/workbench/extensions/agent/utils/
 
 export interface AgentEventSource {
   subscribe(listener: (raw: unknown) => void): () => void
+  /**
+   * Receive every frame while some subscriber holds the socket open, without
+   * holding it open.
+   */
+  observe?(observer: (raw: unknown) => void): () => void
   onStatus?(listener: (live: boolean) => void): () => void
+}
+
+/** Event sources whose frames already release interrupted turns. */
+const releasingInterruptedTurns = new WeakSet<AgentEventSource>()
+
+/**
+ * An interrupted-turn record outlives the panel, so the done frame that
+ * releases it must be heard while the panel is closed. The page's socket
+ * stays open then whenever another subscriber holds it, and this observer
+ * lives as long as the source does.
+ */
+function releaseInterruptedTurnsOnDone(
+  events: AgentEventSource,
+  conversationStore: ReturnType<typeof useAgentConversationStore>,
+): void {
+  if (!events.observe || releasingInterruptedTurns.has(events)) return
+  releasingInterruptedTurns.add(events)
+  events.observe((raw) => {
+    if (typeof raw !== 'object' || raw === null) return
+    if ((raw as { type?: unknown }).type !== 'agent_message_done') return
+    const parsed = parseAgentWsEvent(raw)
+    if (!parsed.success || parsed.data.type !== 'agent_message_done') return
+    conversationStore.forgetInterruptedTurn(parsed.data.data.thread_id, {
+      turnId: toTurnId(parsed.data.data.message_id),
+    })
+  })
 }
 
 interface SessionNotice {
@@ -1157,6 +1188,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const initialThreadId = surviving ?? stored
     if (surviving !== null) drainPendingAskNotices(surviving)
     initializeWorkflowContext(initialThreadId !== null)
+    releaseInterruptedTurnsOnDone(events, conversationStore)
     unsubscribe = events.subscribe(onRaw)
     if (events.onStatus) unsubscribeStatus = events.onStatus(onStatus)
     unsubscribeSnapshotSettled = conversationStore.onSnapshotTurnSettled(
@@ -3755,6 +3787,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     InterruptedTurn,
     Promise<void>
   >()
+  /**
+   * Records whose confirmation was running when the socket reconnected, and
+   * has not sent a read since. Each is owed one read after that reconnect.
+   */
+  const reconnectsAwaitingRead = new WeakSet<InterruptedTurn>()
 
   function stillHoldsInterruptedTurn(
     threadId: string,
@@ -3832,6 +3869,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       // A read sent during a workspace switch can never release the hold.
       const scope = accountScope()
       if (scope === null) return
+      // This attempt's read is sent after any reconnect seen so far.
+      reconnectsAwaitingRead.delete(held)
       let attemptLive = true
       let deadline: ReturnType<typeof setTimeout> | undefined
       try {
@@ -3851,6 +3890,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
       }
       if (!stillHoldsInterruptedTurn(threadId, held)) return
     }
+    // A reconnect during the last attempt has had no read of its own.
+    if (reconnectsAwaitingRead.has(held))
+      void confirmInterruptedTurn(threadId, held)
   }
 
   /**
@@ -5301,8 +5343,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const held = conversationStore.interruptedTurnFor(threadId)
     if (threadId === null || held === undefined) return
     if (conversationStore.activeTurnId !== null) return
-    // A confirmation already running re-reads after this reconnect anyway.
-    if (interruptedTurnConfirmations.has(held)) return
+    // A running confirmation owes this reconnect one read after it: a later
+    // attempt sends it, or, after the last attempt, one more confirmation.
+    if (interruptedTurnConfirmations.has(held)) {
+      reconnectsAwaitingRead.add(held)
+      return
+    }
     void confirmInterruptedTurn(threadId, held)
   }
 

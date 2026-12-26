@@ -118,6 +118,26 @@ describe('createAgentEventSource', () => {
     })
   })
 
+  it('delivers frames to an observer without holding the socket open', async () => {
+    const source = createSource()
+    const observed = vi.fn()
+    source.observe?.(observed)
+    await connected()
+    expect(sockets()).toHaveLength(0)
+
+    const unsubscribe = source.subscribe(vi.fn())
+    await connected()
+    lastSocket().open()
+    lastSocket().receive({ type: 'agent_message_done', data: {} })
+    expect(observed).toHaveBeenCalledWith({
+      type: 'agent_message_done',
+      data: {},
+    })
+
+    unsubscribe()
+    expect(lastSocket().readyState).toBe(FakeSocket.CLOSED)
+  })
+
   it('reports the current state to a status listener that joins an open socket', async () => {
     const source = createSource()
     const status = vi.fn()

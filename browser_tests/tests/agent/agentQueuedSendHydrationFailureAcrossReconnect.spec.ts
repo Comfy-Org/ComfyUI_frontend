@@ -657,5 +657,106 @@ test.describe(
       expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
       expect(canceled).toHaveLength(1)
     })
+
+    test('a reconnect during the last confirming read gets one more read, and the queued prompt sends once', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      getAgentSocket,
+      nextAgentSocket,
+      page,
+    }) => {
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      await comfyPage.featureFlags.setServerFlagsPersistent({
+        agent: { state: 'ready' },
+      })
+      await agentPanel.open()
+      await serveTranscript(page, 'network', turn)
+      await agentPanel.sendMessage(RUNNING_PROMPT)
+      await expect.poll(() => postedMessages.length).toBe(1)
+      await agentPanel.composer.fill(QUEUED_PROMPT)
+      await agentPanel.sendButton.click()
+      await expect(queue).toContainText(QUEUED_PROMPT)
+
+      turn.failing = true
+      await dropSignInInAnotherTab(page)
+      // The remount read and the first two confirming attempts fail; the last
+      // attempt's read is held open.
+      await expect
+        .poll(() => turn.failedReads, { timeout: 30_000 })
+        .toBe(FAILED_READ_ATTEMPTS.network * CONFIRM_ATTEMPTS)
+      const parked: Route[] = []
+      turn.parked = parked
+      await expect.poll(() => parked.length, { timeout: 30_000 }).toBe(1)
+
+      // The socket drops and comes back while that last read is out. The
+      // turn has ended by now, but no done frame was sent.
+      const reconnected = nextAgentSocket()
+      await (await getAgentSocket()).close()
+      await reconnected
+      turn.parked = null
+      turn.failing = false
+      turn.done = true
+      await parked[0].abort('failed')
+
+      await expect
+        .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+      await expectReadsQuiet(turn, 0)
+      expect(postedContents(postedMessages)).toEqual([
+        RUNNING_PROMPT,
+        QUEUED_PROMPT,
+      ])
+    })
+
+    test('a turn that completes while the panel is closed does not hold the queued prompt after reopening', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      agentSocketTracker,
+      page,
+    }) => {
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
+      turn.failing = true
+      await dropSignInInAnotherTab(page)
+      await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+      await expectReadsQuiet(
+        turn,
+        FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS),
+      )
+      await expect(queue).toContainText(QUEUED_PROMPT)
+
+      // The panel closes. The page keeps its agent socket, and the turn's
+      // done frame arrives on it. The transcript stays unreadable.
+      await agentPanel.close()
+      const socket = agentSocketTracker.current()
+      expect(socket).toBeDefined()
+      pushAgentEvent(socket!, MESSAGE_DONE_EVENT)
+      await nextFrames(page)
+
+      await agentPanel.open()
+      await expect
+        .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+      await expectReadsQuiet(turn, 0)
+      expect(postedContents(postedMessages)).toEqual([
+        RUNNING_PROMPT,
+        QUEUED_PROMPT,
+      ])
+    })
   },
 )
