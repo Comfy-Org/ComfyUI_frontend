@@ -15,35 +15,41 @@ import {
 describe('getExtensionPath', () => {
   it.for([
     {
+      label: 'legacy path',
       script: '/extensions/agent-cushions/main.js',
       expected: '/extensions/agent-cushions/',
     },
     {
+      label: 'content revision',
       script:
         '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/main.js',
       expected: '/extensions/agent-cushions/',
     },
     {
+      label: 'release revision',
       script:
         '/extensions/agent-cushions@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/main.js',
       expected: '/extensions/agent-cushions/',
     },
     {
+      label: 'encoded at sign',
       script:
         '/extensions/a%40pack@v1-0123456789abcdef0123456789abcdef/nested/main.js',
       expected: '/extensions/a%40pack/',
     },
     {
+      label: 'uppercase content revision',
       script:
         '/extensions/agent-cushions@V1-0123456789ABCDEF0123456789ABCDEF/main.js',
       expected: '/extensions/agent-cushions/',
     },
     {
+      label: 'stacked revisions',
       script:
         '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/main.js',
       expected: '/extensions/agent-cushions/',
     },
-  ])('canonicalizes $script', ({ script, expected }) => {
+  ])('canonicalizes $label', ({ script, expected }) => {
     expect(getExtensionPath(script)).toBe(expected)
   })
 
