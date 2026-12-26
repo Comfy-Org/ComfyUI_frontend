@@ -47,6 +47,7 @@ import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { getQueuedExecutionSnapshot } from '@/platform/telemetry/utils/getExecutionContext'
 import {
   bindCanvasTracker,
   canCaptureCanvas,
@@ -96,6 +97,7 @@ import { getFromPngBuffer } from '@/scripts/metadata/png'
 import { useDialogService } from '@/services/dialogService'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { UserFileRequestError } from '@/stores/userFileStore'
@@ -1445,11 +1447,11 @@ describe('useWorkflowService', () => {
         workflow.changeTracker.undoQueue = [undo]
         vi.mocked(app.loadGraphData).mockImplementation(async (data) => {
           assert.exists(data)
-          await useWorkflowService().afterLoadNewGraph(
-            workflow,
-            data,
-            app.rootGraph,
-          )
+          await useWorkflowService().afterLoadNewGraph({
+            value: workflow,
+            workflowData: data,
+            graph: app.rootGraph,
+          })
           return true
         })
 
@@ -1765,11 +1767,11 @@ describe('useWorkflowService', () => {
           if (workflow === loading) currentRequest = false
           if (options?.isCurrent?.() === false) return false
           assert.exists(data)
-          await useWorkflowService().afterLoadNewGraph(
-            workflow as ComfyWorkflow,
-            data,
-            app.rootGraph,
-          )
+          await useWorkflowService().afterLoadNewGraph({
+            value: workflow as ComfyWorkflow,
+            workflowData: data,
+            graph: app.rootGraph,
+          })
           return true
         },
       )
@@ -1862,11 +1864,11 @@ describe('useWorkflowService', () => {
           if (workflow === loading) currentRequest = false
           if (options?.isCurrent?.() === false) return false
           assert.exists(data)
-          await useWorkflowService().afterLoadNewGraph(
-            workflow as ComfyWorkflow,
-            data,
-            app.rootGraph,
-          )
+          await useWorkflowService().afterLoadNewGraph({
+            value: workflow as ComfyWorkflow,
+            workflowData: data,
+            graph: app.rootGraph,
+          })
           return true
         },
       )
@@ -1908,11 +1910,11 @@ describe('useWorkflowService', () => {
           }
           if (options?.isCurrent?.() === false) return false
           assert.exists(data)
-          await useWorkflowService().afterLoadNewGraph(
-            workflow as ComfyWorkflow,
-            data,
-            app.rootGraph,
-          )
+          await useWorkflowService().afterLoadNewGraph({
+            value: workflow as ComfyWorkflow,
+            workflowData: data,
+            graph: app.rootGraph,
+          })
           return true
         },
       )
@@ -2108,11 +2110,11 @@ describe('useWorkflowService', () => {
       const service = useWorkflowService()
       vi.mocked(app.loadGraphData).mockImplementationOnce(
         async (_workflowData, _clean, _restoreView, workflow) => {
-          await service.afterLoadNewGraph(
-            workflow ?? null,
-            makeWorkflowData(),
-            app.rootGraph,
-          )
+          await service.afterLoadNewGraph({
+            value: workflow ?? null,
+            workflowData: makeWorkflowData(),
+            graph: app.rootGraph,
+          })
           return true
         },
       )
@@ -4283,11 +4285,11 @@ describe('useWorkflowService', () => {
         return wf as LoadedComfyWorkflow
       })
 
-      await useWorkflowService().afterLoadNewGraph(
-        'video_REDO',
-        makeWorkflowData(),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'video_REDO',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
 
       expect(workflowStore.createNewTemporary).toHaveBeenCalledWith(
         'video_REDO.json',
@@ -5342,13 +5344,12 @@ describe('useWorkflowService', () => {
         vi.mocked(workflowStore.openWorkflow).mockResolvedValue(separate)
         const data = makeWorkflowData()
 
-        await useWorkflowService().afterLoadNewGraph(
-          'repeat',
-          data,
-          app.rootGraph,
-          undefined,
-          true,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: 'repeat',
+          workflowData: data,
+          graph: app.rootGraph,
+          newWorkflow: true,
+        })
 
         expect(workflowStore.createNewTemporary).toHaveBeenCalledWith(
           'repeat.json',
@@ -5365,11 +5366,11 @@ describe('useWorkflowService', () => {
         )
 
         await expect(
-          useWorkflowService().afterLoadNewGraph(
-            'repeat',
-            makeWorkflowData({ linearMode: true }),
-            app.rootGraph,
-          ),
+          useWorkflowService().afterLoadNewGraph({
+            value: 'repeat',
+            workflowData: makeWorkflowData({ linearMode: true }),
+            graph: app.rootGraph,
+          }),
         ).resolves.toBeUndefined()
 
         expect(current.initialMode).toBe('app')
@@ -5391,11 +5392,11 @@ describe('useWorkflowService', () => {
         current = createModeTestWorkflow({ path: 'workflows/repeat.json' })
         current.changeTracker.initialState.extra = { linearMode: false }
 
-        await useWorkflowService().afterLoadNewGraph(
-          'repeat',
-          makeWorkflowData({ linearMode: true }),
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: 'repeat',
+          workflowData: makeWorkflowData({ linearMode: true }),
+          graph: app.rootGraph,
+        })
 
         expect(current.initialMode).toBe('graph')
         expect(reportedContexts()).toEqual([])
@@ -5408,11 +5409,11 @@ describe('useWorkflowService', () => {
         })
 
         await expect(
-          useWorkflowService().afterLoadNewGraph(
-            'repeat',
-            makeWorkflowData(),
-            app.rootGraph,
-          ),
+          useWorkflowService().afterLoadNewGraph({
+            value: 'repeat',
+            workflowData: makeWorkflowData(),
+            graph: app.rootGraph,
+          }),
         ).resolves.toBeUndefined()
 
         expect(reportedContexts().map(({ context }) => context)).toEqual([
@@ -5432,11 +5433,11 @@ describe('useWorkflowService', () => {
         vi.mocked(workflowStore.openWorkflow).mockResolvedValue(unloaded)
 
         await expect(
-          useWorkflowService().afterLoadNewGraph(
-            unloaded,
-            makeWorkflowData(),
-            app.rootGraph,
-          ),
+          useWorkflowService().afterLoadNewGraph({
+            value: unloaded,
+            workflowData: makeWorkflowData(),
+            graph: app.rootGraph,
+          }),
         ).resolves.toBeUndefined()
 
         expect(reportedContexts().map(({ context }) => context)).toEqual([
@@ -5470,11 +5471,11 @@ describe('useWorkflowService', () => {
     it('should restore the stashed previews of the newly active workflow', async () => {
       workflowStore.activeWorkflow = existingWorkflow
 
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowData(),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
 
       expect(isCanvasOwner(existingWorkflow.changeTracker)).toBe(true)
       expect(
@@ -5485,11 +5486,11 @@ describe('useWorkflowService', () => {
     it('should hand the configured root graph to the activated workflow', async () => {
       workflowStore.activeWorkflow = existingWorkflow
 
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowData(),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
 
       expect(existingWorkflow.graph).toBe(app.rootGraph)
     })
@@ -5498,11 +5499,11 @@ describe('useWorkflowService', () => {
       const workflowId = '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
       existingWorkflow.changeTracker.activeState.id = workflowId
 
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowDataWithId(workflowId.toUpperCase()),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowDataWithId(workflowId.toUpperCase()),
+        graph: app.rootGraph,
+      })
 
       expect(workflowStore.getWorkflowByPath).toHaveBeenCalledWith(
         'workflows/repeat.json',
@@ -5514,11 +5515,11 @@ describe('useWorkflowService', () => {
     })
 
     it('should reuse active workflow for repeated same-path loads without ids', async () => {
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowData(),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
 
       expect(workflowStore.getWorkflowByPath).toHaveBeenCalledWith(
         'workflows/repeat.json',
@@ -5533,11 +5534,11 @@ describe('useWorkflowService', () => {
       existingWorkflow.changeTracker.activeState.id =
         '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
 
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowData(),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
 
       expect(workflowStore.openWorkflow).toHaveBeenCalledWith(existingWorkflow)
       expect(existingWorkflow.changeTracker.reset).toHaveBeenCalled()
@@ -5546,11 +5547,13 @@ describe('useWorkflowService', () => {
     })
 
     it('should reuse active workflow when only workflowData has an id', async () => {
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowDataWithId('9cea40bb-b0cf-4b40-a758-8935cfe8d52f'),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowDataWithId(
+          '9cea40bb-b0cf-4b40-a758-8935cfe8d52f',
+        ),
+        graph: app.rootGraph,
+      })
 
       expect(workflowStore.openWorkflow).toHaveBeenCalledWith(existingWorkflow)
       expect(existingWorkflow.changeTracker.reset).toHaveBeenCalled()
@@ -5562,11 +5565,13 @@ describe('useWorkflowService', () => {
       existingWorkflow.changeTracker.activeState.id =
         '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
 
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowDataWithId('11111111-2222-3333-4444-555555555555'),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowDataWithId(
+          '11111111-2222-3333-4444-555555555555',
+        ),
+        graph: app.rootGraph,
+      })
 
       expect(workflowStore.createNewTemporary).toHaveBeenCalled()
     })
@@ -5579,12 +5584,12 @@ describe('useWorkflowService', () => {
       vi.mocked(workflowStore.createNewTemporary).mockReturnValue(tempWorkflow)
       vi.mocked(workflowStore.openWorkflow).mockResolvedValue(tempWorkflow)
 
-      await useWorkflowService().afterLoadNewGraph(
-        'shared',
-        makeWorkflowData(),
-        app.rootGraph,
-        'share-1',
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'shared',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+        shareId: 'share-1',
+      })
 
       expect(tempWorkflow.shareId).toBe('share-1')
     })
@@ -5605,11 +5610,11 @@ describe('useWorkflowService', () => {
       it('keeps the saved file as the baseline when opened as a tab', async () => {
         const { saved, draft } = restoreDraft()
 
-        await useWorkflowService().afterLoadNewGraph(
-          existingWorkflow,
-          draft,
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: existingWorkflow,
+          workflowData: draft,
+          graph: app.rootGraph,
+        })
 
         expect(existingWorkflow.changeTracker.initialState).toBe(saved)
         expect(existingWorkflow.isModified).toBe(true)
@@ -5618,11 +5623,11 @@ describe('useWorkflowService', () => {
       it('keeps the saved file as the baseline when restored by path', async () => {
         const { saved, draft } = restoreDraft()
 
-        await useWorkflowService().afterLoadNewGraph(
-          'repeat',
-          draft,
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: 'repeat',
+          workflowData: draft,
+          graph: app.rootGraph,
+        })
 
         expect(existingWorkflow.changeTracker.initialState).toBe(saved)
         expect(existingWorkflow.isModified).toBe(true)
@@ -5631,11 +5636,11 @@ describe('useWorkflowService', () => {
       it('marks a draft that matches the saved file as saved', async () => {
         const { saved } = restoreDraft()
 
-        await useWorkflowService().afterLoadNewGraph(
-          existingWorkflow,
-          structuredClone(saved),
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: existingWorkflow,
+          workflowData: structuredClone(saved),
+          graph: app.rootGraph,
+        })
 
         expect(existingWorkflow.changeTracker.initialState).toBe(saved)
         expect(existingWorkflow.isModified).toBe(false)
@@ -5648,11 +5653,11 @@ describe('useWorkflowService', () => {
           apiFormat as unknown as ComfyWorkflowJSON
 
         await expect(
-          useWorkflowService().afterLoadNewGraph(
-            existingWorkflow,
-            draft,
-            app.rootGraph,
-          ),
+          useWorkflowService().afterLoadNewGraph({
+            value: existingWorkflow,
+            workflowData: draft,
+            graph: app.rootGraph,
+          }),
         ).resolves.not.toThrow()
 
         expect(existingWorkflow.changeTracker.initialState).toEqual({
@@ -5670,11 +5675,11 @@ describe('useWorkflowService', () => {
         )
 
         await expect(
-          useWorkflowService().afterLoadNewGraph(
-            existingWorkflow,
-            draft,
-            app.rootGraph,
-          ),
+          useWorkflowService().afterLoadNewGraph({
+            value: existingWorkflow,
+            workflowData: draft,
+            graph: app.rootGraph,
+          }),
         ).rejects.toThrow('setGraph failed')
 
         expect(existingWorkflow.changeTracker.initialState).toBe(saved)
@@ -5709,13 +5714,11 @@ describe('useWorkflowService', () => {
       })
 
       it('activates a same-path reload instead of throwing on a null active state', async () => {
-        // Drives the reuse branch's read, which the object-branch cases below
-        // do not reach. Both sites must be fixed for this to pass.
-        await useWorkflowService().afterLoadNewGraph(
-          'repeat',
-          makeWorkflowData(),
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: 'repeat',
+          workflowData: makeWorkflowData(),
+          graph: app.rootGraph,
+        })
 
         expect(existingWorkflow.changeTracker.reset).toHaveBeenCalledWith(
           expect.objectContaining({ id: expect.any(String) }),
@@ -5723,13 +5726,11 @@ describe('useWorkflowService', () => {
       })
 
       it('activates a workflow object reload instead of throwing on a null active state', async () => {
-        // A plain await is the assertion: before the fix this rejected with
-        // `TypeError: Cannot read properties of null (reading 'id')`.
-        await useWorkflowService().afterLoadNewGraph(
-          existingWorkflow,
-          makeWorkflowData(),
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: existingWorkflow,
+          workflowData: makeWorkflowData(),
+          graph: app.rootGraph,
+        })
 
         expect(existingWorkflow.changeTracker.reset).toHaveBeenCalledWith(
           expect.objectContaining({ id: expect.any(String) }),
@@ -5737,15 +5738,13 @@ describe('useWorkflowService', () => {
       })
 
       it('still prefers the incoming workflow id over the missing fallback', async () => {
-        // The object branch reaches the same read without depending on the
-        // reuse heuristics above.
         const incomingId = '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
 
-        await useWorkflowService().afterLoadNewGraph(
-          existingWorkflow,
-          makeWorkflowDataWithId(incomingId),
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: existingWorkflow,
+          workflowData: makeWorkflowDataWithId(incomingId),
+          graph: app.rootGraph,
+        })
 
         expect(existingWorkflow.changeTracker.reset).toHaveBeenCalledWith(
           expect.objectContaining({ id: incomingId }),
@@ -5756,11 +5755,11 @@ describe('useWorkflowService', () => {
     it('preserves share attribution on repeated same-path loads', async () => {
       existingWorkflow.shareId = 'share-1'
 
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowData(),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
 
       expect(existingWorkflow.shareId).toBe('share-1')
     })
@@ -5768,11 +5767,11 @@ describe('useWorkflowService', () => {
     it('preserves share attribution on workflow object reloads', async () => {
       existingWorkflow.shareId = 'share-1'
 
-      await useWorkflowService().afterLoadNewGraph(
-        existingWorkflow,
-        makeWorkflowData(),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: existingWorkflow,
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
 
       expect(existingWorkflow.shareId).toBe('share-1')
     })
@@ -5780,12 +5779,12 @@ describe('useWorkflowService', () => {
     it('overwrites share attribution on repeated same-path loads with a new share id', async () => {
       existingWorkflow.shareId = 'share-1'
 
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowData(),
-        app.rootGraph,
-        'share-2',
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+        shareId: 'share-2',
+      })
 
       expect(existingWorkflow.shareId).toBe('share-2')
     })
@@ -5793,14 +5792,52 @@ describe('useWorkflowService', () => {
     it('overwrites share attribution on workflow object reloads with a new share id', async () => {
       existingWorkflow.shareId = 'share-1'
 
-      await useWorkflowService().afterLoadNewGraph(
-        existingWorkflow,
-        makeWorkflowData(),
-        app.rootGraph,
-        'share-2',
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: existingWorkflow,
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+        shareId: 'share-2',
+      })
 
       expect(existingWorkflow.shareId).toBe('share-2')
+    })
+
+    it('records search attribution on search opens, preserves it on tab switches, and clears it on subsequent non-search loads', async () => {
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+        newWorkflow: false,
+        searchAttribution: {
+          searchId: 'search-1',
+          searchSessionId: 'session-1',
+          templateName: 'flux-dev',
+        },
+      })
+
+      expect(existingWorkflow.searchId).toBe('search-1')
+      expect(existingWorkflow.searchSessionId).toBe('session-1')
+      expect(existingWorkflow.templateName).toBe('flux-dev')
+
+      await useWorkflowService().afterLoadNewGraph({
+        value: existingWorkflow,
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
+
+      expect(existingWorkflow.searchId).toBe('search-1')
+      expect(existingWorkflow.searchSessionId).toBe('session-1')
+      expect(existingWorkflow.templateName).toBe('flux-dev')
+
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowData(),
+        graph: app.rootGraph,
+      })
+
+      expect(existingWorkflow.searchId).toBeUndefined()
+      expect(existingWorkflow.searchSessionId).toBeUndefined()
+      expect(existingWorkflow.templateName).toBeUndefined()
     })
 
     it('reuses a migrated workflow only for its original legacy id', async () => {
@@ -5808,11 +5845,11 @@ describe('useWorkflowService', () => {
       existingWorkflow.changeTracker.activeState.id = existingUuid
       existingWorkflow.legacyId = 'video-point-prompt-example'
 
-      await useWorkflowService().afterLoadNewGraph(
-        'repeat',
-        makeWorkflowDataWithId('video-point-prompt-example'),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: 'repeat',
+        workflowData: makeWorkflowDataWithId('video-point-prompt-example'),
+        graph: app.rootGraph,
+      })
 
       expect(workflowStore.openWorkflow).toHaveBeenCalledWith(existingWorkflow)
       expect(existingWorkflow.changeTracker.reset).toHaveBeenCalledWith(
@@ -5840,11 +5877,11 @@ describe('useWorkflowService', () => {
         existingWorkflow.changeTracker.activeState.id = existingId
         existingWorkflow.legacyId = legacyId
 
-        await useWorkflowService().afterLoadNewGraph(
-          'repeat',
-          makeWorkflowDataWithId(incomingId),
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: 'repeat',
+          workflowData: makeWorkflowDataWithId(incomingId),
+          graph: app.rootGraph,
+        })
 
         expect(workflowStore.createNewTemporary).toHaveBeenCalled()
         expect(existingWorkflow.changeTracker.reset).not.toHaveBeenCalled()
@@ -5855,11 +5892,11 @@ describe('useWorkflowService', () => {
       const existingUuid = '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
       existingWorkflow.changeTracker.activeState.id = existingUuid
 
-      await useWorkflowService().afterLoadNewGraph(
-        existingWorkflow,
-        makeWorkflowDataWithId('video-point-prompt-example'),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: existingWorkflow,
+        workflowData: makeWorkflowDataWithId('video-point-prompt-example'),
+        graph: app.rootGraph,
+      })
 
       expect(workflowStore.openWorkflow).toHaveBeenCalledWith(existingWorkflow)
       expect(existingWorkflow.changeTracker.reset).toHaveBeenCalledWith(
@@ -5875,11 +5912,11 @@ describe('useWorkflowService', () => {
         makeWorkflowDataWithId('legacy-workflow-name'),
       )
 
-      await useWorkflowService().afterLoadNewGraph(
-        existingWorkflow,
-        makeWorkflowDataWithId('different-legacy-name'),
-        app.rootGraph,
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: existingWorkflow,
+        workflowData: makeWorkflowDataWithId('different-legacy-name'),
+        graph: app.rootGraph,
+      })
 
       expect(isValidUuid(existingWorkflow.activeState.id)).toBe(true)
       expect(existingWorkflow.legacyId).toBe('different-legacy-name')
@@ -5897,11 +5934,11 @@ describe('useWorkflowService', () => {
         app.rootGraph.id = zeroUuid
         const workflowData = makeWorkflowDataWithId(zeroUuid)
 
-        await useWorkflowService().afterLoadNewGraph(
-          'repeat',
-          workflowData,
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: 'repeat',
+          workflowData: workflowData,
+          graph: app.rootGraph,
+        })
 
         expect(app.rootGraph.id).not.toBe(zeroUuid)
         expect(isValidUuid(app.rootGraph.id)).toBe(true)
@@ -5913,11 +5950,11 @@ describe('useWorkflowService', () => {
         app.rootGraph.id = rootGraphId
         const workflowData = makeWorkflowDataWithId(incomingId)
 
-        await useWorkflowService().afterLoadNewGraph(
-          'repeat',
-          workflowData,
-          app.rootGraph,
-        )
+        await useWorkflowService().afterLoadNewGraph({
+          value: 'repeat',
+          workflowData: workflowData,
+          graph: app.rootGraph,
+        })
 
         expect(workflowData.id).toBe(incomingId)
         expect(app.rootGraph.id).toBe(rootGraphId)
@@ -6026,11 +6063,11 @@ describe('useWorkflowService', () => {
       it('sets initialMode from extra.linearMode on first load', async () => {
         const workflow = createModeTestWorkflow({ loaded: false })
 
-        await service.afterLoadNewGraph(
-          workflow,
-          makeWorkflowData({ linearMode: true }),
-          app.rootGraph,
-        )
+        await service.afterLoadNewGraph({
+          value: workflow,
+          workflowData: makeWorkflowData({ linearMode: true }),
+          graph: app.rootGraph,
+        })
 
         expect(workflow.initialMode).toBe('app')
       })
@@ -6038,11 +6075,11 @@ describe('useWorkflowService', () => {
       it('leaves initialMode null when extra.linearMode is absent', async () => {
         const workflow = createModeTestWorkflow({ loaded: false })
 
-        await service.afterLoadNewGraph(
-          workflow,
-          makeWorkflowData(),
-          app.rootGraph,
-        )
+        await service.afterLoadNewGraph({
+          value: workflow,
+          workflowData: makeWorkflowData(),
+          graph: app.rootGraph,
+        })
 
         expect(workflow.initialMode).toBeNull()
       })
@@ -6050,11 +6087,11 @@ describe('useWorkflowService', () => {
       it('sets initialMode to graph when extra.linearMode is false', async () => {
         const workflow = createModeTestWorkflow({ loaded: false })
 
-        await service.afterLoadNewGraph(
-          workflow,
-          makeWorkflowData({ linearMode: false }),
-          app.rootGraph,
-        )
+        await service.afterLoadNewGraph({
+          value: workflow,
+          workflowData: makeWorkflowData({ linearMode: false }),
+          graph: app.rootGraph,
+        })
 
         expect(workflow.initialMode).toBe('graph')
       })
@@ -6062,25 +6099,21 @@ describe('useWorkflowService', () => {
       it('does not set initialMode on tab switch even if data has linearMode', async () => {
         const workflow = createModeTestWorkflow({ loaded: false })
 
-        // First load — no linearMode in data
-        await service.afterLoadNewGraph(
-          workflow,
-          makeWorkflowData(),
-          app.rootGraph,
-        )
+        await service.afterLoadNewGraph({
+          value: workflow,
+          workflowData: makeWorkflowData(),
+          graph: app.rootGraph,
+        })
         expect(workflow.initialMode).toBeNull()
 
-        // User switches to app mode at runtime
         workflow.activeMode = 'app'
 
-        // Tab switch / reload — data now has linearMode (leaked from graph)
-        await service.afterLoadNewGraph(
-          workflow,
-          makeWorkflowData({ linearMode: true }),
-          app.rootGraph,
-        )
+        await service.afterLoadNewGraph({
+          value: workflow,
+          workflowData: makeWorkflowData({ linearMode: true }),
+          graph: app.rootGraph,
+        })
 
-        // initialMode should NOT have been updated — only builder save sets it
         expect(workflow.initialMode).toBeNull()
       })
 
@@ -6089,11 +6122,11 @@ describe('useWorkflowService', () => {
           initialMode: 'app',
         })
 
-        await service.afterLoadNewGraph(
-          workflow,
-          makeWorkflowData(),
-          app.rootGraph,
-        )
+        await service.afterLoadNewGraph({
+          value: workflow,
+          workflowData: makeWorkflowData(),
+          graph: app.rootGraph,
+        })
 
         expect(workflow.initialMode).toBe('app')
       })
@@ -6103,11 +6136,11 @@ describe('useWorkflowService', () => {
           createModeTestWorkflow(),
         )
 
-        await service.afterLoadNewGraph(
-          'test.json',
-          makeWorkflowData({ linearMode: true }),
-          app.rootGraph,
-        )
+        await service.afterLoadNewGraph({
+          value: 'test.json',
+          workflowData: makeWorkflowData({ linearMode: true }),
+          graph: app.rootGraph,
+        })
 
         expect(appMode.mode.value).toBe('app')
       })
@@ -6118,7 +6151,6 @@ describe('useWorkflowService', () => {
         const mockTracker = createMockChangeTracker()
         mockTracker.initialState = fileInitialState
 
-        // Persisted, not-loaded workflow in the store
         const persistedWorkflow = new ComfyWorkflowClass({
           path: filePath,
           modified: Date.now(),
@@ -6138,16 +6170,14 @@ describe('useWorkflowService', () => {
           },
         )
 
-        // Draft data has NO linearMode (simulates rootGraph serialization)
         const draftData = makeWorkflowData()
 
-        await service.afterLoadNewGraph(
-          'saved-app.json',
-          draftData,
-          app.rootGraph,
-        )
+        await service.afterLoadNewGraph({
+          value: 'saved-app.json',
+          workflowData: draftData,
+          graph: app.rootGraph,
+        })
 
-        // initialMode should come from the file, not the draft
         expect(persistedWorkflow.initialMode).toBe('app')
       })
     })
@@ -7204,6 +7234,162 @@ describe('useWorkflowService', () => {
 
       expect(draftStore.saveDraft).not.toHaveBeenCalled()
       expect(draftStore.removeDraft).not.toHaveBeenCalled()
+    })
+
+    it('preserves search attribution across save, rename, and saveAs while treating custom persisted filenames as non-template', async () => {
+      await service.afterLoadNewGraph({
+        value: 'Wan 2.2 14B Text to Video',
+        workflowData: blankGraph,
+        graph: new LGraph(),
+        newWorkflow: true,
+        searchAttribution: {
+          searchId: 'search-lifecycle-1',
+          searchSessionId: 'session-lifecycle-1',
+          templateName: 'video_wan2_2_14B_t2v',
+        },
+      })
+
+      const workflow = workflowStore.activeWorkflow
+      assert.exists(workflow)
+      expect(workflow.isTemporary).toBe(true)
+      expect(
+        getQueuedExecutionSnapshot({
+          workflow,
+          modeOverride: 'graph',
+        }),
+      ).toEqual({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-lifecycle-1',
+        search_session_id: 'session-lifecycle-1',
+      })
+
+      vi.mocked(useDialogService().prompt).mockResolvedValue('My Client Shot')
+      expect(await service.saveWorkflow(workflow)).toBe(true)
+      expect(workflow.isPersisted).toBe(true)
+      expect(workflow.filename).toBe('My Client Shot')
+      expect(workflow.searchId).toBe('search-lifecycle-1')
+
+      vi.spyOn(api, 'moveUserData').mockResolvedValue(
+        new Response(JSON.stringify('workflows/Final Client Shot v2.json'), {
+          status: 200,
+        }),
+      )
+      expect(
+        await service.renameWorkflow(
+          workflow,
+          'workflows/Final Client Shot v2.json',
+        ),
+      ).toBe(true)
+      expect(workflow.filename).toBe('Final Client Shot v2')
+      expect(workflow.searchId).toBe('search-lifecycle-1')
+
+      const executionStore = useExecutionStore()
+      executionStore.storeJob({
+        id: 'job-lifecycle-1',
+        nodes: [],
+        promptOutput: {},
+        workflow,
+        mode: 'graph',
+      })
+
+      expect(
+        executionStore.queuedJobs['job-lifecycle-1']?.executionSnapshot,
+      ).toEqual({
+        is_template: false,
+        workflow_name: 'Final Client Shot v2',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-lifecycle-1',
+        search_session_id: 'session-lifecycle-1',
+      })
+
+      expect(
+        await service.saveWorkflowAs(workflow, {
+          filename: 'Client Shot Copy',
+        }),
+      ).toBe(true)
+      const copied = workflowStore.getWorkflowByPath(
+        'workflows/Client Shot Copy.json',
+      )
+      assert.exists(copied)
+      expect(copied.filename).toBe('Client Shot Copy')
+      expect(
+        getQueuedExecutionSnapshot({
+          workflow: copied,
+          modeOverride: 'graph',
+        }),
+      ).toEqual({
+        is_template: false,
+        workflow_name: 'Client Shot Copy',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-lifecycle-1',
+        search_session_id: 'session-lifecycle-1',
+      })
+    })
+
+    it('preserves search attribution across open-tab switches but clears search and template attribution when a persisted workflow is closed and reopened from the sidebar', async () => {
+      await service.afterLoadNewGraph({
+        value: 'Wan 2.2 14B Text to Video',
+        workflowData: blankGraph,
+        graph: new LGraph(),
+        newWorkflow: true,
+        searchAttribution: {
+          searchId: 'search-session-close-1',
+          searchSessionId: 'session-close-1',
+          templateName: 'video_wan2_2_14B_t2v',
+        },
+      })
+
+      const workflow = workflowStore.activeWorkflow
+      assert.exists(workflow)
+      vi.mocked(useDialogService().prompt).mockResolvedValue('Saved Shot')
+      expect(await service.saveWorkflow(workflow)).toBe(true)
+
+      const otherTab = workflowStore.createTemporary('Other Tab.json')
+      await service.afterLoadNewGraph({
+        value: otherTab,
+        workflowData: blankGraph,
+        graph: new LGraph(),
+      })
+      await service.afterLoadNewGraph({
+        value: workflow,
+        workflowData: blankGraph,
+        graph: new LGraph(),
+      })
+
+      expect(workflow.searchId).toBe('search-session-close-1')
+      expect(workflow.searchSessionId).toBe('session-close-1')
+      expect(workflow.templateName).toBe('video_wan2_2_14B_t2v')
+
+      await service.closeWorkflow(workflow)
+      expect(workflow.searchId).toBeUndefined()
+      expect(workflow.searchSessionId).toBeUndefined()
+      expect(workflow.templateName).toBeUndefined()
+
+      await service.afterLoadNewGraph({
+        value: workflow,
+        workflowData: blankGraph,
+        graph: new LGraph(),
+      })
+
+      expect(workflow.searchId).toBeUndefined()
+      expect(workflow.searchSessionId).toBeUndefined()
+      expect(workflow.templateName).toBeUndefined()
+      expect(
+        getQueuedExecutionSnapshot({
+          workflow,
+          modeOverride: 'graph',
+        }),
+      ).toEqual({
+        is_template: false,
+        workflow_name: 'Saved Shot',
+        is_app: false,
+        is_app_mode: false,
+      })
     })
   })
 })

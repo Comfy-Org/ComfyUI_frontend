@@ -2885,28 +2885,74 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
     'show_node',
     'switch_tab',
     'validate',
+    'wait_for_job',
   ])
+
+  function collectToolNames(
+    value: unknown,
+    names: Set<string>,
+    path: readonly string[] = [],
+    draft = false,
+  ): void {
+    if (Array.isArray(value)) {
+      for (const item of value) collectToolNames(item, names, [...path, '[]'])
+      return
+    }
+    if (typeof value !== 'object' || value === null) return
+    const clearsDraft =
+      draft && 'tool_call_id' in value && value.tool_call_id === ''
+    for (const [key, nested] of Object.entries(value)) {
+      if (key === 'tool_name' && typeof nested === 'string') {
+        if (!clearsDraft || nested !== '') names.add(nested)
+      } else {
+        collectToolNames(
+          nested,
+          names,
+          [...path, key],
+          key === 'data' &&
+            path.length === 5 &&
+            path[0] === 'turns' &&
+            path[1] === '[]' &&
+            path[2] === 'response' &&
+            path[3] === '[]' &&
+            path[4] === 'event' &&
+            'type' in value &&
+            value.type === 'agent_tool_call_draft',
+        )
+      }
+    }
+  }
+
+  it('ignores a paired draft reset only at the recorded response event boundary', () => {
+    const data = { tool_call_id: '', tool_name: '' }
+    const reset = { type: 'agent_tool_call_draft', data }
+    function namesFor(event: unknown) {
+      const names = new Set<string>()
+      collectToolNames(
+        { turns: [{ response: [{ kind: 'event', event }] }] },
+        names,
+      )
+      return [...names]
+    }
+    expect(namesFor(reset)).toEqual([])
+    expect(
+      namesFor({ ...reset, data: { ...data, tool_call_id: 'active' } }),
+    ).toEqual([''])
+    expect(namesFor({ type: 'agent_tool_call', data })).toEqual([''])
+    expect(
+      namesFor({ type: 'agent_message_draft', data: { payload: reset } }),
+    ).toEqual([''])
+  })
 
   function toolNamesInFixtures(): Set<string> {
     const names = new Set<string>()
-    const collect = (value: unknown): void => {
-      if (Array.isArray(value)) {
-        for (const item of value) collect(item)
-        return
-      }
-      if (typeof value !== 'object' || value === null) return
-      for (const [key, nested] of Object.entries(value)) {
-        if (key === 'tool_name' && typeof nested === 'string') names.add(nested)
-        else collect(nested)
-      }
-    }
     for (const file of fs.readdirSync(CONVERSATION_FIXTURES_DIR)) {
       if (!file.endsWith('.json')) continue
       const contents = fs.readFileSync(
         `${CONVERSATION_FIXTURES_DIR}/${file}`,
         'utf-8',
       )
-      collect(JSON.parse(contents))
+      collectToolNames(JSON.parse(contents), names)
     }
     return names
   }
@@ -3342,5 +3388,97 @@ describe('agent_turn_status', () => {
     })
     pauseTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
     expect(pauseEmit.mock.calls[0][0].waitHint?.episode).toBe(2)
+  })
+})
+
+describe('partial script edits', () => {
+  function partialFrame(fields: Record<string, unknown>) {
+    const event = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        ...toolCall('run_script', 'error').data,
+        error_code: 'edits_partial',
+        ...fields,
+      },
+    })
+    if (event.type !== 'agent_tool_call') throw new Error('Expected tool call')
+    return event
+  }
+
+  function result(fields: Record<string, unknown>) {
+    return drive([partialFrame(fields)]).parts[0]
+  }
+
+  it('marks the failed script partial from the error code', () => {
+    expect(result({})).toMatchObject({
+      ok: false,
+      state: 'done',
+      partialEdits: true,
+    })
+  })
+
+  it('derives nothing from fields outside the generated contract', () => {
+    const part = result({
+      edit_outcome: { applied_count: 1, remaining_count: 2 },
+    })
+    expect(part).toMatchObject({ ok: false, partialEdits: true })
+    expect(part).not.toHaveProperty('edit_outcome')
+  })
+
+  it.for([
+    { error_code: undefined },
+    { error_code: 'edits_not_applied' },
+    { tool_name: 'add_node' },
+    { status: 'success', error_code: undefined },
+  ])('keeps generic error behavior for case %#', (fields) => {
+    const part = result(fields)
+    expect(part).toMatchObject({ state: 'done' })
+    expect(part).toHaveProperty('partialEdits', undefined)
+  })
+
+  it('marks a restored failed call partial when its frame replays', () => {
+    const message = createAssistantMessage(T)
+    message.parts = [
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+      },
+    ]
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(toolParts(message)).toEqual([
+      expect.objectContaining({ callId: 'call-1', partialEdits: true }),
+    ])
+
+    transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
+    expect(emit).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the partial state when a replayed frame lacks the code', () => {
+    const message = createAssistantMessage(T)
+    message.parts = [
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+        partialEdits: true,
+      },
+    ]
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(
+      partialFrame({ tool_call_id: 'call-1', error_code: undefined }),
+    )
+    expect(emit).not.toHaveBeenCalled()
+    expect(toolParts(message)[0].partialEdits).toBe(true)
   })
 })

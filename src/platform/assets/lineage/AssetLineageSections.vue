@@ -1,20 +1,16 @@
 <template>
   <LineageOrigin
-    v-if="lineage"
+    v-if="lineage && !editedAsset"
+    class="px-5 py-3.5"
     :asset="lineage.asset"
     @open-file="emit('open', { kind: 'file', asset: $event })"
   />
-  <slot />
-  <section
+  <slot :edited-asset />
+  <AssetDetailsSection
     v-if="hasGenerationDetails"
-    class="flex flex-col gap-2.5 px-5 py-3.5"
-    :aria-label="t('assetLineage.generationDetails')"
+    :title="t('assetLineage.generationDetails')"
     :aria-busy="state.phase === 'loading'"
   >
-    <h3 class="m-0 text-xs font-medium tracking-wider text-white/70 uppercase">
-      {{ t('assetLineage.generationDetails') }}
-    </h3>
-
     <Skeleton v-if="state.phase === 'loading'" class="h-4 w-full" />
     <LineageLoadFailure
       v-else-if="state.phase === 'limited' || state.phase === 'failed'"
@@ -25,7 +21,7 @@
     <p v-else-if="isUpload" class="m-0 text-xs text-white/70">
       {{ t('assetLineage.uploaded') }}
     </p>
-  </section>
+  </AssetDetailsSection>
   <LineageSourcesCard
     v-if="sources"
     :sources
@@ -41,6 +37,7 @@ import { whenever } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AssetDetailsSection from '@/platform/assets/components/details/AssetDetailsSection.vue'
 import LineageLoadFailure from '@/platform/assets/lineage/LineageLoadFailure.vue'
 import LineageOrigin from '@/platform/assets/lineage/LineageOrigin.vue'
 import LineageRunFacts from '@/platform/assets/lineage/LineageRunFacts.vue'
@@ -69,6 +66,10 @@ const { state, reload } = useAssetLineage(() => assetId)
 
 const lineage = computed(() =>
   state.value.phase === 'ready' ? state.value.lineage : undefined,
+)
+
+const editedAsset = computed(() =>
+  lineage.value?.asset.edit ? lineage.value.asset : undefined,
 )
 
 const run = computed(() =>

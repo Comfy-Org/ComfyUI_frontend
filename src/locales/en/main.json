@@ -2676,6 +2676,7 @@
   "imageCrop": {
     "loading": "Loading...",
     "noInputImage": "No input image connected",
+    "runToSeeInputImage": "Run the workflow to see the input image",
     "cropPreviewAlt": "Crop preview",
     "ratio": "Ratio",
     "lockRatio": "Lock aspect ratio",
@@ -2994,6 +2995,21 @@
       "switchAccount": "Switch account"
     },
     "scopes": {
+      "comfy-cloud:user:read": {
+        "label": "View your account details"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "Manage jobs and run partner models using your credits"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "Access the selected workspace and others when allowed"
+      },
+      "comfy-cloud:billing:write": {
+        "label": "Manage billing, change subscriptions and buy credits"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "Sign you in to Comfy Cloud inside Desktop"
+      },
       "mcp:tools:read": {
         "label": "View available workflow tools"
       },
@@ -7365,6 +7381,16 @@
     "entryFailedReason": "ComfyUI could not start the agent: {reason}",
     "entryStartingReason": "ComfyUI is starting the agent: {reason}",
     "feedbackCaption": "Share feedback",
+    "npsSurvey": {
+      "label": "Agent feedback question",
+      "question": "How likely are you to recommend Comfy Agent to a friend or colleague?",
+      "scoreGroup": "Score from 0 to 10",
+      "scoreLabel": "{score} out of 10",
+      "low": "Not likely",
+      "high": "Very likely",
+      "reasonLabel": "What is the main reason for your score? (optional)",
+      "send": "Send"
+    },
     "creditsUsed": "Agent used {credits} credit | Agent used {credits} credits",
     "freeUseNoticeLabel": "Free use notice",
     "firstChatFreeNotice": "Try your first chat for free!",
@@ -7628,9 +7654,11 @@
     "assetFetchFailed": "{name} could not be retrieved",
     "assetNotAttachable": "Images, video, audio, 3D models, and text files can be attached",
     "attachmentCountExceeded": "Only {count} files can be attached to one message",
+    "attachmentDiscardedOnSwitch": "{name} was not attached because you switched chats before it was added. Switch back and attach it again.",
     "attachmentEmpty": "{name} is empty and could not be attached",
     "attachmentInvalidVideo": "{name} isn’t a valid video file. Remove it and try another file.",
     "attachmentNamesOverflow": "{names} and {count} more",
+    "attachmentSessionEnded": "{name} could not be uploaded because your session ended. Sign in again, then attach the file.",
     "attachmentTooLarge": "{name} is larger than {limit}",
     "attachmentTypeNotAccepted": "{name} is not a file type the agent accepts | {name} are not file types the agent accepts",
     "attachmentUnsupportedType": "{name} isn’t a file type the agent accepts. Remove it and try another file.",
@@ -7705,6 +7733,7 @@
     "workedNotConfirmedOnCanvas": "Changes not confirmed on your canvas",
     "toolNotConfirmedOnCanvas": "{tool} — not confirmed on your canvas",
     "toolOutcomeUnknown": "{tool} — outcome unknown",
+    "toolPartialScript": "Script edits partially applied. Some edits were applied and others were not.",
     "toolRunApprovalBlocked": "Workflow run blocked because approval could not be verified",
     "toolFailed": "{tool} failed",
     "workedForSeconds": "Worked for {seconds} seconds",
@@ -7733,6 +7762,7 @@
     "recoveredTurnFailed": "The agent could not complete this response.",
     "sendBusy": "A message is already being sent",
     "sendTurnInProgress": "This chat still has a response running. Wait for it to finish, or stop it, then send again.",
+    "sendAwaitingRunApproval": "Approve the card above to run, or cancel it to send a new message.",
     "retryAfterSeconds": "You can try again in {seconds}s.",
     "malformedEvent": "The agent sent an event this panel could not read",
     "coachProgress": "{current} of {total}",

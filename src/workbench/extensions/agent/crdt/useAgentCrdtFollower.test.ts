@@ -28,6 +28,7 @@ import type { DocFrameTransport, DocOpsResult } from './docFrameClient'
 import type { DeferredLinkInput } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
+import type { DocumentAbsence } from './liveGraphApplier'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
 import {
   documentMayHaveMissedFrames,
@@ -73,6 +74,7 @@ const bridgeState = (() => {
     isCatchingUp = false
     follower = {
       updatesApplied: 0,
+      claimLatestDeletions: vi.fn(),
       doc: {
         share: new Map(),
         getMap: (): { toJSON: () => object; get: (id: string) => unknown } => ({
@@ -141,8 +143,8 @@ const projectionState = vi.hoisted(() => {
         null,
     ),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
-    canvasHoldsEntitiesAbsentFromDocument: vi.fn(
-      (_workflowId: string) => false,
+    canvasAbsenceFromDocument: vi.fn(
+      (_workflowId: string): DocumentAbsence => 'none',
     ),
     revertRejected: vi.fn(
       (_workflowId: string, _ops: readonly Op[]): FrameOutcome =>
@@ -180,8 +182,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     applyCollected = projectionState.applyCollected
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
-    canvasHoldsEntitiesAbsentFromDocument =
-      projectionState.canvasHoldsEntitiesAbsentFromDocument
+    canvasAbsenceFromDocument = projectionState.canvasAbsenceFromDocument
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
     discardPending = projectionState.discardPending
@@ -192,7 +193,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
 }))
 
 vi.mock(import('./crdtLog'), { spy: true })
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: telemetryState.reportError,
@@ -203,8 +204,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { graph: null, canvas: null },
 }))
 
+import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { reportAgentSocketCredentialRefused } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 import { clearDevEvents, devEvents } from './crdtLog'
@@ -352,9 +353,9 @@ describe('useAgentCrdtFollower', () => {
       )
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
-    projectionState.canvasHoldsEntitiesAbsentFromDocument
+    projectionState.canvasAbsenceFromDocument
       .mockReset()
-      .mockReturnValue(false)
+      .mockReturnValue('none')
   })
 
   it('records only the length of an outbound frame that is not a JSON object', async () => {
@@ -552,16 +553,27 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it('BE-29908: withholds the applied sequence while the canvas holds entities the document lacks', () => {
+  it('BE-29908: reports a sequence below the document while the canvas holds an entity the document deleted', () => {
     const { unmount, appliedDocSequence } = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
     bridge().isSubscribeBaselineIntegrated = true
-    projectionState.canvasHoldsEntitiesAbsentFromDocument.mockReturnValue(true)
+    projectionState.canvasAbsenceFromDocument.mockReturnValue('removed')
+
+    expect(appliedDocSequence('wf-1')).toBe(40)
+    expect(projectionState.canvasAbsenceFromDocument).toHaveBeenCalledWith(
+      'wf-1',
+    )
+    unmount()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+  it('BE-29908: withholds the sequence while the canvas holds an entity the document never deleted', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    projectionState.canvasAbsenceFromDocument.mockReturnValue('unconfirmed')
 
     expect(appliedDocSequence('wf-1')).toBeNull()
-    expect(
-      projectionState.canvasHoldsEntitiesAbsentFromDocument,
-    ).toHaveBeenCalledWith('wf-1')
     unmount()
   })
 
@@ -2181,6 +2193,7 @@ describe('useAgentCrdtFollower', () => {
     // and clear applied state without arming a lineage replacement.
     const replacementFollower = {
       updatesApplied: 7,
+      claimLatestDeletions: vi.fn(),
       doc: {
         share: new Map(),
         getMap: () => ({ toJSON: () => ({}), get: () => undefined }),
@@ -3336,7 +3349,11 @@ describe('useAgentCrdtFollower', () => {
         actor: 'agent:turn',
         seq: 43,
       })
-      bridge().follower = { updatesApplied: 0, doc: replacementDoc }
+      bridge().follower = {
+        updatesApplied: 0,
+        claimLatestDeletions: vi.fn(),
+        doc: replacementDoc,
+      }
       dispatchFrame('follower_replaced', { workflowId: 'wf-1' })
 
       expect(
@@ -3830,11 +3847,20 @@ describe('useAgentCrdtFollower', () => {
       expect(projectionState.discardPending).toHaveBeenCalledExactlyOnceWith(
         'wf-1',
       )
+      expect(bridge().follower.claimLatestDeletions).toHaveBeenCalledOnce()
       expect(status().outcomes).toMatchObject({
         received: 1,
         applied: 0,
         skipped: 1,
       })
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 43,
+        actor: 'human:someone-else:tab',
+        catchUp: false,
+      })
+      expect(bridge().follower.claimLatestDeletions).toHaveBeenCalledOnce()
       unmount()
     })
 

@@ -505,6 +505,9 @@ export class ComfyWorkflow extends UserFile {
    */
   activeMode: AppMode | null = null
   shareId?: string
+  searchId?: string
+  searchSessionId?: string
+  templateName?: string
   legacyId?: string
   readonly saveNamePrompt: SaveNamePrompt = {
     title: 'workflowService.saveWorkflow',
@@ -618,6 +621,9 @@ export class ComfyWorkflow extends UserFile {
     } finally {
       this.changeTracker = null
       this.activeMode = null
+      this.searchId = undefined
+      this.searchSessionId = undefined
+      this.templateName = undefined
       super.unload()
     }
   }

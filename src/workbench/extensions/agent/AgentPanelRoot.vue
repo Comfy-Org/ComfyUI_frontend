@@ -2,7 +2,6 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
 import { until, useClipboard, useEventListener } from '@vueuse/core'
 
 import './agentPanel.css'
@@ -35,7 +34,6 @@ import { transientReadReporting } from '@/platform/billing/composables/transient
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePlanCreditLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
-import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -74,10 +72,6 @@ import {
   produceErrorReport,
 } from '@/workbench/extensions/agent/utils/errorReportAttachment'
 
-import {
-  AGENT_LOW_ALLOWANCE_CENTS,
-  isAgentAllowanceLow,
-} from './agentLowAllowance'
 import { toSocketIdentity, useAgentPageSession } from './agentPageSession'
 import {
   agentBoundWorkflowActiveKey,
@@ -99,6 +93,7 @@ import { useAgentDraftSubmission } from './composables/agent/useAgentDraftSubmis
 import { useAgentGraphActivityPresentation } from './composables/agent/useAgentGraphActivityPresentation'
 import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferences'
 import { useAgentOnboardingPresentation } from './composables/agent/useAgentOnboardingPresentation'
+import { useAgentPaywallPresentation } from './composables/agent/useAgentPaywallPresentation'
 import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
 import { useAgentSaveAsTargetFollow } from './composables/agent/useAgentSaveAsTargetFollow'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
@@ -123,17 +118,12 @@ import { useBillingIdentity } from './composables/useBillingIdentity'
 import { attachAgentWriteOverwriteWatch } from './crdt/agentWriteOverwrites'
 import { startCrdtLog } from './crdt/crdtLog'
 import type { CrdtLogLevel } from './crdt/crdtLogLevel'
-import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import type { AgentWsEvent } from './schemas/agentApiSchema'
-import { isCreditsStopPart } from './services/agent/agentMessageParts'
-import type { AgentPaywallAction } from './services/agent/agentPaywallPresentation'
+import { recordAgentNpsCompletedTurn } from './services/agent/agentNpsSurvey'
 import {
   DEFAULT_AGENT_PAYWALL_PRESENTATION,
   UNRESOLVED_AGENT_PAYWALL_PRESENTATION,
   resolveAgentPaywallPresentation,
-  toAgentPaywallCta,
-  toAgentPaywallReason,
-  toAgentPaywallRemediation,
 } from './services/agent/agentPaywallPresentation'
 import { createAgentRestClient } from './services/agent/agentRestClient'
 import { toolCanClaimCanvasContent } from './services/agent/agentToolClassification'
@@ -150,10 +140,6 @@ import { useAgentPanelRenderStore } from './stores/agent/agentPanelRenderStore'
 import { useAgentPanelStore } from './stores/agent/agentPanelStore'
 import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
-import {
-  isCreditTransitionNoticeShown,
-  isInitialNoGrant,
-} from './stores/agent/creditTransitionNoticeState'
 import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
 import type { ActiveTab } from './types/activeTab'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
@@ -206,7 +192,6 @@ onBeforeUnmount(() => {
   errorAttachRun++
   invalidateNodeAsks()
 })
-const { open: openAccountPrecondition } = useAccountPreconditionDialog()
 const { workspaceRole } = useWorkspaceUI()
 const {
   subscription,
@@ -302,78 +287,7 @@ retainIdentity({
       level: 'warning',
     }),
 })
-function onPaywallAction(
-  action: AgentPaywallAction,
-  surface: AgentPaywallSurface,
-): void {
-  useTelemetry()?.trackAgentPaywallCtaClicked({
-    cta: toAgentPaywallCta(action),
-    surface,
-  })
-  if (action === 'addCredits') {
-    if (canTopUp.value) {
-      useTelemetry()?.trackAddApiCreditButtonClicked({
-        source: 'agent_paywall',
-      })
-    }
-    openAccountPrecondition('credits', { source: 'agent_paywall' })
-    return
-  }
-  useTelemetry()?.trackSubscription('subscribe_clicked', {
-    current_tier: subscriptionTier.value?.toLowerCase(),
-    reason: 'agent_paywall',
-  })
-  openAccountPrecondition('subscription', { source: 'agent_paywall' })
-}
-
-const { messages: conversationMessages, entries: conversationEntries } =
-  storeToRefs(conversationStore)
-watch(
-  () =>
-    // Gated on the read having *settled*, which includes settling as
-    // unavailable. `snapshotAuthoritative` is narrower — it excludes that
-    // outage state — and gating on it stranded those sessions: the paywall
-    // still renders, an owner still gets the fallback Add credits CTA, and its
-    // click is still reported, so the funnel saw CTAs with no impression.
-    capabilityReadSettled.value
-      ? [
-          ...conversationMessages.value
-            .filter((message) => message.parts.some(isCreditsStopPart))
-            .map((message) => ({
-              id: message.id,
-              surface: message.parts.some((part) => part.type === 'paywall')
-                ? ('refused_send' as const)
-                : ('credits_exhausted' as const),
-            })),
-          ...conversationEntries.value.flatMap((entry) =>
-            entry.role === 'user' &&
-            entry.pending?.status === 'failed' &&
-            entry.pending.failure?.kind === 'paywall' &&
-            !entry.pending.paywallResolved
-              ? [{ id: entry.id, surface: 'refused_send' as const }]
-              : [],
-          ),
-        ]
-      : [],
-  (creditsStops) => {
-    const telemetry = useTelemetry()
-    if (!telemetry) return
-    for (const { id, surface } of creditsStops) {
-      if (!conversationStore.claimPaywallImpression(id)) continue
-      telemetry.trackAgentPaywallShown({
-        // An unavailable read leaves `canTopUp` guessing true for an owner, so
-        // the presentation would name a confident reason drawn from a fallback
-        // rather than from capabilities. Report the impression as `unknown`.
-        reason: snapshotAuthoritative.value
-          ? toAgentPaywallReason(paywallPresentation.value)
-          : 'unknown',
-        surface,
-      })
-    }
-  },
-  { immediate: true },
-)
-
+const { messages: conversationMessages } = storeToRefs(conversationStore)
 /**
  * The standing credit-exhaustion surface.
  *
@@ -393,15 +307,9 @@ watch(
  * nothing.
  */
 const agentHasFunds = computed(() => subscription.value?.agentHasFunds)
-const agentScopedHasFunds = computed(
-  () => subscription.value?.agentScopedHasFunds,
-)
 const creditsExhausted = computed(() => {
   if (!consentAccepted.value) return false
   if (billingType.value !== 'workspace') return false
-  // Same gate as the impression report above: an unsettled read cannot say
-  // which presentation is right, and a card naming the wrong remediation is
-  // worse than no card.
   if (!capabilityReadSettled.value) return false
   if (agentHasFunds.value !== false) return false
   if (
@@ -415,45 +323,13 @@ const creditsExhausted = computed(() => {
     paywallPresentation.value.kind,
   )
 })
-
-const unresolvedPaywallPending = computed(() =>
-  conversationEntries.value.some(
-    (entry) =>
-      (entry.role === 'assistant' &&
-        entry.parts.some((part) => part.type === 'paywall')) ||
-      (entry.role === 'user' &&
-        entry.pending?.status === 'failed' &&
-        entry.pending.failure?.kind === 'paywall' &&
-        !entry.pending.paywallResolved),
-  ),
+const creditTransitionBillingEligible = computed(
+  () =>
+    billingType.value === 'workspace' &&
+    canAccessSubscriptionFeatures.value &&
+    subscription.value?.agentScopedHasFunds === false &&
+    agentHasFunds.value === true,
 )
-
-/**
- * Suppressed while the latest transcript entry is an unresolved inline card:
- * the two render the same copy. An older card may be scrolled away and must not
- * hide the standing recovery path after a later server-side refusal.
- */
-const latestEntryHasPaywall = computed(() => {
-  const latestEntry = conversationEntries.value.at(-1)
-  if (!latestEntry) return false
-  if (latestEntry.role === 'assistant')
-    return latestEntry.parts.some(isCreditsStopPart)
-  return (
-    latestEntry.pending?.status === 'failed' &&
-    latestEntry.pending.failure?.kind === 'paywall' &&
-    !latestEntry.pending.paywallResolved
-  )
-})
-const threadHasUserMessage = computed(() =>
-  conversationEntries.value.some((entry) => entry.role === 'user'),
-)
-
-const showStandingPaywall = computed(() => {
-  if (!creditsExhausted.value || !threadHasUserMessage.value) return false
-  if (agentPanelStore.hasPendingFundsRecheck(billingIdentity.value))
-    return false
-  return !latestEntryHasPaywall.value
-})
 
 const agentPanelStore = useAgentPanelStore()
 const billingIdentity = useBillingIdentity()
@@ -463,69 +339,39 @@ watch(billingIdentity, () => {
   agentPanelStore.reportedExhaustionIdentity = null
 })
 
-const showCreditTransitionNotice = computed(
-  () =>
-    isCreditTransitionNoticeShown(
-      agentPanelStore.creditTransitionNotice,
-      billingIdentity.value,
-    ) &&
-    consentAccepted.value &&
-    billingType.value === 'workspace' &&
-    capabilityReadSettled.value &&
-    canAccessSubscriptionFeatures.value &&
-    agentScopedHasFunds.value === false &&
-    agentHasFunds.value === true,
-)
-
-const showAgentCostNotice = computed(
-  () =>
-    isInitialNoGrant(
-      agentPanelStore.creditTransitionNotice,
-      billingIdentity.value,
-    ) &&
-    consentAccepted.value &&
-    capabilityReadSettled.value &&
-    subscription.value?.agentScopedHasFundsAuthoritative === true &&
-    agentScopedHasFunds.value === false &&
-    agentHasFunds.value !== undefined &&
-    !unresolvedPaywallPending.value &&
-    !showStandingPaywall.value,
-)
-
-function onDismissCreditTransitionNotice(): void {
-  if (!agentPanelStore.dismissCreditTransitionNotice(billingIdentity.value))
-    return
-  useTelemetry()?.trackAgentCreditTransitionNotice({ action: 'dismissed' })
-}
-
-function onCreditTransitionNoticeShown(): void {
-  const telemetry = useTelemetry()
-  if (!telemetry) return
-  if (
-    !agentPanelStore.claimCreditTransitionNoticeImpression(
-      billingIdentity.value,
-    )
-  )
-    return
-  telemetry.trackAgentCreditTransitionNotice({ action: 'shown' })
-}
-
-function onStandingPaywallShown(): void {
-  if (
-    !showStandingPaywall.value ||
-    agentPanelStore.reportedExhaustionIdentity === billingIdentity.value
-  )
-    return
-  const telemetry = useTelemetry()
-  if (!telemetry) return
-  agentPanelStore.reportedExhaustionIdentity = billingIdentity.value
-  telemetry.trackAgentPaywallShown({
-    reason: snapshotAuthoritative.value
-      ? toAgentPaywallReason(paywallPresentation.value)
-      : 'unknown',
-    surface: 'credits_exhausted',
-  })
-}
+const {
+  freeUseGrantActive,
+  showStandingPaywall,
+  showCreditTransitionNotice,
+  showAgentCostNotice,
+  showLowAllowanceNotice,
+  lowAllowanceRemediation,
+  freeUsePlacement,
+  onPaywallAction,
+  onStandingPaywallShown,
+  onCreditTransitionNoticeShown,
+  onDismissCreditTransitionNotice,
+  onLowAllowanceNoticeShown,
+  onDismissLowAllowanceNotice,
+  onFreeUseNotice,
+} = useAgentPaywallPresentation({
+  billing: {
+    subscription,
+    tier: subscriptionTier,
+    type: billingType,
+    balance: billingBalance,
+  },
+  capabilities: {
+    canTopUp,
+    isReady: capabilityReadSettled,
+    snapshotAuthoritative,
+  },
+  paywallPresentation,
+  creditsExhausted,
+  creditTransitionBillingEligible,
+  consentAccepted: () => consentAccepted.value,
+  billingIdentity,
+})
 
 const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
@@ -989,6 +835,7 @@ const { activeTurnId: conversationTurnId } = storeToRefs(conversationStore)
 
 conversationStore.setTurnTabResolver(turnTab)
 const { clearTurnSignals } = useAgentTabSignals({ onIdentityChange })
+conversationStore.onTurnCompleted(() => recordAgentNpsCompletedTurn())
 
 const boundCanvasNodeCount = ref(0)
 function readBoundCanvasNodeCount(): void {
@@ -1171,74 +1018,6 @@ onBeforeUnmount(() => {
 })
 
 const { copy } = useClipboard({ legacy: true })
-
-const { variant: freeUseVariant, reportNotice: onFreeUseNotice } =
-  useFreeUsePlacement(isCloud)
-
-const freeUseGrantActive = computed(
-  () =>
-    subscription.value?.agentScopedHasFundsAuthoritative === true &&
-    subscription.value.agentScopedHasFunds === true,
-)
-
-/**
- * The free Agent allowance is still drawable but below one typical turn, and
- * no shared credits back it, so the next request may be refused partway.
- */
-const agentAllowanceLow = computed(
-  () =>
-    consentAccepted.value &&
-    billingType.value === 'workspace' &&
-    capabilityReadSettled.value &&
-    freeUseGrantActive.value &&
-    subscription.value?.hasFunds === false &&
-    isAgentAllowanceLow(billingBalance.value?.agentScopedBalanceCents),
-)
-const showLowAllowanceNotice = computed(
-  () =>
-    agentAllowanceLow.value &&
-    !agentPanelStore.dismissedLowAllowanceIdentities.has(
-      billingIdentity.value,
-    ) &&
-    !unresolvedPaywallPending.value &&
-    !showStandingPaywall.value,
-)
-watch(
-  [billingIdentity, () => billingBalance.value?.agentScopedBalanceCents],
-  ([identity, cents]) => {
-    if (cents === undefined || cents < AGENT_LOW_ALLOWANCE_CENTS) return
-    agentPanelStore.dismissedLowAllowanceIdentities.delete(identity)
-    agentPanelStore.reportedLowAllowanceIdentities.delete(identity)
-  },
-  { immediate: true },
-)
-const lowAllowanceRemediation = computed(() =>
-  toAgentPaywallRemediation(paywallPresentation.value),
-)
-function onDismissLowAllowanceNotice(): void {
-  agentPanelStore.dismissedLowAllowanceIdentities.add(billingIdentity.value)
-}
-function onLowAllowanceNoticeShown(): void {
-  if (agentPanelStore.reportedLowAllowanceIdentities.has(billingIdentity.value))
-    return
-  const telemetry = useTelemetry()
-  if (!telemetry) return
-  agentPanelStore.reportedLowAllowanceIdentities.add(billingIdentity.value)
-  telemetry.trackAgentPaywallShown({
-    reason: snapshotAuthoritative.value
-      ? toAgentPaywallReason(paywallPresentation.value)
-      : 'unknown',
-    surface: 'low_allowance',
-  })
-}
-
-const freeUsePlacement = computed(() =>
-  !freeUseGrantActive.value ||
-  unresolvedPaywallPending.value ||
-  agentAllowanceLow.value
-    ? 'control'
-    : freeUseVariant.value,
-)
 
 function onFeedback(turnId: string, vote: 'up' | 'down' | null): void {
   const message = entries.value.find(
