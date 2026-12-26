@@ -117,6 +117,25 @@ describe('deriveWorkflowFile', () => {
     await expect(deriveWorkflowFile(imageFile())).resolves.toBeUndefined()
   })
 
+  it('measures the workflow ceiling in UTF-8 bytes, not code units', async () => {
+    // 6 Mi two-byte characters: under the ceiling in code units, over it in bytes.
+    const raw = JSON.stringify({
+      ...WORKFLOW,
+      extra: { description: '\u00e9'.repeat(6 * 1024 * 1024) },
+    })
+    expect(raw.length).toBeLessThan(10 * 1024 * 1024)
+    mockParser.mockResolvedValue({ workflow: raw })
+    const report = vi.fn()
+
+    await expect(
+      deriveWorkflowFile(imageFile(), report),
+    ).resolves.toBeUndefined()
+    expect(report).toHaveBeenCalledWith({
+      outcome: 'too_large',
+      workflowBytes: new TextEncoder().encode(raw).byteLength,
+    })
+  })
+
   it('never lets a parser failure block the image', async () => {
     mockParser.mockRejectedValue(new Error('unreadable container'))
     await expect(deriveWorkflowFile(imageFile())).resolves.toBeUndefined()

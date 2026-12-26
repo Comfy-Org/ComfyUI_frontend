@@ -149,12 +149,16 @@ function looksLikeApiPrompt(value: unknown): boolean {
   }
   if (typeof prompt !== 'object' || prompt === null || Array.isArray(prompt))
     return false
-  return Object.values(prompt).some(
-    (node) =>
-      typeof node === 'object' &&
-      node !== null &&
-      'class_type' in node &&
-      typeof node.class_type === 'string',
+  const nodes = Object.values(prompt)
+  return (
+    nodes.length > 0 &&
+    nodes.every(
+      (node) =>
+        typeof node === 'object' &&
+        node !== null &&
+        'class_type' in node &&
+        typeof node.class_type === 'string',
+    )
   )
 }
 
