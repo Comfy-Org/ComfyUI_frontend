@@ -308,6 +308,9 @@ const SYNCED_APPEARANCE_FIELDS = [
 
 const AGENT_APPLY_TAGS = { subsystem: 'agent-crdt', layer: 'graph-api' }
 
+/** Failure kind of a remote delete the graph refused to carry out. */
+export const REFUSED_NODE_DELETE = 'agent_node_delete_refused'
+
 type DocNode = {
   id: string
   type: string
@@ -2235,9 +2238,17 @@ export class LiveGraphApplier {
     )
   }
 
+  /**
+   * A removal the graph refuses, such as a view that cannot leave the last
+   * instance's definition, leaves the node in place. That counts as a failure
+   * so the projection keeps the frame and replays the deletion later.
+   */
   private deleteNode(graph: LGraph, id: string): void {
     const node = graph.getNodeById(toNodeId(id))
-    if (node) graph.remove(node)
+    if (!node) return
+    graph.remove(node)
+    if (graph.getNodeById(node.id) === node)
+      this.incrementFailureCount(REFUSED_NODE_DELETE)
   }
 
   private applyGroups(

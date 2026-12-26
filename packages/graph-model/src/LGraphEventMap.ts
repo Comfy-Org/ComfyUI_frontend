@@ -52,6 +52,14 @@ export interface LGraphEventMap {
     closingGraph: LGraph | Subgraph
   }
 
+  /**
+   * Dispatched on the root graph when a view stops showing `graph`, which is
+   * the root graph or one of its subgraphs.
+   */
+  'canvas:detached': {
+    graph: LGraph | Subgraph
+  }
+
   'node:added': {
     node: LGraphNode
   }

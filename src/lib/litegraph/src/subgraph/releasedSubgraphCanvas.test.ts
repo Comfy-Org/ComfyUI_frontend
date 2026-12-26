@@ -158,3 +158,18 @@ describe('releasing a subgraph the canvas is viewing', () => {
     expect(reportError).toHaveBeenCalledOnce()
   })
 })
+
+describe('detaching a view', () => {
+  it('tells the root graph which graph the view left', () => {
+    const { rootGraph, subgraph, canvas } = createOpenSubgraph()
+    const left: unknown[] = []
+    rootGraph.events.addEventListener('canvas:detached', (event) =>
+      left.push(event.detail.graph),
+    )
+
+    subgraph.detachCanvas(canvas)
+    subgraph.detachCanvas(canvas)
+
+    expect(left).toEqual([subgraph])
+  })
+})

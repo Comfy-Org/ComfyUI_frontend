@@ -959,10 +959,10 @@ export class LGraph
   detachCanvas(canvas: LGraphCanvas): void {
     canvas.graph = null
     const canvases = this.list_of_graphcanvas
-    if (canvases) {
-      const pos = canvases.indexOf(canvas)
-      if (pos !== -1) canvases.splice(pos, 1)
-    }
+    const pos = canvases ? canvases.indexOf(canvas) : -1
+    if (!canvases || pos === -1) return
+    canvases.splice(pos, 1)
+    this.rootGraph.events.dispatch('canvas:detached', { graph: this })
   }
 
   /**
