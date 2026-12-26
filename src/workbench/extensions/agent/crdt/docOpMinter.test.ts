@@ -112,6 +112,18 @@ class TestAutogrowSink extends LGraphNode {
   }
 }
 
+/**
+ * A custom node whose first input is unnamed (read as '') and whose next is a
+ * widget input the document lacks, also named ''.
+ */
+class TestEmptyNamedSink extends LGraphNode {
+  constructor() {
+    super('Test Empty Named Sink')
+    this.addInput('', '*')
+    this.addInput('', '*', { widget: { name: '' } })
+  }
+}
+
 class TestIntSource extends LGraphNode {
   constructor() {
     super('Test Int Source')
@@ -3009,7 +3021,7 @@ describe('attachDocOpMinter', () => {
     it('reports the input only while an edit on it waits for the grown slot', async () => {
       const { sources, sink, doc, grow } = await sentGrow()
       const defers = (graphId: string = graph.id) =>
-        minter.defersLinkIntent(graphId, sink.id, IMAGE_3)
+        minter.defersLinkIntent(graphId, sink.id, IMAGE_3, 3)
       expect(defers()).toBe(false)
 
       sources[0].connect(0, sink, 3)
@@ -3017,7 +3029,9 @@ describe('attachDocOpMinter', () => {
       expect(minted).toEqual([])
       expect(defers()).toBe(true)
       expect(defers('another-root-graph')).toBe(false)
-      expect(minter.defersLinkIntent(graph.id, sink.id, 'image_1')).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, 'image_1', 1)).toBe(
+        false,
+      )
 
       expect(applyMinted(doc, grow)).toEqual(['applied'])
       expect(defers()).toBe(true)
@@ -3039,11 +3053,11 @@ describe('attachDocOpMinter', () => {
       const { sources, sink, doc } = await sentGrow()
       sources[0].connect(0, sink, 3)
       await afterFlush()
-      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3, 3)).toBe(true)
 
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
 
-      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3, 3)).toBe(false)
       expect(minted).toEqual([])
       expect(endedLinkIntents).toEqual([
         { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 },
@@ -3055,7 +3069,7 @@ describe('attachDocOpMinter', () => {
       const { sink, doc, grow } = await sentGrow()
       sink.disconnectInput(3)
       await afterFlush()
-      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3, 3)).toBe(true)
 
       expect(applyMinted(doc, grow)).toEqual(['applied'])
       let released = false
@@ -3069,12 +3083,72 @@ describe('attachDocOpMinter', () => {
       }
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
 
-      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3, 3)).toBe(false)
       expect(minted).toEqual([])
       expect(endedLinkIntents).toEqual([
         { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 },
       ])
       doc.destroy()
+    })
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431166
+  describe('a deferred link edit on an empty-named input beside an unnamed one', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+    })
+
+    async function deferredOnGrownInput() {
+      const sources = [new TestSource(), new TestSource(), new TestSource()]
+      const sink = new TestEmptyNamedSink()
+      withGraphIntentSource('load', () => {
+        for (const source of sources) graph.add(source)
+        graph.add(sink)
+        sources[0].connect(0, sink, 0)
+      })
+      let sinkInputs: (string | undefined)[] = [undefined]
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? sinkInputs : []
+      sources[1].connect(0, sink, 1)
+      await afterFlush()
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'connect', grow: expect.anything() }),
+      ])
+      minted.length = 0
+      sources[2].connect(0, sink, 1)
+      await afterFlush()
+      expect(minted).toEqual([])
+      return {
+        sources,
+        sink,
+        setDocumentInputs: (names: (string | undefined)[]) => {
+          sinkInputs = names
+        },
+      }
+    }
+
+    it('holds only the grown input, not the unnamed input before it', async () => {
+      const { sink } = await deferredOnGrownInput()
+
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(true)
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 0)).toBe(false)
+    })
+
+    it('waits for the grown input rather than an empty name the document already shows', async () => {
+      const { sources, sink, setDocumentInputs } = await deferredOnGrownInput()
+
+      // The document now names the first input '', but has not grown.
+      setDocumentInputs([''])
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(minted).toEqual([])
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(true)
+
+      setDocumentInputs(['', ''])
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(false)
+      expect(minted).toContainEqual(
+        expect.objectContaining({ op: 'connect', from_node: sources[2].id }),
+      )
     })
   })
 

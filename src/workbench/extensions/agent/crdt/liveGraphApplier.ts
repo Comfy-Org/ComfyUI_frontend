@@ -244,6 +244,8 @@ export interface HeldLinkInput {
   graphId: string
   nodeId: string
   inputName: string
+  /** The live index, which tells apart inputs that share the empty name. */
+  inputSlot: number
   linkId: number
 }
 
@@ -2027,6 +2029,7 @@ export class LiveGraphApplier {
     graph: LGraph,
     target: LGraphNode,
     inputName: string | undefined,
+    inputSlot: number,
     linkId: number,
   ): boolean {
     if (
@@ -2035,6 +2038,7 @@ export class LiveGraphApplier {
         graphId: graph.id,
         nodeId: String(target.id),
         inputName,
+        inputSlot,
         linkId,
       })
     )
@@ -2054,6 +2058,7 @@ export class LiveGraphApplier {
         graphId: graph.id,
         nodeId: String(link.target_id),
         inputName,
+        inputSlot: link.target_slot,
         linkId: link.id,
       }) ??
         false)
@@ -4334,7 +4339,8 @@ export class LiveGraphApplier {
       readDocSlotNames(doc, link.target, 'inputs'),
       link.targetSlot,
     )
-    if (this.holdsDocLink(graph, target, targetName, link.id)) return 'held'
+    if (this.holdsDocLink(graph, target, targetName, targetSlot, link.id))
+      return 'held'
     const originSlot = liveOutputSlot(
       origin,
       readDocSlotNames(doc, link.origin, 'outputs'),

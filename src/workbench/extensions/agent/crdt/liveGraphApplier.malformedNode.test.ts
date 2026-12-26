@@ -646,6 +646,44 @@ describe('LiveGraphApplier unnamed slots in a user workflow', () => {
     expect(origins).toEqual([null, toNodeId(1)])
   })
 
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431166
+  it('asks about a held link by the input it lands on, not only its empty name', () => {
+    const graph = new LGraph()
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [
+          { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+          {
+            id: NODE_ID,
+            type: 'Anything Everywhere',
+            pos: [400, 0],
+            size: [200, 100],
+            inputs: [{ link: 31 }],
+          },
+        ],
+        links: [[31, 1, 0, NODE_ID, 0, '*']],
+      },
+      CATALOG,
+    )
+    // A pending local edit on another input that is also named ''.
+    const holdsLocalLink = vi.fn(
+      ({ inputName, inputSlot }: { inputName: string; inputSlot: number }) =>
+        inputName === '' && inputSlot === 1,
+    )
+    const applier = new LiveGraphApplier({
+      getGraph: () => graph,
+      holdsLocalLink,
+    })
+
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    expect(holdsLocalLink).toHaveBeenCalledWith(
+      expect.objectContaining({ inputName: '', inputSlot: 0, linkId: 31 }),
+    )
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    expect(node?.inputs[0].link).toBe(31)
+  })
+
   it('still skips an unnamed user-workflow slot whose type is null', () => {
     const { graph, applyCollected } = setup({
       nodes: [sinkNode({ type: null, link: null })],
