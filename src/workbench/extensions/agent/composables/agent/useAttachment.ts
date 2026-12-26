@@ -106,7 +106,9 @@ export interface UseAttachmentOptions {
   ) => readonly ComposerAttachment[] | undefined
   stageForSource?: (sourceId: string, attachment: ComposerAttachment) => boolean
   removedSourceKeys?: () => readonly string[]
-  remembersRemovedSource?: (sourceKey: string) => boolean
+  removedSourceFiles?: () => readonly FileEvidence[]
+  recordFile?: (id: string, file: File) => void
+  stagedFile?: (id: string) => File | undefined
   update: (id: string, patch: Partial<ComposerAttachment>) => void
   remove: (id: string) => void
 }
@@ -216,7 +218,7 @@ function fileSourceKey(file: File): string {
   return `file:${JSON.stringify([file.name, file.size, file.lastModified, file.type])}`
 }
 
-interface FileEvidence {
+export interface FileEvidence {
   key: string
   file: File
 }
@@ -271,9 +273,12 @@ export function useAttachment(options: UseAttachmentOptions) {
   const uploadQueues = new Map<string, UploadQueue>()
   const uploaded = new Map<string, Map<string, UploadResult>>()
   const contentHashes = new WeakMap<File, Promise<string>>()
-  const stagedFiles = new Map<string, FileEvidence>()
+  const localFiles = new Map<string, File>()
+  const recordFile =
+    options.recordFile ?? ((id: string, file: File) => localFiles.set(id, file))
+  const stagedFile = options.stagedFile ?? ((id: string) => localFiles.get(id))
   const admittingScopes = ref<string[]>([])
-  let admissions = Promise.resolve()
+  const admissions = new Map<string, Promise<void>>()
   let admissionEpoch = 0
   let unreadableCount = 0
   let uploadGeneration = 0
@@ -749,32 +754,30 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (admission !== 'admitted') return { file, outcome: admission }
     if (!supported) {
       const id = stageUnsupported(file.name, sourceKey)
-      if (id) stagedFiles.set(id, { key: sourceKey, file })
+      if (id) recordFile(id, file)
       return { file, outcome: id ? 'staged' : 'duplicate' }
     }
     const id = stage(file.name, sourceKey)
-    if (id) stagedFiles.set(id, { key: sourceKey, file })
+    if (id) recordFile(id, file)
     return id ? { file, outcome: 'upload', id } : { file, outcome: 'duplicate' }
   }
 
   function sourceKeysFor(files: readonly File[]): string[] | Promise<string[]> {
+    if (options.recordFile === undefined)
+      for (const id of localFiles.keys())
+        if (!hasOwnedSource(id)) localFiles.delete(id)
     const keys = files.map(fileSourceKey)
-    for (const [id, { key }] of stagedFiles)
-      if (!hasOwnedSource(id) && !options.remembersRemovedSource?.(key))
-        stagedFiles.delete(id)
     const staged = options.staged()
-    const removedKeys = new Set(options.removedSourceKeys?.())
     const current = staged.flatMap((item) => {
-      const evidence = stagedFiles.get(item.id)
-      return evidence && item.sourceKey
-        ? [{ key: item.sourceKey, file: evidence.file }]
-        : []
+      const file = stagedFile(item.id)
+      return file && item.sourceKey ? [{ key: item.sourceKey, file }] : []
     })
-    const removed = Array.from(stagedFiles).flatMap(([id, evidence]) =>
-      removedKeys.has(evidence.key) && !hasOwnedSource(id) ? [evidence] : [],
+    const taken = new Set(staged.flatMap(({ sourceKey }) => sourceKey ?? []))
+    const removed = (options.removedSourceFiles?.() ?? []).filter(
+      ({ key }) => !taken.has(key),
     )
     const needsContent = (file: File, index: number) =>
-      !isRejectedBySize(file) &&
+      !skipsComparison(file) &&
       ([...current, ...removed].some(
         (other) =>
           sharesFileMetadata(keys[index], other.key) && other.file !== file,
@@ -782,15 +785,22 @@ export function useAttachment(options: UseAttachmentOptions) {
         files.some(
           (other, j) => j < index && keys[j] === keys[index] && other !== file,
         ))
-    if (!files.some(needsContent)) return keys
-    const taken = new Set(staged.flatMap(({ sourceKey }) => sourceKey ?? []))
+    if (!files.some(needsContent))
+      return keys.map(
+        (key, index) =>
+          removed.find(
+            (other) =>
+              other.file === files[index] && sharesFileMetadata(key, other.key),
+          )?.key ?? key,
+      )
     return contentAwareSourceKeys(files, keys, current, removed, taken)
   }
 
-  function isRejectedBySize(file: File): boolean {
+  function skipsComparison(file: File): boolean {
     return (
-      isAgentAttachable(file) &&
-      (file.size === 0 || exceedsAttachmentLimit(file))
+      !isAgentAttachable(file) ||
+      file.size === 0 ||
+      exceedsAttachmentLimit(file)
     )
   }
 
@@ -806,7 +816,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       const key = keys[index]
       const rivalOf = (other: FileEvidence) =>
         sharesFileMetadata(key, other.key)
-      const assigned = isRejectedBySize(file)
+      const assigned = skipsComparison(file)
         ? key
         : await contentAwareKey(
             file,
@@ -816,7 +826,7 @@ export function useAttachment(options: UseAttachmentOptions) {
             taken,
           )
       result.push(assigned)
-      if (isRejectedBySize(file)) continue
+      if (skipsComparison(file)) continue
       taken.add(assigned)
       current.push({ key: assigned, file })
     }
@@ -938,35 +948,43 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function uploadFiles(files: Iterable<File>): Promise<string[]> {
     const picked = Array.from(files)
     const scope = currentDraftScope()
-    const keys =
-      admittingScopes.value.length === 0 ? sourceKeysFor(picked) : undefined
+    const keys = admittingScopes.value.includes(scope)
+      ? undefined
+      : sourceKeysFor(picked)
     if (Array.isArray(keys)) return stageAndUpload(picked, keys, scope)
-    const sourceKeys = await admitInOrder(picked, scope)
-    return sourceKeys ? stageAndUpload(picked, sourceKeys, scope) : []
+    const epoch = admissionEpoch
+    const sourceKeys = await admitInOrder(picked, scope, epoch)
+    if (!sourceKeys || !isAdmissionCurrent(scope, epoch)) return []
+    return stageAndUpload(picked, sourceKeys, scope)
+  }
+
+  function isAdmissionCurrent(scope: string, epoch: number): boolean {
+    return epoch === admissionEpoch && currentDraftScope() === scope
   }
 
   async function admitInOrder(
     picked: readonly File[],
     scope: string,
+    epoch: number,
   ): Promise<string[] | undefined> {
-    const epoch = admissionEpoch
     admittingScopes.value = [...admittingScopes.value, scope]
-    const turn = admissions.then(async () => {
+    const turn = (admissions.get(scope) ?? Promise.resolve()).then(async () => {
       for (;;) {
         const before = admissionState()
         const keys = await sourceKeysFor(picked)
-        if (epoch !== admissionEpoch || currentDraftScope() !== scope)
-          return undefined
+        if (!isAdmissionCurrent(scope, epoch)) return undefined
         if (admissionState() === before) return keys
       }
     })
-    admissions = turn.then(
+    const settled = turn.then(
       () => undefined,
       () => undefined,
     )
+    admissions.set(scope, settled)
     try {
       return await turn
     } finally {
+      if (admissions.get(scope) === settled) admissions.delete(scope)
       const at = admittingScopes.value.indexOf(scope)
       admittingScopes.value = admittingScopes.value.filter((_, i) => i !== at)
     }

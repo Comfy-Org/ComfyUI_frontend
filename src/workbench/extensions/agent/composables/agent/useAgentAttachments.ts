@@ -99,7 +99,9 @@ export function useAgentAttachments({
     stagedForSource: composerStore.attachmentsOwning,
     stageForSource: composerStore.addAttachmentForSource,
     removedSourceKeys: composerStore.removedSourceKeys,
-    remembersRemovedSource: composerStore.remembersRemovedSource,
+    removedSourceFiles: composerStore.removedSourceFiles,
+    recordFile: composerStore.recordAttachmentFile,
+    stagedFile: composerStore.attachmentFile,
     update: composerStore.updateAttachment,
     remove: composerStore.removeAttachment,
   })

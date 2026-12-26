@@ -1,6 +1,7 @@
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, describe, expect, it, vi } from 'vitest'
+import { ref, watch } from 'vue'
 
 import {
   AgentApiError,
@@ -196,7 +197,9 @@ describe('useAttachment', () => {
         stagedForSource: store.attachmentsOwning,
         stageForSource: store.addAttachmentForSource,
         removedSourceKeys: store.removedSourceKeys,
-        remembersRemovedSource: store.remembersRemovedSource,
+        removedSourceFiles: store.removedSourceFiles,
+        recordFile: store.recordAttachmentFile,
+        stagedFile: store.attachmentFile,
         update: store.updateAttachment,
         remove: store.removeAttachment,
         ...extra,
@@ -298,6 +301,143 @@ describe('useAttachment', () => {
       expect(refs(store)).toEqual(['other', 'gold'])
       await addFiles([twin('red!')])
       expect(refs(store)).toEqual(['red!', 'other', 'gold'])
+    })
+
+    const anchor = (body: string) =>
+      new File([body], 'anchor.png', { type: 'image/png', lastModified: 2 })
+
+    it('tells twins apart after the panel is reopened', async () => {
+      const first = setup()
+      await first.addFiles([twin('red!')])
+      const reopened = setup()
+      await expect(reopened.addFiles([twin('blue')])).resolves.toBe(true)
+      expect(refs(reopened.store)).toEqual(['red!', 'blue'])
+      expect(reopened.onDuplicate).not.toHaveBeenCalled()
+    })
+
+    it('does not give a file the place another chat remembers', async () => {
+      const { store, addFiles } = setup()
+      store.activateDraft('a')
+      await addFiles([twin('red!')])
+      await addFiles([anchor('in-a')])
+      store.removeAttachment(store.attachments[0].id)
+      store.activateDraft('b')
+      await addFiles([twin('blue')])
+      await addFiles([anchor('in-b')])
+      store.removeAttachment(store.attachments[0].id)
+      await addFiles([twin('red!')])
+      expect(refs(store)).toEqual(['in-b', 'red!'])
+      store.activateDraft('a')
+      await addFiles([twin('red!')])
+      expect(refs(store)).toEqual(['red!', 'in-a'])
+    })
+
+    it('does not hold a pick in another chat behind a slow comparison', async () => {
+      const scope = ref('a')
+      const { store, addFiles, derivingWorkflow } = setup({
+        draftScope: () => scope.value,
+      })
+      store.activateDraft('a')
+      await addFiles([twin('red!')])
+      const slow = twin('blue')
+      let release = () => {}
+      vi.spyOn(slow, 'arrayBuffer').mockReturnValue(
+        new Promise((resolve) => {
+          release = () => resolve(new TextEncoder().encode('blue').buffer)
+        }),
+      )
+      const pickedInA = addFiles([slow])
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(derivingWorkflow.value).toBe(true)
+      scope.value = 'b'
+      store.activateDraft('b')
+      void addFiles([anchor('in-b')])
+      await vi.waitFor(() => expect(refs(store)).toEqual(['in-b']))
+      await vi.waitFor(() => expect(derivingWorkflow.value).toBe(false))
+      release()
+      await expect(pickedInA).resolves.toBe(false)
+      expect(refs(store)).toEqual(['in-b'])
+    })
+
+    it('returns the same removed twin to its place without a comparison', async () => {
+      const { store, addFiles } = setup()
+      const red = twin('red!')
+      const blue = twin('blue')
+      await addFiles([red, blue])
+      await addFiles([anchor('other')])
+      store.removeAttachment(store.attachments[0].id)
+      store.removeAttachment(store.attachments[0].id)
+      await addFiles([red])
+      expect(refs(store)).toEqual(['other', 'red!'])
+      store.removeAttachment(store.attachments[1].id)
+      await addFiles([blue])
+      expect(refs(store)).toEqual(['blue', 'other'])
+    })
+
+    it('does not stage a compared pick cancelled as its comparison ends', async () => {
+      const { store, addFiles, cancelAllUploads, derivingWorkflow, upload } =
+        setup()
+      watch(
+        derivingWorkflow,
+        (deriving) => {
+          if (!deriving) cancelAllUploads()
+        },
+        { flush: 'sync' },
+      )
+      await expect(addFiles([twin('red!'), twin('blue')])).resolves.toBe(false)
+      expect(store.attachments).toEqual([])
+      expect(upload).not.toHaveBeenCalled()
+    })
+
+    it('does not read unsupported twins', async () => {
+      const { addFiles } = setup()
+      const files = ['a', 'b'].map(
+        (body) => new File([body], 'notes.xyz', { lastModified: 1 }),
+      )
+      const reads = files.map((file) => vi.spyOn(file, 'arrayBuffer'))
+      await addFiles(files)
+      expect(reads.map((read) => read.mock.calls.length)).toEqual([0, 0])
+    })
+
+    it('keeps removed places when a held send is withdrawn', async () => {
+      const { store, addFiles } = setup()
+      await addFiles([twin('red!')])
+      await addFiles([anchor('other')])
+      store.removeAttachment(store.attachments[0].id)
+      store.retainAssets(
+        'held',
+        store.attachments.map(({ id }) => id),
+      )
+      store.startGateHold('held')
+      const held = store.cancelGateHold()
+      assert.exists(held)
+      store.restorePrompt(
+        held.snapshot.prompt,
+        held.snapshot.attachments,
+        held.snapshot.removedSlots,
+      )
+      await addFiles([twin('red!')])
+      expect(refs(store)).toEqual(['red!', 'other'])
+    })
+
+    it('keeps removed places when a held send returns to its kept chat', async () => {
+      const { store, addFiles } = setup()
+      store.activateDraft('a')
+      await addFiles([twin('red!')])
+      await addFiles([anchor('other')])
+      store.removeAttachment(store.attachments[0].id)
+      store.retainAssets(
+        'held',
+        store.attachments.map(({ id }) => id),
+      )
+      store.startGateHold('held')
+      store.activateDraft('b')
+      const held = store.cancelGateHold()
+      assert.exists(held)
+      store.restoreKeptDraftSnapshot('a', held.snapshot)
+      store.activateDraft('a')
+      await addFiles([twin('red!')])
+      expect(refs(store)).toEqual(['red!', 'other'])
     })
   })
 
