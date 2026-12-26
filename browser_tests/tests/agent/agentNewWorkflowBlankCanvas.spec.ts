@@ -18,9 +18,12 @@ import {
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+const ORIGINAL_NAME = 'original1619'
+const BLANK_NAME = 'local1619'
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
 const SUBGRAPH_ID = subgraphWorkflow.definitions.subgraphs[0].id
@@ -58,24 +61,55 @@ function rootTexts(page: Page, ids: number[]) {
  * Saves each workflow under a fresh cloud id, as the server does, so a saved
  * blank tab is never listed under the followed workflow's id.
  */
-async function persistUnderDistinctIds(page: Page) {
+async function persistUnderDistinctIds(
+  page: Page,
+  host: ReturnType<typeof agentSubgraphHostDoc>,
+) {
   const ids = new Map<string, string>()
+  const bodies = new Map<string, string>()
+  await page.route('**/api/userdata?*', (route) => {
+    const url = new URL(route.request().url())
+    if (
+      route.request().method() !== 'GET' ||
+      url.searchParams.get('dir') !== 'workflows'
+    )
+      return route.fallback()
+    return route.fulfill({
+      json: [...bodies].map(([path, body]) => ({
+        path: path.slice('workflows/'.length),
+        modified: Date.now(),
+        size: body.length,
+      })),
+    })
+  })
   await page.route('**/api/userdata/*', (route) => {
     const request = route.request()
     const path = decodeURIComponent(
       new URL(request.url()).pathname.split('/userdata/')[1],
     )
-    if (request.method() !== 'POST' || !path.startsWith('workflows/'))
-      return route.fallback()
+    if (!path.startsWith('workflows/')) return route.fallback()
+    if (request.method() === 'GET') {
+      // Reopen the followed workflow from the host, including any human
+      // edits that were incorrectly routed there while its tab was closed.
+      if (path === `workflows/${ORIGINAL_NAME}.json`)
+        return route.fulfill({ json: host.projection() })
+      const body = bodies.get(path)
+      if (body === undefined) return route.fallback()
+      return route.fulfill({ contentType: 'application/json', body })
+    }
+    if (request.method() !== 'POST') return route.fallback()
     const name = path.slice('workflows/'.length, -'.json'.length)
     if (!ids.has(name))
-      ids.set(name, `16170000-0000-4000-8000-00000000000${ids.size + 1}`)
+      ids.set(
+        name,
+        name === ORIGINAL_NAME
+          ? AGENT_SUBGRAPH_WORKFLOW_ID
+          : `16180000-0000-4000-8000-00000000000${ids.size + 1}`,
+      )
+    const body = request.postData() ?? '{}'
+    bodies.set(path, body)
     return route.fulfill({
-      json: {
-        path,
-        modified: Date.now(),
-        size: request.postDataBuffer()?.length ?? 0,
-      },
+      json: { path, modified: Date.now(), size: body.length },
     })
   })
   await page.route(/\/api\/workflows(?:\?.*)?$/, (route) =>
@@ -100,7 +134,10 @@ async function persistUnderDistinctIds(page: Page) {
   )
 }
 
-type Persist = (page: Page) => Promise<void>
+type Persist = (
+  page: Page,
+  host: ReturnType<typeof agentSubgraphHostDoc>,
+) => Promise<void>
 
 /**
  * Boots the app with the Agent following the subgraph workflow in the first
@@ -111,13 +148,14 @@ async function followSubgraphWorkflow(
   agentFlagEnabled: boolean,
   persist: Persist = (page) =>
     mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID),
+  humanOps: 'hold' | 'apply' = 'hold',
 ) {
   const host = agentSubgraphHostDoc()
   const socket = new AgentFollowerHostSocket(
     page,
     AGENT_SUBGRAPH_WORKFLOW_ID,
     host,
-    'hold',
+    humanOps,
   )
   await socket.install()
   await page.setViewportSize({ width: 1920, height: 1280 })
@@ -131,7 +169,7 @@ async function followSubgraphWorkflow(
         thread_id: '25406300-0000-4000-8000-000000011615',
         workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
       })
-      await persist(page)
+      await persist(page, host)
     },
   })
   await loadSeedIntoActiveTab(page, subgraphWorkflow)
@@ -208,9 +246,14 @@ function addNode(
 
 const BLANK = { nodes: [], definitions: [], savedDefinitions: [] }
 
-async function saveBlankTab(page: Page, topbar: Topbar, index: number) {
+async function saveTab(
+  page: Page,
+  topbar: Topbar,
+  index: number,
+  name: string,
+) {
   await topbar.getTab(index).click()
-  const name = `blank1617-${index}`
+  await expect(topbar.getTab(index).and(topbar.getActiveTab())).toBeVisible()
   const saved = page.waitForRequest(
     (request) =>
       request.method() === 'POST' &&
@@ -219,11 +262,27 @@ async function saveBlankTab(page: Page, topbar: Topbar, index: number) {
       ),
   )
   await topbar.saveWorkflow(name)
-  const data = (await saved).postDataJSON()
+  const body = (await saved).postDataJSON()
+  await expect(topbar.getActiveTab()).toContainText(name)
+  return body as {
+    nodes: Array<{ id: number; type: string; widgets_values?: unknown[] }>
+    links?: unknown[]
+    definitions?: { subgraphs?: Array<{ id: string }> }
+  }
+}
+
+async function showTab(topbar: Topbar, name: string) {
+  await topbar.getWorkflowTab(name).click()
+  await expect(
+    topbar.getWorkflowTab(name).and(topbar.getActiveTab()),
+  ).toBeVisible()
+}
+
+async function saveBlankTab(page: Page, topbar: Topbar, index: number) {
+  const data = await saveTab(page, topbar, index, `blank1617-${index}`)
   expect(data.nodes).toEqual([])
   expect(data.links ?? []).toEqual([])
   expect(data.definitions?.subgraphs ?? []).toEqual([])
-  await expect(topbar.getActiveTab()).toContainText(name)
   await expect.poll(() => tabContents(page)).toEqual(BLANK)
 }
 
@@ -266,6 +325,76 @@ test.describe(
   'Agent New Workflow after following a workflow',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    test('isolates local edits in a new tab after both workflows reopen', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, socket, nodes } = await followSubgraphWorkflow(
+        page,
+        agentFlagEnabled,
+        persistUnderDistinctIds,
+        'apply',
+      )
+      const topbar = new Topbar(page)
+      await saveTab(page, topbar, 0, ORIGINAL_NAME)
+      await topbar.newWorkflowButton.click()
+      await topbar.closeWorkflowTab(ORIGINAL_NAME)
+      await expect(topbar.tabs).toHaveCount(1)
+      await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+      const id = await page.evaluate(() => {
+        const node = window.LiteGraph!.createNode('CLIPTextEncode')!
+        node.pos = [300, 300]
+        window.app!.rootGraph.add(node)
+        return String(node.id)
+      })
+      const text = nodes.getNodeLocator(id).locator('textarea').first()
+      await text.fill('only local')
+      await text.blur()
+      socket.send(addNode(host, AWAY_NODE_ID, 'only original'))
+      await socket.waitForDelivery()
+      const local = await saveTab(page, topbar, 0, BLANK_NAME)
+      expect(local.nodes.map((n) => n.widgets_values?.[0])).toEqual([
+        'only local',
+      ])
+      await page.evaluate(
+        async (path) => {
+          const store = (window.app!.extensionManager as WorkspaceStore)
+            .workflow
+          await store.syncWorkflows()
+          const original = store.getWorkflowByPath(path)
+          if (!original) throw new Error('Saved original missing')
+          await store.openWorkflow(original)
+        },
+        'workflows/' + ORIGINAL_NAME + '.json',
+      )
+      await showTab(topbar, ORIGINAL_NAME)
+      await expect
+        .poll(() => rootTexts(page, [AWAY_NODE_ID]))
+        .toEqual(['only original'])
+      await expect.poll(() => nodes.getNodeCount()).toBe(2)
+      await showTab(topbar, BLANK_NAME)
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(topbar.tabs).toHaveCount(2, { timeout: 30000 })
+      await showTab(topbar, BLANK_NAME)
+      await expect(text).toHaveValue('only local')
+      await expect
+        .poll(() => tabContents(page))
+        .toEqual({ ...BLANK, nodes: ['CLIPTextEncode'] })
+      await showTab(topbar, ORIGINAL_NAME)
+      await expect
+        .poll(() => rootTexts(page, [AWAY_NODE_ID]))
+        .toEqual(['only original'])
+      await expect
+        .poll(() => tabContents(page))
+        .toEqual({
+          nodes: ['CLIPTextEncode', SUBGRAPH_ID].sort(),
+          definitions: [SUBGRAPH_ID],
+          savedDefinitions: [SUBGRAPH_ID],
+        })
+    })
+
     // A followed workflow's document must never be projected onto the blank
     // tab New Workflow opens, while edits the agent makes in the meantime
     // still reach the followed workflow when the user returns to it.
