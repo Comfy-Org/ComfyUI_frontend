@@ -1036,6 +1036,86 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5059230612
+    // Naming the held deletion before the catch-up applied must not pair the
+    // subgraph for it. The restored seed was renumbered on load, moved here
+    // and edited by a peer, so only the reopen pairing still knows it is the
+    // same prompt; any other pairing builds it a second time.
+    test('a reloaded tab keeps its moved renumbered prompt single while a deletion is held', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const before = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        at(REPLACEMENT_POS, 'older peer'),
+      ]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        const restored = await local.page.evaluate(
+          ([x, y]) =>
+            String(
+              window.app!.canvas.graph!.nodes.find(
+                (n) => n.pos[0] === x && n.pos[1] === y,
+              )?.id,
+            ),
+          SECOND_POS,
+        )
+        expect(restored).not.toBe('12')
+        const header = local.page.locator(
+          `[data-node-id="${restored}"] .lg-node-header`,
+        )
+        await expect(header).toBeVisible()
+        const box = (await header.boundingBox())!
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+        await local.page.mouse.move(x, y)
+        await local.page.mouse.down()
+        await local.page.mouse.move(x, y + 300, { steps: 10 })
+        await local.page.mouse.up()
+        const twinPos = async () =>
+          (await prompts(local.page)).find(
+            (p) => p.text === AGENT_SUBGRAPH_TWIN_TEXT,
+          )?.pos
+        await expect.poll(twinPos, { timeout: 15_000 }).not.toEqual(SECOND_POS)
+        const moved = (await twinPos())!
+        await deleteThenReloadOffline(local, socket, olderId)
+        await expectEveryTab(
+          [local],
+          [
+            at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+            at(moved, AGENT_SUBGRAPH_TWIN_TEXT),
+          ],
+        )
+
+        // While the reloaded tab is away a peer edits the restored prompt.
+        live.sockets[1].send(setText(host, 12, 'peer edit'))
+        await expectEveryTab(
+          [peer],
+          [
+            at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+            at(SECOND_POS, 'peer edit'),
+            at(REPLACEMENT_POS, 'older peer'),
+          ],
+        )
+
+        await reattach(local, socket)
+        // One prompt takes the edit where this tab moved it; the deleted
+        // prompt stays off the canvas while its resend is out.
+        await expectEveryTab(
+          [local],
+          [at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT), at(moved, 'peer edit')],
+        )
+      } finally {
+        await live.close()
+      }
+    })
+
     test('dropping a nested definition preserves its sibling and local additions', async ({
       browser,
       agentFlagEnabled,

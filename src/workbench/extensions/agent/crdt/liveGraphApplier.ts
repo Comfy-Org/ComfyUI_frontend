@@ -2888,6 +2888,52 @@ export class LiveGraphApplier {
     return docIdOfLive(this.interiorIds.get(definitionId), liveId)
   }
 
+  /**
+   * {@link docInteriorId} without recording a pairing. A lookup made outside
+   * a frame must not pair the definition for the next frame, which pairs it
+   * on its own evidence: recovered additions and removals it carries.
+   */
+  peekDocInteriorId(
+    definitionId: string,
+    liveId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+    doc: Y.Doc,
+  ): string | undefined {
+    return docIdOfLive(
+      this.peekInteriorMapping(definitionId, docTypes, doc),
+      liveId,
+    )
+  }
+
+  /** {@link pairedLiveInteriorId} without recording a pairing. */
+  peekPairedLiveInteriorId(
+    definitionId: string,
+    nodeId: string,
+    doc: Y.Doc,
+  ): NodeId | undefined {
+    const types = readSubgraphInteriorTypes(doc).get(definitionId)
+    return liveIdOfDoc(
+      this.peekInteriorMapping(definitionId, types, doc),
+      nodeId,
+    )
+  }
+
+  /** The recorded pairing of `definitionId`, or a fresh one left unrecorded. */
+  private peekInteriorMapping(
+    definitionId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+    doc: Y.Doc,
+  ): InteriorMapping | undefined {
+    const recorded = this.interiorIds.get(definitionId)
+    if (recorded) return recorded
+    const subgraph = this.deps.getGraph()?.rootGraph.subgraphs.get(definitionId)
+    if (!subgraph || !docTypes) return undefined
+    return pairInteriors(
+      readDocInteriors(doc, definitionId, docTypes),
+      subgraph.nodes,
+    )
+  }
+
   /** The live id paired with document interior `nodeId`, if any. */
   pairedLiveInteriorId(
     definitionId: string,

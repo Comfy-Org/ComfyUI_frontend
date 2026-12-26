@@ -469,15 +469,25 @@ export class AgentCrdtProjection {
     })
   }
 
+  /**
+   * Whether a restored deletion of `workflowId` names this document interior.
+   * Each is named here, as the applier asks, rather than before the frame:
+   * by then the applier has paired the definition on the frame's own
+   * evidence, and naming one only reads that pairing, never records it.
+   */
   private holdsRestoredDelete(
     workflowId: string,
     definitionId: string,
     nodeId: string,
   ): boolean {
-    for (const { address } of this.restoredDeletes.get(workflowId)?.values() ??
-      [])
+    const held = this.restoredDeletes.get(workflowId)
+    const doc = this.targets.get(workflowId)?.follower.doc
+    for (const entry of held?.values() ?? []) {
+      if (doc) entry.address ??= this.restoredDeleteAddress(doc, entry.op)
+      const { address } = entry
       if (address?.definitionId === definitionId && address.nodeId === nodeId)
         return true
+    }
     return false
   }
 
@@ -488,19 +498,15 @@ export class AgentCrdtProjection {
     return liveId !== undefined && !!subgraph?.getNodeById(liveId)
   }
 
-  /** Names the document interior of each unresolved restored deletion. */
-  private resolveRestoredDeletes(workflowId: string, doc: Y.Doc): void {
-    for (const entry of this.restoredDeletes.get(workflowId)?.values() ?? [])
-      entry.address ??= this.restoredDeleteAddress(doc, entry.op)
-  }
-
+  /** The interior `op` deleted; reads the pairing, never records one. */
   private restoredDeleteAddress(doc: Y.Doc, op: Op): InteriorAddress | null {
     const root = this.getGraph()?.rootGraph
     if (!root) return null
     return deletedInteriorAddress(doc, op, {
-      docInteriorId: this.docInteriorIdIn(doc),
+      docInteriorId: (definitionId, liveId, types) =>
+        this.applier.peekDocInteriorId(definitionId, liveId, types, doc),
       liveIdOf: (definitionId, docId) =>
-        this.applier.pairedLiveInteriorId(definitionId, docId),
+        this.applier.peekPairedLiveInteriorId(definitionId, docId, doc),
       isLive: (definitionId, liveId) =>
         !!root.subgraphs.get(definitionId)?.getNodeById(toNodeId(liveId)),
     })
@@ -866,7 +872,6 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode,
   ): ProjectedFrame {
-    this.resolveRestoredDeletes(workflowId, target.follower.doc)
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
     const {

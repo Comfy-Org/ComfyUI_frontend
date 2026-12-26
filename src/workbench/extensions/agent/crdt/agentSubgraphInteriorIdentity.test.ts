@@ -298,6 +298,69 @@ describe('subgraph interior identity on reopen', () => {
     expect(stale.widgets?.[0]?.value).toBe(1)
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5059230612
+  // Naming a held deletion before the frame must not pair the definition for
+  // it: the reopen's own pairing knows a renumbered node is still held.
+  it('keeps a renumbered prompt single on reopen while a restored deletion is held', () => {
+    const state = start()
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 60,
+        class_type: 'prompt',
+        pos: [600, 600],
+        node: {
+          id: 60,
+          type: 'prompt',
+          pos: [600, 600],
+          inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+          outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+          widgets_values: [6],
+        },
+      },
+      1,
+    )
+    reopen(state)
+    expect(values(state)).toEqual([1, 2, 6])
+    // This tab deletes the added prompt; the host never receives it.
+    state.subgraph.remove(byValue(state, 6))
+    // An undo stamped the renumbered first prompt, and a peer then moved and
+    // edited it: no content still matches, only its renumbered id does.
+    stamp(state, '7')
+    setDocValue(state, '7', 70)
+    interiorNodes(state).get('7')!.set('pos', [900, 900])
+
+    const follower = new FollowerDoc()
+    const projection = new AgentCrdtProjection(() => state.graph)
+    projection.bind('workflow', follower)
+    projection.holdRestoredDeletes(
+      [
+        {
+          op: 'delete_node',
+          path: ['1'],
+          node_id: 60,
+          removed_links: [],
+          op_id: 'restored-delete',
+          actor: 'human:anonymous:tab',
+          base_version: 2,
+          stamp: [2, 'human:anonymous:tab'],
+        },
+      ],
+      'workflow',
+    )
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    expect(
+      projection.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+    ).toMatchObject({ applied: true })
+
+    // The renumbered prompt takes the edit instead of being built again, and
+    // the held deletion stays off the canvas.
+    expect(values(state)).toEqual([2, 70])
+  })
+
   it('pairs a restored seed and builds a new stamped node delivered together', () => {
     const state = start()
     const first = byValue(state, 1)
