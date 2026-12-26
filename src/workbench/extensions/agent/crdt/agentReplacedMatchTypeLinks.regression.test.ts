@@ -177,3 +177,35 @@ describe('an agent frame that changes the type of a resolved MatchType group', (
     expect(linkedSources()).toEqual(sources)
   })
 })
+
+// FRONT-5426: https://linear.app/comfyorg/issue/FRONT-5426
+describe('an agent frame whose replacement link the canvas refuses', () => {
+  it('keeps the link the input had', () => {
+    const { applyInOneFrame, linkedSources } = followIntSwitch()
+
+    const { failureKinds } = applyInOneFrame([connectFloat(4, 1, 24)])
+
+    expect(failureKinds).toEqual({ agent_graph_link_refused: 1 })
+    expect(linkedSources()).toEqual([1, 2])
+  })
+
+  it('lands both links when a valid replacement arrives as two frames', () => {
+    const { applyInOneFrame, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(3, 0, 23)])
+    expect(linkedSources()).toEqual([1, 2])
+    const { failureKinds } = applyInOneFrame([connectFloat(4, 1, 24)])
+
+    expect(failureKinds).toEqual({})
+    expect(linkedSources()).toEqual([3, 4])
+  })
+
+  it('drops the kept link once the document replaces it with one the canvas accepts', () => {
+    const { applyInOneFrame, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    applyInOneFrame([disconnect(0, 21)])
+
+    expect(linkedSources()).toEqual([null, 4])
+  })
+})

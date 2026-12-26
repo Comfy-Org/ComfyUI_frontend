@@ -1573,6 +1573,11 @@ export class LiveGraphApplier {
    */
   private readonly linkPairings = new Map<string, LinkPairing>()
   private readonly ambiguousFeeds = new Map<string, Set<string>>()
+  /**
+   * Root links the document deleted that the canvas keeps because their
+   * replacement was refused, keyed by link id. See {@link keepFeed}.
+   */
+  private readonly keptFeeds = new Map<number, KeptFeed>()
   private readonly frameFailures: FrameFailures[] = []
   private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
@@ -1948,6 +1953,9 @@ export class LiveGraphApplier {
     }
     for (const link of absent.links) {
       if (this.holdsLiveLink(graph, link)) continue
+      // applyLinks retries the replacement and keeps this link only if the
+      // canvas still refuses it.
+      if (this.keptFeeds.get(link.id)?.graphId === graph.id) continue
       this.try(context, () => graph.removeLink(link.id))
     }
     for (const group of absent.groups) {
@@ -4189,27 +4197,48 @@ export class LiveGraphApplier {
     keys: readonly string[],
     context: RemoteApplyContext,
   ): void {
-    const present: DocLink[] = []
+    if (keys.length === 0) return
+    const present = new Map<number, DocLink>()
+    const removedIds = new Set<number>()
     for (const key of keys) {
       const link = readDocLink(doc, key)
       if (link) {
-        present.push(link)
+        present.set(link.id, link)
         continue
       }
       const id = parseLinkId(key)
-      if (id !== undefined)
-        this.try(context, () => graph.removeLink(toLinkId(id)))
+      if (id !== undefined) removedIds.add(id)
     }
+    // A feed kept over a refused replacement is retried with every link
+    // change: the change may be what lets the replacement connect.
+    for (const [heldId, kept] of this.keptFeeds) {
+      if (kept.graphId !== graph.id) continue
+      this.keptFeeds.delete(heldId)
+      if (readDocLink(doc, String(kept.feed.id))) continue
+      removedIds.add(kept.feed.id)
+      const replacement = readDocLink(doc, String(kept.replacedBy))
+      if (replacement && !present.has(replacement.id))
+        present.set(replacement.id, replacement)
+    }
+    const removed: LinkFeed[] = []
+    for (const id of removedIds) {
+      const live = graph.links.get(toLinkId(id))
+      if (live) removed.push(linkFeed(live))
+      this.try(context, () => graph.removeLink(toLinkId(id)))
+    }
+    const refused: DocLink[] = []
     const retry: DocLink[] = []
-    for (const link of present) {
+    for (const link of present.values()) {
       this.try(context, () => {
-        if (this.connectLink(graph, doc, link) === 'unresolved')
-          retry.push(link)
+        const outcome = this.connectLink(graph, doc, link)
+        if (outcome === 'unresolved') retry.push(link)
+        if (outcome === 'refused') refused.push(link)
       })
     }
     for (const link of retry) {
       this.try(context, () => {
         const outcome = this.connectLink(graph, doc, link)
+        if (outcome === 'refused') refused.push(link)
         if (outcome !== 'connected' && outcome !== 'held') {
           this.reportOnce(
             `link:${link.id}`,
@@ -4220,6 +4249,52 @@ export class LiveGraphApplier {
         }
       })
     }
+    for (const link of refused)
+      this.try(context, () => this.keepFeed(graph, doc, link, removed))
+  }
+
+  /**
+   * Puts back the link this frame removed from the input that `refused`
+   * targets, when the canvas refused `refused` and left that input empty.
+   * Replacing a link is disconnect-then-connect, so without this a refused
+   * replacement leaves the input unplugged: the user loses a cable they had,
+   * and Save and Run lose it too. The kept link is remembered so the next
+   * link change retries the replacement.
+   */
+  private keepFeed(
+    graph: LGraph,
+    doc: Y.Doc,
+    refused: DocLink,
+    removed: readonly LinkFeed[],
+  ): void {
+    const target = graph.getNodeById(toNodeId(refused.target))
+    if (!target) return
+    const { slot } = liveTargetInput(
+      target,
+      readDocSlotNames(doc, refused.target, 'inputs'),
+      refused.targetSlot,
+    )
+    if (slot < 0 || target.inputs[slot]?.link != null) return
+    const feed = removed.find(
+      (candidate) =>
+        String(candidate.targetId) === String(target.id) &&
+        candidate.targetSlot === slot,
+    )
+    const origin = feed && graph.getNodeById(feed.originId)
+    if (!feed || !origin) return
+    const restored = origin.connect(feed.originSlot, target, slot, undefined, {
+      requestedId: toLinkId(feed.id),
+    })
+    if (!restored) return
+    if (restored.id !== feed.id) {
+      graph.removeLink(restored.id)
+      return
+    }
+    this.keptFeeds.set(feed.id, {
+      graphId: graph.id,
+      feed,
+      replacedBy: refused.id,
+    })
   }
 
   private connectLink(
@@ -4345,6 +4420,32 @@ export class LiveGraphApplier {
         obstacles: [...existing, ...placedGroups.map(groupRect)],
         measure: measureNow,
       })
+  }
+}
+
+/** The endpoints of a live link, kept so the link can be put back. */
+interface LinkFeed {
+  id: number
+  originId: NodeId
+  originSlot: number
+  targetId: NodeId
+  targetSlot: number
+}
+
+interface KeptFeed {
+  graphId: string
+  feed: LinkFeed
+  /** The document link the canvas refused in its place. */
+  replacedBy: number
+}
+
+function linkFeed(link: LLink): LinkFeed {
+  return {
+    id: link.id,
+    originId: link.origin_id,
+    originSlot: link.origin_slot,
+    targetId: link.target_id,
+    targetSlot: link.target_slot,
   }
 }
 
