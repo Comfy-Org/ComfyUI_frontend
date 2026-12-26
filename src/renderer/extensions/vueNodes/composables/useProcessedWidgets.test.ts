@@ -1183,6 +1183,8 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
       42,
       app.canvas,
       expect.any(LGraphNode),
+      undefined,
+      undefined,
     )
   })
 
@@ -1206,6 +1208,8 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
       42,
       app.canvas,
       expect.any(LGraphNode),
+      undefined,
+      undefined,
     )
   })
 

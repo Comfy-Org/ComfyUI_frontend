@@ -87,6 +87,7 @@ import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptP
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { beginWidgetEdit } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
 const promptPanelStore = usePromptPanelStore()
@@ -142,6 +143,7 @@ let closeFocusView: (() => void) | undefined
 
 function openFocusView({ node, widget }: PromptPanelTarget) {
   const state = getWidgetState(node, widget)
+  const commitEdit = beginWidgetEdit(widget)
   closeFocusView = showTextEditor({
     readText: () =>
       String(getWidgetState(node, widget)?.value ?? widget.value ?? ''),
@@ -158,6 +160,7 @@ function openFocusView({ node, widget }: PromptPanelTarget) {
       }
       setWidgetValue(node, widget, text)
     },
+    onClose: commitEdit,
   })
 }
 

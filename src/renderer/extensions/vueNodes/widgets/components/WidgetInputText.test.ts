@@ -5,8 +5,27 @@ import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { app } from '@/scripts/app'
+
 import WidgetInputText from './WidgetInputText.vue'
-import { registerTestWidget } from './widgetTestUtils'
+import { registerLiveWidget, registerTestWidget } from './widgetTestUtils'
+
+vi.mock(import('@/scripts/app'))
+
+const FIRST_EDIT = ['prompt', 'abc', 'a']
+const SECOND_EDIT = ['prompt', 'abcde', 'abc']
+
+async function editAgain(input: HTMLElement) {
+  await fireEvent.focus(input)
+  await fireEvent.update(input, 'abcd')
+  await fireEvent.update(input, 'abcde')
+  await fireEvent.blur(input)
+}
+
+function pressEnter(input: HTMLElement, init: KeyboardEventInit = {}) {
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...init }))
+}
 
 describe('WidgetInputText Value Binding', () => {
   const createInputTextWidget = (
@@ -128,6 +147,64 @@ describe('WidgetInputText Value Binding', () => {
       expect(onUpdateModelValue).toHaveBeenCalledWith('finish')
     })
   })
+
+  async function typeIntoLiveInput() {
+    const live = registerLiveWidget(app)
+    const { unmount } = renderComponent(live.id, 'a', {
+      'onUpdate:modelValue': (value: string) => setWidgetValue(live.id, value),
+    })
+    const input = screen.getByRole('textbox')
+    await fireEvent.focus(input)
+    await fireEvent.update(input, 'ab')
+    await fireEvent.update(input, 'abc')
+    return { ...live, input, unmount }
+  }
+
+  type TypedInput = Awaited<ReturnType<typeof typeIntoLiveInput>>
+
+  it.for([
+    {
+      when: 'the input loses focus, then is edited again',
+      commit: async ({ input }: TypedInput) => {
+        await fireEvent.blur(input)
+        await editAgain(input)
+      },
+      reports: [FIRST_EDIT, SECOND_EDIT],
+    },
+    {
+      when: 'Enter is pressed, then the edit goes on',
+      commit: async ({ input }: TypedInput) => {
+        pressEnter(input)
+        await editAgain(input)
+      },
+      reports: [FIRST_EDIT, SECOND_EDIT],
+    },
+    {
+      when: 'the input is removed',
+      commit: ({ unmount }: TypedInput) => unmount(),
+      reports: [FIRST_EDIT],
+    },
+    {
+      when: 'Enter confirms an IME composition',
+      commit: ({ input }: TypedInput) =>
+        pressEnter(input, { isComposing: true }),
+      reports: [],
+    },
+    {
+      when: 'Enter confirms a Safari IME conversion',
+      commit: ({ input }: TypedInput) => pressEnter(input, { keyCode: 229 }),
+      reports: [],
+    },
+  ])(
+    'reports typing to the node once per commit when $when',
+    async ({ commit, reports }) => {
+      const typed = await typeIntoLiveInput()
+
+      await commit(typed)
+
+      expect(typed.reported()).toEqual(reports)
+    },
+  )
 
   describe('Component Rendering', () => {
     it('renders a single-line text input', () => {
