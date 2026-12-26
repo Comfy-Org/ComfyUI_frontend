@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
@@ -15,6 +14,8 @@ import { useI18n } from 'vue-i18n'
 
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { tablesToTsv } from '@/workbench/extensions/agent/utils/tableText'
+
+import AudioLinkHtml from './AudioLinkHtml.vue'
 
 const { html, proseClass } = defineProps<{
   html: string
@@ -99,7 +100,7 @@ function restoreExpandFocus(event: Event): void {
         {{ t('g.expand') }}
       </Button>
     </div>
-    <SanitizedHtml class="contents" :html="html" />
+    <AudioLinkHtml :html="html" />
     <Dialog v-model:open="expanded">
       <DialogPortal>
         <DialogOverlay />
@@ -151,7 +152,7 @@ function restoreExpandFocus(event: Event): void {
               )
             "
           >
-            <SanitizedHtml :html="html" />
+            <AudioLinkHtml :html="html" />
           </div>
         </DialogContent>
       </DialogPortal>

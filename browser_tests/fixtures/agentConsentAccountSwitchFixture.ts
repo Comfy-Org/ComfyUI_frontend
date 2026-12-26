@@ -27,6 +27,14 @@ export const SWITCHED_ACCOUNTS = {
     refreshToken: 'firebase-refresh-token-b',
     workspaceToken: 'mock-workspace-token-account-b',
   },
+  C: {
+    uid: 'test-user-c',
+    email: 'account-c@test.comfy.org',
+    displayName: 'Account C',
+    idToken: 'firebase-id-token-c',
+    refreshToken: 'firebase-refresh-token-c',
+    workspaceToken: 'mock-workspace-token-account-c',
+  },
 } as const
 
 type SwitchedAccount = keyof typeof SWITCHED_ACCOUNTS
@@ -124,9 +132,9 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
             const body = route.request().postData() ?? ''
             if (route.request().url().includes('accounts:signInWithPassword')) {
               const { email } = route.request().postDataJSON()
-              const next = (['A', 'B'] as const).find(
-                (key) => SWITCHED_ACCOUNTS[key].email === email,
-              )
+              const next = (
+                Object.keys(SWITCHED_ACCOUNTS) as SwitchedAccount[]
+              ).find((key) => SWITCHED_ACCOUNTS[key].email === email)
               if (!next) return route.fallback()
               account = next
               const user = SWITCHED_ACCOUNTS[next]

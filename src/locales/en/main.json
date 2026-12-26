@@ -7467,6 +7467,8 @@
     "dismiss": "Dismiss",
     "latest": "Latest",
     "scrollableTable": "Scrollable table",
+    "playAudio": "Play {name}",
+    "pauseAudio": "Pause {name}",
     "copyTable": "Copy table",
     "expandTable": "Expand table",
     "table": "Table",
