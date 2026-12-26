@@ -384,6 +384,9 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
   trigger_source?: ExecutionTriggerSource
   view_mode: AppMode
   is_app_mode: boolean
+  is_app?: boolean
+  search_id?: string
+  search_session_id?: string
   dock_state: ActionbarDockState
   /** Whether the agent panel was open when the run was submitted. */
   agent_panel_open: boolean
@@ -395,6 +398,10 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
 export interface ExecutionContext {
   is_template: boolean
   workflow_name?: string
+  is_app?: boolean
+  is_app_mode?: boolean
+  search_id?: string
+  search_session_id?: string
   // Template metadata (only present when is_template = true)
   template_source?: string
   template_category?: string
@@ -415,10 +422,19 @@ export interface ExecutionContext {
   trigger_source?: ExecutionTriggerSource
 }
 
+export interface QueuedExecutionSnapshot {
+  workflow_name?: string
+  is_template: boolean
+  is_app: boolean
+  is_app_mode: boolean
+  search_id?: string
+  search_session_id?: string
+}
+
 /**
  * Execution error metadata
  */
-export interface ExecutionErrorMetadata {
+export interface ExecutionErrorMetadata extends Partial<QueuedExecutionSnapshot> {
   jobId: string
   nodeId?: string
   nodeType?: string
@@ -501,7 +517,7 @@ export type ExecutionOutcomeMetadata = ExecutionOutcomeBaseMetadata &
 /**
  * Execution success metadata
  */
-export interface ExecutionSuccessMetadata {
+export interface ExecutionSuccessMetadata extends Partial<QueuedExecutionSnapshot> {
   jobId: string
 }
 
@@ -527,6 +543,9 @@ export interface TemplateMetadata {
   template_license?: string
   template_catalog_source?: string
   template_catalog_version?: string
+  open_source?: WorkflowOpenSource
+  search_id?: string
+  search_session_id?: string
 }
 
 /**
@@ -563,9 +582,12 @@ export interface WorkflowImportMetadata {
     | 'file_button'
     | 'file_drop'
     | 'template'
+    | 'launcher_search'
     | 'shared_url'
     | 'unknown'
   share_id?: string
+  search_id?: string
+  search_session_id?: string
   /**
    * Kind of file that carried the workflow. Set only for `file_drop` opens.
    */
