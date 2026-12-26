@@ -392,7 +392,8 @@ export const networkIsolationFixture = base.extend<{
       (testInfo: TestInfo) => Promise<void>
     >()
     await use(async () => {
-      const context = await browser.newContext()
+      // A test may allow workers for its own context; a peer never keeps one.
+      const context = await browser.newContext({ serviceWorkers: 'block' })
       open.set(
         context,
         await isolateContext(context, {
