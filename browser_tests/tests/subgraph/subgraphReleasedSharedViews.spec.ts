@@ -74,16 +74,39 @@ function releaseWithFirstViewFailingOnce(comfyPage: ComfyPage) {
     const win = window as ViewsWindow
     const canvas = window.app!.canvas
     const original = canvas.onSelectionChange
+    const released = canvas.graph
+    let failedBeforeMove = false
     let calls = 0
     canvas.onSelectionChange = () => {
       calls++
-      if (calls === 1) throw new Error('injected selection failure')
+      if (calls === 1) {
+        failedBeforeMove = canvas.graph === released
+        throw new Error('injected selection failure')
+      }
     }
     try {
       window.app!.graph.remove(win.__releasedInstance as never)
+      return {
+        calls,
+        failedBeforeMove,
+        moved: canvas.graph === window.app!.graph,
+      }
     } finally {
       canvas.onSelectionChange = original
     }
+  })
+}
+
+function disposeSecondView(comfyPage: ComfyPage) {
+  return comfyPage.page.evaluate(() => {
+    const win = window as ViewsWindow
+    const view = win.__secondView!
+    view.stopRendering()
+    view.unbindEvents()
+    view.graph?.detachCanvas(view)
+    view.canvas.remove()
+    delete win.__secondView
+    delete win.__releasedInstance
   })
 }
 
@@ -127,20 +150,31 @@ test.describe(
       const definitionId = opened.definitionId!
 
       await startGhostPlacement(comfyPage, GHOST_POINT)
-      await releaseWithFirstViewFailingOnce(comfyPage)
+      const release = await releaseWithFirstViewFailingOnce(comfyPage)
+      await disposeSecondView(comfyPage)
+      expect(release.failedBeforeMove).toBe(true)
+      expect(release.moved).toBe(true)
+      expect(release.calls).toBeGreaterThanOrEqual(2)
       await comfyPage.nextFrame()
 
+      const rootCount = () =>
+        comfyPage.page.evaluate(() => window.app!.graph.nodes.length)
+      const afterRelease = await rootCount()
       await startGhostPlacement(comfyPage, PLACE_POINT)
       await comfyPage.page.mouse.click(PLACE_POINT.x, PLACE_POINT.y)
       await comfyPage.nextFrame()
 
-      // Undo until the released instance is back; the step count depends on
-      // how the placement was recorded, and toPass stops on the first success.
-      await expect(async () => {
-        await comfyPage.keyboard.undo()
-        await comfyPage.nextFrame()
-        expect(await rootHasInstanceOf(comfyPage, definitionId)).toBe(true)
-      }).toPass({ intervals: [0], timeout: 15_000 })
+      expect(await rootHasInstanceOf(comfyPage, definitionId)).toBe(false)
+      await expect.poll(rootCount).toBe(afterRelease + 1)
+      await comfyPage.keyboard.undo()
+      await expect.poll(rootCount).toBe(afterRelease)
+      await comfyPage.workflow.waitForWorkflowIdle()
+      expect(await rootHasInstanceOf(comfyPage, definitionId)).toBe(false)
+      await comfyPage.keyboard.undo()
+      await comfyPage.workflow.waitForWorkflowIdle()
+      await expect
+        .poll(() => rootHasInstanceOf(comfyPage, definitionId))
+        .toBe(true)
 
       await comfyPage.menu.topbar.saveWorkflow(workflowName)
       await comfyPage.workflow.waitForWorkflowIdle()
@@ -155,9 +189,11 @@ test.describe(
       await expect
         .poll(() => comfyPage.workflow.getActiveWorkflowPath())
         .toContain(workflowName)
+      await comfyPage.workflow.waitForWorkflowIdle()
       await workflowsTab.close()
 
       const reopened = await enterFromBothViews(comfyPage)
+      await disposeSecondView(comfyPage)
       expect(reopened.interiors).toEqual([INTERIOR, INTERIOR])
       await expect(
         comfyPage.vueNodes.nodes.getByText('KSampler', { exact: true }),
