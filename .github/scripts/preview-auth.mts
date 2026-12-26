@@ -120,7 +120,8 @@ export async function run(browser: Browser, site: Site, identity: Identity) {
       if (journeyError)
         throw new AggregateError(
           [journeyError, cleanupError],
-          'Preview validation and session cleanup both failed', { cause: cleanupError },
+          'Preview validation and session cleanup both failed',
+          { cause: cleanupError },
         )
       throw cleanupError
     }
@@ -597,5 +598,12 @@ async function signedIn(page: Page, email: string) {
   ).toBeVisible({ timeout: 20000 })
 }
 async function logout(page: Page) {
-  await page.getByTestId('logout-menu-item').click()
+  const logoutItem = page.getByTestId('logout-menu-item')
+  if (!(await logoutItem.isVisible())) {
+    await page
+      .getByTestId('current-user-button')
+      .filter({ visible: true })
+      .click()
+  }
+  await logoutItem.click()
 }
