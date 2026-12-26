@@ -50,3 +50,19 @@ export function getNodeErrorSeverity(
   if (hasNodeErrorIn(diagnostics, state, node)) return 'missing'
   return node && diagnostics.hasNodeWarning(node) ? 'warning' : 'none'
 }
+
+/** Whether all the node needs is a media file the user can pick on the node itself. */
+export function needsOnlyMissingInput(
+  state: NodeState,
+  diagnostics: GraphDiagnostics | null,
+  node: LGraphNode | null,
+): boolean {
+  if (!diagnostics || node?.isSubgraphNode()) return false
+  const locator = locatorIdFromState(state, diagnostics.rootGraphId)
+  return (
+    locator !== null &&
+    getNodeErrorSeverity(state, diagnostics, node) === 'missing' &&
+    diagnostics.hasMissingMediaOnNode(locator) &&
+    !diagnostics.hasMissingModelOnNode(locator)
+  )
+}
