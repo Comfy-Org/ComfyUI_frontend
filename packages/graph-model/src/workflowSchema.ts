@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
 
+import { LGraphEventMode } from './globalEnums'
 import { canonicalLinkIdPattern, parseLinkId, toLinkId } from './linkId'
 import type { LinkPresentation } from './linkPresentation'
 import type { NodeProperty } from './nodeProperty'
@@ -320,6 +321,15 @@ function normalizeClipboardNodeWidgets<
   return { ...node, widgets_values: normalizeClipboardWidgetValues(values) }
 }
 
+const zSavedNodeMode = z.union([
+  z.number(),
+  z
+    .string()
+    .regex(/^\s*\d+\s*$/)
+    .transform(Number)
+    .pipe(z.enum(LGraphEventMode)),
+])
+
 export const zComfyNode = z
   .object({
     id: zNodeId,
@@ -328,7 +338,7 @@ export const zComfyNode = z
     size: zVector2,
     flags: zFlags,
     order: z.number(),
-    mode: z.number(),
+    mode: zSavedNodeMode,
     inputs: z.array(zNodeInput).optional(),
     outputs: z.array(zNodeOutput).optional(),
     properties: zProperties,
@@ -355,7 +365,7 @@ const zSubgraphInstance = z
     size: zVector2,
     flags: zFlags,
     order: z.number(),
-    mode: z.number(),
+    mode: zSavedNodeMode,
     inputs: z.array(zSubgraphIO).optional(),
     outputs: z.array(zSubgraphIO).optional(),
     widgets_values: zWidgetValues.optional(),

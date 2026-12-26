@@ -20,8 +20,10 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { cloneDeep } from 'es-toolkit/compat'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { t } from '@/i18n'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -135,6 +137,21 @@ export function serializeItems(
   return serializable
 }
 
+function containsLegacyGroups(clipboardItems: ClipboardItems): boolean {
+  const subgraphs = new Set(clipboardItems.subgraphs ?? [])
+  for (const subgraph of subgraphs) {
+    for (const nested of subgraph.definitions?.subgraphs ?? [])
+      subgraphs.add(nested)
+  }
+  return [clipboardItems, ...subgraphs].some(({ nodes }) =>
+    nodes?.some(
+      ({ type }) =>
+        type.startsWith('workflow>') ||
+        (type.startsWith('workflow/') && !LiteGraph.getNodeType(type)),
+    ),
+  )
+}
+
 export function insertItems(
   canvas: LGraphCanvas,
 
@@ -147,6 +164,17 @@ export function insertItems(
 
   const { graph } = canvas
   if (!graph) throw new NullGraphError()
+  if (containsLegacyGroups(clipboardItems)) {
+    reportError(
+      new Error('Legacy group definitions are required before pasting'),
+      {
+        surface: 'graph',
+        errorType: 'failure_pasting_legacy_group',
+      },
+    )
+    useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
+    return
+  }
   const previousSelection = [...canvas.selectedItems]
   graph.beforeChange()
   canvas.emitBeforeChange()

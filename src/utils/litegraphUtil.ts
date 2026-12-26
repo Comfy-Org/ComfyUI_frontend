@@ -159,7 +159,7 @@ export function executeWidgetsCallback(
  */
 export function migrateWidgetsValues<TWidgetValue>(
   inputDefs: Record<string, InputSpec>,
-  widgets: IBaseWidget[],
+  widgets: Pick<IBaseWidget, 'name' | 'serialize'>[],
   widgetsValues: TWidgetValue[],
 ): TWidgetValue[] {
   if (
