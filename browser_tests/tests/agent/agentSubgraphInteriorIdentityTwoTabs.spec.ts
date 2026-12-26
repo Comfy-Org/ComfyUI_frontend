@@ -39,6 +39,8 @@ const record = (id: number) => {
 const FIRST_POS = record(10).pos
 const SECOND_POS = record(12).pos
 const REPLACEMENT_POS: [number, number] = [1300, 900]
+/** `RESULT_TIMEOUT_MS` in the follower's op sender. */
+const RESULT_TIMEOUT_MS = 10_000
 
 interface Prompt {
   pos: [number, number]
@@ -118,6 +120,30 @@ async function draftPromptTexts(page: Page): Promise<unknown[][]> {
       }),
   )
   return payloads.map((data) => promptTexts(JSON.parse(data)))
+}
+
+/** The CLIPTextEncode texts in the open workflow's subgraph definition, sorted. */
+function livePromptTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const subgraph = [...window.app!.graph.subgraphs.values()].at(0)
+    return (subgraph?.nodes ?? [])
+      .filter((n) => n.type === 'CLIPTextEncode')
+      .map((n) => String(n.widgets?.find((w) => w.name === 'text')?.value))
+      .sort((a, b) => a.localeCompare(b))
+  })
+}
+
+function openWorkflowCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.querySelectorAll('[data-testid="workflow-tab"]').length,
+  )
+}
+
+function runCommand(page: Page, commandId: string): Promise<void> {
+  return page.evaluate(
+    (id) => window.app!.extensionManager.command.execute(id),
+    commandId,
+  )
 }
 
 function at(pos: readonly number[], text: unknown, feedsPositive = false) {
@@ -431,6 +457,74 @@ test.describe(
         { op: 'delete_node', path: [HOST_ID], node_id: 12, removed_links: [] },
       ])
       host.apply([addPrompt(12, SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT)])
+    }
+
+    /**
+     * Deletes interior `id` on `local`, waits for the draft to drop it, then
+     * reloads that tab while the host never received the deletion.
+     * @returns the op id of the held deletion.
+     */
+    async function deleteThenReloadOffline(
+      local: Tab,
+      socket: AgentFollowerHostSocket,
+      id: number,
+    ): Promise<string> {
+      await local.nodes.deleteNode(String(id))
+      await expect
+        .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
+        .toContainEqual([AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT])
+      const [held] = socket.heldClientOps()
+      await socket.beginAgentOutage()
+      socket.dropHeldClientOps()
+      await local.page.reload({ waitUntil: 'domcontentloaded' })
+      await waitForCloudApp(local.page)
+      await expect
+        .poll(() => openGraphIsSubgraph(local.page), { timeout: 30_000 })
+        .toBe(true)
+      return held.op_id
+    }
+
+    /** Ends the outage and starts a new chat so the follower subscribes. */
+    async function reattach(
+      local: Tab,
+      socket: AgentFollowerHostSocket,
+    ): Promise<void> {
+      const subscribesBefore = socket.subscribeCount()
+      const connectionsBefore = socket.connectionCount()
+      socket.endAgentOutage()
+      await expect
+        .poll(() => socket.connectionCount(), { timeout: 60_000 })
+        .toBeGreaterThan(connectionsBefore)
+      await new AgentPanel(local.page).open()
+      const composer = local.page.getByRole('textbox', {
+        name: 'Describe what you want to create',
+      })
+      const send = local.page.getByRole('button', { name: 'Send' })
+      // The pre-reload thread stays in restoration under this harness, so a
+      // new chat follows the visible workflow instead.
+      await local.page.getByRole('button', { name: 'New chat' }).click()
+      await expect(async () => {
+        await composer.fill('Edit inside the subgraph again')
+        await expect(send).toBeEnabled({ timeout: 2_000 })
+      }).toPass({ timeout: 30_000 })
+      await send.click()
+      await expect
+        .poll(() => socket.subscribeCount(), { timeout: 30_000 })
+        .toBeGreaterThan(subscribesBefore)
+    }
+
+    /** How many `doc_ops` frames after the first `since` carried op `opId`. */
+    function sendsOf(
+      socket: AgentFollowerHostSocket,
+      opId: string,
+      since: number,
+    ): number {
+      return socket
+        .clientDocFrames()
+        .slice(since)
+        .filter(
+          (frame) => frame.type === 'doc_ops' && frame.opIds.includes(opId),
+        ).length
     }
 
     test('reopening a renumbered canvas adds both unseen peer prompts once', async ({
@@ -837,6 +931,106 @@ test.describe(
         expect(promptTexts(host.projection())).toEqual(
           [...texts, 'later peer'].sort(),
         )
+      } finally {
+        await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5058775521
+    // The host never answers the resent deletion. The op is kept for the next
+    // resend, so the prompt the user deleted must stay off the canvas.
+    test('a reloaded tab keeps a held deletion off the canvas while its resend goes unanswered', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local] = live.tabs
+        const [socket] = live.sockets
+        const held = await deleteThenReloadOffline(local, socket, olderId)
+
+        // Both the resend and its retry are lost in transit.
+        socket.leaveHumanBatchesUnanswered(2)
+        const framesBefore = socket.clientDocFrames().length
+        await reattach(local, socket)
+        await expect
+          .poll(() => sendsOf(socket, held, framesBefore), { timeout: 60_000 })
+          .toBe(2)
+        // Checked once the retry's result timeout has passed, so the sender
+        // has given up on the resend and kept the op for the next one.
+        const settledBy = Date.now() + RESULT_TIMEOUT_MS + 2_000
+        await expect
+          .poll(
+            async () => ({
+              settled: Date.now() > settledBy,
+              canvas: await prompts(local.page),
+            }),
+            { timeout: RESULT_TIMEOUT_MS + 15_000, intervals: [1_000] },
+          )
+          .toEqual({ settled: true, canvas: original })
+        expect(promptTexts(host.projection())).toContain('older peer')
+      } finally {
+        await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5058775528
+    // The host refuses the resent deletion after the user has switched to a
+    // copy of the workflow. The prompt is rebuilt on the workflow it belongs
+    // to when the user returns, never on the copy.
+    test('a refused held deletion is rebuilt on its own workflow after a switch', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local] = live.tabs
+        const [socket] = live.sockets
+        await deleteThenReloadOffline(local, socket, olderId)
+
+        socket.rejectHumanBatches(1, { held: true })
+        await reattach(local, socket)
+        await expect
+          .poll(() => socket.heldRejectionCount(), { timeout: 30_000 })
+          .toBe(1)
+        await expectEveryTab([local], original)
+
+        // The user opens a copy, then the host refuses the resend.
+        await runCommand(local.page, 'Comfy.DuplicateWorkflow')
+        await expect
+          .poll(() => openWorkflowCount(local.page), { timeout: 15_000 })
+          .toBe(2)
+        socket.releaseRejections()
+
+        // Back on its own workflow the refused prompt is built again; the copy
+        // never gains it.
+        await runCommand(local.page, 'Workspace.PreviousOpenedWorkflow')
+        await expect
+          .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
+          .toEqual([...texts, 'older peer'].sort())
+        await runCommand(local.page, 'Workspace.NextOpenedWorkflow')
+        await expect
+          .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
+          .toEqual(texts)
       } finally {
         await live.close()
       }
