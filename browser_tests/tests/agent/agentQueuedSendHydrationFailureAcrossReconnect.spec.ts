@@ -251,6 +251,48 @@ async function expectReadsQuiet(turn: TurnState, min: number): Promise<void> {
     .toBe(true)
 }
 
+interface ReadEvent {
+  request: Request
+  kind: 'start' | 'end'
+}
+
+function isTranscriptRead(request: Request): boolean {
+  return (
+    request.method() === 'GET' &&
+    /\/api\/agent\/threads\/[^/]+\/messages$/.test(
+      new URL(request.url()).pathname,
+    )
+  )
+}
+
+/** Logs each transcript read as it starts and as it ends, from now on. */
+function logTranscriptReads(page: Page): ReadEvent[] {
+  const events: ReadEvent[] = []
+  page.on('request', (request) => {
+    if (isTranscriptRead(request)) events.push({ request, kind: 'start' })
+  })
+  const onEnd = (request: Request) => {
+    if (isTranscriptRead(request)) events.push({ request, kind: 'end' })
+  }
+  page.on('requestfinished', onEnd)
+  page.on('requestfailed', onEnd)
+  return events
+}
+
+/** The most transcript reads ever in flight together, from `initial` open. */
+function mostReadsInFlight(
+  events: ReadonlyArray<ReadEvent>,
+  initial: number,
+): number {
+  let inFlight = initial
+  let most = initial
+  for (const e of events) {
+    inFlight += e.kind === 'start' ? 1 : -1
+    most = Math.max(most, inFlight)
+  }
+  return most
+}
+
 function cancelAnswer(status: 202 | 404 | 409) {
   return status === 202
     ? { ...jsonRoute({ status: 'cancelling' }), status }
@@ -715,6 +757,92 @@ test.describe(
         RUNNING_PROMPT,
         QUEUED_PROMPT,
       ])
+    })
+
+    test('a reconnect while the last confirming read is pending gets a fresh read after it expires, one at a time, and the queued prompt waits for it', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      getAgentSocket,
+      nextAgentSocket,
+      page,
+    }) => {
+      // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5060369995
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      await comfyPage.featureFlags.setServerFlagsPersistent({
+        agent: { state: 'ready' },
+      })
+      await agentPanel.open()
+      await serveTranscript(page, 'network', turn)
+      await agentPanel.sendMessage(RUNNING_PROMPT)
+      await expect.poll(() => postedMessages.length).toBe(1)
+      await agentPanel.composer.fill(QUEUED_PROMPT)
+      await agentPanel.sendButton.click()
+      await expect(queue).toContainText(QUEUED_PROMPT)
+
+      turn.failing = true
+      await dropSignInInAnotherTab(page)
+      // The remount read and the first two confirming attempts fail; the last
+      // attempt's read is held open and never answered.
+      await expect
+        .poll(() => turn.failedReads, { timeout: 30_000 })
+        .toBe(FAILED_READ_ATTEMPTS.network * CONFIRM_ATTEMPTS)
+      const parked: Route[] = []
+      turn.parked = parked
+      await expect.poll(() => parked.length, { timeout: 30_000 }).toBe(1)
+      const lastRead = parked[0].request()
+
+      // From here every transcript read is logged as it starts and ends, so
+      // two reads in flight at once would show.
+      const events = logTranscriptReads(page)
+
+      // The socket drops and comes back while that last read is out. New
+      // reads still fail.
+      const reconnected = nextAgentSocket()
+      await (await getAgentSocket()).close()
+      await reconnected
+      turn.parked = null
+
+      // The page ends the last read at its deadline, then reads again.
+      await expect
+        .poll(
+          () =>
+            events.some((e) => e.kind === 'end' && e.request === lastRead) &&
+            turn.failedReads > FAILED_READ_ATTEMPTS.network * CONFIRM_ATTEMPTS,
+          { timeout: 30_000 },
+        )
+        .toBe(true)
+      await nextFrames(page)
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      await expect(agentPanel.stopButton).toBeVisible()
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+      // The turn has ended, with no done frame. A later read says so.
+      turn.failing = false
+      turn.done = true
+      await expect
+        .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+      await expectReadsQuiet(turn, 0)
+      expect(postedContents(postedMessages)).toEqual([
+        RUNNING_PROMPT,
+        QUEUED_PROMPT,
+      ])
+
+      // The last read ended before any read after it started, and no two
+      // reads overlapped.
+      const lastReadEnd = events.findIndex(
+        (e) => e.kind === 'end' && e.request === lastRead,
+      )
+      const firstNewStart = events.findIndex(
+        (e) => e.kind === 'start' && e.request !== lastRead,
+      )
+      expect(lastReadEnd).toBeGreaterThanOrEqual(0)
+      expect(firstNewStart).toBeGreaterThan(lastReadEnd)
+      expect(mostReadsInFlight(events, 1)).toBe(1)
     })
 
     test('a turn that completes while the panel is closed does not hold the queued prompt after reopening', async ({
