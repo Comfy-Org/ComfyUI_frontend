@@ -6,6 +6,7 @@ import type * as Y from 'yjs'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
+import { removedKeys } from './agentSubgraphDefinitions'
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
 import type { DocUpdate } from './docFrameClient'
@@ -49,6 +50,7 @@ const NO_OWNED_INPUTS: OwnsLinkInput = () => false
 
 interface BoundTarget {
   follower: FollowerDoc
+  reload?: { graph: LGraph; connects: Set<string> }
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
@@ -491,6 +493,7 @@ export class AgentCrdtProjection {
   reconcileLinks(
     workflowId: string,
     ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+    pending: readonly Op[] = [],
   ): FrameOutcome {
     const target = this.targets.get(workflowId)
     const graph = this.getGraph()
@@ -498,6 +501,14 @@ export class AgentCrdtProjection {
     const doc = target.follower.doc
     if (!hasReadableSchema(doc)) return { applied: false, nodes: EMPTY_DELTA }
 
+    // An older file can omit a connect whose own echo would normally be
+    // skipped. Remember only root connects in flight at this configure.
+    const connects = new Set(
+      pending.flatMap((op) =>
+        op.op === 'connect' && op.path == null ? [String(op.link_id)] : [],
+      ),
+    )
+    target.reload = connects.size ? { graph, connects } : undefined
     const docLinks = linksMap(doc)
     const links = withoutOwnedInputs(
       doc,
@@ -508,6 +519,12 @@ export class AgentCrdtProjection {
       ),
       ownsInput,
     )
+    // Absence alone cannot distinguish a peer deletion from an unsent edit.
+    const removed = removedKeys(docLinks, target.follower.ownDeletions)
+    for (const link of graph.links.values()) {
+      const key = String(link.id)
+      if (removed.has(key) && !connects.has(key)) links.add(key)
+    }
     // Evidence of an earlier failure on this graph outlives a repair that
     // skips its link; only an attempt that succeeds, or hasFailedRepair, ends it.
     const carried = [
@@ -530,7 +547,8 @@ export class AgentCrdtProjection {
     )
     // A missing endpoint skips connect without incrementing failureCount.
     const unresolved = [...links].filter(
-      (key) => !this.applier.documentLinkIsPresent(doc, key),
+      (key) =>
+        docLinks.has(key) && !this.applier.documentLinkIsPresent(doc, key),
     )
     if (unresolved.length > 0)
       target.failedRepair = {
@@ -703,7 +721,7 @@ export class AgentCrdtProjection {
    * document. Such a frame is where the document catches up on local writes,
    * so their holds are settled against it.
    */
-  discardPending(workflowId: string): DocNodeDelta {
+  discardPending(workflowId: string, ownsInput?: OwnsLinkInput): DocNodeDelta {
     const target = this.targets.get(workflowId)
     if (!target) return EMPTY_DELTA
     const changes = target.collector.take()
@@ -719,6 +737,29 @@ export class AgentCrdtProjection {
           this.docInteriorIdIn(target.follower.doc),
         ),
       )
+    const reload = target.reload
+    const doc = target.follower.doc
+    if (
+      ownsInput &&
+      reload &&
+      reload.graph === this.getGraph() &&
+      hasReadableSchema(doc)
+    ) {
+      const delivered = [...changes.links].filter(
+        (key) =>
+          reload.connects.delete(key) &&
+          linksMap(doc).has(key) &&
+          !this.applier.documentLinkIsPresent(doc, key) &&
+          !this.applier.documentLinkInputHeldLiveOnly(doc, key),
+      )
+      if (!reload.connects.size) target.reload = undefined
+      const links = withoutOwnedInputs(doc, delivered, ownsInput)
+      if (links.size)
+        this.apply(workflowId, target, linkChanges(links), {
+          actor: 'agent:settle',
+          opIds: [],
+        })
+    }
     return docNodeDelta(changes)
   }
 

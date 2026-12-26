@@ -962,8 +962,13 @@ function startAgentCrdtFollower(
       .filter((group) => group.workflowId === workflowId)
       .flatMap((group) => group.ops)
 
-  const pendingLinkInputs = (workflowId: string): OwnsLinkInput => {
-    const inputs = addressedLinkInputs(pendingOpsOf(workflowId))
+  const pendingLinkInputs = (
+    workflowId: string,
+    delivered?: readonly string[],
+  ): OwnsLinkInput => {
+    const inputs = addressedLinkInputs(
+      pendingOpsOf(workflowId).filter((op) => !delivered?.includes(op.op_id)),
+    )
     return (nodeId, slot) => inputs.has(linkInputKey(nodeId, slot))
   }
 
@@ -1464,7 +1469,8 @@ function startAgentCrdtFollower(
   /**
    * The host echoes this tab's own ops back as a `doc_update`. The graph
    * already holds that edit (the intent was minted from it), so the frame is
-   * merged into the doc and never re-applied. Catch-up frames are exempt:
+   * merged into the doc and skipped. Only a pending connect lost during a
+   * reload needs a separate read-back. Catch-up frames are exempt:
    * they can carry this actor as the last writer while replaying state the
    * graph has not seen.
    */
@@ -1472,7 +1478,10 @@ function startAgentCrdtFollower(
     !update.catchUp && update.actor === ownActor()
   const applyFrame = (update: ClassifiedDocUpdate): FrameOutcome => {
     if (isOwnEcho(update) && getGraph() !== null) {
-      const nodes = projection.discardPending(update.workflowId)
+      const nodes = projection.discardPending(
+        update.workflowId,
+        pendingLinkInputs(update.workflowId, update.opIds),
+      )
       incrementOutcome('skipped')
       return { applied: false, nodes }
     }
@@ -1898,7 +1907,11 @@ function startAgentCrdtFollower(
     const bound = subscribedWorkflowId.value
     if (bound === null) return
     const repairWasHeld = projection.hasFailedRepair(bound)
-    const outcome = projection.reconcileLinks(bound, pendingLinkInputs(bound))
+    const outcome = projection.reconcileLinks(
+      bound,
+      pendingLinkInputs(bound),
+      pendingOpsOf(bound),
+    )
     if (outcome.applied || repairWasHeld) {
       const stale =
         (outcome.applied && outcome.failureCount > 0) ||
