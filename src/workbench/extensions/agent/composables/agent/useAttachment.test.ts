@@ -1383,6 +1383,56 @@ describe('useAttachment', () => {
     )
   })
 
+  it('tells the user to sign in again on a 401 and keeps it out of Sentry', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('invalid session cookie', 401, {
+        code: 'UNAUTHORIZED',
+        message: 'invalid session cookie',
+      }),
+    )
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('photo.jpg', 6391862, 'image/jpeg')])
+
+    expect(registry.chips).toEqual([])
+    expect(upload).toHaveBeenCalledOnce()
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      'photo.jpg could not be uploaded because your session ended. Sign in again, then attach the file.',
+    )
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        level: 'warning',
+        sentryMode: 'never',
+        fingerprint: ['agent_attachment_upload_failed', 'http_401'],
+        tags: expect.objectContaining({
+          failure_kind: 'session_ended',
+          upload_failure_cause: 'http_401',
+          upload_error_code: 'UNAUTHORIZED',
+        }),
+      }),
+    )
+  })
+
+  it.for([
+    new AgentApiError('forbidden', 403, undefined),
+    new AgentApiError('boom', 500, undefined),
+  ])('still reports HTTP $status upload failures to Sentry', async (cause) => {
+    const upload = vi.fn().mockRejectedValue(cause)
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    const [, options] = vi.mocked(reportError).mock.calls[0]
+    expect(options.sentryMode).toBeUndefined()
+    expect(options.tags?.failure_kind).toBe('caught_unexpected')
+    expect(onError).toHaveBeenCalledWith('shot.png could not be uploaded')
+  })
+
   it('keeps other upload failures at error level', async () => {
     const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
     const registry = chipRegistry()
