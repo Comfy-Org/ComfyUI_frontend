@@ -3,7 +3,10 @@
  * canvas refuses must not leave the input unplugged. The canvas keeps the
  * cable it had, the saved file keeps it, and it is still there on reopen.
  * A valid replacement split across two edits must still land both links.
+ * A second refused edit on the same Switch must not cost the first input
+ * its cable either: each cable stays until its own replacement lands.
  * https://linear.app/comfyorg/issue/FRONT-5426
+ * https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077#discussion_r5058747708
  */
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -30,16 +33,18 @@ const MESSAGE_ID = '5426b3e0-4c1b-4b51-8f0e-7a2f5c9d1e12'
 
 const INT_TYPE = 'AgentFeedInt'
 const FLOAT_TYPE = 'AgentFeedFloat'
+const STRING_TYPE = 'AgentFeedString'
 const SWITCH_TYPE = 'AgentFeedSwitch'
 const SWITCH_NODE = 9
 const SWITCH_INPUTS = ['on_false', 'on_true']
-// Sources: 1 and 2 output INT, 3 and 4 output FLOAT.
+// Sources: 1 and 2 output INT, 3 and 4 output FLOAT, 5 outputs STRING.
 const INT_LINKS = [21, 22]
 
 const catalog: WidgetCatalog = {
   types: {
     [INT_TYPE]: { widget_order: [] },
     [FLOAT_TYPE]: { widget_order: [] },
+    [STRING_TYPE]: { widget_order: [] },
     [SWITCH_TYPE]: { widget_order: [] },
   },
 }
@@ -68,6 +73,7 @@ const matchTypeInput: [string, Record<string, unknown>] = [
 const nodeDefs: Record<string, ComfyNodeDef> = {
   [INT_TYPE]: nodeDef(INT_TYPE, 'INT'),
   [FLOAT_TYPE]: nodeDef(FLOAT_TYPE, 'FLOAT'),
+  [STRING_TYPE]: nodeDef(STRING_TYPE, 'STRING'),
   [SWITCH_TYPE]: {
     ...nodeDef(SWITCH_TYPE, 'COMFY_MATCHTYPE_V3'),
     output_matchtypes: ['switch'],
@@ -101,6 +107,7 @@ const seed: WorkflowJSON = {
     sourceNode(2, INT_TYPE, 'INT'),
     sourceNode(3, FLOAT_TYPE, 'FLOAT'),
     sourceNode(4, FLOAT_TYPE, 'FLOAT'),
+    sourceNode(5, STRING_TYPE, 'STRING'),
     {
       id: SWITCH_NODE,
       type: SWITCH_TYPE,
@@ -137,6 +144,7 @@ function connect(
   linkId: number,
   from: number,
   slot: number,
+  linkType = 'FLOAT',
 ): RecordedGraphOperation {
   return {
     op: 'connect',
@@ -145,7 +153,7 @@ function connect(
     from_slot: 0,
     to_node: SWITCH_NODE,
     to_slot: slot,
-    link_type: 'FLOAT',
+    link_type: linkType,
   }
 }
 
@@ -344,6 +352,49 @@ test.describe(
         page,
         agentFlagEnabled,
         'agent-two-edit-feed',
+      )
+      expect(savedFeeds(saved)).toEqual([3, 4])
+      await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])
+    })
+
+    test('a second refused edit keeps both cables until a replacement lands, through save and reopen', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, hostSocket, connectedInputs } = await openFollower(
+        page,
+        agentFlagEnabled,
+      )
+
+      hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([1, 2])
+
+      // on_true wants FLOAT and on_false now wants STRING: the canvas can hold
+      // at most one of them, so neither replacement has landed yet.
+      hostSocket.send(host.apply([connect(33, 5, 0, 'STRING')]))
+      await waitForApplied(page, hostSocket)
+      expect(savedFeeds(host.projection())).toEqual([5, 4])
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([1, 2])
+      await expect(connectedInputs).toHaveCount(SWITCH_INPUTS.length)
+
+      // A FLOAT on_false fits the waiting FLOAT on_true: both now land.
+      hostSocket.send(host.apply([connect(34, 3, 0)]))
+      await waitForApplied(page, hostSocket)
+      expect(savedFeeds(host.projection())).toEqual([3, 4])
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([3, 4])
+
+      const { saved, reopened } = await saveAndReopen(
+        page,
+        agentFlagEnabled,
+        'agent-second-refusal-feed',
       )
       expect(savedFeeds(saved)).toEqual([3, 4])
       await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])

@@ -12,12 +12,15 @@ import { DocChangeCollector } from './docChangeCollector'
 import { LiveGraphApplier } from './liveGraphApplier'
 
 const SWITCH_NODE = 9
+const FLOAT_SINK_NODE = 11
 const CONTEXT = { actor: 'agent:test', opIds: ['op-1'] }
 const CATALOG: WidgetCatalog = {
   types: {
     TestSwitch: { widget_order: [] },
     TestInt: { widget_order: [] },
     TestFloat: { widget_order: [] },
+    TestString: { widget_order: [] },
+    TestFloatSink: { widget_order: [] },
   },
 }
 
@@ -58,6 +61,20 @@ class TestFloat extends LGraphNode {
   }
 }
 
+class TestString extends LGraphNode {
+  constructor() {
+    super('Test String')
+    this.addOutput('value', 'STRING')
+  }
+}
+
+class TestFloatSink extends LGraphNode {
+  constructor() {
+    super('Test Float Sink')
+    this.addInput('value', 'FLOAT')
+  }
+}
+
 function sourceNode(id: number, type: string, output: string, links: number[]) {
   return {
     id,
@@ -68,25 +85,41 @@ function sourceNode(id: number, type: string, output: string, links: number[]) {
   }
 }
 
-function envelope(linkId: number) {
+function envelope(linkId: number, toNode = SWITCH_NODE) {
   return {
     op_id: String(linkId).padEnd(32, '0'),
     actor: 'agent:test',
     base_version: 1,
     stamp: [linkId, 'agent:test'] as [number, string],
-    to_node: SWITCH_NODE,
+    to_node: toNode,
     link_id: linkId,
   }
 }
 
-function connectFloat(fromNode: number, slot: number, linkId: number): Op {
+function connectFloat(
+  fromNode: number,
+  slot: number,
+  linkId: number,
+  toNode = SWITCH_NODE,
+): Op {
+  return {
+    ...envelope(linkId, toNode),
+    op: 'connect',
+    from_node: fromNode,
+    from_slot: 0,
+    to_slot: slot,
+    link_type: 'FLOAT',
+  }
+}
+
+function connectString(fromNode: number, slot: number, linkId: number): Op {
   return {
     ...envelope(linkId),
     op: 'connect',
     from_node: fromNode,
     from_slot: 0,
     to_slot: slot,
-    link_type: 'FLOAT',
+    link_type: 'STRING',
   }
 }
 
@@ -101,6 +134,14 @@ function intSwitchWorkflow(linked: boolean) {
       sourceNode(2, 'TestInt', 'INT', linked ? [22] : []),
       sourceNode(3, 'TestFloat', 'FLOAT', []),
       sourceNode(4, 'TestFloat', 'FLOAT', []),
+      sourceNode(5, 'TestString', 'STRING', []),
+      {
+        id: FLOAT_SINK_NODE,
+        type: 'TestFloatSink',
+        pos: [400, 300],
+        size: [200, 60],
+        inputs: [{ name: 'value', type: 'FLOAT', link: null }],
+      },
       {
         id: SWITCH_NODE,
         type: 'TestSwitch',
@@ -122,7 +163,23 @@ function intSwitchWorkflow(linked: boolean) {
   }
 }
 
-function followIntSwitch() {
+/**
+ * One applier following several workflows, as the follower does across tabs.
+ * Each {@link followIntSwitch} call made with it gets its own root graph, and
+ * the applier sees whichever graph last received a frame.
+ */
+function sharedApplier() {
+  let current: LGraph | null = null
+  const applier = new LiveGraphApplier({ getGraph: () => current })
+  return {
+    applier,
+    select: (graph: LGraph) => {
+      current = graph
+    },
+  }
+}
+
+function followIntSwitch(shared?: ReturnType<typeof sharedApplier>) {
   const host = mint(intSwitchWorkflow(true), CATALOG)
   const doc = new Y.Doc()
   const collector = new DocChangeCollector(doc)
@@ -132,8 +189,10 @@ function followIntSwitch() {
     host.destroy()
   })
   const graph = new LGraph()
-  const applier = new LiveGraphApplier({ getGraph: () => graph })
+  const applier =
+    shared?.applier ?? new LiveGraphApplier({ getGraph: () => graph })
   const receiveFrame = () => {
+    shared?.select(graph)
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(host, Y.encodeStateVector(doc)))
     return applier.applyChanges(doc, collector.take(), CONTEXT)
   }
@@ -160,6 +219,7 @@ function followIntSwitch() {
       next.destroy()
     })
     Y.applyUpdate(nextDoc, Y.encodeStateAsUpdate(next))
+    shared?.select(graph)
     return applier.applyChanges(
       nextDoc,
       nextCollector.take(),
@@ -167,13 +227,15 @@ function followIntSwitch() {
       'replace',
     )
   }
-  return { applyInOneFrame, linkedSources, resetTo }
+  return { applyInOneFrame, graph, linkedSources, resetTo }
 }
 
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSwitch', TestSwitch)
   LiteGraph.registerNodeType('TestInt', TestInt)
   LiteGraph.registerNodeType('TestFloat', TestFloat)
+  LiteGraph.registerNodeType('TestString', TestString)
+  LiteGraph.registerNodeType('TestFloatSink', TestFloatSink)
 })
 
 describe('an agent frame that changes the type of a resolved MatchType group', () => {
@@ -254,5 +316,62 @@ describe('an agent frame whose replacement link the canvas refuses', () => {
     resetTo(intSwitchWorkflow(false))
 
     expect(linkedSources()).toEqual([null, null])
+  })
+
+  it('keeps both cables when a second edit on the same Switch is refused too', () => {
+    const { applyInOneFrame, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    // on_false wants STRING while on_true still wants FLOAT: the canvas can
+    // hold at most one of them, and neither replacement has succeeded.
+    const { failureKinds } = applyInOneFrame([connectString(5, 0, 25)])
+
+    expect(failureKinds).toEqual({ agent_graph_link_refused: 1 })
+    expect(linkedSources()).toEqual([1, 2])
+  })
+
+  it('keeps the cable until a replacement lands after a second refusal', () => {
+    const { applyInOneFrame, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    applyInOneFrame([connectString(5, 0, 25)])
+    expect(linkedSources()).toEqual([1, 2])
+    const { failureKinds } = applyInOneFrame([connectFloat(3, 0, 26)])
+
+    expect(failureKinds).toEqual({})
+    expect(linkedSources()).toEqual([3, 4])
+  })
+
+  it('leaves the kept cable alone through a frame on another node', () => {
+    const { applyInOneFrame, graph, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    const unrelated = applyInOneFrame([connectFloat(3, 0, 31, FLOAT_SINK_NODE)])
+
+    expect(unrelated.failureKinds).toEqual({})
+    expect(linkedSources()).toEqual([1, 2])
+    const sink = graph.getNodeById(toNodeId(FLOAT_SINK_NODE))
+    expect(Number(sink?.getInputLink(0)?.origin_id)).toBe(3)
+
+    applyInOneFrame([disconnect(0, 21)])
+    expect(linkedSources()).toEqual([null, 4])
+  })
+
+  it('keeps each graph its own kept cable when both reuse the same link ids', () => {
+    const shared = sharedApplier()
+    const first = followIntSwitch(shared)
+    const second = followIntSwitch(shared)
+
+    first.applyInOneFrame([connectFloat(4, 1, 24)])
+    second.applyInOneFrame([connectFloat(4, 1, 24)])
+    expect(first.linkedSources()).toEqual([1, 2])
+    expect(second.linkedSources()).toEqual([1, 2])
+
+    second.applyInOneFrame([disconnect(0, 21)])
+    expect(second.linkedSources()).toEqual([null, 4])
+    expect(first.linkedSources()).toEqual([1, 2])
+
+    first.applyInOneFrame([disconnect(0, 21)])
+    expect(first.linkedSources()).toEqual([null, 4])
   })
 })
