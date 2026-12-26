@@ -26,6 +26,7 @@ import { ref, toRaw, watch } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
+import { chooseMediaFile } from '@/extensions/core/chooseMediaFile'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
@@ -43,6 +44,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
+import { previewedMediaFile } from '@/utils/mediaUploadUtil'
 
 type Load3dReadyCallback = (load3d: Load3d) => void
 export const nodeToLoad3dMap = new Map<LGraphNode, Load3d>()
@@ -907,7 +909,13 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     }
   }
 
-  const handleModelDrop = async (file: File) => {
+  let pendingModelDrops: Promise<void> = Promise.resolve()
+  const handleModelDrop = (file: File) => {
+    pendingModelDrops = pendingModelDrops.then(() => dropModel(file))
+    return pendingModelDrops
+  }
+
+  const dropModel = async (file: File) => {
     if (!load3d) {
       useToast().warning(t('toastMessages.no3dScene'))
       return
@@ -953,7 +961,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
         if (options?.values && !options.values.includes(uploadedPath)) {
           options.values.push(uploadedPath)
         }
-        modelWidget.value = uploadedPath
+        chooseMediaFile(node, modelWidget, uploadedPath)
         recordModelChange()
       }
     } catch (error) {
@@ -1072,7 +1080,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       const modelWidget = node?.widgets?.find(
         (w) => w.name === 'model_file' || w.name === 'image',
       )
-      const widgetValue = modelWidget?.value
+      const widgetValue = previewedMediaFile(modelWidget?.value)
       const value =
         typeof widgetValue === 'string' && widgetValue.trim()
           ? widgetValue
