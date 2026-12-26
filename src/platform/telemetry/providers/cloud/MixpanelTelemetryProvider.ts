@@ -1,5 +1,6 @@
 import { CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE } from '@comfyorg/account-core/billing'
 import { redactInviteTokens } from '@comfyorg/shared-frontend-utils/piiUtil'
+import { redactInviteToken } from '@comfyorg/shared-frontend-utils/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AuthMetadata,
@@ -72,15 +73,45 @@ interface QueuedEvent {
   properties?: TelemetryEventProperties
 }
 
-const inviteTokenRedactionHooks = {
-  before_send_events: (event: BeforeSendHookPayload) => {
-    redactInviteTokens(event.properties)
-    return event
-  },
-  before_send_people: (update: { $set_once?: Record<string, unknown> }) => {
-    redactInviteTokens(update.$set_once)
-    return update
-  },
+function registerRedactedPage(mixpanel: OverridedMixpanel) {
+  const initialReferrer: string =
+    mixpanel.get_property('$initial_referrer') ??
+    (document.referrer || '$direct')
+  mixpanel.register({ $initial_referrer: redactInviteToken(initialReferrer) })
+  mixpanel.register(
+    {
+      $current_url: redactInviteToken(window.location.href),
+      $referrer: redactInviteToken(document.referrer) || undefined,
+    },
+    { persistent: false },
+  )
+}
+
+function createInviteTokenRedactionHooks(mixpanel: OverridedMixpanel) {
+  return {
+    before_identify: (distinctId: string) => {
+      registerRedactedPage(mixpanel)
+      return distinctId
+    },
+    before_track: (eventName: string, properties: Record<string, unknown>) => {
+      registerRedactedPage(mixpanel)
+      const redacted = { ...properties }
+      redactInviteTokens(redacted)
+      return [eventName, redacted]
+    },
+    before_send_events: (event: BeforeSendHookPayload) => {
+      redactInviteTokens(event.properties)
+      return event
+    },
+    before_send_people: (update: {
+      $set?: Record<string, unknown>
+      $set_once?: Record<string, unknown>
+    }) => {
+      redactInviteTokens(update.$set)
+      redactInviteTokens(update.$set_once)
+      return update
+    },
+  }
 }
 
 /**
@@ -125,7 +156,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
               api_host: 'https://mp.comfy.org',
               cross_subdomain_cookie: true,
               persistence: 'cookie',
-              hooks: inviteTokenRedactionHooks,
+              hooks: createInviteTokenRedactionHooks(this.mixpanel),
               loaded: () => {
                 this.isInitialized = true
                 this.flushEventQueue() // flush events that were queued while initializing
