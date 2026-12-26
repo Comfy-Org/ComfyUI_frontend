@@ -1746,15 +1746,29 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Gets a list of model folder keys (eg ['checkpoints', 'loras', ...])
-   * @returns The list of model folder keys
+   *
+   * Resolves an empty list on 404 (backend without the model API). Resolves
+   * undefined when the folder list could not be read (error status or a body
+   * that is not a list), so callers keep what they already have instead of
+   * replacing it with an empty library.
+   * @returns The list of model folder keys, or undefined on failure
    */
-  async getModelFolders(): Promise<ModelFolderInfo[]> {
+  async getModelFolders(): Promise<ModelFolderInfo[] | undefined> {
     const res = await this.fetchApi(`/experiment/models`)
     if (res.status === 404) {
       return []
     }
+    const folders: unknown = res.ok
+      ? await res.json().catch(() => undefined)
+      : undefined
+    if (!Array.isArray(folders)) {
+      console.warn(
+        `[ComfyApi] Could not read /experiment/models (status ${res.status})`,
+      )
+      return undefined
+    }
     const folderBlacklist = ['configs', 'custom_nodes']
-    return (await res.json()).filter(
+    return folders.filter(
       (folder: ModelFolderInfo) => !folderBlacklist.includes(folder.name),
     )
   }

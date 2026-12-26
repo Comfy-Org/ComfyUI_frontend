@@ -674,6 +674,22 @@ describe('ModelLibrarySidebarTab', () => {
       ])
     })
 
+    it('surfaces an error toast when the folder list cannot be read', async () => {
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+      Object.assign(useModelStore(), { modelFoldersLoadFailed: true })
+
+      renderComponent()
+      await nextTick()
+      await nextTick()
+
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          description: 'sideToolbar.modelLibraryLoadFailed',
+          kind: 'error',
+        }),
+      ])
+    })
+
     it('hides the load-all button and eager-loads models on mount', async () => {
       vi.mocked(useFeatureFlags().flags).assetsEnabled = true
       renderComponent()

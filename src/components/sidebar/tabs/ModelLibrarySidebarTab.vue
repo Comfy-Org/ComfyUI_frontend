@@ -368,16 +368,22 @@ watch(
   },
 )
 
+function showLoadFailureToast() {
+  toast.error(t('g.error'), {
+    description: t('sideToolbar.modelLibraryLoadFailed'),
+    duration: 5000,
+  })
+}
+
 async function withLoadFailureToast(action: () => Promise<unknown>) {
   try {
     await action()
   } catch (error) {
     console.error('Model library load failed', error)
-    toast.error(t('g.error'), {
-      description: t('sideToolbar.modelLibraryLoadFailed'),
-      duration: 5000,
-    })
+    showLoadFailureToast()
+    return
   }
+  if (modelStore.modelFoldersLoadFailed) showLoadFailureToast()
 }
 
 async function refreshLibrary() {
