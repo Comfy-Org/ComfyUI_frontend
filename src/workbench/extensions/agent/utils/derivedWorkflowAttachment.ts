@@ -24,6 +24,7 @@ export type EmbeddedWorkflowLiftOutcome =
   | 'lifted'
   | 'unsupported_type'
   | 'oversized_metadata'
+  | 'unreadable_metadata'
   | 'parser_error'
   | 'no_workflow'
   | 'prompt_only'
@@ -93,17 +94,23 @@ function readPngChunk(
   }
 }
 
-function isBoundedPngTextChunk(bytes: Uint8Array, chunk: PngChunk): boolean {
-  if (!PNG_TEXT_CHUNKS.has(chunk.type)) return true
+type PngPreflight = 'ok' | 'oversized_metadata' | 'unreadable_metadata'
+
+function preflightPngTextChunk(
+  bytes: Uint8Array,
+  chunk: PngChunk,
+): PngPreflight {
+  if (!PNG_TEXT_CHUNKS.has(chunk.type)) return 'ok'
   if (chunk.dataEnd - chunk.dataStart > MAX_WORKFLOW_METADATA_BYTES)
-    return false
+    return 'oversized_metadata'
   const keywordLength = bytes
     .subarray(chunk.dataStart, chunk.dataEnd)
     .indexOf(0)
-  if (keywordLength < 0) return false
-  return (
-    chunk.type !== 'iTXt' || bytes[chunk.dataStart + keywordLength + 1] !== 1
-  )
+  if (keywordLength < 0) return 'unreadable_metadata'
+  return chunk.type === 'iTXt' &&
+    bytes[chunk.dataStart + keywordLength + 1] === 1
+    ? 'unreadable_metadata'
+    : 'ok'
 }
 
 function hasPngSignature(bytes: Uint8Array): boolean {
@@ -113,19 +120,42 @@ function hasPngSignature(bytes: Uint8Array): boolean {
   )
 }
 
-async function hasBoundedPngMetadata(file: File): Promise<boolean> {
-  if (file.type !== 'image/png') return true
+async function preflightPngMetadata(file: File): Promise<PngPreflight> {
+  if (file.type !== 'image/png') return 'ok'
   const bytes = new Uint8Array(await file.arrayBuffer())
-  if (!hasPngSignature(bytes)) return true
+  if (!hasPngSignature(bytes)) return 'ok'
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let offset = PNG_CHUNK_START_OFFSET
   while (offset < bytes.length) {
     const chunk = readPngChunk(bytes, view, offset)
-    if (!chunk || !isBoundedPngTextChunk(bytes, chunk)) return false
-    if (chunk.type === 'IEND') return true
+    if (!chunk) return 'unreadable_metadata'
+    const verdict = preflightPngTextChunk(bytes, chunk)
+    if (verdict !== 'ok') return verdict
+    if (chunk.type === 'IEND') return 'ok'
     offset = chunk.nextOffset
   }
-  return false
+  return 'unreadable_metadata'
+}
+
+/** An API-format prompt maps node ids to objects that each name a `class_type`. */
+function looksLikeApiPrompt(value: unknown): boolean {
+  let prompt = value
+  if (typeof prompt === 'string') {
+    try {
+      prompt = parseJsonWithNonFinite(prompt)
+    } catch {
+      return false
+    }
+  }
+  if (typeof prompt !== 'object' || prompt === null || Array.isArray(prompt))
+    return false
+  return Object.values(prompt).some(
+    (node) =>
+      typeof node === 'object' &&
+      node !== null &&
+      'class_type' in node &&
+      typeof node.class_type === 'string',
+  )
 }
 
 /**
@@ -153,8 +183,8 @@ export async function deriveWorkflowFile(
         })
       : file
 
-  if (!(await hasBoundedPngMetadata(parserFile)))
-    return fail('oversized_metadata')
+  const preflight = await preflightPngMetadata(parserFile)
+  if (preflight !== 'ok') return fail(preflight)
 
   let metadata
   try {
@@ -164,7 +194,10 @@ export async function deriveWorkflowFile(
   }
 
   const raw = metadata?.workflow
-  if (!raw) return fail(metadata?.prompt ? 'prompt_only' : 'no_workflow')
+  if (!raw)
+    return fail(
+      looksLikeApiPrompt(metadata?.prompt) ? 'prompt_only' : 'no_workflow',
+    )
   if (typeof raw === 'string' && raw.length > MAX_WORKFLOW_METADATA_BYTES) {
     report?.({ outcome: 'too_large', workflowBytes: raw.length })
     return undefined

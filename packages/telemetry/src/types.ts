@@ -107,6 +107,7 @@ export interface EmbeddedWorkflowLiftMetadata {
     | 'lifted'
     | 'unsupported_type'
     | 'oversized_metadata'
+    | 'unreadable_metadata'
     | 'parser_error'
     | 'no_workflow'
     | 'prompt_only'

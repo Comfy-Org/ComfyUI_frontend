@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from 'node:zlib'
 
 import { createWorkflowBearingPng } from '@e2e/fixtures/data/agent/workflowBearingPng'
-import { assert, describe, expect, it } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 
@@ -103,6 +103,9 @@ describe('deriveWorkflowFile against a real PNG', () => {
 
     expect(await getWorkflowDataFromFile(file)).toEqual({ workflow: raw })
     await expect(deriveWorkflowFile(file)).resolves.toBeUndefined()
+    const report = vi.fn()
+    await deriveWorkflowFile(file, report)
+    expect(report).toHaveBeenCalledWith({ outcome: 'unreadable_metadata' })
   })
 
   it('rejects a complete PNG carrying an oversized valid workflow', async () => {
@@ -162,6 +165,11 @@ describe('what the lift reports about itself', () => {
     expect(await outcomeOf(file)).toMatchObject({
       outcome: 'prompt_only',
     })
+  })
+
+  it('does not count a non-API prompt as prompt_only', async () => {
+    const file = pngFile(createWorkflowBearingPng({ prompt: 'hello' }))
+    expect(await outcomeOf(file)).toMatchObject({ outcome: 'no_workflow' })
   })
 
   it('reports a file that could never carry a workflow', async () => {
