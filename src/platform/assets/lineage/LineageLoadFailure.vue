@@ -9,6 +9,7 @@
     <Button
       variant="secondary"
       size="sm"
+      class="bg-white/7 text-white hover:bg-white/11"
       :disabled="waitSeconds > 0"
       @click="emit('retry')"
     >

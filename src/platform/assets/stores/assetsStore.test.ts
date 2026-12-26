@@ -569,6 +569,61 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         )
       })
 
+    it('lists for Load VAE only the files it accepts, past a page with none', async () => {
+      const store = useAssetsStore()
+      const file = (folder: string, name: string) => ({
+        ...createMockAsset(name, ['models', folder]),
+        name,
+        loader_path: name,
+      })
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce({
+          ...makePage([file('vae_approx', 'taew2_1.safetensors')]),
+          has_more: true,
+          next_cursor: 'page-2',
+        })
+        .mockResolvedValueOnce(
+          makePage([
+            file('vae', 'ae.safetensors'),
+            file('vae_approx', 'taeh3.safetensors'),
+          ]),
+        )
+
+      await store.updateModelsForNodeType('VAELoader')
+
+      expect(store.getAssets('VAELoader').map((a) => a.id)).toEqual([
+        'ae.safetensors',
+        'taeh3.safetensors',
+      ])
+    })
+
+    it('refreshes the Load VAE list when a vae_approx download completes', async () => {
+      const store = useAssetsStore()
+      const taeh3 = {
+        ...createMockAsset('taeh3', ['models', 'vae_approx']),
+        name: 'taeh3.safetensors',
+        loader_path: 'taeh3.safetensors',
+      }
+      vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(makePage([]))
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce(makePage([]))
+        .mockResolvedValue(makePage([taeh3]))
+      await store.updateModelsForNodeType('VAELoader')
+      expect(store.getAssets('VAELoader')).toEqual([])
+
+      useAssetDownloadStore().lastCompletedDownload = {
+        taskId: 'task-tae',
+        modelType: 'vae_approx',
+        timestamp: Date.now(),
+      }
+
+      await vi.waitFor(() =>
+        expect(store.getAssets('VAELoader').map((a) => a.id)).toEqual([
+          'taeh3',
+        ]),
+      )
+    })
+
     it('refetches the models library when a download completes during an in-flight fetch', async () => {
       const store = useAssetsStore()
       const newLora = createMockAsset('new-lora', ['models', 'loras'])
@@ -1783,7 +1838,7 @@ describe('assetsStore - Deletion State and Input Mapping', () => {
   })
 })
 
-describe('assetsStore - Image Compare input copies', () => {
+describe('assetsStore - input copies', () => {
   it('leaves the temp copies out of the output and All asset lists', async () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
     vi.mocked(api.fetchApi).mockImplementation(async () => {
@@ -1792,6 +1847,8 @@ describe('assetsStore - Image Compare input copies', () => {
         ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
         ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
         ['rgthree.compare._temp_fghij_00001_.png', 'temp'],
+        ['comfy.crop.input_temp_abcde_00001_.png', 'temp'],
+        ['comfy.bboxes.background_temp_abcde_00001_.png', 'temp'],
         ['comfy.compare.saved_00001_.png', 'output'],
       ].map(([name, tag]) => ({
         id: name,

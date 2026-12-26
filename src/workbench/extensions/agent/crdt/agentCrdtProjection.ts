@@ -1,9 +1,10 @@
 import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type * as Y from 'yjs'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
@@ -20,19 +21,22 @@ import {
 import type {
   ApplyMode,
   ApplyResult,
+  DocumentAbsence,
   FrameChanges,
   LiveGraphApplierDeps,
   NodeChange,
   RemoteApplyContext,
 } from './liveGraphApplier'
 import { LocalWidgetWrites } from './localWidgetWrites'
+import type { InteriorAddress } from './localWidgetWrites'
 import {
   addressedLinkInputs,
   changesForRejectedOps,
+  interiorWidgetReader,
   linkInputKey,
   withoutOwnedInputs,
 } from './rejectedOpChanges'
-import type { OwnsLinkInput } from './rejectedOpChanges'
+import type { DocInteriorId, OwnsLinkInput } from './rejectedOpChanges'
 import { hasReadableSchema } from './schemaGuard'
 
 /** The live input a held document link targets. */
@@ -80,6 +84,12 @@ export type FrameOutcome =
       failureKinds: ApplyResult['failureKinds']
     }
 
+interface ProjectedFrame {
+  outcome: Extract<FrameOutcome, { applied: true }>
+  settledInteriorLinks: ApplyResult['settledInteriorLinks']
+  recoveredAdditions: ApplyResult['recoveredAdditions']
+}
+
 type RetryOutcome = Pick<
   Extract<FrameOutcome, { applied: true }>,
   'applied' | 'createdNodeIds' | 'failureCount'
@@ -107,8 +117,65 @@ function changesAgainstDoc(doc: Y.Doc, changes: FrameChanges): FrameChanges {
   return { ...changes, nodes }
 }
 
+function withoutSettledLinks(
+  changes: FrameChanges,
+  settled: ApplyResult['settledInteriorLinks'],
+): FrameChanges {
+  if (!changes.interiorLinkAdds?.size || !settled.size) return changes
+  const interiorLinkAdds = new Map<string, ReadonlySet<string>>()
+  for (const [definitionId, keys] of changes.interiorLinkAdds) {
+    const done = settled.get(definitionId)
+    const left = done ? [...keys].filter((key) => !done.has(key)) : [...keys]
+    if (left.length > 0) interiorLinkAdds.set(definitionId, new Set(left))
+  }
+  return { ...changes, interiorLinkAdds }
+}
+
+/**
+ * `changes` with its recovered keys replaced by what recovery decided, so a
+ * retry rebuilds what failed instead of deciding again against a canvas the
+ * failed attempt already changed.
+ */
+function withRecoveryDecided(
+  changes: FrameChanges,
+  decided: ApplyResult['recoveredAdditions'],
+): FrameChanges {
+  if (!decided) return changes
+  return {
+    ...changes,
+    interiorAdds: decided.interiorAdds,
+    interiorLinkAdds: decided.interiorLinkAdds,
+    interiorRecoveredAdds: undefined,
+    interiorRecoveredLinkAdds: undefined,
+  }
+}
+
 function linkChanges(links: ReadonlySet<string>): FrameChanges {
   return { nodes: new Map(), widgets: new Map(), resyncNodes: new Map(), links }
+}
+
+function liveInteriorAt(
+  root: LGraph,
+  path: readonly string[],
+): InteriorAddress | null {
+  let graph: LGraph = root
+  for (const [index, id] of path.entries()) {
+    const node = graph.getNodeById(toNodeId(id))
+    if (!node) return null
+    if (index === path.length - 1)
+      return graph.isRootGraph
+        ? null
+        : { definitionId: graph.id, nodeId: String(node.id) }
+    if (!node.isSubgraphNode()) return null
+    graph = node.subgraph
+  }
+  return null
+}
+
+function interiorAddressOf(node: LGraphNode): InteriorAddress | null {
+  const graph = node.graph
+  if (!graph || graph.isRootGraph) return null
+  return { definitionId: graph.id, nodeId: String(node.id) }
 }
 
 function hasFrameChanges(changes: FrameChanges): boolean {
@@ -157,10 +224,21 @@ export class AgentCrdtProjection {
   private readonly heldLinks = new Map<string, Map<string, HeldLinkTarget>>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
+  /** Interior pairing read against `doc`, so position and widgets count. */
+  private docInteriorIdIn(doc: Y.Doc): DocInteriorId {
+    return (definitionId, liveId, types) =>
+      this.applier.docInteriorId(definitionId, liveId, types, doc)
+  }
 
   constructor(
     private readonly getGraph: () => LGraph | null,
-    deps: Omit<LiveGraphApplierDeps, 'getGraph' | 'holdsLocalWrite'> = {},
+    deps: Omit<
+      LiveGraphApplierDeps,
+      | 'getGraph'
+      | 'holdsLocalWrite'
+      | 'holdsLocalInteriorWrite'
+      | 'releaseLocalInteriorWrites'
+    > = {},
   ) {
     this.applier = new LiveGraphApplier({
       ...deps,
@@ -177,6 +255,29 @@ export class AgentCrdtProjection {
           })
         }
         return held ?? false
+      },
+      holdsLocalInteriorWrite: (node, widget, docValue) => {
+        const workflowId = this.projectingWorkflowId
+        const address = interiorAddressOf(node)
+        const held =
+          workflowId !== null &&
+          address !== null &&
+          this.localWrites
+            .get(workflowId)
+            ?.holdsInterior(address, widget, docValue)
+        if (held) {
+          recordDevEvent('local_widget_write_held', {
+            node_id: node.id,
+            name: widget,
+          })
+        }
+        return held ?? false
+      },
+      releaseLocalInteriorWrites: (node) => {
+        const workflowId = this.projectingWorkflowId
+        const address = interiorAddressOf(node)
+        if (workflowId === null || address === null) return
+        this.localWrites.get(workflowId)?.releaseInterior(address)
       },
       holdsLocalLink: (input) => {
         const workflowId = this.projectingWorkflowId
@@ -208,7 +309,10 @@ export class AgentCrdtProjection {
     workflowId: string,
   ): void {
     const writes = this.localWrites.get(workflowId) ?? new LocalWidgetWrites()
-    writes.note(operations)
+    const root = this.getGraph()?.rootGraph
+    writes.note(operations, (path) =>
+      root ? liveInteriorAt(root, path) : null,
+    )
     this.localWrites.set(workflowId, writes)
   }
 
@@ -229,10 +333,18 @@ export class AgentCrdtProjection {
     if (!hasReadableSchema(doc)) return null
     const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
     if (missed.length === 0) return null
-    return this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
-      actor: 'agent:settle',
-      opIds: [],
-    })
+    return this.apply(
+      workflowId,
+      target,
+      changesForRejectedOps(doc, missed, undefined, {
+        docInteriorId: this.docInteriorIdIn(doc),
+        notedDefinition: this.notedDefinition(workflowId),
+      }),
+      {
+        actor: 'agent:settle',
+        opIds: [],
+      },
+    )
   }
 
   /**
@@ -375,7 +487,7 @@ export class AgentCrdtProjection {
     try {
       for (; index < queued.length; index++) {
         const failed = queued[index]
-        const outcome = this.project(
+        const { outcome, settledInteriorLinks } = this.project(
           workflowId,
           target,
           changesAgainstDoc(target.follower.doc, failed.changes),
@@ -385,7 +497,10 @@ export class AgentCrdtProjection {
         createdNodeIds.push(...outcome.createdNodeIds)
         if (outcome.failureCount === 0) continue
         failureCount += outcome.failureCount
-        stillFailing.push(failed)
+        stillFailing.push({
+          ...failed,
+          changes: withoutSettledLinks(failed.changes, settledInteriorLinks),
+        })
       }
       completed = true
     } finally {
@@ -393,6 +508,22 @@ export class AgentCrdtProjection {
       target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
     return { applied: true, createdNodeIds, failureCount }
+  }
+
+  /**
+   * What the live canvas holds that the bound document of `workflowId` lacks
+   * (see {@link DocumentAbsence}). A catch-up applied in `merge` mode cannot
+   * remove what the document deleted while the tab was away, so `none` is the
+   * evidence that the canvas reflects the document. Deletions this tab's own
+   * ops made are not counted as removals. `removed` when unbound.
+   */
+  canvasAbsenceFromDocument(workflowId: string): DocumentAbsence {
+    const target = this.targets.get(workflowId)
+    if (!target) return 'removed'
+    return this.applier.absenceFrom(
+      target.follower.doc,
+      target.follower.ownDeletions,
+    )
   }
 
   hasPendingFailure(workflowId: string): boolean {
@@ -420,8 +551,8 @@ export class AgentCrdtProjection {
     const doc = target.follower.doc
     const rejected = changesForRejectedOps(doc, ops, ownsInput, {
       newer,
-      docInteriorId: (definitionId, liveId, docTypes) =>
-        this.applier.docInteriorId(definitionId, liveId, docTypes),
+      docInteriorId: this.docInteriorIdIn(doc),
+      notedDefinition: this.notedDefinition(workflowId),
     })
     const addressed = addressedLinkInputs(ops)
     const held = this.takeHeldLinks(workflowId, doc, (key) => {
@@ -441,7 +572,14 @@ export class AgentCrdtProjection {
     return this.apply(workflowId, target, changes, {
       actor: 'agent:revert',
       opIds: ops.map((op) => op.op_id),
+      rollback: true,
     })
+  }
+
+  private notedDefinition(
+    workflowId: string,
+  ): (op: GraphOperation) => string | undefined {
+    return (op) => this.localWrites.get(workflowId)?.notedDefinition(op)
   }
 
   /**
@@ -482,8 +620,13 @@ export class AgentCrdtProjection {
     target.deferred = 'none'
     this.localWrites
       .get(workflowId)
-      ?.settleAgainst((nodeId, widget) =>
-        readDocWidgetValue(target.follower.doc, nodeId, widget),
+      ?.settleAgainst(
+        (nodeId, widget) =>
+          readDocWidgetValue(target.follower.doc, nodeId, widget),
+        interiorWidgetReader(
+          target.follower.doc,
+          this.docInteriorIdIn(target.follower.doc),
+        ),
       )
     return docNodeDelta(changes)
   }
@@ -503,9 +646,22 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
   ): Extract<FrameOutcome, { applied: true }> {
-    const outcome = this.project(workflowId, target, changes, context, mode)
+    const { outcome, settledInteriorLinks, recoveredAdditions } = this.project(
+      workflowId,
+      target,
+      changes,
+      context,
+      mode,
+    )
     if (outcome.failureCount > 0)
-      target.failedProjections.push({ changes, context, mode })
+      target.failedProjections.push({
+        changes: withoutSettledLinks(
+          withRecoveryDecided(changes, recoveredAdditions),
+          settledInteriorLinks,
+        ),
+        context,
+        mode,
+      })
     return outcome
   }
 
@@ -515,16 +671,23 @@ export class AgentCrdtProjection {
     changes: FrameChanges,
     context: RemoteApplyContext,
     mode: ApplyMode,
-  ): Extract<FrameOutcome, { applied: true }> {
+  ): ProjectedFrame {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
-    const { createdNodeIds, failureCount, failureKinds } = (() => {
+    const {
+      createdNodeIds,
+      failureCount,
+      failureKinds,
+      settledInteriorLinks,
+      recoveredAdditions,
+    } = (() => {
       try {
         return this.applier.applyChanges(
           target.follower.doc,
           changes,
           context,
           mode,
+          target.follower.ownDeletions,
         )
       } finally {
         this.projectingWorkflowId = previous
@@ -537,12 +700,16 @@ export class AgentCrdtProjection {
       })
     }
     return {
-      applied: true,
-      hadChanges: mode === 'replace' || hasFrameChanges(changes),
-      nodes: docNodeDelta(changes),
-      createdNodeIds,
-      failureCount,
-      failureKinds,
+      outcome: {
+        applied: true,
+        hadChanges: mode === 'replace' || hasFrameChanges(changes),
+        nodes: docNodeDelta(changes),
+        createdNodeIds,
+        failureCount,
+        failureKinds,
+      },
+      settledInteriorLinks,
+      recoveredAdditions,
     }
   }
 }
