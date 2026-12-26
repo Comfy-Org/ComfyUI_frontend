@@ -777,11 +777,12 @@ test.describe(
               }),
           ),
         )
-        await page.evaluate(() => {
+        const connectedId = await page.evaluate(() => {
           const graph = [...window.app!.rootGraph.subgraphs.values()][0]
           const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
-          graph.outputs[0].connect(sampler.outputs[0], sampler)
+          return graph.outputs[0].connect(sampler.outputs[0], sampler)?.id
         })
+        expect(connectedId).toEqual(expect.any(Number))
         const topbar = new Topbar(page)
         const checkSave = async (name: string) => {
           const request = page.waitForRequest(
@@ -803,7 +804,10 @@ test.describe(
           )
           const id = wires.find((l) => l.target_slot === 0)?.id
           expect(id).toEqual(expect.any(Number))
-          expect([deleted, PEER_LINK_ID]).not.toContain(id)
+          expect(id).toBe(connectedId)
+          expect([deleted, PEER_LINK_ID, RETAINED_LINK_ID]).not.toContain(id)
+          expect(def.links.filter((link) => link.id === id)).toHaveLength(1)
+          expect(workflow.links.map((link) => link[0])).not.toContain(id)
           expect(wires).toHaveLength(2)
           expect(wires.map((l) => [l.target_slot, l.id])).toEqual(
             expect.arrayContaining([
@@ -821,7 +825,7 @@ test.describe(
             .toEqual({
               ...before,
               outputLinkIds: {
-                [FIRST_OUTPUT_ID]: [id],
+                [FIRST_OUTPUT_ID]: [connectedId],
                 [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
               },
             })
