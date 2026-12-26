@@ -92,7 +92,7 @@ async function warnIfSocketOriginRefused(
       'The app will not receive feature_flags after its socket is replaced, so',
       'tests that switch accounts lose their server-flag overrides and fail',
       'with a missing Agent panel. Start the backend with',
-      '`--enable-cors-header "*"`, or serve the app on the same origin.',
+      '`--enable-cors-header "*"`, or open the app from the backend directly.',
     ].join('\n'),
   )
 }
