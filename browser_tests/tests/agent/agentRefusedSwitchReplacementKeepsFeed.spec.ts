@@ -277,6 +277,20 @@ async function waitForApplied(page: Page, hostSocket: AgentFollowerHostSocket) {
   )
 }
 
+async function refuseReplacements(
+  page: Page,
+  host: HostDoc,
+  hostSocket: AgentFollowerHostSocket,
+  edits: RecordedGraphOperation[],
+) {
+  for (const edit of edits) {
+    hostSocket.send(host.apply([edit]))
+    await waitForApplied(page, hostSocket)
+    await expect.poll(() => switchRoute(page, 1)).toEqual(ROUTE)
+    await expect.poll(() => switchFeeds(page)).toEqual([1, 2])
+  }
+}
+
 async function openFollower(page: Page, agentFlagEnabled: boolean) {
   const host = new HostDoc(WORKFLOW_ID, seed, catalog)
   const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
@@ -577,40 +591,45 @@ test.describe(
       })
     }
 
-    test('a bent kept cable is replaced by exactly one cable once its replacement lands', async ({
-      page,
-      agentFlagEnabled,
-    }) => {
-      test.setTimeout(150_000)
-      const { host, hostSocket } = await openFollower(page, agentFlagEnabled)
-      await bendSwitchInput(page, 1)
-
-      hostSocket.send(host.apply([connect(32, 4, 1)]))
-      await waitForApplied(page, hostSocket)
-      await expect.poll(() => switchRoute(page, 1)).toEqual(ROUTE)
-      hostSocket.send(host.apply([connect(34, 3, 0)]))
-      await waitForApplied(page, hostSocket)
-
-      await expect
-        .poll(() => switchFeeds(page), { timeout: 5_000 })
-        .toEqual([3, 4])
-      // One cable per input, and the bent cable's reroutes went with it.
-      expect(await liveLinksAndReroutes(page)).toEqual({
-        links: [
-          [3, SWITCH_NODE],
-          [4, SWITCH_NODE],
-        ],
-        reroutes: 0,
-      })
-
-      const { saved, reopened } = await saveAndReopen(
+    for (const edits of [
+      [connect(32, 4, 1)],
+      [connect(32, 5, 1, 'STRING'), connect(33, 4, 1)],
+    ]) {
+      test(`an accepted replacement removes the bent cable and its reroutes after ${edits.length} refusal(s)`, async ({
         page,
         agentFlagEnabled,
-        'agent-bent-feed-replaced',
-      )
-      expect(savedFeeds(saved)).toEqual([3, 4])
-      expect(saved.links).toHaveLength(2)
-      await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])
-    })
+      }) => {
+        test.setTimeout(150_000)
+        const { host, hostSocket } = await openFollower(page, agentFlagEnabled)
+        await bendSwitchInput(page, 1)
+
+        await refuseReplacements(page, host, hostSocket, edits)
+        hostSocket.send(host.apply([connect(34, 3, 0)]))
+        await waitForApplied(page, hostSocket)
+
+        await expect
+          .poll(() => switchFeeds(page), { timeout: 5_000 })
+          .toEqual([3, 4])
+        // One cable per input, and the bent cable's reroutes went with it.
+        expect(await liveLinksAndReroutes(page)).toEqual({
+          links: [
+            [3, SWITCH_NODE],
+            [4, SWITCH_NODE],
+          ],
+          reroutes: 0,
+        })
+
+        const { saved, reopened } = await saveAndReopen(
+          page,
+          agentFlagEnabled,
+          `agent-bent-feed-replaced-${edits.length}`,
+        )
+        expect(savedFeeds(saved)).toEqual([3, 4])
+        expect(saved.links).toHaveLength(2)
+        expect(saved.extra?.reroutes ?? []).toHaveLength(0)
+        expect((await liveLinksAndReroutes(reopened)).reroutes).toBe(0)
+        await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])
+      })
+    }
   },
 )
