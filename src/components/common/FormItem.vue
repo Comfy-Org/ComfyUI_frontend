@@ -1,9 +1,11 @@
 <template>
-  <div class="flex min-h-8 items-center gap-2">
-    <div class="flex grow items-center gap-1">
+  <div
+    class="flex min-h-8 items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+  >
+    <div class="flex min-w-0 grow items-center gap-1">
       <span
         :id="`${props.id}-label`"
-        class="text-sm text-muted-foreground"
+        class="min-w-0 text-sm wrap-anywhere text-muted-foreground"
         :class="props.labelClass"
       >
         <slot name="name-prefix" />
@@ -23,7 +25,7 @@
         <TooltipContent>{{ props.item.tooltip }}</TooltipContent>
       </Tooltip>
     </div>
-    <div class="flex justify-end">
+    <div class="flex min-w-0 justify-end max-sm:w-full max-sm:justify-end">
       <component
         :is="markRaw(getFormComponent(props.item))"
         :id="props.id"
@@ -90,11 +92,11 @@ function getFormAttrs(item: FormItem) {
                 : { name: option.text, value: option.value ?? option.text },
             )
           : options
-      attrs['class'] = 'w-44'
+      attrs['class'] = 'w-44 max-sm:w-full'
       break
     }
     case 'text':
-      attrs['class'] = 'w-44'
+      attrs['class'] = 'w-44 max-sm:w-full'
       break
   }
   return attrs

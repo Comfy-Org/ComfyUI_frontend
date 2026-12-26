@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-2">
+  <div class="flex items-center gap-2 max-sm:w-full">
     <Knob
       v-model="modelValue"
       :min
@@ -12,7 +12,7 @@
     />
     <FormNumberField
       v-model="modelValue"
-      class="w-32"
+      class="w-32 shrink-0"
       :format-options="{ maximumFractionDigits: 3 }"
       :min
       :max
