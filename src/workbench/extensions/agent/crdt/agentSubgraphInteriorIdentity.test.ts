@@ -333,23 +333,22 @@ describe('subgraph interior identity on reopen', () => {
     interiorNodes(state).get('7')!.set('pos', [900, 900])
 
     const follower = new FollowerDoc()
-    const projection = new AgentCrdtProjection(() => state.graph)
+    let activeGraph = state.graph
+    const projection = new AgentCrdtProjection(() => activeGraph)
     projection.bind('workflow', follower)
-    projection.holdRestoredDeletes(
-      [
-        {
-          op: 'delete_node',
-          path: ['1'],
-          node_id: 60,
-          removed_links: [],
-          op_id: 'restored-delete',
-          actor: 'human:anonymous:tab',
-          base_version: 2,
-          stamp: [2, 'human:anonymous:tab'],
-        },
-      ],
-      'workflow',
-    )
+    const deletes: Op[] = [
+      {
+        op: 'delete_node',
+        path: ['1'],
+        node_id: 60,
+        removed_links: [],
+        op_id: 'restored-delete',
+        actor: 'human:anonymous:tab',
+        base_version: 2,
+        stamp: [2, 'human:anonymous:tab'],
+      },
+    ]
+    projection.holdRestoredDeletes(deletes, 'workflow')
     const update = Y.encodeStateAsUpdate(state.hostDoc)
     follower.applyRemoteUpdate(update)
     expect(
@@ -359,6 +358,26 @@ describe('subgraph interior identity on reopen', () => {
     // The renumbered prompt takes the edit instead of being built again, and
     // the held deletion stays off the canvas.
     expect(values(state)).toEqual([2, 70])
+
+    // A refusal belongs to this workflow's sequence. Neither a newer
+    // foreground document nor stale catch-up can restore the prompt early.
+    projection.liftRestoredDeletes('workflow', deletes, 3)
+    const copy = start()
+    activeGraph = copy.graph
+    const other = new FollowerDoc()
+    projection.bind('other', other)
+    const baseline = Y.encodeStateAsUpdate(copy.hostDoc)
+    other.applyRemoteUpdate(baseline)
+    expect(
+      projection.applyFrame({ workflowId: 'other', seq: 40, update: baseline }),
+    ).toMatchObject({ applied: true })
+    projection.rebuildLiftedDeletes('other', 40)
+    expect(values(copy)).toEqual([1, 2])
+    activeGraph = state.graph
+    projection.rebuildLiftedDeletes('workflow', 2)
+    expect(values(state)).toEqual([2, 70])
+    projection.rebuildLiftedDeletes('workflow', 3)
+    expect(values(state)).toEqual([2, 6, 70])
   })
 
   it('pairs a restored seed and builds a new stamped node delivered together', () => {

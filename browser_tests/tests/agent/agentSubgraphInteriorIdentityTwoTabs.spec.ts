@@ -1104,6 +1104,7 @@ test.describe(
           ],
         )
 
+        socket.rejectHumanBatches(1, { held: true })
         await reattach(local, socket)
         // One prompt takes the edit where this tab moved it; the deleted
         // prompt stays off the canvas while its resend is out.
@@ -1111,6 +1112,26 @@ test.describe(
           [local],
           [at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT), at(moved, 'peer edit')],
         )
+
+        // Settle after switching away from the stale draft. Only the original
+        // should regain the refused prompt, alongside the peer's edit.
+        await expect
+          .poll(() => socket.heldRejectionCount(), { timeout: 30_000 })
+          .toBe(1)
+        await runCommand(local.page, 'Comfy.DuplicateWorkflow')
+        await expect
+          .poll(() => openWorkflowCount(local.page), { timeout: 15_000 })
+          .toBe(2)
+        socket.releaseRejections()
+        const edited = [AGENT_SUBGRAPH_INITIAL_TEXT, 'peer edit']
+        await runCommand(local.page, 'Workspace.PreviousOpenedWorkflow')
+        await expect
+          .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
+          .toEqual([...edited, 'older peer'].sort((a, b) => a.localeCompare(b)))
+        await runCommand(local.page, 'Workspace.NextOpenedWorkflow')
+        await expect
+          .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
+          .toEqual(edited.sort((a, b) => a.localeCompare(b)))
       } finally {
         await live.close()
       }
