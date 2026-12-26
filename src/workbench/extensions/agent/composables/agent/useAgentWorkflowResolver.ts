@@ -30,7 +30,6 @@ type WorkflowResolverDeps = {
     | 'matchesWorkflow'
     | 'unbind'
     | 'followsSaveAs'
-    | 'isSaveAsSource'
   >
   listCloudWorkflows: AgentRestClient['listCloudWorkflows']
   getCloudWorkflow: AgentRestClient['getCloudWorkflow']
@@ -506,17 +505,6 @@ export function useAgentWorkflowResolver({
       if (!bindingIsStale(workflowId, bound)) return bound
       bindings.unbind(bound.path)
     }
-    if (carriedOnly && indexedNameFor(workflowId) === undefined) {
-      const source = workflows.openWorkflows.find((tab) =>
-        bindings.isSaveAsSource(workflowId, tab),
-      )
-      if (
-        source &&
-        !boundElsewhere(source, workflowId) &&
-        ownCloudIdFor(source) === undefined
-      )
-        return source
-    }
     for (const [name, id] of cloudIdsByName.value) {
       if (id !== workflowId) continue
       const matches = savedMatches(name, nameCandidates)
@@ -524,7 +512,21 @@ export function useAgentWorkflowResolver({
         ? matches[0]
         : null
     }
-    return null
+    return unlistedSaveAsSource(workflowId, carriedOnly)
+  }
+
+  function unlistedSaveAsSource(
+    workflowId: string,
+    carriedOnly: boolean,
+  ): ComfyWorkflow | null {
+    if (!carriedOnly || indexedNameFor(workflowId) !== undefined) return null
+    const path = bindings.tabPathFor(workflowId, 'document')
+    const source = workflows.openWorkflows.find((tab) => tab.path === path)
+    return source &&
+      !boundElsewhere(source, workflowId) &&
+      ownCloudIdFor(source) === undefined
+      ? source
+      : null
   }
 
   function boundElsewhere(

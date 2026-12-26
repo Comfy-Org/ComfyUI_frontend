@@ -437,7 +437,15 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       }
     }
 
-    function tabPathFor(workflowId: string): string | undefined {
+    function tabPathFor(
+      workflowId: string,
+      owner: 'chat' | 'document' = 'chat',
+    ): string | undefined {
+      if (owner === 'document' && followsSaveAs(workflowId)) {
+        const source = saveAsSources.get(workflowId)
+        return workflows.openWorkflows.find((tab) => toRaw(tab) === source)
+          ?.path
+      }
       const record = recordFor(workflowId)
       return record !== undefined && !blockedByOccupant(workflowId, record)
         ? record.tabPath
@@ -475,8 +483,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     return {
       bind,
       followsSaveAs,
-      isSaveAsSource: (id: string, tab: ComfyWorkflow) =>
-        saveAsSources.get(id) === toRaw(tab),
       unbind,
       unbindWorkflow,
       matchesWorkflow,
