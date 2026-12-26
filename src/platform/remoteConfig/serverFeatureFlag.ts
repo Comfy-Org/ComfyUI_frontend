@@ -35,6 +35,7 @@ export enum ServerFeatureFlag {
   WEB_SESSION_LAPSE_RECOVERY_ENABLED = 'web_session_lapse_recovery_enabled',
   LOCAL_WEB_SSO = 'local_web_sso',
   LOCAL_MCP_CONNECT = 'local_mcp_connect',
+  MCP_SETTINGS_ENABLED = 'mcp_settings_enabled',
   BILLING_CONTROL_ENABLED = 'billing_control_enabled',
   MEMBER_CREDIT_LIMITS_ENABLED = 'member_credit_limits_enabled',
   WORKSPACE_BUDGETS_HARD_CAPS_ENABLED = 'workspace_budgets_hard_caps_enabled',

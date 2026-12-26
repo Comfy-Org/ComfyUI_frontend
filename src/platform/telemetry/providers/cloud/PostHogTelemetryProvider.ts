@@ -75,6 +75,7 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  McpSettingsTelemetryEvent,
   ProjectsTelemetryEvent,
   LineageTelemetryEvent,
   DefaultViewSetMetadata,
@@ -978,6 +979,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
+    this.trackEvent(event.name, event.properties)
+  }
+
+  trackMcpSettingsEvent(event: McpSettingsTelemetryEvent): void {
     this.trackEvent(event.name, event.properties)
   }
 

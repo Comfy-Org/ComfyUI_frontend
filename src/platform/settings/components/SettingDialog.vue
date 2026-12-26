@@ -154,6 +154,7 @@ const {
   defaultCategory,
   settingCategories,
   navGroups,
+  navSearchTerms,
   unifiedBillingSettingsEnabled,
   findCategoryByKey,
   findPanelByKey,
@@ -205,7 +206,18 @@ const searchableNavItems = computed(() =>
   navItems.value.map((item) => ({
     key: item.id,
     label: item.label,
+    terms: navSearchTerms.value[item.id],
   })),
+)
+
+const pickedDuringSearch = ref(false)
+
+watch(
+  () => navItems.value.map(({ id }) => id).join(),
+  () => {
+    if (inSearch.value && !pickedDuringSearch.value)
+      handleSearchBase(searchQuery.value.trim(), searchableNavItems.value)
+  },
 )
 
 watch(navItems, (items) => {
@@ -272,6 +284,7 @@ function sortedGroups(category: SettingTreeNode): ISettingGroup[] {
 }
 
 function handleSearch(query: string) {
+  pickedDuringSearch.value = false
   handleSearchBase(query.trim(), searchableNavItems.value)
   if (query) {
     activeCategoryKey.value = null
@@ -281,6 +294,7 @@ function handleSearch(query: string) {
 }
 
 function onNavItemClick(id: string) {
+  pickedDuringSearch.value = inSearch.value
   activeCategoryKey.value = id
 }
 

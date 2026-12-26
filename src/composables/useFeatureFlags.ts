@@ -444,6 +444,14 @@ export function useFeatureFlags() {
     get assetSearchEnabled(): boolean {
       return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
+    get mcpSettingsEnabled() {
+      if (!isCloud) return false
+
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.MCP_SETTINGS_ENABLED,
+        remoteConfig().mcp_settings_enabled,
+      )
+    },
     get lineagePanelEnabled() {
       if (!isCloud) return false
 
@@ -496,6 +504,7 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.PARTNER_NODE_GOVERNANCE_ENABLED]:
         flags.partnerNodeGovernanceEnabled,
       [ServerFeatureFlag.USER_SECRETS_ENABLED]: flags.userSecretsEnabled,
+      [ServerFeatureFlag.MCP_SETTINGS_ENABLED]: flags.mcpSettingsEnabled,
       [ServerFeatureFlag.NODE_REPLACEMENTS]: flags.nodeReplacementsEnabled,
       [ServerFeatureFlag.OPEN_ON_CLOUD_ENABLED]: flags.openOnCloudEnabled,
       [ServerFeatureFlag.OPEN_ON_CLOUD_MODEL_UPLOAD_ENABLED]:
