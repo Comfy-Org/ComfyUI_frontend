@@ -3353,6 +3353,286 @@ test.describe(
       })
     }
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26097
+    // The Agent deletes a peer's encoder, and with it the encoder's wire into
+    // the sampler, and both tabs apply the deletion before the first save.
+    // (`disconnect` addresses root inputs only, so deleting the node is how
+    // an Agent removes an interior wire.) After reopening, a peer adds an encoder
+    // and feeds the sampler's negative input from it, and the canvas is saved
+    // again. `tab` has the second tab add it; `reused` has the host add it
+    // under the deleted wire's own key, so a deleted key is reused; `unseen`
+    // does the same after the second save, so the saved canvas lacks it.
+    // Reopening the second save must neither revive the deleted positive
+    // wire nor drop the peer's encoder or its wire.
+    for (const variant of ['tab', 'reused', 'unseen'] as const) {
+      test(`FE-5428 reopening a second save after an acknowledged wire deletion and a peer addition (${variant})`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(300000)
+        /** The live node id feeding `slot` of the sampler on `tab`. */
+        function feed({ page }: Tab, sampler: string, slot: number) {
+          return page.evaluate(
+            ({ id, slot }) => {
+              const graph = window.app!.canvas.graph!
+              const g = graph.rootGraph.subgraphs.get(graph.id)!
+              const input = g.getNodeById(id)?.inputs[slot]
+              if (!input) return 'missing'
+              if (input.link == null) return 'empty'
+              const link = g.links.get(input.link)
+              return link ? String(link.origin_id) : 'dangling'
+            },
+            { id: toNodeId(sampler), slot },
+          )
+        }
+        function encoders({ page }: Tab) {
+          return page.evaluate(() =>
+            window
+              .app!.canvas.graph!.nodes.filter(
+                (n) => n.type === 'CLIPTextEncode',
+              )
+              .map((n) => String(n.id))
+              .sort(),
+          )
+        }
+        /** The host's peer adds an encoder and links it to `sampler`:2 under `key`. */
+        function hostPeerAddition(host: HostDoc, sampler: string, key: number) {
+          const { encoder } = seedNodes(host)
+          const pos: [number, number] = [100, 1600]
+          return host.coalesce(() => {
+            host.apply([
+              {
+                op: 'add_node',
+                path: [HOST_ID],
+                node_id: UNRELATED_ENCODER_ID,
+                class_type: encoder.type,
+                pos,
+                node: {
+                  ...encoder,
+                  id: UNRELATED_ENCODER_ID,
+                  pos,
+                  inputs: encoder.inputs?.map((input) => ({
+                    ...input,
+                    link: null,
+                  })),
+                  outputs: encoder.outputs?.map((output) => ({
+                    ...output,
+                    links: [],
+                  })),
+                },
+              },
+            ])
+            host.apply([
+              {
+                op: 'connect',
+                path: [HOST_ID],
+                link_id: key,
+                from_node: UNRELATED_ENCODER_ID,
+                from_slot: 0,
+                to_node: Number(sampler),
+                to_slot: 2,
+                link_type: 'CONDITIONING',
+              },
+            ])
+          }).update
+        }
+
+        const host = agentSubgraphHostDoc()
+        let sampler = ''
+        let peer = ''
+        let deletedKey = 0
+        let firstSave: WorkflowJSON
+        const initial = await openTwoTabs(browser, agentFlagEnabled, host)
+        try {
+          const [a, b] = initial.tabs
+          await deliverPeerLink(b, a, 900)
+          sampler = await a.page.evaluate((seedIds) => {
+            const graph = window.app!.canvas.graph!
+            return String(
+              graph.nodes.find(
+                (n) => n.type === 'KSampler' && !seedIds.includes(String(n.id)),
+              )!.id,
+            )
+          }, a.seedIds)
+          peer = await feed(a, sampler, 1)
+          expect(peer).not.toBe('empty')
+          const docLinks = seedNodes(host).definition.links!.filter(
+            (l) => !isIoNode(l.origin_id) && !isIoNode(l.target_id),
+          )
+          expect(docLinks).toHaveLength(1)
+          deletedKey = docLinks[0].id
+          const docEncoder = Number(docLinks[0].origin_id)
+
+          await test.step('the Agent deletes the peer encoder with its wire and both tabs apply it', async () => {
+            sendToAll(
+              initial.tabs,
+              host.apply([
+                {
+                  op: 'delete_node',
+                  path: [HOST_ID],
+                  node_id: docEncoder,
+                  removed_links: [deletedKey],
+                },
+              ]),
+            )
+            expect(documentShape(host).links).toEqual([])
+            await expect
+              .poll(async () => {
+                await Promise.all(initial.tabs.map(({ page }) => redraw(page)))
+                return Promise.all(
+                  initial.tabs.map(async (tab) => [
+                    await feed(tab, sampler, 1),
+                    (await encoders(tab)).includes(peer),
+                  ]),
+                )
+              })
+              .toEqual([
+                ['empty', false],
+                ['empty', false],
+              ])
+          })
+
+          firstSave = await savedCanvas(a.page)
+        } finally {
+          await initial.close()
+        }
+
+        let secondSave: WorkflowJSON
+        let added = ''
+        const middle = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          firstSave,
+        )
+        try {
+          const [first, second] = middle.tabs
+          /** Each variant's peer addition before the second save, if any. */
+          const before: Record<typeof variant, () => Promise<string>> = {
+            tab: () =>
+              test.step('the second tab adds an encoder and feeds the negative input', async () => {
+                const id = await humanAdd(
+                  second.page,
+                  'CLIPTextEncode',
+                  [100, 1600],
+                )
+                await humanConnect(second.page, id, sampler, 2)
+                await expect
+                  .poll(async () => {
+                    drain(second)
+                    return feed(first, sampler, 2)
+                  })
+                  .toBe(id)
+                return id
+              }),
+            reused: () =>
+              test.step('the host adds an encoder and feeds the negative input under the deleted key', async () => {
+                sendToAll(
+                  middle.tabs,
+                  hostPeerAddition(host, sampler, deletedKey),
+                )
+                const id = String(UNRELATED_ENCODER_ID)
+                await expect
+                  .poll(async () => {
+                    await redraw(first.page)
+                    return feed(first, sampler, 2)
+                  })
+                  .toBe(id)
+                return id
+              }),
+            unseen: async () => '',
+          }
+          added = await before[variant]()
+          await Promise.all(middle.tabs.map(({ page }) => redraw(page)))
+          expect(await feed(first, sampler, 1)).toBe('empty')
+          secondSave = await savedCanvas(first.page)
+        } finally {
+          await middle.close()
+        }
+        /** Each variant's peer addition after the second save, if any. */
+        const after: Record<typeof variant, () => string> = {
+          tab: () => added,
+          reused: () => added,
+          unseen: () => {
+            hostPeerAddition(host, sampler, deletedKey)
+            return String(UNRELATED_ENCODER_ID)
+          },
+        }
+        added = after[variant]()
+        expect(documentShape(host).links).toEqual([
+          'new CLIPTextEncode:0->new KSampler:2',
+        ])
+
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          secondSave,
+        )
+        try {
+          const second = reopened.tabs[1]
+          await humanAdd(second.page, 'CLIPTextEncode', [100, 2000])
+          // Labels are relative to each canvas's loaded seed, so compare
+          // node types and wire counts with the document instead of shapes.
+          const docCounts = () => {
+            const counts: Record<string, number> = {}
+            for (const node of seedNodes(host).definition.nodes)
+              counts[node.type] = (counts[node.type] ?? 0) + 1
+            return counts
+          }
+          await expect
+            .poll(
+              async () => {
+                drain(second)
+                const doc = {
+                  types: docCounts(),
+                  links: documentShape(host).links.length,
+                }
+                const canvases = await Promise.all(
+                  reopened.tabs.map(async ({ page, seedIds }) => ({
+                    types: await interiorTypeCounts(page),
+                    links: (await canvasShape(page, seedIds)).links.length,
+                  })),
+                )
+                return canvases.every(
+                  (canvas) => JSON.stringify(canvas) === JSON.stringify(doc),
+                )
+                  ? 'converged'
+                  : { doc, canvases }
+              },
+              { timeout: 15_000 },
+            )
+            .toBe('converged')
+          await Promise.all(reopened.tabs.map(({ page }) => redraw(page)))
+          expect(
+            await Promise.all(
+              reopened.tabs.map(async (tab) => {
+                const shown = await encoders(tab)
+                return {
+                  positive: await feed(tab, sampler, 1),
+                  negative: await feed(tab, sampler, 2),
+                  deletedShown: shown.includes(peer),
+                  addedCopies: shown.filter((id) => id === added).length,
+                }
+              }),
+            ),
+          ).toEqual(
+            reopened.tabs.map(() => ({
+              positive: 'empty',
+              negative: added,
+              deletedShown: false,
+              addedCopies: 1,
+            })),
+          )
+          expect(documentShape(host).links).toEqual([
+            'new CLIPTextEncode:0->new KSampler:2',
+          ])
+        } finally {
+          await reopened.close()
+        }
+      })
+    }
+
     test('FE-5428 shows one copy of an Agent-added interior node renumbered on a root id collision after that root node is deleted and the saved workflow is reopened', async ({
       browser,
       agentFlagEnabled,
