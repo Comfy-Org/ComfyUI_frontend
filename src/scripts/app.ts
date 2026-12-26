@@ -180,6 +180,8 @@ import {
 import type { Clipspace } from '@/scripts/clipspace'
 import { ComponentWidgetImpl, DOMWidgetImpl } from '@/scripts/domWidget'
 import { isApiWorkflow } from '@/scripts/metadata/apiWorkflow'
+import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
+import { JxlReadError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
   registerDomWidgets,
@@ -2159,9 +2161,27 @@ export class ComfyApp implements IComfyApp {
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
     fromGraphLoadHook: boolean,
   ) {
+    if (workflowData instanceof IncompleteMetadataScan) {
+      useToast().warning(
+        workflowData.reason === 'compressedExif'
+          ? t('toastMessages.compressedJxlExif', { fileName: file.name })
+          : t('toastMessages.metadataScanLimit', { fileName: file.name }),
+      )
+      return
+    }
+    if (workflowData instanceof JxlReadError) {
+      reportError(workflowData, {
+        errorType: 'error_reading_jxl_metadata',
+        surface: 'graph',
+      })
+      useToast().warning(
+        t('toastMessages.fileReadError', { fileName: file.name }),
+      )
+      return
+    }
     const uriOnlyDrop = openSource === 'file_drop' && isUriOnlyDrop(file)
     const extension = uriOnlyDrop
-      ? /\.(?:json|png|avif|webp|mp3|ogg|opus|flac|webm|mkv|mp4|mov|m4v|svg|glb|latent|safetensors)$/i
+      ? /\.(?:json|png|avif|webp|jxl|mp3|ogg|opus|flac|webm|mkv|mp4|mov|m4v|svg|glb|latent|safetensors)$/i
       : /\.\w+$/
     const fileName = file.name.replace(extension, '')
     const { workflow, prompt, parameters, templates } = workflowData ?? {}

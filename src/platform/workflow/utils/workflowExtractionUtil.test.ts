@@ -1,8 +1,15 @@
 import { assetItemSchema } from '@comfyorg/assets-core/schema'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
+import { JxlReadError } from '@/scripts/metadata/jxl'
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn(),
+}))
 vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobWorkflow: vi.fn(),
   getJobApiPrompt: vi.fn(),
@@ -52,6 +59,36 @@ function mockFetchOk(blob: Blob): void {
 describe('extractWorkflowFromAsset', () => {
   beforeEach(() => {
     Object.assign(flags, { lineagePanelEnabled: false })
+  })
+
+  it.for(['limit', 'compressedExif'] as const)(
+    'does not report %s as a read failure',
+    async (reason) => {
+      mockFetchOk(new Blob([], { type: 'image/jxl' }))
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValueOnce(
+        new IncompleteMetadataScan(reason),
+      )
+      expect(
+        await extractWorkflowFromAsset(makeAsset({ name: 'image.jxl' })),
+      ).toEqual({ workflow: null, filename: 'image.json' })
+      expect(reportError).not.toHaveBeenCalled()
+    },
+  )
+
+  it('reports an unreadable JPEG XL once and returns no workflow', async () => {
+    mockFetchOk(new Blob([], { type: 'image/jxl' }))
+    const error = new JxlReadError(new DOMException('read failed'))
+    vi.mocked(getWorkflowDataFromFile).mockResolvedValue(error)
+
+    const result = await extractWorkflowFromAsset(
+      makeAsset({ name: 'image.jxl' }),
+    )
+
+    expect(result).toEqual({ workflow: null, filename: 'image.json' })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+      errorType: 'error_reading_jxl_metadata',
+      surface: 'assets',
+    })
   })
 
   it('routes output assets through the jobs API', async () => {
@@ -310,6 +347,7 @@ describe('supportsWorkflowMetadata', () => {
     ['image.png', true],
     ['image.PNG', true],
     ['image.webp', true],
+    ['image.JXL', true],
     ['audio.flac', true],
     ['workflow.json', true],
     ['image.jpg', false],

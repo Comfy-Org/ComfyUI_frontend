@@ -19,6 +19,8 @@ function parseExifData(exifData: Uint8Array) {
   const ifdOffset = readInt(4, isLittleEndian, 4)
 
   function parseIFD(offset: number): Record<number, string | undefined> {
+    const decoded = new Map<string, string>()
+    const decoder = new TextDecoder()
     const numEntries = readInt(offset, isLittleEndian, 2)
     const result: Record<number, string | undefined> = {}
 
@@ -31,9 +33,15 @@ function parseExifData(exifData: Uint8Array) {
 
       let value
       if (type === 2) {
-        value = new TextDecoder('utf-8').decode(
-          exifData.subarray(valueOffset, valueOffset + numValues - 1),
-        )
+        // Different tags can reference the same TIFF string.
+        const range = `${valueOffset}:${numValues}`
+        value = decoded.get(range)
+        if (value === undefined) {
+          value = decoder.decode(
+            exifData.subarray(valueOffset, valueOffset + numValues - 1),
+          )
+          decoded.set(range, value)
+        }
       }
 
       result[tag] = value

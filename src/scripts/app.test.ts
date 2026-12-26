@@ -163,6 +163,7 @@ import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { createNode } from '@/utils/createNode'
+import { getDroppedFiles } from '@/utils/eventUtils'
 import { graphToPrompt } from '@/utils/executionUtil'
 import * as litegraphUtil from '@/utils/litegraphUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
@@ -10504,42 +10505,64 @@ describe('ComfyApp', () => {
       })
     })
 
+    const png = ['output.png', 'image/png'] as const
+    const untypedJxl = ['output.jxl', ''] as const
+    const genericJxl = ['output.jxl', 'application/octet-stream'] as const
+
+    function dropOutputFiles(
+      inputs: ReadonlyArray<readonly [string, string]>,
+      altKey: boolean,
+    ) {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn(),
+      })
+      const transfer = new DataTransfer()
+      for (const [name, type] of inputs) {
+        transfer.items.add(createTestFile(name, type))
+      }
+      const files = getDroppedFiles(transfer)
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue(files)
+      const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+      const handleFileList = vi.spyOn(app, 'handleFileList').mockResolvedValue()
+      addScopedDropHandler()
+      document.dispatchEvent(createDropEvent({ altKey }))
+      return { files, handleFile, handleFileList }
+    }
+
+    it.for([png, untypedJxl])('opens the workflow from %j', async (input) => {
+      const { files, handleFile, handleFileList } = dropOutputFiles(
+        [input],
+        false,
+      )
+      await vi.waitFor(() => {
+        expect(handleFile).toHaveBeenCalledExactlyOnceWith(
+          files[0],
+          'file_drop',
+          expect.anything(),
+        )
+      })
+      expect(handleFileList).not.toHaveBeenCalled()
+    })
+
     it.for([
-      { altKey: false, loads: 'the embedded workflow' },
-      { altKey: true, loads: 'the media into a Load node' },
+      { inputs: [png], altKey: true, source: 'file_drop_alt' },
+      { inputs: [genericJxl], altKey: true, source: 'file_drop_alt' },
+      { inputs: [png, untypedJxl], altKey: false, source: 'file_drop' },
+      { inputs: [genericJxl, png], altKey: false, source: 'file_drop' },
+      { inputs: [png, genericJxl], altKey: true, source: 'file_drop_alt' },
     ])(
-      'opens $loads when a ComfyUI output is dropped with altKey=$altKey',
-      async ({ altKey }) => {
-        app.canvas = fromPartial<LGraphCanvas>({
-          ...createMockCanvas(),
-          graph_mouse: [0, 0],
-          adjustMouseEvent: vi.fn(),
+      'loads $inputs as media with altKey=$altKey',
+      async ({ inputs, altKey, source }) => {
+        const { files, handleFile, handleFileList } = dropOutputFiles(
+          inputs,
+          altKey,
+        )
+        await vi.waitFor(() => {
+          expect(handleFileList).toHaveBeenCalledExactlyOnceWith(files, source)
         })
-        const file = createTestFile('ComfyUI_00001_.png', 'image/png')
-        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
-        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
-        const handleFileList = vi
-          .spyOn(app, 'handleFileList')
-          .mockResolvedValue()
-        addScopedDropHandler()
-
-        document.dispatchEvent(createDropEvent({ altKey }))
-
-        if (altKey) {
-          await vi.waitFor(() => {
-            expect(handleFileList).toHaveBeenCalledWith([file], 'file_drop_alt')
-          })
-          expect(handleFile).not.toHaveBeenCalled()
-        } else {
-          await vi.waitFor(() => {
-            expect(handleFile).toHaveBeenCalledWith(
-              file,
-              'file_drop',
-              expect.anything(),
-            )
-          })
-          expect(handleFileList).not.toHaveBeenCalled()
-        }
+        expect(handleFile).not.toHaveBeenCalled()
       },
     )
 

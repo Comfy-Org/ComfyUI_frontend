@@ -4366,13 +4366,13 @@
   },
   "src/scripts/app.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 19
+      "count": 18
     },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     },
     "vitest/no-conditional-expect": {
-      "count": 7
+      "count": 2
     }
   },
   "src/scripts/app.ts": {
