@@ -939,12 +939,36 @@ export function docLinksIncident(doc: Y.Doc, nodeId: string): DocLink[] {
   return links
 }
 
+/**
+ * The live input at a document index when the document holds unnamed inputs
+ * and the live inputs are exactly the document's with each unnamed one read
+ * as `''`, as the applier configures a tolerated node. Resolving by name would
+ * send a link on a `''`-named input to the first `''` live input, which may be
+ * the placeholder before it. Undefined when the position is ambiguous.
+ */
+function placeholderInputSlot(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null,
+  documentSlot: number,
+): number | undefined {
+  if (!documentNames?.includes(undefined)) return undefined
+  if (documentSlot < 0 || documentSlot >= documentNames.length) return undefined
+  const live = target.inputs
+  if (live.length !== documentNames.length) return undefined
+  const aligned = documentNames.every(
+    (name, index) => live[index].name === (name ?? ''),
+  )
+  return aligned ? documentSlot : undefined
+}
+
 function liveTargetInput(
   target: LGraphNode,
   documentNames: readonly (string | undefined)[] | null,
   documentSlot: number,
 ): { slot: number; name: string | undefined } {
-  const slot = resolveLiveInputSlot(target, documentNames, documentSlot)
+  const slot =
+    placeholderInputSlot(target, documentNames, documentSlot) ??
+    resolveLiveInputSlot(target, documentNames, documentSlot)
   return {
     slot,
     name:

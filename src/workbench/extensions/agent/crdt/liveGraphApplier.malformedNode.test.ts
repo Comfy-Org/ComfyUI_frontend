@@ -616,6 +616,30 @@ describe('LiveGraphApplier unnamed slots in a user workflow', () => {
     expect(origins).toEqual([null, toNodeId(1), toNodeId(2)])
   })
 
+  it('lands a link on an empty-named input after an unnamed one at its document index', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+        {
+          id: NODE_ID,
+          type: 'Anything Everywhere',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [{ link: null }, { name: '', type: '*', link: 31 }],
+        },
+      ],
+      links: [[31, 1, 0, NODE_ID, 1, '*']],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    const origins = node?.inputs.map((input) =>
+      input.link == null ? null : graph.links.get(input.link)?.origin_id,
+    )
+    expect(origins).toEqual([null, toNodeId(1)])
+  })
+
   it('still skips an unnamed user-workflow slot whose type is null', () => {
     const { graph, applyCollected } = setup({
       nodes: [sinkNode({ type: null, link: null })],

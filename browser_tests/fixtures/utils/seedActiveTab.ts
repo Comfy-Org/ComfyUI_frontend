@@ -21,7 +21,7 @@ function highest(values: readonly unknown[]): number {
  * saved workflow always has is filled in so the strict schema accepts them.
  */
 function seedAsComfyWorkflow(seed: WorkflowJSON): ComfyWorkflowJSON {
-  return zComfyWorkflow.parse({
+  const workflow = {
     last_node_id: highest(seed.nodes.map((node) => node.id)),
     last_link_id: highest(
       seed.links.map((link) => (Array.isArray(link) ? link[0] : undefined)),
@@ -35,7 +35,13 @@ function seedAsComfyWorkflow(seed: WorkflowJSON): ComfyWorkflowJSON {
       properties: {},
       ...node,
     })),
-  })
+  }
+  // Like app.loadGraphData, a workflow the strict schema refuses (a custom
+  // node's nameless slots) still loads as saved.
+  const parsed = zComfyWorkflow.safeParse(workflow)
+  return parsed.success
+    ? parsed.data
+    : (workflow as unknown as ComfyWorkflowJSON)
 }
 
 function liveNodeIds(page: Page): Promise<string[]> {

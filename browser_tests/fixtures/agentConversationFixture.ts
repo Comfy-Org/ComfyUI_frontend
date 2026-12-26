@@ -1631,6 +1631,8 @@ interface ConversationFixtures {
   telemetryEnabled: boolean
   crdtDebugEnabled: boolean
   seedPassthrough: Omit<Partial<WorkflowJSON>, 'nodes' | 'links'>
+  // Replaces the recorded seed's graph; the host doc and the tab both load it.
+  seedGraph: Pick<WorkflowJSON, 'nodes' | 'links'> | null
   comfyPage: ComfyPage
   agentConversation: AgentConversationHarness
 }
@@ -1646,6 +1648,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
   bootAssets: [{ assets: [], total: 0, has_more: false }, { option: true }],
   telemetryEnabled: [false, { option: true }],
   seedPassthrough: [{}, { option: true }],
+  seedGraph: [null, { option: true }],
   comfyPage: async ({ page, request }, use) => {
     await use(new ComfyPage(page, request))
   },
@@ -1667,6 +1670,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
       telemetryEnabled,
       crdtDebugEnabled,
       seedPassthrough,
+      seedGraph,
     },
     use,
     testInfo,
@@ -1682,6 +1686,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
     conversation.workflow.seed = {
       ...conversation.workflow.seed,
       ...seedPassthrough,
+      ...seedGraph,
     }
     const harness = new AgentConversationHarness(
       page,
