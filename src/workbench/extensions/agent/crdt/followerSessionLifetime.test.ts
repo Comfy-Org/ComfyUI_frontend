@@ -104,7 +104,8 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     noteLocalWrites = vi.fn()
     settleLocalWrites = vi.fn()
     holdRestoredDeletes = vi.fn()
-    settleRestoredDeletes = vi.fn(() => null)
+    liftRestoredDeletes = vi.fn()
+    rebuildLiftedDeletes = vi.fn(() => null)
     destroy = projectionState.destroy
   },
 }))
