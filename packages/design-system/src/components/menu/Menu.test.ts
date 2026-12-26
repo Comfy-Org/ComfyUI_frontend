@@ -13,6 +13,9 @@ import MenuLabel from './MenuLabel.vue'
 import MenuSeparator from './MenuSeparator.vue'
 import type { MenuItem } from './types'
 
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+
 function stubViewport(query: string) {
   vi.stubGlobal(
     'matchMedia',
@@ -55,7 +58,7 @@ describe('Menu', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn((query: string) => ({
-        matches: false,
+        matches: query === PHONE_LAYOUT_QUERY,
         media: query,
         onchange: null,
         addEventListener: vi.fn(),
@@ -90,7 +93,7 @@ describe('Menu', () => {
   })
 
   it('closes a mobile sheet from its close menu item', async () => {
-    stubViewport('(max-width: 639px)')
+    stubViewport(PHONE_LAYOUT_QUERY)
     const onUpdateOpen = vi.fn()
     render(Menu, {
       props: {
@@ -109,7 +112,7 @@ describe('Menu', () => {
   })
 
   it('closes a mobile sheet from its close menu item with the keyboard', async () => {
-    stubViewport('(max-width: 639px)')
+    stubViewport(PHONE_LAYOUT_QUERY)
     const onUpdateOpen = vi.fn()
     render(Menu, {
       props: {
@@ -168,7 +171,7 @@ describe('Menu', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn((query: string) => ({
-        matches: query === '(max-width: 639px)',
+        matches: query === PHONE_LAYOUT_QUERY,
         media: query,
         onchange: null,
         addEventListener: vi.fn(),
@@ -215,7 +218,7 @@ describe('Menu', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn((query: string) => ({
-        matches: query === '(max-width: 639px)',
+        matches: query === PHONE_LAYOUT_QUERY,
         media: query,
         onchange: null,
         addEventListener: vi.fn(),
@@ -269,7 +272,7 @@ describe('Menu', () => {
   })
 
   it('keeps the sheet on the left when the sidebar rail is on the right', async () => {
-    stubViewport('(max-width: 639px)')
+    stubViewport(PHONE_LAYOUT_QUERY)
     render(Menu, {
       props: {
         open: true,

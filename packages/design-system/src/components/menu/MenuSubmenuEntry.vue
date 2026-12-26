@@ -21,8 +21,10 @@ const emit = defineEmits<{
   toggle: []
 }>()
 
-const isDesktop = useMediaQuery('(min-width: 640px)')
-const isInlineSubmenu = computed(() => mobileSheet && !isDesktop.value)
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+const isPhoneViewport = useMediaQuery(PHONE_LAYOUT_QUERY)
+const isInlineSubmenu = computed(() => mobileSheet && isPhoneViewport.value)
 </script>
 
 <template>

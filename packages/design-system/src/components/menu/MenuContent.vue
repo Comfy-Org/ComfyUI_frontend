@@ -55,7 +55,9 @@ provide(menuLevelKey, {
   side: computed(() => 'right' as const),
 })
 
-const isMobileViewport = useMediaQuery('(max-width: 639px)')
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+const isMobileViewport = useMediaQuery(PHONE_LAYOUT_QUERY)
 
 function onSheetBackdropClick() {
   if (!mobileSheet || !isMobileViewport.value) return
@@ -91,7 +93,8 @@ function onSheetBackdropClick() {
           maxHeight === 'viewport' &&
             'max-h-[min(40vh,var(--reka-dropdown-menu-content-available-height))]',
           mobileSheet &&
-            'max-sm:pointer-events-auto max-sm:inset-0! max-sm:top-0! max-sm:left-0! max-sm:ml-0! max-sm:h-dvh! max-sm:max-h-none! max-sm:w-screen! max-sm:max-w-none! max-sm:min-w-0! max-sm:translate-x-0! max-sm:translate-y-0! max-sm:overflow-hidden! max-sm:rounded-none! max-sm:border-0! max-sm:bg-transparent! max-sm:p-0! max-sm:shadow-none!',
+            isMobileViewport &&
+            'pointer-events-auto inset-0! top-0! left-0! ml-0! h-dvh! max-h-none! w-screen! max-w-none! min-w-0! translate-x-0! translate-y-0! overflow-hidden! rounded-none! border-0! bg-transparent! p-0! shadow-none!',
           className,
         )
       "
@@ -101,14 +104,14 @@ function onSheetBackdropClick() {
         <div
           :data-menu-mobile-sheet-panel="mobileSheet ? '' : undefined"
           :class="
-            mobileSheet
-              ? 'contents max-sm:absolute max-sm:inset-y-0 max-sm:left-[var(--menu-mobile-sheet-left,0px)] max-sm:flex max-sm:w-[calc(100vw-var(--menu-mobile-sheet-offset,0px))] max-sm:flex-col max-sm:overflow-y-auto max-sm:bg-background max-sm:p-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]'
+            mobileSheet && isMobileViewport
+              ? 'absolute inset-y-0 left-[var(--menu-mobile-sheet-left,0px)] flex w-[calc(100vw-var(--menu-mobile-sheet-offset,0px))] flex-col overflow-y-auto bg-background p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]'
               : 'contents'
           "
         >
           <div
             v-if="mobileSheet && isMobileViewport"
-            class="sticky top-0 z-10 -mx-2 -mt-2 mb-1 flex justify-end border-b border-border/50 bg-background px-2 py-1 max-sm:pt-[calc(0.25rem+env(safe-area-inset-top))] sm:hidden"
+            class="sticky top-0 z-10 -mx-2 -mt-2 mb-1 flex justify-end border-b border-border/50 bg-background px-2 py-1 pt-[calc(0.25rem+env(safe-area-inset-top))]"
           >
             <DropdownMenuItem
               as-child

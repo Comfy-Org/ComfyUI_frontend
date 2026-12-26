@@ -5,7 +5,14 @@
     class="relative size-full overflow-hidden bg-neutral-900"
   >
     <div
-      class="size-full rounded-none p-2 [&_.xterm]:overflow-x-auto [&_.xterm]:overflow-y-hidden max-md:[&_.xterm]:overflow-x-hidden [&_.xterm-screen]:overflow-hidden [&_.xterm-screen]:bg-neutral-900"
+      :class="
+        cn(
+          'size-full rounded-none p-2 [&_.xterm]:overflow-y-hidden [&_.xterm-screen]:overflow-hidden [&_.xterm-screen]:bg-neutral-900',
+          isPhoneLayout
+            ? '[&_.xterm]:overflow-hidden'
+            : '[&_.xterm]:overflow-x-auto',
+        )
+      "
     >
       <div ref="terminalEl" data-testid="terminal-host" class="h-full" />
     </div>
@@ -16,9 +23,12 @@
       variant="secondary"
       size="sm"
       :class="
-        cn('absolute top-2 right-8 transition-opacity', {
-          'pointer-events-none opacity-0 select-none': !isHovered,
-        })
+        cn(
+          'absolute top-2 right-8 transition-opacity touch:pointer-events-auto touch:opacity-100',
+          {
+            'pointer-events-none opacity-0 select-none': !isHovered,
+          },
+        )
       "
       :aria-label="tooltipText"
       @click="handleCopy"
@@ -31,7 +41,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useElementHover, useEventListener } from '@vueuse/core'
+import { useElementHover, useEventListener, useMediaQuery } from '@vueuse/core'
 import type { IDisposable } from '@xterm/xterm'
 import type { Ref } from 'vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -52,6 +62,9 @@ const rootEl = ref<HTMLElement | undefined>()
 const hasSelection = ref(false)
 
 const isHovered = useElementHover(rootEl)
+const isPhoneLayout = useMediaQuery(
+  '(max-width: 767px), (max-height: 500px) and (pointer: coarse)',
+)
 
 const terminalData = useTerminal(terminalEl)
 emit('created', terminalData, ref(rootEl))

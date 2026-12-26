@@ -1,7 +1,13 @@
 <template>
   <Tabs
     v-model="bottomPanelStore.activeBottomPanelTabId"
-    class="h-full gap-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]"
+    :class="
+      cn(
+        'h-full gap-0',
+        isPhoneLayout &&
+          'pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
+      )
+    "
   >
     <TabsList variant="panel" class="w-full shrink-0">
       <div class="flex w-full justify-between">
@@ -33,7 +39,7 @@
             @click="openKeybindingSettings"
           >
             <i class="icon-[lucide--settings]" />
-            <span class="max-sm:hidden">{{
+            <span :class="isPhoneLayout && 'hidden'">{{
               $t('shortcuts.manageShortcuts')
             }}</span>
           </Button>
@@ -69,6 +75,7 @@ import TabsContent from '@comfyorg/design-system/tabs/TabsContent'
 import TabsList from '@comfyorg/design-system/tabs/TabsList'
 import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useMediaQuery } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -80,6 +87,9 @@ import type { BottomPanelExtension } from '@/types/extensionTypes'
 const bottomPanelStore = useBottomPanelStore()
 const settingsDialog = useSettingsDialog()
 const { t } = useI18n()
+const isPhoneLayout = useMediaQuery(
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)',
+)
 
 const isShortcutsTabActive = computed(() => {
   const activeTabId = bottomPanelStore.activeBottomPanelTabId

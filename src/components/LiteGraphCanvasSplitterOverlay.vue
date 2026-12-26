@@ -129,8 +129,8 @@
                       :tabindex="bottomPanelRendered ? 0 : -1"
                       :class="
                         cn(
-                          'pointer-events-auto translate-y-1 rounded-t-lg max-sm:hidden',
-                          !bottomPanelRendered && 'hidden',
+                          'pointer-events-auto translate-y-1 rounded-t-lg',
+                          (isPhoneLayout || !bottomPanelRendered) && 'hidden',
                         )
                       "
                       @dragging="!$event && flushLayouts()"
@@ -141,7 +141,13 @@
                       :ref="setBottomPanelRef"
                       :order="2"
                       :default-size="bottomPanelDefaultSizes[1]"
-                      class="bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden max-sm:fixed max-sm:inset-0 max-sm:z-overlay max-sm:h-dvh max-sm:rounded-none max-sm:border-0"
+                      :class="
+                        cn(
+                          'bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden',
+                          isPhoneLayout &&
+                            'fixed inset-0 z-overlay h-dvh rounded-none border-0',
+                        )
+                      "
                     >
                       <slot name="bottom-panel" />
                     </SplitterPanel>
@@ -224,9 +230,8 @@ import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
-  breakpointsTailwind,
-  useBreakpoints,
   useElementSize,
+  useMediaQuery,
 } from '@vueuse/core'
 import { debounce } from 'es-toolkit/compat'
 import { storeToRefs } from 'pinia'
@@ -415,7 +420,9 @@ const bottomPanelRendered = computed(
     !focusMode.value &&
     !agentNodeSelectionActive.value,
 )
-const isPhoneLayout = useBreakpoints(breakpointsTailwind).smaller('sm')
+const isPhoneLayout = useMediaQuery(
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)',
+)
 const bottomPanelRef = ref<HTMLElement | null>(null)
 const setBottomPanelRef = (value: TemplateRefValue) => {
   const element =
