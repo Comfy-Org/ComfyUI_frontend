@@ -8,6 +8,7 @@ import type { HTMLAttributes } from 'vue'
 const {
   label,
   shape = 'square',
+  size = 'default',
   state = 'default',
   removable,
   removeLabel,
@@ -18,6 +19,7 @@ const {
   {
     label: string
     shape?: TagVariants['shape']
+    size?: TagVariants['size']
     state?: TagVariants['state']
     removeTooltip?: string
     interactive?: boolean
@@ -53,7 +55,7 @@ function handleKeyup(event: KeyboardEvent): void {
     :role="interactive ? 'button' : undefined"
     :tabindex="interactive ? 0 : undefined"
     :class="
-      cn(tagVariants({ shape, state, removable, interactive }), className)
+      cn(tagVariants({ shape, size, state, removable, interactive }), className)
     "
     @keydown="handleKeydown"
     @keyup="handleKeyup"
