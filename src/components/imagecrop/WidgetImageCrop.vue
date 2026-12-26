@@ -149,15 +149,11 @@ import { computed, nextTick, useTemplateRef } from 'vue'
 import WidgetBoundingBox from '@/components/boundingbox/WidgetBoundingBox.vue'
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
 import { ASPECT_RATIOS, useImageCrop } from '@/composables/useImageCrop'
-import {
-  boundsExtractor,
-  useUpstreamValue,
-} from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import {
-  widgetLinkedUpstream,
+  widgetLinkedValue,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
@@ -172,10 +168,10 @@ const modelValue = defineModel<Bounds>({
 
 const isDisabled = computed(() => !!widgetOptions(widgetId).disabled)
 
-const upstreamValue = useUpstreamValue(
-  () => widgetLinkedUpstream(widgetId),
-  boundsExtractor(),
-)
+const upstreamValue = computed(() => {
+  const value = widgetLinkedValue(widgetId, nodeId)
+  return isBoundsObject(value) ? value : undefined
+})
 
 const effectiveBounds = computed({
   get: () =>

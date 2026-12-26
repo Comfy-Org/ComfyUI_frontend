@@ -2,7 +2,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
-import { outputPreview } from '@/core/graph/preview/outputPreview'
+import { inputValue, outputPreview } from '@/core/graph/preview/outputPreview'
 import { usePreviewImageUrls } from '@/core/graph/preview/previewImageUrls'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { sourceOf } from '@/core/graph/preview/slotSource'
@@ -30,13 +30,29 @@ function viewedSubgraphHost(
   return host?.isSubgraphNode() ? host : undefined
 }
 
+function viewedInput(
+  node: LGraphNode,
+  inputName: string,
+  renderedNodeId: NodeId,
+): InstanceSlot {
+  const host = viewedSubgraphHost(node, renderedNodeId)
+  return { node, hosts: host ? [host] : [], name: inputName }
+}
+
 function widgetInputSource(
   node: LGraphNode,
   inputName: string,
   renderedNodeId: NodeId,
 ): InstanceSlot | undefined {
-  const host = viewedSubgraphHost(node, renderedNodeId)
-  return sourceOf({ node, hosts: host ? [host] : [], name: inputName })
+  return sourceOf(viewedInput(node, inputName, renderedNodeId))
+}
+
+export function widgetInputValue(
+  node: LGraphNode,
+  inputName: string,
+  renderedNodeId: NodeId,
+): unknown {
+  return inputValue(viewedInput(node, inputName, renderedNodeId))
 }
 
 export function resolveWidgetInputSource(

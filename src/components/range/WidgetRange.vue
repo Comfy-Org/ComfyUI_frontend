@@ -28,14 +28,10 @@ import type {
 import { computed, nextTick, watch } from 'vue'
 
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
-import {
-  singleValueExtractor,
-  useUpstreamValue,
-} from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import {
-  widgetLinkedUpstream,
+  widgetLinkedValue,
   widgetName,
   widgetNodeLocatorId,
   widgetOptions,
@@ -71,10 +67,10 @@ const histogram = computed(() => {
   return new Uint32Array(data)
 })
 
-const upstreamValue = useUpstreamValue(
-  () => widgetLinkedUpstream(widgetId),
-  singleValueExtractor(isRangeValue),
-)
+const upstreamValue = computed(() => {
+  const value = widgetLinkedValue(widgetId, nodeId)
+  return isRangeValue(value) ? value : undefined
+})
 
 const { canUndo, canRedo, undo, redo, commit, discardHistory } =
   useWidgetValueHistory({
