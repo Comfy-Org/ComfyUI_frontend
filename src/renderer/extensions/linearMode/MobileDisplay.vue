@@ -12,8 +12,8 @@ import CurrentUserButton from '@/platform/account/components/CurrentUserButton.v
 import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { APP_MODE_FEEDBACK_FORM_URL } from '@/platform/surveys/appModeFeedback'
-import { useThemeService } from '@/platform/theme/themeService'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -32,7 +32,7 @@ const tabs = [
 ]
 
 const canvasStore = useCanvasStore()
-const themeService = useThemeService()
+const settingStore = useSettingStore()
 const themeStore = useThemeStore()
 const { isLoggedIn } = useCurrentUser()
 const { isVisible: isErrorOverlayVisible } = useErrorOverlayState()
@@ -150,7 +150,7 @@ const menuEntries = computed<MenuItem[]>(() => [
       label: palette.name,
       icon:
         themeStore.activePresetId === palette.id ? 'icon-[lucide--check]' : '',
-      command: () => themeService.setActiveTheme(palette.id),
+      command: () => settingStore.set('Comfy.ColorPalette', palette.id),
     })),
   },
   { separator: true },

@@ -12,6 +12,7 @@ import { provideExtensionService } from '@/platform/extensions/services/extensio
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useThemeService } from '@/platform/theme/themeService'
 import { useApp } from '@/scripts/appInstance'
 import { captureLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
 import { useMenuItemStore } from '@/stores/menuItemStore'
@@ -194,6 +195,11 @@ export const useExtensionService = () => {
     extension.settings?.forEach(addSetting)
     if (contributes) {
       useBottomPanelStore().registerExtensionBottomPanelTabs(extension)
+      if (extension.themes)
+        void useThemeService().registerProvidedThemes(
+          extension.name,
+          extension.themes,
+        )
     }
     if (extension.getCustomWidgets) {
       void (async () => {

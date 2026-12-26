@@ -35,6 +35,7 @@ import type {
   Vector2,
 } from '@/lib/litegraph/src/litegraph'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import type { ProvidedTheme } from '@/platform/theme/themeStore'
 import type {
   ComfyWorkflow,
   LoadedComfyWorkflow,
@@ -356,6 +357,10 @@ export interface ComfyExtension {
    * Settings to add to the settings menu
    */
   settings?: SettingParams[]
+  /**
+   * Themes to list in the palette picker while the extension is loaded
+   */
+  themes?: ProvidedTheme[]
   /**
    * Bottom panel tabs to add to the bottom panel
    */

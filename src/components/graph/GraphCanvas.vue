@@ -169,6 +169,7 @@ let activeStartup: symbol | undefined
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { cn } from '@comfyorg/tailwind-utils'
+import { DEFAULT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
 import { until, useEventListener, whenever } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
@@ -595,12 +596,17 @@ watch(
   },
 )
 
+let paletteIdRenderedAsDefault: string | undefined
 watch(
   [() => canvasStore.canvas, () => settingStore.get('Comfy.ColorPalette')],
   async ([canvas, currentPaletteId]) => {
     if (!canvas) return
 
-    await themeService.setActiveTheme(currentPaletteId)
+    const isKnown = Object.hasOwn(themeStore.presetsLookup, currentPaletteId)
+    paletteIdRenderedAsDefault = isKnown ? undefined : currentPaletteId
+    await themeService.setActiveTheme(
+      isKnown ? currentPaletteId : DEFAULT_THEME_PRESET.id,
+    )
   },
 )
 
@@ -620,6 +626,10 @@ watch(
 watch(
   () => themeStore.activePresetId,
   async (newValue) => {
+    const renderedDefaultForStoredId =
+      newValue === DEFAULT_THEME_PRESET.id &&
+      settingStore.get('Comfy.ColorPalette') === paletteIdRenderedAsDefault
+    if (renderedDefaultForStoredId) return
     await settingStore.set('Comfy.ColorPalette', newValue)
   },
 )

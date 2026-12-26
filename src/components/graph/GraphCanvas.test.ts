@@ -2,6 +2,7 @@ import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { DEFAULT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -32,6 +33,7 @@ import {
   createWorkspaceRunEntry,
   workspaceRunEntry,
 } from '@/platform/telemetry/workspaceRunEntry'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -533,6 +535,47 @@ describe('GraphCanvas legacy settings bridge', () => {
     await useSettingStore().set('Comfy.Locale', 'zh')
 
     expect(app.ui.settings.dispatchChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphCanvas palette setting', () => {
+  it('keeps an unknown stored palette id when the default renders in its place, and saves explicit picks', async () => {
+    vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+    await mountGraphCanvas()
+    const themeStore = useThemeStore()
+    themeStore.activePresetId = 'nord'
+    await nextTick()
+    await useSettingStore().set('Comfy.ColorPalette', 'chalk')
+
+    themeStore.activePresetId = 'dark'
+    await vi.waitFor(() => expect(themeStore.activePresetId).toBe('dark'))
+    const afterFallback = useSettingStore().get('Comfy.ColorPalette')
+    themeStore.activePresetId = 'light'
+    await vi.waitFor(() =>
+      expect(useSettingStore().get('Comfy.ColorPalette')).toBe('light'),
+    )
+
+    expect(afterFallback).toBe('chalk')
+  })
+
+  it('saves the default when the active custom palette is deleted', async () => {
+    vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+    await mountGraphCanvas()
+    const themeStore = useThemeStore()
+    themeStore.addCustomPreset({
+      ...DEFAULT_THEME_PRESET,
+      id: 'mine',
+      name: 'Mine',
+    })
+    await vi.waitFor(() =>
+      expect(useSettingStore().get('Comfy.ColorPalette')).toBe('mine'),
+    )
+
+    themeStore.deleteCustomPreset('mine')
+
+    await vi.waitFor(() =>
+      expect(useSettingStore().get('Comfy.ColorPalette')).toBe('dark'),
+    )
   })
 })
 
