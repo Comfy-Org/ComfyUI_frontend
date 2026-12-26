@@ -39,6 +39,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
 import type { GraphOperation } from './graphOperations'
+import { LocalWidgetWrites } from './localWidgetWrites'
 
 class InteriorNode extends LGraphNode {
   constructor() {
@@ -720,6 +721,48 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         expect(state.instance.subgraph.nodes).not.toContain(seed)
       },
     )
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061155880
+  it('removes the same renumbered seed when its refused deletion is replayed', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const seed = interiorOf(state)
+    expect(seed.id).not.toBe(toNodeId(7))
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    // As when a view cannot leave a definition the removal would release.
+    const refuse = vi
+      .spyOn(state.instance.subgraph, 'remove')
+      .mockImplementationOnce(() => {})
+    freshDelivery(state, fresh, [interiorDelete(state)], 20)
+
+    expect(state.instance.subgraph.nodes).toContain(seed)
+    expect(fresh.hasPendingFailure('workflow')).toBe(true)
+    refuse.mockRestore()
+    expect(fresh.retryFailed('workflow')).toMatchObject({ failureCount: 0 })
+    expect(state.instance.subgraph.nodes).not.toContain(seed)
+    expect(fresh.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061456049
+  it('ends the local edit holds of a deleted interior node whose removal callback throws', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const seed = interiorOf(state)
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    fresh.noteLocalWrites([], 'workflow')
+    const release = vi.spyOn(LocalWidgetWrites.prototype, 'releaseInterior')
+    seed.onRemoved = () => {
+      throw new Error('onRemoved failed')
+    }
+    freshDelivery(state, fresh, [interiorDelete(state)], 20)
+
+    expect(state.instance.subgraph.nodes).not.toContain(seed)
+    expect(release).toHaveBeenCalledWith({
+      definitionId: state.instance.subgraph.id,
+      nodeId: String(seed.id),
+    })
+    release.mockRestore()
   })
 
   it('keeps a renumbered seed when the document deletes a different interior node', () => {
