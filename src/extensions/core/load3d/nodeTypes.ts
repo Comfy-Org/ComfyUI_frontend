@@ -5,6 +5,7 @@
 
 const LOAD3D_RESULT_VIEWER_NODES = new Set([
   'Preview3D',
+  'Preview3DAdvanced',
   'PreviewGaussianSplat',
   'PreviewPointCloud',
   'Save3DAdvanced',
