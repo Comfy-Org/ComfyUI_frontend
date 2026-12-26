@@ -30,7 +30,7 @@ import {
 import '@/platform/telemetry/initErrorReporter'
 import { flushErrorReports, reportError } from '@comfyorg/telemetry/reportError'
 
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 
 // oxfmt-ignore
 import '@/lib/litegraph/public/css/litegraph.css'
@@ -38,6 +38,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
+import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { isDesktop, isNightly } from '@/platform/distribution/types'
 import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
@@ -46,7 +47,6 @@ import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
 import { createAppRouter } from '@/router'
 import { api } from '@/scripts/api'
-import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { createToastId } from '@/types/toastId'
 
 import App from './App.vue'

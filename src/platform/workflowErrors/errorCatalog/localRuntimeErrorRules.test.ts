@@ -192,6 +192,12 @@ const LOCAL_CORPUS: {
       'The request failed because the output video may contain sensitive information.',
   },
   {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
+      '视频生成失败：The request failed because the output audio may be related to copyright restrictions',
+  },
+  {
     expected: 'gpu_error',
     exceptionMessage:
       'CUDA error: no kernel image is available for execution on the device',

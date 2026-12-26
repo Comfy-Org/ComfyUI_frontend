@@ -176,14 +176,38 @@ export class HostDoc {
     return this.updateFrame(update, HOST_ACTOR, [])
   }
 
+  /**
+   * Applies `operations` only if every op would apply, judging and applying
+   * the same minted ops so the op ids that order them cannot differ.
+   */
+  applyIfAccepted(operations: RecordedGraphOperation[]): HostFrame | null {
+    const ops = this.mint(operations)
+    const probe = new Y.Doc()
+    try {
+      Y.applyUpdate(probe, Y.encodeStateAsUpdate(this.doc))
+      const { outcomes } = applyOps(probe, ops, this.catalog)
+      if (outcomes.some(({ outcome }) => outcome !== 'applied')) return null
+    } finally {
+      probe.destroy()
+    }
+    return this.applyMinted(ops)
+  }
+
   // The applier below is the only judge of a recorded op; the cast hands it
   // the structural record and nothing reads the ops as typed before it runs.
   apply(operations: RecordedGraphOperation[]): HostFrame {
-    const before = Y.encodeStateVector(this.doc)
-    const ops = mintWireOps(operations as GraphOperation[], {
+    return this.applyMinted(this.mint(operations))
+  }
+
+  private mint(operations: RecordedGraphOperation[]) {
+    return mintWireOps(operations as GraphOperation[], {
       actor: HOST_ACTOR,
       baseVersion: this.seq,
     })
+  }
+
+  private applyMinted(ops: ReturnType<typeof mintWireOps>): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
     const result = applyOps(this.doc, ops, this.catalog)
     const rejected = result.outcomes.filter((o) => o.outcome !== 'applied')
     if (rejected.length > 0)
@@ -251,11 +275,89 @@ export class HostDoc {
     )
   }
 
+  /**
+   * A peer's deletion of interior link `linkId` from definition
+   * `definitionId`, as the host stores it. The multiplayer `disconnect` op
+   * addresses root links only, so the fixture writes the deletion directly.
+   */
+  deleteInteriorLink(definitionId: string, linkId: number): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const links = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('links')
+    if (!(links instanceof Y.Map) || !links.has(String(linkId)))
+      throw new Error(
+        `Host definition ${definitionId} has no interior link ${linkId}`,
+      )
+    links.delete(String(linkId))
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   replaceLink(link: HostLinkTuple): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const replacement = new Y.Array<unknown>()
     replacement.push(link)
     linksMap(this.doc).set(String(link[0]), replacement)
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  setInteriorLink(
+    definitionId: string,
+    link: {
+      id: number
+      origin_id: number
+      origin_slot: number
+      target_id: number
+      target_slot: number
+      type: string
+    },
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const links = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('links')
+    if (!(links instanceof Y.Map))
+      throw new Error(`Host definition ${definitionId} has no links`)
+    this.doc.transact(() => {
+      const entry = new Y.Map<unknown>()
+      links.set(String(link.id), entry)
+      for (const [key, value] of Object.entries(link)) entry.set(key, value)
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  setDefinitionField(
+    definitionId: string,
+    key: string,
+    value: unknown,
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const definition = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+    if (!(definition instanceof Y.Map))
+      throw new Error(`Host has no definition ${definitionId}`)
+    this.doc.transact(() => {
+      if (value === undefined) definition.delete(key)
+      else definition.set(key, value)
+    })
     this.seq += 1
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),

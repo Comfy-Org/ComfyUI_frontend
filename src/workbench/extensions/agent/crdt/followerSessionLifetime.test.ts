@@ -117,7 +117,7 @@ vi.mock(
     spy: true,
   },
 )
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 import {
   destroyAgentPageSession,

@@ -20,7 +20,9 @@ export function getNodeInputOnPos(
     const pos = node.getInputPos(index)
 
     const nameLength =
-      input.label?.length ?? input.localized_name?.length ?? input.name.length
+      input.label?.length ??
+      input.localized_name?.length ??
+      (input.name as string | undefined)?.length
     const width = 20 + (nameLength || 3) * 7
 
     if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, width, 20)) {

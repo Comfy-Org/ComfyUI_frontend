@@ -107,6 +107,7 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bcontent safety filter\b/i,
       /\brefused by the model's content policy\b/i,
       /\b(?:input|output) (?:image|video) may contain sensitive information\b/i,
+      /\bmay be related to copyright restrictions\b/i,
     ],
   },
   {
