@@ -343,6 +343,37 @@ export function agentSubgraphReorderedInteriorFrames(): {
   return { initial, stepsEdit }
 }
 
+/** Frames whose document re-numbers and reverses the subgraph interiors. */
+export function agentSubgraphRenumberedInteriorFrames(): {
+  initial: HostFrame[]
+  stepsEdit: HostFrame
+} {
+  const workflow = structuredClone(subgraphWorkflow)
+  const renumber = (id: number) => (id === 10 || id === 11 ? id + 100 : id)
+  for (const definition of workflow.definitions.subgraphs) {
+    for (const node of definition.nodes) node.id = renumber(node.id)
+    for (const link of definition.links) {
+      link.origin_id = renumber(link.origin_id)
+      link.target_id = renumber(link.target_id)
+    }
+    definition.nodes.reverse()
+  }
+  const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
+  host.apply(initialOps)
+  const initial = host.initialSync()
+  const stepsEdit = host.apply([
+    {
+      op: 'set_widget',
+      node_id: 111,
+      widget: 'steps',
+      value: AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS,
+      path: [String(AGENT_SUBGRAPH_HOST_ID), '111'],
+      inner_widget: 'steps',
+    },
+  ])
+  return { initial, stepsEdit }
+}
+
 /** A host document seeded from one workflow (the asset by default), with no agent edits. */
 export function agentSubgraphHostDoc(
   workflow: WorkflowJSON = subgraphWorkflow,
