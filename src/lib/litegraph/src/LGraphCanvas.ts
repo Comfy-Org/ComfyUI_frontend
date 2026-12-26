@@ -229,6 +229,7 @@ import { SubgraphInputNode } from './subgraph/SubgraphInputNode'
 import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
 import { SubgraphNode } from './subgraph/SubgraphNode'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
+import { prepareSubgraphRemoval } from './subgraph/subgraphRemovalViews'
 import { isSubgraphInput, isSubgraphOutput } from './subgraph/subgraphUtils'
 import type {
   IContextMenuOptions,
@@ -4374,7 +4375,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     )
     if (
       nodes.some((node) => node.ignore_remove) ||
-      !graph.prepareSubgraphRemoval(nodes)
+      !prepareSubgraphRemoval(graph, nodes)
     )
       return false
 

@@ -223,6 +223,10 @@ import { SubgraphNode } from './subgraph/SubgraphNode'
 import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import { SubgraphOutput } from './subgraph/SubgraphOutput'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
+import {
+  moveCanvasesOffReleasedSubgraphs,
+  prepareSubgraphRemoval,
+} from './subgraph/subgraphRemovalViews'
 import { provideSubgraphGuard } from './subgraph/subgraphTypeGuards'
 import {
   findUnresolvableSubgraphLink,
@@ -379,34 +383,6 @@ function fireNodeRemovalLifecycles(nodes: LGraphNode[]): void {
       nodesBeingRemoved.delete(node)
     }
   }
-}
-
-function moveCanvasesOffReleasedSubgraphs(
-  rootGraph: LGraph,
-  subgraphs: readonly Subgraph[],
-): boolean {
-  const released = new Set<LGraph>(subgraphs)
-  const canvases = new Set(
-    subgraphs.flatMap((subgraph) => subgraph.list_of_graphcanvas ?? []),
-  )
-  for (const canvas of canvases) {
-    const { graph } = canvas
-    if (!graph || !released.has(graph)) continue
-    for (let attempt = 0; attempt < 2 && canvas.graph === graph; attempt++) {
-      try {
-        canvas.setGraph(rootGraph)
-      } catch (error) {
-        if (attempt > 0) continue
-        reportError(error, {
-          surface: 'graph',
-          errorType: 'error_moving_canvas_off_released_subgraph',
-          context: { subgraphId: graph.id },
-        })
-      }
-    }
-    if (canvas.graph && released.has(canvas.graph)) return false
-  }
-  return true
 }
 
 function teardownOwnedGraphs(owner: LGraph): void {
@@ -1437,15 +1413,9 @@ export class LGraph
     }
   }
 
-  /** Move affected views before callers change links or materialize nodes. */
-  prepareSubgraphRemoval(nodes: readonly LGraphNode[]): boolean {
-    const releasing = findOrphanedSubgraphs(this.rootGraph, nodes)
-    return moveCanvasesOffReleasedSubgraphs(this.rootGraph, releasing)
-  }
-
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
     if (node.isSubgraphNode() && !options.preserveSubgraphDefinitions) {
-      if (!this.prepareSubgraphRemoval([node])) return
+      if (!prepareSubgraphRemoval(this, [node])) return
     }
 
     this.beforeChange()
@@ -2506,7 +2476,7 @@ export class LGraph
 
     if (
       subgraphNode.ignore_remove ||
-      !this.prepareSubgraphRemoval([subgraphNode])
+      !prepareSubgraphRemoval(this, [subgraphNode])
     )
       return false
 
