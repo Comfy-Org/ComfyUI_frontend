@@ -489,7 +489,6 @@ test.describe(
       local: Tab,
       socket: AgentFollowerHostSocket,
     ): Promise<void> {
-      const subscribesBefore = socket.subscribeCount()
       const connectionsBefore = socket.connectionCount()
       socket.endAgentOutage()
       await expect
@@ -507,6 +506,9 @@ test.describe(
         await composer.fill('Edit inside the subgraph again')
         await expect(send).toBeEnabled({ timeout: 2_000 })
       }).toPass({ timeout: 30_000 })
+      // Counted from here, so a subscribe the reconnect made on its own does
+      // not stand in for the one this send makes.
+      const subscribesBefore = socket.subscribeCount()
       await send.click()
       await expect
         .poll(() => socket.subscribeCount(), { timeout: 30_000 })
@@ -1134,6 +1136,131 @@ test.describe(
           .toEqual(edited.sort((a, b) => a.localeCompare(b)))
       } finally {
         await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26082#discussion_r5058972241
+    // The reloaded tab saves again after the host's stale catch-up, while
+    // its resent deletion is still unjudged. That save, the acknowledgement
+    // after it, and a reopen or independent import of the save all keep the
+    // deleted prompt gone, and a prompt a peer adds later arrives once.
+    test('a save after a stale catch-up keeps a held deletion through a second reconnect', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(300000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const later = [1300, 1300]
+      const finalTexts = [...texts, 'updated peer'].sort()
+      const finalCanvas = [...original, at(later, 'updated peer')]
+      const after = [...original, at(later, 'later peer')]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      let saved: typeof seed
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        const held = await deleteThenReloadOffline(local, socket, olderId)
+        await expectEveryTab([local], original)
+
+        await reattach(local, socket)
+        // The stale catch-up has landed and the resend is still unjudged.
+        await expect
+          .poll(() => socket.heldClientOps().map((op) => op.op_id), {
+            timeout: 30_000,
+          })
+          .toContain(held)
+        await expectEveryTab([local], original)
+        expect(promptTexts(host.projection())).toEqual(
+          [...texts, 'older peer'].sort(),
+        )
+
+        async function saveWorkflow(temporary: boolean) {
+          const canvas = local.page.locator('#graph-canvas')
+          await canvas.focus()
+          await expect(canvas).toBeFocused()
+          const save = local.page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              /\/api\/userdata\/workflows(%2F|\/)/i.test(response.url()),
+            { timeout: 15_000 },
+          )
+          await canvas.press('ControlOrMeta+s')
+          if (temporary) {
+            const dialog = local.page.getByRole('dialog')
+            await expect(dialog).toBeVisible()
+            await dialog.getByRole('textbox').press('Enter')
+          }
+          const response = await save
+          expect(response.ok()).toBe(true)
+          return response.request().postDataJSON() as typeof seed
+        }
+
+        // Name the temporary workflow while the deletion is unjudged.
+        saved = await saveWorkflow(true)
+        expect(promptTexts(saved)).toEqual(texts)
+        await expectEveryTab([local], original)
+
+        // The host acknowledges the resent deletion after the save; only the
+        // peer's canvas changes on that.
+        socket.releaseEveryHeldClientOp()
+        await expectEveryTab([peer], original)
+        expect(promptTexts(host.projection())).toEqual(texts)
+
+        // A peer prompt sent after the acknowledgement reaches the local tab
+        // only once that tab has processed everything before it, so the local
+        // checks below are taken after the acknowledgement has settled.
+        live.broadcast(host.apply([addPrompt(laterId, later, 'later peer')]))
+        await expectEveryTab([local, peer], after)
+        await expect
+          .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
+          .toContainEqual([...texts, 'later peer'].sort())
+        expect((await draftPromptTexts(local.page)).flat()).not.toContain(
+          'older peer',
+        )
+
+        // Only the peer sees this edit during the second outage. Wait for
+        // catch-up on the local canvas before saving the named workflow.
+        await socket.beginAgentOutage()
+        live.sockets[1].send(setText(host, laterId, 'updated peer'))
+        await expectEveryTab([peer], finalCanvas)
+        await expectEveryTab([local], after)
+        await reattach(local, socket)
+        await expectEveryTab([local], finalCanvas)
+
+        saved = await saveWorkflow(false)
+        expect(promptTexts(saved)).toEqual(finalTexts)
+      } finally {
+        await live.close()
+      }
+
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTab(reopened.tabs, finalCanvas)
+      } finally {
+        await reopened.close()
+      }
+
+      const independent = agentSubgraphHostDocFor(saved)
+      const imported = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        independent,
+        saved,
+      )
+      try {
+        await expectEveryTab(imported.tabs, finalCanvas)
+      } finally {
+        await imported.close()
       }
     })
 
