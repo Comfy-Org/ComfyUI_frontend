@@ -162,7 +162,6 @@ import {
   linkHideLabelScale,
   linkHideSnap,
 } from './canvas/linkHideTransition'
-import { addFloatingRerouteAtSlot } from './canvas/linkReroutePreference'
 import {
   clearRevealedLinks,
   clearRootLinkReveals,
@@ -187,6 +186,7 @@ import {
   getVisibleRerouteLink,
   hideLink,
   hideLinks,
+  mutateLink,
   showLink,
   showLinks,
 } from './canvas/linkVisibility'
@@ -3124,22 +3124,26 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         ]
 
         const slot = mClikSlot
-        pointer.onClick = () =>
-          LiteGraph.prefer_link_reroutes
-            ? addFloatingRerouteAtSlot(this, node, slot, [
-                posRef[0] + (mClikSlot_isOut ? 80 : -80),
-                e.canvasY,
-              ])
-            : this.createDefaultNodeForSlot({
-                nodeFrom: !mClikSlot_isOut ? null : node,
-                slotFrom: !mClikSlot_isOut ? null : mClikSlot_index,
-                nodeTo: !mClikSlot_isOut ? node : null,
-                slotTo: !mClikSlot_isOut ? mClikSlot_index : null,
-                position: posRef,
-                nodeType: 'AUTO',
-                posAdd: [!mClikSlot_isOut ? -30 : 30, -alphaPosY * 130],
-                posSizeFix: [!mClikSlot_isOut ? -1 : 0, 0],
-              })
+        pointer.onClick = () => {
+          if (LiteGraph.prefer_link_reroutes) {
+            const pos: Point = [
+              posRef[0] + (mClikSlot_isOut ? 80 : -80),
+              e.canvasY,
+            ]
+            mutateLink(this, () => node.connectFloatingReroute(pos, slot))
+            return
+          }
+          return this.createDefaultNodeForSlot({
+            nodeFrom: !mClikSlot_isOut ? null : node,
+            slotFrom: !mClikSlot_isOut ? null : mClikSlot_index,
+            nodeTo: !mClikSlot_isOut ? node : null,
+            slotTo: !mClikSlot_isOut ? mClikSlot_index : null,
+            position: posRef,
+            nodeType: 'AUTO',
+            posAdd: [!mClikSlot_isOut ? -30 : 30, -alphaPosY * 130],
+            posSizeFix: [!mClikSlot_isOut ? -1 : 0, 0],
+          })
+        }
       }
     }
 
