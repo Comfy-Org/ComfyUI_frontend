@@ -25,6 +25,7 @@
       :class="
         cn(
           'absolute top-2 right-8 transition-opacity touch:pointer-events-auto touch:opacity-100',
+          isPhoneLayout && 'size-11',
           {
             'pointer-events-none opacity-0 select-none': !isHovered,
           },
