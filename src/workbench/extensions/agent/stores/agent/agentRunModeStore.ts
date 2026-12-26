@@ -1,22 +1,25 @@
-import { createEventHook, until, useLocalStorage } from '@vueuse/core'
+import { createEventHook, until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AgentRunModePreference,
-  AgentRunModeValue
+  AgentRunModeValue,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 export type { AgentRunModeValue } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   AgentApiError,
-  createAgentRestClient
+  createAgentRestClient,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
+
 import { useAgentSendGateStore } from './agentSendGateStore'
 
 const DEFAULT_PREFERENCE: AgentRunModePreference = {
   mode: 'ask_approval',
-  credit_limit: null
+  credit_limit: null,
 }
 const DEFAULT_CREDIT_LIMIT = 300
 const PREFERENCE_STORAGE_KEY = 'Comfy.Agent.RunModePreference'
@@ -24,10 +27,10 @@ const LEGACY_MODE_STORAGE_KEY = 'Comfy.Agent.RunMode'
 const LEGACY_CREDIT_LIMIT_STORAGE_KEY = 'Comfy.Agent.RunCreditLimit'
 
 function migrateLegacyPreference(): void {
-  const storedPreference = localStorage.getItem(PREFERENCE_STORAGE_KEY)
-  const legacyMode = localStorage.getItem(LEGACY_MODE_STORAGE_KEY)
-  const legacyCreditLimit = localStorage.getItem(
-    LEGACY_CREDIT_LIMIT_STORAGE_KEY
+  const storedPreference = safeLocalStorage.getItem(PREFERENCE_STORAGE_KEY)
+  const legacyMode = safeLocalStorage.getItem(LEGACY_MODE_STORAGE_KEY)
+  const legacyCreditLimit = safeLocalStorage.getItem(
+    LEGACY_CREDIT_LIMIT_STORAGE_KEY,
   )
   let canRemoveLegacy = storedPreference !== null
 
@@ -35,7 +38,7 @@ function migrateLegacyPreference(): void {
     const mode = {
       ask: 'ask_approval',
       auto: 'auto',
-      'auto-limit': 'auto_limited'
+      'auto-limit': 'auto_limited',
     }[legacyMode]
     const parsedCreditLimit = Number(legacyCreditLimit)
     const creditLimit =
@@ -47,27 +50,27 @@ function migrateLegacyPreference(): void {
         : DEFAULT_CREDIT_LIMIT
     const migrated = zAgentRunMode.safeParse({
       mode,
-      credit_limit: mode === 'auto_limited' ? creditLimit : null
+      credit_limit: mode === 'auto_limited' ? creditLimit : null,
     })
     if (migrated.success) {
-      localStorage.setItem(
-        PREFERENCE_STORAGE_KEY,
-        JSON.stringify(migrated.data)
-      )
-      canRemoveLegacy = true
+      canRemoveLegacy =
+        safeLocalStorage.setItem(
+          PREFERENCE_STORAGE_KEY,
+          JSON.stringify(migrated.data),
+        ) === 'ok'
     }
   }
 
   if (canRemoveLegacy && (legacyMode !== null || legacyCreditLimit !== null)) {
-    localStorage.removeItem(LEGACY_MODE_STORAGE_KEY)
-    localStorage.removeItem(LEGACY_CREDIT_LIMIT_STORAGE_KEY)
+    safeLocalStorage.removeItem(LEGACY_MODE_STORAGE_KEY)
+    safeLocalStorage.removeItem(LEGACY_CREDIT_LIMIT_STORAGE_KEY)
   }
 }
 
 export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   const api = createAgentRestClient()
   migrateLegacyPreference()
-  const preference = useLocalStorage<AgentRunModePreference>(
+  const preference = useSafeLocalStorage<AgentRunModePreference>(
     PREFERENCE_STORAGE_KEY,
     DEFAULT_PREFERENCE,
     {
@@ -81,9 +84,9 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
             return DEFAULT_PREFERENCE
           }
         },
-        write: JSON.stringify
-      }
-    }
+        write: JSON.stringify,
+      },
+    },
   )
   const mode = computed(() => preference.value.mode)
   const creditLimit = computed(() => preference.value.credit_limit)
@@ -125,11 +128,11 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
 
   async function save(
     nextMode: AgentRunModeValue,
-    nextLimit: number | null
+    nextLimit: number | null,
   ): Promise<void> {
     const next = zAgentRunMode.parse({
       mode: nextMode,
-      credit_limit: nextLimit
+      credit_limit: nextLimit,
     })
     const revision = ++saveRevision
     const applySaved = (savedPreference: AgentRunModePreference) => {
@@ -151,7 +154,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
       // legitimately holding the gate, and firing meant rejecting the user's
       // change behind an error toast with the mode left as it was.
       //
-      // The `isSending` check is load-bearing, not an optimisation: awaiting
+      // The `isSending` check is load-bearing, not an optimization: awaiting
       // unconditionally adds a microtask, and that is enough for a
       // back-to-back second save to supersede this one before it reaches the
       // revision check below, so the first never sends its PUT.

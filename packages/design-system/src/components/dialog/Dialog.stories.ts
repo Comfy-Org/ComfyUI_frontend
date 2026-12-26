@@ -1,7 +1,8 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
+import type { DialogContentSize, DialogContentSurface } from './dialog.variants'
 import Dialog from './Dialog.vue'
 import DialogClose from './DialogClose.vue'
 import DialogContent from './DialogContent.vue'
@@ -11,7 +12,6 @@ import DialogHeader from './DialogHeader.vue'
 import DialogOverlay from './DialogOverlay.vue'
 import DialogPortal from './DialogPortal.vue'
 import DialogTitle from './DialogTitle.vue'
-import type { DialogContentSize, DialogContentSurface } from './dialog.variants'
 
 const sizes = [
   'sm',
@@ -19,7 +19,7 @@ const sizes = [
   'lg',
   'xl',
   'full',
-  'fit'
+  'fit',
 ] satisfies DialogContentSize[]
 const surfaces = ['card', 'none'] satisfies DialogContentSurface[]
 
@@ -30,18 +30,18 @@ const meta: Meta = {
     size: {
       control: { type: 'select' },
       options: sizes,
-      defaultValue: 'md'
+      defaultValue: 'md',
     },
     surface: {
       control: { type: 'select' },
       options: surfaces,
-      defaultValue: 'card'
-    }
+      defaultValue: 'card',
+    },
   },
   args: {
     size: 'md',
-    surface: 'card'
-  }
+    surface: 'card',
+  },
 }
 
 export default meta
@@ -59,7 +59,7 @@ export const Default: Story = {
       DialogFooter,
       DialogTitle,
       DialogDescription,
-      DialogClose
+      DialogClose,
     },
     setup() {
       const open = ref(false)
@@ -87,8 +87,8 @@ export const Default: Story = {
           </DialogContent>
         </DialogPortal>
       </Dialog>
-    `
-  })
+    `,
+  }),
 }
 
 export const LongContent: Story = {
@@ -101,7 +101,7 @@ export const LongContent: Story = {
       DialogContent,
       DialogHeader,
       DialogTitle,
-      DialogClose
+      DialogClose,
     },
     setup() {
       const open = ref(false)
@@ -126,8 +126,8 @@ export const LongContent: Story = {
           </DialogContent>
         </DialogPortal>
       </Dialog>
-    `
-  })
+    `,
+  }),
 }
 
 export const Headless: Story = {
@@ -137,7 +137,7 @@ export const Headless: Story = {
       Dialog,
       DialogPortal,
       DialogOverlay,
-      DialogContent
+      DialogContent,
     },
     setup() {
       const open = ref(false)
@@ -154,8 +154,8 @@ export const Headless: Story = {
           </DialogContent>
         </DialogPortal>
       </Dialog>
-    `
-  })
+    `,
+  }),
 }
 
 export const AllSizes: Story = {
@@ -168,7 +168,7 @@ export const AllSizes: Story = {
       DialogContent,
       DialogHeader,
       DialogTitle,
-      DialogClose
+      DialogClose,
     },
     setup() {
       const openSize = ref<string | null>(null)
@@ -197,6 +197,6 @@ export const AllSizes: Story = {
           </DialogContent>
         </DialogPortal>
       </Dialog>
-    `
-  })
+    `,
+  }),
 }

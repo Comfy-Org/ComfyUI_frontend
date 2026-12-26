@@ -7,6 +7,7 @@ export interface ComposerAttachment {
   name: string
   ref: string
   sourceKey?: string
+  errorReportChipId?: string
   previewUrl?: string
   mediaUrl?: string
   mediaKind?: MediaKind

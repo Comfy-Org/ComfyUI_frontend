@@ -16,7 +16,7 @@ const { row } = defineProps<{ row: SummaryLedger['items'][number] }>()
         :class="
           cn(
             'shrink-0 text-sm tabular-nums',
-            row.credit ? 'text-muted-foreground' : 'text-foreground'
+            row.credit ? 'text-muted-foreground' : 'text-foreground',
           )
         "
       >

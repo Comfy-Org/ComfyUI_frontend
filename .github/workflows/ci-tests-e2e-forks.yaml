@@ -7,14 +7,17 @@ on:
     types: [requested, completed]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}${{ startsWith(github.event.workflow_run.display_title, 'E2E metadata for ') && '-metadata' || '' }}
   cancel-in-progress: true
+
+permissions: {}
 
 jobs:
   deploy-and-comment-forked-pr:
     runs-on: ubuntu-latest
     if: |
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      !(startsWith(github.event.workflow_run.display_title, 'E2E metadata for ')) &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository != null &&
       github.event.workflow_run.repository != null
@@ -31,7 +34,7 @@ jobs:
           echo "Is forked: ${{ github.event.workflow_run.head_repository.full_name != github.event.workflow_run.repository.full_name }}"
 
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Resolve PR from workflow_run context
         id: pr
@@ -79,16 +82,26 @@ jobs:
           GITHUB_SHA: ${{ github.event.workflow_run.head_sha }}
           WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SUMMARY_FILE: playwright-section.md
-          BRANCH_NAME: ${{ github.event.workflow_run.head_branch }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          DEPLOY_BRANCH: fork-pr-${{ steps.pr.outputs.number }}
         run: |
+          if ! [[ "$DEPLOY_BRANCH" =~ ^fork-pr-[1-9][0-9]*$ ]]; then
+            echo "Error: refusing to deploy fork Playwright reports to branch '$DEPLOY_BRANCH'" >&2
+            exit 1
+          fi
+
           # Rename merged report if exists
           [ -d "reports/playwright-report-chromium-merged" ] && \
             mv reports/playwright-report-chromium-merged reports/playwright-report-chromium
 
+          for report in reports/playwright-report-*; do
+            bash tools/ci/src/cicd/sanitize-fork-storybook-artifact.sh "$report"
+          done
+
           chmod +x tools/ci/src/cicd/pr-playwright-deploy-and-comment.sh
           ./tools/ci/src/cicd/pr-playwright-deploy-and-comment.sh \
-            "${{ steps.pr.outputs.number }}" \
-            "$BRANCH_NAME" \
+            "$PR_NUMBER" \
+            "$DEPLOY_BRANCH" \
             "completed"
 
       - name: Read and upsert playwright section

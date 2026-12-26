@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
@@ -24,8 +24,8 @@ const dotColor = computed(() => {
 const label = computed(() =>
   t('actionbar.freeTierRuns', {
     available: available.value,
-    MAX_AVAILABLE: maxAvailable.value
-  })
+    MAX_AVAILABLE: maxAvailable.value,
+  }),
 )
 </script>
 <template>
@@ -42,20 +42,29 @@ const label = computed(() =>
       <i class="icon-[lucide--coins] bg-credit" />
       {{ t('actionbar.freeTierPartner') }}
     </div>
-    <div v-else class="flex w-full items-center justify-between">
-      <div class="flex gap-2" :aria-label="label" role="img">
+    <div v-else class="flex w-full items-center justify-between gap-3">
+      <div class="flex shrink-0 gap-2" :aria-label="label" role="img">
         <div
           v-for="index in maxAvailable"
           :key="index"
           :class="
             cn(
               'size-1.5 rounded-full',
-              index > available ? 'bg-muted' : dotColor
+              index > available ? 'bg-muted' : dotColor,
             )
           "
         />
       </div>
-      <div v-text="label" />
+      <div class="flex items-baseline gap-1.5 whitespace-nowrap">
+        <span v-text="label" />
+        <span class="text-muted-foreground" aria-hidden="true">·</span>
+        <span
+          class="text-xs text-muted-foreground"
+          data-testid="free-tier-max-duration"
+          :title="t('actionbar.freeTierMaxDurationHint')"
+          v-text="t('actionbar.freeTierMaxDuration')"
+        />
+      </div>
     </div>
   </div>
 </template>

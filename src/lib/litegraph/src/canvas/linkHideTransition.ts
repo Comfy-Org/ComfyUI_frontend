@@ -7,7 +7,7 @@ export const LINK_HIDE_TRANSITION = {
   springFrequency: 5.5,
   labelPopMs: 150,
   labelPopFromScale: 0.9,
-  labelPopOvershoot: 1.70158
+  labelPopOvershoot: 1.70158,
 } as const
 
 const startedAtByRoot = new Map<RootGraphId, Map<LinkId, number>>()
@@ -45,7 +45,7 @@ function prefersReducedMotion(): boolean {
 export function startLinkHideTransitions(
   rootGraphId: RootGraphId,
   linkIds: Iterable<LinkId>,
-  now: number
+  now: number,
 ): void {
   if (prefersReducedMotion()) return
   const startedAt = startedAtByRoot.get(rootGraphId) ?? new Map()
@@ -54,14 +54,14 @@ export function startLinkHideTransitions(
 }
 
 export function clearRootLinkHideTransitions(
-  rootGraphId: RootGraphId
+  rootGraphId: RootGraphId,
 ): boolean {
   return startedAtByRoot.delete(rootGraphId)
 }
 
 export function cancelLinkHideTransition(
   rootGraphId: RootGraphId,
-  linkId: LinkId
+  linkId: LinkId,
 ): boolean {
   const startedAt = startedAtByRoot.get(rootGraphId)
   if (!startedAt?.delete(linkId)) return false
@@ -72,7 +72,7 @@ export function cancelLinkHideTransition(
 function elapsedSinceHide(
   rootGraphId: RootGraphId,
   linkId: LinkId,
-  now: number
+  now: number,
 ): number | undefined {
   const startedAt = startedAtByRoot.get(rootGraphId)?.get(linkId)
   if (startedAt === undefined) return
@@ -85,7 +85,7 @@ function elapsedSinceHide(
 export function linkHideSnap(
   rootGraphId: RootGraphId,
   linkId: LinkId,
-  now: number
+  now: number,
 ): number | undefined {
   const elapsed = elapsedSinceHide(rootGraphId, linkId, now)
   const { snapMs } = LINK_HIDE_TRANSITION
@@ -97,7 +97,7 @@ export function linkHideSnap(
 export function linkHideLabelScale(
   rootGraphId: RootGraphId,
   linkId: LinkId,
-  now: number
+  now: number,
 ): number {
   const elapsed = elapsedSinceHide(rootGraphId, linkId, now)
   if (elapsed === undefined) return 1
@@ -108,7 +108,7 @@ export function linkHideLabelScale(
 
 export function hasLinkHideTransitions(
   rootGraphId: RootGraphId,
-  now: number
+  now: number,
 ): boolean {
   const startedAt = startedAtByRoot.get(rootGraphId)
   if (!startedAt) return false

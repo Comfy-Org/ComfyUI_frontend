@@ -1,13 +1,13 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { PromotedWidgetSource } from '@/core/graph/subgraph/promotedWidgetTypes'
 import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   SubgraphPseudoWidget,
   SubgraphPseudoWidgetCache,
-  SubgraphPseudoWidgetNode
+  SubgraphPseudoWidgetNode,
 } from '@/services/subgraphPseudoWidgetCache'
 
 interface TestWidget extends SubgraphPseudoWidget {
@@ -29,7 +29,7 @@ function node(id: SerializedNodeId, widgets: TestWidget[] = []): TestNode {
 
 function promotion(
   sourceNodeId: SerializedNodeId,
-  sourceWidgetName: string
+  sourceWidgetName: string,
 ): PromotedWidgetSource {
   return { sourceNodeId: toNodeId(sourceNodeId), sourceWidgetName }
 }
@@ -38,7 +38,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
   it('builds update targets from pseudo widget promotions', () => {
     const interiorNode = node('n1', [widget('preview', true)])
     const getNodeById = vi.fn((id: NodeId) =>
-      id === 'n1' ? interiorNode : undefined
+      id === 'n1' ? interiorNode : undefined,
     )
     const promotions = [promotion('n1', 'preview')]
 
@@ -46,7 +46,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions,
       getNodeById,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.nodes).toEqual([interiorNode])
@@ -62,7 +62,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions,
       getNodeById: (id) => (id === 'n1' ? interiorNode : undefined),
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.nodes).toEqual([interiorNode])
@@ -75,17 +75,17 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions,
       getNodeById: (id) => (id === 'n1' ? interiorNode : undefined),
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
     const getNodeById = vi.fn((id: NodeId) =>
-      id === 'n1' ? interiorNode : undefined
+      id === 'n1' ? interiorNode : undefined,
     )
 
     const result = resolveSubgraphPseudoWidgetCache<TestNode, TestWidget>({
       cache: base.cache,
       promotions,
       getNodeById,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.cache).toBe(base.cache)
@@ -100,7 +100,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions: promotionsA,
       getNodeById: (id) => (id === 'n1' ? interiorNode : undefined),
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
     const promotionsB = [promotion('n1', 'preview')]
 
@@ -108,7 +108,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: base.cache,
       promotions: promotionsB,
       getNodeById: (id) => (id === 'n1' ? interiorNode : undefined),
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.cache).not.toBe(base.cache)
@@ -121,7 +121,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions,
       getNodeById: () => oldNode,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
     const newNode = node('n1', [widget('preview', true)])
 
@@ -129,7 +129,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: initial.cache,
       promotions,
       getNodeById: () => newNode,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.cache).not.toBe(initial.cache)
@@ -143,7 +143,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions,
       getNodeById: () => oldNode,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(initial.nodes).toHaveLength(1)
@@ -154,7 +154,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: initial.cache,
       promotions,
       getNodeById: () => replacementNode,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.cache).not.toBe(initial.cache)
@@ -176,7 +176,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions,
       getNodeById,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.nodes).toEqual([nodeA, nodeB])
@@ -188,7 +188,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions: reducedPromotions,
       getNodeById,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(reduced.nodes).toEqual([nodeA])
@@ -204,7 +204,7 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
       cache: null,
       promotions,
       getNodeById: (id) => (id === 'n1' ? interiorNode : undefined),
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.nodes).toEqual([])
@@ -219,17 +219,17 @@ describe('resolveSubgraphPseudoWidgetCache', () => {
         {
           sourceNodeId: toNodeId('missing'),
           sourceWidgetName: '$$canvas-image-preview',
-          node: node('missing')
-        }
+          node: node('missing'),
+        },
       ],
-      nodes: [node('missing')]
+      nodes: [node('missing')],
     }
 
     const result = resolveSubgraphPseudoWidgetCache<TestNode, TestWidget>({
       cache,
       promotions,
       getNodeById: () => undefined,
-      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true
+      isPreviewPseudoWidget: (candidate) => candidate.isPseudo === true,
     })
 
     expect(result.nodes).toEqual([])

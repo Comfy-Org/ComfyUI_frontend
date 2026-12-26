@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import { CONTROL_OPTIONS } from '@/types/simplifiedWidget'
+import { CONTROL_OPTIONS } from '@/core/graph/widgets/controlWidget'
 
 import ValueControlButton from './ValueControlButton.vue'
 
@@ -10,34 +10,34 @@ const meta: Meta<typeof ValueControlButton> = {
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
   argTypes: {
-    mode: { control: 'select', options: [...CONTROL_OPTIONS] }
+    mode: { control: 'select', options: [...CONTROL_OPTIONS] },
   },
   decorators: [
     (story) => ({
       components: { story },
       template:
-        '<div class="flex items-center justify-center rounded-lg bg-node p-8"><story /></div>'
-    })
-  ]
+        '<div class="flex items-center justify-center rounded-lg bg-node p-8"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const Randomize: Story = {
-  args: { mode: 'randomize' }
+  args: { mode: 'randomize' },
 }
 
 export const Fixed: Story = {
-  args: { mode: 'fixed' }
+  args: { mode: 'fixed' },
 }
 
 export const Increment: Story = {
-  args: { mode: 'increment' }
+  args: { mode: 'increment' },
 }
 
 export const Decrement: Story = {
-  args: { mode: 'decrement' }
+  args: { mode: 'decrement' },
 }
 
 export const AllModes: Story = {
@@ -50,6 +50,6 @@ export const AllModes: Story = {
         <ValueControlButton mode="increment" />
         <ValueControlButton mode="decrement" />
       </div>
-    `
-  })
+    `,
+  }),
 }

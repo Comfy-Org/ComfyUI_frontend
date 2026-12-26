@@ -1,13 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  inputSpecTree,
-  ownSlotTypes
-} from '@/core/graph/nodeDef/inputSpecInterpreter'
+import type { InputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { InputSpec } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  inputSpecTree,
+  ownSlotTypes,
+} from '@/core/graph/nodeDef/inputSpecInterpreter'
 
 interface BadSpecScenario {
   name: string
@@ -20,35 +20,35 @@ const malformedControls: BadSpecScenario[] = [
   {
     name: 'DynamicCombo specification',
     spec: ['COMFY_DYNAMICCOMBO_V3', {}],
-    resolve: inputSpecTree
+    resolve: inputSpecTree,
   },
   {
     name: 'DynamicCombo option',
     spec: [
       'COMFY_DYNAMICCOMBO_V3',
       {
-        options: [{ key: 'good', inputs: { required: {} } }, { key: 'bad' }]
-      }
+        options: [{ key: 'good', inputs: { required: {} } }, { key: 'bad' }],
+      },
     ],
     resolve: inputSpecTree,
-    optionIndex: 1
+    optionIndex: 1,
   },
   {
     name: 'Autogrow specification',
     spec: ['COMFY_AUTOGROW_V3', { template: {} }],
-    resolve: inputSpecTree
+    resolve: inputSpecTree,
   },
   {
     name: 'MatchType specification',
     spec: ['COMFY_MATCHTYPE_V3', { template: { allowed_types: 'IMAGE' } }],
-    resolve: ownSlotTypes
-  }
+    resolve: ownSlotTypes,
+  },
 ]
 
 describe('input specification diagnostics', () => {
   it.for(malformedControls)('reports a malformed $name', (testCase) => {
     const spec = transformInputSpecV1ToV2(testCase.spec, {
-      name: testCase.name
+      name: testCase.name,
     })
 
     testCase.resolve(spec)
@@ -62,15 +62,15 @@ describe('input specification diagnostics', () => {
           failure_kind: 'degraded',
           feature_area: 'node_definition',
           operation: 'parse_input_spec',
-          outcome: 'recovered'
+          outcome: 'recovered',
         },
         context: {
           controlType: spec.type,
           optionIndex: testCase.optionIndex,
-          issueCount: 1
+          issueCount: 1,
         },
-        level: 'warning'
-      }
+        level: 'warning',
+      },
     )
   })
 
@@ -82,11 +82,11 @@ describe('input specification diagnostics', () => {
           options: [
             { key: 'good', inputs: { required: {} } },
             { key: 'bad-1' },
-            { key: 'bad-2' }
-          ]
-        }
+            { key: 'bad-2' },
+          ],
+        },
       ],
-      { name: 'multi-option-input' }
+      { name: 'multi-option-input' },
     )
 
     inputSpecTree(spec)
@@ -94,10 +94,10 @@ describe('input specification diagnostics', () => {
 
     expect(reportError).toHaveBeenCalledTimes(2)
     expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options.context)
+      vi.mocked(reportError).mock.calls.map(([, options]) => options.context),
     ).toEqual([
       { controlType: spec.type, optionIndex: 1, issueCount: 1 },
-      { controlType: spec.type, optionIndex: 2, issueCount: 1 }
+      { controlType: spec.type, optionIndex: 2, issueCount: 1 },
     ])
   })
 
@@ -109,13 +109,13 @@ describe('input specification diagnostics', () => {
           template: {
             input: {
               required: {
-                nested: ['COMFY_AUTOGROW_V3', { template: {} }]
-              }
-            }
-          }
-        }
+                nested: ['COMFY_AUTOGROW_V3', { template: {} }],
+              },
+            },
+          },
+        },
       ],
-      { name: 'nested-owner' }
+      { name: 'nested-owner' },
     )
 
     inputSpecTree(spec)
@@ -127,7 +127,7 @@ describe('input specification diagnostics', () => {
   it('deduplicates separately allocated equivalent specifications', () => {
     function makeSpec() {
       return transformInputSpecV1ToV2(['COMFY_AUTOGROW_V3', { template: {} }], {
-        name: 'equivalent-root'
+        name: 'equivalent-root',
       })
     }
 

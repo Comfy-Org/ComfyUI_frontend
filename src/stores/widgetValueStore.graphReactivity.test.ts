@@ -1,16 +1,16 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, watch } from 'vue'
 
 import { BaseWidget, LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { linkedWidgetedInputs } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import { app } from '@/scripts/app'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 describe('Node Reactivity', () => {
   function createTestGraph() {
@@ -99,7 +99,7 @@ describe('Widget input link reactivity', () => {
 
   it('marks a widget input slot as linked when connected to a SubgraphInput', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'prompt', type: 'STRING' }]
+      inputs: [{ name: 'prompt', type: 'STRING' }],
     })
     const node = new LGraphNode('test')
     node.addWidget('string', 'prompt', 'hello', () => undefined, {})
@@ -112,14 +112,14 @@ describe('Widget input link reactivity', () => {
     expect(node.inputs[0].link).not.toBeNull()
     expect(
       linkedWidgetedInputs(node.id, node.inputs, graphScopeOf(subgraph)).map(
-        (s) => s.name
-      )
+        (s) => s.name,
+      ),
     ).toEqual(['prompt'])
   })
 
   it('registers promoted widget render state separately from value state', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'value', type: 'STRING' }]
+      inputs: [{ name: 'value', type: 'STRING' }],
     })
     const interiorNode = new LGraphNode('interior')
     const interiorInput = interiorNode.addInput('value', 'STRING')
@@ -149,12 +149,12 @@ describe('Widget input link reactivity', () => {
 describe('Nested promoted widget mapping', () => {
   it('maps store identity to deepest concrete widget for two-layer promotions', () => {
     const subgraphA = createTestSubgraph({
-      inputs: [{ name: 'a_input', type: '*' }]
+      inputs: [{ name: 'a_input', type: '*' }],
     })
     const innerNode = new LGraphNode('InnerComboNode')
     const innerInput = innerNode.addInput('picker_input', '*')
     innerNode.addWidget('combo', 'picker', 'a', () => undefined, {
-      values: ['a', 'b']
+      values: ['a', 'b'],
     })
     innerInput.widget = { name: 'picker' }
     subgraphA.add(innerNode)
@@ -163,7 +163,7 @@ describe('Nested promoted widget mapping', () => {
     const subgraphNodeA = createTestSubgraphNode(subgraphA, { id: 11 })
 
     const subgraphB = createTestSubgraph({
-      inputs: [{ name: 'b_input', type: '*' }]
+      inputs: [{ name: 'b_input', type: '*' }],
     })
     subgraphB.add(subgraphNodeA)
     subgraphNodeA._internalConfigureAfterSlots()
@@ -184,23 +184,24 @@ describe('Nested promoted widget mapping', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'first_seed', type: '*' },
-        { name: 'second_seed', type: '*' }
-      ]
+        { name: 'second_seed', type: '*' },
+      ],
     })
+    const [firstSeed, secondSeed] = subgraph.inputs
 
     const firstNode = new LGraphNode('FirstNode')
     const firstInput = firstNode.addInput('seed', '*')
     firstNode.addWidget('number', 'seed', 1, () => undefined)
     firstInput.widget = { name: 'seed' }
     subgraph.add(firstNode)
-    subgraph.inputNode.slots[0].connect(firstInput, firstNode)
+    firstSeed.connect(firstInput, firstNode)
 
     const secondNode = new LGraphNode('SecondNode')
     const secondInput = secondNode.addInput('seed', '*')
     secondNode.addWidget('number', 'seed', 2, () => undefined)
     secondInput.widget = { name: 'seed' }
     subgraph.add(secondNode)
-    subgraph.inputNode.slots[1].connect(secondInput, secondNode)
+    secondSeed.connect(secondInput, secondNode)
 
     const subgraphNode = createTestSubgraphNode(subgraph, { id: 100 })
     const graph = subgraphNode.graph as LGraph
@@ -210,7 +211,7 @@ describe('Nested promoted widget mapping', () => {
 
     expect(ids).toStrictEqual([
       widgetId(graph.id, subgraphNode.id, 'first_seed'),
-      widgetId(graph.id, subgraphNode.id, 'second_seed')
+      widgetId(graph.id, subgraphNode.id, 'second_seed'),
     ])
     expect(ids[0]).not.toBe(ids[1])
   })
@@ -218,7 +219,7 @@ describe('Nested promoted widget mapping', () => {
 describe('Promoted widget render state', () => {
   it('registers plain render metadata for promoted widgets', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'ckpt_input', type: '*' }]
+      inputs: [{ name: 'ckpt_input', type: '*' }],
     })
     const interiorNode = new LGraphNode('CheckpointLoaderSimple')
     const interiorInput = interiorNode.addInput('ckpt_input', '*')
@@ -228,8 +229,8 @@ describe('Promoted widget render state', () => {
       'model.safetensors',
       () => undefined,
       {
-        values: ['model.safetensors']
-      }
+        values: ['model.safetensors'],
+      },
     )
     interiorInput.widget = { name: 'ckpt_name' }
     subgraph.add(interiorNode)
@@ -243,7 +244,7 @@ describe('Promoted widget render state', () => {
     vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph)
 
     const renderState = useWidgetValueStore().getWidgetRenderState(
-      widgetId(graph.id, subgraphNode.id, 'ckpt_input')
+      widgetId(graph.id, subgraphNode.id, 'ckpt_input'),
     )
 
     expect(renderState).toMatchObject({ isDOMWidget: false })
@@ -260,7 +261,7 @@ describe('Promoted widget render state', () => {
     vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph)
 
     const renderState = useWidgetValueStore().getWidgetRenderState(
-      widgetId(graph.id, node.id, 'steps')
+      widgetId(graph.id, node.id, 'steps'),
     )
 
     expect(renderState).toBeDefined()

@@ -18,7 +18,7 @@ export function useAutoModeRunApprovals({
   mode,
   onUserSaved,
   pendingRunApprovalAskIds,
-  approve
+  approve,
 }: AutoModeRunApprovalsOptions): void {
   let armed = false
   const attempted = new Set<string>()

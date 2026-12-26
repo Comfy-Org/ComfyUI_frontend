@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  acceptsCloudChecks,
   cloudEditorUrl,
-  isLocalOrigin
+  isLocalOrigin,
 } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
@@ -11,13 +12,13 @@ describe(cloudEditorUrl, () => {
     useRemoteConfigStore().acceptConfig(
       {
         comfy_cloud_base_url:
-          'https://fe-pr-22949.testenvs.comfy.org/?ff=open_on_cloud_enabled:true'
+          'https://fe-pr-22949.testenvs.comfy.org/?ff=open_on_cloud_enabled:true',
       },
-      false
+      false,
     )
 
     expect(cloudEditorUrl('workflow-transfer')).toBe(
-      'https://fe-pr-22949.testenvs.comfy.org/?ff=open_on_cloud_enabled%3Atrue&from_local=workflow-transfer'
+      'https://fe-pr-22949.testenvs.comfy.org/?ff=open_on_cloud_enabled%3Atrue&from_local=workflow-transfer',
     )
   })
 })
@@ -38,8 +39,24 @@ describe(isLocalOrigin, () => {
     { origin: 'https://evil.example', local: false },
     { origin: 'https://localhost.evil.example', local: false },
     { origin: 'file://', local: false },
-    { origin: 'null', local: false }
+    { origin: 'null', local: false },
   ])('$origin is local: $local', ({ origin, local }) => {
     expect(isLocalOrigin(origin)).toBe(local)
+  })
+})
+
+describe(acceptsCloudChecks, () => {
+  it.for([
+    { origin: 'http://localhost:8188', accepted: true },
+    { origin: 'http://127.0.0.1:8000', accepted: true },
+    { origin: 'http://localhost', accepted: false },
+    { origin: 'https://localhost:8188', accepted: false },
+    { origin: 'http://[::1]:8188', accepted: false },
+    { origin: 'http://192.168.1.20:8188', accepted: false },
+    { origin: 'http://10.0.0.5:8188', accepted: false },
+    { origin: 'http://comfy-box.local:8188', accepted: false },
+    { origin: 'not a url', accepted: false },
+  ])('answers $accepted for $origin', ({ origin, accepted }) => {
+    expect(acceptsCloudChecks(origin)).toBe(accepted)
   })
 })

@@ -1,9 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { register } from 'extendable-media-recorder'
 import { connect } from 'extendable-media-recorder-wav-encoder'
 
 import { uploadTempFile } from '@/services/uploadTempFile'
 
-export interface AudioRecordingError {
+interface AudioRecordingError {
   type: 'permission' | 'not_supported' | 'encoder' | 'recording' | 'unknown'
   message: string
   originalError?: unknown
@@ -15,7 +16,7 @@ export const useAudioService = () => {
   const handleError = (
     type: AudioRecordingError['type'],
     message: string,
-    originalError?: unknown
+    originalError?: unknown,
   ) => {
     console.error(`Audio Service Error (${type}):`, message, originalError)
   }
@@ -44,6 +45,19 @@ export const useAudioService = () => {
         isEncoderRegistered = true
       } else {
         handleError('encoder', 'Failed to register WAV encoder', err)
+        reportError(err, {
+          surface: 'assets',
+          errorType: 'failure_registering_audio_encoder',
+          tags: {
+            failure_kind: 'caught_unexpected',
+            feature_area: 'assets',
+            operation: 'execute',
+            outcome: 'recovered',
+          },
+          level: 'error',
+          sentryMode: 'once_per_page',
+          logToConsole: false,
+        })
       }
     }
   }
@@ -64,6 +78,6 @@ export const useAudioService = () => {
     // Methods
     convertBlobToFileAndSubmit,
     registerWavEncoder,
-    stopAllTracks
+    stopAllTracks,
   }
 }

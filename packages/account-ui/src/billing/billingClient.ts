@@ -1,11 +1,3 @@
-/**
- * The core objects a host builds once — the lifecycle, the readers, the
- * commands — handed to every composable here either explicitly or through
- * the injection key, so one component tree shares one client.
- */
-import { inject, provide } from 'vue'
-import type { InjectionKey } from 'vue'
-
 import type {
   BillingCommands,
   BillingEventsReader,
@@ -15,8 +7,15 @@ import type {
   CreditsReader,
   PaymentMethodsReader,
   PlansReader,
-  TopupCommand
+  TopupCommand,
 } from '@comfyorg/account-core/billing'
+/**
+ * The core objects a host builds once — the lifecycle, the readers, the
+ * commands — handed to every composable here either explicitly or through
+ * the injection key, so one component tree shares one client.
+ */
+import { inject, provide } from 'vue'
+import type { InjectionKey } from 'vue'
 
 /**
  * The host owns this client's lifetime. Composables never dispose what they
@@ -40,7 +39,7 @@ export interface BillingClient {
 }
 
 export const BILLING_CLIENT_KEY: InjectionKey<BillingClient> = Symbol(
-  'comfy:account-ui:billing-client'
+  'comfy:account-ui:billing-client',
 )
 
 export function provideBillingClient(client: BillingClient): void {
@@ -63,12 +62,12 @@ export function disposeBillingClient(client: BillingClient): void {
 }
 
 export function useBillingClient<K extends keyof BillingClient>(
-  explicit: Pick<BillingClient, K> | undefined
+  explicit: Pick<BillingClient, K> | undefined,
 ): Pick<BillingClient, K> {
   const client = explicit ?? inject(BILLING_CLIENT_KEY)
   if (client === undefined) {
     throw new Error(
-      'No billing client: pass one to the composable or call provideBillingClient() in an ancestor'
+      'No billing client: pass one to the composable or call provideBillingClient() in an ancestor',
     )
   }
   return client

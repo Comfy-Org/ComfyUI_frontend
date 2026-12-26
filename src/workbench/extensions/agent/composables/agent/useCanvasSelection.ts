@@ -1,16 +1,20 @@
-import { getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue'
-
-import type { MaybeRefOrGetter, Ref, WatchStopHandle } from 'vue'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter, Ref, WatchStopHandle } from 'vue'
 
 export interface SelectedNode {
   id: string
   locatorId?: NodeLocatorId
+  address?: string
+  hostPath?: readonly string[]
   title: string
 }
 
 export function selectedNodeKey(node: SelectedNode): string {
-  return node.locatorId ?? node.id
+  if (node.hostPath) return JSON.stringify([node.hostPath, node.id])
+  if (node.address !== undefined && node.address !== node.id)
+    return JSON.stringify([node.locatorId ?? node.id, node.address])
+  return JSON.stringify([node.locatorId ?? node.id])
 }
 
 export interface UseCanvasSelectionOptions {
@@ -47,9 +51,9 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
       ...staged.value.filter(
         (node) =>
           options.retainStagedNode?.(node) &&
-          !selectedKeys.has(selectedNodeKey(node))
+          !selectedKeys.has(selectedNodeKey(node)),
       ),
-      ...nodes
+      ...nodes,
     ]
   }
 
@@ -79,7 +83,7 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
             toValue(options.isLive),
             toValue(options.isTracking ?? true),
             toValue(options.scope ?? null),
-            toValue(options.selection)
+            toValue(options.selection),
           ] as const,
         ([isLive, isTracking, scope, nodes]) => {
           if (!isLive) {
@@ -109,10 +113,10 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
           stagedSig.value = sig
           stageUserSelection(projectedNodes)
         },
-        { immediate: true, deep: true, flush: 'sync' }
+        { immediate: true, deep: true, flush: 'sync' },
       )
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
 
   if (getCurrentScope()) onScopeDispose(() => stopSelectionWatch?.())

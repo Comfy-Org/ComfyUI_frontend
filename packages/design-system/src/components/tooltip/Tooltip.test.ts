@@ -1,14 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { defineComponent, ref } from 'vue'
-
-import { DialogPortal, ToolbarButton, ToolbarRoot } from 'reka-ui'
-
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { DialogPortal, ToolbarButton, ToolbarRoot } from 'reka-ui'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { defineComponent, ref } from 'vue'
 
 const TooltipHarness = defineComponent({
   components: {
@@ -16,12 +15,12 @@ const TooltipHarness = defineComponent({
     TooltipContent,
     TooltipProvider,
     TooltipTrigger,
-    DialogPortal
+    DialogPortal,
   },
   props: {
     delayDuration: { type: Number, default: 0 },
     disabled: { type: Boolean, default: false },
-    openOnClick: { type: Boolean, default: false }
+    openOnClick: { type: Boolean, default: false },
   },
   setup() {
     return { dialogs: ref(0) }
@@ -37,7 +36,7 @@ const TooltipHarness = defineComponent({
       <button @click="dialogs++">Open dialog</button>
       <DialogPortal v-for="n in dialogs" :key="n"><div data-testid="dialog" class="fixed z-overlay" /></DialogPortal>
     </TooltipProvider>
-  `
+  `,
 })
 
 describe('Tooltip', () => {
@@ -49,7 +48,7 @@ describe('Tooltip', () => {
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Helpful text')
     expect(
-      screen.getByRole('button', { name: 'Trigger' })
+      screen.getByRole('button', { name: 'Trigger' }),
     ).toHaveAccessibleDescription('Helpful text')
   })
 
@@ -83,7 +82,7 @@ describe('Tooltip', () => {
         Tooltip,
         TooltipContent,
         TooltipProvider,
-        TooltipTrigger
+        TooltipTrigger,
       },
       template: `
         <TooltipProvider :delay-duration="2500">
@@ -97,7 +96,7 @@ describe('Tooltip', () => {
             </Tooltip>
           </ToolbarRoot>
         </TooltipProvider>
-      `
+      `,
     })
     const trigger = screen.getByRole('button', { name: 'Trigger' })
 
@@ -112,7 +111,7 @@ describe('Tooltip', () => {
 
   it.for([
     { skipDelayDuration: 0, earlyHint: null },
-    { skipDelayDuration: 1000, earlyHint: 'Second hint' }
+    { skipDelayDuration: 1000, earlyHint: 'Second hint' },
   ])(
     'respects a skip-delay window of $skipDelayDuration ms',
     async ({ skipDelayDuration, earlyHint }) => {
@@ -123,7 +122,7 @@ describe('Tooltip', () => {
           Tooltip,
           TooltipContent,
           TooltipProvider,
-          TooltipTrigger
+          TooltipTrigger,
         },
         setup: () => ({ skipDelayDuration }),
         template: `
@@ -137,22 +136,26 @@ describe('Tooltip', () => {
             <TooltipContent>Second hint</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-      `
+      `,
       })
 
       await user.hover(screen.getByRole('button', { name: 'First' }))
-      await vi.advanceTimersByTimeAsync(1499)
+      await vi.advanceTimersByTimeAsync(
+        appTooltipProviderDefaults.delayDuration - 1,
+      )
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
       await vi.advanceTimersByTimeAsync(1)
       expect(screen.getByRole('tooltip')).toHaveTextContent('First hint')
 
       await user.hover(screen.getByRole('button', { name: 'Second' }))
       expect(screen.queryByRole('tooltip')?.textContent ?? null).toBe(earlyHint)
-      await vi.advanceTimersByTimeAsync(1499)
+      await vi.advanceTimersByTimeAsync(
+        appTooltipProviderDefaults.delayDuration - 1,
+      )
       expect(screen.queryByRole('tooltip')?.textContent ?? null).toBe(earlyHint)
       await vi.advanceTimersByTimeAsync(1)
       expect(screen.getByRole('tooltip')).toHaveTextContent('Second hint')
-    }
+    },
   )
 
   it('opens on hover when the trigger content stops pointer moves', async () => {
@@ -168,7 +171,7 @@ describe('Tooltip', () => {
             <TooltipContent>Widget value</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-      `
+      `,
     })
 
     await user.hover(screen.getByRole('button', { name: 'Widget control' }))
@@ -220,9 +223,9 @@ describe('Tooltip', () => {
     await user.pointer([
       {
         keys: '[MouseLeft>]',
-        target: screen.getByRole('button', { name: 'Open dialog' })
+        target: screen.getByRole('button', { name: 'Open dialog' }),
       },
-      { target: screen.getByRole('button', { name: 'Trigger' }) }
+      { target: screen.getByRole('button', { name: 'Trigger' }) },
     ])
     await vi.advanceTimersByTimeAsync(50)
 
@@ -254,7 +257,7 @@ describe('Tooltip', () => {
             <TooltipContent>Widget hint</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-      `
+      `,
     })
     const widget = screen.getByRole('textbox', { name: 'Widget value' })
 
@@ -280,10 +283,10 @@ describe('Tooltip', () => {
     await user.pointer([
       {
         keys: '[MouseLeft>]',
-        target: screen.getByRole('button', { name: 'Open dialog' })
+        target: screen.getByRole('button', { name: 'Open dialog' }),
       },
       { target: trigger },
-      { keys: '[/MouseLeft]', target: trigger }
+      { keys: '[/MouseLeft]', target: trigger },
     ])
     await vi.advanceTimersByTimeAsync(3000)
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
@@ -303,13 +306,34 @@ describe('Tooltip', () => {
     const trigger = screen.getByRole('button', { name: 'Trigger' })
 
     await user.pointer({ keys: '[TouchA>]', target: trigger })
-    await vi.advanceTimersByTimeAsync(1499)
+    await vi.advanceTimersByTimeAsync(
+      appTooltipProviderDefaults.delayDuration - 1,
+    )
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(1)
     expect(screen.getByRole('tooltip')).toHaveTextContent('Helpful text')
 
     await user.pointer({ keys: '[/TouchA]', target: trigger })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it.for([
+    { press: 'a long press that opened the tooltip', heldMs: 3000, clicks: 0 },
+    { press: 'a short tap', heldMs: 100, clicks: 1 },
+  ])('$press releases with $clicks clicks', async ({ heldMs, clicks }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(TooltipHarness)
+    const trigger = screen.getByRole('button', { name: 'Trigger' })
+    const onClick = vi.fn()
+    document.addEventListener('click', onClick)
+    onTestFinished(() => document.removeEventListener('click', onClick))
+
+    await user.pointer({ keys: '[TouchA>]', target: trigger })
+    await vi.advanceTimersByTimeAsync(heldMs)
+    await user.pointer({ keys: '[/TouchA]', target: trigger })
+
+    expect(onClick).toHaveBeenCalledTimes(clicks)
   })
 
   it.for(['pointermove', 'pointercancel'] as const)(
@@ -325,13 +349,13 @@ describe('Tooltip', () => {
         new PointerEvent(event, {
           bubbles: true,
           pointerType: 'touch',
-          clientX: 30
-        })
+          clientX: 30,
+        }),
       )
       await vi.advanceTimersByTimeAsync(3000)
 
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('keeps the open delay for the next tooltip after an open one unmounts', async () => {
@@ -342,7 +366,7 @@ describe('Tooltip', () => {
           Tooltip,
           TooltipContent,
           TooltipProvider,
-          TooltipTrigger
+          TooltipTrigger,
         },
         props: { showFirst: { type: Boolean, default: true } },
         template: `
@@ -356,9 +380,9 @@ describe('Tooltip', () => {
               <TooltipContent>Second tip</TooltipContent>
             </Tooltip>
           </TooltipProvider>
-        `
+        `,
       },
-      { props: { showFirst: true } }
+      { props: { showFirst: true } },
     )
 
     await user.hover(screen.getByRole('button', { name: 'First' }))
@@ -396,6 +420,21 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
+  it('stays closed when the pointer leaves before the open delay', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { delayDuration } = appTooltipProviderDefaults
+    render(TooltipHarness, { props: { delayDuration } })
+    const trigger = screen.getByRole('button', { name: 'Trigger' })
+
+    await user.hover(trigger)
+    await vi.advanceTimersByTimeAsync(delayDuration - 1)
+    await user.unhover(trigger)
+    await vi.advanceTimersByTimeAsync(delayDuration)
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
   it('closes when the wheel scrolls', async () => {
     const user = userEvent.setup()
     render(TooltipHarness)
@@ -410,7 +449,7 @@ describe('Tooltip', () => {
 
   it.for([
     { openOnClick: true, tooltips: ['Helpful text'] },
-    { openOnClick: false, tooltips: [] }
+    { openOnClick: false, tooltips: [] },
   ])(
     'renders the tooltip after a tap only when openOnClick is set (openOnClick: $openOnClick)',
     async ({ openOnClick, tooltips }) => {
@@ -419,13 +458,13 @@ describe('Tooltip', () => {
 
       await user.pointer({
         keys: '[TouchA]',
-        target: screen.getByRole('button', { name: 'Trigger' })
+        target: screen.getByRole('button', { name: 'Trigger' }),
       })
 
       expect(
-        screen.queryAllByRole('tooltip').map((tooltip) => tooltip.textContent)
+        screen.queryAllByRole('tooltip').map((tooltip) => tooltip.textContent),
       ).toEqual(tooltips)
-    }
+    },
   )
 
   it('stays open after a mouse click when openOnClick is set', async () => {
@@ -457,7 +496,7 @@ describe('Tooltip', () => {
     await user.hover(trigger)
     const firstContent = await screen.findByTestId('tooltip-content')
     expect(
-      screen.getByTestId('dialog').compareDocumentPosition(firstContent)
+      screen.getByTestId('dialog').compareDocumentPosition(firstContent),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 
     await user.click(openDialog)
@@ -466,10 +505,10 @@ describe('Tooltip', () => {
     expect(
       screen
         .getAllByTestId('dialog')
-        .map((dialog) => dialog.compareDocumentPosition(reopenedContent))
+        .map((dialog) => dialog.compareDocumentPosition(reopenedContent)),
     ).toEqual([
       Node.DOCUMENT_POSITION_FOLLOWING,
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     ])
   })
 })

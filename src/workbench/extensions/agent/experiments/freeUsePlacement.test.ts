@@ -1,11 +1,11 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 
 import {
   LOCAL_FREE_USE_PLACEMENT,
-  useFreeUsePlacement
+  useFreeUsePlacement,
 } from './freeUsePlacement'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -14,18 +14,22 @@ describe('useFreeUsePlacement', () => {
   beforeEach(() => {
     useRemoteConfigStore().acceptConfig(
       { 'agent-free-use-message-placement': 'near-composer' },
-      true
+      true,
     )
   })
 
-  it('keeps Cloud on control after the placement experiment ends', () => {
+  it('keeps the selected near-composer notice on Cloud after the experiment ends', () => {
     const telemetry = useTelemetry()!
     const { variant, reportNotice } = useFreeUsePlacement(true)
 
-    expect(variant.value).toBe('control')
+    expect(variant.value).toBe(LOCAL_FREE_USE_PLACEMENT)
     reportNotice({ action: 'shown', placement: 'near-composer' })
     expect(telemetry.trackAgentFreeUseExposure).not.toHaveBeenCalled()
-    expect(telemetry.trackAgentFreeUseNotice).not.toHaveBeenCalled()
+    expect(telemetry.trackAgentFreeUseNotice).toHaveBeenCalledExactlyOnceWith({
+      action: 'shown',
+      placement: LOCAL_FREE_USE_PLACEMENT,
+      deployment: 'cloud',
+    })
   })
 
   it('retains the Local notice and its interaction telemetry', () => {
@@ -37,7 +41,7 @@ describe('useFreeUsePlacement', () => {
     reportNotice({ action: 'shown', placement: LOCAL_FREE_USE_PLACEMENT })
     reportNotice({
       action: 'learn_more_clicked',
-      placement: LOCAL_FREE_USE_PLACEMENT
+      placement: LOCAL_FREE_USE_PLACEMENT,
     })
 
     expect(telemetry.trackAgentFreeUseExposure).not.toHaveBeenCalled()
@@ -46,16 +50,16 @@ describe('useFreeUsePlacement', () => {
         {
           action: 'shown',
           placement: LOCAL_FREE_USE_PLACEMENT,
-          deployment: 'local'
-        }
+          deployment: 'local',
+        },
       ],
       [
         {
           action: 'learn_more_clicked',
           placement: LOCAL_FREE_USE_PLACEMENT,
-          deployment: 'local'
-        }
-      ]
+          deployment: 'local',
+        },
+      ],
     ])
   })
 })

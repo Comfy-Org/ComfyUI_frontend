@@ -1,56 +1,66 @@
 <template>
   <div
     v-if="!workspaceStore.focusMode"
-    class="ml-(--comfy-canvas-gutter) flex flex-col gap-1 pt-(--comfy-canvas-gutter)"
+    ref="topMenuRef"
+    :data-narrow="isNarrowTopMenu || undefined"
+    class="group/topmenu flex flex-col gap-1 pt-(--comfy-canvas-gutter)"
     @mouseenter="isTopMenuHovered = true"
     @mouseleave="isTopMenuHovered = false"
   >
-    <div class="flex gap-x-0.5">
+    <div
+      class="flex gap-x-0.5 group-data-narrow/topmenu:flex-wrap group-data-narrow/topmenu:items-start group-data-narrow/topmenu:justify-end group-data-narrow/topmenu:gap-x-(--comfy-canvas-gutter) group-data-narrow/topmenu:gap-y-1"
+    >
       <div
-        :inert="isActionBarsHidden"
-        :aria-hidden="isActionBarsHidden"
+        :inert="isActionBarsHidden || isChromeHiddenByStartScreen"
+        :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
         :class="
           cn(
-            'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out',
+            'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-30',
+            startScreenChromeClass,
             isActionBarsHidden &&
-              'max-h-0 -translate-x-8 overflow-hidden opacity-0'
+              'max-h-0 -translate-x-8 overflow-hidden opacity-0 group-data-narrow/topmenu:min-w-0',
           )
         "
       >
         <SubgraphBreadcrumb />
       </div>
 
-      <div class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1">
+      <div
+        class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1 group-data-narrow/topmenu:ml-0 group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0"
+      >
         <div
           data-testid="top-menu-actionbars"
-          :inert="isActionBarsHidden"
-          :aria-hidden="isActionBarsHidden"
+          :inert="isActionBarsHidden || isChromeHiddenByStartScreen"
+          :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
           :class="
             cn(
-              'flex max-h-24 items-start gap-2 transition-all duration-300 ease-in-out',
-              isActionBarsHidden &&
-                'max-h-0 translate-x-8 overflow-hidden opacity-0'
+              'flex items-start gap-2 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0',
+              startScreenChromeClass,
+              isActionBarsHidden
+                ? 'max-h-0 translate-x-8 overflow-hidden opacity-0'
+                : 'max-h-24 group-data-narrow/topmenu:max-h-48',
             )
           "
         >
           <div
             ref="actionbarCardRef"
             data-testid="action-bar-card"
+            :data-narrow="(isNarrowTopMenu && isActionbarDocked) || undefined"
             :class="
               cn(
-                'pointer-events-auto relative z-1 flex flex-col',
+                'group/docked-actionbar pointer-events-auto relative z-1 flex flex-col group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0',
                 isActionbarContainerEmpty
                   ? 'has-[.border-dashed]:floating-panel'
-                  : 'floating-panel'
+                  : 'floating-panel',
               )
             "
           >
             <div
               :class="
                 cn(
-                  'actionbar-container relative flex items-center gap-2',
+                  'actionbar-container relative flex items-center gap-2 group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0 group-data-narrow/topmenu:flex-wrap group-data-narrow/topmenu:justify-end',
                   isActionbarContainerEmpty &&
-                    'w-0 min-w-0 has-[.border-dashed]:w-auto has-[.border-dashed]:min-w-auto'
+                    'w-0 min-w-0 has-[.border-dashed]:w-auto has-[.border-dashed]:min-w-auto',
                 )
               "
             >
@@ -113,7 +123,7 @@
                 <i class="icon-[lucide--rocket]" />
               </Button>
               <Button
-                v-if="isCloud"
+                v-if="isCloud && canShareWorkflow()"
                 :tooltip="t('actionbar.shareTooltip')"
                 tooltip-side="bottom"
                 variant="secondary"
@@ -131,7 +141,7 @@
                   :class="
                     cn(
                       showErrorIndicatorOnPanelButton &&
-                        'outline-1 outline-destructive'
+                        'outline-1 outline-destructive',
                     )
                   "
                   variant="secondary"
@@ -155,10 +165,6 @@
             <PartnerNodesRunCaption v-if="isActionbarDocked" />
           </div>
         </div>
-        <ErrorOverlay
-          v-if="!isActionBarsHidden"
-          @view-errors="viewErrorsInGraph"
-        />
         <QueueProgressOverlay
           v-if="isQueueProgressOverlayEnabled"
           v-model:expanded="isQueueOverlayExpanded"
@@ -168,6 +174,10 @@
     </div>
 
     <div class="flex flex-col items-end gap-1">
+      <ErrorOverlay
+        v-if="!isActionBarsHidden"
+        @view-errors="viewErrorsInGraph"
+      />
       <Teleport
         v-if="inlineProgressSummaryTarget"
         :to="inlineProgressSummaryTarget"
@@ -194,68 +204,85 @@
 </template>
 
 <script setup lang="ts">
-import { useLocalStorage, useMutationObserver } from '@vueuse/core'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ComfyActionbar from '@/components/actionbar/ComfyActionbar.vue'
-import PartnerNodesRunCaption from '@/components/actionbar/PartnerNodesRunCaption.vue'
 import SubgraphBreadcrumb from '@/components/breadcrumb/SubgraphBreadcrumb.vue'
-import QueueInlineProgressSummary from '@/components/queue/QueueInlineProgressSummary.vue'
-import QueueNotificationBannerHost from '@/components/queue/QueueNotificationBannerHost.vue'
-import QueueProgressOverlay from '@/components/queue/QueueProgressOverlay.vue'
-import ErrorOverlay from '@/platform/workflowErrors/overlay/ErrorOverlay.vue'
-import { useViewErrorsInGraph } from '@/composables/useViewErrorsInGraph'
+import CloudButton from '@/components/CloudButton.vue'
 import ActionBarButtons from '@/components/topbar/ActionBarButtons.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
-import LoginButton from '@/components/topbar/LoginButton.vue'
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useQueueFeatureFlags } from '@/composables/queue/useQueueFeatureFlags'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useViewErrorsInGraph } from '@/composables/useViewErrorsInGraph'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
+import LoginButton from '@/platform/auth/components/LoginButton.vue'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import PartnerNodesRunCaption from '@/platform/auth/partnerNode/PartnerNodesRunCaption.vue'
 import FreeTierQuota from '@/platform/billing/subscription/components/FreeTierQuota.vue'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { openCloudExtensions } from '@/platform/workspace/platformFrame/openCloudExtensions'
-import { useApp } from '@/scripts/appInstance'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
-import { useQueueUIStore } from '@/stores/queueStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
+import { useManagerSurveyDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'
+import { useConflictAcknowledgment } from '@/platform/customNodes/manager/composables/useConflictAcknowledgment'
+import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { isCloud } from '@/platform/distribution/types'
-import CloudButton from '@/components/CloudButton.vue'
 import { canHandOffToCloud } from '@/platform/openOnCloud/localHandoffProtocol'
+import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
+import QueueInlineProgressSummary from '@/platform/queue/components/QueueInlineProgressSummary.vue'
+import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
+import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
+import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
+import { useQueueUIStore } from '@/platform/queue/stores/queueStore'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
 import {
   openShareDialog,
-  prefetchShareDialog
+  prefetchShareDialog,
 } from '@/platform/workflow/sharing/composables/lazyShareDialog'
-import { useConflictAcknowledgment } from '@/platform/customNodes/manager/composables/useConflictAcknowledgment'
-import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
-import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
-import { useManagerSurveyDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'
-import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
-import { cn } from '@comfyorg/tailwind-utils'
+import ErrorOverlay from '@/platform/workflowErrors/overlay/ErrorOverlay.vue'
+import { openCloudExtensions } from '@/platform/workspace/platformFrame/openCloudExtensions'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useApp } from '@/scripts/appInstance'
+import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 
 const settingStore = useSettingStore()
 const workspaceStore = useWorkspaceStore()
 const propertiesPanelStore = usePropertiesPanelStore()
 const canvasStore = useCanvasStore()
 const isActionBarsHidden = computed(() => canvasStore.isPickingNodes)
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass,
+} = useStartScreenChrome('top')
 const managerState = useManagerState()
 const managerSurveyDialog = useManagerSurveyDialog()
 const { isLoggedIn } = useCurrentUser()
 const { t } = useI18n()
 const { toastErrorHandler } = useErrorHandling()
 const { flags } = useFeatureFlags()
+const { canShareWorkflow } = useProjectPermissions()
+const cloudWorkflowCheck = isCloud ? undefined : useCloudWorkflowCheckStore()
 const isCloudButtonShown = computed(
-  () => !isCloud && flags.openOnCloudEnabled && canHandOffToCloud()
+  () =>
+    !isCloud &&
+    pendingServerFact(
+      'BE-27740',
+      flags.openOnCloudEnabled && !cloudWorkflowCheck?.isSwitchedOffOnCloud,
+    ) &&
+    canHandOffToCloud(),
 )
 const localModelUploads = isCloud ? undefined : useLocalModelUploadStore()
 const hasCloudUploadRecovery = computed(
@@ -263,16 +290,16 @@ const hasCloudUploadRecovery = computed(
     localModelUploads !== undefined &&
     canHandOffToCloud() &&
     (localModelUploads.isUploading ||
-      localModelUploads.retryBatches.some(localModelUploads.canFinish))
+      localModelUploads.retryBatches.some(localModelUploads.canFinish)),
 )
 const isDeployButtonShown = computed(() => flags.deployToCloud)
 function openDeployInstallationDialog() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'run_bar_deploy_clicked',
-    element_group: 'top_menu'
+    element_group: 'top_menu',
   })
   openDeployToComfyApiDialog({ deploysInstallation: true }).catch(
-    toastErrorHandler
+    toastErrorHandler,
   )
 }
 const executionErrorStore = useExecutionErrorStore()
@@ -281,15 +308,28 @@ const queueUIStore = useQueueUIStore()
 const { isOverlayExpanded: isQueueOverlayExpanded } = storeToRefs(queueUIStore)
 const { shouldShowRedDot: shouldShowConflictRedDot } =
   useConflictAcknowledgment()
+const NARROW_TOP_MENU_MAX_WIDTH = 300
+const topMenuRef = ref<HTMLElement>()
+const topMenuWidth = ref(0)
+const isNarrowTopMenu = computed(
+  () =>
+    topMenuWidth.value === 0 || topMenuWidth.value <= NARROW_TOP_MENU_MAX_WIDTH,
+)
+
+useResizeObserver(topMenuRef, ([entry]) => {
+  if (!entry) return
+  topMenuWidth.value = entry.contentRect.width
+})
+
 const isTopMenuHovered = ref(false)
 const actionbarCardRef = ref<HTMLElement>()
-const isActionbarDocked = useLocalStorage('Comfy.MenuPosition.Docked', true)
+const isActionbarDocked = useSafeLocalStorage('Comfy.MenuPosition.Docked', true)
 const actionbarPosition = computed(() => settingStore.get('Comfy.UseNewMenu'))
 const isActionbarEnabled = computed(
-  () => actionbarPosition.value !== 'Disabled'
+  () => actionbarPosition.value !== 'Disabled',
 )
 const isActionbarFloating = computed(
-  () => isActionbarEnabled.value && !isActionbarDocked.value
+  () => isActionbarEnabled.value && !isActionbarDocked.value,
 )
 const hasDockedButtons = computed(() => {
   if (actionBarButtonStore.buttons.length > 0) return true
@@ -307,22 +347,25 @@ const hasDockedButtons = computed(() => {
   return false
 })
 const isActionbarContainerEmpty = computed(
-  () => isActionbarFloating.value && !hasDockedButtons.value
+  () => isActionbarFloating.value && !hasDockedButtons.value,
 )
 const isIntegratedTabBar = computed(
-  () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy'
+  () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy',
 )
 const { isQueuePanelV2Enabled, isRunProgressBarEnabled } =
   useQueueFeatureFlags()
 const isQueueProgressOverlayEnabled = computed(
-  () => !isQueuePanelV2Enabled.value && !isActionBarsHidden.value
+  () =>
+    !isQueuePanelV2Enabled.value &&
+    !isActionBarsHidden.value &&
+    !isChromeHiddenByStartScreen.value,
 )
 const shouldShowInlineProgressSummary = computed(
   () =>
     isQueuePanelV2Enabled.value &&
     isActionbarEnabled.value &&
     isRunProgressBarEnabled.value &&
-    !isActionBarsHidden.value
+    !isActionBarsHidden.value,
 )
 const progressTarget = ref<HTMLElement | null>(null)
 function updateProgressTarget(target: HTMLElement | null) {
@@ -335,26 +378,30 @@ const inlineProgressSummaryTarget = computed(() => {
   return progressTarget.value
 })
 const shouldHideInlineProgressSummary = computed(
-  () => isQueueProgressOverlayEnabled.value && isQueueOverlayExpanded.value
+  () => isQueueProgressOverlayEnabled.value && isQueueOverlayExpanded.value,
 )
 
 const shouldShowRedDot = computed((): boolean => {
   return shouldShowConflictRedDot.value
 })
 
-const { hasAnyError, isErrorOverlayOpen } = storeToRefs(executionErrorStore)
 const { viewErrorsInGraph } = useViewErrorsInGraph()
 
 const isErrorsTabEnabled = computed(() =>
-  settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
+  settingStore.get('Comfy.RightSidePanel.ShowErrorsTab'),
+)
+
+const hasErrorsToShow = computed(
+  () =>
+    isErrorsTabEnabled.value &&
+    !!executionErrorStore.viewedDiagnostics?.hasAnyError,
 )
 
 const showErrorIndicatorOnPanelButton = computed(
   () =>
-    isErrorsTabEnabled.value &&
-    hasAnyError.value &&
+    hasErrorsToShow.value &&
     !isPropertiesPanelOpen.value &&
-    !isErrorOverlayOpen.value
+    !executionErrorStore.isErrorOverlayOpenFor(canvasStore.rootGraphId),
 )
 
 const { isOpen: isPropertiesPanelOpen } = storeToRefs(propertiesPanelStore)
@@ -362,9 +409,9 @@ const { isOpen: isPropertiesPanelOpen } = storeToRefs(propertiesPanelStore)
 function openPropertiesPanel() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_opened',
-    element_group: 'top_menu'
+    element_group: 'top_menu',
   })
-  propertiesPanelStore.togglePanel()
+  propertiesPanelStore.openPanel(hasErrorsToShow.value ? 'errors' : undefined)
 }
 
 const legacyCommandsContainerRef = ref<HTMLElement>()
@@ -390,7 +437,7 @@ useMutationObserver(
       checkLegacyContent()
     })
   },
-  { childList: true, subtree: true }
+  { childList: true, subtree: true },
 )
 
 onMounted(() => {
@@ -414,7 +461,7 @@ const openCustomNodeManager = async () => {
   try {
     await useManagerDialog().openManager({
       initialTab: ManagerTab.All,
-      showToastOnLegacyError: false
+      showToastOnLegacyError: false,
     })
   } catch (error) {
     try {

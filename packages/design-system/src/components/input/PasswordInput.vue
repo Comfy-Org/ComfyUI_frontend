@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-import { ref } from 'vue'
-
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
+import type { HTMLAttributes } from 'vue'
+import { ref } from 'vue'
 
 const {
   class: className,
   disabled = false,
   hidePasswordLabel,
-  showPasswordLabel
+  showPasswordLabel,
 } = defineProps<{
   hidePasswordLabel: string
   showPasswordLabel: string

@@ -4,14 +4,17 @@
     enter-from-class="-translate-y-3 opacity-0"
     enter-to-class="translate-y-0 opacity-100"
   >
-    <div v-if="isVisible" class="pointer-events-none flex w-full justify-end">
+    <div
+      v-if="isVisible"
+      class="pointer-events-none flex w-full max-w-120 justify-end"
+    >
       <div
         role="status"
         data-testid="error-overlay"
         :class="
           cn(
-            'pointer-events-auto relative flex w-fit max-w-120 min-w-80 flex-col gap-2 overflow-hidden rounded-lg border border-l-4 bg-background p-3 shadow-md transition-colors duration-200 ease-in-out',
-            hasError ? 'border-l-destructive' : 'border-l-warning'
+            'pointer-events-auto relative flex w-fit max-w-full min-w-[min(20rem,100%)] flex-col gap-2 overflow-hidden rounded-lg border border-l-4 bg-background p-3 shadow-md transition-colors duration-200 ease-in-out',
+            hasError ? 'border-l-destructive' : 'border-l-warning',
           )
         "
       >
@@ -23,7 +26,7 @@
                 'mt-0.5 size-5',
                 hasError
                   ? 'icon-[comfy--circle-alert-filled] text-destructive'
-                  : 'icon-[comfy--triangle-alert-filled] text-warning'
+                  : 'icon-[comfy--triangle-alert-filled] text-warning',
               )
             "
           />
@@ -41,15 +44,18 @@
         >
           <span class="size-5 shrink-0" aria-hidden="true" />
           <p
-            class="m-0 line-clamp-3 min-w-0 flex-1 text-sm/snug wrap-break-word whitespace-pre-wrap text-muted-foreground"
+            :class="
+              cn(
+                'm-0 min-w-0 flex-1 text-sm/snug wrap-break-word whitespace-pre-wrap text-muted-foreground',
+                !overlayUnclamped && 'line-clamp-3',
+              )
+            "
           >
-            {{ overlayMessage }}
+            {{ message }}
           </p>
         </div>
 
-        <ErrorOverlayDeploymentOffer v-if="hasMissingNodes" />
-
-        <div class="flex w-full items-center justify-end gap-2 pt-2">
+        <div class="flex w-full flex-wrap items-center justify-end gap-2 pt-2">
           <Button
             variant="textonly"
             size="sm"
@@ -75,6 +81,11 @@
           >
             {{ t('errorOverlay.askAgent') }}
           </Button>
+          <ErrorOverlayBuildOffer
+            v-if="buildOffer"
+            :offer="buildOffer"
+            @open="issuesToastBuildOffer?.open()"
+          />
         </div>
 
         <Button
@@ -93,43 +104,62 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
-import ErrorOverlayDeploymentOffer from '@/platform/workspace/components/ErrorOverlayDeploymentOffer.vue'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { isCloud } from '@/platform/distribution/types'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import ErrorOverlayBuildOffer from '@/platform/workflowErrors/overlay/ErrorOverlayBuildOffer.vue'
 import ErrorOverlayDownloadAllModels from '@/platform/workflowErrors/overlay/ErrorOverlayDownloadAllModels.vue'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
+import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
 
 const { appMode = false } = defineProps<{ appMode?: boolean }>()
 
 const emit = defineEmits<{ viewErrors: [groupKeys: readonly string[]] }>()
 
 const { t } = useI18n()
-const executionErrorStore = useExecutionErrorStore()
+const errorOverlayStore = useErrorOverlayStore()
 const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 
 const {
   hasError,
-  hasMissingNodes,
   downloadableMissingModelGroups,
   isVisible,
   overlayMessage,
   overlayTitle,
+  overlayUnclamped,
   overlayGroupKeys,
-  askAgentContext
+  askAgentContext,
 } = useErrorOverlayState()
 
+const issuesToastBuildOffer = isCloud ? useIssuesToastBuildOffer() : null
+const buildOffer = computed(() =>
+  appMode || !overlayGroupKeys.value.includes('missing_node')
+    ? null
+    : (issuesToastBuildOffer?.offer.value ?? null),
+)
+
+const message = computed(() =>
+  buildOffer.value &&
+  overlayMessage.value ===
+    t('errorCatalog.missingErrors.missing_node.displayMessageCloud')
+    ? t('errorOverlay.missingNodesOnCloud')
+    : overlayMessage.value,
+)
+
 function dismiss() {
-  executionErrorStore.dismissErrorOverlay()
+  errorOverlayStore.dismissErrorOverlay(viewedRootGraphId())
 }
 
 function askAgent() {
   const context = askAgentContext.value
   if (!context) return
   askAgentAboutIssues(context)
-  executionErrorStore.dismissErrorOverlay()
+  errorOverlayStore.dismissErrorOverlay(viewedRootGraphId())
 }
 </script>

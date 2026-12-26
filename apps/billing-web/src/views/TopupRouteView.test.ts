@@ -11,7 +11,7 @@ vi.mock(import('@/config/checkoutUi'), { spy: true })
 vi.mock(import('@/views/FullPageTopupView.vue'), async () => {
   const { defineComponent, h } = await import('vue')
   return {
-    default: defineComponent({ render: () => h('h1', 'Full-page top-up') })
+    default: defineComponent({ render: () => h('h1', 'Full-page top-up') }),
   }
 })
 
@@ -22,7 +22,7 @@ function renderRoute() {
 describe('TopupRouteView', () => {
   it('shows only the loading frame until the variant is known', async () => {
     vi.mocked(awaitCheckoutUiVariant).mockReturnValue(
-      new Promise(() => undefined)
+      new Promise(() => undefined),
     )
     renderRoute()
     await nextTick()
@@ -38,9 +38,9 @@ describe('TopupRouteView', () => {
       renderRoute()
 
       expect(
-        await screen.findByRole('heading', { name: 'Full-page top-up' })
+        await screen.findByRole('heading', { name: 'Full-page top-up' }),
       ).toBeInTheDocument()
       expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
-    }
+    },
   )
 })

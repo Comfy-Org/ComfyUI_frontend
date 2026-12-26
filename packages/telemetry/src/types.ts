@@ -12,11 +12,6 @@
  * 3. Check dist/assets/*.js files contain no tracking code
  */
 
-import {
-  AUTH_TELEMETRY_EVENT,
-  SESSION_TELEMETRY_EVENT,
-  SSO_TELEMETRY_EVENT
-} from '@comfyorg/account-core/telemetry'
 import type {
   BillingCycle,
   BillingTelemetryEvent,
@@ -27,25 +22,29 @@ import type {
   ResubscribeSource,
   BillingTierKey as TierKey,
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from '@comfyorg/account-core/billing'
 import { BILLING_TELEMETRY_EVENTS } from '@comfyorg/account-core/billing'
-import type { BillingSource } from '@comfyorg/billing-contract'
-import type {
-  AgentRunMode,
-  SubscriptionTier,
-  WorkspaceWithRole
-} from '@comfyorg/ingest-types'
+import type { SessionRefreshOutcome } from '@comfyorg/account-core/session'
+import {
+  AUTH_TELEMETRY_EVENT,
+  SESSION_TELEMETRY_EVENT,
+  SSO_TELEMETRY_EVENT,
+} from '@comfyorg/account-core/telemetry'
 import type {
   AuthErrorMetadata,
   AuthFlowAction,
   AuthMethod,
   SsoTelemetryEvent,
-  WebSessionTelemetryEvent
+  WebSessionTelemetryEvent,
 } from '@comfyorg/account-core/telemetry'
-import type { SessionRefreshOutcome } from '@comfyorg/account-core/session'
-
+import type { BillingSource } from '@comfyorg/billing-contract'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
+import type {
+  AgentRunMode,
+  SubscriptionTier,
+  WorkspaceWithRole,
+} from '@comfyorg/ingest-types'
 
 export type { AuthMethod }
 
@@ -95,6 +94,14 @@ export interface UnifiedAuthRefreshMetadata {
   retry_count?: number
 }
 
+export interface AgentReplyMediaLoadFailureMetadata {
+  media_kind: 'image' | 'video' | 'audio'
+  url_type: 'api_view' | 'external' | 'other'
+  resource_kind?: 'output' | 'temp' | 'input'
+  environment: 'cloud' | 'desktop' | 'local'
+  status?: number
+}
+
 /**
  * One failed image preview. An `<img>` error event reports no status, so
  * everything past `source` is reconstructed by `describeImageLoadFailure()`:
@@ -115,18 +122,30 @@ export interface ImageLoadFailureMetadata {
    * Under Vue nodes, an upload widget still loads its preview through the
    * canvas loader, so one broken upload can report under both a `canvas_*`
    * and a `node_*` source. Count per source rather than summing them.
+   * `lightbox_video` is the centered video player opened from the queue,
+   * the assets panel or an Agent panel reply.
    */
   source:
     | 'node_image_preview'
     | 'node_video_preview'
     | 'canvas_node_image'
     | 'canvas_node_video'
+    | 'lightbox_video'
   /** Load attempts made before giving up, including the first. */
   attempts?: number
   /** True when the load timed out rather than erroring — a stall, not a rejection. */
   timed_out?: boolean
   /** `MediaError.code` of the failed load. Code 4 alone does not prove a format failure; see `status`. */
   media_error_code?: number
+  /**
+   * Lightbox only. `true`: the VideoHelperSuite advanced preview
+   * (`/api/viewvideo`) failed and the lightbox retries the plain URL.
+   * `false`: the plain URL failed, so the player had nothing left to try.
+   * Count `false` reports for dead players; each report stands alone and does
+   * not depend on arrival order or on a later report. That count misses one
+   * case: a `true` report with no plain URL to retry leaves the player dead.
+   */
+  vhs_preview?: boolean
   /** HTTP status of the follow-up probe. Absent unless `probe_outcome` is `probed`. */
   status?: number
   probe_outcome?:
@@ -365,6 +384,9 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
   trigger_source?: ExecutionTriggerSource
   view_mode: AppMode
   is_app_mode: boolean
+  is_app?: boolean
+  search_id?: string
+  search_session_id?: string
   dock_state: ActionbarDockState
   /** Whether the agent panel was open when the run was submitted. */
   agent_panel_open: boolean
@@ -376,6 +398,10 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
 export interface ExecutionContext {
   is_template: boolean
   workflow_name?: string
+  is_app?: boolean
+  is_app_mode?: boolean
+  search_id?: string
+  search_session_id?: string
   // Template metadata (only present when is_template = true)
   template_source?: string
   template_category?: string
@@ -396,14 +422,27 @@ export interface ExecutionContext {
   trigger_source?: ExecutionTriggerSource
 }
 
+export interface QueuedExecutionSnapshot {
+  workflow_name?: string
+  is_template: boolean
+  is_app: boolean
+  is_app_mode: boolean
+  search_id?: string
+  search_session_id?: string
+}
+
 /**
  * Execution error metadata
  */
-export interface ExecutionErrorMetadata {
+export interface ExecutionErrorMetadata extends Partial<QueuedExecutionSnapshot> {
   jobId: string
   nodeId?: string
   nodeType?: string
   error?: string
+  /** Python exception class from the execution_error message. */
+  exceptionType?: string
+  /** Error catalog id the runtime matcher resolves; 'execution_failed' when no rule matches. */
+  catalogId?: string
 }
 
 export interface WorkflowExecutionContext {
@@ -432,6 +471,29 @@ export type WorkflowExecutionFailureReason =
   | 'execution_failed'
   | 'execution_interrupted'
 
+export type RunImageOutputOutcome =
+  | 'visible'
+  | 'freshness_unknown'
+  | 'cache_only'
+  | 'submission_failed'
+  | 'execution_failed'
+  | 'cancelled'
+  | 'queue_status_unknown'
+  | 'timed_out'
+
+export type RunImageOutputMetadata = {
+  workspace_target?: 'workspace_web'
+  product_version?: string
+  surface: 'vue_graph'
+  output_kind: 'persisted_image'
+  execution_mode: 'cloud' | 'local'
+  started_at_unix_ms: number
+  duration_ms: number
+} & (
+  | { phase: 'started' }
+  | { phase: 'resolved'; outcome: RunImageOutputOutcome }
+)
+
 interface ExecutionOutcomeBaseMetadata extends WorkflowExecutionIntent {
   startTime: number
   submissionAcceptedAt?: number
@@ -455,7 +517,7 @@ export type ExecutionOutcomeMetadata = ExecutionOutcomeBaseMetadata &
 /**
  * Execution success metadata
  */
-export interface ExecutionSuccessMetadata {
+export interface ExecutionSuccessMetadata extends Partial<QueuedExecutionSnapshot> {
   jobId: string
 }
 
@@ -479,6 +541,11 @@ export interface TemplateMetadata {
   template_models?: string[]
   template_use_case?: string
   template_license?: string
+  template_catalog_source?: string
+  template_catalog_version?: string
+  open_source?: WorkflowOpenSource
+  search_id?: string
+  search_session_id?: string
 }
 
 /**
@@ -515,10 +582,23 @@ export interface WorkflowImportMetadata {
     | 'file_button'
     | 'file_drop'
     | 'template'
+    | 'launcher_search'
     | 'shared_url'
     | 'unknown'
   share_id?: string
+  search_id?: string
+  search_session_id?: string
+  /**
+   * Kind of file that carried the workflow. Set only for `file_drop` opens.
+   */
+  file_kind?: DroppedFileKind
+  /**
+   * Whether Alt/Option was held during the drop. Set only for `file_drop` opens.
+   */
+  alt_held?: boolean
 }
+
+export type DroppedFileKind = 'json' | 'image' | 'video' | 'audio' | 'other'
 
 export interface EnterLinearMetadata {
   source?: string
@@ -586,7 +666,13 @@ export type WorkflowOpenSource = NonNullable<
  * Template library metadata
  */
 export interface TemplateLibraryMetadata {
-  source: 'sidebar' | 'menu' | 'command' | 'appbuilder' | 'first_run_nudge'
+  source:
+    | 'sidebar'
+    | 'menu'
+    | 'command'
+    | 'appbuilder'
+    | 'first_run_nudge'
+    | 'new_tab'
 }
 
 /**
@@ -663,6 +749,10 @@ export interface SearchQueryMetadata {
 
 /**
  * Node added metadata. `source` indicates how the user initiated the add.
+ * `file_drop` / `file_drop_alt`: a dropped media file added as a Load node
+ * (`_alt` when Alt was held).
+ * `agent_live_turn`: a node the in-app Agent added to the open canvas during
+ * a live turn.
  * Bulk additions during workflow load are excluded — workflow_imported
  * already covers that.
  */
@@ -671,7 +761,10 @@ export type NodeAddSource =
   | 'asset_browser'
   | 'search_modal'
   | 'paste'
+  | 'file_drop'
+  | 'file_drop_alt'
   | 'programmatic'
+  | 'agent_live_turn'
   | 'unknown'
 
 export interface NodeAddedMetadata {
@@ -714,6 +807,8 @@ export interface TemplateFilterMetadata {
 export interface UiButtonClickMetadata {
   button_id: string
   element_group: string
+  /** Set on a click that opens Platform: the same id rides the link as `correlation_id`, so Platform's arrival joins this click. */
+  correlation_id?: string
 }
 
 export type RunOnCloudHandoffAction =
@@ -724,7 +819,7 @@ export type RunOnCloudHandoffAction =
 
 export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
-export type LocalMcpPathAction = 'copy_config' | 'open_docs'
+export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
 /**
  * Funnel for the Comfy MCP connect surface on local installs:
@@ -761,7 +856,10 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN
       readonly properties: {
         readonly source: 'cloud_button' | 'errors_panel'
+        /** One id per cloud button dialog. The same id is on its `check_started`, its close and its first Deploy on Platform click; `check_failed` does not carry it. */
+        readonly correlation_id?: string
       } & (
+        | { readonly state: 'consent' }
         | {
             readonly state: 'ready'
             readonly asks_to_sign_in: boolean
@@ -778,7 +876,16 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_FAILED
       readonly properties:
         | {
-            readonly reason: 'no_verdict' | 'empty_workflow'
+            readonly reason:
+              | 'no_verdict'
+              | 'empty_workflow'
+              | 'unreachable'
+              | 'busy'
+              | 'workspace'
+              | 'too_big'
+              | 'outdated'
+              | 'unreadable'
+              | 'switched_off'
           }
         | {
             readonly reason: 'unreadable_model_loader'
@@ -792,6 +899,39 @@ export type RunOnCloudTelemetryEvent =
         readonly reason: 'unsaved' | 'modified'
       }
     }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_CLOSED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** The last screen the dialog showed before it closed; `consent` is the ask before the check. */
+        readonly state:
+          | 'consent'
+          | 'checking'
+          | 'ready'
+          | 'deploy_setup'
+          | 'missing_models'
+        /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
+        readonly outcome: 'done' | 'dismissed' | 'closed'
+        readonly correlation_id: string
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_STARTED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** `button` when the user pressed Check compatibility; `remembered` when the check started on its own because they chose "Don't ask again" before. */
+        readonly trigger: 'button' | 'remembered'
+        /** Whether "Don't ask again" was ticked on this click. Always false for `remembered`. */
+        readonly dont_ask_again: boolean
+        readonly correlation_id: string
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED
+      readonly properties: {
+        readonly correlation_id: string
+      }
+    }
 
 export type CustomDeploymentEntry =
   | 'extensions'
@@ -803,6 +943,8 @@ export type CustomDeploymentEntry =
   | 'model_library'
   | 'preinstall'
   | 'errors_panel'
+  | 'issues_toast'
+  | 'run_button'
 
 export type CustomDeploymentStep =
   | 'new'
@@ -812,6 +954,32 @@ export type CustomDeploymentStep =
   | 'preinstall'
 
 export type CustomDeploymentLink = 'build_on_platform' | 'manage_deployments'
+
+export type CustomDeploymentOfferSurface = 'dialog' | 'issues_toast'
+
+export type CustomDeploymentOfferKind = 'create' | 'switch'
+
+export type CustomDeploymentOfferBasis =
+  | 'check'
+  | 'editor_missing_list'
+  | 'no_builds'
+
+export type CustomDeploymentSwitchTarget = 'comfy_cloud' | 'deployment'
+
+export type CustomDeploymentFailedStep = 'build' | 'deploy' | 'unknown'
+
+export type CustomDeploymentSwitchVia =
+  | 'run_on'
+  | 'build_offer'
+  | 'issues_panel'
+  | 'build_ready'
+
+interface CustomDeploymentOfferProperties {
+  readonly surface: CustomDeploymentOfferSurface
+  readonly offer: CustomDeploymentOfferKind
+  readonly basis: CustomDeploymentOfferBasis
+  readonly workspace_id: string | null
+}
 
 export type CustomDeploymentTelemetryEvent =
   | {
@@ -841,6 +1009,226 @@ export type CustomDeploymentTelemetryEvent =
         readonly workspace_id: string | null
       }
     }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_OFFER_SHOWN
+      readonly properties: CustomDeploymentOfferProperties
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_OFFER_CLICKED
+      readonly properties: CustomDeploymentOfferProperties
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_SWITCH_CLICKED
+      readonly properties: {
+        readonly via: CustomDeploymentSwitchVia
+        readonly to: CustomDeploymentSwitchTarget
+        readonly deployment_id: string | null
+        readonly workspace_id: string | null
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_BUILD_FAILED
+      readonly properties: {
+        readonly kind: 'new' | 'update'
+        readonly failed: CustomDeploymentFailedStep
+        readonly workspace_id: string | null
+        readonly deployment_id: string | null
+        readonly release_id: string
+        readonly build_id: string
+        readonly version: number
+      }
+    }
+
+export type ProjectCountBucket = '0' | '1' | '2-5' | '6-20' | '21+'
+
+export type ProjectSwitchOutcome = 'switched' | 'stayed' | 'failed'
+
+export type ProjectUnsavedDialogChoice =
+  | 'save_and_switch'
+  | 'switch_without_saving'
+  | 'stay'
+
+export type ProjectMutationOutcome = 'succeeded' | 'failed'
+
+export type ProjectFailureKind =
+  | 'limit_reached'
+  | 'not_available'
+  | 'permission_denied'
+  | 'project_frozen'
+  | 'name_taken'
+  | 'invalid_request'
+  | 'not_workspace_member'
+  | 'not_found'
+  | 'unknown'
+
+export type ProjectCreateBlockedReason = 'limit_reached' | 'frozen'
+
+export type ProjectUpgradeSurface =
+  | 'blocked_dialog'
+  | 'limit_notice'
+  | 'frozen_notice'
+
+export type ProjectUpgradeOutcome = 'opened' | 'unavailable'
+
+export type ProjectCopyOpenOutcome =
+  | 'opened'
+  | 'stayed'
+  | 'not_found'
+  | 'failed'
+
+export type ProjectActionRefusedCode =
+  | 'permission_denied'
+  | 'project_frozen'
+  | 'deployment_not_permitted'
+
+export type ProjectActionRefusedSurface =
+  | 'project_form'
+  | 'workflows'
+  | 'workflow_copy'
+  | 'deployments'
+
+export type ProjectRunTargetRepickSource = 'dialog' | 'menu' | 'auto'
+
+export type ProjectRunTargetRepickOutcome = 'picked' | 'not_now'
+
+export type ProjectRunTargetUnavailableReason = 'pick_gone' | 'nothing_allowed'
+
+export type ProjectsTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_SWITCHER_OPENED
+      readonly properties: {
+        readonly project_count_bucket: ProjectCountBucket
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_SWITCHED
+      readonly properties: {
+        readonly to_default: boolean
+        readonly from_default: boolean
+        readonly had_unsaved: boolean
+        readonly outcome: ProjectSwitchOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_UNSAVED_DIALOG_RESOLVED
+      readonly properties: {
+        readonly choice: ProjectUnsavedDialogChoice
+        readonly unsaved_count_bucket: ProjectCountBucket
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_CREATED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly name_left_default: boolean
+        readonly member_count_bucket: ProjectCountBucket
+        readonly failure_kind?: ProjectFailureKind
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_UPDATED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly failure_kind?: ProjectFailureKind
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_CREATE_BLOCKED_SHOWN
+      readonly properties: {
+        readonly reason: ProjectCreateBlockedReason
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_UPGRADE_CLICKED
+      readonly properties: {
+        readonly surface: ProjectUpgradeSurface
+        readonly outcome: ProjectUpgradeOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_MANAGE_PROJECT_CLICKED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_WORKFLOW_COPIED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly destination_is_default: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_COPY_OPENED
+      readonly properties: {
+        readonly outcome: ProjectCopyOpenOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_WORKFLOW_DELETED
+      readonly properties: {
+        readonly restorable: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_OWNER_NOTICE_VIEWED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_ACTION_REFUSED
+      readonly properties: {
+        readonly code: ProjectActionRefusedCode
+        readonly surface: ProjectActionRefusedSurface
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_REPICKED
+      readonly properties: {
+        readonly source: ProjectRunTargetRepickSource
+        readonly option_count_bucket: ProjectCountBucket
+        readonly outcome: ProjectRunTargetRepickOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_FALLBACK_APPLIED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN
+      readonly properties: {
+        readonly reason: ProjectRunTargetUnavailableReason
+      }
+    }
+
+export type LineagePin = 'verified' | 'mismatch' | 'none' | 'unavailable'
+
+export type LineageExportOutcome = 'downloaded' | 'limited' | 'failed'
+
+export type LineageTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PANEL_OPENED
+      readonly properties: { readonly is_upload: boolean }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_INPUTS_VIEWED
+      readonly properties: {
+        readonly recorded: boolean
+        readonly ok_count: number
+        readonly ambiguous_count: number
+        readonly deleted_count: number
+        readonly external_count: number
+        readonly unavailable_count: number
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PIN_VIEWED
+      readonly properties: {
+        readonly pin: LineagePin
+        readonly has_version: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_EXPORT_CREATED
+      readonly properties: { readonly outcome: LineageExportOutcome }
+    }
 
 /**
  * In-App Agent message rating metadata (PM-98). `vote` is null when the user retracts a
@@ -858,6 +1246,52 @@ export type AgentPanelCloseSource =
   | 'workflow_switch'
   | 'topbar_button'
   | 'pagehide'
+
+/** Carried by every start-screen event: whether the Recent list had rows, rather than popular templates. */
+export interface NewTabContext {
+  has_recents: boolean
+}
+export interface NewTabScreenShownMetadata
+  extends Record<string, unknown>, NewTabContext {
+  /** True when the user came back to a start-screen tab it was already shown on. */
+  is_return: boolean
+}
+export type NewTabAction =
+  | 'templates'
+  | 'open_file'
+  | 'ask_agent'
+  | 'agent_sent'
+  | 'empty_workflow'
+  | 'recent'
+  | 'popular_template'
+  | 'search_opened'
+  | 'search_result'
+  | 'search_ask_agent'
+  | 'search_abandoned'
+  | 'see_all'
+  | 'dismiss_esc'
+  | 'dismiss_double_click'
+/** Detail for an action: a pick's 1-based position, search section and open-tab state, or for agent_sent whether agent consent came before the Ask agent click. */
+export interface NewTabActionDetails {
+  position?: number
+  section?: 'recent' | 'templates'
+  is_open_tab?: boolean
+  already_consented?: boolean
+}
+export interface NewTabActionMetadata
+  extends Record<string, unknown>, NewTabContext, NewTabActionDetails {
+  action: NewTabAction
+}
+
+export interface AgentCompareMetadata extends Record<string, unknown> {
+  kind: 'upscale' | 'edit'
+  surface: 'chat'
+}
+
+export interface AgentCompareInspectedMetadata extends AgentCompareMetadata {
+  max_zoom_bucket: '1' | '2-4' | '>4'
+}
+
 export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
   source:
     | 'restored'
@@ -866,7 +1300,18 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'activation'
     | 'error_context'
     | 'cloud_button'
+    | 'help_center'
+    | 'selection_toolbox'
+    | 'job_failure'
+    | 'node_search'
+    | 'template_search'
+    | 'model_search'
+    | 'download_failure'
+    | 'new_tab'
+  /** Sign-in state at open; `unknown` while auth is still starting. */
+  auth_state: AgentPanelAuthState
 }
+export type AgentPanelAuthState = 'signed_in' | 'signed_out' | 'unknown'
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
   | 'tour_active'
@@ -898,6 +1343,7 @@ export type AgentConsentOfferExit =
   | 'card_already_seen'
   /** This launch is past the panel's automatic-open launches. */
   | 'activation_window_complete'
+  | 'host_declined'
   /** The first-run startup probe rejected. */
   | 'startup_probe_failed'
   /**
@@ -1060,6 +1506,19 @@ export type AgentSendGatedMetadata = AgentSendGateOutcome & {
   /** Page load id, also sent on the agent feedback form. */
   client_session_id: string
 }
+export type FirstRunScreenDismissMethod =
+  | 'start_blank'
+  | 'escape'
+  | 'template_selected'
+  | 'user_changed'
+/** Emitted once when the Getting Started screen transitions from visible to hidden. */
+export interface FirstRunScreenDismissedMetadata extends Record<
+  string,
+  unknown
+> {
+  method: FirstRunScreenDismissMethod
+  visible_duration_ms: number | null
+}
 export interface AgentPanelClosedMetadata extends Record<string, unknown> {
   source: AgentPanelCloseSource
   open_duration_ms: number | null
@@ -1171,6 +1630,8 @@ export type AgentInputMethod =
   | 'suggestion'
   | 'edited'
   | 'error_context'
+  | 'selection_toolbox'
+  | 'selection_toolbox_suggestion'
 /**
  * A starter prompt by the slot it occupies in the empty state, not by the text
  * it shows: the copy is owned elsewhere and changes without the funnel
@@ -1184,6 +1645,7 @@ export type AgentStarterPromptId =
   | 'slot_3'
   | 'slot_4'
   | 'slot_5'
+  | 'fix_issues'
   | 'unregistered'
 /**
  * Where the free-use notice was placed, for the DES-1221 placement experiment.
@@ -1196,7 +1658,7 @@ export const AGENT_FREE_USE_PLACEMENTS = [
   'top-banner',
   'near-composer',
   'above-input',
-  'inside-input'
+  'inside-input',
 ] as const
 export type AgentFreeUsePlacement = (typeof AGENT_FREE_USE_PLACEMENTS)[number]
 export type AgentFreeUseVariant = 'control' | AgentFreeUsePlacement
@@ -1232,7 +1694,7 @@ export interface AgentStarterPromptClickedMetadata extends Record<
   unknown
 > {
   prompt_id: AgentStarterPromptId
-  /** Slot position, so a reorder is visible rather than silently re-labelling. */
+  /** Slot position, so a reorder is visible rather than silently re-labeling. */
   prompt_index: number
   /** Size of the rendered set, so a set that grew or shrank is visible too. */
   prompt_count: number
@@ -1268,7 +1730,20 @@ export interface AgentStarterPromptClickedMetadata extends Record<
    */
   draft_was_empty: boolean
 }
+export interface ProactiveGreetingTelemetryContext {
+  user_id: string
+  workspace_id: string
+  group_key: string
+  variant: 'control' | 'generic' | 'canvas-prefill' | 'canvas-only'
+}
+
+export interface ProactiveGreetingEnrolledMetadata extends ProactiveGreetingTelemetryContext {
+  canvas_state: 'empty' | 'workflow'
+  copy_locale?: string
+}
+
 export interface AgentMessageSentMetadata extends Record<string, unknown> {
+  proactive_greeting?: ProactiveGreetingTelemetryContext
   attachment_count: number
   node_tag_count: number
   skill_count: 0 | 1
@@ -1304,13 +1779,43 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   starter_prompt_id: AgentStarterPromptId | null
   /** `click_id` of the `app:agent_starter_prompt_clicked` this send came from, `null` when typed. */
   starter_prompt_click_id: string | null
+  /** Canvas stale cause at dispatch. Null means no stale cause was reported. */
+  canvas_stale_cause: AgentSendCanvasStaleCause | null
+  /** Root nodes in the draft the turn request carried, `null` when no draft was sent. */
+  canvas_node_count: number | null
+  /** Root nodes on the live canvas when the targeted bound tab is on screen, else `null`. */
+  canvas_live_node_count: number | null
+  /** A recorded edit left the targeted tab empty since the previous send (agent projections excluded). */
+  canvas_cleared_since_last_send: boolean
+  /** Source of the edit that emptied the targeted tab since the previous send; omitted when it did not empty. */
+  canvas_emptied_by?: AgentCanvasEmptiedBy
 }
+/** Edit source that left an Agent-bound tab empty. */
+export type AgentCanvasEmptiedBy = 'local' | 'undo_redo' | 'load' | 'agent'
+/** Stale causes reported by the Agent follower. */
+export type AgentSendCanvasStaleCause =
+  | 'doc_reset'
+  | 'schema_error'
+  | 'doc_gap'
+  | 'socket_closed'
+  | 'tab_inactive'
+  | 'projection_failed'
+/** Where a node reference was added from: the `@` picker or the + menu's Nodes picking mode. */
+export type AgentNodeTagSource = 'mention_picker' | 'plus_menu'
 export interface AgentNodeTaggedMetadata extends Record<string, unknown> {
-  source: 'mention_picker'
+  source: AgentNodeTagSource
+  /** Nodes this one action referenced: always 1 from the `@` picker, can be more from a box select. */
+  node_count: number
 }
-export type AgentSkillSelectionSource = 'slash_picker' | 'add_menu'
+export type AgentSkillSelectionSource =
+  | 'slash_picker'
+  | 'add_menu'
+  | 'skills_button'
+/** Whether a picked skill is a Comfy built-in or one of the user's own skills. Never carries the skill name. */
+export type AgentSkillKind = 'built_in' | 'user'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
+  skill_kind: AgentSkillKind
 }
 export type AgentSkillSaveMode = 'add' | 'edit'
 export type AgentSkillSaveOutcome =
@@ -1339,6 +1844,7 @@ export type AgentGraphProjectionStage =
   | 'applied_deferred'
   | 'discarded'
   | 'reverted'
+  | 'read_back'
 
 /**
  * Projection telemetry for agent and actorless frames and for reverted human
@@ -1369,6 +1875,10 @@ export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
    *   dashboard would read as applied work.
    * - `reverted` — the host rejected a human batch and the document state it
    *   claimed was put back on the canvas. The counts are that revert's.
+   * - `read_back` — the host acknowledged a human widget edit after a later
+   *   remote value for the same widget had been held back, so that value was
+   *   put on the canvas. `op_id` is the batch's first human op id. Counts how
+   *   often the held-edit repair runs; without it the repair is silent.
    */
   stage: AgentGraphProjectionStage
   added_count: number
@@ -1382,6 +1892,7 @@ export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
    * (an unresolved link, a subgraph definition that failed to register).
    */
   apply_failure_count: number
+  apply_failure_kinds?: string
 }
 export type AgentStopMethod = 'button' | 'escape'
 export interface AgentStopClickedMetadata extends Record<string, unknown> {
@@ -1412,16 +1923,81 @@ export interface AgentTargetUnavailableMetadata extends Record<
   startup_tab_restore_settled: boolean | null
 }
 export interface AgentRunApprovalShownMetadata extends Record<string, unknown> {
+  ask_id: string
   turn_id: string
   workflow_id: string | null
+}
+/** The cost line a run approval card showed, for estimate-vs-charge comparison. */
+export interface AgentRunCostEstimateShownMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  workflow_id: string | null
+  min_credits: number
+  max_credits: number
+  priced_count: number
+  per_unit_count: number
+  unpriced_count: number
+  coverage: 'complete' | 'partial' | 'none'
+  is_lower_bound: boolean
+  approximate: boolean
 }
 export type AgentRunApprovalDecision = 'run' | 'cancel' | 'open_workflow'
 export interface AgentRunApprovalResolvedMetadata extends Record<
   string,
   unknown
 > {
+  ask_id: string
+  turn_id: string
   decision: AgentRunApprovalDecision
   time_to_decide_ms: number
+}
+export interface AgentRunApprovalAnswerFailedMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string | null
+}
+/** Why an approval ask needed recovery: a dropped socket frame, or a fresh hydrate racing the row write. */
+export type AgentRunApprovalRecoveryCause = 'reconnect' | 'hydrate'
+export interface AgentRunApprovalRecoveryAttemptedMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string
+  cause: AgentRunApprovalRecoveryCause
+}
+/** First result per attempt. Rates must exclude the legacy `retired` value that older clients send. */
+export type AgentRunApprovalRecoveryOutcome =
+  | 'restored'
+  | 'superseded'
+  | 'not_found'
+  /** Redrawn, then the chat was discarded or deleted during the late-frame wait; excluded from restore rate. */
+  | 'abandoned'
+export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string
+  cause: AgentRunApprovalRecoveryCause
+  outcome: AgentRunApprovalRecoveryOutcome
+}
+/**
+ * Recovery deliberately left an ask alone, so it never counts as an attempt.
+ * Retired counts must add the legacy `retired` recovery outcome from older clients.
+ */
+export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string
+  cause: AgentRunApprovalRecoveryCause
+  reason: 'retired'
 }
 export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
   from: AgentRunMode['mode']
@@ -1430,7 +2006,10 @@ export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
 export type AgentThreadStartSource =
   | 'new_chat_button'
   | 'first_open'
+  /** The user picked the chat from the chat history list. */
   | 'history_select'
+  /** The panel followed a workflow tab switch and opened that workflow's chat. */
+  | 'workflow_tab_follow'
   | 'history_delete'
 export interface AgentThreadStartedMetadata extends Record<string, unknown> {
   source: AgentThreadStartSource
@@ -1445,6 +2024,14 @@ export type AgentErrorClass =
   | 'thread_list_load_failed'
   | 'workflow_open_failed'
   | 'workflow_sync_failed'
+  | 'chat_open_failed'
+
+/** Why following a workflow tab ended on the "Couldn't open the chat" screen. */
+export type AgentChatOpenFailureReason =
+  | 'workflow_lookup_failed'
+  | 'chat_load_failed'
+  | 'history_incomplete'
+  | 'chat_unconfirmed'
 
 /** Why an agent workflow sync failed; codes outside this set are `other`. */
 export type AgentWorkflowSyncErrorCode =
@@ -1453,6 +2040,26 @@ export type AgentWorkflowSyncErrorCode =
   | 'unsupported'
   | 'stale_client_schema'
   | 'stale_host_schema'
+  | 'retry_exhausted'
+  | 'timeout'
+  | 'other'
+
+export type AgentSyncRefusalCode =
+  | 'unauthorized'
+  | 'not_found'
+  | 'doc_not_found'
+  | 'retry'
+  | 'resubscribe'
+  | 'unavailable'
+  | 'overloaded'
+  | 'error'
+  | 'conflict'
+  | 'forbidden'
+  | 'too_many'
+  | 'too_large'
+  | 'engine_mismatch'
+  | 'invalid_frame'
+  | 'none'
   | 'other'
 
 export type AgentRequestPath =
@@ -1472,6 +2079,7 @@ export type AgentRequestErrorName =
   | 'TimeoutError'
   | 'AbortError'
   | 'TypeError'
+  | 'AuthStoreError'
   | 'other'
 
 export interface AgentErrorMetadata extends Record<string, unknown> {
@@ -1497,8 +2105,20 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_path?: AgentRequestPath
   request_status?: number
   request_error?: AgentRequestErrorName
+  /** Only on a failed send: whether the send's own 60s deadline fired. */
+  request_timed_out?: boolean
+  /** Only on a failed send: whole seconds from POST start to the failure. */
+  request_elapsed_s?: number
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
+  /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
+  sync_refusal_code?: AgentSyncRefusalCode
+  /** Only on a `catalog_mismatch` `workflow_sync_failed`: catalog-known classes, at most 8. */
+  refused_classes?: string[]
+  /** Only on a `catalog_mismatch` `workflow_sync_failed`: uncapped problem count. */
+  refused_total?: number
+  /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
+  chat_open_failure_reason?: AgentChatOpenFailureReason
 }
 
 /**
@@ -1511,6 +2131,28 @@ export interface WidgetFavoriteToggledMetadata {
   widget_type: string
   is_favorited: boolean
   source: 'right_side_panel'
+}
+
+/** PostHog variant keys of `$feature/prompt-editor-surface`. */
+export type PromptEditorSurfaceVariant = 'control' | 'panel'
+interface PromptEditorExperimentMetadata {
+  '$feature/prompt-editor-surface': PromptEditorSurfaceVariant
+}
+export interface PromptEditorExposureMetadata
+  extends Record<string, unknown>, PromptEditorExperimentMetadata {
+  variant: PromptEditorSurfaceVariant
+}
+/** An expanded text widget editor; `focus_view` is the full-screen dialog opened from the prompt panel. */
+export interface PromptEditorOpenedMetadata
+  extends Record<string, unknown>, Partial<PromptEditorExperimentMetadata> {
+  surface: 'dialog' | 'panel'
+  trigger: 'expand_button' | 'focus_view'
+}
+export interface PromptEditorClosedMetadata extends PromptEditorOpenedMetadata {
+  end_reason: 'close' | 'pagehide'
+  duration_ms: number
+  input_count: number
+  node_switch_count: number
 }
 
 /**
@@ -1557,6 +2199,56 @@ export interface NamedValuesShadowDiffSummaryMetadata {
   distinct_pack_ids: string[]
 }
 
+export type VersionUpdateSurface =
+  | 'red_dot'
+  | 'whats_new_popup'
+  | 'release_toast'
+
+export type VersionUpdateSurfaceAction =
+  | 'changelog_opened'
+  | 'skipped'
+  | 'whats_new_seen'
+  | 'update_clicked'
+
+/**
+ * Version-update surface shown metadata
+ */
+export interface VersionUpdateSurfaceShownMetadata {
+  surface: VersionUpdateSurface
+  release_version: string
+  current_version: string
+  attention: 'low' | 'medium' | 'high'
+}
+
+/**
+ * Version-update surface resolved metadata
+ */
+export interface VersionUpdateSurfaceResolvedMetadata {
+  surface: VersionUpdateSurface
+  release_version: string
+  action: VersionUpdateSurfaceAction
+}
+
+/**
+ * One pushed-message lifecycle step after eligibility (shown or an ending).
+ */
+export interface MessageLifecycleRecordedMetadata {
+  message_id: string
+  message_version: number
+  kind:
+    | 'shown'
+    | 'collision'
+    | 'deferred'
+    | 'suppressed'
+    | 'dismissed'
+    | 'actioned'
+    | 'completed'
+    | 'expired'
+    | 'displaced'
+  attempt_id: string
+  reason?: string
+}
+
 /**
  * Help center opened metadata
  */
@@ -1576,6 +2268,7 @@ export interface HelpResourceClickedMetadata {
     | 'manager'
     | 'release_notes'
     | 'status'
+    | 'agent'
   is_external: boolean
   source:
     | 'menu'
@@ -1663,7 +2356,10 @@ export type AgentPaywallReason =
  * being refused. Without the split, "the paywall is showing more" is
  * ambiguous between the fix working and the product getting worse.
  */
-export type AgentPaywallSurface = 'refused_send' | 'credits_exhausted'
+export type AgentPaywallSurface =
+  | 'refused_send'
+  | 'credits_exhausted'
+  | 'low_allowance'
 
 export interface AgentPaywallShownMetadata {
   reason: AgentPaywallReason
@@ -1697,6 +2393,106 @@ export interface ResubscribeClickMetadata {
   source: ResubscribeSource
   /** Why the pricing dialog was opened, when the click came from one. */
   payment_intent_source?: PaymentIntentSource
+}
+
+/** Where a paused or past-due subscription offers the owner a way to pay. */
+export type PaymentRecoverySurface =
+  | 'paused_dialog'
+  | 'status_banner'
+  | 'billing_tab_banner'
+  | 'credit_banner'
+  | 'pricing_notice'
+  | 'plan_change_dialog'
+  | 'credits_flyout'
+  | 'workspace_popover'
+  | 'credits_tile'
+
+export interface PaymentRecoveryShownMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  /** The served `can_manage_billing` fact when the surface was shown. */
+  can_manage_billing: boolean
+  renewal_invoice_available: boolean | null
+}
+
+export interface BillingAddressCorrectionMetadata {
+  workspace_id: string
+}
+
+/** Why the Edit billing profile session did not open: 403, 409, 5xx or network, or any other response. */
+export type BillingAddressSessionFailure =
+  | 'forbidden'
+  | 'conflict'
+  | 'server_error'
+  | 'unexpected_response'
+
+export interface BillingAddressSessionFailedMetadata {
+  workspace_id: string
+  reason: BillingAddressSessionFailure
+}
+
+/** The served address status read on return from Stripe; `unconfirmed` also covers a failed read. */
+export type BillingAddressReturnStatus =
+  | 'verified'
+  | 'correction_required'
+  | 'not_required'
+  | 'unconfirmed'
+
+export interface BillingAddressReturnedMetadata {
+  workspace_id: string
+  status: BillingAddressReturnStatus
+}
+
+/** The served tax exemption certificate review state. */
+export type TaxExemptionTelemetryStatus =
+  | 'none'
+  | 'under_review'
+  | 'needs_changes'
+  | 'declined'
+  | 'approved'
+  | 'expired'
+
+export interface TaxExemptionStatusMetadata {
+  workspace_id: string
+  status: TaxExemptionTelemetryStatus
+}
+
+export interface TaxExemptionSubmittedMetadata {
+  workspace_id: string
+}
+
+/** Why a certificate upload did not submit, by the HTTP status the server answered: 400, 403, 409, 413, 415, 422, 5xx or network, or anything else. */
+export type TaxExemptionUploadFailure =
+  | 'malformed_request'
+  | 'forbidden'
+  | 'already_under_review'
+  | 'too_large'
+  | 'wrong_type'
+  | 'invalid_pdf'
+  | 'server_error'
+  | 'unexpected_response'
+
+export interface TaxExemptionUploadFailedMetadata {
+  workspace_id: string
+  reason: TaxExemptionUploadFailure
+}
+
+export interface PaymentRecoveryClickedMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  action: 'update_payment' | 'pay_invoice'
+}
+
+/** The reason billing served for an auto top-up it skipped without charging. */
+export type AutoTopUpSkipReason = 'monthly_limit' | 'billing_address_missing'
+
+export interface AutoTopUpSkipShownMetadata {
+  reason: AutoTopUpSkipReason
+}
+
+export interface AutoTopUpSkipRecoveryClickedMetadata {
+  reason: AutoTopUpSkipReason
+  action: 'change_monthly_limit' | 'update_billing_address'
 }
 
 export interface BeginCheckoutMetadata
@@ -1790,6 +2586,16 @@ export interface FetchStatusRetryMetadata {
 }
 
 /**
+ * A job whose execution frames this tab could not place in any workflow: no
+ * tab instance or session path mapping, and no `workflow_id` stamp. Sent once
+ * per job per page load, so a rising count means the backend stopped stamping.
+ */
+export interface UnroutableJobFrameMetadata {
+  /** Whether the job already existed when this page loaded. */
+  predates_load: boolean
+}
+
+/**
  * Telemetry provider interface for individual providers.
  * All methods are optional - providers only implement what they need.
  */
@@ -1805,25 +2611,54 @@ export interface TelemetryProvider {
   trackWebSessionEvent?(event: WebSessionTelemetryEvent): void
   trackSsoEvent?(event: SsoTelemetryEvent): void
   trackImageLoadFailed?(metadata: ImageLoadFailureMetadata): void
+  trackAgentReplyMediaLoadFailed?(
+    metadata: AgentReplyMediaLoadFailureMetadata,
+  ): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
+  trackCatalogTemplatesSessionStarted?(): void
+  trackCatalogTemplatesRecovered?(): void
   trackBootstrapComplete?(metadata: BootstrapCompleteMetadata): void
 
   // Subscription flow events
   trackSubscription?(
     event: 'modal_opened' | 'subscribe_clicked',
-    metadata?: SubscriptionMetadata
+    metadata?: SubscriptionMetadata,
   ): void
   trackBeginCheckout?(metadata: BeginCheckoutMetadata): void
   trackMonthlySubscriptionSucceeded?(
-    metadata?: SubscriptionSuccessMetadata
+    metadata?: SubscriptionSuccessMetadata,
   ): void
   trackMonthlySubscriptionCancelled?(): void
   trackSubscriptionCancellation?(
     event: 'flow_opened' | 'confirmed' | 'abandoned' | 'failed',
-    metadata?: SubscriptionCancellationMetadata
+    metadata?: SubscriptionCancellationMetadata,
   ): void
   trackResubscribeClicked?(metadata: ResubscribeClickMetadata): void
+  trackPaymentRecoveryShown?(metadata: PaymentRecoveryShownMetadata): void
+  trackPaymentRecoveryClicked?(metadata: PaymentRecoveryClickedMetadata): void
+  trackBillingAddressCorrectionShown?(
+    metadata: BillingAddressCorrectionMetadata,
+  ): void
+  trackBillingAddressCorrectionClicked?(
+    metadata: BillingAddressCorrectionMetadata,
+  ): void
+  trackBillingAddressCorrectionSessionFailed?(
+    metadata: BillingAddressSessionFailedMetadata,
+  ): void
+  trackBillingAddressCorrectionReturned?(
+    metadata: BillingAddressReturnedMetadata,
+  ): void
+  trackTaxExemptionViewed?(metadata: TaxExemptionStatusMetadata): void
+  trackTaxExemptionUploadOpened?(metadata: TaxExemptionStatusMetadata): void
+  trackTaxExemptionSubmitted?(metadata: TaxExemptionSubmittedMetadata): void
+  trackTaxExemptionUploadFailed?(
+    metadata: TaxExemptionUploadFailedMetadata,
+  ): void
+  trackAutoTopUpSkipShown?(metadata: AutoTopUpSkipShownMetadata): void
+  trackAutoTopUpSkipRecoveryClicked?(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata,
+  ): void
   trackAddApiCreditButtonClicked?(metadata?: AddCreditsClickMetadata): void
   trackApiCreditTopupButtonPurchaseClicked?(amount: number): void
   trackApiCreditTopupSucceeded?(): void
@@ -1842,7 +2677,7 @@ export interface TelemetryProvider {
   trackAgentPaywallShown?(metadata: AgentPaywallShownMetadata): void
   trackAgentPaywallCtaClicked?(metadata: AgentPaywallCtaMetadata): void
   trackAgentCreditTransitionNotice?(
-    metadata: AgentCreditTransitionNoticeMetadata
+    metadata: AgentCreditTransitionNoticeMetadata,
   ): void
 
   // Survey flow events
@@ -1852,11 +2687,11 @@ export interface TelemetryProvider {
   // Onboarding coachmark tour events
   trackOnboardingTour?(
     stage: OnboardingTourStepStage,
-    metadata: OnboardingTourStepMetadata
+    metadata: OnboardingTourStepMetadata,
   ): void
   trackOnboardingTour?(
     stage: OnboardingTourNudgeStage,
-    metadata: OnboardingTourNudgeMetadata
+    metadata: OnboardingTourNudgeMetadata,
   ): void
 
   // Email verification events
@@ -1899,6 +2734,16 @@ export interface TelemetryProvider {
   // Template filter tracking events
   trackTemplateFilterChanged?(metadata: TemplateFilterMetadata): void
 
+  trackVersionUpdateSurfaceShown?(
+    metadata: VersionUpdateSurfaceShownMetadata,
+  ): void
+  trackVersionUpdateSurfaceResolved?(
+    metadata: VersionUpdateSurfaceResolvedMetadata,
+  ): void
+  trackMessageLifecycleRecorded?(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void
+
   // Help center events
   trackHelpCenterOpened?(metadata: HelpCenterOpenedMetadata): void
   trackHelpResourceClicked?(metadata: HelpResourceClickedMetadata): void
@@ -1910,6 +2755,7 @@ export interface TelemetryProvider {
   // Workflow execution events
   trackWorkflowExecution?(): void
   trackExecutionOutcome?(metadata: ExecutionOutcomeMetadata): void
+  trackRunImageOutput?(metadata: RunImageOutputMetadata): void
   trackExecutionError?(metadata: ExecutionErrorMetadata): void
   trackExecutionSuccess?(metadata: ExecutionSuccessMetadata): void
   trackSharedWorkflowRun?(metadata: SharedWorkflowRunMetadata): void
@@ -1926,9 +2772,18 @@ export interface TelemetryProvider {
 
   trackCustomDeploymentEvent?(event: CustomDeploymentTelemetryEvent): void
 
+  trackProjectsEvent?(event: ProjectsTelemetryEvent): void
+
+  trackLineageEvent?(event: LineageTelemetryEvent): void
+
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
+  trackAgentCompareShown?(metadata: AgentCompareMetadata): void
+  trackAgentCompareDragged?(metadata: AgentCompareMetadata): void
+  trackAgentCompareInspected?(metadata: AgentCompareInspectedMetadata): void
   trackAgentPanelOpened?(metadata: AgentPanelOpenedMetadata): void
+  trackNewTabScreenShown?(metadata: NewTabScreenShownMetadata): void
+  trackNewTabAction?(metadata: NewTabActionMetadata): void
   trackAgentPanelClosed?(metadata: AgentPanelClosedMetadata): void
   trackAgentPanelRenderStalled?(metadata: AgentPanelRenderStalledMetadata): void
   trackAgentEntryButtonClicked?(metadata: AgentEntryButtonClickedMetadata): void
@@ -1938,19 +2793,23 @@ export interface TelemetryProvider {
   trackAgentOnboardingShown?(): void
   trackAgentOnboardingStep?(metadata: AgentOnboardingStepMetadata): void
   trackAgentMessageSent?(metadata: AgentMessageSentMetadata): void
+  trackProactiveGreetingEnrolled?(
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal?: AbortSignal,
+  ): boolean | Promise<boolean>
   trackAgentStarterPromptClicked?(
-    metadata: AgentStarterPromptClickedMetadata
+    metadata: AgentStarterPromptClickedMetadata,
   ): void
   trackAgentFreeUseNotice?(metadata: AgentFreeUseNoticeMetadata): void
   trackAgentFreeUseExposure?(metadata: AgentFreeUseExposureMetadata): void
   trackAgentCreditUsageExposure?(
-    metadata: AgentCreditUsageExposureMetadata
+    metadata: AgentCreditUsageExposureMetadata,
   ): void
   trackAgentNodeTagged?(metadata: AgentNodeTaggedMetadata): void
   trackAgentSkillSelected?(metadata: AgentSkillSelectedMetadata): void
   trackAgentSkillSaved?(metadata: AgentSkillSavedMetadata): void
   trackAgentAttachButtonClicked?(
-    metadata: AgentAttachButtonClickedMetadata
+    metadata: AgentAttachButtonClickedMetadata,
   ): void
   trackAgentWorkflowApplied?(metadata: AgentWorkflowAppliedMetadata): void
   trackAgentGraphProjection?(metadata: AgentGraphProjectionMetadata): void
@@ -1959,8 +2818,23 @@ export interface TelemetryProvider {
   trackAgentWorkflowBound?(metadata: AgentWorkflowBoundMetadata): void
   trackAgentTargetUnavailable?(metadata: AgentTargetUnavailableMetadata): void
   trackAgentRunApprovalShown?(metadata: AgentRunApprovalShownMetadata): void
+  trackAgentRunCostEstimateShown?(
+    metadata: AgentRunCostEstimateShownMetadata,
+  ): void
   trackAgentRunApprovalResolved?(
-    metadata: AgentRunApprovalResolvedMetadata
+    metadata: AgentRunApprovalResolvedMetadata,
+  ): void
+  trackAgentRunApprovalAnswerFailed?(
+    metadata: AgentRunApprovalAnswerFailedMetadata,
+  ): void
+  trackAgentRunApprovalRecoveryAttempted?(
+    metadata: AgentRunApprovalRecoveryAttemptedMetadata,
+  ): void
+  trackAgentRunApprovalRecoveryOutcome?(
+    metadata: AgentRunApprovalRecoveryOutcomeMetadata,
+  ): void
+  trackAgentRunApprovalRecoverySkipped?(
+    metadata: AgentRunApprovalRecoverySkippedMetadata,
   ): void
   trackAgentRunModeChanged?(metadata: AgentRunModeChangedMetadata): void
   trackAgentThreadStarted?(metadata: AgentThreadStartedMetadata): void
@@ -1969,15 +2843,21 @@ export interface TelemetryProvider {
   trackAgentOnboardingNotShown?(metadata: AgentOnboardingNotShownMetadata): void
   trackAgentSendGated?(metadata: AgentSendGatedMetadata): void
 
+  trackFirstRunScreenDismissed?(metadata: FirstRunScreenDismissedMetadata): void
+
   // Right side panel widget favorite events
   trackWidgetFavoriteToggled?(metadata: WidgetFavoriteToggledMetadata): void
 
+  trackPromptEditorExposure?(metadata: PromptEditorExposureMetadata): void
+  trackPromptEditorOpened?(metadata: PromptEditorOpenedMetadata): void
+  trackPromptEditorClosed?(metadata: PromptEditorClosedMetadata): void
+
   // Named values shadow-diff diagnostics
   trackNamedValuesShadowDiffMismatch?(
-    metadata: NamedValuesShadowDiffMismatchMetadata
+    metadata: NamedValuesShadowDiffMismatchMetadata,
   ): void
   trackNamedValuesShadowDiffSummary?(
-    metadata: NamedValuesShadowDiffSummaryMetadata
+    metadata: NamedValuesShadowDiffSummaryMetadata,
   ): void
 
   // Link deduplication diagnostics
@@ -1989,6 +2869,7 @@ export interface TelemetryProvider {
   // Network error events
   trackFetchTimeout?(metadata: FetchTimeoutMetadata): void
   trackFetchStatusRetry?(metadata: FetchStatusRetryMetadata): void
+  trackUnroutableJobFrame?(metadata: UnroutableJobFrameMetadata): void
 }
 
 /**
@@ -1996,7 +2877,15 @@ export interface TelemetryProvider {
  * All methods are required - the registry implements all methods and dispatches
  * to registered providers using optional chaining.
  */
-export type TelemetryDispatcher = Required<TelemetryProvider>
+export type TelemetryDispatcher = Omit<
+  Required<TelemetryProvider>,
+  'trackProactiveGreetingEnrolled'
+> & {
+  trackProactiveGreetingEnrolled(
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal?: AbortSignal,
+  ): Promise<boolean>
+}
 
 /**
  * Telemetry event constants
@@ -2011,6 +2900,8 @@ export const TelemetryEvents = {
   USER_AUTH_COMPLETED: AUTH_TELEMETRY_EVENT.authCompleted,
   USER_AUTH_FAILED: AUTH_TELEMETRY_EVENT.authFailed,
   USER_LOGGED_IN: 'app:user_logged_in',
+  CATALOG_TEMPLATES_SESSION_STARTED: 'app:catalog_templates_session_started',
+  CATALOG_TEMPLATES_RECOVERED: 'app:catalog_templates_recovered',
   UNIFIED_AUTH_RETRY_SUCCEEDED: 'auth.unified.request_retry.succeeded',
   UNIFIED_AUTH_RETRY_FAILED: 'auth.unified.request_retry.failed',
   UNIFIED_AUTH_REFRESH_SUCCEEDED: SESSION_TELEMETRY_EVENT.refreshSucceeded,
@@ -2021,6 +2912,9 @@ export const TelemetryEvents = {
   SSO_SIGN_IN_COMPLETED: SSO_TELEMETRY_EVENT.signInCompleted,
   SSO_WORKSPACE_LANDED: SSO_TELEMETRY_EVENT.workspaceLanded,
   IMAGE_LOAD_FAILED: 'app:image_load_failed',
+  WORKFLOW_RUN_IMAGE_OUTPUT_STARTED: 'app:workflow_run_image_output_started',
+  WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED: 'app:workflow_run_image_output_resolved',
+  AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
   BOOTSTRAP_COMPLETE: 'app:bootstrap_complete',
@@ -2048,6 +2942,21 @@ export const TelemetryEvents = {
   AGENT_PAYWALL_SHOWN: 'app:agent_paywall_shown',
   AGENT_PAYWALL_CTA_CLICKED: 'app:agent_paywall_cta_clicked',
 
+  PAYMENT_RECOVERY_SHOWN: 'billing:payment_recovery_shown',
+  PAYMENT_RECOVERY_CLICKED: 'billing:payment_recovery_clicked',
+  BILLING_ADDRESS_CORRECTION_SHOWN: 'billing:address_correction_shown',
+  BILLING_ADDRESS_CORRECTION_CLICKED: 'billing:address_correction_clicked',
+  BILLING_ADDRESS_CORRECTION_SESSION_FAILED:
+    'billing:address_correction_session_failed',
+  BILLING_ADDRESS_CORRECTION_RETURNED: 'billing:address_correction_returned',
+  TAX_EXEMPTION_VIEWED: 'billing:tax_exemption_viewed',
+  TAX_EXEMPTION_UPLOAD_OPENED: 'billing:tax_exemption_upload_opened',
+  TAX_EXEMPTION_SUBMITTED: 'billing:tax_exemption_submitted',
+  TAX_EXEMPTION_UPLOAD_FAILED: 'billing:tax_exemption_upload_failed',
+  AUTO_TOP_UP_SKIP_SHOWN: 'billing:auto_top_up_skip_shown',
+  AUTO_TOP_UP_SKIP_RECOVERY_CLICKED:
+    'billing:auto_top_up_skip_recovery_clicked',
+
   // Canonical Billing Lifecycle
   ...BILLING_TELEMETRY_EVENTS,
 
@@ -2069,6 +2978,8 @@ export const TelemetryEvents = {
   ONBOARDING_TOUR_NUDGE_SHOWN: 'app:onboarding_tour_nudge_shown',
   ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED:
     'app:onboarding_tour_explore_templates_clicked',
+
+  FIRST_RUN_SCREEN_DISMISSED: 'app:first_run_screen_dismissed',
 
   // Email Verification
   USER_EMAIL_VERIFY_OPENED: 'app:user_email_verify_opened',
@@ -2129,7 +3040,12 @@ export const TelemetryEvents = {
 
   // In-App Agent
   AGENT_MESSAGE_FEEDBACK: 'app:agent_message_feedback',
+  AGENT_COMPARE_SHOWN: 'app:agent_compare_shown',
+  AGENT_COMPARE_DRAGGED: 'app:agent_compare_dragged',
+  AGENT_COMPARE_INSPECTED: 'app:agent_compare_inspected',
   AGENT_PANEL_OPENED: 'app:agent_panel_opened',
+  NEW_TAB_SCREEN_SHOWN: 'app:new_tab_screen_shown',
+  NEW_TAB_ACTION: 'app:new_tab_action_taken',
   AGENT_PANEL_CLOSED: 'app:agent_panel_closed',
   AGENT_PANEL_RENDER_STALLED: 'app:agent_panel_render_stalled',
   AGENT_ENTRY_BUTTON_CLICKED: 'app:agent_entry_button_clicked',
@@ -2139,6 +3055,7 @@ export const TelemetryEvents = {
   AGENT_ONBOARDING_SHOWN: 'app:agent_onboarding_shown',
   AGENT_ONBOARDING_STEP: 'app:agent_onboarding_step',
   AGENT_MESSAGE_SENT: 'app:agent_message_sent',
+  EXPERIMENT_EXPOSURE: '$experiment_exposure',
   AGENT_STARTER_PROMPT_CLICKED: 'app:agent_starter_prompt_clicked',
   AGENT_FREE_USE_NOTICE: 'app:agent_free_use_notice',
   AGENT_FREE_USE_EXPOSURE: 'app:agent_free_use_exposure',
@@ -2155,7 +3072,15 @@ export const TelemetryEvents = {
   AGENT_WORKFLOW_BOUND: 'app:agent_workflow_bound',
   AGENT_TARGET_UNAVAILABLE: 'app:agent_target_unavailable',
   AGENT_RUN_APPROVAL_SHOWN: 'app:agent_run_approval_shown',
+  AGENT_RUN_COST_ESTIMATE_SHOWN: 'app:agent_run_cost_estimate_shown',
   AGENT_RUN_APPROVAL_RESOLVED: 'app:agent_run_approval_resolved',
+  AGENT_RUN_APPROVAL_ANSWER_FAILED: 'app:agent_run_approval_answer_failed',
+  AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED:
+    'app:agent_run_approval_recovery_attempted',
+  AGENT_RUN_APPROVAL_RECOVERY_OUTCOME:
+    'app:agent_run_approval_recovery_outcome',
+  AGENT_RUN_APPROVAL_RECOVERY_SKIPPED:
+    'app:agent_run_approval_recovery_skipped',
   AGENT_RUN_MODE_CHANGED: 'app:agent_run_mode_changed',
   AGENT_THREAD_STARTED: 'app:agent_thread_started',
   AGENT_CONSENT_NOT_OFFERED: 'app:agent_consent_not_offered',
@@ -2166,6 +3091,10 @@ export const TelemetryEvents = {
   // Right Side Panel Widget Favorites
   WIDGET_FAVORITE_TOGGLED: 'app:widget_favorite_toggled',
 
+  PROMPT_EDITOR_EXPOSURE: 'app:prompt_editor_exposure',
+  PROMPT_EDITOR_OPENED: 'app:prompt_editor_opened',
+  PROMPT_EDITOR_CLOSED: 'app:prompt_editor_closed',
+
   // Named Values Shadow Diff (Comfy.Workflow.NamedValuesRestore diagnostics)
   NAMED_VALUES_SHADOW_DIFF_MISMATCH: 'app:named_values_shadow_diff_mismatch',
   NAMED_VALUES_SHADOW_DIFF_SUMMARY: 'app:named_values_shadow_diff_summary',
@@ -2173,16 +3102,24 @@ export const TelemetryEvents = {
   // Link deduplication diagnostics
   LINK_DEDUP_DROP: 'app:link_dedup_drop',
 
+  VERSION_UPDATE_SURFACE_SHOWN: 'app:version_update_surface_shown',
+  VERSION_UPDATE_SURFACE_RESOLVED: 'app:version_update_surface_resolved',
+  MESSAGE_LIFECYCLE_RECORDED: 'app:message_lifecycle_recorded',
+
   // Page View
   PAGE_VIEW: 'app:page_view',
 
   // Network
   FETCH_TIMEOUT: 'app:fetch_timeout',
   FETCH_STATUS_RETRY: 'app:fetch_status_retry',
+  JOB_FRAME_UNROUTED: 'app:job_frame_unrouted',
 
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
+  RUN_ON_CLOUD_DIALOG_CLOSED: 'app:run_on_cloud_dialog_closed',
+  RUN_ON_CLOUD_CHECK_STARTED: 'app:run_on_cloud_check_started',
+  RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED: 'app:run_on_cloud_platform_tab_blocked',
 
   LOCAL_MCP_EXPOSED: 'app:local_mcp_exposed',
   LOCAL_MCP_OPENED: 'app:local_mcp_opened',
@@ -2192,8 +3129,35 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_DIALOG_OPENED: 'platform:editor_deploy_opened',
   CUSTOM_DEPLOYMENT_CREATE_CLICKED: 'platform:deployment_create_clicked',
   CUSTOM_DEPLOYMENT_LINK_CLICKED: 'platform:deployment_link_clicked',
+  CUSTOM_DEPLOYMENT_OFFER_SHOWN: 'platform:editor_build_offer_shown',
+  CUSTOM_DEPLOYMENT_OFFER_CLICKED: 'platform:editor_build_offer_clicked',
+  CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
+  CUSTOM_DEPLOYMENT_BUILD_FAILED: 'platform:editor_build_failed',
 
-  WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
+  PROJECTS_SWITCHER_OPENED: 'projects:switcher_opened',
+  PROJECTS_PROJECT_SWITCHED: 'projects:project_switched',
+  PROJECTS_UNSAVED_DIALOG_RESOLVED: 'projects:unsaved_dialog_resolved',
+  PROJECTS_PROJECT_CREATED: 'projects:project_created',
+  PROJECTS_MANAGE_PROJECT_CLICKED: 'projects:manage_project_clicked',
+  PROJECTS_WORKFLOW_COPIED: 'projects:workflow_copied',
+  PROJECTS_COPY_OPENED: 'projects:copy_opened',
+  PROJECTS_WORKFLOW_DELETED: 'projects:workflow_deleted',
+  PROJECTS_OWNER_NOTICE_VIEWED: 'projects:owner_notice_viewed',
+  PROJECTS_ACTION_REFUSED: 'projects:action_refused',
+  PROJECTS_RUN_TARGET_REPICKED: 'projects:run_target_repicked',
+  PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
+  PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
+    'projects:run_target_unavailable_shown',
+  PROJECTS_PROJECT_UPDATED: 'projects:project_updated',
+  PROJECTS_CREATE_BLOCKED_SHOWN: 'projects:create_blocked_shown',
+  PROJECTS_UPGRADE_CLICKED: 'projects:upgrade_clicked',
+
+  LINEAGE_PANEL_OPENED: 'lineage:panel_opened',
+  LINEAGE_INPUTS_VIEWED: 'lineage:inputs_viewed',
+  LINEAGE_PIN_VIEWED: 'lineage:pin_viewed',
+  LINEAGE_EXPORT_CREATED: 'lineage:export_created',
+
+  WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
 } as const
 
 export type TelemetryEventName =
@@ -2213,14 +3177,14 @@ export const OnboardingTourEvents: Record<
   skipped: TelemetryEvents.ONBOARDING_TOUR_SKIPPED,
   nudge_shown: TelemetryEvents.ONBOARDING_TOUR_NUDGE_SHOWN,
   explore_templates_clicked:
-    TelemetryEvents.ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED
+    TelemetryEvents.ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED,
 }
 
 export const CANCELLATION_STAGE_EVENTS = {
   flow_opened: TelemetryEvents.SUBSCRIPTION_CANCEL_FLOW_OPENED,
   confirmed: TelemetryEvents.SUBSCRIPTION_CANCEL_CONFIRMED,
   abandoned: TelemetryEvents.SUBSCRIPTION_CANCEL_ABANDONED,
-  failed: TelemetryEvents.SUBSCRIPTION_CANCEL_FAILED
+  failed: TelemetryEvents.SUBSCRIPTION_CANCEL_FAILED,
 } as const
 
 const executionTriggerSources = [
@@ -2229,13 +3193,13 @@ const executionTriggerSources = [
   'legacy_ui',
   'unknown',
   'linear',
-  'auto_queue'
+  'auto_queue',
 ] as const
 
 export type ExecutionTriggerSource = (typeof executionTriggerSources)[number]
 
 export function normalizeExecutionTriggerSource(
-  value: unknown
+  value: unknown,
 ): ExecutionTriggerSource {
   return (
     executionTriggerSources.find((triggerSource) => triggerSource === value) ??
@@ -2255,6 +3219,7 @@ export type TelemetryEventProperties =
   | WebSessionTelemetryEvent['properties']
   | SsoTelemetryEvent['properties']
   | ImageLoadFailureMetadata
+  | AgentReplyMediaLoadFailureMetadata
   | AssetDownloadMetadata
   | BootstrapCompleteMetadata
   | SurveyResponses
@@ -2280,10 +3245,18 @@ export type TelemetryEventProperties =
   | RunOnCloudTelemetryEvent['properties']
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
+  | Exclude<ProjectsTelemetryEvent['properties'], undefined>
+  | LineageTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata
+  | PromptEditorExposureMetadata
+  | PromptEditorOpenedMetadata
+  | PromptEditorClosedMetadata
   | NamedValuesShadowDiffMismatchMetadata
   | NamedValuesShadowDiffSummaryMetadata
   | LinkDedupDropMetadata
+  | VersionUpdateSurfaceShownMetadata
+  | VersionUpdateSurfaceResolvedMetadata
+  | MessageLifecycleRecordedMetadata
   | HelpCenterOpenedMetadata
   | HelpResourceClickedMetadata
   | HelpCenterClosedMetadata
@@ -2298,10 +3271,21 @@ export type TelemetryEventProperties =
   | SubscriptionSuccessMetadata
   | WorkspaceInviteFailedMetadata
   | BillingTelemetryEvent
+  | PaymentRecoveryShownMetadata
+  | PaymentRecoveryClickedMetadata
+  | BillingAddressCorrectionMetadata
+  | BillingAddressSessionFailedMetadata
+  | BillingAddressReturnedMetadata
+  | TaxExemptionStatusMetadata
+  | TaxExemptionSubmittedMetadata
+  | TaxExemptionUploadFailedMetadata
+  | AutoTopUpSkipShownMetadata
+  | AutoTopUpSkipRecoveryClickedMetadata
   | CheckoutJourneyTelemetryEventPayload
   | AgentPaywallShownMetadata
   | AgentPaywallCtaMetadata
   | AgentCreditTransitionNoticeMetadata
   | FetchTimeoutMetadata
   | FetchStatusRetryMetadata
+  | UnroutableJobFrameMetadata
   | WorkspaceScopeMismatchMetadata

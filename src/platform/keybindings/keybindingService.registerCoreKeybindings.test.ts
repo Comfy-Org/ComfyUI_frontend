@@ -1,7 +1,7 @@
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { describe, expect, it } from 'vitest'
 
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 
 describe('keybindingService - registerCoreKeybindings', () => {
   it('can run again when GraphView remounts', () => {

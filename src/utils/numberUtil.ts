@@ -22,7 +22,7 @@ export const formatPercent0 = (locale: string, value0to100: number): string => {
   const v = clampPercentInt(value0to100)
   return new Intl.NumberFormat(locale, {
     style: 'percent',
-    maximumFractionDigits: 0
+    maximumFractionDigits: 0,
   }).format((v || 0) / 100)
 }
 
@@ -39,14 +39,14 @@ export const formatPercent0 = (locale: string, value0to100: number): string => {
 export const formatCurrencyCents = (
   locale: string,
   cents: number,
-  currency: string
+  currency: string,
 ): string => {
   const hasFractionalCents = cents % 100 !== 0
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currency.toUpperCase(),
     minimumFractionDigits: hasFractionalCents ? 2 : 0,
-    maximumFractionDigits: hasFractionalCents ? 2 : 0
+    maximumFractionDigits: hasFractionalCents ? 2 : 0,
   }).format(cents / 100)
 }
 

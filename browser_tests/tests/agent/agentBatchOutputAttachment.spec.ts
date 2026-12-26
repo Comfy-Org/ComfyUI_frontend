@@ -1,12 +1,11 @@
+import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-
-import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { assetPath } from '@e2e/fixtures/utils/paths'
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
 test.use({ connectWebSocketToServer: false })
 
@@ -25,7 +24,7 @@ test(
   { tag: ['@cloud', '@agent', '@ui'] },
   async ({ page, promptHistory }) => {
     const droppedFilename = 'ComfyUI_00002_.png'
-    const correctPreviewPath = '/assets/asset-e2e-batch-output-2/content'
+    const correctPreviewPath = '/api/assets/asset-e2e-batch-output-2/content'
 
     // The correct preview (what `previewUrl` already points at, captured from
     // the dragged card at drop time) vs. what `splitAttachments`' `ref`-based
@@ -33,18 +32,18 @@ test(
     // (32x32 vs 64x64) so a passing test can tell them apart by more than
     // just "an image loaded".
     await page.route(`**${correctPreviewPath}`, (route) =>
-      route.fulfill({ path: assetPath('image32x32.webp') })
+      route.fulfill({ path: assetPath('image32x32.webp') }),
     )
     await page.route(
       `**/view?filename=${droppedFilename}&type=input`,
-      (route) => route.fulfill({ path: assetPath('image64x64.webp') })
+      (route) => route.fulfill({ path: assetPath('image64x64.webp') }),
     )
 
     const panel = await new AgentPanel(page).open()
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
 
@@ -65,17 +64,17 @@ test(
               type: 'output',
               attachment_ref: filename,
               media_kind: 'image',
-              preview_url: previewUrl
-            })
+              preview_url: previewUrl,
+            }),
           )
           return dataTransfer
         },
         {
           mime: MIME_ASSET_INFO,
           filename: droppedFilename,
-          previewUrl: correctPreviewUrl
-        }
-      )
+          previewUrl: correctPreviewUrl,
+        },
+      ),
     })
 
     const composer = panel.getByRole('textbox', { name: AGENT_COMPOSER_LABEL })
@@ -110,11 +109,11 @@ test(
     // image rendered, not the other (64x64) fixture.
     await image.evaluate((el: HTMLImageElement) => el.decode())
     const naturalWidth = await image.evaluate(
-      (el: HTMLImageElement) => el.naturalWidth
+      (el: HTMLImageElement) => el.naturalWidth,
     )
     await bubble
       .locator('..')
       .screenshot({ path: 'test-results/batch-output-attachment.png' })
     expect(naturalWidth).toBe(32)
-  }
+  },
 )

@@ -1,47 +1,58 @@
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, watchSyncEffect } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { LGraph, LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   cleanupComplexPromotionFixtureNodeType,
   createTestSubgraph,
   resetSubgraphFixtureState,
-  setupComplexPromotionFixture
+  setupComplexPromotionFixture,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type { WidgetUiCallbacks } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
 import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
+import type { ProcessedWidget } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
+import { app } from '@/scripts/app'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useLinkStore } from '@/stores/linkStore'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
-import {
-  createNodeExecutionId,
-  createNodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import {
-  toOwningGraphId,
-  toRootGraphId
-} from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+
+vi.mock(import('@/scripts/app'))
 
 const GRAPH_ID = 'graph-test'
 
+function computeOnAppGraph(
+  options: Parameters<typeof computeProcessedWidgets>[0],
+) {
+  vi.mocked(app).rootGraphOrUndefined = options.rootGraph ?? undefined
+  return computeProcessedWidgets(options)
+}
+
 function createMockWidget(
-  overrides: Partial<IBaseWidget> & { widgetId?: WidgetId } = {}
+  overrides: Partial<IBaseWidget> & { widgetId?: WidgetId } = {},
 ): IBaseWidget {
   const { widgetId: id, ...rest } = overrides
   const widget: IBaseWidget = {
@@ -50,12 +61,12 @@ function createMockWidget(
     options: {},
     value: 'value',
     y: 0,
-    ...rest
+    ...rest,
   }
   if (id) {
     Object.defineProperty(widget, 'widgetId', {
       value: id,
-      configurable: true
+      configurable: true,
     })
   }
   return widget
@@ -64,7 +75,7 @@ function createMockWidget(
 function createNode(
   widgets: IBaseWidget[],
   id: NodeId = toNodeId(1),
-  type = 'TestNode'
+  type = 'TestNode',
 ): LGraphNode {
   const node = new LGraphNode(type, type)
   node.id = id
@@ -75,7 +86,7 @@ function createNode(
 function createGraphWithNode(
   widgets: IBaseWidget[],
   id: NodeId = toNodeId(1),
-  type = 'TestNode'
+  type = 'TestNode',
 ): { graph: LGraph; node: LGraphNode } {
   const graph = new LGraph()
   graph.id = GRAPH_ID
@@ -84,9 +95,9 @@ function createGraphWithNode(
   return { graph, node }
 }
 
-const noopUi = {
-  getTooltipText: () => '',
-  handleNodeRightClick: () => {}
+const testUi: WidgetUiCallbacks = {
+  getTooltipText: ({ tooltip }) => tooltip ?? '',
+  handleNodeRightClick: () => {},
 }
 
 function registerWidgetState(
@@ -97,7 +108,7 @@ function registerWidgetState(
     label?: string
     options?: IBaseWidget['options']
   } = {},
-  renderState: WidgetRenderState = {}
+  renderState: WidgetRenderState = {},
 ) {
   return useWidgetValueStore().registerWidget(
     id,
@@ -105,9 +116,9 @@ function registerWidgetState(
       type: init.type ?? 'combo',
       value: 'value' in init ? init.value : 'value',
       label: init.label,
-      options: init.options ?? {}
+      options: init.options ?? {},
     },
-    renderState
+    renderState,
   )
 }
 
@@ -117,7 +128,7 @@ function processWidgets({
   nodeType = 'TestNode',
   showAdvanced = false,
   subgraphId,
-  rootGraph = null
+  rootGraph = null,
 }: {
   widgetIds: readonly WidgetId[]
   nodeId?: NodeId
@@ -126,7 +137,7 @@ function processWidgets({
   subgraphId?: string | null
   rootGraph?: LGraph | null
 }) {
-  return computeProcessedWidgets({
+  return computeOnAppGraph({
     nodeData: {
       id: nodeId,
       graphId: subgraphId ?? GRAPH_ID,
@@ -136,14 +147,14 @@ function processWidgets({
       flags: {},
       inputs: [],
       outputs: [],
-      properties: {}
+      properties: {},
     },
     widgetIds,
     graphId: GRAPH_ID,
     showAdvanced,
     isGraphReady: rootGraph !== null,
     rootGraph,
-    ui: noopUi
+    ui: testUi,
   })
 }
 
@@ -155,14 +166,14 @@ describe('widget slot ownership', () => {
     node.addInput('model', 'MODEL')
     node.addWidget('custom', 'model', null, () => {})
 
-    const [processedWidget] = computeProcessedWidgets({
+    const [processedWidget] = computeOnAppGraph({
       nodeData: node._state,
       widgetIds: undefined,
       graphId: GRAPH_ID,
       showAdvanced: false,
       isGraphReady: true,
       rootGraph: graph,
-      ui: noopUi
+      ui: testUi,
     })
 
     expect(processedWidget.slotMetadata).toBeUndefined()
@@ -182,7 +193,7 @@ describe('widget slot ownership', () => {
       useLinkStore().registerLink(
         {
           rootGraphId: toRootGraphId(GRAPH_ID),
-          owningGraphId: toOwningGraphId(GRAPH_ID)
+          owningGraphId: toOwningGraphId(GRAPH_ID),
         },
         {
           id: toLinkId(1),
@@ -191,28 +202,28 @@ describe('widget slot ownership', () => {
           originSlot: 0,
           targetNodeId: nodeId,
           targetSlot: 0,
-          type: 'MODEL'
-        }
+          type: 'MODEL',
+        },
       )
 
-      const [processedWidget] = computeProcessedWidgets({
+      const [processedWidget] = computeOnAppGraph({
         nodeData: node._state,
         widgetIds: undefined,
         graphId: GRAPH_ID,
         showAdvanced: false,
         isGraphReady: true,
         rootGraph: graph,
-        ui: noopUi
+        ui: testUi,
       })
 
       if (ownership !== 'none') {
         expect(processedWidget.slotMetadata?.linked).toBe(true)
-        expect(processedWidget.simplified.options?.disabled).toBe(true)
+        expect(processedWidget.disabled).toBe(true)
       } else {
         expect(processedWidget.slotMetadata).toBeUndefined()
-        expect(processedWidget.simplified.options?.disabled).not.toBe(true)
+        expect(processedWidget.disabled).not.toBe(true)
       }
-    }
+    },
   )
 
   it('uses the first same-named widget input slot', () => {
@@ -224,19 +235,19 @@ describe('widget slot ownership', () => {
         name: 'value',
         type: 'STRING',
         widget: { name: 'value' },
-        boundingRect: [0, 0, 0, 0]
+        boundingRect: [0, 0, 0, 0],
       },
       {
         name: 'value',
         type: 'STRING',
         widget: { name: 'value' },
-        boundingRect: [0, 0, 0, 0]
-      }
+        boundingRect: [0, 0, 0, 0],
+      },
     ]
     useLinkStore().registerLink(
       {
         rootGraphId: toRootGraphId(GRAPH_ID),
-        owningGraphId: toOwningGraphId(GRAPH_ID)
+        owningGraphId: toOwningGraphId(GRAPH_ID),
       },
       {
         id: toLinkId(1),
@@ -245,25 +256,25 @@ describe('widget slot ownership', () => {
         originSlot: 0,
         targetNodeId: nodeId,
         targetSlot: 1,
-        type: 'STRING'
-      }
+        type: 'STRING',
+      },
     )
     const id = widget.widgetId
-    if (!id) throw new Error('Missing widget ID')
+    assert.exists(id, 'Missing widget ID')
 
-    const [processedWidget] = computeProcessedWidgets({
+    const [processedWidget] = computeOnAppGraph({
       nodeData: node._state,
       widgetIds: [id],
       graphId: GRAPH_ID,
       showAdvanced: false,
       isGraphReady: true,
       rootGraph: graph,
-      ui: noopUi
+      ui: testUi,
     })
 
     expect(processedWidget.slotMetadata).toMatchObject({
       index: 0,
-      linked: false
+      linked: false,
     })
   })
 })
@@ -273,7 +284,7 @@ describe('widget visibility', () => {
 
   function visibilityOf(
     options: IBaseWidget['options'],
-    { showAdvanced = false, linked = false } = {}
+    { showAdvanced = false, linked = false } = {},
   ): boolean | undefined {
     const nodeId = toNodeId(1)
     const id = widgetId(GRAPH_ID, nodeId, 'w')
@@ -288,7 +299,7 @@ describe('widget visibility', () => {
       name: 'w',
       type: 'text',
       options,
-      widgetId: id
+      widgetId: id,
     })
     const { graph, node } = createGraphWithNode([widget], nodeId)
     node.inputs = [
@@ -297,13 +308,13 @@ describe('widget visibility', () => {
         type: 'STRING',
         widget: { name: 'w' },
         link: toLinkId(1),
-        boundingRect: [0, 0, 0, 0]
-      }
+        boundingRect: [0, 0, 0, 0],
+      },
     ]
     useLinkStore().registerLink(
       {
         rootGraphId: toRootGraphId(GRAPH_ID),
-        owningGraphId: toOwningGraphId(GRAPH_ID)
+        owningGraphId: toOwningGraphId(GRAPH_ID),
       },
       {
         id: toLinkId(1),
@@ -312,14 +323,14 @@ describe('widget visibility', () => {
         originSlot: 0,
         targetNodeId: nodeId,
         targetSlot: 0,
-        type: 'STRING'
-      }
+        type: 'STRING',
+      },
     )
     return processWidgets({
       widgetIds: [id],
       showAdvanced,
       nodeId,
-      rootGraph: graph
+      rootGraph: graph,
     })[0]?.visible
   }
 
@@ -337,15 +348,15 @@ describe('widget visibility', () => {
           name,
           type: 'INT',
           widget: { name },
-          boundingRect: [0, 0, 0, 0]
-        }
+          boundingRect: [0, 0, 0, 0],
+        },
       ]
       const id = widget.widgetId
       if (!id) throw new Error('Expected widget registration to succeed')
       return {
         widget,
         process: () =>
-          processWidgets({ widgetIds: [id], nodeId, rootGraph: graph })[0]
+          processWidgets({ widgetIds: [id], nodeId, rootGraph: graph })[0],
       }
     }
 
@@ -360,7 +371,7 @@ describe('widget visibility', () => {
         index: 0,
         type: 'INT',
         linked: false,
-        promoted: false
+        promoted: false,
       })
       expect(processed.visible).toBe(false)
       expect(processed.suppressedByConnection).toBe(false)
@@ -381,12 +392,12 @@ describe('widget visibility', () => {
       widget.type = fromAny('converted-widget')
 
       const processed = process()
-      expect(processed.simplified.type).toBe('converted-widget')
+      expect(processed.type).toBe('converted-widget')
       expect(processed.slotMetadata).toEqual({
         index: 0,
         type: 'INT',
         linked: false,
-        promoted: false
+        promoted: false,
       })
     })
   })
@@ -416,9 +427,9 @@ describe('widget visibility', () => {
     const id = widgetId(GRAPH_ID, toNodeId(1), 'w')
     registerWidgetState(id, { type: 'text', options: { canvasOnly: true } })
     const visibility = useWidgetValueStore().getWidgetVisibility(id)
-    if (!visibility) throw new Error('Missing visibility component')
+    assert.exists(visibility, 'Missing visibility component')
     const visible = computed(
-      () => processWidgets({ widgetIds: [id] })[0]?.visible
+      () => processWidgets({ widgetIds: [id] })[0]?.visible,
     )
 
     expect(visible.value).toBe(false)
@@ -430,7 +441,7 @@ describe('widget visibility', () => {
     const id = widgetId(GRAPH_ID, toNodeId(1), 'w')
     registerWidgetState(id, { type: 'text' })
     const visibility = useWidgetValueStore().getWidgetVisibility(id)
-    if (!visibility) throw new Error('Missing visibility component')
+    assert.exists(visibility, 'Missing visibility component')
     visibility.suppression.byConnection = true
 
     const [processed] = processWidgets({ widgetIds: [id] })
@@ -440,45 +451,52 @@ describe('widget visibility', () => {
 })
 
 describe('widget error state', () => {
-  beforeEach(() => {})
+  let rootGraph: LGraph
+  let rootId: RootGraphId
+
+  beforeEach(() => {
+    rootGraph = new LGraph()
+    rootGraph.id = GRAPH_ID
+    rootId = toRootGraphId(rootGraph.id)
+  })
 
   function processWidgetNamed(name: string) {
     const id = widgetId(GRAPH_ID, toNodeId(1), name)
     registerWidgetState(id, { type: 'combo' })
-    return processWidgets({ widgetIds: [id] })[0]
+    return processWidgets({ widgetIds: [id], rootGraph })[0]
   }
 
   it.for([
     {
       kind: 'model',
       setMissing: () =>
-        useMissingModelStore().setMissingModels([
+        useMissingModelStore().setMissingModels(rootId, [
           {
             nodeId: 1,
             nodeType: 'TestNode',
             widgetName: 'file',
             name: 'missing.safetensors',
             isAssetSupported: false,
-            isMissing: true
-          }
+            isMissing: true,
+          },
         ]),
-      clear: () => useMissingModelStore().clearMissingModels()
+      clear: () => useMissingModelStore().clearMissingModels(rootId),
     },
     {
       kind: 'media',
       setMissing: () =>
-        useMissingMediaStore().setMissingMedia([
+        useMissingMediaStore().setMissingMedia(rootId, [
           {
             nodeId: createNodeExecutionId([1]),
             nodeType: 'TestNode',
             widgetName: 'file',
             name: 'missing.png',
             mediaType: 'image',
-            isMissing: true
-          }
+            isMissing: true,
+          },
         ]),
-      clear: () => useMissingMediaStore().clearMissingMedia()
-    }
+      clear: () => useMissingMediaStore().clearMissingMedia(rootId),
+    },
   ])(
     'updates $kind errors without rebuilding widget arrays or notifying unrelated readers',
     ({ setMissing, clear }, { onTestFinished }) => {
@@ -486,11 +504,17 @@ describe('widget error state', () => {
       const secondId = widgetId(GRAPH_ID, toNodeId(2), 'file')
       registerWidgetState(firstId)
       registerWidgetState(secondId)
-      processWidgets({ widgetIds: [firstId] })
-      processWidgets({ widgetIds: [secondId], nodeId: toNodeId(2) })
-      const first = computed(() => processWidgets({ widgetIds: [firstId] }))
+      processWidgets({ widgetIds: [firstId], rootGraph })
+      processWidgets({ widgetIds: [secondId], nodeId: toNodeId(2), rootGraph })
+      const first = computed(() =>
+        processWidgets({ widgetIds: [firstId], rootGraph }),
+      )
       const second = computed(() =>
-        processWidgets({ widgetIds: [secondId], nodeId: toNodeId(2) })
+        processWidgets({
+          widgetIds: [secondId],
+          nodeId: toNodeId(2),
+          rootGraph,
+        }),
       )
       const initialFirst = first.value
       const initialSecond = second.value
@@ -500,10 +524,10 @@ describe('widget error state', () => {
       onTestFinished(() => scope.stop())
       scope.run(() => {
         watchSyncEffect(() =>
-          firstErrors.push(first.value.map((widget) => widget.hasError))
+          firstErrors.push(first.value.map((widget) => widget.hasError)),
         )
         watchSyncEffect(() =>
-          secondErrors.push(second.value.map((widget) => widget.hasError))
+          secondErrors.push(second.value.map((widget) => widget.hasError)),
         )
       })
 
@@ -520,7 +544,7 @@ describe('widget error state', () => {
       expect(secondErrors).toEqual([[false]])
       expect(first.value).toBe(initialFirst)
       expect(second.value).toBe(initialSecond)
-    }
+    },
   )
 
   it('reports no error when the node has none', () => {
@@ -528,26 +552,26 @@ describe('widget error state', () => {
   })
 
   it('reports an error when the node has a matching input error', () => {
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(rootId, {
       [createNodeExecutionId([toNodeId(1)])]: {
         errors: [
           {
             type: 'required_input_missing',
             message: 'seed is required',
             details: '',
-            extra_info: { input_name: 'seed' }
-          }
+            extra_info: { input_name: 'seed' },
+          },
         ],
         class_type: 'TestNode',
-        dependent_outputs: []
-      }
+        dependent_outputs: [],
+      },
     })
     expect(processWidgetNamed('seed').hasError).toBe(true)
   })
 
   it('reports an error when the widget is a missing model', () => {
     vi.spyOn(useMissingModelStore(), 'isWidgetMissingModel').mockReturnValue(
-      true
+      true,
     )
     expect(processWidgetNamed('ckpt_name').hasError).toBe(true)
   })
@@ -563,13 +587,13 @@ describe('promoted subgraph widgets', () => {
     protected override createPromotedHostWidget(
       input: INodeInputSlot,
       id: WidgetId,
-      sourceWidget: Readonly<IBaseWidget>
+      sourceWidget: Readonly<IBaseWidget>,
     ): IBaseWidget | undefined {
       return createPromotedMultilineWidget({
         subgraphNode: this,
         input,
         widgetId: id,
-        sourceWidget
+        sourceWidget,
       })
     }
   }
@@ -585,24 +609,24 @@ describe('promoted subgraph widgets', () => {
   function processHostWidget(
     graph: LGraph,
     hostNode: SubgraphNode,
-    explicitWidgetIds = true
+    explicitWidgetIds = true,
   ) {
     const id = hostNode.widgets[0]?.widgetId ?? hostNode.inputs[0]?.widgetId
     if (!id) throw new Error('Expected the promoted host widget to be keyed')
-    return computeProcessedWidgets({
+    return computeOnAppGraph({
       nodeData: hostNode._state,
       widgetIds: explicitWidgetIds ? [id] : undefined,
       graphId: graph.id,
       showAdvanced: false,
       isGraphReady: true,
       rootGraph: graph,
-      ui: noopUi
+      ui: testUi,
     })[0]
   }
 
   function setHostWidgetOptions(
     hostNode: SubgraphNode,
-    options: IBaseWidget['options']
+    options: IBaseWidget['options'],
   ) {
     const id = hostNode.widgets[0]?.widgetId
     if (!id) throw new Error('Expected the promoted host widget to be keyed')
@@ -611,31 +635,31 @@ describe('promoted subgraph widgets', () => {
     }
   }
 
-  function recordInteriorError() {
-    useExecutionErrorStore().recordNodeErrors({
+  function recordInteriorError(graph: LGraph) {
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
       [SOURCE_EXECUTION_ID]: {
         errors: [
           {
             type: 'value_not_in_list',
             message: 'Invalid value',
             details: '',
-            extra_info: { input_name: 'string_a' }
-          }
+            extra_info: { input_name: 'string_a' },
+          },
         ],
         class_type: 'StringConcatenate',
-        dependent_outputs: []
-      }
+        dependent_outputs: [],
+      },
     })
   }
 
   it.for([
     { tagName: 'div', expected: getComponent('string') },
-    { tagName: 'textarea', expected: getComponent('customtext') }
+    { tagName: 'textarea', expected: getComponent('customtext') },
   ] as const)(
     'keeps a promoted string widget with a source $tagName on its native editor',
     ({ tagName, expected }) => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'text', type: 'STRING' }]
+        inputs: [{ name: 'text', type: 'STRING' }],
       })
       const graph = subgraph.rootGraph
       const sourceNode = new LGraphNode('Extension text')
@@ -647,8 +671,8 @@ describe('promoted subgraph widgets', () => {
         'string',
         document.createElement(tagName),
         {
-          getValue: () => 'promoted text'
-        }
+          getValue: () => 'promoted text',
+        },
       )
       const hostNode = new DomHostSubgraphNode(graph, subgraph, {
         id: graph.state.lastNodeId + 1,
@@ -660,7 +684,7 @@ describe('promoted subgraph widgets', () => {
         properties: {},
         flags: {},
         mode: 0,
-        order: 0
+        order: 0,
       })
       graph.add(hostNode)
       subgraph.inputNode.slots[0].connect(input, sourceNode)
@@ -668,50 +692,43 @@ describe('promoted subgraph widgets', () => {
       const result = processHostWidget(graph, hostNode)
 
       expect(result.vueComponent).toBe(expected)
-      expect(result.simplified.value).toBe('promoted text')
-    }
+      expect(result.value).toBe('promoted text')
+    },
   )
 
   it('surfaces raw interior errors on the host widget', () => {
     const { graph, hostNode } = setupComplexPromotionFixture()
-    recordInteriorError()
+    recordInteriorError(graph)
 
     expect(processHostWidget(graph, hostNode).hasError).toBe(true)
-  })
-
-  it('resolves the widget locator to the interior source node', () => {
-    const { graph, subgraph, hostNode } = setupComplexPromotionFixture()
-
-    expect(processHostWidget(graph, hostNode).simplified.nodeLocatorId).toBe(
-      createNodeLocatorId(subgraph.id, INTERIOR_ID)
-    )
   })
 
   it('derives promoted sizing from the current concrete source without re-registering the host', () => {
     const { graph, subgraph, hostNode } = setupComplexPromotionFixture()
     const sourceNode = subgraph.getNodeById(INTERIOR_ID)
     const sourceWidget = sourceNode?.widgets?.find(
-      (widget) => widget.name === 'string_a'
+      (widget) => widget.name === 'string_a',
     )
     assert.exists(sourceNode)
     assert.exists(sourceWidget)
     sourceWidget.computeLayoutSize = (node) => ({
       minHeight: node.size[0] / 3,
-      minWidth: 0
+      minWidth: 0,
     })
     sourceNode.size = [183, 100]
-    const processed = processHostWidget(graph, hostNode)
+    hostNode.arrange()
 
-    expect(processed.sizing).toMatchObject({
+    expect(processHostWidget(graph, hostNode).sizing).toMatchObject({
       kind: 'growable',
-      minHeight: 61
+      minHeight: 61,
     })
 
     sourceNode.size = [249, 100]
+    hostNode.arrange()
 
-    expect(processed.sizing).toMatchObject({
+    expect(processHostWidget(graph, hostNode).sizing).toMatchObject({
       kind: 'growable',
-      minHeight: 83
+      minHeight: 83,
     })
   })
 
@@ -730,31 +747,30 @@ describe('promoted subgraph widgets', () => {
       sourceWidget[callback] = () => {
         throw cause
       }
-      const processed = processHostWidget(graph, hostNode)
+      hostNode.arrange()
+      hostNode.arrange()
 
-      expect([processed.sizing, processed.sizing]).toEqual([
-        undefined,
-        undefined
-      ])
+      expect(processHostWidget(graph, hostNode).sizing).toBeUndefined()
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         cause,
         expect.objectContaining({
           errorType: 'error_measuring_widget',
           surface: 'graph',
-          tags: { outcome: 'degraded' }
-        })
+          tags: { outcome: 'degraded' },
+        }),
       )
 
       sourceWidget.computeSize = undefined
       sourceWidget.computeLayoutSize = () => ({ minWidth: 0, minHeight: 67 })
+      hostNode.arrange()
 
-      expect(processed.sizing).toEqual({
+      expect(processHostWidget(graph, hostNode).sizing).toEqual({
         kind: 'growable',
         minWidth: 0,
-        minHeight: 67
+        minHeight: 67,
       })
       expect(sourceWidget.value).toEqual(value)
-    }
+    },
   )
 
   it.for([
@@ -764,32 +780,42 @@ describe('promoted subgraph widgets', () => {
       'stays hidden when explicitly hidden',
       { advanced: true, hidden: true },
       true,
-      false
-    ]
+      false,
+    ],
   ] as const)('%s', ([, options, explicitWidgetIds, visible]) => {
     const { graph, hostNode } = setupComplexPromotionFixture()
     setHostWidgetOptions(hostNode, options)
 
     expect(processHostWidget(graph, hostNode, explicitWidgetIds).visible).toBe(
-      visible
+      visible,
     )
   })
 
   it('clears errors on both the interior source and the host', () => {
     const { graph, hostNode } = setupComplexPromotionFixture()
-    recordInteriorError()
-    const clearSpy = vi.spyOn(
-      useExecutionErrorStore(),
-      'clearWidgetRelatedErrors'
-    )
+    const hostWidget = processHostWidget(graph, hostNode)
+    const invalidValue = (inputName: string) => ({
+      errors: [
+        {
+          type: 'value_not_in_list',
+          message: 'Invalid value',
+          details: '',
+          extra_info: { input_name: inputName },
+        },
+      ],
+      class_type: 'StringConcatenate',
+      dependent_outputs: [],
+    })
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
+      [SOURCE_EXECUTION_ID]: invalidValue('string_a'),
+      [HOST_EXECUTION_ID]: invalidValue(hostWidget.name),
+    })
 
-    processHostWidget(graph, hostNode).updateHandler('fixed')
+    hostWidget.updateHandler('fixed')
 
-    expect(clearSpy.mock.calls.map((call) => call[0])).toStrictEqual([
-      SOURCE_EXECUTION_ID,
-      HOST_EXECUTION_ID
-    ])
-    expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+    expect(
+      useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id)),
+    ).toBeNull()
   })
 })
 
@@ -800,20 +826,20 @@ describe('computeProcessedWidgets', () => {
     registerWidgetState(id, { type: 'text', value: 'before' })
     const missingModelSpy = vi.spyOn(
       useMissingModelStore(),
-      'isWidgetMissingModel'
+      'isWidgetMissingModel',
     )
     const missingMediaSpy = vi.spyOn(
       useMissingMediaStore(),
-      'isWidgetMissingMedia'
+      'isWidgetMissingMedia',
     )
     const clearErrorSpy = vi.spyOn(
       useExecutionErrorStore(),
-      'clearWidgetRelatedErrors'
+      'clearWidgetRelatedErrors',
     )
 
     const [processed] = processWidgets({ widgetIds: [id], nodeId })
 
-    expect(processed.simplified.value).toBe('before')
+    expect(processed.value).toBe('before')
     expect(processed.hasError).toBe(false)
     expect(missingModelSpy).not.toHaveBeenCalled()
     expect(missingMediaSpy).not.toHaveBeenCalled()
@@ -824,39 +850,113 @@ describe('computeProcessedWidgets', () => {
     expect(clearErrorSpy).not.toHaveBeenCalled()
   })
 
-  it('applies advanced border styling to advanced widgets', () => {
-    const id = widgetId(GRAPH_ID, toNodeId(1), 'text')
-    registerWidgetState(id, { type: 'text', options: { advanced: true } })
+  it('serializes folder locks per input without changing widget values or sibling metadata', () => {
+    const id = widgetId(GRAPH_ID, toNodeId(1), 'model')
+    registerWidgetState(id, { type: 'combo', value: 'Other/model.safetensors' })
+    const { node } = createGraphWithNode([
+      createMockWidget({
+        widgetId: id,
+        name: 'model',
+        value: 'Other/model.safetensors',
+      }),
+    ])
+    node.serialize_widgets = true
+    const store = useWidgetValueStore()
+    const sibling = widgetId(GRAPH_ID, node.id, 'sibling')
+    useWidgetFolderLockStore().set(sibling, { directory: ['SDXL'] })
 
-    const result = processWidgets({ widgetIds: [id], showAdvanced: true })
-
-    expect(result[0].simplified.borderStyle).toBe('ring ring-primary')
+    useWidgetFolderLockStore().set(id, { directory: ['MOSS', 'image'] })
+    const saved = node.serialize()
+    expect(saved).toMatchObject({
+      properties: {
+        widget_folder_locks: { model: ['MOSS', 'image'], sibling: ['SDXL'] },
+      },
+      widgets_values: ['Other/model.safetensors'],
+    })
+    store.clearNode(GRAPH_ID, node.id)
+    node.configure(saved)
+    expect(useWidgetFolderLockStore().get(id)?.directory).toEqual([
+      'MOSS',
+      'image',
+    ])
+    expect(node.properties).not.toHaveProperty('widget_folder_locks')
+    useWidgetFolderLockStore().set(id, undefined)
+    expect(node.serialize().properties?.widget_folder_locks).toEqual({
+      sibling: ['SDXL'],
+    })
+    expect(useWidgetFolderLockStore().get(id)).toBeUndefined()
   })
 
-  it('reads widget identity, value, label, and options from widgetId state', () => {
+  it('restores a detached copy under its new node identity without sharing the lock', () => {
+    const { graph, node } = createGraphWithNode([])
+    const originalId = widgetId(GRAPH_ID, node.id, 'model')
+    useWidgetFolderLockStore().set(originalId, { directory: ['MOSS', 'image'] })
+    const saved = node.serialize()
+    const copy = createNode([])
+
+    copy.configure(saved)
+    expect(copy.serialize().properties?.widget_folder_locks).toEqual({
+      model: ['MOSS', 'image'],
+    })
+    graph.add(copy)
+    const copyId = widgetId(GRAPH_ID, copy.id, 'model')
+
+    expect(copyId).not.toBe(originalId)
+    expect(useWidgetFolderLockStore().get(copyId)).toEqual({
+      directory: ['MOSS', 'image'],
+    })
+    expect(copy.properties).not.toHaveProperty('widget_folder_locks')
+    graph.remove(copy)
+    expect(copy.serialize().properties?.widget_folder_locks).toEqual({
+      model: ['MOSS', 'image'],
+    })
+    graph.add(copy)
+    useWidgetFolderLockStore().set(copyId, undefined)
+    expect(copy.serialize().properties).not.toHaveProperty(
+      'widget_folder_locks',
+    )
+    expect(useWidgetFolderLockStore().get(originalId)).toEqual({
+      directory: ['MOSS', 'image'],
+    })
+  })
+
+  it('does not resurrect a detached lock when configuring an unlocked snapshot', () => {
+    const { graph, node } = createGraphWithNode([])
+    const id = widgetId(GRAPH_ID, node.id, 'model')
+    const unlocked = node.serialize()
+    useWidgetFolderLockStore().set(id, { directory: ['MOSS', 'image'] })
+    graph.remove(node)
+
+    node.configure(unlocked)
+    graph.add(node)
+
+    expect(useWidgetFolderLockStore().get(id)).toBeUndefined()
+    expect(node.serialize().properties).not.toHaveProperty(
+      'widget_folder_locks',
+    )
+  })
+
+  it('reads widget identity, value, and label from widgetId state', () => {
     const id = widgetId(GRAPH_ID, toNodeId('host'), 'text')
     registerWidgetState(id, {
       type: 'combo',
       value: 'state value',
       label: 'State Label',
-      options: { values: ['state value'] }
+      options: { values: ['state value'] },
     })
 
     const result = processWidgets({
       widgetIds: [id],
       nodeId: toNodeId('host'),
-      nodeType: 'SubgraphNode'
+      nodeType: 'SubgraphNode',
     })
 
     expect(result[0]).toMatchObject({
       widgetId: id,
       renderKey: `${id}:combo`,
-      simplified: {
-        name: 'text',
-        value: 'state value',
-        label: 'State Label',
-        options: { values: ['state value'] }
-      }
+      name: 'text',
+      value: 'state value',
+      label: 'State Label',
     })
   })
 
@@ -865,15 +965,32 @@ describe('computeProcessedWidgets', () => {
     registerWidgetState(id, {
       type: 'combo',
       value: null,
-      options: {}
+      options: {},
     })
 
     const result = processWidgets({
       widgetIds: [id],
-      nodeId: toNodeId('host')
+      nodeId: toNodeId('host'),
     })
 
-    expect(result[0].simplified.value).toBeNull()
+    expect(result[0].value).toBeNull()
+  })
+
+  it('reflects a value edit without recomputing the processed widgets', () => {
+    const id = widgetId(GRAPH_ID, toNodeId('host'), 'text')
+    registerWidgetState(id, { type: 'text', value: 'before' })
+    const scope = effectScope()
+    const processed = computed(() =>
+      processWidgets({ widgetIds: [id], nodeId: toNodeId('host') }),
+    )
+    const renders: ProcessedWidget[][] = []
+    scope.run(() => watchSyncEffect(() => renders.push(processed.value)))
+
+    useWidgetValueStore().setValue(id, 'after')
+    scope.stop()
+
+    expect(renders).toHaveLength(1)
+    expect(renders[0][0].value).toBe('after')
   })
 
   it('uses the live widget type after runtime changes', () => {
@@ -895,7 +1012,7 @@ describe('computeProcessedWidgets', () => {
       name: 'stack_data',
       type: 'text',
       computeSize: () => [0, -4],
-      draw: () => undefined
+      draw: () => undefined,
     })
     const { graph } = createGraphWithNode([widget])
 
@@ -909,13 +1026,13 @@ describe('computeProcessedWidgets', () => {
     {
       type: 'string',
       options: { vueNodeRenderer: 'native' },
-      expected: getComponent('string')
+      expected: getComponent('string'),
     },
     {
       type: 'HTML',
       options: { vueNodeRenderer: 'native' },
-      expected: WidgetDOM
-    }
+      expected: WidgetDOM,
+    },
   ] as const)(
     'renders DOM type $type with options $options using its declared renderer',
     ({ type, options, expected }) => {
@@ -924,14 +1041,14 @@ describe('computeProcessedWidgets', () => {
         'custom_ui',
         type,
         document.createElement('div'),
-        options
+        options,
       )
       const id = widgetId(GRAPH_ID, node.id, 'custom_ui')
 
       const [result] = processWidgets({ widgetIds: [id], rootGraph: graph })
 
       expect(result.vueComponent).toBe(expected)
-    }
+    },
   )
 
   it('keeps component-backed widgets on their native renderer', () => {
@@ -942,7 +1059,7 @@ describe('computeProcessedWidgets', () => {
       type: 'load3D',
       component: { template: '<div />' },
       inputSpec: { name: 'viewport', type: 'LOAD_3D' },
-      options: {}
+      options: {},
     })
     addWidget(node, widget)
     const id = widgetId(GRAPH_ID, node.id, 'viewport')
@@ -952,23 +1069,6 @@ describe('computeProcessedWidgets', () => {
     expect(result.vueComponent).toBe(getComponent('load3D'))
   })
 
-  it('uses widget state nodeId for simplified widget locator', () => {
-    const subgraphId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
-    const id = widgetId(GRAPH_ID, toNodeId('inner-node'), 'text')
-    registerWidgetState(id, { type: 'combo', value: 'a', options: {} })
-
-    const result = processWidgets({
-      widgetIds: [id],
-      nodeId: toNodeId('host-node'),
-      nodeType: 'SubgraphNode',
-      subgraphId
-    })
-
-    expect(result[0].simplified.nodeLocatorId).toBe(
-      createNodeLocatorId(subgraphId, toNodeId('inner-node'))
-    )
-  })
-
   it('deduplicates repeated widget ids', () => {
     const id = widgetId(GRAPH_ID, toNodeId(1), 'text')
     registerWidgetState(id, { type: 'text' })
@@ -976,7 +1076,7 @@ describe('computeProcessedWidgets', () => {
     const result = processWidgets({ widgetIds: [id, id] })
 
     expect(result).toHaveLength(1)
-    expect(result[0].simplified.name).toBe('text')
+    expect(result[0].name).toBe('text')
   })
 
   it('keeps distinct widget ids separate even when names match', () => {
@@ -987,13 +1087,13 @@ describe('computeProcessedWidgets', () => {
 
     const result = processWidgets({
       widgetIds: [firstId, secondId],
-      nodeType: 'SubgraphNode'
+      nodeType: 'SubgraphNode',
     })
 
     expect(result).toHaveLength(2)
     expect(result.map((widget) => widget.widgetId)).toStrictEqual([
       firstId,
-      secondId
+      secondId,
     ])
   })
 
@@ -1004,28 +1104,46 @@ describe('computeProcessedWidgets', () => {
       {
         type: 'unknown',
         value: 'model.safetensors',
-        options: { advanced: true }
+        options: { advanced: true },
       },
       {
         isDOMWidget: true,
-        tooltip: 'Choose checkpoint'
-      }
+        tooltip: 'Choose checkpoint',
+      },
     )
 
     const result = processWidgets({
       widgetIds: [id],
       nodeId: toNodeId('host'),
-      showAdvanced: true
+      showAdvanced: true,
     })
 
     expect(result[0]).toMatchObject({
-      simplified: {
-        name: 'display_slot',
-        borderStyle: 'ring ring-primary'
-      }
+      name: 'display_slot',
+      tooltipText: 'Choose checkpoint',
     })
     expect(result[0].vueComponent).toBe(WidgetDOM)
     expect(result[0].sizing).toBeUndefined()
+  })
+
+  it('sizes a widget whose node the canvas has never arranged', () => {
+    const { graph, node } = createGraphWithNode([])
+    node.addCustomWidget(
+      createMockWidget({
+        name: 'notes',
+        type: 'custom',
+        computeLayoutSize: () => ({ minHeight: 120, minWidth: 0 }),
+      }),
+    )
+    const id = widgetId(GRAPH_ID, node.id, 'notes')
+
+    const [processed] = processWidgets({ widgetIds: [id], rootGraph: graph })
+
+    expect(processed.sizing).toEqual({
+      kind: 'growable',
+      minHeight: 120,
+      minWidth: 0,
+    })
   })
 
   it('treats explicit isDOMWidget false as authoritative', () => {
@@ -1061,16 +1179,14 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     const [processed] = processUpdateWidgets([widget])
     processed.updateHandler(42)
 
-    expect(callback).toHaveBeenCalledWith(42, undefined, expect.any(LGraphNode))
+    expect(callback).toHaveBeenCalledWith(
+      42,
+      app.canvas,
+      expect.any(LGraphNode),
+    )
   })
 
   it('fires the live widget callback for a node id carrying a colon that is not a subgraph-scope prefix (insert_workflow remap, PM-1580)', () => {
-    // comfy-multi-player's insert_workflow remaps every inserted node's id
-    // to a derived string with colons unrelated to subgraph scoping
-    // (insert:<opId>:root:node:<originalId>). A colon-rejecting locator-id
-    // path resolves no host LGraphNode for such a node, so the stored
-    // widget value updates but the widget's own callback is silently
-    // skipped.
     const nodeId = toNodeId('insert:abc123:root:node:5')
     const callback = vi.fn()
     const id = widgetId(GRAPH_ID, nodeId, 'seed')
@@ -1081,12 +1197,16 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     const [processed] = processWidgets({
       widgetIds: [id],
       nodeId,
-      rootGraph: graph
+      rootGraph: graph,
     })
     processed.updateHandler(42)
 
     expect(useWidgetValueStore().getWidget(id)?.value).toBe(42)
-    expect(callback).toHaveBeenCalledWith(42, undefined, expect.any(LGraphNode))
+    expect(callback).toHaveBeenCalledWith(
+      42,
+      app.canvas,
+      expect.any(LGraphNode),
+    )
   })
 
   it('updates widgetState.value when store entry exists', () => {
@@ -1099,49 +1219,71 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     expect(useWidgetValueStore().getWidget(id)?.value).toBe(99)
   })
 
-  function seedSeedError() {
-    useExecutionErrorStore().recordNodeErrors({
+  function createBareRootGraph() {
+    const graph = new LGraph()
+    graph.id = GRAPH_ID
+    return graph
+  }
+
+  function seedSeedError(graph: LGraph) {
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
       [createNodeExecutionId([NODE_ID])]: {
         errors: [
           {
             type: 'required_input_missing',
             message: 'seed is required',
             details: '',
-            extra_info: { input_name: 'seed' }
-          }
+            extra_info: { input_name: 'seed' },
+          },
         ],
         class_type: 'TestNode',
-        dependent_outputs: []
-      }
+        dependent_outputs: [],
+      },
     })
   }
 
   it('clears execution errors on update', () => {
     const id = widgetId(GRAPH_ID, NODE_ID, 'seed')
     registerWidgetState(id, { type: 'combo', value: 'bad-value' })
-    seedSeedError()
+    const rootGraph = createBareRootGraph()
+    seedSeedError(rootGraph)
 
-    const [processed] = processWidgets({ widgetIds: [id], nodeId: NODE_ID })
+    const [processed] = processWidgets({
+      widgetIds: [id],
+      nodeId: NODE_ID,
+      rootGraph,
+    })
     expect(processed.hasError).toBe(true)
 
     processed.updateHandler('fixed-value')
 
-    const [afterUpdate] = processWidgets({ widgetIds: [id], nodeId: NODE_ID })
+    const [afterUpdate] = processWidgets({
+      widgetIds: [id],
+      nodeId: NODE_ID,
+      rootGraph,
+    })
     expect(afterUpdate.hasError).toBe(false)
   })
 
-  it('clears execution errors from simplified callback without a live widget', () => {
+  it('clears execution errors from the update handler without a live widget', () => {
     const id = widgetId(GRAPH_ID, NODE_ID, 'seed')
     registerWidgetState(id, { type: 'combo', value: 'bad-value' })
-    seedSeedError()
+    const rootGraph = createBareRootGraph()
+    seedSeedError(rootGraph)
 
-    const [processed] = processWidgets({ widgetIds: [id], nodeId: NODE_ID })
-    expect(processed.simplified.callback).toBe(processed.updateHandler)
-
-    processed.simplified.callback?.('fixed-value')
+    const [processed] = processWidgets({
+      widgetIds: [id],
+      nodeId: NODE_ID,
+      rootGraph,
+    })
+    processed.updateHandler('fixed-value')
 
     expect(useWidgetValueStore().getWidget(id)?.value).toBe('fixed-value')
-    const [afterUpdate] = processWidgets({ widgetIds: [id], nodeId: NODE_ID })
+    const [afterUpdate] = processWidgets({
+      widgetIds: [id],
+      nodeId: NODE_ID,
+      rootGraph,
+    })
     expect(afterUpdate.hasError).toBe(false)
   })
 })
@@ -1155,19 +1297,19 @@ describe('live widget update handler', () => {
     const liveWidget = createMockWidget({
       widgetId: id,
       name: 'test_widget',
-      callback
+      callback,
     })
     const { graph } = createGraphWithNode([liveWidget], toNodeId(1))
     registerWidgetState(id, {
       type: 'combo',
       value: 'x',
-      options: { values: ['x'] }
+      options: { values: ['x'] },
     })
 
     const [processed] = processWidgets({
       widgetIds: [id],
       nodeId: toNodeId(1),
-      rootGraph: graph
+      rootGraph: graph,
     })
 
     processed.updateHandler(null)
