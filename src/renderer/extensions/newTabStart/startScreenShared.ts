@@ -2,6 +2,7 @@ import { useElementBounding } from '@vueuse/core'
 import { computed } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 /** Shared layout column width across chips, search bar and lists. */
 export const START_SCREEN_COLUMN = 'max-w-xl'
@@ -82,7 +83,7 @@ function toBox(bounds: ReturnType<typeof useElementBounding>): Box {
 /** Inline positioning covering the canvas and the side panel hidden by the start screen. */
 export function useStartScreenArea() {
   const settingStore = useSettingStore()
-  // The main panel also contains the docked Agent, which must stay interactive.
+  const agentPanel = useAgentPanelStore()
   const canvas = useElementBounding(() =>
     document.getElementById('graph-workspace'),
   )
@@ -94,9 +95,10 @@ export function useStartScreenArea() {
     ),
   )
   return computed(() => {
+    const agentDocked = agentPanel.isVisible && !agentPanel.isOverlay
     const box = startScreenBox(
       toBox(canvas),
-      sidePanel.width.value > 0 ? toBox(sidePanel) : null,
+      !agentDocked && sidePanel.width.value > 0 ? toBox(sidePanel) : null,
     )
     return {
       top: `${box.top}px`,
