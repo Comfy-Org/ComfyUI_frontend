@@ -1,9 +1,10 @@
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import * as workflowService from '@/platform/workflow/core/services/workflowService'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
@@ -36,6 +37,14 @@ vi.mock(import('@/platform/workflow/core/services/workflowService'), {
   spy: true,
 })
 
+const liveApp = vi.hoisted(() => ({
+  isGraphReady: true,
+  rootGraphOrUndefined: undefined as LGraph | undefined,
+}))
+vi.mock(import('@/scripts/appInstance'), () => ({
+  useApp: () => fromPartial(liveApp),
+}))
+
 function crdtStatus(overrides: Partial<AgentCrdtStatus> = {}): AgentCrdtStatus {
   return {
     enabled: true,
@@ -65,8 +74,12 @@ function setup({
   active = true,
   status = crdtStatus(),
   openWorkflowsHoldingNode = () => [],
+  hasCanvas = false,
+  boundOrOpenWorkflowFor = () => null,
 }: {
   bound?: string | null
+  hasCanvas?: boolean
+  boundOrOpenWorkflowFor?: Options['boundOrOpenWorkflowFor']
   openWorkflowsHoldingNode?: Options['openWorkflowsHoldingNode']
   active?: boolean
   status?: AgentCrdtStatus
@@ -111,7 +124,7 @@ function setup({
         sync = useAgentDocumentSync({
           transport,
           renderer: {
-            hasCanvas: () => false,
+            hasCanvas: () => hasCanvas,
             withRemoteActor: (_actor, fn) => fn(),
             viewportBounds: () => null,
           },
@@ -119,9 +132,7 @@ function setup({
           isBoundWorkflowActive: computed(() => boundActive.value),
           userId,
           isTurnIdle: () => true,
-          boundOrOpenWorkflowFor: (): ReturnType<
-            Options['boundOrOpenWorkflowFor']
-          > => null,
+          boundOrOpenWorkflowFor,
           canvasFor: () => null,
           boundRootGraphId: () => null,
           visibleWorkflowIdFor: () => null,
@@ -159,6 +170,61 @@ function setup({
 }
 
 describe(useAgentDocumentSync, () => {
+  beforeEach(() => {
+    liveApp.isGraphReady = true
+    liveApp.rootGraphOrUndefined = undefined
+  })
+
+  it('gives the follower the canvas graph only while it is the followed workflow graph', () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    // New Workflow presents its blank graph while the binding still reads as
+    // active; the follower must not project the bound document onto it.
+    const boundGraph = fromPartial<LGraph>({ id: 'bound-root' })
+    const blankGraph = fromPartial<LGraph>({ id: 'blank-root' })
+    let owned: LGraph | null = boundGraph
+    const { followerOptions, boundWorkflowId } = setup({
+      hasCanvas: true,
+      boundOrOpenWorkflowFor: (id) =>
+        id === 'wf-1' ? fromPartial({ graph: owned }) : null,
+    })
+    const getGraph = followerOptions.getGraph
+    assert.exists(getGraph)
+
+    liveApp.rootGraphOrUndefined = boundGraph
+    expect(getGraph()).toBe(boundGraph)
+    liveApp.rootGraphOrUndefined = blankGraph
+    expect(getGraph()).toBeNull()
+    owned = null
+    expect(getGraph()).toBeNull()
+    owned = boundGraph
+    liveApp.rootGraphOrUndefined = boundGraph
+    boundWorkflowId.value = null
+    expect(getGraph()).toBeNull()
+    boundWorkflowId.value = 'wf-1'
+    liveApp.isGraphReady = false
+    expect(getGraph()).toBeNull()
+  })
+
+  it('withholds the canvas graph while a rebind still projects the previous workflow', () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    const nextGraph = fromPartial<LGraph>({ id: 'next-root' })
+    const { followerOptions, boundWorkflowId, followerStatus } = setup({
+      hasCanvas: true,
+      boundOrOpenWorkflowFor: (id) =>
+        id === 'wf-2' ? fromPartial({ graph: nextGraph }) : null,
+    })
+    const getGraph = followerOptions.getGraph
+    assert.exists(getGraph)
+    liveApp.rootGraphOrUndefined = nextGraph
+
+    boundWorkflowId.value = 'wf-2'
+    expect(getGraph()).toBeNull()
+    followerStatus.value = crdtStatus({ workflowId: 'wf-2' })
+    expect(getGraph()).toBe(nextGraph)
+    followerStatus.value = crdtStatus({ workflowId: null })
+    expect(getGraph()).toBeNull()
+  })
+
   it('installs the panel as the follower consumer for the bound workflow and retains the page session', () => {
     const { transport, boundWorkflowId, followerWorkflowId, followerOptions } =
       setup()

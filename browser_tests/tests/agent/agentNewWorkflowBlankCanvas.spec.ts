@@ -1,0 +1,538 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import {
+  agentTest as test,
+  bootAgentApp,
+  mockAgentTurnApi,
+  mockWorkflowPersistence,
+} from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import {
+  AGENT_SUBGRAPH_HOST_ID,
+  AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
+  AGENT_SUBGRAPH_WORKFLOW_ID,
+  agentSubgraphHostDoc,
+  agentSubgraphNodeDefs,
+} from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+const ORIGINAL_NAME = 'original1619'
+const BLANK_NAME = 'local1619'
+const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
+const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
+const SUBGRAPH_ID = subgraphWorkflow.definitions.subgraphs[0].id
+const LEAVING_NODE_ID = 71
+const AWAY_NODE_ID = 72
+const LATE_NODE_ID = 73
+
+/**
+ * What the visible tab holds: its root node types, the subgraph definitions
+ * its graph has registered, and the ones it would save.
+ */
+function tabContents(page: Page) {
+  return page.evaluate(() => {
+    const root = window.app!.rootGraph
+    const saved = root.serialize()
+    return {
+      nodes: root.nodes.map((node) => node.type).sort(),
+      definitions: [...root.subgraphs.keys()],
+      savedDefinitions: (saved.definitions?.subgraphs ?? []).map((s) => s.id),
+    }
+  })
+}
+
+function rootTexts(page: Page, ids: number[]) {
+  return page.evaluate(
+    (ids) =>
+      ids.map(
+        (id) => window.app!.rootGraph.getNodeById(id)?.widgets?.[0]?.value,
+      ),
+    ids.map(toNodeId),
+  )
+}
+
+/**
+ * Saves each workflow under a fresh cloud id, as the server does, so a saved
+ * blank tab is never listed under the followed workflow's id.
+ */
+async function persistUnderDistinctIds(
+  page: Page,
+  host: ReturnType<typeof agentSubgraphHostDoc>,
+  bodies = new Map<string, string>(),
+) {
+  const ids = new Map<string, string>()
+  await page.route('**/api/userdata?*', (route) => {
+    const url = new URL(route.request().url())
+    if (
+      route.request().method() !== 'GET' ||
+      url.searchParams.get('dir') !== 'workflows'
+    )
+      return route.fallback()
+    return route.fulfill({
+      json: [...bodies].map(([path, body]) => ({
+        path: path.slice('workflows/'.length),
+        modified: Date.now(),
+        size: body.length,
+      })),
+    })
+  })
+  await page.route('**/api/userdata/*', (route) => {
+    const request = route.request()
+    const path = decodeURIComponent(
+      new URL(request.url()).pathname.split('/userdata/')[1],
+    )
+    if (!path.startsWith('workflows/')) return route.fallback()
+    if (request.method() === 'GET') {
+      // Reopen the followed workflow from the host, including any human
+      // edits that were incorrectly routed there while its tab was closed.
+      if (path === `workflows/${ORIGINAL_NAME}.json`)
+        return route.fulfill({ json: host.projection() })
+      const body = bodies.get(path)
+      if (body === undefined) return route.fallback()
+      return route.fulfill({ contentType: 'application/json', body })
+    }
+    if (request.method() !== 'POST') return route.fallback()
+    const name = path.slice('workflows/'.length, -'.json'.length)
+    if (!ids.has(name))
+      ids.set(
+        name,
+        name === ORIGINAL_NAME
+          ? AGENT_SUBGRAPH_WORKFLOW_ID
+          : `16180000-0000-4000-8000-00000000000${ids.size + 1}`,
+      )
+    const body = request.postData() ?? '{}'
+    bodies.set(path, body)
+    return route.fulfill({
+      json: { path, modified: Date.now(), size: body.length },
+    })
+  })
+  await page.route(/\/api\/workflows(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      json: {
+        data: Array.from(ids, ([name, id]) => ({
+          name,
+          id,
+          created_at: '2026-09-01T00:00:00Z',
+          updated_at: '2026-09-01T00:00:00Z',
+          created_by: 'test-user-e2e',
+          latest_version: 1,
+        })),
+        pagination: {
+          has_more: false,
+          limit: 100,
+          offset: 0,
+          total: ids.size,
+        },
+      },
+    }),
+  )
+}
+
+type Persist = (
+  page: Page,
+  host: ReturnType<typeof agentSubgraphHostDoc>,
+) => Promise<void>
+
+/**
+ * Boots the app with the Agent following the subgraph workflow in the first
+ * tab and one confirmed agent edit applied inside it.
+ */
+async function followSubgraphWorkflow(
+  page: Page,
+  agentFlagEnabled: boolean,
+  persist: Persist = (page) =>
+    mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID),
+  humanOps: 'hold' | 'apply' = 'hold',
+) {
+  const host = agentSubgraphHostDoc()
+  const socket = new AgentFollowerHostSocket(
+    page,
+    AGENT_SUBGRAPH_WORKFLOW_ID,
+    host,
+    humanOps,
+  )
+  await socket.install()
+  await page.setViewportSize({ width: 1920, height: 1280 })
+  await bootAgentApp(page, agentFlagEnabled, {
+    onboardingCompleted: true,
+    settings: { 'Comfy.VueNodes.Enabled': true },
+    objectInfo: agentSubgraphNodeDefs,
+    beforeNavigate: async (page) => {
+      await mockAgentTurnApi(page, {
+        message_id: '25406300-0000-4000-8000-000000001615',
+        thread_id: '25406300-0000-4000-8000-000000011615',
+        workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+      })
+      await persist(page, host)
+    },
+  })
+  await loadSeedIntoActiveTab(page, subgraphWorkflow)
+  const panel = new AgentPanel(page)
+  await panel.open()
+  await panel.sendMessage('Edit inside the subgraph')
+  await socket.waitForSubscribe()
+  const nodes = new VueNodeHelpers(page)
+  await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
+
+  await test.step('the followed workflow applies an agent edit', async () => {
+    await nodes.enterSubgraph(HOST_ID)
+    socket.send(
+      host.apply([
+        {
+          op: 'set_widget',
+          node_id: Number(INTERIOR_ID),
+          widget: 'text',
+          inner_widget: 'text',
+          value: 'confirmed inside',
+          path: [HOST_ID, INTERIOR_ID],
+        },
+      ]),
+    )
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (id) =>
+            window.app!.canvas.graph!.getNodeById(id)?.widgets?.[0]?.value,
+          toNodeId(INTERIOR_ID),
+        ),
+      )
+      .toBe('confirmed inside')
+  })
+
+  return { host, socket, nodes }
+}
+
+function addNode(
+  host: ReturnType<typeof agentSubgraphHostDoc>,
+  id: number,
+  text: string,
+) {
+  return host.apply([
+    {
+      op: 'add_node',
+      node_id: id,
+      class_type: 'CLIPTextEncode',
+      pos: [900, 100 + id * 3],
+      node: {
+        id,
+        type: 'CLIPTextEncode',
+        pos: [900, 100 + id * 3],
+        size: [400, 200],
+        flags: {},
+        order: 0,
+        mode: 0,
+        inputs: [
+          { name: 'clip', type: 'CLIP', link: null },
+          {
+            name: 'text',
+            type: 'STRING',
+            widget: { name: 'text' },
+            link: null,
+          },
+        ],
+        outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [] }],
+        properties: {},
+        widgets_values: [text],
+      },
+    },
+  ])
+}
+
+const BLANK = { nodes: [], definitions: [], savedDefinitions: [] }
+
+async function saveTab(
+  page: Page,
+  topbar: Topbar,
+  index: number,
+  name: string,
+) {
+  await topbar.getTab(index).click()
+  await expect(topbar.getTab(index).and(topbar.getActiveTab())).toBeVisible()
+  const saved = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      decodeURIComponent(request.url()).includes(
+        `/userdata/workflows/${name}.json`,
+      ),
+  )
+  await topbar.saveWorkflow(name)
+  const body = (await saved).postDataJSON()
+  await expect(topbar.getActiveTab()).toContainText(name)
+  return body as {
+    nodes: Array<{ id: number; type: string; widgets_values?: unknown[] }>
+    links?: unknown[]
+    definitions?: { subgraphs?: Array<{ id: string }> }
+  }
+}
+
+async function showTab(topbar: Topbar, name: string) {
+  await topbar.getWorkflowTab(name).click()
+  await expect(
+    topbar.getWorkflowTab(name).and(topbar.getActiveTab()),
+  ).toBeVisible()
+}
+
+async function saveBlankTab(page: Page, topbar: Topbar, index: number) {
+  const data = await saveTab(page, topbar, index, `blank1617-${index}`)
+  expect(data.nodes).toEqual([])
+  expect(data.links ?? []).toEqual([])
+  expect(data.definitions?.subgraphs ?? []).toEqual([])
+  await expect.poll(() => tabContents(page)).toEqual(BLANK)
+}
+
+async function expectFollowedTab(
+  page: Page,
+  topbar: Topbar,
+  edits: Record<number, string>,
+) {
+  const ids = Object.keys(edits).map(Number)
+  await topbar.getTab(0).click()
+  await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+  await expect.poll(() => rootTexts(page, ids)).toEqual(Object.values(edits))
+  await expect
+    .poll(() => tabContents(page))
+    .toEqual({
+      nodes: [...ids.map(() => 'CLIPTextEncode'), SUBGRAPH_ID].sort(),
+      definitions: [SUBGRAPH_ID],
+      savedDefinitions: [SUBGRAPH_ID],
+    })
+}
+
+/** Shows a blank tab, delivers `frame` while it is shown, and checks it stays empty. */
+async function expectBlankTab(
+  page: Page,
+  topbar: Topbar,
+  socket: AgentFollowerHostSocket,
+  frame: Parameters<AgentFollowerHostSocket['send']>[0],
+  index: number,
+) {
+  await topbar.getTab(index).click()
+  await expect(topbar.getTab(index).and(topbar.getActiveTab())).toBeVisible()
+  socket.send(frame)
+  await socket.waitForDelivery()
+  await expect
+    .poll(() => tabContents(page), { message: `blank tab ${index}` })
+    .toEqual(BLANK)
+}
+
+test.describe(
+  'Agent New Workflow after following a workflow',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    test('isolates local edits in a new tab after both workflows reopen', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const bodies = new Map<string, string>()
+      const { host, socket, nodes } = await followSubgraphWorkflow(
+        page,
+        agentFlagEnabled,
+        (page, host) => persistUnderDistinctIds(page, host, bodies),
+        'apply',
+      )
+      const topbar = new Topbar(page)
+      const originalSave = await saveTab(page, topbar, 0, ORIGINAL_NAME)
+      expect(originalSave.nodes.map((node) => node.type)).toEqual([SUBGRAPH_ID])
+      expect(originalSave.definitions?.subgraphs?.map((s) => s.id)).toEqual([
+        SUBGRAPH_ID,
+      ])
+      // Reopening uses the live host projection, so check the stored bytes separately.
+      const originalPath = `workflows/${ORIGINAL_NAME}.json`
+      const stored = bodies.get(originalPath)
+      expect(JSON.parse(stored ?? 'null')).toEqual(originalSave)
+      await topbar.newWorkflowButton.click()
+      await topbar.closeWorkflowTab(ORIGINAL_NAME)
+      await expect(topbar.tabs).toHaveCount(1)
+      await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+      await expect.poll(() => tabContents(page)).toEqual(BLANK)
+      const id = await page.evaluate(() => {
+        const node = window.LiteGraph!.createNode('CLIPTextEncode')!
+        node.pos = [300, 300]
+        window.app!.rootGraph.add(node)
+        return String(node.id)
+      })
+      const text = nodes.getNodeLocator(id).locator('textarea').first()
+      await text.fill('only local')
+      await text.blur()
+      socket.send(addNode(host, AWAY_NODE_ID, 'only original'))
+      await socket.waitForDelivery()
+      const local = await saveTab(page, topbar, 0, BLANK_NAME)
+      expect(local.definitions?.subgraphs ?? []).toEqual([])
+      expect(local.nodes.map((n) => n.widgets_values?.[0])).toEqual([
+        'only local',
+      ])
+      await page.evaluate(async (path) => {
+        const store = (window.app!.extensionManager as WorkspaceStore).workflow
+        await store.syncWorkflows()
+        const original = store.getWorkflowByPath(path)
+        if (!original) throw new Error('Saved original missing')
+        await store.openWorkflow(original)
+      }, originalPath)
+      await showTab(topbar, ORIGINAL_NAME)
+      await expect
+        .poll(() => rootTexts(page, [AWAY_NODE_ID]))
+        .toEqual(['only original'])
+      await expect.poll(() => nodes.getNodeCount()).toBe(2)
+      await showTab(topbar, BLANK_NAME)
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(topbar.tabs).toHaveCount(2, { timeout: 30000 })
+      await showTab(topbar, BLANK_NAME)
+      await expect(text).toHaveValue('only local')
+      await expect
+        .poll(() => tabContents(page))
+        .toEqual({ ...BLANK, nodes: ['CLIPTextEncode'] })
+      await showTab(topbar, ORIGINAL_NAME)
+      await expect
+        .poll(() => rootTexts(page, [AWAY_NODE_ID]))
+        .toEqual(['only original'])
+      await expect
+        .poll(() => tabContents(page))
+        .toEqual({
+          nodes: ['CLIPTextEncode', SUBGRAPH_ID].sort(),
+          definitions: [SUBGRAPH_ID],
+          savedDefinitions: [SUBGRAPH_ID],
+        })
+      expect(bodies.get(originalPath)).toBe(stored)
+    })
+
+    // A followed workflow's document must never be projected onto the blank
+    // tab New Workflow opens, while edits the agent makes in the meantime
+    // still reach the followed workflow when the user returns to it.
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5059561033
+    test('keeps the blank tab empty and catches the followed workflow up on return', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const { host, socket, nodes } = await followSubgraphWorkflow(
+        page,
+        agentFlagEnabled,
+      )
+
+      const topbar = new Topbar(page)
+
+      await test.step('user opens New Workflow while the agent keeps editing', async () => {
+        const leaving = addNode(host, LEAVING_NODE_ID, 'sent while leaving')
+        await topbar.newWorkflowButton.click()
+        socket.send(leaving)
+        await expect(topbar.tabs).toHaveCount(2)
+        await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        socket.send(addNode(host, AWAY_NODE_ID, 'sent while away'))
+        await socket.waitForDelivery()
+        await expect.poll(() => tabContents(page)).toEqual(BLANK)
+      })
+
+      await test.step('the followed workflow catches up on return', async () => {
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect
+          .poll(() => rootTexts(page, [LEAVING_NODE_ID, AWAY_NODE_ID]))
+          .toEqual(['sent while leaving', 'sent while away'])
+        await expect
+          .poll(() => tabContents(page))
+          .toEqual({
+            nodes: ['CLIPTextEncode', 'CLIPTextEncode', SUBGRAPH_ID].sort(),
+            definitions: [SUBGRAPH_ID],
+            savedDefinitions: [SUBGRAPH_ID],
+          })
+      })
+
+      await test.step('the blank tab still holds nothing from it', async () => {
+        await topbar.getTab(1).click()
+        await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        await expect.poll(() => nodes.getNodeCount()).toBe(0)
+        socket.send(addNode(host, LATE_NODE_ID, 'sent after the return'))
+        await socket.waitForDelivery()
+        expect(await tabContents(page)).toEqual(BLANK)
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    test('keeps two rapidly opened blank tabs empty across a delayed edit', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, socket } = await followSubgraphWorkflow(
+        page,
+        agentFlagEnabled,
+        persistUnderDistinctIds,
+      )
+      const topbar = new Topbar(page)
+
+      await test.step('a held edit arrives after two New Workflow clicks', async () => {
+        const delayed = addNode(host, AWAY_NODE_ID, 'sent while away')
+        await topbar.newWorkflowButton.click()
+        await topbar.newWorkflowButton.click()
+        await expect(topbar.tabs).toHaveCount(3)
+        await expect(topbar.getTab(2).and(topbar.getActiveTab())).toBeVisible()
+        socket.send(delayed)
+        await socket.waitForDelivery()
+        await expect.poll(() => tabContents(page)).toEqual(BLANK)
+      })
+
+      await test.step('each blank tab saves empty under its own name', async () => {
+        await saveBlankTab(page, topbar, 2)
+        await saveBlankTab(page, topbar, 1)
+      })
+
+      await test.step('cycling through every tab leaves the blank tabs empty', async () => {
+        await expectFollowedTab(page, topbar, {
+          [AWAY_NODE_ID]: 'sent while away',
+        })
+        await expectBlankTab(
+          page,
+          topbar,
+          socket,
+          addNode(host, LATE_NODE_ID, 'late 1'),
+          1,
+        )
+        await expectBlankTab(
+          page,
+          topbar,
+          socket,
+          addNode(host, LATE_NODE_ID + 1, 'late 2'),
+          2,
+        )
+        await expectFollowedTab(page, topbar, {
+          [AWAY_NODE_ID]: 'sent while away',
+          [LATE_NODE_ID]: 'late 1',
+          [LATE_NODE_ID + 1]: 'late 2',
+        })
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    test('keeps the blank tab empty when the followed workflow is closed', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const { host, socket } = await followSubgraphWorkflow(
+        page,
+        agentFlagEnabled,
+      )
+      const topbar = new Topbar(page)
+      await topbar.newWorkflowButton.click()
+      await expect(topbar.tabs).toHaveCount(2)
+      const followedName = (await topbar.getTabNames())[0]
+      await topbar.getTab(0).click()
+      await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+
+      await topbar.closeWorkflowTab(followedName)
+      await page.getByRole('button', { name: 'Close anyway' }).click()
+      await expect(topbar.tabs).toHaveCount(1)
+      socket.send(addNode(host, AWAY_NODE_ID, 'sent after close'))
+      await socket.waitForDelivery()
+      await expect.poll(() => tabContents(page)).toEqual(BLANK)
+    })
+  },
+)
