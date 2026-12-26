@@ -4234,7 +4234,7 @@ export class LiveGraphApplier {
       this.try(context, () => this.keepFeed(graph, doc, link, removed))
     }
     this.try(context, () =>
-      this.retryKeptFeeds(graph, doc, touched, removedIds, context),
+      this.retryKeptFeeds(graph, doc, touched, removedIds, deferred, context),
     )
     for (const link of present.values())
       if (
@@ -4269,8 +4269,10 @@ export class LiveGraphApplier {
   }
 
   /**
-   * Retries the kept cables of each node the frame touches, and of each
-   * kept cable whose refused replacement the frame deletes. Per node, the
+   * Retries the kept cables of each node that held one before this frame,
+   * when the frame touches that node or deletes the refused replacement of
+   * one of its kept cables. A node whose only kept cable this frame made is
+   * not retried: the frame just tried that replacement. Per node, the
    * kept cables come out together and their replacements go in together,
    * since one may only fit once the others are out (a MatchType group holds
    * one type). A kept cable goes for good only when its replacement lands
@@ -4285,13 +4287,15 @@ export class LiveGraphApplier {
     doc: Y.Doc,
     touched: ReadonlySet<string>,
     removedIds: ReadonlySet<number>,
+    keptBefore: ReadonlySet<string>,
     context: RemoteApplyContext,
   ): void {
+    const nodes = this.keptNodesToRetry(graph, touched, removedIds, keptBefore)
     const byTarget = new Map<string, KeptRetry[]>()
     for (const [key, kept] of this.keptFeeds) {
       if (kept.graphId !== graph.id) continue
       const target = String(kept.feed.targetId)
-      if (!touched.has(target) && !removedIds.has(kept.replacedBy)) continue
+      if (!nodes.has(target)) continue
       const live = graph.links.get(toLinkId(kept.feed.id))
       if (
         !live ||
@@ -4313,20 +4317,43 @@ export class LiveGraphApplier {
       this.retryKeptNode(graph, doc, retries, context)
   }
 
+  /**
+   * Nodes that held a kept cable before this frame and that the frame
+   * touches, plus each node whose kept cable's replacement the frame deletes.
+   */
+  private keptNodesToRetry(
+    graph: LGraph,
+    touched: ReadonlySet<string>,
+    removedIds: ReadonlySet<number>,
+    keptBefore: ReadonlySet<string>,
+  ): Set<string> {
+    const nodes = new Set([...touched].filter((id) => keptBefore.has(id)))
+    for (const kept of this.keptFeeds.values())
+      if (kept.graphId === graph.id && removedIds.has(kept.replacedBy))
+        nodes.add(String(kept.feed.targetId))
+    return nodes
+  }
+
   private retryKeptNode(
     graph: LGraph,
     doc: Y.Doc,
     retries: readonly KeptRetry[],
     context: RemoteApplyContext,
   ): void {
-    for (const { feed } of retries) graph.removeLink(toLinkId(feed.id))
+    // Each step is guarded alone: a throwing connection callback must not
+    // skip putting back the cables taken out here.
+    for (const { feed } of retries)
+      this.try(context, () => graph.removeLink(toLinkId(feed.id)))
     const { landed, refused } = this.connectReplacements(
       graph,
       doc,
       retries,
       context,
     )
-    if (refused.every(({ feed }) => restoreLiveFeed(graph, feed))) {
+    const restore = (feed: LinkFeed) =>
+      graph.links.has(toLinkId(feed.id)) ||
+      this.restoresSafely(graph, feed, context)
+    if (refused.every(({ feed }) => restore(feed))) {
       for (const { key } of landed) this.keptFeeds.delete(key)
       return
     }
@@ -4334,9 +4361,21 @@ export class LiveGraphApplier {
     // did not land: put the node back as it was.
     for (const { replacement } of landed)
       if (replacement && graph.links.has(toLinkId(replacement.id)))
-        graph.removeLink(toLinkId(replacement.id))
-    for (const { feed } of [...landed, ...refused])
-      if (!graph.links.has(toLinkId(feed.id))) restoreLiveFeed(graph, feed)
+        this.try(context, () => graph.removeLink(toLinkId(replacement.id)))
+    for (const { feed } of [...landed, ...refused]) restore(feed)
+  }
+
+  /** {@link restoreLiveFeed}, reporting a throw instead of raising it. */
+  private restoresSafely(
+    graph: LGraph,
+    feed: LinkFeed,
+    context: RemoteApplyContext,
+  ): boolean {
+    const restored: boolean[] = []
+    this.try(context, () => {
+      restored.push(restoreLiveFeed(graph, feed))
+    })
+    return restored.includes(true)
   }
 
   /**

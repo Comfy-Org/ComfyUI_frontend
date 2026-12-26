@@ -374,4 +374,45 @@ describe('an agent frame whose replacement link the canvas refuses', () => {
     first.applyInOneFrame([disconnect(0, 21)])
     expect(first.linkedSources()).toEqual([null, 4])
   })
+
+  it('retries every kept cable on the Switch when one refused replacement is deleted', () => {
+    const { applyInOneFrame, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    applyInOneFrame([connectString(5, 0, 25)])
+    expect(linkedSources()).toEqual([1, 2])
+    // Deleting the STRING frees on_true's waiting FLOAT. Link 25 never
+    // reached the canvas, so only its kept record names the Switch.
+    const { failureKinds } = applyInOneFrame([
+      {
+        ...disconnect(0, 25),
+        op_id: 'd25'.padEnd(32, '0'),
+        stamp: [26, 'agent:test'],
+      },
+    ])
+
+    expect(failureKinds).toEqual({})
+    expect(linkedSources()).toEqual([null, 4])
+  })
+
+  it('still lands the replacement when a retried cable throws on disconnect', () => {
+    const { applyInOneFrame, graph, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    const node = graph.getNodeById(toNodeId(SWITCH_NODE))!
+    const original = node.onConnectionsChange
+    let thrown = false
+    node.onConnectionsChange = function (type, slot, connected, ...rest) {
+      original?.call(this, type, slot, connected, ...rest)
+      if (!thrown && slot === 1 && !connected) {
+        thrown = true
+        throw new Error('extension callback failed')
+      }
+    }
+    const { failureKinds } = applyInOneFrame([disconnect(0, 21)])
+
+    expect(thrown).toBe(true)
+    expect(failureKinds).toEqual({ agent_graph_apply_failed: 1 })
+    expect(linkedSources()).toEqual([null, 4])
+  })
 })
