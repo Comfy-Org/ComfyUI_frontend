@@ -12,6 +12,7 @@ import {
   agentThreadSummary,
   agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
+import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 import type { Page, WebSocketRoute } from '@playwright/test'
@@ -27,6 +28,7 @@ const PROMPT = 'Help me refine this workflow'
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5061645063
 const listing = /\/api\/workflows\?/
 let partialWalks = 0
+let listedName = ORIGINAL
 
 test.beforeEach(async ({ page, workflowSelection }) => {
   const panel = new AgentPanel(page)
@@ -106,6 +108,7 @@ test.beforeEach(async ({ page, workflowSelection }) => {
   // after two the original is listed but unconfirmed, and the copy never
   // appears.
   partialWalks = 0
+  listedName = ORIGINAL
   await page.route(listing, (route) => {
     const url = new URL(route.request().url())
     if (url.searchParams.has('name')) return route.fallback()
@@ -115,7 +118,7 @@ test.beforeEach(async ({ page, workflowSelection }) => {
     }
     return route.fulfill(
       jsonRoute({
-        data: [{ id: originalId, name: ORIGINAL }],
+        data: [{ id: originalId, name: listedName }],
         pagination: { offset: 0, limit: 100, total: 2, has_more: true },
       }),
     )
@@ -124,7 +127,7 @@ test.beforeEach(async ({ page, workflowSelection }) => {
   await expect(topbar.tabs).toHaveCount(2)
 })
 
-function picker(page: Page) {
+function picker(page: Page, original = ORIGINAL) {
   const panel = new AgentPanel(page)
   const topbar = new Topbar(page)
   const workflowsMenu = panel.root.getByRole('menuitem', {
@@ -141,7 +144,7 @@ function picker(page: Page) {
     await workflowsMenu.click()
     await expect.poll(() => partialWalks).toBeGreaterThan(walksBefore + 1)
     const row = panel.root.getByRole('menuitem', {
-      name: ORIGINAL,
+      name: original,
       exact: true,
     })
     await expect(row).toBeVisible()
@@ -149,7 +152,7 @@ function picker(page: Page) {
   }
   const chip = panel.root
     .getByTestId('workflow-reference-chip')
-    .getByRole('button', { name: `Open ${ORIGINAL}`, exact: true })
+    .getByRole('button', { name: `Open ${original}`, exact: true })
   return { panel, topbar, referenceOriginal, chip }
 }
 
@@ -184,6 +187,150 @@ test(
     const tabCount = await topbar.tabs.count()
     await chip.click()
     await expect(topbar.getActiveTab()).toHaveText(ORIGINAL)
+    await expect(topbar.tabs).toHaveCount(tabCount)
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062218116
+// Tab restore brings the original back as an unloaded background tab, which
+// proves only its path until its document is read.
+test.describe('with tab restore', () => {
+  test.use({ workflowSelectionSettings: { 'Comfy.Workflow.Persist': true } })
+
+  async function reloadToCopy(page: Page) {
+    const { panel, topbar } = picker(page)
+    await panel.reload()
+    await expect(topbar.getWorkflowTab(ORIGINAL)).toBeVisible()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+  }
+
+  test(
+    'opens the restored original from the copy after a reload',
+    { tag: ['@cloud', '@agent'] },
+    async ({ page }) => {
+      const { topbar, referenceOriginal, chip } = picker(page)
+      await reloadToCopy(page)
+      await referenceOriginal()
+      const tabCount = await topbar.tabs.count()
+      await chip.click()
+      await expect(topbar.getActiveTab()).toHaveText(ORIGINAL)
+      await expect(topbar.tabs).toHaveCount(tabCount)
+    },
+  )
+
+  test(
+    'does not open a replacement saved at the original path while the app was closed',
+    { tag: ['@cloud', '@agent'] },
+    async ({ page }) => {
+      const { topbar, referenceOriginal, chip } = picker(page)
+      const originalPath = `workflows/${ORIGINAL}.json`
+      const saved = await page.evaluate(async (path) => {
+        const response = await fetch(
+          `/api/userdata/${encodeURIComponent(path)}`,
+        )
+        return response.text()
+      }, originalPath)
+      const replacement = JSON.stringify({
+        ...JSON.parse(saved),
+        id: '0d7c3b9e-6f21-4a85-b4e0-9c2a1f8d5e37',
+      })
+      await page.route(
+        (url) => decodeURIComponent(url.pathname).endsWith(`/${originalPath}`),
+        (route) =>
+          route.request().method() === 'GET'
+            ? route.fulfill({
+                contentType: 'application/json',
+                body: replacement,
+              })
+            : route.fallback(),
+      )
+      await reloadToCopy(page)
+      await referenceOriginal()
+      await chip.click()
+      await expect(
+        page
+          .getByTestId('toast')
+          .getByText(enMessages.agent.targetNavigationUnavailable),
+      ).toBeVisible()
+      await expect(topbar.getActiveTab()).toHaveText(COPY)
+    },
+  )
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062218122
+test(
+  'keeps a rename another tab made to the original when this tab opens a workflow',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page }) => {
+    const RENAMED = `${ORIGINAL} v2`
+    const from = `workflows/${ORIGINAL}.json`
+    const to = `workflows/${RENAMED}.json`
+    const { panel, topbar, referenceOriginal, chip } = picker(page, RENAMED)
+    // The other tab renames the original: the file moves, and that tab
+    // persists the original's new path into the shared bindings.
+    const moved = await page.evaluate(
+      async ([source, dest]) =>
+        (
+          await fetch(
+            `/api/userdata/${encodeURIComponent(source)}/move/${encodeURIComponent(dest)}?overwrite=false`,
+            { method: 'POST' },
+          )
+        ).ok,
+      [from, to],
+    )
+    expect(moved).toBe(true)
+    listedName = RENAMED
+    const synced = page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          window.addEventListener('storage', (event) => {
+            if (event.key?.startsWith('Comfy.Agent.WorkflowTabBindings:'))
+              resolve()
+          }),
+        ),
+    )
+    await inAnotherTab(page, (otherTab) =>
+      otherTab.evaluate(
+        ([source, dest]) => {
+          const key = Object.keys(localStorage).find((name) =>
+            name.startsWith('Comfy.Agent.WorkflowTabBindings:'),
+          )
+          if (key === undefined) throw new Error('No Agent bindings stored')
+          const bindings: Record<
+            string,
+            { saveAsSource?: { tabPath: string } }
+          > = JSON.parse(localStorage.getItem(key) ?? '{}')
+          let renamed = 0
+          for (const record of Object.values(bindings)) {
+            if (record.saveAsSource?.tabPath !== source) continue
+            record.saveAsSource.tabPath = dest
+            renamed++
+          }
+          if (renamed !== 1) throw new Error(`Renamed ${renamed} sources`)
+          localStorage.setItem(key, JSON.stringify(bindings))
+        },
+        [from, to],
+      ),
+    )
+    await synced
+    // This tab has adopted the rename and still shows the original under its
+    // old name. Opening any workflow must not write that old path back.
+    await topbar.newWorkflowButton.click()
+    await expect(topbar.tabs).toHaveCount(3)
+    await topbar.getWorkflowTab(COPY).click()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+    await panel.reload()
+    const sidebar = new WorkflowsSidebarTab(page)
+    await sidebar.open()
+    await sidebar.openSavedWorkflow(RENAMED)
+    await sidebar.close()
+    await expect(topbar.getWorkflowTab(RENAMED)).toBeVisible()
+    await topbar.getWorkflowTab(COPY).click()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+    await referenceOriginal()
+    const tabCount = await topbar.tabs.count()
+    await chip.click()
+    await expect(topbar.getActiveTab()).toHaveText(RENAMED)
     await expect(topbar.tabs).toHaveCount(tabCount)
   },
 )

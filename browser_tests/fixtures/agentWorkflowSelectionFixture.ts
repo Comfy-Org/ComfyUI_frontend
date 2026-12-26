@@ -57,20 +57,42 @@ function moveSavedWorkflow(
 export const workflowSelectionTest = base.extend<{
   nodeDefinitions: Record<string, ComfyNodeDef> | undefined
   workflowSelectionFeatures: Partial<RemoteConfig> | undefined
+  workflowSelectionSettings: Record<string, unknown> | undefined
   workflowSelection: WorkflowSelection
 }>({
   nodeDefinitions: [undefined, { option: true }],
   workflowSelectionFeatures: [undefined, { option: true }],
+  workflowSelectionSettings: [undefined, { option: true }],
   workflowSelection: async (
-    { page, nodeDefinitions, workflowSelectionFeatures },
+    {
+      page,
+      nodeDefinitions,
+      workflowSelectionFeatures,
+      workflowSelectionSettings,
+    },
     use,
   ) => {
     if (nodeDefinitions)
       await page.route('**/api/object_info', (route) =>
         route.fulfill(jsonRoute(nodeDefinitions)),
       )
+    // Tab restore keys open tabs by the socket's client id, so a spec that
+    // turns it on needs a socket that reports one.
+    if (workflowSelectionSettings?.['Comfy.Workflow.Persist'] === true)
+      await page.routeWebSocket(/\/ws(?:\?|$)/, (socket) => {
+        socket.send(
+          JSON.stringify({
+            type: 'status',
+            data: {
+              sid: 'workflow-selection',
+              status: { exec_info: { queue_remaining: 0 } },
+            },
+          }),
+        )
+      })
     await bootAgentApp(page, true, {
       features: workflowSelectionFeatures,
+      settings: workflowSelectionSettings,
       objectInfo: nodeDefinitions ? 'server' : undefined,
     })
     const workflows: CloudWorkflowEntry[] = []
