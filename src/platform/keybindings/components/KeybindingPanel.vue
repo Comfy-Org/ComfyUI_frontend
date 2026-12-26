@@ -1,6 +1,6 @@
 <template>
   <div class="keybinding-panel flex min-w-0 flex-col gap-2 overflow-x-hidden">
-    <Teleport defer to="#keybinding-panel-header">
+    <Teleport v-if="isDesktop" defer to="#keybinding-panel-header">
       <SearchInput
         v-model="searchQuery"
         :clear-label="$t('g.clear')"
@@ -15,8 +15,20 @@
         "
       />
     </Teleport>
+    <SearchInput
+      v-else
+      v-model="searchQuery"
+      :clear-label="$t('g.clear')"
+      :accessible-label="
+        $t('g.searchPlaceholder', { subject: $t('g.keybindings') })
+      "
+      class="w-full"
+      size="lg"
+      autofocus
+      :placeholder="$t('g.searchPlaceholder', { subject: $t('g.keybindings') })"
+    />
 
-    <Teleport defer to="#keybinding-panel-actions">
+    <Teleport v-if="isDesktop" defer to="#keybinding-panel-actions">
       <div class="flex items-center gap-2">
         <KeybindingPresetToolbar
           :preset-names
@@ -34,21 +46,51 @@
         </Menu>
       </div>
     </Teleport>
+    <div v-else class="flex items-center gap-2">
+      <KeybindingPresetToolbar
+        :preset-names
+        class="min-w-0 flex-1"
+        @presets-changed="refreshPresetList"
+      />
+      <Menu :items="menuEntries" align="end">
+        <template #trigger>
+          <Button
+            size="icon-lg"
+            data-testid="keybinding-preset-menu"
+            icon="icon-[lucide--ellipsis]"
+            :aria-label="$t('g.more')"
+          />
+        </template>
+      </Menu>
+    </div>
 
     <ContextMenu :model="rowMenuItems" @close-auto-focus="restoreRowFocus">
       <Table
         data-testid="keybinding-table-container"
+        :class="
+          cn(
+            isCompactLayout &&
+              'overflow-visible rounded-none border-0 [&_table]:block',
+          )
+        "
         @pointerdown.capture="contextMenuTarget = null"
         @contextmenu.capture="contextMenuTarget = null"
       >
-        <TableHeader>
-          <TableRow>
-            <TableSortHead v-model:direction="commandSortDirection">
+        <TableHeader :class="isCompactLayout && 'block'">
+          <TableRow :class="isCompactLayout && 'flex border-0 pb-1'">
+            <TableSortHead
+              v-model:direction="commandSortDirection"
+              :class="isCompactLayout && 'w-auto px-2'"
+            >
               {{ $t('g.command') }}
             </TableSortHead>
-            <TableHead class="w-3/10">{{ $t('g.keybinding') }}</TableHead>
-            <TableHead class="w-4/25">{{ $t('g.source') }}</TableHead>
-            <TableHead class="w-36">
+            <TableHead class="w-3/10" :class="isCompactLayout && 'hidden'">
+              {{ $t('g.keybinding') }}
+            </TableHead>
+            <TableHead class="w-4/25" :class="isCompactLayout && 'hidden'">
+              {{ $t('g.source') }}
+            </TableHead>
+            <TableHead class="w-36" :class="isCompactLayout && 'hidden'">
               <span class="sr-only">{{ $t('g.actions') }}</span>
             </TableHead>
           </TableRow>
@@ -58,7 +100,7 @@
           as-child
           orientation="vertical"
         >
-          <TableBody>
+          <TableBody :class="isCompactLayout && 'block'">
             <KeybindingCommandRows
               v-for="command in visibleCommands"
               :key="command.id"
@@ -117,6 +159,8 @@ import TableRow from '@comfyorg/design-system/table/TableRow'
 import TableSortHead from '@comfyorg/design-system/table/TableSortHead'
 import type { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useMediaQuery } from '@vueuse/core'
 import { RovingFocusGroup } from 'reka-ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
@@ -148,6 +192,10 @@ const commandStore = useCommandStore()
 const dialogStore = useDialogStore()
 const { t } = useI18n()
 const toast = useToast()
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)'
+const isCompactLayout = useMediaQuery(PHONE_LAYOUT_QUERY)
+const isDesktop = computed(() => !isCompactLayout.value)
 
 const presetNames = ref<string[]>([])
 

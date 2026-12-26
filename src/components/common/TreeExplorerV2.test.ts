@@ -170,6 +170,59 @@ function stubMissingJsdomLayoutSoVirtualizerRendersRows() {
   })
 }
 
+type MediaListener = {
+  query: string
+  callback: (event: MediaQueryListEvent) => void
+}
+
+function stubMatchMedia(initial: (query: string) => boolean) {
+  let matches = initial
+  const listeners = new Set<MediaListener>()
+  const matchMedia = vi.fn((query: string) => ({
+    get matches() {
+      return matches(query)
+    },
+    media: query,
+    onchange: null,
+    addListener: (callback: (event: MediaQueryListEvent) => void) => {
+      listeners.add({ query, callback })
+    },
+    removeListener: (callback: (event: MediaQueryListEvent) => void) => {
+      listeners.forEach((entry) => {
+        if (entry.callback === callback) listeners.delete(entry)
+      })
+    },
+    addEventListener: (
+      _type: string,
+      callback: (event: MediaQueryListEvent) => void,
+    ) => {
+      listeners.add({ query, callback })
+    },
+    removeEventListener: (
+      _type: string,
+      callback: (event: MediaQueryListEvent) => void,
+    ) => {
+      listeners.forEach((entry) => {
+        if (entry.callback === callback) listeners.delete(entry)
+      })
+    },
+    dispatchEvent: vi.fn(),
+  }))
+  vi.stubGlobal('matchMedia', matchMedia)
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  return (next: (query: string) => boolean) => {
+    matches = next
+    listeners.forEach(({ query, callback }) =>
+      callback({
+        matches: matches(query),
+        media: query,
+      } as MediaQueryListEvent),
+    )
+  }
+}
+
 describe('TreeExplorerV2 typeahead', () => {
   it('moves focus to the item whose label starts with the typed key', async () => {
     stubMissingJsdomLayoutSoVirtualizerRendersRows()
@@ -207,6 +260,43 @@ describe('TreeExplorerV2 typeahead', () => {
   })
 })
 
+describe('TreeExplorerV2 virtual row sizing', () => {
+  it('recalculates row offsets when crossing the md breakpoint', async () => {
+    stubMissingJsdomLayoutSoVirtualizerRendersRows()
+    const setMatches = stubMatchMedia((query) => query.includes('768px'))
+    const sizedRoot: RenderedTreeExplorerNode<ComfyNodeDefImpl> = {
+      key: 'root',
+      label: 'Root',
+      type: 'folder',
+      icon: 'icon-[lucide--folder]',
+      totalLeaves: 2,
+      children: [
+        makeNode('Alpha', 'Alpha Node'),
+        makeNode('Beta', 'Beta Node'),
+      ],
+    }
+    render(TreeExplorerV2, {
+      global: { plugins: [i18n] },
+      props: { root: sizedRoot },
+    })
+
+    await screen.findByRole('treeitem', { name: /Alpha Node/ })
+    await nextTick()
+    const rowTops = () =>
+      screen
+        .getAllByRole('treeitem')
+        .map((row) => row.style.transform)
+        .sort()
+    expect(rowTops()).toEqual(['translateY(0px)', 'translateY(56px)'])
+
+    setMatches(() => false)
+    await nextTick()
+    await vi.waitFor(() =>
+      expect(rowTops()).toEqual(['translateY(0px)', 'translateY(36px)']),
+    )
+  })
+})
+
 describe('TreeExplorerV2 context menu order', () => {
   function readMenuEntries(menu: HTMLElement): string[] {
     const separators = new Set(within(menu).queryAllByRole('separator'))
@@ -241,7 +331,12 @@ describe('TreeExplorerV2 context menu order', () => {
 
     const menu = await openContextMenu()
 
-    expect(readMenuEntries(menu)).toEqual(['Add to favorites', '---', 'Delete'])
+    expect(readMenuEntries(menu)).toEqual([
+      'Add to favorites',
+      '---',
+      'Edit',
+      'Delete',
+    ])
   })
 
   it('omits the separator when Delete is hidden', async () => {

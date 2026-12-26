@@ -9,7 +9,7 @@
     <div
       v-if="item.value.type === 'node'"
       v-bind="$attrs"
-      :class="cn(treeItemClass, 'overflow-hidden')"
+      :class="cn(treeItemClass, 'overflow-hidden max-md:h-14')"
       :style="treeItemIndent(item.level)"
       draggable="true"
       @click.stop="handleClick($event, handleToggle, handleSelect)"
@@ -21,12 +21,14 @@
       @dragend="handleDragEnd"
     >
       <i class="icon-[comfy--node] text-muted-foreground" />
-      <span class="min-w-0 flex-1 truncate">
+      <span
+        class="min-w-0 flex-1 truncate max-md:line-clamp-2 max-md:wrap-break-word max-md:whitespace-normal"
+      >
         <slot name="node" :node="item.value">
           {{ item.value.label }}
         </slot>
       </span>
-      <div class="flex shrink-0 items-center gap-0.5">
+      <div class="flex shrink-0 items-center gap-0.5 max-md:hidden">
         <Button
           v-if="isUserBlueprint"
           variant="muted-textonly"
@@ -63,7 +65,7 @@
     <div
       v-else
       v-bind="$attrs"
-      :class="cn(treeItemClass, 'overflow-hidden')"
+      :class="cn(treeItemClass, 'overflow-hidden max-md:h-14')"
       :style="treeItemIndent(item.level)"
       @click.stop="handleClick($event, handleToggle, handleSelect)"
       @contextmenu="clearContextMenuNode"
@@ -79,7 +81,9 @@
         "
       />
       <i :class="cn(item.value.icon, 'text-muted-foreground')" />
-      <span class="min-w-0 flex-1 truncate">
+      <span
+        class="min-w-0 flex-1 truncate max-md:line-clamp-2 max-md:wrap-break-word max-md:whitespace-normal"
+      >
         <slot name="folder" :node="item.value">
           {{ item.value.label }}
         </slot>
@@ -88,7 +92,9 @@
   </TreeItem>
 
   <Teleport
-    v-if="showPreview && item.value.type === 'node' && item.value.data"
+    v-if="
+      canHover && showPreview && item.value.type === 'node' && item.value.data
+    "
     to="body"
   >
     <div ref="previewRef" :style="nodePreviewStyle">
@@ -104,6 +110,7 @@ import {
   treeItemIndent,
 } from '@comfyorg/design-system/lib/tree/treeStyles'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useMediaQuery } from '@vueuse/core'
 import type { FlattenedItem } from 'reka-ui'
 import { TreeItem } from 'reka-ui'
 import { computed, inject, useTemplateRef } from 'vue'
@@ -135,6 +142,7 @@ const contextMenuNode = inject(InjectKeyContextMenuNode)
 const nodeBookmarkStore = useNodeBookmarkStore()
 const subgraphStore = useSubgraphStore()
 const previewRef = useTemplateRef('previewRef')
+const canHover = useMediaQuery('(hover: hover)')
 
 const nodeDef = computed(() => item.value.data)
 

@@ -1,11 +1,13 @@
 <template>
   <div
     ref="viewerContentRef"
-    class="flex size-full"
+    class="flex size-full max-sm:flex-col"
     @mouseenter="viewer.handleMouseEnter"
     @mouseleave="viewer.handleMouseLeave"
   >
-    <div class="relative flex-1">
+    <div
+      class="relative flex-1 max-sm:h-[42dvh] max-sm:w-full max-sm:flex-none"
+    >
       <div
         ref="containerRef"
         class="absolute size-full"
@@ -36,8 +38,11 @@
       </div>
     </div>
 
-    <div class="flex w-72 flex-col" data-testid="load3d-viewer-sidebar">
-      <div class="flex-1 overflow-y-auto p-4">
+    <div
+      class="flex w-72 flex-col max-sm:min-h-0 max-sm:w-full max-sm:flex-1 max-sm:border-t max-sm:border-border"
+      data-testid="load3d-viewer-sidebar"
+    >
+      <div class="flex-1 overflow-y-auto p-4 max-sm:p-2">
         <div class="space-y-2">
           <div class="space-y-4 p-2">
             <SceneControls
@@ -89,9 +94,15 @@
         </div>
       </div>
 
-      <div class="p-4">
+      <div
+        class="p-4 max-sm:border-t max-sm:border-border max-sm:p-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+      >
         <div class="flex gap-2">
-          <Button variant="secondary" @click="handleCancel">
+          <Button
+            variant="secondary"
+            class="max-sm:w-full"
+            @click="handleCancel"
+          >
             <i class="icon-[lucide--x]" />
             {{ t('g.cancel') }}
           </Button>

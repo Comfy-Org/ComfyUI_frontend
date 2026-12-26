@@ -6,7 +6,7 @@
     :aria-hidden="isHidden"
     :class="
       cn(
-        'side-tool-bar-container flex h-full flex-col items-center bg-transparent transition-[max-width,opacity,transform] duration-300 ease-in-out',
+        'side-tool-bar-container flex h-full flex-col items-center bg-transparent transition-[max-width,opacity,transform] duration-300 ease-in-out max-sm:bg-background',
         {
           'small-sidebar': isSmall,
           'connected-sidebar pointer-events-auto': isConnected,
