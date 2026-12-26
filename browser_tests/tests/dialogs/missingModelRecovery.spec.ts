@@ -5,8 +5,8 @@ import {
 import {
   cleanupFakeModel,
   dismissErrorOverlay,
+  waitForErrorOverlay,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
-import { TestIds } from '@e2e/fixtures/selectors'
 
 test.describe(
   'Missing model dialog recovery',
@@ -37,8 +37,7 @@ test.describe(
         )
         await comfyPage.workflow.loadWorkflow('missing/missing_models')
 
-        const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
-        await expect(overlay).toBeVisible()
+        const overlay = await waitForErrorOverlay(comfyPage)
         await expect(overlay).toContainText('fake_model.safetensors')
         await dismissErrorOverlay(comfyPage)
 

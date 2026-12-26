@@ -13,15 +13,22 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
     await cleanupFakeModel(comfyPage)
   })
 
-  test('downloads every missing model from the overlay and opens the errors tab', async ({
+  test('downloads every missing model from the dialog instead of the overlay', async ({
     comfyPage,
     modelDownloadHost,
   }) => {
     await comfyPage.workflow.loadWorkflow('missing/missing_models')
-    const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
-    await expect(overlay).toBeVisible()
+    const dialog = comfyPage.page.getByTestId(
+      TestIds.dialogs.missingModelsDialog,
+    )
+    await expect(dialog).toBeVisible()
+    await expect(
+      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
+    ).toBeHidden()
 
-    await overlay.getByTestId(TestIds.dialogs.errorOverlayDownloadAll).click()
+    await dialog
+      .getByTestId(TestIds.dialogs.missingModelsDialogDownloadAll)
+      .click()
 
     await expect
       .poll(() => modelDownloadHost.downloads())
@@ -32,10 +39,23 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
           directory: 'checkpoints',
         },
       ])
-    await expect(overlay).toBeHidden()
+  })
+
+  test('brings the overlay back when the dialog is put off', async ({
+    comfyPage,
+    modelDownloadHost,
+  }) => {
+    await comfyPage.workflow.loadWorkflow('missing/missing_models')
+    const dialog = comfyPage.page.getByTestId(
+      TestIds.dialogs.missingModelsDialog,
+    )
+    await dialog.getByTestId(TestIds.dialogs.missingModelsDialogNotNow).click()
+
+    await expect(dialog).toBeHidden()
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup),
+      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
     ).toBeVisible()
+    expect(await modelDownloadHost.downloads()).toEqual([])
   })
 
   test('shows download progress on the missing model row until it completes', async ({
@@ -49,12 +69,10 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
       directory: 'checkpoints',
       progress: 0,
     }
-    await comfyPage.workflow.loadWorkflow('missing/missing_models')
-    await comfyPage.page
-      .getByTestId(TestIds.dialogs.errorOverlay)
-      .getByTestId(TestIds.dialogs.errorOverlayDownloadAll)
-      .click()
+    await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
     const group = comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup)
+    await group.getByTestId(TestIds.dialogs.missingModelDownload).click()
+    await expect.poll(() => modelDownloadHost.downloads()).toHaveLength(1)
 
     await test.step('progress replaces the Download button', async () => {
       await modelDownloadHost.emitProgress({ ...fakeModel, status: 'pending' })

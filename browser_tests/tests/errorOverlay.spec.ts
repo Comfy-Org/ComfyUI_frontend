@@ -2,7 +2,10 @@ import {
   comfyPageFixture as test,
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
-import { cleanupFakeModel } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import {
+  cleanupFakeModel,
+  waitForErrorOverlay,
+} from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import type { Page } from '@playwright/test'
@@ -63,6 +66,13 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
   })
 
   test.describe('Persistence', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.RightSidePanel.ShowErrorsTab': true,
+        'Comfy.Workflow.DefaultGraph': 'Empty',
+      },
+    })
+
     test('Does not resurface missing nodes on undo/redo', async ({
       comfyPage,
     }) => {
@@ -211,8 +221,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
       // show the workflow total regardless of canvas selection.
       await comfyPage.workflow.loadWorkflow('missing/missing_models_distinct')
 
-      const overlay = getOverlay(comfyPage.page)
-      await expect(overlay).toBeVisible()
+      const overlay = await waitForErrorOverlay(comfyPage)
       await expect(overlay).toContainText(/2 issues found/i)
       await expect(
         overlay.getByTestId(TestIds.dialogs.errorOverlayMessages),
