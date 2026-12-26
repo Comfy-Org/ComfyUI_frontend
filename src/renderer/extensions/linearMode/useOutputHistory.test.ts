@@ -3,7 +3,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { nextTick, toValue } from 'vue'
+import { nextTick, shallowRef, toValue } from 'vue'
 
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -15,7 +15,13 @@ import { useExecutionStore } from '@/stores/executionStore'
 
 const { history } = await vi.hoisted(async () => {
   const { mockPagedList } = await import('@/utils/__tests__/pagedListUtils')
-  return { history: mockPagedList<AssetItem>({}) }
+  return {
+    history: Object.assign(mockPagedList<AssetItem>({}), {
+      getOutputObserver: vi.fn<
+        ReturnType<typeof useJobOutputHistory>['getOutputObserver']
+      >(() => undefined),
+    }),
+  }
 })
 
 vi.mock(import('@/platform/assets/composables/useJobOutputHistory'), () => ({
@@ -103,6 +109,7 @@ describe(useOutputHistory, () => {
     useQueueStore().pendingTasks = []
     useLinearOutputStore().resolvedOutputsCache.clear()
     jobDetailResults.clear()
+    history.getOutputObserver.mockReset().mockReturnValue(undefined)
   })
 
   describe('sessionMedia filtering', () => {
@@ -347,6 +354,42 @@ describe(useOutputHistory, () => {
       expect(useLinearOutputStore().selectAsLatest).toHaveBeenCalledWith(
         'history:a1:0',
       )
+    })
+
+    it('keeps streamed outputs until the shared history source publishes', async () => {
+      useAppModeStore().selectedOutputs.push(toNodeId('1'))
+      const a = makeResult('a.png')
+      const b = makeResult('b.png')
+      const asset = makeAsset('a1', 'job-1', {
+        allOutputs: [a],
+        outputCount: 2,
+      })
+      const published = shallowRef<AugmentedResultItem[] | undefined>()
+      history.getOutputObserver.mockReturnValue(() => published.value)
+      useExecutionStore().jobIdToSessionWorkflowPath = new Map([
+        ['job-1', 'workflows/test.json'],
+      ])
+      const store = useLinearOutputStore()
+      store.pendingResolve = new Set(['job-1'])
+      store.inProgressItems = [
+        { id: 'b', jobId: 'job-1', state: 'image', output: b },
+        { id: 'a', jobId: 'job-1', state: 'image', output: a },
+      ]
+      useJobOutputHistory().items = [asset]
+
+      const { allOutputs } = useOutputHistory()
+      await nextTick()
+      expect(store.resolveIfReady).not.toHaveBeenCalled()
+      expect(allOutputs(asset)).toEqual([b, a])
+
+      // Even if a subsequent completion removes the streamed items, keep
+      // the known outputs for this publication until the descriptors arrive.
+      store.pendingResolve = new Set()
+      store.inProgressItems = []
+      expect(allOutputs(asset)).toEqual([b, a])
+
+      published.value = [a, b]
+      expect(allOutputs(asset)).toEqual([b, a])
     })
 
     it('does not select first history when a selection exists', async () => {
