@@ -23,12 +23,14 @@
       />
     </template>
     <img
-      v-else-if="failedImageUrl !== previewUrl"
-      :src="previewUrl"
+      v-else-if="imageSrc"
+      :key="imageSrc"
+      :src="imageSrc"
       :alt="previewAlt"
+      :fetchpriority="imageFetchPriority"
       class="size-full object-cover"
       :draggable="false"
-      @error="failedImageUrl = previewUrl"
+      @error="onImageError"
     />
     <i
       v-else
@@ -57,11 +59,16 @@
 <script setup lang="ts">
 import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
 import { cn } from '@comfyorg/tailwind-utils'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+
+import { useRetryableMediaSrc } from '@/composables/media/useRetryableMediaSrc'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
 
 const {
   previewUrl,
   previewAlt,
+  imageFetchPriority,
   iconName,
   iconClass,
   isVideoPreview,
@@ -70,6 +77,7 @@ const {
 } = defineProps<{
   previewUrl?: string
   previewAlt: string
+  imageFetchPriority?: 'low'
   iconName?: string
   iconClass?: string
   isVideoPreview: boolean
@@ -83,4 +91,23 @@ const emit = defineEmits<{
 }>()
 
 const failedImageUrl = ref<string>()
+const localThumbnail = computed(() => {
+  const prefix = api.apiURL('/view?')
+  if (isCloud || isVideoPreview || !previewUrl?.startsWith(prefix))
+    return undefined
+  const params = new URLSearchParams(previewUrl.slice(prefix.length))
+  return params.has('res') ? previewUrl : undefined
+})
+const thumbnail = useRetryableMediaSrc(localThumbnail)
+const imageSrc = computed(() => {
+  if (localThumbnail.value) {
+    return thumbnail.status.value === 'failed' ? undefined : thumbnail.src.value
+  }
+  return failedImageUrl.value !== previewUrl ? previewUrl : undefined
+})
+
+function onImageError() {
+  if (localThumbnail.value) thumbnail.onError()
+  else failedImageUrl.value = previewUrl
+}
 </script>
