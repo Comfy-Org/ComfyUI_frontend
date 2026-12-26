@@ -28,6 +28,7 @@ import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { serializableLinkType } from '@/lib/litegraph/src/LLink'
 import { findUsedSubgraphIds } from '@/lib/litegraph/src/subgraph/subgraphUtils'
+import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
@@ -202,6 +203,21 @@ function serializeStoredGroups(owner: LGraph) {
   return owner._groups.map((group) => group.serialize())
 }
 
+function writeNodeZOrder(
+  extra: LGraphExtra,
+  graph: LGraph,
+  nodes: GraphDocumentParts['nodes'],
+): LGraphExtra {
+  const ordered = nodesInRenderOrder(graph)
+  if (ordered.every((node, index) => node.id === String(nodes[index]?.id)))
+    return extra
+
+  return {
+    ...extra,
+    nodeZOrder: ordered.map((node) => serializeNodeId(node.id)),
+  }
+}
+
 function writeViewport(extra: LGraphExtra, graph: LGraph): LGraphExtra {
   const canvasDs = graph.list_of_graphcanvas?.at(0)?.ds
   const ds = LiteGraph.saveViewportWithGraph
@@ -268,7 +284,11 @@ export function serializeGraphDocument(
   const nodes = serializeStoredNodes(graph, options?.sortNodes ?? false)
   const groups = serializeStoredGroups(graph)
   const topology = serializeOwnedTopology(graph)
-  const extra = writeViewport({ ...graph.extra }, graph)
+  const extra = writeNodeZOrder(
+    writeViewport({ ...graph.extra }, graph),
+    graph,
+    nodes,
+  )
 
   const data: SerializedGraphDocument = {
     id,
