@@ -182,11 +182,24 @@ async function restore(
   other.on('response', (response) => {
     const pathname = extensionPathname(response.url(), origin)
     if (!pathname) return
-    if (response.ok()) {
-      requests.successes.add(pathname)
-      requests.failures.delete(pathname)
-    } else {
+    if (!response.ok()) {
       requests.failures.set(pathname, `${response.status()} ${response.url()}`)
+    }
+  })
+  other.on('requestfinished', async (request) => {
+    const pathname = extensionPathname(request.url(), origin)
+    if (!pathname) return
+    try {
+      const response = await request.response()
+      if (response?.ok()) {
+        requests.successes.add(pathname)
+        requests.failures.delete(pathname)
+      }
+    } catch (error) {
+      requests.failures.set(
+        pathname,
+        `${error instanceof Error ? error.message : 'response failed'} ${request.url()}`,
+      )
     }
   })
   other.on('requestfailed', (request) => {
