@@ -41,6 +41,7 @@
       "label": "Automatisches Aufladen aktivieren",
       "limit": "Monatliches Limit",
       "limitHint": "Der höchste hier einstellbare Wert: {max} pro Monat.",
+      "limitIncludesTax": "Ihr monatliches Limit enthält Steuern. Sie erhalten Credits für den Preis vor Steuern.",
       "limitOff": "Bis zu {max} pro Monat, das Maximum. Aktivieren Sie dies, um ein niedrigeres Limit festzulegen.",
       "manage": "Verwalten",
       "target": "Aufladen bis",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "Ihre Credits wurden hinzugefügt. Richten Sie das automatische Aufladen unter „Abrechnung“ ein, um es erneut zu versuchen.",
+      "consentChanged": "Ihre Credits wurden hinzugefügt. Wir haben die automatische Aufladung nicht aktiviert, da sich die Einstellungen, die Karte oder das Ausgabenlimit während des Bezahlvorgangs geändert haben.",
       "title": "Automatisches Aufladen wurde nicht aktiviert"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "Es wurde nichts belastet. Versuchen Sie es erneut.",
+      "enrollment": "Es wurde nichts berechnet. Versuchen Sie es erneut oder deaktivieren Sie die automatische Aufladung, um nur Credits zu kaufen.",
       "title": "Checkout konnte nicht geöffnet werden"
     },
     "choosePlan": "Plan auswählen",
@@ -109,12 +112,20 @@
       "amount": "Betrag",
       "body": "Credits werden diesem Workspace hinzugefügt, sobald Ihre Zahlung eingegangen ist.",
       "credits": "Credits",
+      "estimatedTax": "Geschätzte Steuern",
       "reopen": "Checkout erneut öffnen",
+      "subtotal": "Zwischensumme",
+      "taxNote": "Die Steuern hängen von Ihrer Rechnungsadresse ab. Stripe zeigt Ihnen den genauen Betrag, bevor Sie zahlen.",
+      "taxShownOnStripe": "Wird auf Stripe angezeigt",
       "title": "Checkout wurde in einem neuen Tab geöffnet",
-      "titleBrowser": "Checkout wurde in Ihrem Browser geöffnet"
+      "titleBrowser": "Checkout wurde in Ihrem Browser geöffnet",
+      "topUpCredits": "Credits aufladen",
+      "totalDue": "Fälliger Gesamtbetrag",
+      "totalPlusTax": "{amount} + Steuern"
     },
     "opening": "Wird geöffnet …",
     "paidAtCheckout": "{amount}, beim Checkout bezahlt",
+    "paymentUnverified": "Wir konnten diese Zahlung nicht bestätigen. Prüfen Sie Abrechnung, bevor Sie erneut zahlen.",
     "planLine": {
       "ended": "Durch den Kauf von Credits wird Ihr Plan nicht reaktiviert.",
       "ended_sales_managed": "Durch den Kauf von Credits wird Ihr Plan nicht reaktiviert. Kontaktieren Sie den Vertrieb, um ihn zu verlängern.",
@@ -128,11 +139,13 @@
       "no_plan": "Sie benötigen einen Cloud-Plan, um Workflows in der Cloud auszuführen"
     },
     "plansOpenFailed": "Pläne konnten nicht geöffnet werden. Versuchen Sie es erneut.",
+    "plusTaxAtCheckout": "{amount} zzgl. Steuern an der Kasse",
     "processing": {
       "body": "Sie müssen nicht erneut bezahlen.",
       "title": "Eine Zahlung über {amount} wird noch verarbeitet",
       "titleNoAmount": "Eine Zahlung wird noch verarbeitet"
     },
+    "purchaseReplaced": "Ein neuerer Bezahlvorgang hat diesen ersetzt. Überprüfen Sie Ihre Aufladung, bevor Sie fortfahren.",
     "purchasesPaused": {
       "body": "Versuchen Sie es später erneut oder {support}.",
       "title": "Der Kauf von Credits ist derzeit nicht verfügbar"
@@ -189,6 +202,7 @@
     "attachmentNamesOverflow": "{names} und {count} weitere",
     "attachmentTooLarge": "{name} ist größer als {limit}",
     "attachmentTypeNotAccepted": "{name} ist kein Dateityp, den der Agent akzeptiert | {name} sind keine Dateitypen, die der Agent akzeptiert",
+    "attachmentUnreadable": "{name} konnte nicht gelesen werden. Speichern Sie die Datei auf Ihrem Gerät und hängen Sie sie dann erneut an.",
     "attachmentUnsupportedType": "{name} ist kein Dateityp, den der Agent akzeptiert. Entfernen Sie die Datei und versuchen Sie es mit einer anderen.",
     "attachmentUploadFailed": "{name} konnte nicht hochgeladen werden",
     "attachmentsAlreadyAdded": "{name} befindet sich bereits in der Asset-Ablage | {count} doppelte Assets übersprungen",
@@ -879,6 +893,7 @@
     },
     "modelName": "Modellname",
     "modelNamePlaceholder": "Geben Sie einen Namen für dieses Modell ein",
+    "modelPrivateToProject": "Nur Sie können dieses Modell verwenden, und nur in diesem Projekt.",
     "modelTypeNotAddable": "Dieser Modelltyp kann nicht aus der Modellbibliothek zum Canvas hinzugefügt werden. Fügen Sie einen Node hinzu, der ihn lädt, und wählen Sie das Modell dort aus.",
     "modelTypeSelectorLabel": "Um welchen Modelltyp handelt es sich?",
     "modelTypeSelectorPlaceholder": "Modelltyp auswählen",
@@ -939,7 +954,12 @@
   "assetDetails": {
     "asNewNode": "Als neuer {nodeType}-Node",
     "assetDetails": "Asset-Details",
+    "assetId": "Asset-ID",
+    "contentHash": "Content-Hash",
     "controls": "Steuerelemente",
+    "copyAssetId": "Asset-ID kopieren",
+    "copyContentHash": "Content-Hash kopieren",
+    "copyFailed": "Kopieren nicht möglich. Wählen Sie den Text aus und kopieren Sie ihn selbst.",
     "copyFileName": "Dateinamen kopieren",
     "createdOn": "Erstellt am {date}",
     "details": "Details",
@@ -1011,6 +1031,7 @@
       "contactSupport": "Um Ihr Konto zu löschen, kontaktieren Sie bitte {email}",
       "deletedMessage": "Wir haben Sie abgemeldet und mit dem Löschen Ihrer Daten begonnen. Sie können sich nicht erneut bei diesem Konto anmelden.",
       "deletedTitle": "Ihr Konto wird gelöscht",
+      "desktopApp": "Sie können Ihr Konto nicht über die Desktop-App löschen. Öffnen Sie cloud.comfy.org in Ihrem Webbrowser, melden Sie sich an und gehen Sie dann zu Einstellungen, Konto.",
       "emailMismatch": "Diese E-Mail-Adresse stimmt nicht mit Ihrem Konto überein.",
       "failed": "Wir konnten Ihr Konto nicht löschen",
       "irreversible": "Dies kann nicht rückgängig gemacht werden.",
@@ -1989,6 +2010,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "RETARGET_TASK_ID",
     "RIG_TASK_ID": "RIG_TASK_ID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -3966,6 +3988,8 @@
     "copyConfig": "Kopieren",
     "copyInstall": "Befehl kopieren",
     "description": "Lassen Sie einen KI-Agenten wie Claude oder Cursor über Comfy MCP Workflows auf diesem ComfyUI ausführen. Es wird auf Ihrem Computer ausgeführt.",
+    "desktopInstalled": "Comfy MCP ist in dieser App installiert. Es muss nichts weiter installiert werden.",
+    "desktopInstalling": "Comfy MCP wird in dieser App installiert …",
     "label": "Agent",
     "locations": {
       "claudeDesktop": "Zu claude_desktop_config.json hinzufügen (Einstellungen > Entwickler > Konfiguration bearbeiten), dann Claude Desktop neu starten.",
@@ -4143,6 +4167,7 @@
     "searchPlaceholder": "Suchen",
     "selectVersion": "Version auswählen",
     "selected": "Ausgewählt",
+    "someTasksFailed": "{count} Aufgabe fehlgeschlagen | {count} Aufgaben fehlgeschlagen",
     "sort": {
       "created": "Neueste",
       "downloads": "Am beliebtesten",
@@ -4385,6 +4410,7 @@
     "Contact Support": "Support kontaktieren",
     "Convert Outputs of Selected Nodes to Named Links": "Outputs ausgewählter Nodes in benannte Verbindungen umwandeln",
     "Convert Selection to Subgraph": "Auswahl in Subgraph konvertieren",
+    "Convert Set/Get Nodes to Named Links": "Set/Get-Nodes in benannte Links umwandeln",
     "Copy": "Kopieren",
     "Custom Nodes (Legacy)": "Custom Nodes (Legacy)",
     "Custom Nodes Manager": "Custom-Node-Manager",
@@ -4540,6 +4566,10 @@
       "findSimilar": "Agent bitten, ein ähnliches Modell zu finden"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} haben die neue Quelle abgelehnt, daher wurde ihr Getter getrennt. | {nodes} haben die neue Quelle abgelehnt, daher wurden {count} Getter getrennt.",
+    "takeoverRefused": "Ein oder mehrere Getter können nicht mit dieser Quelle verbunden werden. Überprüfen Sie die Widget-Einstellungen und Verbindungsbeschränkungen oder verwenden Sie einen anderen Namen."
+  },
   "newTabStart": {
     "addNodeHint": "Doppelklicken Sie irgendwo, um einen Node hinzuzufügen",
     "askAgent": "Agent fragen",
@@ -4617,6 +4647,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "Meta",
@@ -5264,6 +5295,7 @@
   },
   "projects": {
     "assetOpenError": "Dieses Element konnte nicht geöffnet werden",
+    "assetsVisibilityNotice": "Alle Personen mit Zugriff auf dieses Projekt können hier hochgeladene oder generierte Medien sehen.",
     "copy": {
       "copied": "In {project} kopiert",
       "copiedDescription": "{name} befindet sich jetzt in {project}. Das Original bleibt unverändert.",
@@ -5286,6 +5318,7 @@
       "title": "In Projekt kopieren"
     },
     "create": {
+      "buildNotAdded": "Projekt erstellt, aber der benutzerdefinierte Build konnte nicht hinzugefügt werden.",
       "created": "Projekt erstellt",
       "submit": "Projekt erstellen",
       "switchFailed": "Ihr Projekt ist bereit, aber wir konnten nicht zu ihm wechseln. Wählen Sie es oben im Projektmenü aus.",
@@ -5312,13 +5345,20 @@
       "unknown": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
     },
     "form": {
+      "customBuild": "Benutzerdefinierter Build",
+      "customBuildAdd": "Benutzerdefinierten Build hinzufügen",
+      "customBuildCloudHint": "Optional. Ausführungen können Comfy Cloud oder den Build dieses Projekts verwenden.",
+      "customBuildOwnHint": "Ausführungen in diesem Projekt verwenden nur die eigenen Builds. Fügen Sie jetzt einen hinzu oder später über Deploy.",
+      "customBuildPending": "Nach der Projekterstellung wird ein benutzerdefinierter Build hinzugefügt.",
+      "customBuildRemove": "Entfernen",
+      "customBuildRemoveLabel": "Benutzerdefinierten Build entfernen",
       "description": "Beschreibung",
       "descriptionPlaceholder": "Wofür ist dieses Projekt gedacht?",
       "members": "Mitglieder",
       "name": "Name",
       "namePlaceholder": "Ohne Titel",
       "runOn": "Ausführen auf",
-      "runOnOwn": "Nur auf eigenen Rechnern",
+      "runOnOwn": "Nur Builds, die diesem Projekt hinzugefügt wurden",
       "runOnShared": "Comfy Cloud",
       "untitledDefault": "Ohne Titel {number}",
       "workspace": "Workspace"
@@ -5342,7 +5382,7 @@
       "invite": "Einladen",
       "noMatches": "Keine passenden Mitglieder",
       "owner": "Inhaber",
-      "ownersSeeOutputs": "Workspace-Inhaber können die Outputs der Mitglieder sehen.",
+      "ownersSeeOutputs": "Workspace-Inhaber können Projekt-Assets sehen.",
       "remove": "{name} entfernen",
       "roleFor": "Rolle für {name}",
       "roles": {
@@ -5882,6 +5922,9 @@
     "title": "ComfyUI wird gestartet",
     "troubleshoot": "Fehlerbehebung"
   },
+  "setGetConversion": {
+    "convertAll": "Set/Get-Nodes in benannte Verbindungen konvertieren"
+  },
   "settingsCategories": {
     "3D": "3D",
     "3DViewer": "3D-Viewer",
@@ -5986,6 +6029,7 @@
     "loadingTitle": "Workflow teilen",
     "mediaLabel": "{count} Mediendatei | {count} Mediendateien",
     "modelsLabel": "{count} Modell | {count} Modelle",
+    "noSavedVersion": "Dieser Workflow hat keine gespeicherte Version. Verwenden Sie „Speichern unter“, um ihn unter einem neuen Namen zu speichern, und versuchen Sie es dann erneut.",
     "privateAssetsDescription": "Ihr Workflow enthält private Modelle und/oder Mediendateien",
     "publishToHubTab": "Veröffentlichen",
     "publishedOn": "Veröffentlicht am {date}",
@@ -6202,6 +6246,10 @@
       "dirtyClose": "Die unten aufgeführten Dateien wurden geändert. Möchten Sie sie vor dem Schließen speichern?",
       "dirtyCloseAnyway": "Trotzdem schließen",
       "dirtyCloseHint": "Halten Sie Umschalt gedrückt, um ohne Nachfrage zu schließen",
+      "dirtyCloseReadOnly": "Sie haben keine Berechtigung, Änderungen an den unten stehenden Dateien zu speichern. Beim Schließen werden Ihre nicht gespeicherten Änderungen verworfen.",
+      "dirtyCloseReadOnlyTitle": "Ohne Speichern schließen?",
+      "dirtyCloseSaveFailed": "„{workflow}“ konnte nicht gespeichert werden. Der Tab bleibt geöffnet, damit Ihre Änderungen erhalten bleiben.",
+      "dirtyCloseSaveSessionEnded": "Ihre Sitzung ist beendet, daher konnte dieser Workflow nicht gespeichert werden. Der Tab bleibt geöffnet; melden Sie sich erneut an, um ihn zu speichern.",
       "dirtyCloseTitle": "Änderungen speichern?",
       "renamedButBookmarksNotUpdated": "Workflow umbenannt, aber Ihre Lesezeichen konnten nicht aktualisiert werden",
       "status": {
@@ -7375,6 +7423,24 @@
         "body": "Ihre Zahlungsmethode wurde dreimal hintereinander abgelehnt. Aktualisieren Sie Ihre Zahlungsmethode und aktivieren Sie anschließend die automatische Aufladung wieder.",
         "title": "Automatisches Aufladen deaktiviert"
       },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "Monatliches Limit ändern",
+        "noAddress": {
+          "body": "Ohne Rechnungsadresse können wir die Steuer nicht berechnen, daher wurde dieses Aufladen übersprungen. Ihnen wurden keine Kosten berechnet.",
+          "title": "Für das automatische Aufladen wird Ihre Rechnungsadresse benötigt"
+        },
+        "overLimit": {
+          "body": "Dieses Aufladen würde einschließlich Steuer {attempted} kosten, was mehr als die verbleibenden {remaining} Ihres monatlichen Limits ist. Ihnen wurden keine Kosten berechnet.",
+          "title": "Automatisches Aufladen übersprungen"
+        }
+      },
+      "billingAddress": {
+        "action": "Rechnungsadresse aktualisieren",
+        "body": "Wir benötigen eine gültige Rechnungsadresse, um die Steuer auf Ihrer nächsten Rechnung zu berechnen.",
+        "openFailed": "Ihr Rechnungsprofil konnte nicht geöffnet werden. Versuchen Sie es erneut.",
+        "title": "Ihre Rechnungsadresse aktualisieren",
+        "updated": "Ihre Rechnungsadresse wurde aktualisiert."
+      },
       "ending": {
         "body": "Ihnen werden keine weiteren Kosten berechnet. Mitglieder behalten bis dahin vollen Zugriff. Setzen Sie Ihren Plan fort, um die gemeinsamen Credits Ihres Teams zu behalten.",
         "contactSales": "Vertrieb kontaktieren",
@@ -7474,6 +7540,8 @@
         "limit": "Monatliches Limit: {spent} von {limit} verwendet",
         "limitTooltip": "Berücksichtigt nur Abbuchungen für automatische Aufladungen. Wird am {date} zurückgesetzt.",
         "limitTooltipNoDate": "Berücksichtigt nur Abbuchungen für automatische Aufladungen.",
+        "limitTooltipWithTax": "Zählt nur Gebühren für automatische Aufladungen einschließlich Steuern. Wird am {date} zurückgesetzt.",
+        "limitTooltipWithTaxNoDate": "Zählt nur Gebühren für automatische Aufladungen einschließlich Steuern.",
         "maximumReached": "Monatliches Maximum erreicht. Wird am {date} zurückgesetzt.",
         "maximumReachedNoDate": "Monatliches Maximum erreicht.",
         "member": "Credits können automatisch aufgeladen werden, wenn sie zur Neige gehen. Kontaktieren Sie einen Workspace-Inhaber, um dies zu verwalten.",
@@ -7597,6 +7665,49 @@
         "dismiss": "Schließen",
         "title": "Mitglieder sehen das Credit-Guthaben nicht mehr"
       },
+      "taxExemption": {
+        "approved": "Für berechtigte Käufe fällt vom {from} bis zum {to} keine Steuer an.",
+        "contactSupport": "Support kontaktieren",
+        "declined": "Wir konnten diese Bescheinigung nicht akzeptieren, daher fällt weiterhin Steuer an. Wenden Sie sich bei Fragen an den Support.",
+        "dialog": {
+          "billingAccount": "Abrechnungskonto",
+          "cancel": "Abbrechen",
+          "chooseFile": "Datei auswählen",
+          "description": "Laden Sie Ihre Steuerbefreiungsbescheinigung zur Prüfung hoch. Ihre aktuelle steuerliche Behandlung bleibt bestehen, bis wir die Befreiung verifizieren und anwenden.",
+          "dropOr": "Legen Sie hier eine PDF ab oder",
+          "failed": "Der Upload wurde nicht abgeschlossen. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "Dieses PDF konnte nicht gelesen werden. Es ist möglicherweise beschädigt oder passwortgeschützt. Versuchen Sie es mit einer anderen Datei.",
+          "legalName": "Rechtlicher Name",
+          "ready": "Bereit",
+          "send": "Zur Überprüfung senden",
+          "title": "Steuerbefreiungsbescheinigung hochladen",
+          "tooLarge": "Diese Datei ist zu groß. Wählen Sie ein PDF unter 3 MB aus.",
+          "tryAgain": "Erneut versuchen",
+          "wrongType": "Diese Datei ist kein PDF. Wählen Sie stattdessen ein PDF aus."
+        },
+        "empty": "Haben Sie eine Steuerbefreiungsbescheinigung? Laden Sie sie hoch; unser Finanzteam prüft sie.",
+        "emptyReadOnly": "Noch keine Steuerbefreiungsbescheinigung. Bitten Sie einen Workspace-Inhaber, eine hochzuladen.",
+        "expired": "Diese Bescheinigung ist am {date} abgelaufen, daher fällt wieder Steuer an.",
+        "expiredRenew": "Diese Bescheinigung ist am {date} abgelaufen, daher fällt wieder Steuer an. Laden Sie eine neue Bescheinigung hoch, um sie zu erneuern.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} Laden Sie eine neue Version hoch, um fortzufahren.",
+        "received": "Wir haben Ihre Bescheinigung erhalten. Wir prüfen sie und aktualisieren hier ihren Status.",
+        "refusedAlreadyUnderReview": "Ein Zertifikat wird bereits überprüft. Wir aktualisieren seinen Status hier.",
+        "refusedForbidden": "Nur ein Workspace-Inhaber kann ein Zertifikat hochladen.",
+        "status": {
+          "approved": "Genehmigt",
+          "declined": "Abgelehnt",
+          "expired": "Abgelaufen",
+          "needs_changes": "Änderungen erforderlich",
+          "under_review": "Wird geprüft"
+        },
+        "title": "Steuerbefreiungen",
+        "underReview": "Gesendet am {date}. Ihre aktuelle steuerliche Behandlung bleibt bestehen, bis wir sie genehmigen.",
+        "uploadCertificate": "Bescheinigung hochladen",
+        "uploadNewCertificate": "Neue Bescheinigung hochladen",
+        "uploadNewVersion": "Neue Version hochladen"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Ihre Credits werden hinzugefügt. Ihnen wird nichts erneut berechnet.",
@@ -7668,6 +7779,7 @@
     },
     "inviteMember": "Mitglied einladen",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} ist bereits Mitglied oder hat eine ausstehende Einladung. | {emails} sind bereits Mitglieder oder haben ausstehende Einladungen.",
       "failedCount": "{count} Einladung konnte nicht gesendet werden. Versuchen Sie es erneut. | {count} Einladungen konnten nicht gesendet werden. Versuchen Sie es erneut.",
       "invalidEmailCount": "{count} ungültige E-Mail-Adresse | {count} ungültige E-Mail-Adressen",
       "invitedMessage": "Eine Einladung wurde an {emails} gesendet | Einladungen wurden an {emails} gesendet",

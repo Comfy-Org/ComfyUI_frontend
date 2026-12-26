@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "تصفح القوالب"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "تحويل عُقد Set/Get إلى روابط مُسمّاة"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "نسخ"
   },
