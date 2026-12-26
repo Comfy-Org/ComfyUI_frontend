@@ -312,6 +312,9 @@ describe('latestTagOn', () => {
       run('init', '-q')
       run('config', 'user.email', 'test@example.com')
       run('config', 'user.name', 'test')
+      // Host signing config must not break the fixture's commits and tags.
+      run('config', 'commit.gpgsign', 'false')
+      run('config', 'tag.gpgsign', 'false')
       run('commit', '-q', '--allow-empty', '-m', 'release')
       run('tag', 'v1.62.3')
       run('commit', '-q', '--allow-empty', '-m', 'container')
