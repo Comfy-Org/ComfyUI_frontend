@@ -5,6 +5,8 @@ import type {
 import { agentConsentAccountSwitchTest } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { dismissErrorOverlay } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -916,6 +918,106 @@ test.describe(
         QUEUED_PROMPT,
       ])
       expect(canceled).toHaveLength(1)
+    })
+
+    test('a stalled cancel fails on the remounted panel, a second Stop sends a new cancel, and the queued prompt stays held until the turn ends', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      page,
+      getAgentSocket,
+    }) => {
+      // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5061700387
+      // and https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5061700390
+      await comfyPage.settings.setSetting(
+        'Comfy.RightSidePanel.ShowErrorsTab',
+        true,
+      )
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      const overlay = page.getByTestId(TestIds.dialogs.errorOverlay)
+      const canceled: Route[] = []
+      await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
+        canceled.push(route)
+        // The first cancel never answers; the second is accepted.
+        if (canceled.length > 1) return route.fulfill(cancelAnswer(202))
+      })
+
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
+      turn.failing = true
+      await dropSignInInAnotherTab(page)
+      await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+      await expectReadsQuiet(
+        turn,
+        FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS),
+      )
+
+      await agentPanel.stopButton.click()
+      await expect.poll(() => canceled.length).toBe(1)
+
+      // The panel remounts while that cancel is still pending. Its own
+      // transcript read fails as well; once that has surfaced, clear the
+      // overlay so only the cancel's failure can bring it back.
+      const failedBeforeReopen = turn.failedReads
+      await agentPanel.close()
+      await agentPanel.open()
+      await expect
+        .poll(() => turn.failedReads - failedBeforeReopen, { timeout: 10_000 })
+        .toBeGreaterThanOrEqual(FAILED_READ_ATTEMPTS['503'])
+      await nextFrames(page)
+      await dismissErrorOverlay(comfyPage)
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      await expect(agentPanel.stopButton).toBeVisible()
+      await agentPanel.stopButton.click()
+
+      // The stalled cancel ends at its deadline, and the remounted panel
+      // shows the failure. The queued prompt stays held.
+      await expect(overlay).toBeVisible({ timeout: 30_000 })
+      await overlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
+      await expect(comfyPage.menu.propertiesPanel.root).toContainText(
+        'Agent cancel timeout',
+      )
+      await comfyPage.menu.propertiesPanel.close()
+      expect(canceled).toHaveLength(1)
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+      // A second Stop sends a new cancel. Accepted, it still does not
+      // release the queued prompt while the transcript cannot confirm.
+      const failedBeforeSecondStop = turn.failedReads
+      await agentPanel.stopButton.click()
+      await expect.poll(() => canceled.length).toBe(2)
+      await expect
+        .poll(() => turn.failedReads - failedBeforeSecondStop, {
+          timeout: 30_000,
+        })
+        .toBeGreaterThanOrEqual(FAILED_READ_ATTEMPTS['503'])
+      await nextFrames(page)
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+      // The turn's completion frame releases the queued prompt once.
+      turn.done = true
+      turn.failing = false
+      pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
+      await expect
+        .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+      await expectReadsQuiet(turn, 0)
+      expect(postedContents(postedMessages)).toEqual([
+        RUNNING_PROMPT,
+        QUEUED_PROMPT,
+      ])
+      expect(canceled).toHaveLength(2)
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5060918778

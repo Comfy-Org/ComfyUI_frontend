@@ -117,12 +117,24 @@ export interface AgentEventSource {
 const releasingInterruptedTurns = new WeakSet<AgentEventSource>()
 
 /**
+ * How an interrupted-turn cancel settled. A failure carries the notice text
+ * so whichever panel is waiting shows it, since the panel that sent the
+ * cancel may have been torn down before it settled.
+ */
+type InterruptedTurnCancelOutcome =
+  | { confirm: true }
+  | { confirm: false; notice: string }
+
+/**
  * Cancels in flight for interrupted-turn records, page-wide, each resolving
  * whether it left the record for a confirming read. The record outlives the
  * panel, so a remounted session must find its predecessor's cancel here
  * rather than send a second one for the same turn.
  */
-const interruptedTurnCancels = new WeakMap<InterruptedTurn, Promise<boolean>>()
+const interruptedTurnCancels = new WeakMap<
+  InterruptedTurn,
+  Promise<InterruptedTurnCancelOutcome>
+>()
 
 /**
  * An interrupted-turn record outlives the panel, so the done frame that
@@ -292,6 +304,12 @@ const RECONCILE_TIMEOUT_MS = 5000
 /** Re-reads per confirmation of a turn interrupted by panel teardown. */
 const INTERRUPTED_TURN_CONFIRM_ATTEMPTS = 3
 const INTERRUPTED_TURN_CONFIRM_BACKOFF_MS = 1000
+/**
+ * Bounds an interrupted-turn cancel end to end. `fetchApi`'s own deadline
+ * stops at the response headers, so a body that never completes would
+ * otherwise keep the cancel in flight, and every later Stop waiting on it.
+ */
+const INTERRUPTED_TURN_CANCEL_TIMEOUT_MS = 15_000
 
 interface BufferedHydrationEvent {
   event: AgentWsEvent
@@ -3806,14 +3824,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function reportStopFailure(error: unknown, retryable: boolean): void {
+    pushError(reportStopFailureTelemetry(error, retryable))
+  }
+
+  /** Reports a failed cancel once and returns the notice text to show. */
+  function reportStopFailureTelemetry(
+    error: unknown,
+    retryable: boolean,
+  ): string {
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_cancel_turn_failed',
     })
-    pushError(error instanceof Error ? error.message : String(error))
     trackAgentError('cancel_failed', 'post_acceptance', 'error_overlay', {
       retryable,
     })
+    return error instanceof Error ? error.message : String(error)
   }
 
   async function handleStopFailure(
@@ -3985,7 +4011,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
    * `agent_message_done` arrives. One cancel per record is in flight at a
    * time across the page: a Stop pressed after a remount, while the previous
    * panel's cancel is still pending, waits for that cancel and then confirms
-   * here, because the previous panel's confirmation ended with it.
+   * here, because the previous panel's confirmation ended with it. If that
+   * cancel fails, this panel shows the failure. A cancel is bounded by
+   * `INTERRUPTED_TURN_CANCEL_TIMEOUT_MS`, so a stalled one ends as a failure
+   * and the next Stop sends a fresh cancel; the hold stays either way.
    */
   async function stopInterruptedTurn(
     threadId: string,
@@ -3998,7 +4027,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
       const cancel =
         interruptedTurnCancels.get(held) ??
         cancelInterruptedTurn(threadId, held, method)
-      if (await cancel) await confirmInterruptedTurn(threadId, held)
+      const outcome = await cancel
+      if (outcome.confirm) await confirmInterruptedTurn(threadId, held)
+      else pushError(outcome.notice)
     } finally {
       stoppingInterruptedTurns.delete(held)
     }
@@ -4009,23 +4040,39 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadId: string,
     held: InterruptedTurn,
     method: AgentStopMethod | undefined,
-  ): Promise<boolean> {
+  ): Promise<InterruptedTurnCancelOutcome> {
     const stopMetadata = captureStopMetadata(held.turnId, method)
-    const cancel = rest.cancelMessage(threadId, held.turnId).then(
-      () => {
-        trackCommittedStop(stopMetadata)
-        return true
-      },
-      (error: unknown) => {
-        const status = error instanceof AgentApiError ? error.status : undefined
-        if (status === 404 || status === 409) return true
-        reportStopFailure(
-          error,
-          status === undefined ? true : isRetryableRequestFailure(error, false),
-        )
-        return false
-      },
+    // The cancel owns its request, response body included: once its
+    // deadline passes it is aborted and settles as a retryable failure.
+    const controller = new AbortController()
+    const deadline = setTimeout(
+      () =>
+        controller.abort(
+          new DOMException('Agent cancel timeout', 'TimeoutError'),
+        ),
+      INTERRUPTED_TURN_CANCEL_TIMEOUT_MS,
     )
+    const cancel = rest
+      .cancelMessage(threadId, held.turnId, { signal: controller.signal })
+      .then(
+        (): InterruptedTurnCancelOutcome => {
+          trackCommittedStop(stopMetadata)
+          return { confirm: true }
+        },
+        (error: unknown): InterruptedTurnCancelOutcome => {
+          const status =
+            error instanceof AgentApiError ? error.status : undefined
+          if (status === 404 || status === 409) return { confirm: true }
+          const notice = reportStopFailureTelemetry(
+            error,
+            status === undefined
+              ? true
+              : isRetryableRequestFailure(error, false),
+          )
+          return { confirm: false, notice }
+        },
+      )
+      .finally(() => clearTimeout(deadline))
     interruptedTurnCancels.set(held, cancel)
     void cancel.finally(() => {
       if (interruptedTurnCancels.get(held) === cancel)
