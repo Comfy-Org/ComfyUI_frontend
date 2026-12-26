@@ -237,12 +237,14 @@ export interface DocOpMinter {
    * True while a local connect or disconnect on this input of root graph
    * `graphId` waits for the bound document to learn the grown slot. The live
    * graph already shows that edit, so a remote frame must not rewrite the
-   * input before it mints.
+   * input before it mints. `inputSlot` is the live index; it tells apart
+   * inputs that share the empty name.
    */
   defersLinkIntent(
     graphId: string,
     nodeId: NodeId | string,
     inputName: string,
+    inputSlot: number,
   ): boolean
   detach(): void
 }
@@ -360,6 +362,10 @@ interface PendingGrownSlot {
   rootGraphId: string
   nodeId: NodeId
   inputName: string
+  /** The grown input's live index. */
+  inputSlot: number
+  /** How many inputs the document held when the grow was minted. */
+  documentInputCount: number
   growLinkId: WireNodeId
   /** The link's source; a document without it applies the grow as a no-op. */
   sourceNodeId: NodeId
@@ -778,12 +784,43 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   let flushScheduled = false
   let detached = false
 
+  // A name is an input's identity, except the empty name: a custom node's
+  // unnamed inputs all read as '', so the live index tells them apart.
   function grownSlotKey(
     rootGraphId: string,
     nodeId: NodeId,
     inputName: string,
+    inputSlot: number,
   ): string {
-    return JSON.stringify([rootGraphId, String(nodeId), inputName])
+    return JSON.stringify(
+      inputName === ''
+        ? [rootGraphId, String(nodeId), inputName, inputSlot]
+        : [rootGraphId, String(nodeId), inputName],
+    )
+  }
+
+  function addressesGrownInput(
+    state: PendingGrownSlot,
+    inputName: string,
+    inputSlot: number,
+  ): boolean {
+    return (
+      state.inputName === inputName &&
+      (inputName !== '' || state.inputSlot === inputSlot)
+    )
+  }
+
+  /**
+   * Whether the bound document has learned the grown input. An empty-named
+   * input counts only once the document gains one past the inputs it held
+   * at the grow, so an existing '' input is not mistaken for it.
+   */
+  function documentHasGrownInput(state: PendingGrownSlot): boolean {
+    const names = deps.docInputNames(state.nodeId)
+    if (!names) return false
+    return state.inputName === ''
+      ? names.slice(state.documentInputCount).includes('')
+      : names.includes(state.inputName)
   }
 
   function widgetValueKey(nodeId: NodeId, widgetName: string): string {
@@ -835,8 +872,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function releaseGrownSlot(state: PendingGrownSlot): boolean {
-    if (!deps.docInputNames(state.nodeId)?.includes(state.inputName))
-      return false
+    if (!documentHasGrownInput(state)) return false
     pendingGrownSlots.delete(pendingSlotKey(state))
     for (const deferred of state.deferred) {
       releasedLinkOps.set(deferred, deferredLinkInput(state))
@@ -864,7 +900,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function pendingSlotKey(state: PendingGrownSlot): string {
-    return grownSlotKey(state.rootGraphId, state.nodeId, state.inputName)
+    return grownSlotKey(
+      state.rootGraphId,
+      state.nodeId,
+      state.inputName,
+      state.inputSlot,
+    )
   }
 
   function dropRetargetedGrownSlot(state: PendingGrownSlot): boolean {
@@ -1959,7 +2000,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const { target } = entry
     const docNames = deps.docInputNames(target.nodeId)
     if (entry.kind === 'disconnect') {
-      const slot = documentInputIndex(docNames, target.input, target.liveSlot)
+      const slot = documentInputIndex(
+        docNames,
+        target.input,
+        target.liveSlot,
+        target.node,
+      )
       if (slot !== undefined) return [{ ...entry.operation, to_slot: slot }]
     } else {
       const address = addressConnectInput(entry.target, docNames)
@@ -1988,7 +2034,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): PendingGrownSlot | undefined {
     if (!target.input) return undefined
     const state = pendingGrownSlots.get(
-      grownSlotKey(rootGraphId, target.nodeId, target.input.name),
+      grownSlotKey(
+        rootGraphId,
+        target.nodeId,
+        target.input.name,
+        target.liveSlot,
+      ),
     )
     return state && !releaseGrownSlot(state) ? state : undefined
   }
@@ -2023,11 +2074,18 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (state) return deferToGrownSlot(state, entry)
     schedule(entry)
     pendingGrownSlots.set(
-      grownSlotKey(rootGraphId, target.nodeId, target.input.name),
+      grownSlotKey(
+        rootGraphId,
+        target.nodeId,
+        target.input.name,
+        target.liveSlot,
+      ),
       {
         rootGraphId,
         nodeId: target.nodeId,
         inputName: target.input.name,
+        inputSlot: target.liveSlot,
+        documentInputCount: deps.docInputNames(target.nodeId)?.length ?? 0,
         growLinkId: operation.link_id,
         sourceNodeId: toNodeId(String(operation.from_node)),
         since: performance.now(),
@@ -2126,7 +2184,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const toSlot = isInFlight(target.node)
       ? target.liveSlot
       : docNames
-        ? documentInputIndex(docNames, target.input, target.liveSlot)
+        ? documentInputIndex(
+            docNames,
+            target.input,
+            target.liveSlot,
+            target.node,
+          )
         : undefined
     if (toSlot === undefined) return 'input_not_in_doc'
     if (deps.docFeedsInteriorInputFromIo?.(address, toSlot) !== false)
@@ -2458,13 +2521,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graphId: string,
     nodeId: NodeId | string,
     inputName: string,
+    inputSlot: number,
   ): boolean {
     for (const state of pendingGrownSlots.values()) {
       if (
         state.deferred.length > 0 &&
         state.rootGraphId === graphId &&
         String(state.nodeId) === String(nodeId) &&
-        state.inputName === inputName
+        addressesGrownInput(state, inputName, inputSlot)
       )
         return true
     }

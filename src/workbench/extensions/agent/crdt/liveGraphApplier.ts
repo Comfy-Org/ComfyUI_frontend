@@ -46,6 +46,7 @@ import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import {
   findLiveInputSlot,
   liveOutputSlot,
+  placeholderInputSlot,
   resolveLiveInputSlot,
 } from '@/core/graph/widgets/documentSlots'
 import {
@@ -243,6 +244,8 @@ export interface HeldLinkInput {
   graphId: string
   nodeId: string
   inputName: string
+  /** The live index, which tells apart inputs that share the empty name. */
+  inputSlot: number
   linkId: number
 }
 
@@ -939,12 +942,34 @@ export function docLinksIncident(doc: Y.Doc, nodeId: string): DocLink[] {
   return links
 }
 
+function documentInputSlot(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null | undefined,
+  documentSlot: number,
+): number {
+  return (
+    placeholderInputSlot(target, documentNames, documentSlot) ??
+    resolveLiveInputSlot(target, documentNames, documentSlot)
+  )
+}
+
+function matchedDocumentInputSlot(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null | undefined,
+  documentSlot: number,
+): number {
+  return (
+    placeholderInputSlot(target, documentNames, documentSlot) ??
+    findLiveInputSlot(target, documentNames, documentSlot)
+  )
+}
+
 function liveTargetInput(
   target: LGraphNode,
   documentNames: readonly (string | undefined)[] | null,
   documentSlot: number,
 ): { slot: number; name: string | undefined } {
-  const slot = resolveLiveInputSlot(target, documentNames, documentSlot)
+  const slot = documentInputSlot(target, documentNames, documentSlot)
   return {
     slot,
     name:
@@ -2008,6 +2033,7 @@ export class LiveGraphApplier {
     graph: LGraph,
     target: LGraphNode,
     inputName: string | undefined,
+    inputSlot: number,
     linkId: number,
   ): boolean {
     if (
@@ -2016,6 +2042,7 @@ export class LiveGraphApplier {
         graphId: graph.id,
         nodeId: String(target.id),
         inputName,
+        inputSlot,
         linkId,
       })
     )
@@ -2035,6 +2062,7 @@ export class LiveGraphApplier {
         graphId: graph.id,
         nodeId: String(link.target_id),
         inputName,
+        inputSlot: link.target_slot,
         linkId: link.id,
       }) ??
         false)
@@ -3327,7 +3355,7 @@ export class LiveGraphApplier {
     if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const targetSlot = target
-      ? resolveLiveInputSlot(
+      ? documentInputSlot(
           target,
           slotNames?.get(link.target)?.inputs,
           link.targetSlot,
@@ -3385,11 +3413,7 @@ export class LiveGraphApplier {
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const names = (id: string) => slotNames?.get(id)
     const targetSlot = target
-      ? resolveLiveInputSlot(
-          target,
-          names(link.target)?.inputs,
-          link.targetSlot,
-        )
+      ? documentInputSlot(target, names(link.target)?.inputs, link.targetSlot)
       : -1
     const originSlot = origin
       ? liveOutputSlot(origin, names(link.origin)?.outputs, link.originSlot)
@@ -4319,7 +4343,8 @@ export class LiveGraphApplier {
       readDocSlotNames(doc, link.target, 'inputs'),
       link.targetSlot,
     )
-    if (this.holdsDocLink(graph, target, targetName, link.id)) return 'held'
+    if (this.holdsDocLink(graph, target, targetName, targetSlot, link.id))
+      return 'held'
     const originSlot = liveOutputSlot(
       origin,
       readDocSlotNames(doc, link.origin, 'outputs'),
@@ -5265,7 +5290,7 @@ function linkedInteriors(
     if (
       String(live.target_id) === liveId &&
       live.target_slot ===
-        resolveLiveInputSlot(
+        matchedDocumentInputSlot(
           node,
           slotNames?.get(link.target)?.inputs,
           link.targetSlot,
@@ -5624,7 +5649,7 @@ function joinsInteriorLink(
         link.originSlot,
       ) &&
     live.target_slot ===
-      resolveLiveInputSlot(
+      matchedDocumentInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,
@@ -5867,7 +5892,7 @@ function liveJoinOfDocLink(
       )
     : liveIoSlot(subgraph.inputs, names.inputs, link.originSlot)
   const targetSlot = target
-    ? findLiveInputSlot(
+    ? matchedDocumentInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,

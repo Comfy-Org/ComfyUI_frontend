@@ -78,8 +78,13 @@ export function retainDocOpMinterForPage(
     existing.inputs = inputs
     return {
       deliverHeldRestores: () => existing.minter?.deliverHeldRestores(),
-      defersLinkIntent: (graphId, nodeId, inputName) =>
-        existing.minter?.defersLinkIntent(graphId, nodeId, inputName) ?? false,
+      defersLinkIntent: (graphId, nodeId, inputName, inputSlot) =>
+        existing.minter?.defersLinkIntent(
+          graphId,
+          nodeId,
+          inputName,
+          inputSlot,
+        ) ?? false,
     }
   }
   const owner: PageOpMinter = {
@@ -203,8 +208,8 @@ export function retainDocOpMinterForPage(
   })
   return {
     deliverHeldRestores: () => attached.deliverHeldRestores(),
-    defersLinkIntent: (graphId, nodeId, inputName) =>
-      attached.defersLinkIntent(graphId, nodeId, inputName),
+    defersLinkIntent: (graphId, nodeId, inputName, inputSlot) =>
+      attached.defersLinkIntent(graphId, nodeId, inputName, inputSlot),
   }
 }
 

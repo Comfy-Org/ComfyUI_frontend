@@ -1,0 +1,740 @@
+import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
+import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import type { Page, Request } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+// A saved cable into a custom node's second input must stay on that input
+// when the agent canvas rebuilds the node from the shared document, here when
+// the node's first input has no name and the second is named ''.
+// Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/26081#discussion_r5058891462
+
+const NODE_TYPE = 'SyntheticGrowingInputs'
+const WORKFLOW_NAME = 'Unnamed Slot Links'
+
+// Declares no inputs, like a custom node that grows inputs on connect: the
+// workflow's inputs are the only source of its slots.
+const nodeDef: ComfyNodeDef = {
+  name: NODE_TYPE,
+  display_name: 'Synthetic Growing Inputs',
+  description: '',
+  category: 'testing',
+  python_module: 'browser_tests.agentUnnamedSlotLinkCatchUp',
+  output_node: true,
+  output: [],
+  output_is_list: [],
+  output_name: [],
+  input: { required: {} },
+  input_order: { required: [] },
+}
+
+function seedGraph(inputs: unknown[]): Pick<WorkflowJSON, 'nodes' | 'links'> {
+  return {
+    nodes: [
+      {
+        id: 1,
+        type: 'EmptyLatentImage',
+        pos: [0, 0],
+        size: [315, 106],
+        inputs: [],
+        outputs: [{ name: 'LATENT', type: 'LATENT', links: [1] }],
+        widgets_values: [512, 512, 1],
+      },
+      {
+        id: 2,
+        type: NODE_TYPE,
+        pos: [450, 0],
+        size: [240, 80],
+        inputs,
+        outputs: [],
+        widgets_values: [],
+      },
+    ],
+    links: [[1, 1, 0, 2, 1, 'LATENT']],
+  }
+}
+
+type CanvasView = {
+  node2: boolean
+  inputLinks: (number | null)[]
+  links: number[][]
+}
+
+function canvas(page: Page): Promise<CanvasView> {
+  return page.evaluate(() => {
+    const graph = window.app!.graph
+    const node = graph.nodes.find((candidate) => String(candidate.id) === '2')
+    return {
+      node2: node != null,
+      inputLinks: node ? node.inputs.map((input) => input.link ?? null) : [],
+      links: [...graph.links.values()].map((link) => [
+        Number(link.id),
+        Number(link.origin_id),
+        link.origin_slot,
+        Number(link.target_id),
+        link.target_slot,
+      ]),
+    }
+  })
+}
+
+const CABLE_ON_INPUT_1: CanvasView = {
+  node2: true,
+  inputLinks: [null, 1],
+  links: [[1, 1, 0, 2, 1]],
+}
+
+function isWorkflowSave(request: Request): boolean {
+  return (
+    ['POST', 'PUT'].includes(request.method()) &&
+    decodeURIComponent(new URL(request.url()).pathname).startsWith(
+      '/api/userdata/workflows/',
+    )
+  )
+}
+
+// A host edit pushed after a catch-up. It renders only once every frame
+// before it, the catch-up included, has been applied.
+const CATCH_UP_BARRIER = {
+  op: 'add_node' as const,
+  node_id: 90,
+  class_type: 'EmptyLatentImage',
+  pos: [0, 300] as [number, number],
+  node: {
+    id: 90,
+    type: 'EmptyLatentImage',
+    pos: [0, 300] as [number, number],
+    size: [315, 106] as [number, number],
+    inputs: [],
+    outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
+    widgets_values: [512, 512, 1],
+  },
+}
+
+function canvasHasNode(page: Page, nodeId: number): Promise<boolean> {
+  return page.evaluate(
+    (id) => window.app!.graph.nodes.some((node) => Number(node.id) === id),
+    nodeId,
+  )
+}
+
+// The saved copy lacks node 2 while the shared document still holds it, so
+// only the agent canvas's catch-up can put the node and its cable back.
+function withoutNode2(saved: string): string {
+  const workflow = JSON.parse(saved) as {
+    nodes: { id: number; outputs?: { links?: number[] | null }[] }[]
+    links: unknown[]
+  }
+  workflow.nodes = workflow.nodes.filter((node) => node.id !== 2)
+  for (const node of workflow.nodes)
+    for (const output of node.outputs ?? []) output.links = []
+  workflow.links = []
+  return JSON.stringify(workflow)
+}
+
+async function rebuildTarget(
+  agentConversation: AgentConversationHarness,
+  page: Page,
+) {
+  test.setTimeout(150_000)
+  const saves: string[] = []
+  page.on('request', (request) => {
+    if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
+  })
+  const reopen = async () => {
+    const before = agentConversation.subscribeCount()
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
+    const tab = agentConversation.topbar.getWorkflowTab(WORKFLOW_NAME)
+    await expect(tab).toBeVisible({ timeout: 30_000 })
+    await tab.click()
+    await agentConversation.sendPrompt()
+    await expect
+      .poll(() => agentConversation.subscribeCount(), { timeout: 30_000 })
+      .toBeGreaterThan(before)
+  }
+
+  await test.step('bind the workflow and save it', async () => {
+    await agentConversation.persistSavedWorkflow()
+    await agentConversation.sendPrompt()
+    await agentConversation.replayResponse()
+    await agentConversation.waitForTurnComplete()
+    await expect
+      .poll(() => agentConversation.subscribeCount())
+      .toBeGreaterThan(0)
+    await expect.poll(() => canvas(page)).toEqual(CABLE_ON_INPUT_1)
+    await agentConversation.topbar.saveWorkflowAs(WORKFLOW_NAME)
+    await expect.poll(() => saves.length).toBeGreaterThan(0)
+  })
+
+  await test.step('the agent canvas rebuilds the node from catch-up', async () => {
+    const original = saves.at(-1)!
+    agentConversation.replaceInSavedWorkflow(original, withoutNode2(original))
+    await reopen()
+    await expect
+      .poll(() => canvas(page), { timeout: 15_000 })
+      .toEqual(CABLE_ON_INPUT_1)
+  })
+
+  return { saves, reopen }
+}
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431151
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431157
+test.describe(
+  'Agent canvas with growing mixed inputs',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: seedGraph([{ link: null }, { name: '', type: '*', link: 1 }]),
+    })
+
+    test('preserves both cables after a local connection grows the node and the workflow reopens', async ({
+      agentConversation,
+      page,
+    }) => {
+      const { saves, reopen } = await rebuildTarget(agentConversation, page)
+      agentConversation.pushHostOps([CATCH_UP_BARRIER])
+      await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+      const beforeOps = agentConversation.humanOps().length
+      await page.evaluate(() => {
+        const graph = window.app!.graph
+        const target = graph.nodes.find((node) => Number(node.id) === 2)!
+        const original = target.onConnectionsChange
+        target.onConnectionsChange = function (...args) {
+          original?.apply(this, args)
+          if (args[2] && this.inputs.length === 2) this.addInput('next', '*')
+        }
+        graph.nodes
+          .find((node) => Number(node.id) === 90)!
+          .connect(0, target, 0)
+      })
+      await agentConversation.waitForHumanOps(beforeOps + 1)
+      const edited = await canvas(page)
+      const local = edited.inputLinks[0]
+      expect(local).toEqual(expect.any(Number))
+      expect(edited.inputLinks).toEqual([local, 1, null])
+      expect(edited.links).toContainEqual([local, 90, 0, 2, 0])
+      expect(edited.links).toContainEqual([1, 1, 0, 2, 1])
+      const before = saves.length
+      await page.evaluate(() =>
+        window.app!.extensionManager.command.execute('Comfy.SaveWorkflow'),
+      )
+      await expect.poll(() => saves.length).toBeGreaterThan(before)
+      const saved = saves.at(-1)!
+      const tuples: unknown[][] = JSON.parse(saved).links
+      expect(tuples.map((tuple) => tuple.slice(0, 5))).toEqual(
+        expect.arrayContaining(edited.links),
+      )
+      await reopen()
+      await expect.poll(() => canvas(page), { timeout: 15_000 }).toEqual(edited)
+      agentConversation.replaceInSavedWorkflow(saved, withoutNode2(saved))
+      await reopen()
+      await expect
+        .poll(async () => (await canvas(page)).links, { timeout: 15_000 })
+        .toEqual(expect.arrayContaining(edited.links))
+    })
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6513476386
+test.describe(
+  'Agent canvas after a custom node shifts its mixed inputs',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: seedGraph([{ link: null }, { name: '', type: '*', link: 1 }]),
+    })
+
+    test('keeps the original cable when a local cable lands on the appended input', async ({
+      agentConversation,
+      page,
+    }) => {
+      const { saves, reopen } = await rebuildTarget(agentConversation, page)
+      agentConversation.pushHostOps([CATCH_UP_BARRIER])
+      await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+      const slotReports: string[] = []
+      page.on('console', (message) => {
+        if (message.text().includes('agent_crdt_link_slot_not_in_doc'))
+          slotReports.push(message.text())
+      })
+      await page.evaluate(() => {
+        const target = window.app!.graph.nodes.find(
+          (node) => Number(node.id) === 2,
+        )!
+        if (target.isSubgraphNode()) throw new Error('node 2 is a subgraph')
+        target.removeInput(0)
+        target.addInput('', '*')
+      })
+      await expect
+        .poll(() => canvas(page))
+        .toEqual({
+          node2: true,
+          inputLinks: [1, null],
+          links: [[1, 1, 0, 2, 0]],
+        })
+
+      const beforeOps = agentConversation.humanOps().length
+      await page.evaluate(() => {
+        const graph = window.app!.graph
+        const target = graph.nodes.find((node) => Number(node.id) === 2)!
+        graph.nodes
+          .find((node) => Number(node.id) === 90)!
+          .connect(0, target, 1)
+      })
+      await expect
+        .poll(
+          () =>
+            slotReports.length +
+            agentConversation.humanOps().length -
+            beforeOps,
+        )
+        .toBeGreaterThan(0)
+
+      const before = saves.length
+      await page.evaluate(() =>
+        window.app!.extensionManager.command.execute('Comfy.SaveWorkflow'),
+      )
+      await expect.poll(() => saves.length).toBeGreaterThan(before)
+      const saved = saves.at(-1)!
+      agentConversation.replaceInSavedWorkflow(saved, withoutNode2(saved))
+      await reopen()
+      await expect
+        .poll(async () => (await canvas(page)).links, { timeout: 15_000 })
+        .toContainEqual([1, 1, 0, 2, 1])
+    })
+  },
+)
+
+const CASES = [
+  {
+    title: 'an unnamed input followed by an input named empty',
+    inputs: [{ link: null }, { name: '', type: '*', link: 1 }],
+  },
+  {
+    title: 'two unnamed inputs',
+    inputs: [{ link: null }, { link: 1 }],
+  },
+  {
+    title: 'two named inputs',
+    inputs: [
+      { name: 'first', type: '*', link: null },
+      { name: 'second', type: '*', link: 1 },
+    ],
+  },
+]
+
+for (const { title, inputs } of CASES) {
+  test.describe(
+    `Agent canvas rebuilds a node with ${title}`,
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    () => {
+      test.use({
+        conversationCase: 'agent-rec-text-only-answer',
+        extraNodeDefs: { [NODE_TYPE]: nodeDef },
+        humanOpsHost: 'apply',
+        seedGraph: seedGraph(inputs),
+      })
+
+      test('keeps the saved cable on the second input through catch-up and reopen', async ({
+        agentConversation,
+        page,
+      }) => {
+        const { saves, reopen } = await rebuildTarget(agentConversation, page)
+
+        await test.step('the re-saved workflow reopens with the cable on input 1', async () => {
+          const before = saves.length
+          await page.evaluate(() =>
+            window.app!.extensionManager.command.execute('Comfy.SaveWorkflow'),
+          )
+          await expect.poll(() => saves.length).toBeGreaterThan(before)
+          const saved = JSON.parse(saves.at(-1)!) as {
+            nodes: { id: number; inputs?: { link?: number | null }[] }[]
+            links: unknown[][]
+          }
+          expect(
+            saved.nodes
+              .find((node) => node.id === 2)
+              ?.inputs?.map((input) => input.link ?? null),
+          ).toEqual([null, 1])
+          expect(
+            saved.links.find((link) => link[0] === 1)?.slice(0, 5),
+          ).toEqual([1, 1, 0, 2, 1])
+          await reopen()
+          await expect
+            .poll(() => canvas(page), { timeout: 15_000 })
+            .toEqual(CABLE_ON_INPUT_1)
+        })
+      })
+    },
+  )
+}
+
+test.describe(
+  'Agent canvas refuses a node whose unnamed input has a null type',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: seedGraph([
+        { type: null, link: null },
+        { type: null, link: 1 },
+      ]),
+    })
+
+    test('reports the node as malformed instead of rebuilding it', async ({
+      agentConversation,
+      page,
+    }) => {
+      test.setTimeout(150_000)
+      const malformed: string[] = []
+      page.on('console', (message) => {
+        if (message.text().includes('agent_graph_node_malformed'))
+          malformed.push(message.text())
+      })
+      const saves: string[] = []
+      page.on('request', (request) => {
+        if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
+      })
+
+      await agentConversation.persistSavedWorkflow()
+      await agentConversation.sendPrompt()
+      await agentConversation.replayResponse()
+      await agentConversation.waitForTurnComplete()
+      await agentConversation.topbar.saveWorkflowAs(WORKFLOW_NAME)
+      await expect.poll(() => saves.length).toBeGreaterThan(0)
+      const original = saves.at(-1)!
+      agentConversation.replaceInSavedWorkflow(original, withoutNode2(original))
+
+      const before = agentConversation.subscribeCount()
+      const reportsBefore = malformed.length
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
+      await agentConversation.topbar.getWorkflowTab(WORKFLOW_NAME).click()
+      await agentConversation.sendPrompt()
+      await expect
+        .poll(() => agentConversation.subscribeCount(), { timeout: 30_000 })
+        .toBeGreaterThan(before)
+      // The reopened page must report the node itself; a report from before
+      // the reload survives in this array.
+      await expect
+        .poll(() => malformed.length, { timeout: 15_000 })
+        .toBeGreaterThan(reportsBefore)
+      // Frames apply in order, so once this later host edit renders, the
+      // catch-up before it has finished applying.
+      agentConversation.pushHostOps([CATCH_UP_BARRIER])
+      await expect
+        .poll(() => canvasHasNode(page, CATCH_UP_BARRIER.node_id), {
+          timeout: 15_000,
+        })
+        .toBe(true)
+      expect((await canvas(page)).node2).toBe(false)
+    })
+  },
+)
+
+// The same node inside a subgraph, loaded from the user's workflow. A host
+// connect into its second input must land there, and a later host
+// redefinition that drops the cable must find it there to remove it.
+// Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059337207
+
+const DEFINITION_ID = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b'
+const INSTANCE_ID = 5
+const FIRST_SOURCE = 'First source'
+
+const interiorTarget = {
+  id: 2,
+  type: NODE_TYPE,
+  pos: [600, 0] as [number, number],
+  size: [240, 80] as [number, number],
+  flags: {},
+  order: 1,
+  mode: 0,
+  inputs: [{ link: null }, { name: '', type: '*', link: null }],
+  outputs: [],
+  properties: {},
+  widgets_values: [],
+}
+
+// The definition without its cable: what the seed holds, and what a host
+// redefinition sends to drop the cable.
+function interiorDefinition() {
+  return {
+    id: DEFINITION_ID,
+    version: 1,
+    revision: 0,
+    state: { lastGroupId: 0, lastNodeId: 2, lastLinkId: 1, lastRerouteId: 0 },
+    config: {},
+    name: 'unnamed slot interior',
+    inputNode: { id: -10, bounding: [0, 0, 120, 60] },
+    outputNode: { id: -20, bounding: [900, 0, 120, 60] },
+    inputs: [],
+    outputs: [],
+    widgets: [],
+    nodes: [
+      {
+        id: 1,
+        type: 'EmptyLatentImage',
+        title: FIRST_SOURCE,
+        pos: [200, 0],
+        size: [315, 106],
+        flags: {},
+        order: 0,
+        mode: 0,
+        inputs: [],
+        outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
+        properties: {},
+        widgets_values: [512, 512, 1],
+      },
+      interiorTarget,
+    ],
+    groups: [],
+    links: [],
+    extra: {},
+  }
+}
+
+function connectInteriorCable(
+  agentConversation: AgentConversationHarness,
+): void {
+  agentConversation.pushHostOps([
+    {
+      op: 'connect',
+      path: [INSTANCE_ID],
+      link_id: 1,
+      from_node: 1,
+      from_slot: 0,
+      to_node: interiorTarget.id,
+      to_slot: 1,
+      link_type: 'LATENT',
+    },
+  ])
+}
+
+const SUBGRAPH_SEED_GRAPH: Pick<WorkflowJSON, 'nodes' | 'links'> = {
+  nodes: [
+    {
+      id: INSTANCE_ID,
+      type: DEFINITION_ID,
+      pos: [0, 0],
+      size: [240, 80],
+      inputs: [],
+      outputs: [],
+      widgets_values: [],
+    },
+  ],
+  links: [],
+}
+
+type InteriorView = {
+  node2: boolean
+  // Per input of the interior node: the title of the node its cable comes from.
+  inputSources: (string | null)[]
+  linkTargetSlots: number[]
+}
+
+function interior(page: Page): Promise<InteriorView> {
+  return page.evaluate(
+    ([definitionId, nodeType]) => {
+      const subgraph = window.app!.graph.subgraphs.get(definitionId)
+      const node = subgraph?.nodes.find(
+        (candidate) => candidate.type === nodeType,
+      )
+      const links = subgraph ? [...subgraph.links.values()] : []
+      return {
+        node2: node != null,
+        inputSources: node
+          ? node.inputs.map((input) => {
+              if (input.link == null) return null
+              const link = subgraph!.links.get(input.link)
+              return link
+                ? (subgraph!.getNodeById(link.origin_id)?.title ?? '?')
+                : '?'
+            })
+          : [],
+        linkTargetSlots: links.map((link) => link.target_slot),
+      }
+    },
+    [DEFINITION_ID, NODE_TYPE] as const,
+  )
+}
+
+const INTERIOR_CABLE_ON_INPUT_1: InteriorView = {
+  node2: true,
+  inputSources: [null, FIRST_SOURCE],
+  linkTargetSlots: [1],
+}
+
+type SavedDefinition = {
+  id: string
+  nodes: {
+    id: number
+    type: string
+    title?: string
+    inputs?: { link?: number | null }[]
+    outputs?: { links?: number[] | null }[]
+  }[]
+  links: {
+    id: number
+    origin_id: number
+    origin_slot: number
+    target_id: number
+    target_slot: number
+  }[]
+}
+
+function savedDefinition(saved: string): SavedDefinition | undefined {
+  const workflow = JSON.parse(saved) as {
+    definitions?: { subgraphs?: SavedDefinition[] }
+  }
+  return workflow.definitions?.subgraphs?.find(
+    (definition) => definition.id === DEFINITION_ID,
+  )
+}
+
+function bindInteriorWorkflow(
+  agentConversation: AgentConversationHarness,
+  page: Page,
+  expected: InteriorView,
+) {
+  return test.step('bind the workflow', async () => {
+    await agentConversation.persistSavedWorkflow()
+    await agentConversation.sendPrompt()
+    await agentConversation.replayResponse()
+    await agentConversation.waitForTurnComplete()
+    await expect
+      .poll(() => agentConversation.subscribeCount())
+      .toBeGreaterThan(0)
+    await expect.poll(() => interior(page)).toEqual(expected)
+  })
+}
+
+function redefineWithoutCable(
+  agentConversation: AgentConversationHarness,
+): void {
+  agentConversation.pushNestedDefinition(
+    interiorDefinition() as unknown as Parameters<
+      AgentConversationHarness['pushNestedDefinition']
+    >[0],
+  )
+}
+
+const INTERIOR_WITHOUT_CABLE: InteriorView = {
+  node2: true,
+  inputSources: [null, null],
+  linkTargetSlots: [],
+}
+
+function interiorTestOptions() {
+  return {
+    conversationCase: 'agent-rec-text-only-answer',
+    extraNodeDefs: { [NODE_TYPE]: nodeDef },
+    humanOpsHost: 'apply' as const,
+    seedGraph: SUBGRAPH_SEED_GRAPH,
+    seedPassthrough: {
+      definitions: {
+        subgraphs: [interiorDefinition()],
+      } as unknown as WorkflowJSON['definitions'],
+    },
+  }
+}
+
+test.describe(
+  'Agent canvas keeps an interior cable on an empty-named input after an unnamed one',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    test.use(interiorTestOptions())
+
+    test('lands the cable on input 1 and keeps it there through save and reopen', async ({
+      agentConversation,
+      page,
+    }) => {
+      test.setTimeout(150_000)
+      const saves: string[] = []
+      page.on('request', (request) => {
+        if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
+      })
+
+      await bindInteriorWorkflow(
+        agentConversation,
+        page,
+        INTERIOR_WITHOUT_CABLE,
+      )
+
+      await test.step('the host connects the interior cable', async () => {
+        connectInteriorCable(agentConversation)
+        await expect
+          .poll(() => interior(page), { timeout: 15_000 })
+          .toEqual(INTERIOR_CABLE_ON_INPUT_1)
+      })
+
+      await test.step('the saved definition holds the cable on input 1', async () => {
+        await agentConversation.topbar.saveWorkflowAs(WORKFLOW_NAME)
+        await expect.poll(() => saves.length).toBeGreaterThan(0)
+        const definition = savedDefinition(saves.at(-1)!)
+        const source = definition?.nodes.find(
+          (node) => node.title === FIRST_SOURCE,
+        )
+        const target = definition?.nodes.find((node) => node.type === NODE_TYPE)
+        expect(definition?.links).toHaveLength(1)
+        const [link] = definition!.links
+        expect([
+          link.origin_id,
+          link.origin_slot,
+          link.target_id,
+          link.target_slot,
+        ]).toEqual([source?.id, 0, target?.id, 1])
+        expect(target?.inputs?.map((input) => input.link ?? null)).toEqual([
+          null,
+          link.id,
+        ])
+      })
+
+      await test.step('the saved workflow reopens with the cable on input 1', async () => {
+        const before = agentConversation.subscribeCount()
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
+        const tab = agentConversation.topbar.getWorkflowTab(WORKFLOW_NAME)
+        await expect(tab).toBeVisible({ timeout: 30_000 })
+        await tab.click()
+        await agentConversation.sendPrompt()
+        await expect
+          .poll(() => agentConversation.subscribeCount(), { timeout: 30_000 })
+          .toBeGreaterThan(before)
+        await expect
+          .poll(() => interior(page), { timeout: 15_000 })
+          .toEqual(INTERIOR_CABLE_ON_INPUT_1)
+      })
+    })
+
+    test('removes the cable from input 1 when a host redefinition drops it', async ({
+      agentConversation,
+      page,
+    }) => {
+      test.setTimeout(90_000)
+      await bindInteriorWorkflow(
+        agentConversation,
+        page,
+        INTERIOR_WITHOUT_CABLE,
+      )
+      connectInteriorCable(agentConversation)
+      await expect
+        .poll(() => interior(page), { timeout: 15_000 })
+        .toEqual(INTERIOR_CABLE_ON_INPUT_1)
+      // The canvas must find the cable on input 1 to remove it.
+      redefineWithoutCable(agentConversation)
+      await expect
+        .poll(() => interior(page), { timeout: 15_000 })
+        .toEqual(INTERIOR_WITHOUT_CABLE)
+    })
+  },
+)
