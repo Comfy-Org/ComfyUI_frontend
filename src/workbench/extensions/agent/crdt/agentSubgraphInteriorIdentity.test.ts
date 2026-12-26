@@ -652,6 +652,17 @@ describe('subgraph interior identity on reopen', () => {
     expect(state.subgraph.nodes).toHaveLength(2)
   })
 
+  it('keeps two reordered stamped sinks that each carry a button on reopen', () => {
+    const state = start(['sink', 'sink'])
+    const [first, second] = state.subgraph.nodes
+    first.addWidget('button', 'run', undefined, () => {})
+    second.addWidget('button', 'run', undefined, () => {})
+    undoReorder(state)
+    stamp(state, '7', '8')
+    reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+  })
+
   it('keeps one stamped widgetless node with a mounted preview on reopen', () => {
     const state = start(['prompt', 'sink'])
     const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
