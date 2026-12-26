@@ -102,14 +102,17 @@ test.describe(
     test.use({ agentConsentWebSession: true })
     for (const [next, outcome] of [
       ['A', 'delayed'],
+      ['A', 'rejected'],
       ['A', 'aborted'],
       ['B', 'delayed'],
+      ['B', 'rejected'],
       ['B', 'aborted'],
     ] as const)
       test(`discards the previous session decision for ${next} (${outcome})`, async ({
         comfyPage,
         accountSwitch,
         agentPanel,
+        consentTelemetry,
       }) => {
         const page = comfyPage.page
         const consentRoute = `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`
@@ -244,6 +247,16 @@ test.describe(
           await settleConsentRead(await heldRead.promise, outcome)
           await comfyPage.nextFrame()
           await expect(agentPanel.consentDialog).toBeVisible()
+          await expect(
+            agentPanel.consentDialog.getByText(
+              "Couldn't load your Agent settings",
+            ),
+            `A's ${outcome} lookup must not fail ${next}'s card`,
+          ).toHaveCount(0)
+          await expect(
+            page.getByRole('heading', { name: 'Log in to your account' }),
+            `A's ${outcome} lookup must not sign ${next} out`,
+          ).toHaveCount(0)
         })
 
         await test.step(`Declining leaves account ${next} without consent`, async () => {
@@ -255,6 +268,12 @@ test.describe(
           ).toHaveCount(0)
           await agentPanel.sendMessage('Build a text-to-image workflow')
           await expect(agentPanel.consentDialog).toBeVisible()
+          expect(
+            consentTelemetry
+              .filter((e) => e.event === 'app:agent_consent_offer_exited')
+              .map((e) => e.properties.exit),
+            `A's ${outcome} lookup must not be reported as ${next}'s failed read`,
+          ).not.toContain('consent_read_failed')
         })
       })
   },
