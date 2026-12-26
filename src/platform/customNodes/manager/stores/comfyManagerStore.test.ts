@@ -1582,6 +1582,78 @@ describe('useComfyManagerStore', () => {
     })
   })
 
+  describe('packs whose folder name differs from their registry ID', () => {
+    const clonedPack: ManagerPackInstalled = {
+      cnr_id: 'jlc-flux2-controlnet',
+      aux_id: 'Damkohler/JLC-Flux2-ControlNet',
+      ver: '1.1.0',
+      enabled: true,
+    }
+
+    it.for<{
+      desc: string
+      installed: InstalledPacksResponse
+      packId: string
+    }>([
+      {
+        desc: 'the registry ID',
+        installed: { 'JLC-Flux2-ControlNet': clonedPack },
+        packId: 'jlc-flux2-controlnet',
+      },
+      {
+        desc: 'the aux ID when there is no registry ID',
+        installed: {
+          'JLC-Flux2-ControlNet': { ...clonedPack, cnr_id: undefined },
+        },
+        packId: 'Damkohler/JLC-Flux2-ControlNet',
+      },
+      {
+        desc: 'the enabled copy listed before a disabled one',
+        installed: {
+          'JLC-Flux2-ControlNet': clonedPack,
+          'jlc-flux2-controlnet': {
+            ...clonedPack,
+            ver: '1.0.0',
+            enabled: false,
+          },
+        },
+        packId: 'jlc-flux2-controlnet',
+      },
+    ])(
+      'finds the installed version by $desc',
+      async ({ installed, packId }) => {
+        const store = useComfyManagerStore()
+        await triggerPacksChange(installed, store)
+
+        expect(store.getInstalledPackVersion(packId)).toBe('1.1.0')
+      },
+    )
+
+    it('sends the version change to the Manager', async () => {
+      const store = useComfyManagerStore()
+      await triggerPacksChange({ 'JLC-Flux2-ControlNet': clonedPack }, store)
+      await nextTick()
+      expect(store.isPackInstalled('jlc-flux2-controlnet')).toBe(true)
+
+      const params = {
+        id: 'jlc-flux2-controlnet',
+        repository: 'https://github.com/Damkohler/JLC-Flux2-ControlNet',
+        channel: 'default',
+        mode: 'cache',
+        selected_version: '1.2.2',
+        version: '1.2.2',
+      } as const
+      await store.installPack.call(params)
+
+      expect(mockManagerService.installPack).toHaveBeenCalledWith(
+        params,
+        expect.any(String),
+        expect.any(AbortSignal),
+      )
+      expect(store.taskLogs[0].taskName).toContain('1.1.0')
+    })
+  })
+
   describe('refreshInstalledList with pack ID normalization', () => {
     it('normalizes pack IDs by removing version suffixes', async () => {
       const mockPacks = {

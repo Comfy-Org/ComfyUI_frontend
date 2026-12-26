@@ -89,7 +89,7 @@ const isDisabled = computed(
 const installedVersion = computed(() => {
   if (!nodePack.id) return 'nightly'
   const version =
-    managerStore.installedPacks[nodePack.id]?.ver ??
+    managerStore.getInstalledPackVersion(nodePack.id) ??
     nodePack.latest_version?.version ??
     'nightly'
 

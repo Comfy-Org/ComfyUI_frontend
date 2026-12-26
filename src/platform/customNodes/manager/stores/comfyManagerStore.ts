@@ -1,6 +1,7 @@
 import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener, whenever } from '@vueuse/core'
+import { partition } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { v4 as uuidv4 } from 'uuid'
 import { computed, ref, watch } from 'vue'
@@ -218,6 +219,14 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
 
   const getPackId = (pack: ManagerPackInstalled) => pack.cnr_id || pack.aux_id
 
+  const installedPacksById = computed(() => {
+    const packsById = Object.entries(installedPacks.value).map(
+      ([key, pack]) => [getPackId(pack) || key, pack] as const,
+    )
+    const [enabled, disabled] = partition(packsById, ([, pack]) => pack.enabled)
+    return new Map([...disabled, ...enabled])
+  })
+
   const isInstalledPackId = (packName: NodePackId | undefined): boolean =>
     !!packName && installedPacksIds.value.has(packName)
 
@@ -389,9 +398,8 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       if (!params.id || installingPacksIds.value.has(params.id)) return
 
       let actionDescription = t('g.installing')
-      if (installedPacksIds.value.has(params.id)) {
-        const installedPack = installedPacks.value[params.id]
-
+      const installedPack = installedPacksById.value.get(params.id)
+      if (installedPack) {
         if (installedPack.ver !== params.selected_version) {
           actionDescription = t('manager.changingVersion', {
             from: installedPack.ver,
@@ -545,11 +553,8 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     await enqueueTaskWithLogs(task, t('g.enabling', { id: params.id }))
   }
 
-  const getInstalledPackVersion = (packId: NodePackId) => {
-    if (!Object.hasOwn(installedPacks.value, packId)) return
-    const pack = installedPacks.value[packId]
-    return pack.ver
-  }
+  const getInstalledPackVersion = (packId: NodePackId) =>
+    installedPacksById.value.get(packId)?.ver
 
   const clearLogs = () => {
     taskLogs.value = []
