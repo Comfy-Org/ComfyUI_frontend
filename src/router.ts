@@ -8,6 +8,7 @@ import {
   createRouter,
   createWebHashHistory,
   createWebHistory,
+  START_LOCATION,
 } from 'vue-router'
 import type {
   LocationQueryRaw,
@@ -79,6 +80,37 @@ function getBasePath(): string {
   return window.location.pathname
 }
 
+function decodeQueryText(text: string): string {
+  const spaced = text.replaceAll('+', ' ')
+  try {
+    return decodeURIComponent(spaced)
+  } catch {
+    return spaced
+  }
+}
+
+function parseQueryPair(pair: string): [string, string | null] {
+  const [key, ...value] = pair.split('=')
+  return [
+    decodeQueryText(key),
+    value.length ? decodeQueryText(value.join('=')) : null,
+  ]
+}
+
+function compareQueryKeys(
+  [a]: [string, string | null],
+  [b]: [string, string | null],
+): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+function queryFingerprint(fullPath: string): string {
+  const query = fullPath.split('#')[0].split('?').slice(1).join('?')
+  return JSON.stringify(
+    query.split('&').filter(Boolean).map(parseQueryPair).sort(compareQueryKeys),
+  )
+}
+
 function trackPageView(): void {
   useTelemetry()?.trackPageView(document.title, {
     path: window.location.href,
@@ -142,7 +174,14 @@ export async function createAppRouter(): Promise<Router> {
     captureOAuthRequestId(to.query)
   })
 
-  router.afterEach(() => {
+  router.afterEach((to, from, failure) => {
+    if (failure) return
+    if (
+      from !== START_LOCATION &&
+      to.path === from.path &&
+      queryFingerprint(to.fullPath) === queryFingerprint(from.fullPath)
+    )
+      return
     trackPageView()
   })
 
