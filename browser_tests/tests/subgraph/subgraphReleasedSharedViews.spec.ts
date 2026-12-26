@@ -155,10 +155,25 @@ test.describe(
         const snapshot = () =>
           comfyPage.page.evaluate(() => {
             const { nodes, links } = window.app!.graph.serialize()
-            return { types: nodes.map((node) => node.type).sort(), links }
+            return {
+              nodes: nodes
+                .map((node) => ({ id: String(node.id), type: node.type }))
+                .sort((a, b) => a.id.localeCompare(b.id)),
+              links,
+            }
           })
         const before = await snapshot()
         expect(before.links).toHaveLength(3)
+        const hostIds = before.nodes
+          .filter((node) => node.type === definitionId)
+          .map((node) => node.id)
+        expect(hostIds).toHaveLength(1)
+        const [hostId] = hostIds
+        const siblingIds = before.nodes
+          .filter((node) => node.id !== hostId)
+          .map((node) => node.id)
+        expect(siblingIds).toHaveLength(2)
+        const hostNode = comfyPage.vueNodes.getNodeLocator(hostId)
         const attempt = (fail: boolean) =>
           comfyPage.page.evaluate(
             ({ operation, definitionId, fail }) => {
@@ -191,8 +206,16 @@ test.describe(
         await disposeSecondView(comfyPage)
         await comfyPage.workflow.waitForWorkflowIdle()
         await expect(comfyPage.vueNodes.nodes).toHaveCount(expectedCount)
+        await expect(hostNode).toHaveCount(0)
+        await expect(
+          comfyPage.vueNodes.getNodeLocator(siblingIds[0]),
+        ).toBeVisible()
+        await expect(
+          comfyPage.vueNodes.getNodeLocator(siblingIds[1]),
+        ).toBeVisible()
         await comfyPage.keyboard.undo()
         await expect.poll(snapshot).toEqual(before)
+        await expect(hostNode).toBeVisible()
       })
     }
 

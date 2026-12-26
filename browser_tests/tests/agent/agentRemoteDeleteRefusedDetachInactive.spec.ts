@@ -469,18 +469,15 @@ test.describe(
           .toEqual(['set_node_field'])
       })
 
-      const sendAcks =
-        await test.step('the host folds the rename into its own frame', async () => {
-          const { update, results } = socket.judgeHeldClientOpsWith([
+      await test.step('the host folds the rename into its own frame', async () => {
+        socket.send(
+          socket.judgeHeldClientOpsDeferringResults([
             setNodeTitle(AGENT_SUBGRAPH_HOST_ID, 'Folded Host'),
-          ])
-          socket.send(update)
-          await expect(hostTitle).toHaveText('Folded Host')
-          await expect(sourceTitle).toHaveText('My Title')
-          return () => {
-            for (const result of results) socket.send(result)
-          }
-        })
+          ]),
+        )
+        await expect(hostTitle).toHaveText('Folded Host')
+        await expect(sourceTitle).toHaveText('My Title')
+      })
 
       await test.step('a later agent rename lands while the answer is out', async () => {
         socket.send(
@@ -492,7 +489,7 @@ test.describe(
       })
 
       await test.step('the answer arrives and the agent title stays', async () => {
-        sendAcks()
+        expect(socket.sendDeferredResults()).toBe(1)
         await expect(sourceTitle).toHaveText('Agent Title')
       })
     })
