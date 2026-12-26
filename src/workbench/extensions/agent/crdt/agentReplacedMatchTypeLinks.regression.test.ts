@@ -230,6 +230,23 @@ describe('an agent frame whose replacement link the canvas refuses', () => {
     expect(linkedSources()).toEqual([null, 4])
   })
 
+  it('drops the kept link when the document deletes its refused replacement', () => {
+    const { applyInOneFrame, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    const { failureKinds } = applyInOneFrame([
+      // Its own op id: reusing the connect's would be a duplicate no-op.
+      {
+        ...disconnect(1, 24),
+        op_id: 'd24'.padEnd(32, '0'),
+        stamp: [25, 'agent:test'],
+      },
+    ])
+
+    expect(failureKinds).toEqual({})
+    expect(linkedSources()).toEqual([1, null])
+  })
+
   it('drops the kept link when a lineage reset brings a document without it', () => {
     const { applyInOneFrame, linkedSources, resetTo } = followIntSwitch()
 

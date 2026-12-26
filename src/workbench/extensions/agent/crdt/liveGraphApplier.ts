@@ -4235,7 +4235,8 @@ export class LiveGraphApplier {
   }
 
   /**
-   * Adds to this frame each kept feed whose input the frame touches: the
+   * Adds to this frame each kept feed whose input the frame touches, or
+   * whose refused replacement the frame deletes: the
    * kept link is removed and its replacement connected again, since the
    * change may be what lets the replacement connect. Returns the ids of
    * replacements added only for that retry; a refusal of one is not this
@@ -4252,7 +4253,11 @@ export class LiveGraphApplier {
     const touched = touchedTargets(graph, present, removedIds)
     for (const [key, kept] of this.keptFeeds) {
       if (kept.graphId !== graph.id) continue
-      if (!touched.has(String(kept.feed.targetId))) continue
+      if (
+        !touched.has(String(kept.feed.targetId)) &&
+        !removedIds.has(kept.replacedBy)
+      )
+        continue
       this.keptFeeds.delete(key)
       const live = graph.links.get(toLinkId(kept.feed.id))
       if (!live || !sameFeed(linkFeed(live), kept.feed)) continue
