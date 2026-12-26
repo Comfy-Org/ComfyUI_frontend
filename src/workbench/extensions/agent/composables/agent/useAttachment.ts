@@ -391,9 +391,6 @@ export function useAttachment(options: UseAttachmentOptions) {
     return (): undefined => {
       const failureCause = uploadFailureCause(cause)
       const unreadable = failureCause === 'file_unreadable'
-      // A 401 means the sign-in lapsed (e.g. "invalid session cookie"), not that
-      // the upload broke: tell the user to sign in again and keep it out of
-      // Sentry, like the other session-expiry 401 readers.
       const sessionEnded = failureCause === 'http_401'
       reportError(new Error('Agent attachment upload failed'), {
         surface: 'agent',

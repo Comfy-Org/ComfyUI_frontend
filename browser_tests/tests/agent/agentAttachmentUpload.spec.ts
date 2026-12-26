@@ -1,6 +1,11 @@
 import { truncate, unlink, writeFile } from 'node:fs/promises'
 
+import type {
+  UploadImageErrors,
+  UploadImageResponse,
+} from '@comfyorg/ingest-types'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
@@ -127,6 +132,11 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
     }
   })
 })
+
+const sessionCookieRefusal: UploadImageErrors[401] = {
+  code: 'UNAUTHORIZED',
+  message: 'invalid session cookie',
+}
 
 test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
   test(
@@ -291,10 +301,7 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
         route.fulfill({
           status: 401,
           contentType: 'application/json',
-          body: JSON.stringify({
-            code: 'UNAUTHORIZED',
-            message: 'invalid session cookie',
-          }),
+          body: JSON.stringify(sessionCookieRefusal),
         }),
       { times: 1 },
     )
@@ -315,6 +322,93 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
     await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
     await expect(agentPanel.composer).toHaveText(draft)
   })
+
+  test(
+    'a 401 on one of two uploads keeps the sibling, and one retry after signing in again attaches the file',
+    {
+      annotation: {
+        type: 'regression',
+        description: 'https://comfy-org.sentry.io/issues/7919797920/',
+      },
+    },
+    async ({ comfyPage, agentPanel }) => {
+      const page = comfyPage.page
+      const expired = 'session-ended.png'
+      const sibling = 'still-signed-in.png'
+      const draft = 'Keep this draft'
+      const uploads: string[] = []
+      async function answerUpload(route: Route) {
+        const request = route.request()
+        const body = request.postDataBuffer()?.toString('latin1') ?? ''
+        const name =
+          [expired, sibling].find((candidate) =>
+            body.includes(`filename="${candidate}"`),
+          ) ?? 'unknown'
+        uploads.push(name)
+        const cookie = (await request.headerValue('cookie')) ?? ''
+        if (name === expired && !cookie.includes('session=renewed'))
+          return route.fulfill({
+            status: 401,
+            contentType: 'application/json',
+            body: JSON.stringify(sessionCookieRefusal),
+          })
+        const response: UploadImageResponse = {
+          name,
+          subfolder: '',
+          type: 'input',
+        }
+        return route.fulfill(jsonRoute(response))
+      }
+      await page.route('**/api/upload/image', answerUpload)
+
+      try {
+        await agentPanel.open()
+        await agentPanel.composer.fill(draft)
+        await agentPanel.fileInput.setInputFiles(
+          [expired, sibling].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: Buffer.from(name),
+          })),
+        )
+
+        await expect(
+          comfyPage.toast.withText(
+            enMessages.agent.attachmentSessionEnded.replace('{name}', expired),
+          ),
+        ).toBeVisible()
+        await expect(agentPanel.attachmentChip(expired)).toHaveCount(0)
+        await expect(agentPanel.attachmentChip(sibling)).toBeVisible()
+        await expect(agentPanel.composer).toHaveText(draft)
+        expect(uploads).toHaveLength(2)
+        expect(uploads).toEqual(expect.arrayContaining([expired, sibling]))
+
+        await page.context().addCookies([
+          {
+            name: 'session',
+            value: 'renewed',
+            url: new URL(page.url()).origin,
+          },
+        ])
+        await agentPanel.fileInput.setInputFiles({
+          name: expired,
+          mimeType: 'image/png',
+          buffer: Buffer.from(expired),
+        })
+
+        await expect(agentPanel.attachmentChip(expired)).toBeVisible()
+        await expect(agentPanel.attachmentChip(sibling)).toBeVisible()
+        await expect(agentPanel.attachmentChips).toHaveCount(2)
+        await expect(agentPanel.composer).toHaveText(draft)
+        await expect(agentPanel.sendButton).toBeEnabled()
+        expect(uploads.filter((name) => name === sibling)).toHaveLength(1)
+        expect(uploads.filter((name) => name === expired)).toHaveLength(2)
+        expect(uploads.at(-1)).toBe(expired)
+      } finally {
+        await page.unroute('**/api/upload/image', answerUpload)
+      }
+    },
+  )
 
   test('retains an invalid video across reopening and blocks Send until removal', async ({
     comfyPage,
