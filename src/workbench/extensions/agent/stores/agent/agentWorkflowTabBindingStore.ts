@@ -792,17 +792,28 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       const current = recordFor(workflowId)
       const keepsSaveAs =
         current?.followsSaveAs === true && current.tabPath === tabPath
-      const copyId = keepsSaveAs ? current.copyId : undefined
+      const workflow = workflows.getWorkflowByPath(tabPath)
+      const graphId = workflow ? graphIdOf(workflow) : undefined
+      // The copy route proves itself by the recorded graph id, so it only
+      // survives a rebind of the same document. A replacement document at
+      // this path must not inherit the old copy's id.
+      const copyId =
+        keepsSaveAs &&
+        workflow !== null &&
+        current.graphId !== null &&
+        graphId !== undefined &&
+        areWorkflowIdsEquivalent(graphId, current.graphId, workflow.legacyId)
+          ? current.copyId
+          : undefined
       unbind(tabPath)
       refusedInstances.delete(workflowId)
-      const workflow = workflows.getWorkflowByPath(tabPath)
       if (workflow) boundInstances.set(workflowId, toRaw(workflow))
       else boundInstances.delete(workflowId)
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
         [workflowId]: {
           tabPath,
-          graphId: workflow ? (graphIdOf(workflow) ?? null) : null,
+          graphId: graphId ?? null,
           confirmedAt: Date.now(),
           ...(keepsSaveAs && { followsSaveAs: true }),
           ...(copyId !== undefined && { copyId }),

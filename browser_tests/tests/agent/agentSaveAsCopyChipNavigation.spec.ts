@@ -13,6 +13,7 @@ import {
   agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import { expect } from '@playwright/test'
 import type { Locator, Route, WebSocketRoute } from '@playwright/test'
 
@@ -555,3 +556,119 @@ for (const { via, open } of openers) {
     },
   )
 }
+
+const REPLACEMENT_GRAPH_ID = '2b7e4c1a-9f3d-4e8b-a6c5-0d1f2e3a4b5c'
+const MOVED = 'Portrait Study Moved'
+
+test(
+  'refuses the old copy id once another document replaces the copy and the chat rebinds',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page, workflowSelection, draft }) => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5066093775
+    test.setTimeout(60_000)
+    const { panel, topbar, chip, other, copyId, socket } = draft
+    const copyTab = topbar.getWorkflowTab(COPY)
+    const showCopyChat = async () => {
+      await topbar.getWorkflowTab(other).click()
+      await expect(topbar.getActiveTab()).toHaveText(other)
+      await expect(panel.userMessageBubbles).toHaveCount(0)
+      await copyTab.click()
+      await expect(topbar.getActiveTab()).toHaveText(COPY)
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+    }
+    // The chip records the copy's id on the record that carries its chat.
+    await chip.click()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+    await showCopyChat()
+
+    // Another document takes over the copy's tab at the same path.
+    await page.evaluate(async (id) => {
+      const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
+        .activeWorkflow
+      await window.app!.loadGraphData(
+        {
+          id,
+          revision: 0,
+          last_node_id: 0,
+          last_link_id: 0,
+          nodes: [],
+          links: [],
+          groups: [],
+          config: {},
+          extra: {},
+          version: 0.4,
+        },
+        true,
+        true,
+        workflow,
+      )
+    }, REPLACEMENT_GRAPH_ID)
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+    await expect(topbar.tabs).toHaveCount(2)
+
+    // Restoring the chat from another tab rebinds it to that tab.
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    await expect(panel.userMessageBubbles).toHaveCount(0)
+    await panel.root
+      .getByRole('button', { name: enMessages.agent.showChatHistory })
+      .click()
+    await panel.root
+      .getByRole('region', { name: enMessages.agent.historyRecent })
+      .getByRole('button', { name: PROMPT, exact: true })
+      .click()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+    await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+    // The listing now names the copy's id differently, so only the stale
+    // route could still lead that id to the replacement document.
+    workflowSelection.renameListedWorkflow(COPY, MOVED)
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    const workflowsMenu = panel.root.getByRole('menuitem', {
+      name: enMessages.agent.workflows,
+      exact: true,
+    })
+    const before = workflowSelection.listingsServed()
+    await expect(async () => {
+      await panel.composer.fill('')
+      await panel.composer.pressSequentially('@')
+      await expect(workflowsMenu).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 30_000 })
+    await workflowsMenu.click()
+    await expect.poll(workflowSelection.listingsServed).toBeGreaterThan(before)
+    await panel.root.getByRole('menuitem', { name: MOVED, exact: true }).click()
+    const movedChip = panel.root
+      .getByTestId('workflow-reference-chip')
+      .getByRole('button', { name: `Open ${MOVED}`, exact: true })
+    await expect(movedChip).toBeVisible()
+
+    await movedChip.click()
+    await expect(
+      page
+        .getByTestId('toast')
+        .getByText(enMessages.agent.targetNavigationUnavailable, {
+          exact: true,
+        }),
+    ).toBeVisible()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    await expect(topbar.tabs).toHaveCount(2)
+    await expect(panel.userMessageBubbles).toHaveCount(0)
+
+    // A turn naming the old copy id opens its own tab instead.
+    socket.send(
+      JSON.stringify({
+        type: 'agent_active_tab',
+        data: { workflow_id: copyId },
+      }),
+    )
+    await expect(topbar.tabs).toHaveCount(3)
+    await expect(topbar.getActiveTab()).not.toHaveText(COPY)
+    await expect(topbar.getActiveTab()).not.toHaveText(other)
+
+    await showCopyChat()
+    await panel.close()
+    await panel.open()
+    await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  },
+)
