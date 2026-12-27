@@ -116,6 +116,40 @@ describe('ReleaseNotificationToast', () => {
     /* oxlint-enable testing-library/no-container, testing-library/no-node-access */
   })
 
+  it.for([
+    {
+      position: 'bottom-left',
+      edge: 'left-[calc(anchor(--graph-canvas-panel_left,',
+    },
+    {
+      position: 'bottom-right',
+      edge: 'right-[calc(anchor(--graph-canvas-panel_right,',
+    },
+  ] as const)(
+    'bounds the $position toast to the visible graph canvas',
+    ({ position, edge }) => {
+      Object.assign(useReleaseStore(), {
+        recentRelease: {
+          id: 1,
+          project: 'comfyui',
+          version: '1.2.3',
+          content: '# Test Release',
+          published_at: '2023-12-01T00:00:00Z',
+          attention: 'high',
+        } satisfies ReleaseNote,
+      })
+
+      renderComponent({ position })
+
+      const toast = screen.getByRole('status')
+      expect(toast).toHaveAttribute('data-position', position)
+      expect(toast.className).toContain(
+        'max-w-[calc(anchor-size(--graph-canvas-panel_width,100%)-2rem)]',
+      )
+      expect(toast.className).toContain(edge)
+    },
+  )
+
   it('displays release version', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {

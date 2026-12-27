@@ -181,6 +181,111 @@ function messageTexts(
 }
 
 describe('useAgentConversationStore', () => {
+  describe('interrupted turns (FRONT-5470)', () => {
+    it('records every unsettled turn at teardown, one per thread', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.stashActiveTurn()
+      store.setThreadId('th-other')
+      store.hydrate([])
+      store.startTurn(T2)
+
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      store.dropBackgroundTurns('panel-teardown')
+
+      expect(store.interruptedTurnFor('th')?.turnId).toBe(T1)
+      expect(store.interruptedTurnFor('th-other')?.turnId).toBe(T2)
+    })
+
+    it('keeps an unresolved record when a later teardown records another thread', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      const first = store.interruptedTurnFor('th')
+
+      store.setThreadId('th-other')
+      store.hydrate([])
+      store.startTurn(T2)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+
+      expect(store.interruptedTurnFor('th')).toBe(first)
+      expect(store.interruptedTurnFor('th-other')?.turnId).toBe(T2)
+    })
+
+    it('releases a record only for its own turn or exact record', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      const held = store.interruptedTurnFor('th')
+      assert(held)
+
+      store.forgetInterruptedTurn('th', { turnId: T2 })
+      store.forgetInterruptedTurn('th', { record: { ...held } })
+      expect(store.interruptedTurnFor('th')).toBe(held)
+
+      store.forgetInterruptedTurn('th', { record: held })
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+    })
+
+    it("a release for one thread never releases another thread's record", () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.stashActiveTurn()
+      store.setThreadId('th-other')
+      store.hydrate([])
+      store.startTurn(T2)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      store.dropBackgroundTurns('panel-teardown')
+      const other = store.interruptedTurnFor('th-other')
+      const held = store.interruptedTurnFor('th')
+      assert(other && held)
+
+      store.forgetInterruptedTurn('th', { record: other })
+      store.forgetInterruptedTurn('th', { turnId: T2 })
+      expect(store.interruptedTurnFor('th')).toBe(held)
+      store.forgetInterruptedTurn('th', { record: held })
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+      expect(store.interruptedTurnFor('th-other')).toBe(other)
+    })
+
+    it('treats a held thread as busy for every send gate', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+
+      expect(store.isOriginBusy({ kind: 'thread', threadId: 'th' })).toBe(true)
+      expect(store.isOriginBusy({ kind: 'thread', threadId: 'th-other' })).toBe(
+        false,
+      )
+    })
+
+    it('releases the record when a live turn takes the thread, and on account change', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      store.startTurn(T2)
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      expect(store.interruptedTurnFor('th')?.turnId).toBe(T2)
+      store.resetForAccountChange()
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+    })
+  })
   describe('reported turn credits', () => {
     const ROW_A = 'assistant-row-a' as TurnId
     const ROW_B = 'assistant-row-b' as TurnId
@@ -1487,6 +1592,31 @@ describe('useAgentConversationStore', () => {
 
     store.ingest(done('assistant-message-1'))
     expect(store.isStreaming).toBe(false)
+  })
+
+  it('awaits run approval only for a card on the active turn', () => {
+    const store = useAgentConversationStore()
+    store.startTurn(T1)
+    store.ingest(runApproval('t1', 'older-ask'))
+    expect(store.awaitsRunApproval).toBe(true)
+
+    store.startTurn(T2)
+    store.ingest(delta('t2', 'working'))
+
+    expect(store.awaitsRunApproval).toBe(false)
+  })
+
+  it('stops awaiting run approval while the card answer is in flight', () => {
+    const store = useAgentConversationStore()
+    store.startTurn(T1)
+    store.ingest(runApproval('t1', 'ask-1'))
+    expect(store.awaitsRunApproval).toBe(true)
+
+    store.setAskAnswering('ask-1', true)
+    expect(store.awaitsRunApproval).toBe(false)
+
+    store.setAskAnswering('ask-1', false)
+    expect(store.awaitsRunApproval).toBe(true)
   })
 
   describe('ask_user', () => {

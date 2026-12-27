@@ -2,6 +2,7 @@ import type { AssetSeedCompletedWsMessage } from '@comfyorg/api-client/execution
 import {
   getAssetCategories,
   getAssetFilename,
+  isReservedCategoryTag,
 } from '@comfyorg/assets-core/metadata'
 import type {
   AssetItem,
@@ -60,17 +61,18 @@ import { WrappedList } from '@/utils/pagedList'
 import type { PagedList } from '@/utils/pagedList'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
-const IMAGE_COMPARE_COPY_PREFIXES = ['comfy.compare.', 'rgthree.compare.']
+const INPUT_COPY_PREFIXES = [
+  'comfy.bboxes.background',
+  'comfy.compare.',
+  'comfy.crop.input',
+  'rgthree.compare.',
+]
 
-export function withoutImageCompareCopies(
-  assets: readonly AssetItem[],
-): AssetItem[] {
+export function withoutInputCopies(assets: readonly AssetItem[]): AssetItem[] {
   return assets.filter(
     (asset) =>
       !asset.tags.includes('temp') ||
-      !IMAGE_COMPARE_COPY_PREFIXES.some((prefix) =>
-        asset.name.startsWith(prefix),
-      ),
+      !INPUT_COPY_PREFIXES.some((prefix) => asset.name.startsWith(prefix)),
   )
 }
 
@@ -198,7 +200,7 @@ export const useAssetsStore = defineStore('assets', () => {
           inputAssets.value = useAssetsQuery({ tags_any: ['input'] })
           flatOutputAssets.value = new WrappedList(
             useAssetsQuery({ tags_any: ['output', 'temp'] }),
-            withoutImageCompareCopies,
+            withoutInputCopies,
           )
           outputAssets.value = new WrappedList(
             flatOutputAssets.value,
@@ -206,7 +208,7 @@ export const useAssetsStore = defineStore('assets', () => {
           )
           allAssets.value = new WrappedList(
             useAssetsQuery({ tags_any: ['input', 'output', 'temp'] }),
-            withoutImageCompareCopies,
+            withoutInputCopies,
           )
         } else {
           inputAssets.value = historyInputs
@@ -834,11 +836,17 @@ export const useAssetsStore = defineStore('assets', () => {
     ) {
       const originalTags = asset.tags
       const tagsToAdd = difference(newTags, originalTags)
-      const tagsToRemove = difference(originalTags, newTags)
+      const tagsToRemove = difference(originalTags, newTags).filter(
+        (tag) => !isReservedCategoryTag(tag),
+      )
 
       if (tagsToAdd.length === 0 && tagsToRemove.length === 0) return
 
-      updateAssetInCache(asset.id, { tags: newTags }, cacheKey)
+      updateAssetInCache(
+        asset.id,
+        { tags: difference(originalTags, tagsToRemove).concat(tagsToAdd) },
+        cacheKey,
+      )
 
       let removedTagsOnServer: string[] = []
       try {
@@ -870,7 +878,15 @@ export const useAssetsStore = defineStore('assets', () => {
 
         if (removedTagsOnServer.length > 0) {
           try {
-            await assetService.addAssetTags(asset.id, removedTagsOnServer)
+            const restored = await assetService.addAssetTags(
+              asset.id,
+              removedTagsOnServer,
+            )
+            updateAssetInCache(
+              asset.id,
+              { tags: restored.total_tags },
+              cacheKey,
+            )
           } catch (compensationError) {
             console.error(
               'Failed to restore tags after partial failure; invalidating cache to force refetch:',

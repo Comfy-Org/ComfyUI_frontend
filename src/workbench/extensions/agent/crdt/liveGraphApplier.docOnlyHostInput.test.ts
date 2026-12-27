@@ -301,6 +301,44 @@ describe('LiveGraphApplier host value array with an input only the document prom
     expect(JSON.stringify(reported?.[1])).not.toContain('randomize')
   })
 
+  // FRONT-5458, https://github.com/Comfy-Org/ComfyUI_frontend/pull/25973#discussion_r5038585161
+  it('keeps the refusal reason when a long value array would exhaust the diagnostic budget', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host } = buildHost()
+    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
+
+    applyHostArray(
+      graph,
+      minted,
+      Array.from({ length: 200 }, (_, index) => 987_000 + index),
+    )
+
+    expect(hostValue(host, 'seed')).toBe(1)
+    expect(hostValue(host, 'steps')).toBe(20)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'carries 200 opaque widget values for 2 promoted widgets',
+        ),
+      }),
+      expect.objectContaining({
+        errorType: 'agent_graph_host_widgets_mismatch',
+        context: expect.objectContaining({
+          actual: 200,
+          docNamedRefusal: 'doc_names_length_differs',
+          docValueKinds: [...Array<string>(16).fill('number'), '+184'],
+        }),
+      }),
+    )
+    const reported = vi
+      .mocked(reportError)
+      .mock.calls.find(
+        ([, options]) =>
+          options.errorType === 'agent_graph_host_widgets_mismatch',
+      )
+    expect(JSON.stringify(reported?.[1])).not.toContain('987')
+  })
+
   it('reports why the array could not pair by document name', () => {
     vi.mocked(reportError).mockClear()
     const { graph, host } = buildHost()

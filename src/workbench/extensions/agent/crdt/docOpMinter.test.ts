@@ -373,6 +373,7 @@ describe('attachDocOpMinter', () => {
   let minted: GraphOperation[]
   let minter: DocOpMinter
   let enabled: boolean
+  let deps: DocOpMinterDeps
   let bound: boolean
   let docInputNames: DocOpMinterDeps['docInputNames']
   let docWidgetValue: DocOpMinterDeps['docWidgetValue']
@@ -450,7 +451,7 @@ describe('attachDocOpMinter', () => {
     boundWorkflowIdValue = 'workflow-bound'
     droppedWorkflowEdits = []
     boundDoc = null
-    minter = attachDocOpMinter({
+    deps = {
       isEnabled: () => enabled,
       isDocBound: () => bound,
       isBoundWorkflow: (workflow) => workflow === boundWorkflow,
@@ -498,7 +499,8 @@ describe('attachDocOpMinter', () => {
       boundWorkflowId: () => boundWorkflowIdValue,
       onWorkflowEditsDropped: (workflowId) =>
         droppedWorkflowEdits.push(workflowId),
-    })
+    }
+    minter = attachDocOpMinter(deps)
   })
 
   afterEach(() => {
@@ -1527,11 +1529,21 @@ describe('attachDocOpMinter', () => {
     })
 
     it.for([
-      { label: 'a declared input', declares: true },
-      { label: 'an input the definition does not declare', declares: false },
+      {
+        label: 'a declared input',
+        declares: true,
+        divergence: 'declared',
+        inputs: ['mask', 'basic_pipe'],
+      },
+      {
+        label: 'an input the definition does not declare',
+        declares: false,
+        divergence: 'undeclared',
+        inputs: ['mask'],
+      },
     ])(
       'names the class and both input lists when the document lacks $label',
-      async ({ declares }) => {
+      async ({ declares, divergence, inputs }) => {
         useNodeDefStore().addNodeDef({
           name: 'PipeSink',
           display_name: 'Pipe Sink',
@@ -1539,9 +1551,9 @@ describe('attachDocOpMinter', () => {
           python_module: 'custom_nodes.test',
           description: '',
           input: {
-            required: declares
-              ? { mask: ['MASK', {}], basic_pipe: ['BASIC_PIPE', {}] }
-              : { mask: ['MASK', {}] },
+            required: Object.fromEntries(
+              inputs.map((name) => [name, [name.toUpperCase(), {}]]),
+            ),
           },
           output: [],
           output_name: [],
@@ -1577,7 +1589,7 @@ describe('attachDocOpMinter', () => {
               liveInputs: ['mask', 'basic_pipe'],
               docInputs: ['mask'],
             },
-            tags: { slot_divergence: declares ? 'declared' : 'undeclared' },
+            tags: { slot_divergence: divergence },
           }),
         )
       },
@@ -4728,10 +4740,12 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
 
     it('surfaces the removal when the document would reject the route', async () => {
       const { subgraph, sink } = seedRoutedInterior()
+      boundDoc = { identity: {}, caughtUp: true, integrated: true }
 
       subgraph.remove(sink)
       await afterFlush()
@@ -4740,6 +4754,30 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['doc_refused'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036769
+    it('does not call the removal refused when no document is subscribed', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_unbound'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036769
+    it('does not call the removal refused when the document was never read', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+      boundDoc = { identity: {}, caughtUp: true, integrated: false }
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_unread'])
     })
 
     it('surfaces the removal from a definition with two live instances', async () => {
@@ -4756,6 +4794,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
   })
 
@@ -4925,6 +4964,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
 
     it('cancels an interior add removed before it is sent', async () => {
@@ -5316,7 +5356,7 @@ describe('attachDocOpMinter', () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: false })
       doc = {}
-      boundDoc = { identity: doc, caughtUp: false }
+      boundDoc = { identity: doc, caughtUp: false, integrated: false }
     })
 
     function removeUnechoedInterior() {
@@ -5334,7 +5374,7 @@ describe('attachDocOpMinter', () => {
       expect(minted).toEqual([])
       expect(reportError).not.toHaveBeenCalled()
 
-      boundDoc = { identity: doc, caughtUp: true }
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
       unechoedInterior = ({ interiorNodeId }, take) =>
         take === true && interiorNodeId === sink.id
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -5362,7 +5402,7 @@ describe('attachDocOpMinter', () => {
       })
       await afterFlush()
 
-      boundDoc = { identity: doc, caughtUp: true }
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
       unechoedInterior = () => true
       docRoutesInterior = () => true
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -5390,7 +5430,7 @@ describe('attachDocOpMinter', () => {
       })
       await afterFlush()
 
-      boundDoc = { identity: doc, caughtUp: true }
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
       unechoedInterior = () => true
       docRoutesInterior = () => true
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -5400,11 +5440,39 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([])
     })
 
+    it.for([true, false])(
+      'reports an unchecked route as unread (initially caught up: %s)',
+      async (caughtUp) => {
+        delete deps.docRoutesInteriorThroughHost
+        boundDoc = { identity: doc, caughtUp, integrated: true }
+        removeUnechoedInterior()
+        await afterFlush()
+        boundDoc = { identity: doc, caughtUp: true, integrated: true }
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+        expect(minted).toEqual([])
+        expect(reportedReasons()).toEqual(['doc_unread'])
+      },
+    )
+
+    it('reports a root switch under the same document without routing the delete', async () => {
+      removeUnechoedInterior()
+      await afterFlush()
+      rootGraphId = toRootGraphId('other-root-graph')
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
+      docRoutesInterior = () => true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['root_switched'])
+    })
+
     it('is dropped and surfaced when the document is replaced', async () => {
       removeUnechoedInterior()
       await afterFlush()
 
-      boundDoc = { identity: {}, caughtUp: true }
+      boundDoc = { identity: {}, caughtUp: true, integrated: true }
       unechoedInterior = () => true
       docRoutesInterior = () => true
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -5414,10 +5482,11 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['doc_replaced'])
     })
 
     it('is surfaced at once when the document has already caught up', async () => {
-      boundDoc = { identity: doc, caughtUp: true }
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
       removeUnechoedInterior()
       await afterFlush()
 
@@ -5425,6 +5494,56 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['doc_refused'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036769
+    it('is not called refused when the document caught up without being read', async () => {
+      removeUnechoedInterior()
+      await afterFlush()
+
+      boundDoc = { identity: doc, caughtUp: true, integrated: false }
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_unread'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036773
+    it('is not called replaced when the workflow is unbound', async () => {
+      removeUnechoedInterior()
+      await afterFlush()
+
+      boundDoc = null
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_unbound'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036782
+    it('reports each distinct reason in one definition before the next flush', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const first = new TestSink()
+      const second = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(first)
+        subgraph.add(second)
+      })
+      subgraph.remove(first)
+      await afterFlush()
+      boundDoc = { identity: {}, caughtUp: false, integrated: false }
+      subgraph.remove(second)
+      await afterFlush()
+
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_replaced', 'catch_up_timeout'])
     })
 
     it('is surfaced once the catch-up deadline passes', async () => {
@@ -5436,6 +5555,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['catch_up_timeout'])
     })
   })
 

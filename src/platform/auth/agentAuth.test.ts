@@ -704,12 +704,12 @@ describe('ensureSignedIn', () => {
   })
 
   it.for([
-    { mode: 'development', proxyCredential: 'true', asks: false },
-    { mode: 'development', proxyCredential: '', asks: true },
-    { mode: 'production', proxyCredential: 'true', asks: true },
+    { mode: 'development', proxyCredential: 'true', expectedDialogCalls: 0 },
+    { mode: 'development', proxyCredential: '', expectedDialogCalls: 1 },
+    { mode: 'production', proxyCredential: 'true', expectedDialogCalls: 1 },
   ])(
-    'asks a signed-out user to sign in: $asks (mode $mode, proxy credential "$proxyCredential")',
-    async ({ mode, proxyCredential, asks }) => {
+    'calls the sign-in dialog $expectedDialogCalls times (mode $mode, proxy credential "$proxyCredential")',
+    async ({ mode, proxyCredential, expectedDialogCalls }) => {
       vi.stubEnv('MODE', mode)
       vi.stubEnv('VITE_DEV_AGENT_PROXY_CREDENTIAL', proxyCredential)
       userHeader(null)
@@ -717,7 +717,7 @@ describe('ensureSignedIn', () => {
       await ensureSignedIn()
 
       expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledTimes(
-        asks ? 1 : 0,
+        expectedDialogCalls,
       )
     },
   )

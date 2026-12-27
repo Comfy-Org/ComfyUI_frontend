@@ -137,6 +137,15 @@ export interface OpSender {
   /** Retries a batch held after transport exhaustion. */
   retryTransport(): void
   /**
+   * Re-admit ops an earlier page of this tab minted and never saw
+   * acknowledged, ahead of every queued batch. They are carried verbatim
+   * (same `op_id`, stamp and actor): the first send may already have reached
+   * the host, so they are never re-stamped, and the applier's idempotency
+   * gate makes a duplicate a no-op. An op whose actor belongs to another
+   * user settles `undeliverable` at transmit, as an identity change would.
+   */
+  restore(workflowId: string, ops: readonly Op[]): void
+  /**
    * Eager abort seam (FE #16637 residual): settle the in-flight batch NOW
    * ('unconfirmed' once transmitted, 'undeliverable' otherwise) if its
    * mint-time workflow no longer matches `deps.workflowId()`, instead of
@@ -194,6 +203,64 @@ interface WireBatch {
   workflowId: string
   ops: Op[]
   wire: DocOp[]
+  /** Minted by an earlier page of this tab; may already have been sent. */
+  restored?: true
+}
+
+/** `human:<user>:<tab>` minus the tab, so a reloaded tab keeps its user. */
+function actorUser(actor: string): string {
+  const tabStart = actor.lastIndexOf(':')
+  return tabStart < 0 ? actor : actor.slice(0, tabStart)
+}
+
+/** The tab half of `human:<user>:<tab>`; the host derives the actor from it. */
+function actorTab(actor: string): string {
+  return actor.slice(actor.lastIndexOf(':') + 1)
+}
+
+/**
+ * Whether `batch` may still be sent as `currentActor`. A restored batch keeps
+ * the actor of the tab that minted it, so only its user has to match.
+ */
+function carriesCurrentIdentity(
+  batch: WireBatch,
+  currentActor: string,
+): boolean {
+  const user = actorUser(currentActor)
+  return batch.ops.every((op) =>
+    batch.restored ? actorUser(op.actor) === user : op.actor === currentActor,
+  )
+}
+
+/** Consecutive runs of one actor, so each frame claims a single writer. */
+function runsByActor(ops: readonly SizedOp[]): SizedOp[][] {
+  const runs: SizedOp[][] = []
+  for (const sized of ops) {
+    const run = runs.at(-1)
+    if (run && run[0].op.actor === sized.op.actor) run.push(sized)
+    else runs.push([sized])
+  }
+  return runs
+}
+
+/**
+ * The wire object each admitted op was measured as. Only an admitted op has
+ * one: an op refused at admission is never replayable.
+ */
+const admittedWires = new WeakMap<Op, DocOp>()
+
+/**
+ * The JSON-safe wire snapshot `op` was admitted as, with any later counter
+ * lift applied, or undefined if admission refused it. A held op is persisted
+ * and resent as this snapshot, never re-serialized from the semantic op,
+ * whose values may have changed or whose `toJSON` may answer differently.
+ */
+export function admittedWire(op: Op): DocOp | undefined {
+  return admittedWires.get(op)
+}
+
+function noteAdmitted(sized: readonly SizedOp[]): void {
+  for (const { op, wire } of sized) admittedWires.set(op, wire)
 }
 
 function liftCounter(op: Op, shift: number): Op {
@@ -359,8 +426,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
 
   function transmit(batch: InFlight, attempt: number): void {
     if (detached || inFlight !== batch) return
-    const currentActor = deps.actor()
-    if (batch.ops.some((op) => op.actor !== currentActor)) {
+    if (!carriesCurrentIdentity(batch, deps.actor())) {
       settleUnbound(batch, 'identity_changed')
       return
     }
@@ -410,6 +476,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         base_version: batch.ops[index].base_version,
         stamp: batch.ops[index].stamp,
       }))
+      batch.ops.forEach((op, index) => admittedWires.set(op, batch.wire[index]))
     }
   }
 
@@ -424,7 +491,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   function trySend(batch: InFlight): boolean {
     stampAboveObserved(batch)
     try {
-      return deps.sendOps(batch.workflowId, deps.tab, batch.wire)
+      // A restored batch keeps the tab that minted it: the host derives the
+      // writer from the frame's tab, and the op's actor must match it.
+      const tab = batch.restored ? actorTab(batch.ops[0].actor) : deps.tab
+      return deps.sendOps(batch.workflowId, tab, batch.wire)
     } catch (error) {
       batch.sendMayHaveLeft = true
       recordSentCounters(batch)
@@ -551,7 +621,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           resent: false,
           parked: false,
           awaitingTransport: false,
-          sendMayHaveLeft: false,
+          sendMayHaveLeft: queued.restored === true,
           timer: null,
         }
         transmit(inFlight, 0)
@@ -584,10 +654,12 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   } {
     const measured = minted.map(measureWireOp)
     const rejections = measured.filter((result) => !result.admitted)
+    const admitted = measured.flatMap((result) =>
+      result.admitted ? [result.sized] : [],
+    )
+    noteAdmitted(admitted)
     return {
-      admitted: measured.flatMap((result) =>
-        result.admitted ? [result.sized] : [],
-      ),
+      admitted,
       rejected: rejections.map((rejection) => rejection.op),
       cause: rejections[0]?.cause,
     }
@@ -818,6 +890,29 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         inFlight.resent = inFlight.sends > 0
         transmit(inFlight, 0)
       }
+    },
+    restore(workflowId, ops) {
+      if (detached || ops.length === 0) return
+      const sized = ops.flatMap((op) => {
+        const measured = measureWireOp(op)
+        return measured.admitted ? [measured.sized] : []
+      })
+      noteAdmitted(sized)
+      const batches = runsByActor(sized).flatMap((run) =>
+        chunkWireOps(run).map((chunk): WireBatch => ({
+          ...toWireBatch(workflowId, chunk),
+          restored: true,
+        })),
+      )
+      if (batches.length === 0) return
+      const highest = Math.max(...sized.map(({ op }) => op.base_version))
+      for (const versions of [lastMintedVersions, lastSentVersions])
+        versions.set(
+          workflowId,
+          Math.max(versions.get(workflowId) ?? -1, highest),
+        )
+      queue.splice(queueHead, 0, ...batches)
+      pump()
     },
     retryTransport() {
       if (!inFlight?.awaitingTransport) return

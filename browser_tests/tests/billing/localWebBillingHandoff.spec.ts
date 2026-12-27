@@ -1,7 +1,6 @@
 import type { BillingBalanceResponse } from '@comfyorg/ingest-types'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import {
-  ENTRY_URL,
   LOCAL_WEB_ACCESS_TOKEN,
   OWNER_ONLY,
   OWNER_ONLY_MESSAGE,
@@ -85,7 +84,7 @@ test.describe('Local web billing handoff', () => {
       await dialog.continueButton.click()
       const popup = await popupOpened
 
-      await expect(popup).toHaveURL(ENTRY_URL)
+      await expect(popup).toHaveURL(taggedEntryUrl('top-up'))
       await expect(dialog.openedHeading).toBeVisible()
       expect(handoffRequests).toHaveLength(1)
       const [handoff] = handoffRequests
@@ -119,7 +118,7 @@ test.describe('Local web billing handoff', () => {
         const popupOpened = page.waitForEvent('popup')
         await dialog.continueButton.click()
         const popup = await popupOpened
-        await expect(popup).toHaveURL(ENTRY_URL)
+        await expect(popup).toHaveURL(taggedEntryUrl('top-up'))
 
         completeCheckout()
         const refreshed = page.waitForResponse(
@@ -155,7 +154,7 @@ test.describe('Local web billing handoff', () => {
 
         const popupOpened = page.waitForEvent('popup')
         await dialog.continueButton.click()
-        await expect(await popupOpened).toHaveURL(ENTRY_URL)
+        await expect(await popupOpened).toHaveURL(taggedEntryUrl('top-up'))
 
         expect(handoffRequests).toHaveLength(1)
         expect(handoffRequests[0].postDataJSON()).toEqual(
@@ -206,7 +205,7 @@ test.describe('Local web billing handoff', () => {
       await planAction.click()
       const popup = await popupOpened
 
-      await expect(popup).toHaveURL(taggedEntryUrl('plans'))
+      await expect(popup).toHaveURL(taggedEntryUrl('plans', 'plans'))
       expect(handoffRequests).toHaveLength(1)
       const body = handoffRequests[0].postDataJSON()
       expect(body).toEqual(
@@ -242,7 +241,7 @@ test.describe('Local web billing handoff', () => {
         await turnOn.click()
         const popup = await popupOpened
 
-        await expect(popup).toHaveURL(taggedEntryUrl())
+        await expect(popup).toHaveURL(taggedEntryUrl('auto_top_up'))
         expect(handoffRequests).toHaveLength(1)
         const body = handoffRequests[0].postDataJSON()
         expect(body).toEqual(

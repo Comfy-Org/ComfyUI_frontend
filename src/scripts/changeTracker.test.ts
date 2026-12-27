@@ -985,6 +985,36 @@ describe('ChangeTracker', () => {
         )
       })
 
+      it('keeps mutable widget and property data isolated when consecutive edits reuse text', async () => {
+        const initial = createState(1)
+        initial.nodes[0].widgets_values = ['prompt', 'first']
+        initial.nodes[0].properties = { metadata: { label: 'caption' } }
+        const live = structuredClone(initial)
+        const tracker = createTracker(structuredClone(initial))
+        mockCanvasState(live)
+
+        live.nodes[0].pos = [20, 40]
+        tracker.captureCanvasState()
+        const moved = structuredClone(live)
+
+        live.nodes[0].widgets_values = ['prompt', 'second']
+        tracker.captureCanvasState()
+        live.nodes[0].properties.title = 'late'
+        await vi.advanceTimersByTimeAsync(50)
+
+        expect(tracker.activeState).toEqual(live)
+        const active = tracker.activeState.nodes[0]
+        assert(Array.isArray(active.widgets_values))
+        active.widgets_values[0] = 'edited'
+        const metadata = active.properties.metadata
+        assert(metadata && typeof metadata === 'object' && 'label' in metadata)
+        metadata.label = 'edited'
+
+        expect(tracker.undoQueue).toEqual([initial, moved])
+        expect(live.nodes[0].widgets_values).toEqual(['prompt', 'second'])
+        expect(live.nodes[0].properties.metadata).toEqual({ label: 'caption' })
+      })
+
       it('squashes late serialized updates into the captured state', async () => {
         const initial = createState(1)
         const changed = structuredClone(initial)
