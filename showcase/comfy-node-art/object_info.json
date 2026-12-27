@@ -1,0 +1,26 @@
+{
+  "NoodleSegment": {
+    "name": "NoodleSegment",
+    "display_name": "Noodle Segment",
+    "description": "A non-executable offline node-art tile.",
+    "category": "showcase/node-art",
+    "python_module": "showcase.mock_only",
+    "output_node": false,
+    "output": ["NOODLE"],
+    "output_is_list": [false],
+    "output_name": ["noodle"],
+    "input": {
+      "required": {
+        "noodle": [
+          "NOODLE",
+          {
+            "forceInput": true
+          }
+        ]
+      }
+    },
+    "input_order": {
+      "required": ["noodle"]
+    }
+  }
+}

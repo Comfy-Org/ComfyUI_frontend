@@ -1,0 +1,1850 @@
+{
+  "id": "c0f0c0f0-2026-4c0f-80f0-c0f0c0f02026",
+  "revision": 0,
+  "last_node_id": 4467715871189558,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 3333710104725637,
+      "type": "NoodleSegment",
+      "pos": [760, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1195190238618619]
+        }
+      ],
+      "title": "C \u00b7 01",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3564191774169621,
+      "type": "NoodleSegment",
+      "pos": [570, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1195190238618619
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1595482147858508]
+        }
+      ],
+      "title": "C \u00b7 02",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 4212634567047619,
+      "type": "NoodleSegment",
+      "pos": [380, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1595482147858508
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [4501345625571555]
+        }
+      ],
+      "title": "C \u00b7 03",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 4160253600481213,
+      "type": "NoodleSegment",
+      "pos": [190, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 4501345625571555
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3500144349915021]
+        }
+      ],
+      "title": "C \u00b7 04",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3269239369241896,
+      "type": "NoodleSegment",
+      "pos": [0, 230],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3500144349915021
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2763783110754296]
+        }
+      ],
+      "title": "C \u00b7 05",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3033753841925851,
+      "type": "NoodleSegment",
+      "pos": [0, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2763783110754296
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [4021520935406276]
+        }
+      ],
+      "title": "C \u00b7 06",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1134615666288652,
+      "type": "NoodleSegment",
+      "pos": [0, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 4021520935406276
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1815577623525196]
+        }
+      ],
+      "title": "C \u00b7 07",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1042014995792506,
+      "type": "NoodleSegment",
+      "pos": [0, 920],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1815577623525196
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1239765830315096]
+        }
+      ],
+      "title": "C \u00b7 08",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3676214852958305,
+      "type": "NoodleSegment",
+      "pos": [0, 1150],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1239765830315096
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [773314815782103]
+        }
+      ],
+      "title": "C \u00b7 09",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 4229949252920258,
+      "type": "NoodleSegment",
+      "pos": [190, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 773314815782103
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1641753765305668]
+        }
+      ],
+      "title": "C \u00b7 10",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1730122622612629,
+      "type": "NoodleSegment",
+      "pos": [380, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1641753765305668
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [355923608057625]
+        }
+      ],
+      "title": "C \u00b7 11",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3469428018076129,
+      "type": "NoodleSegment",
+      "pos": [570, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 355923608057625
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2594518098701381]
+        }
+      ],
+      "title": "C \u00b7 12",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2537337019739724,
+      "type": "NoodleSegment",
+      "pos": [760, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2594518098701381
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": []
+        }
+      ],
+      "title": "C \u00b7 13",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1322842826743956,
+      "type": "NoodleSegment",
+      "pos": [1290, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1829142406136501]
+        }
+      ],
+      "title": "O \u00b7 01",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3060381780042409,
+      "type": "NoodleSegment",
+      "pos": [1480, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1829142406136501
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2467043033818942]
+        }
+      ],
+      "title": "O \u00b7 02",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2148230371639197,
+      "type": "NoodleSegment",
+      "pos": [1670, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2467043033818942
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3317521350989196]
+        }
+      ],
+      "title": "O \u00b7 03",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2264971449420729,
+      "type": "NoodleSegment",
+      "pos": [1860, 230],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3317521350989196
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2246754970949345]
+        }
+      ],
+      "title": "O \u00b7 04",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1855900803547797,
+      "type": "NoodleSegment",
+      "pos": [1860, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2246754970949345
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3486840429872614]
+        }
+      ],
+      "title": "O \u00b7 05",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1969600377659112,
+      "type": "NoodleSegment",
+      "pos": [1860, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3486840429872614
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3214217329214598]
+        }
+      ],
+      "title": "O \u00b7 06",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 487633371507324,
+      "type": "NoodleSegment",
+      "pos": [1860, 920],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3214217329214598
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2847559992572285]
+        }
+      ],
+      "title": "O \u00b7 07",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2895652034346499,
+      "type": "NoodleSegment",
+      "pos": [1860, 1150],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2847559992572285
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [4283165084710216]
+        }
+      ],
+      "title": "O \u00b7 08",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1041909973480781,
+      "type": "NoodleSegment",
+      "pos": [1670, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 4283165084710216
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [4230432792689210]
+        }
+      ],
+      "title": "O \u00b7 09",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 52479802504817,
+      "type": "NoodleSegment",
+      "pos": [1480, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 4230432792689210
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [833062307081838]
+        }
+      ],
+      "title": "O \u00b7 10",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 4467715871189558,
+      "type": "NoodleSegment",
+      "pos": [1290, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 833062307081838
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2229625874002298]
+        }
+      ],
+      "title": "O \u00b7 11",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 4316196270069545,
+      "type": "NoodleSegment",
+      "pos": [1100, 1150],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2229625874002298
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [554011381121823]
+        }
+      ],
+      "title": "O \u00b7 12",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 546653172381748,
+      "type": "NoodleSegment",
+      "pos": [1100, 920],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 554011381121823
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [147039257409871]
+        }
+      ],
+      "title": "O \u00b7 13",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 80297108134560,
+      "type": "NoodleSegment",
+      "pos": [1100, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 147039257409871
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [139891057289126]
+        }
+      ],
+      "title": "O \u00b7 14",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 632317974936757,
+      "type": "NoodleSegment",
+      "pos": [1100, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 139891057289126
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2174687375939284]
+        }
+      ],
+      "title": "O \u00b7 15",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1270274998782122,
+      "type": "NoodleSegment",
+      "pos": [1100, 230],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2174687375939284
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": []
+        }
+      ],
+      "title": "O \u00b7 16",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 659004350548499,
+      "type": "NoodleSegment",
+      "pos": [2200, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [412707331426930]
+        }
+      ],
+      "title": "M \u00b7 01",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1034778491223468,
+      "type": "NoodleSegment",
+      "pos": [2200, 1150],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 412707331426930
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [520463053186592]
+        }
+      ],
+      "title": "M \u00b7 02",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3021439133780971,
+      "type": "NoodleSegment",
+      "pos": [2200, 920],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 520463053186592
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2805052964443568]
+        }
+      ],
+      "title": "M \u00b7 03",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3179263662669949,
+      "type": "NoodleSegment",
+      "pos": [2200, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2805052964443568
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3948998874834627]
+        }
+      ],
+      "title": "M \u00b7 04",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2814591911276973,
+      "type": "NoodleSegment",
+      "pos": [2200, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3948998874834627
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1193976986875144]
+        }
+      ],
+      "title": "M \u00b7 05",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1017767353068226,
+      "type": "NoodleSegment",
+      "pos": [2200, 230],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1193976986875144
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3755273641447008]
+        }
+      ],
+      "title": "M \u00b7 06",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1171553148104621,
+      "type": "NoodleSegment",
+      "pos": [2200, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3755273641447008
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [769344954403321]
+        }
+      ],
+      "title": "M \u00b7 07",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 773389272428683,
+      "type": "NoodleSegment",
+      "pos": [2390, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 769344954403321
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1311795985634500]
+        }
+      ],
+      "title": "M \u00b7 08",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 287191040697940,
+      "type": "NoodleSegment",
+      "pos": [2580, 920],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1311795985634500
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [4340634634938702]
+        }
+      ],
+      "title": "M \u00b7 09",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 571565168285161,
+      "type": "NoodleSegment",
+      "pos": [2770, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 4340634634938702
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2067030934747676]
+        }
+      ],
+      "title": "M \u00b7 10",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2625239490142043,
+      "type": "NoodleSegment",
+      "pos": [2960, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2067030934747676
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3009718860420331]
+        }
+      ],
+      "title": "M \u00b7 11",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3740509964471208,
+      "type": "NoodleSegment",
+      "pos": [2960, 230],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3009718860420331
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3566580995447740]
+        }
+      ],
+      "title": "M \u00b7 12",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3493782517156607,
+      "type": "NoodleSegment",
+      "pos": [2960, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3566580995447740
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3718198528876283]
+        }
+      ],
+      "title": "M \u00b7 13",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2768317029844068,
+      "type": "NoodleSegment",
+      "pos": [2960, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3718198528876283
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2618483685953438]
+        }
+      ],
+      "title": "M \u00b7 14",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 481296924635047,
+      "type": "NoodleSegment",
+      "pos": [2960, 920],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2618483685953438
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [4115553182996538]
+        }
+      ],
+      "title": "M \u00b7 15",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3959979521405531,
+      "type": "NoodleSegment",
+      "pos": [2960, 1150],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 4115553182996538
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1866924571985984]
+        }
+      ],
+      "title": "M \u00b7 16",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 259337269165755,
+      "type": "NoodleSegment",
+      "pos": [2960, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1866924571985984
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": []
+        }
+      ],
+      "title": "M \u00b7 17",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 4078227608488947,
+      "type": "NoodleSegment",
+      "pos": [3300, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [382437840046862]
+        }
+      ],
+      "title": "F \u00b7 01",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 617749736485815,
+      "type": "NoodleSegment",
+      "pos": [3300, 1150],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 382437840046862
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2994070121884863]
+        }
+      ],
+      "title": "F \u00b7 02",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2433802564744392,
+      "type": "NoodleSegment",
+      "pos": [3300, 920],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2994070121884863
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [754022018480794]
+        }
+      ],
+      "title": "F \u00b7 03",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3420831244548980,
+      "type": "NoodleSegment",
+      "pos": [3300, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 754022018480794
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [4117715113982790, 1092228426442669]
+        }
+      ],
+      "title": "F \u00b7 04",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3432201014098922,
+      "type": "NoodleSegment",
+      "pos": [3300, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 4117715113982790
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1970137579160939]
+        }
+      ],
+      "title": "F \u00b7 05",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 338233845805779,
+      "type": "NoodleSegment",
+      "pos": [3300, 230],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1970137579160939
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [23505426130219]
+        }
+      ],
+      "title": "F \u00b7 06",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3423570616705522,
+      "type": "NoodleSegment",
+      "pos": [3300, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 23505426130219
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [4478775408839869]
+        }
+      ],
+      "title": "F \u00b7 07",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 538043618428030,
+      "type": "NoodleSegment",
+      "pos": [3490, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 4478775408839869
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3438987256030394]
+        }
+      ],
+      "title": "F \u00b7 08",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 790882380737681,
+      "type": "NoodleSegment",
+      "pos": [3680, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3438987256030394
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [113528161540438]
+        }
+      ],
+      "title": "F \u00b7 09",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2239953798355955,
+      "type": "NoodleSegment",
+      "pos": [3870, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 113528161540438
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": []
+        }
+      ],
+      "title": "F \u00b7 10",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 577634106822228,
+      "type": "NoodleSegment",
+      "pos": [3490, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1092228426442669
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2440852710256569]
+        }
+      ],
+      "title": "F \u00b7 11",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 470396022179232,
+      "type": "NoodleSegment",
+      "pos": [3680, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2440852710256569
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2717552978922091]
+        }
+      ],
+      "title": "F \u00b7 12",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3645837077595741,
+      "type": "NoodleSegment",
+      "pos": [3870, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2717552978922091
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": []
+        }
+      ],
+      "title": "F \u00b7 13",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3258225471383373,
+      "type": "NoodleSegment",
+      "pos": [4400, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [1184712955714786]
+        }
+      ],
+      "title": "Y \u00b7 01",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1787456581602602,
+      "type": "NoodleSegment",
+      "pos": [4590, 230],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 1184712955714786
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3806293848607493]
+        }
+      ],
+      "title": "Y \u00b7 02",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3057829948488797,
+      "type": "NoodleSegment",
+      "pos": [4780, 460],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3806293848607493
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3639099214584159, 623877473238019]
+        }
+      ],
+      "title": "Y \u00b7 03",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1268355524227811,
+      "type": "NoodleSegment",
+      "pos": [4970, 230],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3639099214584159
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [634594659011841]
+        }
+      ],
+      "title": "Y \u00b7 04",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 2448730383393390,
+      "type": "NoodleSegment",
+      "pos": [5160, 0],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 634594659011841
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": []
+        }
+      ],
+      "title": "Y \u00b7 05",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 1901502440402721,
+      "type": "NoodleSegment",
+      "pos": [4780, 690],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 623877473238019
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [773868003319566]
+        }
+      ],
+      "title": "Y \u00b7 06",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 191310780007884,
+      "type": "NoodleSegment",
+      "pos": [4780, 920],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 773868003319566
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [3433799021130943]
+        }
+      ],
+      "title": "Y \u00b7 07",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3513687033249828,
+      "type": "NoodleSegment",
+      "pos": [4780, 1150],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 3433799021130943
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": [2752538210790633]
+        }
+      ],
+      "title": "Y \u00b7 08",
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 3907644914947524,
+      "type": "NoodleSegment",
+      "pos": [4780, 1380],
+      "size": [157.5, 62.0],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "link": 2752538210790633
+        }
+      ],
+      "outputs": [
+        {
+          "name": "noodle",
+          "type": "NOODLE",
+          "links": []
+        }
+      ],
+      "title": "Y \u00b7 09",
+      "properties": {},
+      "widgets_values": []
+    }
+  ],
+  "links": [
+    [1195190238618619, 3333710104725637, 0, 3564191774169621, 0, "NOODLE"],
+    [1595482147858508, 3564191774169621, 0, 4212634567047619, 0, "NOODLE"],
+    [4501345625571555, 4212634567047619, 0, 4160253600481213, 0, "NOODLE"],
+    [3500144349915021, 4160253600481213, 0, 3269239369241896, 0, "NOODLE"],
+    [2763783110754296, 3269239369241896, 0, 3033753841925851, 0, "NOODLE"],
+    [4021520935406276, 3033753841925851, 0, 1134615666288652, 0, "NOODLE"],
+    [1815577623525196, 1134615666288652, 0, 1042014995792506, 0, "NOODLE"],
+    [1239765830315096, 1042014995792506, 0, 3676214852958305, 0, "NOODLE"],
+    [773314815782103, 3676214852958305, 0, 4229949252920258, 0, "NOODLE"],
+    [1641753765305668, 4229949252920258, 0, 1730122622612629, 0, "NOODLE"],
+    [355923608057625, 1730122622612629, 0, 3469428018076129, 0, "NOODLE"],
+    [2594518098701381, 3469428018076129, 0, 2537337019739724, 0, "NOODLE"],
+    [1829142406136501, 1322842826743956, 0, 3060381780042409, 0, "NOODLE"],
+    [2467043033818942, 3060381780042409, 0, 2148230371639197, 0, "NOODLE"],
+    [3317521350989196, 2148230371639197, 0, 2264971449420729, 0, "NOODLE"],
+    [2246754970949345, 2264971449420729, 0, 1855900803547797, 0, "NOODLE"],
+    [3486840429872614, 1855900803547797, 0, 1969600377659112, 0, "NOODLE"],
+    [3214217329214598, 1969600377659112, 0, 487633371507324, 0, "NOODLE"],
+    [2847559992572285, 487633371507324, 0, 2895652034346499, 0, "NOODLE"],
+    [4283165084710216, 2895652034346499, 0, 1041909973480781, 0, "NOODLE"],
+    [4230432792689210, 1041909973480781, 0, 52479802504817, 0, "NOODLE"],
+    [833062307081838, 52479802504817, 0, 4467715871189558, 0, "NOODLE"],
+    [2229625874002298, 4467715871189558, 0, 4316196270069545, 0, "NOODLE"],
+    [554011381121823, 4316196270069545, 0, 546653172381748, 0, "NOODLE"],
+    [147039257409871, 546653172381748, 0, 80297108134560, 0, "NOODLE"],
+    [139891057289126, 80297108134560, 0, 632317974936757, 0, "NOODLE"],
+    [2174687375939284, 632317974936757, 0, 1270274998782122, 0, "NOODLE"],
+    [412707331426930, 659004350548499, 0, 1034778491223468, 0, "NOODLE"],
+    [520463053186592, 1034778491223468, 0, 3021439133780971, 0, "NOODLE"],
+    [2805052964443568, 3021439133780971, 0, 3179263662669949, 0, "NOODLE"],
+    [3948998874834627, 3179263662669949, 0, 2814591911276973, 0, "NOODLE"],
+    [1193976986875144, 2814591911276973, 0, 1017767353068226, 0, "NOODLE"],
+    [3755273641447008, 1017767353068226, 0, 1171553148104621, 0, "NOODLE"],
+    [769344954403321, 1171553148104621, 0, 773389272428683, 0, "NOODLE"],
+    [1311795985634500, 773389272428683, 0, 287191040697940, 0, "NOODLE"],
+    [4340634634938702, 287191040697940, 0, 571565168285161, 0, "NOODLE"],
+    [2067030934747676, 571565168285161, 0, 2625239490142043, 0, "NOODLE"],
+    [3009718860420331, 2625239490142043, 0, 3740509964471208, 0, "NOODLE"],
+    [3566580995447740, 3740509964471208, 0, 3493782517156607, 0, "NOODLE"],
+    [3718198528876283, 3493782517156607, 0, 2768317029844068, 0, "NOODLE"],
+    [2618483685953438, 2768317029844068, 0, 481296924635047, 0, "NOODLE"],
+    [4115553182996538, 481296924635047, 0, 3959979521405531, 0, "NOODLE"],
+    [1866924571985984, 3959979521405531, 0, 259337269165755, 0, "NOODLE"],
+    [382437840046862, 4078227608488947, 0, 617749736485815, 0, "NOODLE"],
+    [2994070121884863, 617749736485815, 0, 2433802564744392, 0, "NOODLE"],
+    [754022018480794, 2433802564744392, 0, 3420831244548980, 0, "NOODLE"],
+    [4117715113982790, 3420831244548980, 0, 3432201014098922, 0, "NOODLE"],
+    [1970137579160939, 3432201014098922, 0, 338233845805779, 0, "NOODLE"],
+    [23505426130219, 338233845805779, 0, 3423570616705522, 0, "NOODLE"],
+    [4478775408839869, 3423570616705522, 0, 538043618428030, 0, "NOODLE"],
+    [3438987256030394, 538043618428030, 0, 790882380737681, 0, "NOODLE"],
+    [113528161540438, 790882380737681, 0, 2239953798355955, 0, "NOODLE"],
+    [1092228426442669, 3420831244548980, 0, 577634106822228, 0, "NOODLE"],
+    [2440852710256569, 577634106822228, 0, 470396022179232, 0, "NOODLE"],
+    [2717552978922091, 470396022179232, 0, 3645837077595741, 0, "NOODLE"],
+    [1184712955714786, 3258225471383373, 0, 1787456581602602, 0, "NOODLE"],
+    [3806293848607493, 1787456581602602, 0, 3057829948488797, 0, "NOODLE"],
+    [3639099214584159, 3057829948488797, 0, 1268355524227811, 0, "NOODLE"],
+    [634594659011841, 1268355524227811, 0, 2448730383393390, 0, "NOODLE"],
+    [623877473238019, 3057829948488797, 0, 1901502440402721, 0, "NOODLE"],
+    [773868003319566, 1901502440402721, 0, 191310780007884, 0, "NOODLE"],
+    [3433799021130943, 191310780007884, 0, 3513687033249828, 0, "NOODLE"],
+    [2752538210790633, 3513687033249828, 0, 3907644914947524, 0, "NOODLE"]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.35,
+      "offset": [120.0, 300.0]
+    }
+  },
+  "version": 0.4
+}

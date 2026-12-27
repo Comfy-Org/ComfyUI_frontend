@@ -1,0 +1,793 @@
+[
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_4_0",
+    "at": [760, 0],
+    "title": "C \u00b7 01"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_3_0",
+    "at": [570, 0],
+    "title": "C \u00b7 02"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_2_0",
+    "at": [380, 0],
+    "title": "C \u00b7 03"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_1_0",
+    "at": [190, 0],
+    "title": "C \u00b7 04"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_0_1",
+    "at": [0, 230],
+    "title": "C \u00b7 05"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_0_2",
+    "at": [0, 460],
+    "title": "C \u00b7 06"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_0_3",
+    "at": [0, 690],
+    "title": "C \u00b7 07"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_0_4",
+    "at": [0, 920],
+    "title": "C \u00b7 08"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_0_5",
+    "at": [0, 1150],
+    "title": "C \u00b7 09"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_1_6",
+    "at": [190, 1380],
+    "title": "C \u00b7 10"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_2_6",
+    "at": [380, 1380],
+    "title": "C \u00b7 11"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_3_6",
+    "at": [570, 1380],
+    "title": "C \u00b7 12"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "0_4_6",
+    "at": [760, 1380],
+    "title": "C \u00b7 13"
+  },
+  {
+    "op": "connect",
+    "from": "0_4_0.noodle",
+    "to": "0_3_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_3_0.noodle",
+    "to": "0_2_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_2_0.noodle",
+    "to": "0_1_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_1_0.noodle",
+    "to": "0_0_1.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_0_1.noodle",
+    "to": "0_0_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_0_2.noodle",
+    "to": "0_0_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_0_3.noodle",
+    "to": "0_0_4.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_0_4.noodle",
+    "to": "0_0_5.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_0_5.noodle",
+    "to": "0_1_6.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_1_6.noodle",
+    "to": "0_2_6.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_2_6.noodle",
+    "to": "0_3_6.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "0_3_6.noodle",
+    "to": "0_4_6.noodle"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_1_0",
+    "at": [1290, 0],
+    "title": "O \u00b7 01"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_2_0",
+    "at": [1480, 0],
+    "title": "O \u00b7 02"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_3_0",
+    "at": [1670, 0],
+    "title": "O \u00b7 03"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_4_1",
+    "at": [1860, 230],
+    "title": "O \u00b7 04"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_4_2",
+    "at": [1860, 460],
+    "title": "O \u00b7 05"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_4_3",
+    "at": [1860, 690],
+    "title": "O \u00b7 06"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_4_4",
+    "at": [1860, 920],
+    "title": "O \u00b7 07"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_4_5",
+    "at": [1860, 1150],
+    "title": "O \u00b7 08"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_3_6",
+    "at": [1670, 1380],
+    "title": "O \u00b7 09"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_2_6",
+    "at": [1480, 1380],
+    "title": "O \u00b7 10"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_1_6",
+    "at": [1290, 1380],
+    "title": "O \u00b7 11"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_0_5",
+    "at": [1100, 1150],
+    "title": "O \u00b7 12"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_0_4",
+    "at": [1100, 920],
+    "title": "O \u00b7 13"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_0_3",
+    "at": [1100, 690],
+    "title": "O \u00b7 14"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_0_2",
+    "at": [1100, 460],
+    "title": "O \u00b7 15"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "1_0_1",
+    "at": [1100, 230],
+    "title": "O \u00b7 16"
+  },
+  {
+    "op": "connect",
+    "from": "1_1_0.noodle",
+    "to": "1_2_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_2_0.noodle",
+    "to": "1_3_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_3_0.noodle",
+    "to": "1_4_1.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_4_1.noodle",
+    "to": "1_4_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_4_2.noodle",
+    "to": "1_4_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_4_3.noodle",
+    "to": "1_4_4.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_4_4.noodle",
+    "to": "1_4_5.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_4_5.noodle",
+    "to": "1_3_6.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_3_6.noodle",
+    "to": "1_2_6.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_2_6.noodle",
+    "to": "1_1_6.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_1_6.noodle",
+    "to": "1_0_5.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_0_5.noodle",
+    "to": "1_0_4.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_0_4.noodle",
+    "to": "1_0_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_0_3.noodle",
+    "to": "1_0_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "1_0_2.noodle",
+    "to": "1_0_1.noodle"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_0_6",
+    "at": [2200, 1380],
+    "title": "M \u00b7 01"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_0_5",
+    "at": [2200, 1150],
+    "title": "M \u00b7 02"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_0_4",
+    "at": [2200, 920],
+    "title": "M \u00b7 03"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_0_3",
+    "at": [2200, 690],
+    "title": "M \u00b7 04"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_0_2",
+    "at": [2200, 460],
+    "title": "M \u00b7 05"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_0_1",
+    "at": [2200, 230],
+    "title": "M \u00b7 06"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_0_0",
+    "at": [2200, 0],
+    "title": "M \u00b7 07"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_1_2",
+    "at": [2390, 460],
+    "title": "M \u00b7 08"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_2_4",
+    "at": [2580, 920],
+    "title": "M \u00b7 09"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_3_2",
+    "at": [2770, 460],
+    "title": "M \u00b7 10"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_4_0",
+    "at": [2960, 0],
+    "title": "M \u00b7 11"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_4_1",
+    "at": [2960, 230],
+    "title": "M \u00b7 12"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_4_2",
+    "at": [2960, 460],
+    "title": "M \u00b7 13"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_4_3",
+    "at": [2960, 690],
+    "title": "M \u00b7 14"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_4_4",
+    "at": [2960, 920],
+    "title": "M \u00b7 15"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_4_5",
+    "at": [2960, 1150],
+    "title": "M \u00b7 16"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "2_4_6",
+    "at": [2960, 1380],
+    "title": "M \u00b7 17"
+  },
+  {
+    "op": "connect",
+    "from": "2_0_6.noodle",
+    "to": "2_0_5.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_0_5.noodle",
+    "to": "2_0_4.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_0_4.noodle",
+    "to": "2_0_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_0_3.noodle",
+    "to": "2_0_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_0_2.noodle",
+    "to": "2_0_1.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_0_1.noodle",
+    "to": "2_0_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_0_0.noodle",
+    "to": "2_1_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_1_2.noodle",
+    "to": "2_2_4.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_2_4.noodle",
+    "to": "2_3_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_3_2.noodle",
+    "to": "2_4_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_4_0.noodle",
+    "to": "2_4_1.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_4_1.noodle",
+    "to": "2_4_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_4_2.noodle",
+    "to": "2_4_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_4_3.noodle",
+    "to": "2_4_4.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_4_4.noodle",
+    "to": "2_4_5.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "2_4_5.noodle",
+    "to": "2_4_6.noodle"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_0_6",
+    "at": [3300, 1380],
+    "title": "F \u00b7 01"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_0_5",
+    "at": [3300, 1150],
+    "title": "F \u00b7 02"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_0_4",
+    "at": [3300, 920],
+    "title": "F \u00b7 03"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_0_3",
+    "at": [3300, 690],
+    "title": "F \u00b7 04"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_0_2",
+    "at": [3300, 460],
+    "title": "F \u00b7 05"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_0_1",
+    "at": [3300, 230],
+    "title": "F \u00b7 06"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_0_0",
+    "at": [3300, 0],
+    "title": "F \u00b7 07"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_1_0",
+    "at": [3490, 0],
+    "title": "F \u00b7 08"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_2_0",
+    "at": [3680, 0],
+    "title": "F \u00b7 09"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_3_0",
+    "at": [3870, 0],
+    "title": "F \u00b7 10"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_1_3",
+    "at": [3490, 690],
+    "title": "F \u00b7 11"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_2_3",
+    "at": [3680, 690],
+    "title": "F \u00b7 12"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "3_3_3",
+    "at": [3870, 690],
+    "title": "F \u00b7 13"
+  },
+  {
+    "op": "connect",
+    "from": "3_0_6.noodle",
+    "to": "3_0_5.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_0_5.noodle",
+    "to": "3_0_4.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_0_4.noodle",
+    "to": "3_0_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_0_3.noodle",
+    "to": "3_0_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_0_2.noodle",
+    "to": "3_0_1.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_0_1.noodle",
+    "to": "3_0_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_0_0.noodle",
+    "to": "3_1_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_1_0.noodle",
+    "to": "3_2_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_2_0.noodle",
+    "to": "3_3_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_0_3.noodle",
+    "to": "3_1_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_1_3.noodle",
+    "to": "3_2_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "3_2_3.noodle",
+    "to": "3_3_3.noodle"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_0_0",
+    "at": [4400, 0],
+    "title": "Y \u00b7 01"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_1_1",
+    "at": [4590, 230],
+    "title": "Y \u00b7 02"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_2_2",
+    "at": [4780, 460],
+    "title": "Y \u00b7 03"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_3_1",
+    "at": [4970, 230],
+    "title": "Y \u00b7 04"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_4_0",
+    "at": [5160, 0],
+    "title": "Y \u00b7 05"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_2_3",
+    "at": [4780, 690],
+    "title": "Y \u00b7 06"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_2_4",
+    "at": [4780, 920],
+    "title": "Y \u00b7 07"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_2_5",
+    "at": [4780, 1150],
+    "title": "Y \u00b7 08"
+  },
+  {
+    "op": "add_node",
+    "class_type": "NoodleSegment",
+    "as": "4_2_6",
+    "at": [4780, 1380],
+    "title": "Y \u00b7 09"
+  },
+  {
+    "op": "connect",
+    "from": "4_0_0.noodle",
+    "to": "4_1_1.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "4_1_1.noodle",
+    "to": "4_2_2.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "4_2_2.noodle",
+    "to": "4_3_1.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "4_3_1.noodle",
+    "to": "4_4_0.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "4_2_2.noodle",
+    "to": "4_2_3.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "4_2_3.noodle",
+    "to": "4_2_4.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "4_2_4.noodle",
+    "to": "4_2_5.noodle"
+  },
+  {
+    "op": "connect",
+    "from": "4_2_5.noodle",
+    "to": "4_2_6.noodle"
+  }
+]
