@@ -1,4 +1,5 @@
 import { agentConsentTelemetryTest as telemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
+import { savedChatTest } from '@e2e/tests/agent/agentActivationConsentFixture'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
@@ -443,3 +444,48 @@ test.describe(
     })
   },
 )
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121
+savedChatTest.describe('Saved chat consent', { tag: ['@cloud', '@ui'] }, () => {
+  savedChatTest.use({
+    agentConsentAccepted: false,
+    initialLocalStorage: {
+      'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
+        'true',
+      'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+    },
+  })
+  savedChatTest(
+    'FRONT-5473 keeps Skip out of another saved draft',
+    async ({ agentPanel, comfyPage, postedMessages }) => {
+      const { page } = comfyPage
+      const dialog = page.getByRole('dialog', {
+        name: enMessages.agent.consent.title,
+      })
+      const notice = agentPanel.root
+        .getByRole('status')
+        .filter({ hasText: enMessages.agent.consent.skippedSend })
+      await agentPanel.openChatFromHistory('Saved chat')
+      await agentPanel.expectUserMessages(['Build a duck'])
+      await agentPanel.composer.fill('Saved draft')
+      await agentPanel.newChatButton.click()
+      await expect(agentPanel.composer).toHaveText('')
+      await agentPanel.composer.fill('Another request')
+      await agentPanel.sendButton.click()
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(agentPanel.composer).toHaveText('Another request')
+      await expect(notice).toHaveCount(0)
+      await agentPanel.sendButton.click()
+      await dialog
+        .getByRole('button', { name: enMessages.agent.consent.reject })
+        .click()
+      await expect(notice).toBeVisible()
+      await agentPanel.openChatFromHistory('Saved chat')
+      await expect(agentPanel.composer).toHaveText('Saved draft')
+      await expect(notice).toHaveCount(0)
+      expect(postedMessages).toHaveLength(0)
+    },
+  )
+})

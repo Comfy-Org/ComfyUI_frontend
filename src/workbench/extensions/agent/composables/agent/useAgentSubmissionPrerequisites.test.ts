@@ -147,6 +147,23 @@ describe('useAgentSubmissionPrerequisites', () => {
       },
     )
 
+    it.for([false, true])(
+      'leaves composer notice visibility at %s after queued Skip',
+      async (visible) => {
+        const { prerequisites, consentStore, withConsent } = setup()
+        Object.assign(consentStore, { accepted: false })
+        await Promise.resolve()
+        withConsent.mockImplementation(async (_trigger, _onAccept, hooks) => {
+          hooks?.onExit?.('declined')
+        })
+        prerequisites.consentSkipped.value = visible
+        await expect(
+          prerequisites.ensureSendAllowed(undefined, 'queued', () => true),
+        ).resolves.toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(visible)
+      },
+    )
+
     it('withdraws when the identity changes while consent is pending', async () => {
       const { prerequisites, composer, consentStore, withConsent } = setup()
       Object.assign(consentStore, { accepted: false })
@@ -316,11 +333,21 @@ describe('useAgentSubmissionPrerequisites', () => {
     })
 
     it.for([
-      { panelVisible: true, kept: true },
-      { panelVisible: false, kept: false },
+      {
+        panelVisible: true,
+        kept: true,
+        calls: 0,
+        expectedId: (id: number) => id,
+      },
+      {
+        panelVisible: false,
+        kept: false,
+        calls: 1,
+        expectedId: () => undefined,
+      },
     ])(
       'with App Mode deferring the coach and panel visible=$panelVisible, keeps the submission: $kept',
-      ({ panelVisible: visible, kept }) => {
+      ({ panelVisible: visible, calls, expectedId }) => {
         const {
           prerequisites,
           composer,
@@ -339,8 +366,8 @@ describe('useAgentSubmissionPrerequisites', () => {
 
         prerequisites.dropConsentHoldOnPanelClose(withdraw)
 
-        expect(withdraw).toHaveBeenCalledTimes(kept ? 0 : 1)
-        expect(composer.gateHold?.id).toBe(kept ? id : undefined)
+        expect(withdraw).toHaveBeenCalledTimes(calls)
+        expect(composer.gateHold?.id).toBe(expectedId(id))
       },
     )
 

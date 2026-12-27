@@ -61,6 +61,7 @@ export function useAgentSubmissionPrerequisites({
   let consentHeldSubmissionId: number | undefined
 
   async function holdSendForConsent(
+    submissionId: number | undefined,
     clientMessageId: string,
     onAccept: () => void,
   ): Promise<void> {
@@ -80,8 +81,8 @@ export function useAgentSubmissionPrerequisites({
             offer.exit = consentExit
             if (
               consentExit === 'declined' &&
-              composerStore.gateHold?.id === consentHeldSubmissionId &&
-              consentHeldSubmissionId !== undefined
+              submissionId !== undefined &&
+              composerStore.gateHold?.id === submissionId
             )
               consentSkipped.value = true
           },
@@ -111,7 +112,7 @@ export function useAgentSubmissionPrerequisites({
     }
     consentHeldSubmissionId = submissionId
     try {
-      await holdSendForConsent(clientMessageId, () => {
+      await holdSendForConsent(submissionId, clientMessageId, () => {
         decision.accepted = true
         decision.identity = consentIdentity.value
       })
@@ -146,7 +147,8 @@ export function useAgentSubmissionPrerequisites({
     clientMessageId: string,
     isCurrent: () => boolean,
   ): Promise<boolean> {
-    consentSkipped.value = false
+    // Queued sends have no composer hold or restored draft to explain.
+    if (submissionId !== undefined) consentSkipped.value = false
     if (
       !consentAccepted.value &&
       !(await consentAllowsSubmission(submissionId, clientMessageId))

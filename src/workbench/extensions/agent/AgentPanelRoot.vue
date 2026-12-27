@@ -1773,6 +1773,14 @@ function onDeleteHistory(id: string): void {
   void deleteChat(id)
 }
 
+watch(
+  chatDrafts.draftKey,
+  () => {
+    consentSkipped.value = false
+  },
+  { flush: 'sync' },
+)
+
 function resetComposerForChatSwitch(): void {
   consentSkipped.value = false
   dropProvisionalTitleUnlessPending()
