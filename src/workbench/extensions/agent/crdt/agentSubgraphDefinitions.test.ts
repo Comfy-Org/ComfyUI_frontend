@@ -1578,6 +1578,8 @@ describe('DocHistory.presenceEndingWrite', () => {
     'places a deletion repeated with $label op id where the first one ran',
     ({ ids: [first, middle, again], repeat, lastAfterAdd }) => {
       const doc = added50()
+      const prior = Y.encodeStateAsUpdate(doc)
+      const vector = Y.encodeStateVector(doc)
       const result = applyOps(
         doc,
         [remove(first), add(60, middle), remove(again)],
@@ -1588,9 +1590,26 @@ describe('DocHistory.presenceEndingWrite', () => {
       assert(last && added && ended)
       expect(ended.clock).toBeLessThan(added.clock)
       expect(last.clock > added.clock).toBe(lastAfterAdd)
-      const copy = new Y.Doc()
-      Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc))
-      expect(read(copy)).toEqual(read(doc))
+      const batch = Y.encodeStateAsUpdate(doc, vector)
+      // A replica gets the batch before or after the history, or twice.
+      const replicas = [
+        [Y.encodeStateAsUpdate(doc)],
+        [prior, batch],
+        [batch, prior],
+        [prior, batch, batch, prior],
+      ].map((updates) => {
+        const copy = new Y.Doc()
+        updates.forEach((update) => Y.applyUpdate(copy, update))
+        return read(copy)
+      })
+      expect(replicas).toEqual(replicas.map(() => read(doc)))
+      const replayed = applyOps(
+        doc,
+        [remove(first), add(60, middle), remove(again)],
+        CATALOG,
+      )
+      expect(outcomesOf(replayed)).toEqual(['no-op', 'no-op', 'no-op'])
+      expect(read(doc)).toEqual({ last, added, ended })
     },
   )
 

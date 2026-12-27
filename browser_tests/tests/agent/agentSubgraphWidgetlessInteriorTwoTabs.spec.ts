@@ -4,7 +4,11 @@
 // A saved ID collision can explain a renumbered sink, but matching position
 // alone must not transfer edits to a deleted sink.
 // Display-only previews contribute no saved widget values.
-import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import type {
+  AppliedWireBatch,
+  HostDoc,
+  HostFrame,
+} from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
@@ -293,9 +297,10 @@ function applyFixedBatch(
   ops: Parameters<HostDoc['apply']>[0],
   batch: FixedBatch,
   [removalKey, orderKey]: readonly [string, string],
-): void {
+): AppliedWireBatch {
   const prior = host.fullUpdate()
-  const { update, outcomes } = host.applyWithOpIds(ops, batch.ids)
+  const applied = host.applyWithOpIds(ops, batch.ids)
+  const { update, outcomes } = applied
   expect(outcomes).toEqual(batch.outcomes)
   const replicas = [
     [prior, update],
@@ -317,6 +322,24 @@ function applyFixedBatch(
       removal.client === order.client &&
       removal.clock > order.clock,
   ).toBe(batch.removalWrittenLast)
+  return applied
+}
+
+/**
+ * Delivers each applied batch again: its frame a second time, then the frame
+ * of the host re-applying its exact ops. Returns the replay's outcomes.
+ */
+function replayBatches(
+  host: HostDoc,
+  batches: readonly AppliedWireBatch[],
+  broadcast: (frame: HostFrame) => void,
+): string[][] {
+  return batches.map((batch) => {
+    const again = host.applyWireOps(batch.ops)
+    broadcast(batch.frame)
+    broadcast(again.frame)
+    return again.outcomes
+  })
 }
 
 function feedSink(host: HostDoc, sinkId: number, linkId: number): HostFrame {
@@ -1179,6 +1202,7 @@ test.describe(
             String(SINK_ID),
           ]),
         ] as const
+        const fixed: AppliedWireBatch[] = []
         applySteps(doc, [
           ...(frames as SinkFrames),
           ...steps({
@@ -1198,23 +1222,29 @@ test.describe(
             remove: [[removeOther('60')]],
             tail: [[addInstance(61)]],
             dropDeleter: [[removeInstance(60)]],
-            deleteTwice: (batch) => (host) =>
-              applyFixedBatch(
-                host,
-                [removeOther('60'), added, removeOther('60')],
-                batch,
-                stampKeys,
-              ),
-            addTwice: (batch) => (host) =>
-              applyFixedBatch(
-                host,
-                [added, removeOther('60'), structuredClone(added)],
-                batch,
-                stampKeys,
-              ),
+            deleteTwice: (batch) => (host) => {
+              fixed.push(
+                applyFixedBatch(
+                  host,
+                  [removeOther('60'), added, removeOther('60')],
+                  batch,
+                  stampKeys,
+                ),
+              )
+            },
+            addTwice: (batch) => (host) => {
+              fixed.push(
+                applyFixedBatch(
+                  host,
+                  [added, removeOther('60'), structuredClone(added)],
+                  batch,
+                  stampKeys,
+                ),
+              )
+            },
           }),
         ])
-        const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+        let fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
         const sinks = (page: Page) =>
           page.evaluate((renumberedId) => {
             const graph = window.app!.canvas.graph!
@@ -1239,6 +1269,20 @@ test.describe(
             ),
           )
         try {
+          await expectSinks(layout(false))
+          // A fixed batch arrives again: the tabs get its frame a second time,
+          // and the host re-applies its exact ops, which changes nothing.
+          const settled = doc.fullUpdate()
+          const replays = replayBatches(doc, fixed, fresh.broadcast)
+          expect(replays).toEqual(
+            fixed.map(({ ops }) => ops.map(() => 'no-op')),
+          )
+          expect(doc.fullUpdate()).toEqual(settled)
+          await expectSinks(layout(false))
+          // Reopening both tabs on the same saved workflow pairs the same way,
+          // and a later host edit binds to the sink that pairing chose.
+          await fresh.close()
+          fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
           await expectSinks(layout(false))
           fresh.broadcast(feedSink(doc, SINK_ID, 40))
           await expectSinks(layout(true))

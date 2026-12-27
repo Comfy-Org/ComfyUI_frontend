@@ -81,6 +81,14 @@ function fromBase64(value: string): Uint8Array {
 }
 
 // The doc host stand-in: the real library in-process, only the transport is local.
+/** One batch a host applied, with the exact wire ops that a replay resends. */
+export interface AppliedWireBatch {
+  frame: HostFrame
+  update: Uint8Array
+  outcomes: string[]
+  ops: ReturnType<typeof mintWireOps>
+}
+
 export class HostDoc {
   private readonly doc: Y.Doc
   private seq = 1
@@ -219,11 +227,20 @@ export class HostDoc {
   applyWithOpIds(
     operations: RecordedGraphOperation[],
     opIds: readonly string[],
-  ): { frame: HostFrame; update: Uint8Array; outcomes: string[] } {
-    const ops = this.mint(operations).map((op, index) => ({
-      ...op,
-      op_id: opIds[index] ?? op.op_id,
-    }))
+  ): AppliedWireBatch {
+    return this.applyWireOps(
+      this.mint(operations).map((op, index) => ({
+        ...op,
+        op_id: opIds[index] ?? op.op_id,
+      })),
+    )
+  }
+
+  /**
+   * Applies already-minted wire ops as one batch, as a host does when a batch
+   * arrives again: a replayed op id is the applier's `no-op`.
+   */
+  applyWireOps(ops: ReturnType<typeof mintWireOps>): AppliedWireBatch {
     const before = Y.encodeStateVector(this.doc)
     const result = applyOps(this.doc, ops, this.catalog)
     const outcomes = result.outcomes.map((o) => o.outcome)
@@ -239,6 +256,7 @@ export class HostDoc {
       ),
       update,
       outcomes,
+      ops,
     }
   }
 
