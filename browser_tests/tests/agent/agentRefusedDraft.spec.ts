@@ -13,7 +13,7 @@ const test = base.extend<{
   refusal: {
     retry: () => Promise<void>
     expectStopped: () => Promise<void>
-    expectNoResend: () => void
+    expectNoResend: (newPrompt?: string) => void
   }
 }>({
   refusal: async ({ page, comfyPage, agentPanel }, use) => {
@@ -77,7 +77,13 @@ const test = base.extend<{
     await use({
       retry,
       expectStopped,
-      expectNoResend: () => expect(posts).toBe(1),
+      expectNoResend: (newPrompt) => {
+        expect(posts).toBe(newPrompt ? 2 : 1)
+        if (newPrompt) {
+          expect(bodies[1]).toContain(newPrompt)
+          expect(bodies[1]).not.toContain(promptText)
+        }
+      },
     })
   },
 })
@@ -153,17 +159,59 @@ test.describe(
           (key) => localStorage.setItem(key, 'true'),
           ACCOUNT_B_COACH_SEEN_KEY,
         )
-        await accountSwitch.signInInAnotherTab('B')
-        await menu.open()
-        await expect(
-          menu.root.getByText('account-b@test.comfy.org'),
-        ).toBeVisible()
-        await menu.close()
-        await agentPanel.open()
-        await expect(agentPanel.composer).toHaveText('')
+        const endpoint = '**/api/billing/balance'
+        let release!: () => void
+        const held = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        await page.route(
+          endpoint,
+          async (route) => {
+            await held
+            await route.fulfill({
+              json: {
+                amount_micros: 200,
+                effective_balance_micros: 200,
+                currency: 'usd',
+              },
+            })
+          },
+          { times: 1 },
+        )
+        async function expectPrivate() {
+          await expect(agentPanel.composer).toHaveText('')
+          await expect(agentPanel.root).not.toContainText(promptText)
+          await expect(agentPanel.retryPendingButton).toHaveCount(0)
+          refusal.expectNoResend()
+        }
+        const request = page.waitForRequest(endpoint)
+        try {
+          await menu.open()
+          await request
+          await menu.close()
+          await refusal.expectStopped()
+          await accountSwitch.signInInAnotherTab('B')
+          await menu.open()
+          await expect(
+            menu.root.getByText('account-b@test.comfy.org'),
+          ).toBeVisible()
+          await menu.close()
+          await agentPanel.open()
+          await expectPrivate()
+        } finally {
+          release()
+        }
+        const response = await (await request).response()
+        expect(response?.status()).toBe(200)
+        await response?.finished()
+        await expectPrivate()
+
+        const newPrompt = 'Draw a blue sailboat'
+        await agentPanel.sendMessage(newPrompt)
+        await expect(agentPanel.userMessageBubbles).toHaveText([newPrompt])
+        await expect(agentPanel.retryPendingButton).toBeEnabled()
         await expect(agentPanel.root).not.toContainText(promptText)
-        await expect(agentPanel.retryPendingButton).toHaveCount(0)
-        refusal.expectNoResend()
+        refusal.expectNoResend(newPrompt)
       })
     })
   },
