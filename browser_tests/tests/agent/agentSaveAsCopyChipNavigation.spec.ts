@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { AgentMessage, AgentRunMode } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
@@ -665,6 +667,29 @@ test(
     await expect(topbar.tabs).toHaveCount(3)
     await expect(topbar.getActiveTab()).not.toHaveText(COPY)
     await expect(topbar.getActiveTab()).not.toHaveText(other)
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5066422860
+    // The turn creates a temporary graph. The moved chip must reopen that
+    // same document, even though its listing name differs from the tab.
+    const exportedId = async (name: string) => {
+      const download = page.waitForEvent('download')
+      await topbar.exportWorkflow(name)
+      const path = test.info().outputPath(`${name}.json`)
+      await (await download).saveAs(path)
+      const graph = zComfyWorkflow.parse(
+        JSON.parse(await readFile(path, 'utf8')),
+      )
+      return graph.id
+    }
+    const turnGraphId = await exportedId('turn')
+    expect(turnGraphId).toBeTruthy()
+    expect(turnGraphId).not.toBe(REPLACEMENT_GRAPH_ID)
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    await movedChip.click()
+    await expect(topbar.getActiveTab()).not.toHaveText(other)
+    await expect(topbar.tabs).toHaveCount(3)
+    expect(await exportedId('chip')).toBe(turnGraphId)
 
     await showCopyChat()
     await panel.close()
