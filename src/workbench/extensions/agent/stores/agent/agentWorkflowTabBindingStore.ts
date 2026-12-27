@@ -402,6 +402,27 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return recordFor(workflowId)?.followsSaveAs === true
     }
 
+    /**
+     * The workflow whose Save As record carries its chat on `tab`, only when
+     * that record was written for this document: the tab instance is the
+     * verified owner and its graph id matches the recorded one. A record
+     * without a graph id, or left at a path another document now occupies,
+     * proves nothing.
+     */
+    function saveAsCarrierFor(tab: ComfyWorkflow): string | undefined {
+      const workflowId = recordIdFor(tab.path)
+      if (workflowId === undefined || !isVerifiedOwner(workflowId, tab))
+        return undefined
+      const record = tabByWorkflow.value[workflowId]
+      const graphId = graphIdOf(tab)
+      return record.followsSaveAs === true &&
+        record.graphId !== null &&
+        graphId !== undefined &&
+        areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
+        ? workflowId
+        : undefined
+    }
+
     function matchesWorkflow(
       workflowId: string,
       workflow: ComfyWorkflow,
@@ -467,6 +488,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     return {
       bind,
       followsSaveAs,
+      saveAsCarrierFor,
       unbind,
       unbindWorkflow,
       matchesWorkflow,

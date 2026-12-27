@@ -355,12 +355,8 @@ export function useAgentWorkflowNavigation({
    * copy's own ID to that path would drop the record that carries the chat.
    */
   function carriesSaveAsChat(tab: ComfyWorkflow, workflowId: string): boolean {
-    const carried = bindingStore.workflowIdFor(tab.path)
-    return (
-      carried !== undefined &&
-      carried !== workflowId &&
-      bindingStore.followsSaveAs(carried)
-    )
+    const carrier = bindingStore.saveAsCarrierFor(tab)
+    return carrier !== undefined && carrier !== workflowId
   }
 
   async function navigateToReferenceWorkflow(
@@ -504,7 +500,8 @@ export function useAgentWorkflowNavigation({
     }
     await applyAnnouncedTabName(bound, data.name)
     if (stale()) return false
-    bindingStore.bind(data.workflow_id, bound.path)
+    if (!carriesSaveAsChat(bound, data.workflow_id))
+      bindingStore.bind(data.workflow_id, bound.path)
     showTurnOn(bound)
     if (ownsSession()) {
       takeTarget(bound)
