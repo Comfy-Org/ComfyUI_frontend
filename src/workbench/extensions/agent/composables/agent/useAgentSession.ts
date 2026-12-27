@@ -105,43 +105,22 @@ import { serializeWorkflowReferences } from '@/workbench/extensions/agent/utils/
 
 export interface AgentEventSource {
   subscribe(listener: (raw: unknown) => void): () => void
-  /**
-   * Receive every frame while some subscriber holds the socket open, without
-   * holding it open.
-   */
+  /** Receives every frame without holding the socket open. */
   observe?(observer: (raw: unknown) => void): () => void
   onStatus?(listener: (live: boolean) => void): () => void
 }
 
-/** Event sources whose frames already release interrupted turns. */
 const releasingInterruptedTurns = new WeakSet<AgentEventSource>()
 
-/**
- * How an interrupted-turn cancel settled. A failure carries the notice text
- * so whichever panel is waiting shows it, since the panel that sent the
- * cancel may have been torn down before it settled.
- */
 type InterruptedTurnCancelOutcome =
   | { confirm: true }
   | { confirm: false; notice: string }
 
-/**
- * Cancels in flight for interrupted-turn records, page-wide, each resolving
- * whether it left the record for a confirming read. The record outlives the
- * panel, so a remounted session must find its predecessor's cancel here
- * rather than send a second one for the same turn.
- */
 const interruptedTurnCancels = new WeakMap<
   InterruptedTurn,
   Promise<InterruptedTurnCancelOutcome>
 >()
 
-/**
- * An interrupted-turn record outlives the panel, so the done frame that
- * releases it must be heard while the panel is closed. The page's socket
- * stays open then whenever another subscriber holds it, and this observer
- * lives as long as the source does.
- */
 function releaseInterruptedTurnsOnDone(
   events: AgentEventSource,
   conversationStore: ReturnType<typeof useAgentConversationStore>,
@@ -244,12 +223,7 @@ export interface AgentSessionDeps {
    */
   refreshCredentialDuringTurns?: boolean
   workspaceId?: () => string | null
-  /**
-   * The signed-in account and workspace the panel is serving, or null while a
-   * workspace switch is in progress. A transcript read releases an
-   * interrupted-turn hold only when this is non-null and unchanged since the
-   * read was sent, so a late answer cannot release a queue across a switch.
-   */
+  /** The serving account and workspace; null during a workspace switch. */
   accountScope?: () => string | null
   workflow?: {
     /** Resolve fresh versus restored startup before asynchronous hydration. */
@@ -301,14 +275,8 @@ export interface AgentSessionDeps {
 const PREPARE_TIMEOUT_MS = 3000
 const MAX_CANVAS_SELECTION_IDS = 20
 const RECONCILE_TIMEOUT_MS = 5000
-/** Re-reads per confirmation of a turn interrupted by panel teardown. */
 const INTERRUPTED_TURN_CONFIRM_ATTEMPTS = 3
 const INTERRUPTED_TURN_CONFIRM_BACKOFF_MS = 1000
-/**
- * Bounds an interrupted-turn cancel end to end. `fetchApi`'s own deadline
- * stops at the response headers, so a body that never completes would
- * otherwise keep the cancel in flight, and every later Stop waiting on it.
- */
 const INTERRUPTED_TURN_CANCEL_TIMEOUT_MS = 15_000
 
 interface BufferedHydrationEvent {
@@ -396,7 +364,6 @@ function isTerminalTurnStatus(
   }
 }
 
-/** Whether `history` shows the turn anchored at `turnId` ended. */
 function historyShowsTurnEnded(
   history: AgentMessages,
   turnId: string,
@@ -799,7 +766,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workflow,
   } = deps
 
-  /** Whether `scope`, captured when a read was sent, still owns the panel. */
   function isScopeCurrent(scope: string | null): boolean {
     return scope !== null && accountScope() === scope
   }
@@ -1558,14 +1524,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     heldAtRead?: { record: InterruptedTurn; scope: string | null },
   ): Promise<boolean> {
     if (conversationStore.threadId !== threadId || !isCurrent()) return false
-    // A read sent while a turn was held answers only for the account and
-    // workspace it was sent from. Checked before installing: a `streaming`
-    // row would take the active slot, and taking it drops the hold.
     if (heldAtRead !== undefined && !isScopeCurrent(heldAtRead.scope))
       return false
     installHydration(threadId, history)
-    // The installed transcript now speaks for the thread: a running turn in
-    // it took the active slot, a terminal row ended the turn.
     if (heldAtRead !== undefined)
       conversationStore.forgetInterruptedTurn(threadId, {
         record: heldAtRead.record,
@@ -1792,7 +1753,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
-  /** Whether the result was applied to the chat, not only its cache shown. */
   function applyRecheckResult(
     threadId: string,
     fresh: AgentMessages,
@@ -1819,11 +1779,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return true
   }
 
-  /**
-   * Releases a hold a known-chat recheck answered: only the record held when
-   * the recheck started, only while its account scope is current, and only
-   * when the fresh transcript shows the held turn ended.
-   */
   function releaseHeldTurnAfterRecheck(
     threadId: string,
     fresh: AgentMessages,
@@ -2029,7 +1984,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       restoredWorkflow?: { workflowId: string | undefined }
       onRestoreFailed?: () => void
       rollbackOnFetchError?: boolean
-      /** Cancels the transcript request; its rejection is not reported. */
       signal?: AbortSignal
     } = {},
   ): Promise<boolean> {
@@ -2037,8 +1991,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       threadId,
       async () => {
         const buffer = armHydration(threadId, forThreadLoad)
-        // Only a hold that already existed when this read was sent can be
-        // answered by it; a newer one is left for a newer read.
         const heldRecord = conversationStore.interruptedTurnFor(threadId)
         const heldAtRead =
           heldRecord === undefined
@@ -3832,7 +3784,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pushError(reportStopFailureTelemetry(error, retryable))
   }
 
-  /** Reports a failed cancel once and returns the notice text to show. */
   function reportStopFailureTelemetry(
     error: unknown,
     retryable: boolean,
@@ -3882,19 +3833,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
   }
 
-  /** Interrupted-turn records whose Stop is in flight; see `stopTurn`. */
   const stoppingInterruptedTurns = new WeakSet<InterruptedTurn>()
-  /** Transcript requests of running confirmation attempts; see `stop`. */
   const confirmingReads = new Set<AbortController>()
-  /** The latest confirmation queued for each interrupted-turn record. */
   const interruptedTurnConfirmations = new WeakMap<
     InterruptedTurn,
     Promise<void>
   >()
-  /**
-   * Records whose confirmation was running when the socket reconnected, and
-   * has not sent a read since. Each is owed one read after that reconnect.
-   */
   const reconnectsAwaitingRead = new WeakSet<InterruptedTurn>()
 
   function stillHoldsInterruptedTurn(
@@ -3908,13 +3852,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
   }
 
-  /**
-   * Whether a confirming read for `held` may still write the panel. Before it
-   * installs, the hold must be intact. After the hold is released (by this
-   * read's install or by the turn's done frame), only the held turn's own
-   * snapshot slot or an idle thread may be written; a newer turn's slot
-   * never is.
-   */
   function isConfirmationCurrent(
     threadId: string,
     held: InterruptedTurn,
@@ -3928,18 +3865,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return activeTurnId === null || activeTurnId === held.turnId
   }
 
-  /**
-   * Re-reads the thread until an installed transcript answers whether the held
-   * turn is still running, the turn's `agent_message_done` releases it, or
-   * the attempts run out. Each attempt is bounded by `RECONCILE_TIMEOUT_MS`,
-   * and its read is current only while the attempt is: once its deadline
-   * passes, or a newer turn, record or thread owns the panel, a late answer
-   * is discarded instead of installed over the newer state.
-   *
-   * Running out of attempts keeps the hold. Only authority releases it; Stop
-   * and the next reconnect each start a fresh confirmation, queued behind
-   * any confirmation already running for the same record.
-   */
   function confirmInterruptedTurn(
     threadId: string,
     held: InterruptedTurn,
@@ -3970,16 +3895,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
           setTimeout(resolve, INTERRUPTED_TURN_CONFIRM_BACKOFF_MS * attempt),
         )
       if (!stillHoldsInterruptedTurn(threadId, held)) return
-      // A read sent during a workspace switch can never release the hold.
       const scope = accountScope()
       if (scope === null) return
-      // This attempt's read is sent after any reconnect seen so far.
       reconnectsAwaitingRead.delete(held)
       let attemptLive = true
       let deadline: ReturnType<typeof setTimeout> | undefined
-      // The attempt owns its request: once the attempt ends, by answer,
-      // deadline or teardown, a response still being read is canceled
-      // rather than left pending behind the next attempt.
       const reading = new AbortController()
       confirmingReads.add(reading)
       try {
@@ -4001,26 +3921,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
       }
       if (!stillHoldsInterruptedTurn(threadId, held)) return
     }
-    // A reconnect during the last attempt has had no read of its own.
     if (reconnectsAwaitingRead.has(held))
       void confirmInterruptedTurn(threadId, held)
   }
 
-  /**
-   * Stops a turn the panel lost track of at teardown and could not re-read
-   * (see `interruptedTurnFor`). There is no local slot to settle, so the
-   * record itself is the turn. A 202 only asks the server to cancel, and a
-   * 404/409 says the server has no runnable turn by that id without saying
-   * the transcript is final, so none of them releases the hold: the record
-   * stays until a re-read installs the thread's state or the turn's
-   * `agent_message_done` arrives. One cancel per record is in flight at a
-   * time across the page: a Stop pressed after a remount, while the previous
-   * panel's cancel is still pending, waits for that cancel and then confirms
-   * here, because the previous panel's confirmation ended with it. If that
-   * cancel fails, this panel shows the failure. A cancel is bounded by
-   * `INTERRUPTED_TURN_CANCEL_TIMEOUT_MS`, so a stalled one ends as a failure
-   * and the next Stop sends a fresh cancel; the hold stays either way.
-   */
   async function stopInterruptedTurn(
     threadId: string,
     held: InterruptedTurn,
@@ -4040,15 +3944,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
-  /** Sends the record's cancel, registered page-wide until it settles. */
   function cancelInterruptedTurn(
     threadId: string,
     held: InterruptedTurn,
     method: AgentStopMethod | undefined,
   ): Promise<InterruptedTurnCancelOutcome> {
     const stopMetadata = captureStopMetadata(held.turnId, method)
-    // The cancel owns its request, response body included: once its
-    // deadline passes it is aborted and settles as a retryable failure.
     const controller = new AbortController()
     const deadline = setTimeout(
       () =>
@@ -5486,17 +5387,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     settleAnswersAfterChannelLoss()
   }
 
-  /**
-   * A done frame sent while the socket was down never arrives, so a reconnect
-   * asks the transcript again for the open thread's held turn.
-   */
   function reconfirmInterruptedTurn(): void {
     const threadId = conversationStore.threadId
     const held = conversationStore.interruptedTurnFor(threadId)
     if (threadId === null || held === undefined) return
     if (conversationStore.activeTurnId !== null) return
-    // A running confirmation owes this reconnect one read after it: a later
-    // attempt sends it, or, after the last attempt, one more confirmation.
     if (interruptedTurnConfirmations.has(held)) {
       reconnectsAwaitingRead.add(held)
       return
@@ -6394,10 +6289,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     entries: computed(() => conversationStore.entries),
     status: computed(() => conversationStore.status),
     isStreaming: computed(() => conversationStore.isStreaming),
-    /**
-     * A turn was running when the panel was torn down and no transcript read
-     * has confirmed whether it still is. Treat it as running.
-     */
+    /** A turn interrupted by teardown that no read has confirmed ended. */
     isTurnUnconfirmed: computed(
       () =>
         conversationStore.activeTurnId === null &&
