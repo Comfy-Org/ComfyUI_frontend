@@ -96,6 +96,18 @@ export class SubgraphOutput extends SubgraphSlot {
     anchorRerouteChain(subgraph, link)
     subgraph.incrementVersion()
 
+    // Tell the displaced origin it lost a link, as disconnect() does.
+    if (existingLink) {
+      const { outputNode } = existingLink.resolve(subgraph)
+      outputNode?.onConnectionsChange?.(
+        NodeSlotType.OUTPUT,
+        existingLink.origin_slot,
+        false,
+        existingLink,
+        this,
+      )
+    }
+
     node.onConnectionsChange?.(
       NodeSlotType.OUTPUT,
       outputIndex,

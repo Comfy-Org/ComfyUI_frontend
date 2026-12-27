@@ -1,0 +1,210 @@
+{
+  "id": "0e5b7c1a-1643-4f0b-8a33-000000026121",
+  "revision": 0,
+  "last_node_id": 13,
+  "last_link_id": 70,
+  "nodes": [
+    {
+      "id": 5,
+      "type": "b0a5d1e2-1643-4c1d-9e57-000000026121",
+      "pos": [100, 100],
+      "size": [225, 60],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "seed_out",
+          "type": "INT",
+          "links": [70]
+        }
+      ],
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 6,
+      "type": "PrimitiveInt",
+      "pos": [500, 100],
+      "size": [270, 82],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "INT",
+          "widget": {
+            "name": "value"
+          },
+          "link": 70
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "INT",
+          "name": "INT",
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveInt"
+      },
+      "widgets_values": [0, "fixed"]
+    }
+  ],
+  "links": [[70, 5, 0, 6, 0, "INT"]],
+  "groups": [],
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "b0a5d1e2-1643-4c1d-9e57-000000026121",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 13,
+          "lastLinkId": 61,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Displaced origin",
+        "inputNode": {
+          "id": -10,
+          "bounding": [0, 300, 120, 60]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [900, 300, 128, 60]
+        },
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "7c1a4f0e-26a3-4b5e-9f42-000000026121",
+            "name": "seed_out",
+            "type": "INT",
+            "linkIds": [61],
+            "pos": [920, 324]
+          }
+        ],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "PrimitiveInt",
+            "pos": [500, 150],
+            "size": [270, 82],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+              {
+                "localized_name": "value",
+                "name": "value",
+                "type": "INT",
+                "widget": {
+                  "name": "value"
+                },
+                "link": 60
+              }
+            ],
+            "outputs": [
+              {
+                "localized_name": "INT",
+                "name": "INT",
+                "type": "INT",
+                "links": null
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "PrimitiveInt"
+            },
+            "widgets_values": [0, "fixed"]
+          },
+          {
+            "id": 2,
+            "type": "PrimitiveInt",
+            "pos": [500, 450],
+            "size": [270, 82],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "inputs": [
+              {
+                "localized_name": "value",
+                "name": "value",
+                "type": "INT",
+                "widget": {
+                  "name": "value"
+                },
+                "link": null
+              }
+            ],
+            "outputs": [
+              {
+                "localized_name": "INT",
+                "name": "INT",
+                "type": "INT",
+                "links": null
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "PrimitiveInt"
+            },
+            "widgets_values": [222, "fixed"]
+          },
+          {
+            "id": 13,
+            "type": "PrimitiveNode",
+            "pos": [150, 150],
+            "size": [270, 82],
+            "flags": {},
+            "order": 13,
+            "mode": 0,
+            "inputs": [],
+            "outputs": [
+              {
+                "name": "INT",
+                "type": "INT",
+                "widget": {
+                  "name": "value"
+                },
+                "links": [60, 61]
+              }
+            ],
+            "properties": {
+              "Run widget replace on values": false
+            },
+            "widgets_values": [111, "fixed"]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 60,
+            "origin_id": 13,
+            "origin_slot": 0,
+            "target_id": 1,
+            "target_slot": 0,
+            "type": "INT"
+          },
+          {
+            "id": 61,
+            "origin_id": 13,
+            "origin_slot": 0,
+            "target_id": -20,
+            "target_slot": 0,
+            "type": "INT"
+          }
+        ],
+        "extra": {}
+      }
+    ]
+  },
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
