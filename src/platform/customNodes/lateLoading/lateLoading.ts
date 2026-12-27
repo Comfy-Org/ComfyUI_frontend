@@ -39,7 +39,9 @@ interface ScriptLoader {
     ext: string,
     options?: { retry?: boolean },
   ) => Promise<LateScriptFailure | undefined>
+  reportFailure: (failure: LateScriptFailure) => void
   reportFailures: (failures: LateScriptFailure[]) => void
+  finish: () => void
 }
 
 const LATE_CUSTOM_NODE_WAIT_MS = 2000
@@ -322,7 +324,6 @@ async function turnOnInBatches(
   const otherFailures = failures.filter(
     (failure) => !fetchFailures.includes(failure),
   )
-  run.loader.reportFailures(otherFailures)
   const scriptsLoaded = otherFailures.length === 0
   if (fetchFailures.length === 0) {
     const batch = await runLateBatch(work, true)
@@ -359,8 +360,11 @@ async function turnOnLateCustomNodes(run: LateRun, startedAt: number) {
   })
   try {
     const outcome = await turnOnInBatches(run, work, starting.refresh)
-    run.loader.reportFailures(outcome.failedAgain)
-    if (!work.isAborted()) showOutcome(outcome)
+    if (!work.isAborted()) {
+      if (outcome.failedAgain.length > 0)
+        run.loader.reportFailures(outcome.failedAgain)
+      showOutcome(outcome)
+    }
   } catch (error) {
     if (!run.signal.aborted)
       reportError(error, {
@@ -369,6 +373,7 @@ async function turnOnLateCustomNodes(run: LateRun, startedAt: number) {
         level: 'warning',
       })
   } finally {
+    run.loader.finish()
     run.stopWatchingServer()
     starting.dismiss()
     work.stop()
@@ -410,9 +415,14 @@ export async function loadCustomNodesWithDeadline(
   const waiting = new Set(scripts)
   const importAll = () =>
     Promise.all(
-      scripts.map((ext) =>
-        loader.importScript(ext).finally(() => waiting.delete(ext)),
-      ),
+      scripts.map(async (ext) => {
+        const failure = await loader
+          .importScript(ext)
+          .finally(() => waiting.delete(ext))
+        if (!signal.aborted && failure && !isModuleFetchFailure(failure.error))
+          loader.reportFailure(failure)
+        return failure
+      }),
     )
   const readingInTime = await Promise.race([
     firstReading,
@@ -421,7 +431,10 @@ export async function loadCustomNodesWithDeadline(
       () => undefined,
     ),
   ])
-  if (signal.aborted) return
+  if (signal.aborted) {
+    loader.finish()
+    return
+  }
   if (isBeingSetUp(readingInTime)) {
     startLateRun(
       { waiting, loader, signal },
@@ -442,7 +455,7 @@ export async function loadCustomNodesWithDeadline(
   if (settledInTime) {
     const failures = (await firstTries).filter(isNonNullish)
     if (!failures.some(({ error }) => isModuleFetchFailure(error))) {
-      loader.reportFailures(failures)
+      loader.finish()
       return
     }
   }
