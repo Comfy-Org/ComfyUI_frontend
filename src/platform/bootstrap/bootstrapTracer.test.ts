@@ -694,12 +694,10 @@ describe('bootstrapTracer', () => {
     staleEditor.abort()
     tracer.complete()
 
-    expect(telemetry.trackBootstrapComplete).toHaveBeenCalledWith(
-      expect.not.objectContaining({
-        custom_load_mode: expect.anything(),
-        custom_script_count_bucket: expect.anything(),
-      }),
-    )
+    const payload = vi.mocked(telemetry.trackBootstrapComplete).mock
+      .lastCall?.[0]
+    expect(payload).not.toHaveProperty('custom_load_mode')
+    expect(payload).not.toHaveProperty('custom_script_count_bucket')
   })
 
   it('still reports the terminal row after a watchdog row', async () => {
