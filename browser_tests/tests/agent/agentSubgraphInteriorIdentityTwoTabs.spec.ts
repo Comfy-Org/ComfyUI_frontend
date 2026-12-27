@@ -22,11 +22,13 @@ import {
   agentSubgraphNodeDefs,
   agentSubgraphTwinPromptsWorkflow,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
@@ -1818,6 +1820,121 @@ test.describe(
         )
       } finally {
         await reopened.close()
+      }
+    })
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043 (oploop1637-wire-1)
+// The live applier skipped every document link ending at a definition's
+// output node, so a wire the host added from an interior node into a boundary
+// output never reached an open tab while the host held it.
+test.describe(
+  'Agent subgraph boundary output wire added by the host',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    const both = [FIRST_OUTPUT_ID, SECOND_OUTPUT_ID]
+    const retained: SlotState = {
+      outputLinkIds: {
+        [FIRST_OUTPUT_ID]: [],
+        [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+      },
+      samplerTargets: [SECOND_OUTPUT_ID],
+      rootFanOut: [20, 21],
+      rootClip: true,
+      dangling: [],
+    }
+    /** The tab mark that says "The Agent hasn't confirmed your edit". */
+    const unconfirmedEditMark = (page: Page) =>
+      page
+        .getByTestId(TestIds.topbar.workflowTabStatus)
+        .and(page.getByLabel(enMessages.g.agentEditNotSent, { exact: true }))
+    /** The host document's wires into the definition's output node, by slot. */
+    const hostBoundaryOutputSlots = (host: HostDoc) => {
+      const def = host.projection().definitions!.subgraphs![0] as {
+        links: { target_id: number; target_slot: number }[]
+      }
+      return def.links
+        .filter((l) => l.target_id === -20)
+        .map((l) => l.target_slot)
+        .sort((a, b) => a - b)
+    }
+    /** `saved` without output `first`'s wire, then rewired under `key`. */
+    const withHostRewiredFirst = (saved: typeof seed, key: number) => {
+      const next = structuredClone(
+        withoutPeerOutputLink(saved),
+      ) as unknown as OutputDefinition
+      next.links.push({
+        id: key,
+        origin_id: 11,
+        origin_slot: 0,
+        target_id: -20,
+        target_slot: 0,
+        type: 'LATENT',
+      } as OutputDefinition['links'][number])
+      next.outputs[0].linkIds = [key]
+      const sampler = next.nodes.find((n) => n.id === 11)
+      if (!sampler) throw new Error('Missing interior sampler')
+      sampler.outputs[0].links = [key, RETAINED_LINK_ID]
+      return next as unknown as ExportedSubgraph
+    }
+
+    test('reaches every open tab without an echo or an unconfirmed-edit mark', async ({
+      newIsolatedContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const live = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      const everyTab = (
+        state: (page: Page) => Promise<unknown>,
+        want: unknown,
+      ) =>
+        Promise.all(
+          live.tabs.map(({ page }) =>
+            expect.poll(() => state(page), { timeout: 15_000 }).toEqual(want),
+          ),
+        )
+      const samplerTargets = async (page: Page) =>
+        (await slotState(page)).samplerTargets
+      try {
+        await everyTab(samplerTargets, both)
+        live.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        await everyTab(slotState, retained)
+
+        const sent = live.sockets.map((s) => s.clientDocFrames().length)
+        live.broadcast(host.seedDefinition(withHostRewiredFirst(saved, 50)))
+        expect(hostBoundaryOutputSlots(host)).toEqual([0, 1])
+        await everyTab(samplerTargets, both)
+        await everyTab(
+          async (page) => {
+            const { dangling, rootFanOut } = await slotState(page)
+            return { dangling, rootFanOut }
+          },
+          { dangling: [], rootFanOut: [20, 21] },
+        )
+        // Projecting the host's wire is not a local edit: nothing is sent
+        // back and no tab says it holds an unconfirmed edit.
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect(unconfirmedEditMark(page)).toHaveCount(0),
+          ),
+        )
+        expect(
+          live.sockets.map((s, i) => s.clientDocFrames().slice(sent[i])),
+        ).toEqual([[], []])
+
+        // The projected wire is the host's link: removing it removes it.
+        live.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        await everyTab(slotState, retained)
+      } finally {
+        await live.close()
       }
     })
   },
