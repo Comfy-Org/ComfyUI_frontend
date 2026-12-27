@@ -1,8 +1,6 @@
 import { agentConsentAccountSwitchTest as base } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Route } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 // https://linear.app/comfyorg/issue/PM-2905
 const promptText = 'Make a paper lighthouse'
@@ -13,21 +11,14 @@ const test = base.extend<{
   refusal: {
     retry: () => Promise<void>
     expectStopped: () => Promise<void>
-    expectNoResend: (newPrompt?: string) => void
+    expectNoResend: (newPrompt?: string) => Promise<void>
   }
 }>({
   refusal: async ({ page, comfyPage, agentPanel }, use) => {
-    await page.route(
-      `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
-      (route) =>
-        route.fulfill(
-          jsonRoute({
-            key: AGENT_CONSENT_SETTING_ID,
-            value: true,
-            updated_at: '2026-09-09T00:00:00Z',
-          }),
-        ),
-    )
+    // Run pending timers through the retry window before checking for duplicate sends.
+    async function settle() {
+      await page.clock.runFor(2000)
+    }
 
     let manual = false
     let posts = 0
@@ -58,11 +49,13 @@ const test = base.extend<{
     await comfyPage.featureFlags.setServerFlagsPersistent({
       agent: { state: 'ready' },
     })
-    await agentPanel.open()
+    await agentPanel.open(30000)
+    await page.clock.install()
     await agentPanel.sendMessage(promptText)
     async function expectStopped() {
       await expect(agentPanel.userMessageBubbles).toHaveText([promptText])
       await expect(agentPanel.retryPendingButton).toBeEnabled()
+      await settle()
       expect(posts).toBe(1)
     }
     await expectStopped()
@@ -72,12 +65,15 @@ const test = base.extend<{
       await agentPanel.retryPendingButton.click()
       await expect(agentPanel.pendingSendError).toHaveCount(0)
       await expect.poll(() => posts).toBe(2)
+      await settle()
+      expect(posts).toBe(2)
       for (const body of bodies) expect(body).toContain(promptText)
     }
     await use({
       retry,
       expectStopped,
-      expectNoResend: (newPrompt) => {
+      expectNoResend: async (newPrompt) => {
+        await settle()
         expect(posts).toBe(newPrompt ? 2 : 1)
         if (newPrompt) {
           expect(bodies[1]).toContain(newPrompt)
@@ -103,12 +99,13 @@ test.describe(
           release = resolve
         })
         let restored = false
-        await page.route(endpoint, async (route) => {
+        async function refresh(route: Route) {
           if (route.request().method() !== 'GET') return route.abort()
           if (!restored) {
             await held
             return route.fulfill({
-              status: 503,
+              // A 503 would let Axios retry into the next menu opening.
+              status: 500,
               json: { message: 'Unavailable' },
             })
           }
@@ -119,7 +116,8 @@ test.describe(
               currency: 'usd',
             },
           })
-        })
+        }
+        await page.route(endpoint, refresh)
         const request = page.waitForRequest(endpoint, { timeout: 10000 })
         const failure = page.waitForResponse(endpoint, { timeout: 15000 })
         try {
@@ -129,7 +127,7 @@ test.describe(
         } finally {
           release()
         }
-        expect((await failure).status()).toBe(503)
+        expect((await failure).status()).toBe(500)
         await menu.close()
         await refusal.expectStopped()
         restored = true
@@ -139,7 +137,7 @@ test.describe(
         await expect(menu.root.getByTestId('credits-balance')).toHaveText('211')
         await menu.close()
         await refusal.expectStopped()
-        await page.unroute(endpoint)
+        await page.unroute(endpoint, refresh)
       })
 
       test('only retries manually', async ({ refusal, agentPanel }) => {
@@ -182,7 +180,7 @@ test.describe(
           await expect(agentPanel.composer).toHaveText('')
           await expect(agentPanel.root).not.toContainText(promptText)
           await expect(agentPanel.retryPendingButton).toHaveCount(0)
-          refusal.expectNoResend()
+          await refusal.expectNoResend()
         }
         const request = page.waitForRequest(endpoint)
         try {
@@ -191,19 +189,25 @@ test.describe(
           await menu.close()
           await refusal.expectStopped()
           await accountSwitch.signInInAnotherTab('B')
+          await expect(agentPanel.consentDialog).toBeVisible()
+          await agentPanel.consentAcceptButton.click()
+          await expect(agentPanel.consentDialog).toHaveCount(0)
           await menu.open()
           await expect(
             menu.root.getByText('account-b@test.comfy.org'),
           ).toBeVisible()
-          await menu.close()
-          await agentPanel.open()
-          await expectPrivate()
+          await expect(menu.root.getByTestId('credits-balance')).toHaveText('0')
         } finally {
           release()
         }
         const response = await (await request).response()
         expect(response?.status()).toBe(200)
         await response?.finished()
+        // Keep B's menu mounted so another refresh cannot mask a stale write.
+        await refusal.expectNoResend()
+        await expect(menu.root.getByTestId('credits-balance')).toHaveText('0')
+        await menu.close()
+        await agentPanel.open()
         await expectPrivate()
 
         const newPrompt = 'Draw a blue sailboat'
@@ -211,7 +215,7 @@ test.describe(
         await expect(agentPanel.userMessageBubbles).toHaveText([newPrompt])
         await expect(agentPanel.retryPendingButton).toBeEnabled()
         await expect(agentPanel.root).not.toContainText(promptText)
-        refusal.expectNoResend(newPrompt)
+        await refusal.expectNoResend(newPrompt)
       })
     })
   },
