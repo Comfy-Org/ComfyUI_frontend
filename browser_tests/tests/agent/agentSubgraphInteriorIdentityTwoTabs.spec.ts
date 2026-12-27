@@ -1142,6 +1142,114 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437836
+    // The host applied the deletion but its result never reached the tab.
+    // After a reload the restored send is already a resend, so the host's
+    // skip may be that lost first send and the tab must say so.
+    test('a reloaded tab reports a held deletion skipped on its first resend as unconfirmed', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local] = live.tabs
+        const [socket] = live.sockets
+        await local.nodes.deleteNode(String(olderId))
+        await expect
+          .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
+          .toContainEqual(texts)
+        const [held] = socket.heldClientOps()
+        expect(held).toMatchObject({ op: 'delete_node' })
+
+        await socket.beginAgentOutage()
+        host.applyWire(socket.dropHeldClientOps())
+        await local.page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(local.page)
+        await expect
+          .poll(() => openGraphIsSubgraph(local.page), { timeout: 30_000 })
+          .toBe(true)
+        await expectEveryTab([local], original)
+
+        const framesBefore = socket.clientDocFrames().length
+        await reattach(local, socket)
+        await expect
+          .poll(() => sendsOf(socket, held.op_id, framesBefore), {
+            timeout: 30_000,
+          })
+          .toBe(1)
+        socket.releaseEveryHeldClientOp()
+
+        await expect(
+          local.page
+            .locator(toastSelector('error'))
+            .filter({ hasText: enMessages.agent.editRejected.unconfirmed }),
+        ).toBeVisible({ timeout: 15_000 })
+        await expectEveryTab([local], original)
+        expect(promptTexts(host.projection())).toEqual(texts)
+      } finally {
+        await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437835
+    // A stored deletion without its stamp cannot be resent. It must not be
+    // held either, or the catch-up never puts the prompt back.
+    test('a reloaded tab does not hold a stored deletion it cannot resend', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        // Runs first on the reloaded page, before the app reads its holds.
+        await local.page.addInitScript(() => {
+          const key = 'Comfy.Agent.HeldHumanOps'
+          const stored = sessionStorage.getItem(key)
+          if (!stored) return
+          const held = JSON.parse(stored) as Record<
+            string,
+            { ops: Record<string, unknown>[] }[]
+          >
+          for (const entries of Object.values(held))
+            for (const entry of entries)
+              for (const op of entry.ops) delete op.stamp
+          sessionStorage.setItem(key, JSON.stringify(held))
+        })
+        const heldOpId = await deleteThenReloadOffline(local, socket, olderId)
+
+        const framesBefore = socket.clientDocFrames().length
+        await reattach(local, socket)
+        await expectEveryTab([local, peer], before)
+        expect(sendsOf(socket, heldOpId, framesBefore)).toBe(0)
+        expect(promptTexts(host.projection())).toEqual(
+          [...texts, 'older peer'].sort(),
+        )
+      } finally {
+        await live.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
     // The hold names one document interior. A same-type prompt a peer added
     // while the tab was away arrives in the same catch-up and is still built.
