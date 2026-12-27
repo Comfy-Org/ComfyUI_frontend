@@ -147,6 +147,50 @@ async function installNetworkGuards(
   )
 }
 
+async function installOfflineMocks(context: BrowserContext) {
+  await context.route('https://huggingface.co/**/resolve/**', (route) =>
+    route.request().method() === 'HEAD'
+      ? route.fulfill({ status: 200, body: '' })
+      : route.fallback(),
+  )
+  await context.route(
+    'https://utt.impactcdn.com/A6951770-3747-434a-9ac7-4e582e67d91f1.js',
+    (route) =>
+      route.fulfill({ contentType: 'application/javascript', body: '' }),
+  )
+  await context.route('https://apis.google.com/js/api.js**', (route) =>
+    route.fulfill({ status: 503, body: '' }),
+  )
+  await context.route(
+    'https://ajax.googleapis.com/ajax/libs/model-viewer/**',
+    (route) =>
+      route.fulfill({
+        contentType: 'application/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: '',
+      }),
+  )
+  await context.route('https://cloud.comfy.org/cdn-cgi/trace', (route) =>
+    route.fulfill({ contentType: 'text/plain', body: 'loc=US\n' }),
+  )
+  for (const slide of HERO_SLIDES) {
+    await context.route(slide.poster, (route) =>
+      route.fulfill({ path: assetPath('image32x32.webp') }),
+    )
+    await context.route(slide.src, (route) =>
+      route.fulfill({ path: assetPath('video/video-preview-portrait.webm') }),
+    )
+  }
+  await context.route(
+    'https://{api,stagingapi}.comfy.org/comfy-nodes/*/node',
+    (route) => route.fulfill({ status: 404, body: '' }),
+  )
+  await context.route(
+    'https://{api,stagingapi}.comfy.org/nodes{,?*}',
+    (route) => route.fulfill({ status: 404, body: '' }),
+  )
+}
+
 export const networkIsolationFixture = base.extend<{
   liveCloudBillingConfig: LiveCloudBillingConfig | undefined
   liveNetworkOrigins: string[]
@@ -258,6 +302,7 @@ export const networkIsolationFixture = base.extend<{
           liveCloudBillingConfig,
         )
         await installNetworkGuards(context, networkPolicy)
+        await installOfflineMocks(context)
         return context
       } catch (error) {
         await context.close()
@@ -297,47 +342,7 @@ export const networkIsolationFixture = base.extend<{
       restore()
       return
     }
-    await context.route('https://huggingface.co/**/resolve/**', (route) =>
-      route.request().method() === 'HEAD'
-        ? route.fulfill({ status: 200, body: '' })
-        : route.fallback(),
-    )
-    await context.route(
-      'https://utt.impactcdn.com/A6951770-3747-434a-9ac7-4e582e67d91f1.js',
-      (route) =>
-        route.fulfill({ contentType: 'application/javascript', body: '' }),
-    )
-    await context.route('https://apis.google.com/js/api.js**', (route) =>
-      route.fulfill({ status: 503, body: '' }),
-    )
-    await context.route(
-      'https://ajax.googleapis.com/ajax/libs/model-viewer/**',
-      (route) =>
-        route.fulfill({
-          contentType: 'application/javascript',
-          headers: { 'Access-Control-Allow-Origin': '*' },
-          body: '',
-        }),
-    )
-    await context.route('https://cloud.comfy.org/cdn-cgi/trace', (route) =>
-      route.fulfill({ contentType: 'text/plain', body: 'loc=US\n' }),
-    )
-    for (const slide of HERO_SLIDES) {
-      await context.route(slide.poster, (route) =>
-        route.fulfill({ path: assetPath('image32x32.webp') }),
-      )
-      await context.route(slide.src, (route) =>
-        route.fulfill({ path: assetPath('video/video-preview-portrait.webm') }),
-      )
-    }
-    await context.route(
-      'https://{api,stagingapi}.comfy.org/comfy-nodes/*/node',
-      (route) => route.fulfill({ status: 404, body: '' }),
-    )
-    await context.route(
-      'https://{api,stagingapi}.comfy.org/nodes{,?*}',
-      (route) => route.fulfill({ status: 404, body: '' }),
-    )
+    await installOfflineMocks(context)
 
     let endLiveCloudBillingRouting: (() => void) | undefined
     if (liveCloudBillingConfig) {
