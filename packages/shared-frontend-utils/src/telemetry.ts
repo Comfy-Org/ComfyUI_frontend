@@ -84,15 +84,25 @@ export function stripUrlQuery(url: string): string {
   return url.replace(/[?#].*$/s, '')
 }
 
+const INVITE_NAME = Array.from('invite', (letter) => {
+  const hex = letter.charCodeAt(0).toString(16).replace('e', '[eE]')
+  return `(?:${letter}|%(?:25)*${hex})`
+}).join('')
+const EQUALS = '(?:=|%(?:25)*3[Dd])'
+const INVITE_PARAMETER = new RegExp(
+  [
+    `(?<plain>[?&]${INVITE_NAME}${EQUALS})[^&#\\s]+`,
+    `(?<nested>%(?<depth>(?:25)*)(?:3[Ff]|26)${INVITE_NAME}${EQUALS})(?:(?!%(?!\\k<depth>25)(?:25)*2[36])[^&#\\s])+`,
+  ].join('|'),
+  'g',
+)
+
 /**
  * Hides a workspace invite token in a URL and keeps the rest of the query,
  * including one nested in an encoded `previousFullPath` after a login redirect.
  */
 export function redactInviteToken(url: string): string {
-  return url.replace(
-    /(?<plain>[?&]invite(?:=|%(?:25)*3D))[^&#\s]+|(?<nested>%(?<depth>(?:25)*)(?:3F|26)invite(?:=|%(?:25)*3D))(?:(?!%(?!\k<depth>25)(?:25)*2[36])[^&#\s])+/gi,
-    '$<plain>$<nested>[redacted]',
-  )
+  return url.replace(INVITE_PARAMETER, '$<plain>$<nested>[redacted]')
 }
 
 const URL_PATTERN = /\bhttps?:\/\/[^\s"'<>()]*/g
