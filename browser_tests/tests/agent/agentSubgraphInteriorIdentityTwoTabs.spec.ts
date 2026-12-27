@@ -2912,3 +2912,189 @@ test.describe(
     })
   },
 )
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043
+test.describe(
+  'Agent subgraph boundary output reconnect reaches peers or is flagged',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    const notSentMark = (page: Page) => new Topbar(page).agentEditNotSentMark()
+    const retained: SlotState = {
+      outputLinkIds: {
+        [FIRST_OUTPUT_ID]: [],
+        [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+      },
+      samplerTargets: [SECOND_OUTPUT_ID],
+      rootFanOut: [20, 21],
+      rootClip: true,
+      dangling: [],
+    }
+    const both = [FIRST_OUTPUT_ID, SECOND_OUTPUT_ID]
+    const withoutPeerOutputWire = (saved: typeof seed): ExportedSubgraph => {
+      const replaced = structuredClone(withoutPeerLink(saved)) as unknown as {
+        outputs: MutableOutputSlot[]
+      }
+      for (const output of replaced.outputs)
+        output.linkIds = output.linkIds.filter((id) => id !== PEER_LINK_ID)
+      return replaced as unknown as ExportedSubgraph
+    }
+    const reconnectFirstOutput = (page: Page) =>
+      page.evaluate(() => {
+        const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+        const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+        return Number(graph.outputs[0].connect(sampler.outputs[0], sampler)?.id)
+      })
+    const hostOutputWires = (host: HostDoc) => {
+      const def = host.projection().definitions!.subgraphs![0] as {
+        links: { target_id: number; target_slot: number }[]
+      }
+      return def.links
+        .filter((l) => l.target_id === -20)
+        .map((l) => l.target_slot)
+        .sort((a, b) => a - b)
+    }
+
+    test('an unsendable boundary output reconnect is flagged on the tab and never reaches the peer', async ({
+      newIsolatedContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const live = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      try {
+        const [local, peer] = live.tabs
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(async () => (await slotState(page)).samplerTargets, {
+                timeout: 15_000,
+              })
+              .toEqual(both),
+          ),
+        )
+        live.broadcast(host.seedDefinition(withoutPeerOutputWire(saved)))
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(() => slotState(page), { timeout: 15_000 })
+              .toEqual(retained),
+          ),
+        )
+        await expect(notSentMark(local.page)).toHaveCount(0)
+        const docFrames = live.sockets[0].clientDocFrames().length
+
+        const connectedId = await reconnectFirstOutput(local.page)
+        expect(connectedId).toEqual(expect.any(Number))
+        await expect
+          .poll(async () => (await slotState(local.page)).samplerTargets)
+          .toEqual(both)
+
+        await expect(notSentMark(local.page)).toBeVisible({ timeout: 15_000 })
+        expect(live.sockets[0].clientDocFrames().slice(docFrames)).toEqual([])
+        expect(live.sockets[0].heldClientOps()).toEqual([])
+        expect(hostOutputWires(host)).toEqual([1])
+        await expect
+          .poll(() => slotState(peer.page), { timeout: 5_000 })
+          .toEqual(retained)
+        const subscribes = live.sockets[1].subscribeCount()
+        await live.sockets[1].disconnect()
+        await expect
+          .poll(() => live.sockets[1].subscribeCount(), { timeout: 30_000 })
+          .toBeGreaterThan(subscribes)
+        await live.sockets[1].waitForDelivery()
+        await expect
+          .poll(() => slotState(peer.page), { timeout: 5_000 })
+          .toEqual(retained)
+        await expect(notSentMark(peer.page)).toHaveCount(0)
+      } finally {
+        await live.close()
+      }
+    })
+
+    test('a cold reopen after the boundary reconnect shows each tab its own file', async ({
+      newIsolatedContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(300000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const live = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      let files: [typeof seed, typeof seed]
+      try {
+        const [local, peer] = live.tabs
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(async () => (await slotState(page)).samplerTargets, {
+                timeout: 15_000,
+              })
+              .toEqual(both),
+          ),
+        )
+        live.broadcast(host.seedDefinition(withoutPeerOutputWire(saved)))
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(() => slotState(page), { timeout: 15_000 })
+              .toEqual(retained),
+          ),
+        )
+        await reconnectFirstOutput(local.page)
+        await expect
+          .poll(async () => (await slotState(local.page)).samplerTargets)
+          .toEqual(both)
+        files = [
+          await saveAndCapture(local.page, 'boundary-local'),
+          await saveAndCapture(peer.page, 'boundary-peer'),
+        ]
+      } finally {
+        await live.close()
+      }
+      expect(hostOutputWires(host)).toEqual([1])
+      expect(files.map(persistedSinks)).toEqual([
+        {
+          outputs: { first: [['KSampler', 0]], second: [['KSampler', 1]] },
+          boundaryLinks: 2,
+        },
+        {
+          outputs: { first: [], second: [['KSampler', 1]] },
+          boundaryLinks: 1,
+        },
+      ])
+
+      const reopened = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        files,
+      )
+      try {
+        const states = await Promise.all(
+          reopened.tabs.map(async ({ page }) => {
+            await expect
+              .poll(async () => (await slotState(page)).dangling, {
+                timeout: 15_000,
+              })
+              .toEqual([])
+            return (await slotState(page)).samplerTargets
+          }),
+        )
+        expect(states).toEqual([both, [SECOND_OUTPUT_ID]])
+        expect(hostOutputWires(host)).toEqual([1])
+      } finally {
+        await reopened.close()
+      }
+    })
+  },
+)

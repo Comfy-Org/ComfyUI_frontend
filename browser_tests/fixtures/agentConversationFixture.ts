@@ -1125,6 +1125,30 @@ export class AgentConversationHarness {
     return baseVersion
   }
 
+  /** A definition written to the host document without sending a frame. */
+  seedDefinitionUnsent(definition: ExportedSubgraph): void {
+    this.host.seedDefinition(definition)
+  }
+
+  /** The host's canonical projection of the document. */
+  hostProjection(): WorkflowJSON {
+    return this.host.projection()
+  }
+
+  /** Drops the agent socket, refuses one reconnect, then waits for a resubscribe. */
+  async reconnectAgentSocket(duringOutage?: () => void): Promise<void> {
+    const subscribes = this.hostSocket.subscribeCount()
+    await this.hostSocket.beginAgentOutage()
+    duringOutage?.()
+    await expect
+      .poll(() => this.hostSocket.refusedConnectionCount(), { timeout: 60_000 })
+      .toBeGreaterThanOrEqual(1)
+    this.hostSocket.endAgentOutage()
+    await expect
+      .poll(() => this.hostSocket.subscribeCount(), { timeout: 60_000 })
+      .toBeGreaterThan(subscribes)
+  }
+
   leaveNextHumanBatchUnanswered(): void {
     this.hostSocket.leaveHumanBatchesUnanswered(1)
   }

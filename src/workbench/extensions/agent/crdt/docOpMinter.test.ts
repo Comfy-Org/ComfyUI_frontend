@@ -5170,6 +5170,78 @@ describe('attachDocOpMinter', () => {
       expect(reportedReasons()).toContain('subgraph_io_endpoint')
     })
 
+    it("marks the tab's edit as not sent for a link into the definition's output node", async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      withGraphIntentSource('load', () => subgraph.add(source))
+      subgraph.addOutput('image', 'IMAGE')
+      docRoutesInterior = () => true
+      docDefinitionIds.add(subgraph.id)
+
+      subgraph.outputNode.slots[0].connect(source.outputs[0], source)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toContain('subgraph_io_endpoint')
+      expect(onUnbound).toHaveBeenCalledWith('dropped')
+    })
+
+    it('does not mark a boundary wire inside a definition the document lacks', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      withGraphIntentSource('load', () => subgraph.add(source))
+      subgraph.addOutput('image', 'IMAGE')
+      docRoutesInterior = () => true
+
+      subgraph.outputNode.slots[0].connect(source.outputs[0], source)
+      await afterFlush()
+
+      expect(reportedReasons()).toContain('subgraph_io_endpoint')
+      expect(onUnbound).not.toHaveBeenCalledWith('dropped')
+    })
+
+    it('does not mark a boundary wire an undo restores', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      withGraphIntentSource('load', () => subgraph.add(source))
+      subgraph.addOutput('image', 'IMAGE')
+      docRoutesInterior = () => true
+      docDefinitionIds.add(subgraph.id)
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', () =>
+        subgraph.outputNode.slots[0].connect(source.outputs[0], source),
+      )
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph),
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toContain('subgraph_io_endpoint')
+      expect(onUnbound).not.toHaveBeenCalledWith('dropped')
+    })
+
+    it('does not mark an interior link that is merely unrouted', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(source)
+        subgraph.add(sink)
+      })
+      docRoutesInterior = () => false
+      docInteriorInputNames = () => ['image']
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(onUnbound).not.toHaveBeenCalledWith('dropped')
+    })
+
     it('surfaces a link inside a definition with two live instances', async () => {
       const { subgraph } = seedRoutableDefinition()
       const source = new TestSource()
