@@ -197,6 +197,7 @@ test.describe(
             menu.root.getByText('account-b@test.comfy.org'),
           ).toBeVisible()
           await expect(menu.root.getByTestId('credits-balance')).toHaveText('0')
+          await expectPrivate()
         } finally {
           release()
         }
