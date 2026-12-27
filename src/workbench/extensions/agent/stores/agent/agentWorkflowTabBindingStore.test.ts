@@ -687,6 +687,60 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(reloaded.saveAsCopyTabFor('wf-copy')).toBeUndefined()
   })
 
+  it('binds the routed copy id to the copy once a second Save As takes the chat', async () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5065152296
+    const sourcePath = 'workflows/Source.json'
+    const copyPath = 'workflows/Source copy.json'
+    const secondPath = 'workflows/Source second.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    bindings.routeSaveAsCopy(copy, 'wf-copy')
+    const second = savedTab(secondPath, '5c4b3a29-1807-4f6e-9d5c-4b3a29180716')
+    workflows.attachWorkflow(second, 2)
+    await nextTick()
+    workflows.reportSavedAs(copy, second)
+    await nextTick()
+
+    expect(bindings.workflowIdFor(secondPath)).toBe('wf-source')
+    expect(bindings.workflowIdFor(copyPath)).toBe('wf-copy')
+    expect(bindings.tabPathFor('wf-copy')).toBe(copyPath)
+    expect(bindings.saveAsCopyTabFor('wf-copy')).toBeUndefined()
+    expect(storedBindings()).toEqual({
+      'wf-source': {
+        tabPath: secondPath,
+        graphId: '5c4b3a29-1807-4f6e-9d5c-4b3a29180716',
+        confirmedAt: expect.any(Number),
+        followsSaveAs: true,
+      },
+      'wf-copy': {
+        tabPath: copyPath,
+        graphId: OTHER_GRAPH_ID,
+        confirmedAt: expect.any(Number),
+      },
+    })
+
+    // A different document at the copy's path shares only its label.
+    bindings.$dispose()
+    copy.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: '0f1e2d3c-4b5a-4968-8776-655443322110',
+    })
+    const reloaded = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    expect(reloaded.tabPathFor('wf-copy')).toBeUndefined()
+    expect(reloaded.workflowIdFor(copyPath)).toBeUndefined()
+    expect(reloaded.workflowIdFor(secondPath)).toBe('wf-source')
+  })
+
   it('leaves the chat in place when the source tab loaded another document', async () => {
     const sourcePath = 'workflows/Source.json'
     const copyPath = 'workflows/Source copy.json'

@@ -397,6 +397,25 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           followsSaveAs: true,
         },
       }
+      // The chat has left the copy, so its own ID no longer needs a route and
+      // can bind the copy directly. A rename then follows the binding.
+      const { copyId } = record
+      if (
+        copyId === undefined ||
+        copyId === workflowId ||
+        recordFor(copyId) !== undefined
+      )
+        return
+      boundInstances.set(copyId, toRaw(source))
+      refusedInstances.delete(copyId)
+      tabByWorkflow.value = {
+        ...tabByWorkflow.value,
+        [copyId]: {
+          tabPath: source.path,
+          graphId: graphIdOf(source) ?? null,
+          confirmedAt: Date.now(),
+        },
+      }
     }
     onScopeDispose(workflows.onWorkflowSavedAs(followSavedAs).off)
 

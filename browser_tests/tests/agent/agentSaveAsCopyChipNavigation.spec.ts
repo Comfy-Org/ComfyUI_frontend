@@ -5,6 +5,7 @@ import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest as base } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   agentThreadPage,
@@ -13,7 +14,7 @@ import {
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
-import type { Locator, WebSocketRoute } from '@playwright/test'
+import type { Locator, Route, WebSocketRoute } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -326,6 +327,177 @@ test(
     await panel.close()
     await panel.open()
     await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  },
+)
+
+const SECOND = 'Second Portrait'
+const RENAMED = 'Renamed Portrait'
+
+type DraftArgs = Parameters<Parameters<typeof test>[2]>[0]
+
+/**
+ * Routes the first copy by chip and by activation, takes the chat to a second
+ * Save As copy, then renames the first copy through the Workflows sidebar.
+ */
+async function renameFirstCopyAfterSecondSaveAs({
+  page,
+  workflowSelection,
+  draft,
+}: Pick<DraftArgs, 'page' | 'workflowSelection' | 'draft'>) {
+  const { panel, topbar, chip, other, copyId, socket } = draft
+  const activate = (workflowId: string) =>
+    socket.send(
+      JSON.stringify({
+        type: 'agent_active_tab',
+        data: { workflow_id: workflowId },
+      }),
+    )
+  const showTab = async (name: string, bubbles: string[]) => {
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    await expect(panel.userMessageBubbles).toHaveCount(0)
+    await topbar.getWorkflowTab(name).click()
+    await expect(topbar.getActiveTab()).toHaveText(name)
+    await expect(panel.userMessageBubbles).toHaveText(bubbles)
+  }
+  await chip.click()
+  await expect(topbar.getActiveTab()).toHaveText(COPY)
+  activate(copyId)
+  await expect(topbar.getActiveTab()).toHaveText(COPY)
+  await showTab(COPY, [PROMPT])
+
+  // A second Save As from the first copy takes the chat with it.
+  const saving = topbar.saveWorkflowAs(SECOND)
+  await expect
+    .poll(() => workflowSelection.savedPaths)
+    .toContain(`workflows/${SECOND}.json`)
+  workflowSelection.finishSave(true)
+  await saving
+  await expect(topbar.getActiveTab()).toHaveText(SECOND)
+  await expect(topbar.tabs).toHaveCount(3)
+  await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  const secondId = workflowSelection.savedWorkflowId(SECOND)
+  assert(secondId, 'the second copy was never saved')
+  expect(secondId).not.toBe(copyId)
+
+  const sidebar = new WorkflowsSidebarTab(page)
+  await sidebar.open()
+  await sidebar.renameWorkflow(sidebar.getPersistedItem(COPY), RENAMED)
+  await sidebar.close()
+  await expect(topbar.getWorkflowTab(RENAMED)).toBeVisible()
+  await expect(topbar.tabs).toHaveCount(3)
+  return { activate, showTab, secondId }
+}
+
+test(
+  'keeps a renamed first copy and a second Save As copy apart when a turn activates the first with listings absent',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page, workflowSelection, draft }) => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5065152296
+    test.setTimeout(60_000)
+    const { panel, topbar, other, copyId, threadId } = draft
+    const { activate, showTab, secondId } =
+      await renameFirstCopyAfterSecondSaveAs({ page, workflowSelection, draft })
+
+    // No listing or name lookup can find either copy from here on.
+    const absent = (route: Route) =>
+      route.fulfill({ status: 503, json: { error: 'unavailable' } })
+    await page.route(listing, absent)
+    await showTab(SECOND, [PROMPT])
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    activate(copyId)
+    await expect(topbar.getActiveTab()).toHaveText(RENAMED)
+    await expect(topbar.tabs).toHaveCount(3)
+    await showTab(SECOND, [PROMPT])
+    await showTab(RENAMED, [])
+    await expect(topbar.tabs).toHaveCount(3)
+
+    const survivesReopen = async (name: string, bubbles: string[]) => {
+      await showTab(name, bubbles)
+      await panel.close()
+      await panel.open()
+      await expect(panel.userMessageBubbles).toHaveText(bubbles)
+    }
+    await survivesReopen(RENAMED, [])
+    await survivesReopen(SECOND, [PROMPT])
+    // Sending needs the copy's own id from a listing, so restore them.
+    await page.unroute(listing, absent)
+    const posted = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname ===
+          `/api/agent/threads/${threadId}/messages`,
+    )
+    await panel.sendMessage(FOLLOW_UP)
+    const body = zAgentPostMessageRequest.parse((await posted).postDataJSON())
+    expect(body.workflow_id).toBe(secondId)
+    await expect(topbar.tabs).toHaveCount(3)
+  },
+)
+
+test(
+  'keeps both copy routes when other listed workflows share their labels',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page, workflowSelection, draft }) => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5065152296
+    test.setTimeout(60_000)
+    const { panel, topbar, other, copyId } = draft
+    const { activate, showTab } = await renameFirstCopyAfterSecondSaveAs({
+      page,
+      workflowSelection,
+      draft,
+    })
+    workflowSelection.addListedWorkflow({
+      id: 'wf-decoy-renamed',
+      name: RENAMED,
+    })
+    workflowSelection.addListedWorkflow({ id: 'wf-decoy-second', name: SECOND })
+
+    // Publish a listing that names each copy label twice.
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    const workflowsMenu = panel.root.getByRole('menuitem', {
+      name: enMessages.agent.workflows,
+      exact: true,
+    })
+    const before = workflowSelection.listingsServed()
+    await expect(async () => {
+      await panel.composer.fill('')
+      await panel.composer.pressSequentially('@')
+      await expect(workflowsMenu).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 30_000 })
+    await workflowsMenu.click()
+    await expect.poll(workflowSelection.listingsServed).toBeGreaterThan(before)
+    const listed = (name: string) =>
+      panel.root.getByRole('menuitem', { name, exact: true }).nth(1)
+    await expect(listed(RENAMED)).toBeVisible()
+    await expect(listed(SECOND)).toBeVisible()
+    await panel.composer.press('Escape')
+    await expect(workflowsMenu).toHaveCount(0)
+
+    // A workflow that only shares a label opens its own tab.
+    const expectOwnTab = async (count: number) => {
+      await expect(topbar.tabs).toHaveCount(count)
+      await expect(topbar.getActiveTab()).not.toHaveText(RENAMED)
+      await expect(topbar.getActiveTab()).not.toHaveText(SECOND)
+    }
+    activate('wf-decoy-renamed')
+    await expectOwnTab(4)
+    activate('wf-decoy-second')
+    await expectOwnTab(5)
+
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    activate(copyId)
+    await expect(topbar.getActiveTab()).toHaveText(RENAMED)
+    await expect(topbar.tabs).toHaveCount(5)
+    await showTab(SECOND, [PROMPT])
+    await showTab(RENAMED, [])
+    await panel.close()
+    await panel.open()
+    await expect(panel.userMessageBubbles).toHaveCount(0)
+    await showTab(SECOND, [PROMPT])
   },
 )
 
