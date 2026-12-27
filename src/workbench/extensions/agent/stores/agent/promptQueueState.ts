@@ -138,7 +138,11 @@ function reduceEditSubmitted(
   if (state.editingId === null) return state
   return {
     ...state,
-    items: [...withoutItem(state.items, state.editingId), item],
+    items: itemById(state.items, state.editingId)?.held
+      ? state.items.map((entry) =>
+          entry.id === state.editingId ? item : entry,
+        )
+      : [...withoutItem(state.items, state.editingId), item],
     editingId: null,
     draft: null,
   }

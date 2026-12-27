@@ -229,6 +229,99 @@ test.describe(
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5065034220
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26128
+    reconnectTest(
+      'three queued messages survive repeated Skip',
+      async ({
+        agentPanel,
+        page,
+        postedMessages,
+        reconnect,
+        acceptedTurns,
+        getAgentSocket,
+        nextAgentSocket,
+      }) => {
+        const { complete } = await reconnect(false)
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const rows = queue.locator('[data-status]')
+        const middle = 'Change the lighting'
+        const last = 'Adjust the contrast'
+        const draft = 'Keep this draft'
+        const edit = (text: string) =>
+          rows
+            .filter({ hasText: text })
+            .getByRole('button', { name: enMessages.agent.queue.edit })
+            .click()
+        const cancel = () =>
+          agentPanel.root
+            .getByRole('button', { name: enMessages.agent.queue.cancelEdit })
+            .click()
+        const enqueue = async (text: string) => {
+          await agentPanel.composer.fill(text)
+          await agentPanel.sendButton.click()
+        }
+        const sent = [RUNNING_PROMPT]
+        const delivered = async (text: string) => {
+          sent.push(text)
+          await expect.poll(() => postedContents(postedMessages)).toEqual(sent)
+          await expect(
+            agentPanel.userMessageBubbles.filter({ hasText: text }),
+          ).toHaveCount(1)
+          await expect.poll(() => acceptedTurns.length).toBe(sent.length)
+          const { message_id, thread_id } = acceptedTurns[sent.length - 1]
+          pushAgentEvent(await getAgentSocket(), {
+            type: 'agent_message_done',
+            data: { message_id, thread_id },
+          })
+        }
+        await enqueue(middle)
+        await enqueue(last)
+        await agentPanel.composer.fill(draft)
+        await expect(rows).toContainText([QUEUED_PROMPT, middle, last])
+        await complete()
+        await agentPanel.consentRejectButton.click()
+        await expect(queue.getByText(enMessages.agent.queue.held)).toHaveCount(
+          1,
+        )
+        await expect(agentPanel.composer).toHaveText(draft)
+        await consentCanBeGivenLater(page)
+        await edit(QUEUED_PROMPT)
+        await cancel()
+        await agentPanel.consentRejectButton.click({ timeout: 5000 })
+        await expect(queue.getByText(enMessages.agent.queue.held)).toHaveCount(
+          2,
+        )
+        await expect(rows).toContainText([QUEUED_PROMPT, middle, last])
+        await expect(agentPanel.composer).toHaveText(draft)
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+        await consentCanBeGivenLater(page)
+        await edit(middle)
+        await expect(agentPanel.composer).toHaveText(middle)
+        await agentPanel.sendButton.click()
+        await agentPanel.consentAcceptButton.click({ timeout: 5000 })
+        await delivered(middle)
+        await delivered(last)
+        await expect(agentPanel.stopButton).toBeHidden()
+        await expect(rows).toHaveCount(1)
+        await expect(agentPanel.composer).toHaveText(draft)
+        await edit(QUEUED_PROMPT)
+        await expect(agentPanel.composer).toHaveText(QUEUED_PROMPT)
+        await cancel()
+        const connected = nextAgentSocket()
+        await (await getAgentSocket()).close()
+        await connected
+        await expect(agentPanel.composer).toHaveText(draft)
+        await expect(rows).toHaveCount(1)
+        await expect(rows).toContainText(QUEUED_PROMPT)
+        await expect(
+          queue.getByText(enMessages.agent.queue.held),
+        ).toBeAttached()
+        await edit(QUEUED_PROMPT)
+        await expect(agentPanel.composer).toHaveText(QUEUED_PROMPT)
+        expect(postedContents(postedMessages)).toEqual(sent)
+      },
+    )
+
     reconnectTest(
       'explains queued withdrawal without attributing it to a new draft',
       async ({ agentPanel, postedMessages, reconnect }) => {
