@@ -18,6 +18,7 @@ import {
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { removeSubgraphInput } from '@e2e/fixtures/utils/subgraphHostInputs'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
@@ -177,6 +178,51 @@ async function attach(
   await panel.expectTurnSettled()
 }
 
+/** Loads the seed workflow and binds the Agent follower to it. */
+async function bootLiveDefinition(page: Page, agentFlagEnabled: boolean) {
+  const host = new HostDoc(WORKFLOW_ID, subgraphWorkflow, catalog)
+  const hostSocket = new AgentFollowerHostSocket(
+    page,
+    WORKFLOW_ID,
+    host,
+    'apply',
+  )
+  await hostSocket.install()
+  await page.setViewportSize({ width: 1920, height: 1280 })
+  await bootAgentApp(page, agentFlagEnabled, {
+    settings: { 'Comfy.VueNodes.Enabled': true },
+    objectInfo: agentSubgraphNodeDefs,
+    beforeNavigate: async (page) => {
+      await mockAgentTurnApi(page, {
+        message_id: MESSAGE_ID,
+        thread_id: THREAD_ID,
+        workflow_id: WORKFLOW_ID,
+      })
+    },
+  })
+  await loadSeedIntoActiveTab(page, subgraphWorkflow)
+  await attach(page, hostSocket, 'Expose the sampler steps', {
+    message: MESSAGE_ID,
+    thread: THREAD_ID,
+  })
+  return { host, hostSocket }
+}
+
+function liveDefinition(page: Page) {
+  return page.evaluate((definitionId) => {
+    const subgraph = window.app!.graph.subgraphs.get(definitionId)
+    return {
+      name: subgraph?.name,
+      inputs: subgraph?.inputs.map(({ name }) => name),
+      samplers: subgraph?.nodes.filter(({ type }) => type === 'KSampler')
+        .length,
+      stepsLinks:
+        subgraph?.inputs.find(({ name }) => name === 'steps')?.linkIds.length ??
+        0,
+    }
+  }, definition.id)
+}
+
 test.describe(
   'FRONT-5168: an input the Agent adds to a live subgraph definition',
   {
@@ -331,5 +377,83 @@ test.describe(
         })
       })
     }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5065927757
+    test('a trailing control the person removed stays removed when the Agent renames the definition', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90_000)
+      const { host, hostSocket } = await bootLiveDefinition(
+        page,
+        agentFlagEnabled,
+      )
+      const seed = page.getByRole('spinbutton', { name: 'seed', exact: true })
+      await expect(seed).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
+
+      await removeSubgraphInput(page, AGENT_SUBGRAPH_HOST_ID, 'seed')
+      await expect(seed).toHaveCount(0)
+
+      const renamed = 'Lighthouse sampler'
+      hostSocket.send(host.setDefinitionField(definition.id, 'name', renamed))
+      await expect
+        .poll(async () => (await liveDefinition(page)).name)
+        .toBe(renamed)
+      await nextFrame(page)
+      await expect(seed).toHaveCount(0)
+      expect((await liveDefinition(page)).inputs).not.toContain('seed')
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5065927761
+    test('a control on a node the Agent adds in the same frame is promoted once', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90_000)
+      const { host, hostSocket } = await bootLiveDefinition(
+        page,
+        agentFlagEnabled,
+      )
+      const steps = page.getByRole('spinbutton', { name: 'steps', exact: true })
+      const seed = page.getByRole('spinbutton', { name: 'seed', exact: true })
+      await expect(steps).toHaveCount(0)
+      const projectionFailures: string[] = []
+      page.on('console', (message) => {
+        if (/agent_graph_host_widgets_mismatch/.test(message.text()))
+          projectionFailures.push(message.text())
+      })
+
+      hostSocket.send(
+        host.addAndPromoteInterior({
+          definitionId: definition.id,
+          hostId: AGENT_SUBGRAPH_HOST_ID,
+          input: STEPS_INPUT,
+          linkId: STEPS_LINK_ID,
+          node: {
+            id: KSAMPLER_ID + 1,
+            type: 'KSampler',
+            pos: [1000, 570],
+            inputs: [
+              { name: 'model', type: 'MODEL' },
+              { name: 'positive', type: 'CONDITIONING' },
+              { name: 'negative', type: 'CONDITIONING' },
+              { name: 'latent_image', type: 'LATENT' },
+              { name: 'seed', type: 'INT', widget: { name: 'seed' } },
+              { name: 'steps', type: 'INT', widget: { name: 'steps' } },
+            ],
+            widgets_values: [0, 'randomize', 20, 8, 'euler', 'simple', 1],
+          },
+          hostValues: PROMOTED_VALUES,
+        }),
+      )
+
+      await expect(steps).toHaveValue(String(AGENT_STEPS))
+      await expect(seed).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
+      expect(await liveDefinition(page)).toMatchObject({
+        samplers: 2,
+        stepsLinks: 1,
+      })
+      expect(projectionFailures).toEqual([])
+    })
   },
 )

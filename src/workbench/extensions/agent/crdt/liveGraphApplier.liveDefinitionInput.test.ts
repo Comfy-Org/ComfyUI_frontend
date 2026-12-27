@@ -1,8 +1,13 @@
-import { OPAQUE_WIDGETS_KEY, nodesMap } from '@comfyorg/comfy-multi-player'
-import { assert, describe, expect, it, vi } from 'vitest'
+import {
+  OPAQUE_WIDGETS_KEY,
+  applyOps,
+  nodesMap,
+} from '@comfyorg/comfy-multi-player'
+import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -141,6 +146,123 @@ function appendCfg(
 
 const context = { actor: 'agent:test', opIds: ['op-1'] }
 
+/** An interior class whose only widget input is promotable. */
+class GuidanceNode extends LGraphNode {
+  constructor() {
+    super('guidance')
+    const cfg = this.addInput('cfg', 'INT')
+    cfg.widget = { name: 'cfg' }
+    this.addWidget('number', 'cfg', 8, () => {})
+    this.serialize_widgets = true
+  }
+}
+
+const GUIDANCE_ID = 77
+const GUIDANCE_CATALOG: WidgetCatalog = {
+  types: { guidance: { widget_order: ['cfg'] } },
+}
+
+beforeEach(() => {
+  LiteGraph.registerNodeType('guidance', GuidanceNode)
+})
+
+function definitionOf(doc: Y.Doc, host: SubgraphNode) {
+  const definition = doc
+    .getMap<Y.Map<unknown>>('definitions')
+    .get(host.subgraph.id)
+  assert(definition)
+  return definition
+}
+
+/**
+ * One writer frame that adds interior node `guidance` and promotes its `cfg`
+ * widget: the node, its declaration, the boundary link and the host value.
+ */
+function addAndPromoteGuidance(
+  minted: ReturnType<typeof followHost>,
+  host: SubgraphNode,
+) {
+  const { doc, collector } = minted
+  collector.take()
+  const definition = definitionOf(doc, host)
+  const links = definition.get('links')
+  const interiors = definition.get('nodes')
+  const docHost = nodesMap(doc).get(String(HOST_ID))
+  const inputs = definition.get('inputs')
+  assert(links instanceof Y.Map && interiors instanceof Y.Map && docHost)
+  assert(Array.isArray(inputs))
+  const linkId = 901
+  doc.transact(() => {
+    const result = applyOps(
+      doc,
+      [
+        {
+          op_id: 'op-add-guidance',
+          actor: 'agent:test',
+          base_version: 1,
+          stamp: [1, 'agent:test'],
+          op: 'add_node',
+          path: [String(HOST_ID)],
+          node_id: GUIDANCE_ID,
+          class_type: 'guidance',
+          pos: [0, 200],
+          node: {
+            id: GUIDANCE_ID,
+            type: 'guidance',
+            pos: [0, 200],
+            inputs: [
+              {
+                name: 'cfg',
+                type: 'INT',
+                link: null,
+                widget: { name: 'cfg' },
+              },
+            ],
+            outputs: [],
+            widgets_values: [8],
+          },
+        },
+      ],
+      GUIDANCE_CATALOG,
+    )
+    expect(result.outcomes).toEqual([
+      { op_id: 'op-add-guidance', outcome: 'applied' },
+    ])
+    definition.set('inputs', [
+      ...structuredClone(inputs),
+      { id: CFG_ID, name: 'cfg', type: 'INT', linkIds: [linkId] },
+    ])
+    links.set(String(linkId), {
+      id: linkId,
+      origin_id: -10,
+      origin_slot: inputs.length,
+      target_id: GUIDANCE_ID,
+      target_slot: 0,
+      type: 'INT',
+    })
+    const order = definition.get('link_order')
+    if (Array.isArray(order))
+      definition.set('link_order', [...order, String(linkId)])
+    const added = interiors.get(String(GUIDANCE_ID))
+    assert(added instanceof Y.Map)
+    const addedInputs = added.get('inputs')
+    assert(addedInputs instanceof Y.Array)
+    const cfg = addedInputs.get(0)
+    assert(cfg instanceof Y.Map)
+    cfg.set('link', linkId)
+    const hostInputs = docHost.get('inputs')
+    assert(hostInputs instanceof Y.Array)
+    const slot = new Y.Map<unknown>()
+    slot.set('name', 'cfg')
+    slot.set('type', 'INT')
+    slot.set('widget', { name: 'cfg' })
+    slot.set('link', null)
+    hostInputs.push([slot])
+    docHost.set(OPAQUE_WIDGETS_KEY, [1, 20, 7])
+  })
+  return collector.take()
+}
+
 function names(host: SubgraphNode) {
   return host.subgraph.inputs.map(({ name }) => name)
 }
@@ -209,5 +331,65 @@ describe('LiveGraphApplier input appended to a live definition', () => {
     )
 
     expect(names(host)).toEqual(['seed', 'steps'])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5065927757
+  it('does not restore a trailing input removed locally when a remote frame renames the definition', () => {
+    const { graph, host } = buildHost()
+    const minted = followHost(host)
+    minted.collector.take()
+    const steps = host.subgraph.inputs.find(({ name }) => name === 'steps')
+    assert(steps)
+    host.subgraph.removeInput(steps)
+    expect(names(host)).toEqual(['seed'])
+    minted.doc.transact(() =>
+      definitionOf(minted.doc, host).set('name', 'Renamed sampler'),
+    )
+
+    const outcome = new LiveGraphApplier({
+      getGraph: () => graph,
+    }).applyChanges(minted.doc, minted.collector.take(), context)
+
+    expect(outcome).toMatchObject({ failureCount: 0 })
+    expect(host.subgraph.name).toBe('Renamed sampler')
+    expect(names(host)).toEqual(['seed'])
+    expect(host.widgets.map(({ name }) => name)).toEqual(['seed'])
+  })
+
+  it('does not restore a trailing input removed locally when the catch-up frame lands', () => {
+    const { graph, host } = buildHost()
+    const minted = followHost(host)
+    const steps = host.subgraph.inputs.find(({ name }) => name === 'steps')
+    assert(steps)
+    host.subgraph.removeInput(steps)
+
+    new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+      minted.doc,
+      minted.collector.take(),
+      context,
+    )
+
+    expect(names(host)).toEqual(['seed'])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5065927761
+  it('promotes a widget on an interior node the same frame creates without reporting a failure', () => {
+    const { graph, host } = buildHost()
+    const minted = followHost(host)
+    const changes = addAndPromoteGuidance(minted, host)
+
+    const outcome = new LiveGraphApplier({
+      getGraph: () => graph,
+    }).applyChanges(minted.doc, changes, context)
+
+    expect(outcome).toMatchObject({ failureCount: 0 })
+    expect(names(host)).toEqual(['seed', 'steps', 'cfg'])
+    const built = host.subgraph.nodes.filter(({ type }) => type === 'guidance')
+    expect(built).toHaveLength(1)
+    const [guidance] = built
+    const cfg = host.subgraph.inputs.find(({ name }) => name === 'cfg')
+    expect(cfg?.linkIds).toHaveLength(1)
+    expect(guidance.inputs[0]?.link).toBe(cfg?.linkIds[0])
+    expect(host.widgets.find(({ name }) => name === 'cfg')?.value).toBe(7)
   })
 })

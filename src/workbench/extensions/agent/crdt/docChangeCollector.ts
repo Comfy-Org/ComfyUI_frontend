@@ -3,15 +3,20 @@ import {
   nodesMap,
   OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
+import { isEqual } from 'es-toolkit'
 import * as Y from 'yjs'
 
 import {
   definitionsObserverRoot,
+  readBoundaryDeclarations,
   readInteriorLink,
   readSubgraphInteriorTypes,
   readSubgraphInteriorLinks,
 } from './agentSubgraphDefinitions'
-import type { InteriorLink } from './agentSubgraphDefinitions'
+import type {
+  BoundaryDeclarations,
+  InteriorLink,
+} from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
@@ -34,6 +39,16 @@ export class DocChangeCollector {
   >()
   private readonly interiorDefinitions = new Set<string>()
   private readonly definitionNames = new Set<string>()
+  /**
+   * Each definition's boundary declarations before the first change since the
+   * last `take()`; `undefined` when the document did not declare it then.
+   */
+  private readonly inputBaselines = new Map<
+    string,
+    BoundaryDeclarations extends ReadonlyMap<string, infer V>
+      ? V | undefined
+      : never
+  >()
   private readonly interiorDeletes = new Map<string, Set<string>>()
   private readonly interiorDeletedTypes = new Map<
     string,
@@ -73,6 +88,8 @@ export class DocChangeCollector {
    * diffed against this.
    */
   private known: Map<string, InteriorKeys>
+  /** Boundary declarations per definition as of the last event. */
+  private knownBoundaries: BoundaryDeclarations
 
   constructor(doc: Y.Doc) {
     this.doc = doc
@@ -84,6 +101,7 @@ export class DocChangeCollector {
     this.definitionsMap = definitionsObserverRoot(doc)
     this.metaMap = doc.getMap<unknown>('meta')
     this.known = interiorKeysOf(this.definitionsMap)
+    this.knownBoundaries = readBoundaryDeclarations(doc)
     this.nodesMap.observeDeep(this.onNodesChanged)
     this.linksMap.observe(this.onLinksChanged)
     this.definitionsMap.observeDeep(this.onDefinitionsChanged)
@@ -108,6 +126,7 @@ export class DocChangeCollector {
       ),
       interiorDefinitions: new Set(this.interiorDefinitions),
       definitionNames: new Set(this.definitionNames),
+      definitionInputAppends: this.definitionInputAppends(),
       interiorDeletes: new Map(
         [...this.interiorDeletes].map(([definitionId, nodeIds]) => [
           definitionId,
@@ -156,6 +175,7 @@ export class DocChangeCollector {
     this.interiors.clear()
     this.interiorDefinitions.clear()
     this.definitionNames.clear()
+    this.inputBaselines.clear()
     this.interiorDeletes.clear()
     this.interiorDeletedTypes.clear()
     this.interiorDeletedLinks.clear()
@@ -207,6 +227,7 @@ export class DocChangeCollector {
     for (const event of events) this.collectDefinitionEvent(event)
     this.knownInteriorTypes = readSubgraphInteriorTypes(this.doc)
     this.knownInteriorLinks = readSubgraphInteriorLinks(this.doc)
+    this.collectBoundaryBaselines()
     // An edit inside an interior node, such as a widget value, changes no
     // node or link key, so the snapshot stays current.
     if (events.every(isInsideInteriorNode)) return
@@ -220,6 +241,38 @@ export class DocChangeCollector {
     }
     this.known = current
     this.restamped.clear()
+  }
+
+  private collectBoundaryBaselines(): void {
+    const current = readBoundaryDeclarations(this.doc)
+    for (const id of new Set([
+      ...this.knownBoundaries.keys(),
+      ...current.keys(),
+    ])) {
+      const before = this.knownBoundaries.get(id)
+      if (this.inputBaselines.has(id) || isEqual(before, current.get(id)))
+        continue
+      this.inputBaselines.set(id, before)
+    }
+    this.knownBoundaries = current
+  }
+
+  /**
+   * The declaration count each definition held before the collected changes,
+   * for those whose declarations the changes only extended. A declaration the
+   * document already held is not new here, even if the canvas lacks it: a
+   * person may have removed that input, and a removal never reaches the
+   * document.
+   */
+  private definitionInputAppends(): Map<string, number> {
+    const appends = new Map<string, number>()
+    for (const [id, before] of this.inputBaselines) {
+      const now = this.knownBoundaries.get(id)
+      if (!before || !now || now.length <= before.length) continue
+      if (isEqual(now.slice(0, before.length), before))
+        appends.set(id, before.length)
+    }
+    return appends
   }
 
   private collectDefinitionEvent(

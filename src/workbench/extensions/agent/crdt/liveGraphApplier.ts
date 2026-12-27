@@ -148,6 +148,13 @@ export interface FrameChanges {
 
   definitionNames?: ReadonlySet<string>
 
+  /**
+   * Per definition whose boundary declarations these changes only extended,
+   * how many it declared before them. Only declarations at or past that
+   * index are new to the document.
+   */
+  definitionInputAppends?: ReadonlyMap<string, number>
+
   /** Interior node ids each definition's document `nodes` map deleted. */
   interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1740,7 +1747,7 @@ export class LiveGraphApplier {
             context,
             replacementRemovals,
           )
-        this.applyDefinitionChanges(graph, doc, changes, context)
+        this.applyDefinitionChanges(graph, doc, changes, context, mode)
         const { created, touchedNodes } = this.applyNodeChanges(
           graph,
           doc,
@@ -2182,6 +2189,7 @@ export class LiveGraphApplier {
     doc: Y.Doc,
     changes: FrameChanges,
     context: RemoteApplyContext,
+    mode: ApplyMode,
   ): void {
     this.applyInteriorDeletes(graph, doc, changes, context)
     this.applyInteriorLinkDeletes(
@@ -2199,12 +2207,7 @@ export class LiveGraphApplier {
     )
     this.registerDefinitions(graph, doc)
     this.applyDefinitionNames(graph, doc, changes.definitionNames, context)
-    this.applyDefinitionInputAdditions(
-      graph,
-      doc,
-      changes.interiorDefinitions,
-      context,
-    )
+    this.applyDefinitionInputAdditions(graph, doc, changes, context, mode)
   }
 
   /**
@@ -2215,21 +2218,34 @@ export class LiveGraphApplier {
    * each live input must match the document declaration at its index, by id
    * or by name. A reopened canvas already holds the input, so nothing is
    * declared twice. Any other divergence is left to the existing paths.
+   *
+   * Only declarations this frame appended count. One the document already
+   * held and the canvas lacks was removed here, and a removal never reaches
+   * the document, so it stays removed
+   * (https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5065927757).
+   * An interior target this frame creates is built here first, through the
+   * interior-add path, so its link resolves and the host still promotes the
+   * control before values are placed; the interior-add pass then finds it
+   * held. A target still missing is left to that pass to report
+   * (https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5065927761).
    * https://linear.app/comfyorg/issue/FRONT-5168
    */
   private applyDefinitionInputAdditions(
     graph: LGraph,
     doc: Y.Doc,
-    ids: ReadonlySet<string> | undefined,
+    changes: FrameChanges,
     context: RemoteApplyContext,
+    mode: ApplyMode,
   ): void {
-    if (!ids?.size || context.rollback === true) return
+    const appends = changes.definitionInputAppends
+    if (!appends?.size || context.rollback === true) return
     const boundaries = readBoundaryDeclarations(doc)
     const rootGraph = graph.rootGraph
-    for (const id of ids) {
+    for (const [id, declaredBefore] of appends) {
       const subgraph = rootGraph.subgraphs.get(id)
       const declared = boundaries.get(id)
       if (!subgraph || !declared) continue
+      if (subgraph.inputs.length < declaredBefore) continue
       const appended = appendedBoundaryInputs(declared, subgraph.inputs)
       if (appended.length === 0) continue
       const docLinks = readSubgraphInteriorLinks(doc).get(id)
@@ -2238,10 +2254,21 @@ export class LiveGraphApplier {
           link.origin === String(SUBGRAPH_INPUT_ID) &&
           appended.some(({ index }) => index === link.originSlot),
       )
+      const added = changes.interiorAdds?.get(id)
       this.pairExistingInteriors(graph, doc, {
+        interiorAdds: added ? new Map([[id, added]]) : undefined,
         interiorLinkAdds: new Map([
           [id, new Set(boundaryLinks.map(([key]) => key))],
         ]),
+      })
+      this.buildAddedBoundaryTargets(doc, {
+        subgraph,
+        definitionId: id,
+        added,
+        links: boundaryLinks,
+        docLinks,
+        context,
+        mode,
       })
       const slotNames = readSubgraphInteriorSlotNames(doc).get(id)
       for (const { index, name, type } of appended) {
@@ -2249,6 +2276,7 @@ export class LiveGraphApplier {
           subgraph.addInput(name, type)
           for (const [key, link] of boundaryLinks) {
             if (link.originSlot !== index) continue
+            if (!this.liveInteriorNode(subgraph, id, link.target)) continue
             this.buildInteriorInputLink({
               boundaries,
               subgraph,
@@ -2262,6 +2290,47 @@ export class LiveGraphApplier {
           }
         })
       }
+    }
+  }
+
+  /** Builds the interior targets of `links` that this frame adds. */
+  private buildAddedBoundaryTargets(
+    doc: Y.Doc,
+    {
+      subgraph,
+      definitionId,
+      added,
+      links,
+      docLinks,
+      context,
+      mode,
+    }: {
+      subgraph: LGraph
+      definitionId: string
+      added: ReadonlySet<string> | undefined
+      links: readonly (readonly [string, InteriorLink])[]
+      docLinks: ReadonlyMap<string, InteriorLink> | undefined
+      context: RemoteApplyContext
+      mode: ApplyMode
+    },
+  ): void {
+    if (!added?.size) return
+    const records = readSubgraphInteriorNodes(doc).get(definitionId)
+    const linksById = linksByLinkId(docLinks?.values())
+    for (const target of new Set(links.map(([, { target }]) => target))) {
+      const record = records?.get(target)
+      if (!added.has(target) || record == null) continue
+      if (this.liveInteriorNode(subgraph, definitionId, target)) continue
+      this.try(context, () =>
+        this.buildInteriorNode(
+          subgraph,
+          definitionId,
+          target,
+          record,
+          mode,
+          linksById,
+        ),
+      )
     }
   }
 
