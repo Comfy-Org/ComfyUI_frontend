@@ -41,7 +41,7 @@ describe('markdownRendererUtil', () => {
     it('leaves a query-bearing unquoted raw-media src as escaped text', () => {
       const html = renderMarkdownToHtml(
         '<video src=view?filename=out.mp4></video>',
-        '/api'
+        '/api',
       )
       expect(html).not.toContain('<video')
       expect(html).toContain('&lt;video src=view?filename=out.mp4&gt;')
@@ -50,7 +50,7 @@ describe('markdownRendererUtil', () => {
     it('does not treat src text inside another attribute as a media source', () => {
       const html = renderMarkdownToHtml(
         '<video title="x src=foo y" src=/keep></video>',
-        '/api'
+        '/api',
       )
 
       expect(html).toContain('title="x src=foo y"')
@@ -60,7 +60,7 @@ describe('markdownRendererUtil', () => {
     it('does not rewrite a media tag written inside an attribute value', () => {
       const html = renderMarkdownToHtml(
         '<div>\n<img alt="x> <img src=a.png>" src=/keep>\n</div>',
-        '/api'
+        '/api',
       )
 
       expect(html).not.toContain('/api/a.png')
@@ -70,7 +70,7 @@ describe('markdownRendererUtil', () => {
     it('keeps an unquoted src whole when the base URL contains spaces', () => {
       const html = renderMarkdownToHtml(
         '<video src=out.mp4></video>',
-        '/docs/Some Node/'
+        '/docs/Some Node/',
       )
 
       expect(html).toContain('<video src="/docs/Some Node/out.mp4"></video>')
@@ -79,7 +79,7 @@ describe('markdownRendererUtil', () => {
     it('drops edge whitespace but keeps inner spaces when rebasing', () => {
       const html = renderMarkdownToHtml(
         '<video src=" \tmy clip.mp4\n "></video>',
-        '/api'
+        '/api',
       )
 
       expect(html).toContain('src="/api/my clip.mp4"')
