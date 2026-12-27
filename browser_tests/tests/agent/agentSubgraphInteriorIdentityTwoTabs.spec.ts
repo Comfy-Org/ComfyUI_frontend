@@ -155,6 +155,7 @@ async function openTwoTabs(
   /** One workflow for both tabs, or each tab's own saved workflow. */
   saved: typeof seed | readonly [typeof seed, typeof seed] = seed,
   objectInfo = agentSubgraphNodeDefs,
+  enterHost = true,
 ) {
   const perTab = Array.isArray(saved) ? saved : [saved, saved]
   const contexts = [await newContext(), await newContext()]
@@ -195,7 +196,7 @@ async function openTwoTabs(
     await socket.waitForSubscribe()
     const nodes = new VueNodeHelpers(page)
     await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
-    await nodes.enterSubgraph(HOST_ID)
+    if (enterHost) await nodes.enterSubgraph(HOST_ID)
     tabs.push({ page, nodes })
   }
   return {
@@ -766,7 +767,9 @@ async function saveAndCapture(page: Page, name: string): Promise<typeof seed> {
 
 /** Each persisted boundary output's interior sources, by output name. */
 function persistedSinks(workflow: typeof seed) {
-  const def = workflow.definitions.subgraphs[0] as unknown as OutputDefinition
+  const def = workflow.definitions.subgraphs.find(
+    (d) => d.id === definition.id,
+  ) as unknown as OutputDefinition
   const byId = new Map(def.links.map((l) => [l.id, l]))
   // Load renumbers interior node ids, so name each source by its type.
   const types = new Map(
@@ -2945,7 +2948,15 @@ test.describe(
         return Number(graph.outputs[0].connect(sampler.outputs[0], sampler)?.id)
       })
     const hostOutputWires = (host: HostDoc) => {
-      const def = host.projection().definitions!.subgraphs![0] as {
+      const def = host
+        .projection()
+        .definitions!.subgraphs!.find(
+          (d) =>
+            typeof d === 'object' &&
+            d !== null &&
+            'id' in d &&
+            d.id === definition.id,
+        ) as {
         links: { target_id: number; target_slot: number }[]
       }
       return def.links
@@ -3017,18 +3028,39 @@ test.describe(
       }
     })
 
-    test('a cold reopen after the boundary reconnect shows each tab its own file', async ({
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045
+    test('after nested duplicate and Undo, only the reconnecting tab flags and saves the deleted wire', async ({
       newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(300000)
       const saved = seedWithTwoOutputsAndFanOut()
+      const child = {
+        ...structuredClone(definition),
+        id: '53000000-0000-4000-8000-000000000041',
+      }
+      saved.definitions.subgraphs.push(child)
+      const instance = structuredClone(
+        saved.nodes.find((n) => n.id === AGENT_SUBGRAPH_HOST_ID)!,
+      )
+      Object.assign(instance, {
+        id: 41,
+        type: child.id,
+        pos: [600, 800],
+        inputs: [],
+        outputs: [],
+      })
+      saved.definitions.subgraphs[0].nodes.push(
+        instance as unknown as (typeof definition.nodes)[number],
+      )
       const host = agentSubgraphHostDocFor(saved)
       const live = await openTwoTabs(
         newIsolatedContext,
         agentFlagEnabled,
         host,
         saved,
+        agentSubgraphNodeDefs,
+        false,
       )
       let files: [typeof seed, typeof seed]
       try {
@@ -3042,6 +3074,32 @@ test.describe(
               .toEqual(both),
           ),
         )
+        const nestedHosts = () =>
+          local.page.evaluate(() =>
+            window
+              .app!.rootGraph.nodes.filter((n) => n.isSubgraphNode())
+              .map((n) => String(n.id)),
+          )
+        await local.nodes.selectNode(HOST_ID)
+        await local.page.keyboard.press('ControlOrMeta+c')
+        await local.page.mouse.move(1200, 700)
+        await local.page.keyboard.press('ControlOrMeta+v')
+        await expect.poll(nestedHosts).toHaveLength(2)
+        await expect
+          .poll(() => live.sockets[0].heldClientOps().length)
+          .toBeGreaterThan(0)
+        live.sockets[0].releaseEveryHeldClientOp()
+        await local.nodes.selectNode(HOST_ID)
+        await local.page.keyboard.press('ControlOrMeta+z')
+        await expect.poll(nestedHosts).toEqual([HOST_ID])
+        await expect
+          .poll(() => live.sockets[0].heldClientOps().length)
+          .toBeGreaterThan(0)
+        live.sockets[0].releaseEveryHeldClientOp()
+        await Promise.all(
+          live.tabs.map(({ nodes }) => nodes.enterSubgraph(HOST_ID)),
+        )
+        await expect(notSentMark(local.page)).toHaveCount(0)
         live.broadcast(host.seedDefinition(withoutPeerOutputWire(saved)))
         await Promise.all(
           live.tabs.map(({ page }) =>
@@ -3054,6 +3112,9 @@ test.describe(
         await expect
           .poll(async () => (await slotState(local.page)).samplerTargets)
           .toEqual(both)
+        await expect(notSentMark(local.page)).toBeVisible({ timeout: 15_000 })
+        await expect(notSentMark(peer.page)).toHaveCount(0)
+        expect(await slotState(peer.page)).toEqual(retained)
         files = [
           await saveAndCapture(local.page, 'boundary-local'),
           await saveAndCapture(peer.page, 'boundary-peer'),
