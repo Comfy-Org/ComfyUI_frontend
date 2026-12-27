@@ -238,6 +238,97 @@ test(
   },
 )
 
+test(
+  'reuses the open Save As copy when a turn activates it again after two incomplete listings omit it',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page, draft }) => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5065152296
+    const { panel, topbar, chip, other, copyId, socket } = draft
+    const activateCopy = () =>
+      socket.send(
+        JSON.stringify({
+          type: 'agent_active_tab',
+          data: { workflow_id: copyId },
+        }),
+      )
+    await chip.click()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    const copyTab = topbar.getWorkflowTab(COPY)
+    const expectCopyChat = async () => {
+      await topbar.getWorkflowTab(other).click()
+      await expect(topbar.getActiveTab()).toHaveText(other)
+      await expect(panel.userMessageBubbles).toHaveCount(0)
+      await copyTab.click()
+      await expect(topbar.getActiveTab()).toHaveText(COPY)
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+    }
+    activateCopy()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+    await expectCopyChat()
+
+    // Each listing stops after a first page that does not hold the copy. Its
+    // one synthetic entry shows in the menu once the app has published it.
+    let incompleteListings = 0
+    const marker = (n: number) => `Listing marker ${n}`
+    await page.route(listing, async (route) => {
+      const url = new URL(route.request().url())
+      if (url.searchParams.has('name')) return route.fallback()
+      if (url.searchParams.has('offset'))
+        return route.fulfill({ status: 503, json: { error: 'unavailable' } })
+      const n = ++incompleteListings
+      await route.fulfill(
+        jsonRoute({
+          data: [{ id: `wf-listing-marker-${n}`, name: marker(n) }],
+          pagination: { offset: 0, limit: 100, total: 3, has_more: true },
+        }),
+      )
+    })
+    await topbar.getWorkflowTab(other).click()
+    await expect(topbar.getActiveTab()).toHaveText(other)
+    const workflowsMenu = panel.root.getByRole('menuitem', {
+      name: enMessages.agent.workflows,
+      exact: true,
+    })
+    await expect(panel.userMessageBubbles).toHaveCount(0)
+    const publishIncompleteListing = async (atLeast: number) => {
+      // The tab switch restores that tab's composer draft, which can wipe a
+      // freshly typed trigger, so retype until the mention menu is up.
+      await expect(async () => {
+        await panel.composer.fill('')
+        await panel.composer.pressSequentially('@')
+        await expect(workflowsMenu).toBeVisible({ timeout: 2000 })
+      }).toPass({ timeout: 30_000 })
+      await workflowsMenu.click()
+      await expect
+        .poll(() => incompleteListings)
+        .toBeGreaterThanOrEqual(atLeast)
+      await expect(async () => {
+        await expect(
+          panel.root.getByRole('menuitem', {
+            name: marker(incompleteListings),
+            exact: true,
+          }),
+        ).toBeVisible({ timeout: 1000 })
+      }).toPass({ timeout: 30_000 })
+      await panel.composer.press('Escape')
+      await expect(workflowsMenu).toHaveCount(0)
+    }
+    await publishIncompleteListing(1)
+    await publishIncompleteListing(2)
+
+    activateCopy()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
+    await expect(topbar.tabs).toHaveCount(2)
+    await expectCopyChat()
+    await expect(topbar.tabs).toHaveCount(2)
+    await panel.close()
+    await panel.open()
+    await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  },
+)
+
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5064006564
 const openers = [
   { via: 'tab', pick: (tab: Locator, _chip: Locator) => tab },

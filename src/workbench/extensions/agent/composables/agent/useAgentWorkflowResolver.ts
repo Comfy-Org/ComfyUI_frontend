@@ -30,6 +30,7 @@ type WorkflowResolverDeps = {
     | 'matchesWorkflow'
     | 'unbind'
     | 'followsSaveAs'
+    | 'saveAsCopyTabFor'
   >
   listCloudWorkflows: AgentRestClient['listCloudWorkflows']
   getCloudWorkflow: AgentRestClient['getCloudWorkflow']
@@ -505,6 +506,8 @@ export function useAgentWorkflowResolver({
       if (!bindingIsStale(workflowId, bound)) return bound
       bindings.unbind(bound.path)
     }
+    const copy = bindings.saveAsCopyTabFor(workflowId)
+    if (copy !== undefined) return copy
     for (const [name, id] of cloudIdsByName.value) {
       if (id !== workflowId) continue
       const matches = savedMatches(name, nameCandidates)

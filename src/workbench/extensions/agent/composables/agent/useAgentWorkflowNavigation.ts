@@ -359,6 +359,13 @@ export function useAgentWorkflowNavigation({
     return carrier !== undefined && carrier !== workflowId
   }
 
+  /** Binds `workflowId` to `tab`, or routes it there when a Save As copy carries the chat. */
+  function bindOrRouteCopy(workflowId: string, tab: ComfyWorkflow): void {
+    if (carriesSaveAsChat(tab, workflowId))
+      bindingStore.routeSaveAsCopy(tab, workflowId)
+    else bindingStore.bind(workflowId, tab.path)
+  }
+
   async function navigateToReferenceWorkflow(
     workflowId: string,
   ): Promise<void> {
@@ -375,11 +382,8 @@ export function useAgentWorkflowNavigation({
         warnWorkflowUnavailable()
         return
       }
-      if (
-        !bindingStore.followsSaveAs(workflowId) &&
-        !carriesSaveAsChat(target, workflowId)
-      )
-        bindingStore.bind(workflowId, target.path)
+      if (!bindingStore.followsSaveAs(workflowId))
+        bindOrRouteCopy(workflowId, target)
     } catch {
       warnWorkflowUnavailable()
     }
@@ -500,8 +504,7 @@ export function useAgentWorkflowNavigation({
     }
     await applyAnnouncedTabName(bound, data.name)
     if (stale()) return false
-    if (!carriesSaveAsChat(bound, data.workflow_id))
-      bindingStore.bind(data.workflow_id, bound.path)
+    bindOrRouteCopy(data.workflow_id, bound)
     showTurnOn(bound)
     if (ownsSession()) {
       takeTarget(bound)

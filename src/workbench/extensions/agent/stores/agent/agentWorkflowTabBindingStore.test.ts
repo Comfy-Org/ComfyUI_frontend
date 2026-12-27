@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, toRaw } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -640,6 +640,51 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(reloaded.followsSaveAs('wf-source')).toBe(false)
     expect(storedBindings()).not.toHaveProperty('wf-source')
     expect(reloaded.workflowIdFor(copyPath)).toBe('wf-copy')
+  })
+
+  it('routes the copy id to the Save As copy without moving the chat', async () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5065152296
+    const sourcePath = 'workflows/Source.json'
+    const copyPath = 'workflows/Source copy.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    expect(bindings.saveAsCopyTabFor('wf-copy')).toBeUndefined()
+    bindings.routeSaveAsCopy(copy, 'wf-copy')
+    bindings.routeSaveAsCopy(source, 'wf-elsewhere')
+    await nextTick()
+
+    expect(toRaw(bindings.saveAsCopyTabFor('wf-copy'))).toBe(copy)
+    expect(bindings.saveAsCopyTabFor('wf-elsewhere')).toBeUndefined()
+    expect(bindings.tabPathFor('wf-copy')).toBeUndefined()
+    expect(bindings.workflowIdFor(copyPath)).toBe('wf-source')
+    expect(bindings.followsSaveAs('wf-source')).toBe(true)
+    expect(storedBindings()).toEqual({
+      'wf-source': {
+        tabPath: copyPath,
+        graphId: OTHER_GRAPH_ID,
+        confirmedAt: expect.any(Number),
+        followsSaveAs: true,
+        copyId: 'wf-copy',
+      },
+    })
+
+    bindings.$dispose()
+    const reloaded = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    expect(toRaw(reloaded.saveAsCopyTabFor('wf-copy'))).toBe(copy)
+
+    copy.originalContent = JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })
+    expect(reloaded.saveAsCopyTabFor('wf-copy')).toBeUndefined()
   })
 
   it('leaves the chat in place when the source tab loaded another document', async () => {
