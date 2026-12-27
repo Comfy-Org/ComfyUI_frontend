@@ -68,7 +68,10 @@ import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpe
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { t } from '@/i18n'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import {
+  createTestNode,
+  createTestWidgetNode,
+} from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
@@ -77,6 +80,7 @@ import {
   LGraphEventMode,
   LGraphNode,
   LiteGraph,
+  Subgraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
@@ -150,6 +154,7 @@ import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
@@ -1363,6 +1368,110 @@ describe('ComfyApp', () => {
       expect(owned.subgraphs.has(subgraph.id)).toBe(true)
       expect(active.subgraphs.has(subgraph.id)).toBe(false)
       expect(app.rootGraph).toBe(active)
+    })
+
+    it('configures shared subgraphs once per load with links and peer nodes ready', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', app.createRootGraph())
+      const onConfigure = vi.fn()
+      class Target extends LGraphNode {
+        constructor() {
+          super('Target')
+          this.addInput('in', 'number')
+        }
+
+        override onConfigure() {
+          const link = this.getInputLink(0)
+          const peer = this.graph?.getNodeById(link?.origin_id)
+          onConfigure(link?.id, peer?.id)
+        }
+      }
+      LiteGraph.registerNodeType('test/linkedTarget', Target)
+      onTestFinished(() => {
+        delete LiteGraph.registered_node_types['test/linkedTarget']
+      })
+
+      const graph = createTestRootGraph()
+      const outer = graph.createSubgraph(createTestSubgraphData())
+      const leaf = graph.createSubgraph(createTestSubgraphData())
+      graph.add(createTestSubgraphNode(outer))
+      graph.add(createTestSubgraphNode(leaf))
+      outer.add(createTestSubgraphNode(leaf, { parentGraph: outer }))
+      const target = new Target()
+      leaf.add(target)
+      const peer = createTestWidgetNode(leaf)
+      const link = peer.connect(0, target, 0)
+      assert.exists(link)
+      const workflow = (value: string) => {
+        assert.exists(peer.widgets)
+        peer.widgets[0].value = value
+        peer.properties.label = value
+        return zComfyWorkflow.parse({ ...graph.serialize(), id: zeroUuid })
+      }
+      const first = workflow('first')
+      const second = workflow('second')
+      const configure = vi.spyOn(Subgraph.prototype, 'configure')
+      const load = async (data: ComfyWorkflowJSON, value: string) => {
+        configure.mockClear()
+        onConfigure.mockClear()
+        mockExtensionService.invokeExtensionsAsync.mockClear()
+        await app.loadGraphData(data, true, false, null)
+        expect(
+          configure.mock.calls.map(([definition]) => definition.id),
+        ).toEqual([leaf.id, outer.id])
+        expect(onConfigure).toHaveBeenCalledExactlyOnceWith(link.id, peer.id)
+        const root = app.rootGraph
+        const restored = root.subgraphs.get(leaf.id)?.getNodeById(peer.id)
+        assert.exists(restored)
+        expect(restored.widgets?.[0].value).toBe(value)
+        expect(restored.properties.label).toBe(value)
+        expect(useNodeDataStore().getNode(root.id, peer.id)).toBe(
+          restored._state,
+        )
+        expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
+          'afterConfigureGraph',
+          [],
+          expect.anything(),
+        )
+        return zComfyWorkflow.parse(root.serialize())
+      }
+
+      const saved = await load(first, 'first')
+      await load(second, 'second')
+      await load(saved, 'first')
+    })
+
+    it('registers subgraph types before extensions and still reports missing interior nodes', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', app.createRootGraph())
+      const graph = createTestRootGraph()
+      const definition = graph.createSubgraph(createTestSubgraphData())
+      const host = createTestSubgraphNode(definition)
+      graph.add(host)
+      const unknown = new LGraphNode('Missing', 'MissingInteriorNode')
+      definition.add(unknown)
+      const data = zComfyWorkflow.parse({ ...graph.serialize(), id: zeroUuid })
+      const before = vi.fn()
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook: string) => {
+          if (hook === 'beforeConfigureGraph')
+            before(LiteGraph.registered_node_types[definition.id]?.prototype)
+        },
+      )
+
+      await app.loadGraphData(data, true, false, null)
+
+      expect(before).toHaveBeenCalledExactlyOnceWith(expect.any(SubgraphNode))
+      expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
+        'afterConfigureGraph',
+        [
+          expect.objectContaining({
+            type: 'MissingInteriorNode',
+            nodeId: `${host.id}:${unknown.id}`,
+          }),
+        ],
+        expect.anything(),
+      )
     })
 
     it('describes each workflow load with the nodes of its root graph and subgraphs', async () => {
