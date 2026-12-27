@@ -4,6 +4,8 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { WorkspaceStore } from '@e2e/types/globals'
 import type { Locator, Page } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 export class Topbar {
   private readonly menuTrigger: Locator
   readonly newWorkflowButton: Locator
@@ -110,6 +112,13 @@ export class Topbar {
 
   getTab(index: number): Locator {
     return this.tabs.nth(index)
+  }
+
+  /** The tab mark that says "The Agent hasn't confirmed your edit". */
+  agentEditNotSentMark(): Locator {
+    return this.page
+      .getByTestId(TestIds.topbar.workflowTabStatus)
+      .and(this.page.getByLabel(enMessages.g.agentEditNotSent, { exact: true }))
   }
 
   /**
