@@ -26,6 +26,7 @@ import {
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
   readBoundaryDeclarations,
+  readInteriorNodeStampEntries,
   readInteriorNodeStamps,
   readSubgraphInteriorTypes,
   resolveBoundaryInput,
@@ -1172,6 +1173,99 @@ describe('readInteriorNodeStamps', () => {
       ).toEqual([40, 'peer', 'op-60'])
     },
   )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264207
+  const stampDoc = (
+    order: readonly string[],
+    stampFor: Record<string, unknown>,
+  ) => {
+    const doc = new Y.Doc()
+    for (const id of ['60', '61']) {
+      const node = new Y.Map<unknown>()
+      nodesMap(doc).set(id, node)
+      node.set('type', 'definition-e')
+    }
+    const stamps = doc.getMap<unknown>('__stamps')
+    for (const path of order)
+      stamps.set(JSON.stringify(['node', [path], '50']), stampFor[path])
+    return doc
+  }
+  const reopened = (doc: Y.Doc) => {
+    const copy = new Y.Doc()
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc))
+    return copy
+  }
+  const picked = (doc: Y.Doc) =>
+    readInteriorNodeStamps(doc).get('definition-e')?.get('50')
+  const OLDER: unknown = [20, 'peer', 'op-61']
+  const orders = [
+    { label: 'the malformed path first', order: ['60', '61'] },
+    { label: 'the malformed path last', order: ['61', '60'] },
+  ]
+
+  it.for(
+    [
+      { counter: 'fractional', stamp: [40.5, 'peer', 'op-60'] },
+      { counter: 'negative', stamp: [-40, 'peer', 'op-60'] },
+      { counter: 'unsafe', stamp: [2 ** 60, 'peer', 'op-60'] },
+      { counter: 'NaN', stamp: [Number.NaN, 'peer', 'op-60'] },
+      { counter: 'string', stamp: ['40', 'peer', 'op-60'] },
+    ].flatMap((malformed) =>
+      orders.map((order) => ({ ...malformed, ...order })),
+    ),
+  )(
+    'keeps an older well-formed stamp over a newer $counter counter visited with $label',
+    ({ stamp, order }) => {
+      const doc = stampDoc(order, { '60': stamp, '61': OLDER })
+      expect(picked(doc)).toEqual(OLDER)
+      expect(picked(reopened(doc))).toEqual(OLDER)
+    },
+  )
+
+  it('picks the same of two malformed stamps in either visit order', () => {
+    const stampFor = { '60': [40.5, 'peer', 'a'], '61': [-1, 'peer', 'b'] }
+    const [first, second] = orders.map(({ order }) =>
+      picked(stampDoc(order, stampFor)),
+    )
+    expect(first).toEqual(second)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264203
+  it.for([
+    {
+      label: 'whose root instance is gone',
+      change: (doc: Y.Doc) => nodesMap(doc).delete('60'),
+    },
+    {
+      label: 'written before its root instance was added again',
+      change: (doc: Y.Doc) =>
+        doc
+          .getMap<unknown>('__stamps')
+          .set(JSON.stringify(['node', '60']), [45, 'peer', 'readd-60']),
+    },
+  ])('keeps apart a stamp $label', ({ change }) => {
+    const doc = stampDoc(['60', '61'], {
+      '60': [40, 'peer', 'op-60'],
+      '61': OLDER,
+    })
+    change(doc)
+    const entries = readInteriorNodeStampEntries(doc)
+    expect(entries.byDefinition.get('definition-e')?.get('50')?.stamp).toEqual(
+      OLDER,
+    )
+    expect(entries.unattributed.get('50')?.stamp).toEqual([40, 'peer', 'op-60'])
+  })
+
+  it('attributes a stamp written in the batch that added its root instance', () => {
+    const doc = stampDoc(['60', '61'], {
+      '60': [40, 'peer', 'op-60'],
+      '61': OLDER,
+    })
+    doc
+      .getMap<unknown>('__stamps')
+      .set(JSON.stringify(['node', '60']), [40, 'peer', 'add-60'])
+    expect(picked(doc)).toEqual([40, 'peer', 'op-60'])
+  })
 })
 
 describe('resolveBoundaryInput', () => {

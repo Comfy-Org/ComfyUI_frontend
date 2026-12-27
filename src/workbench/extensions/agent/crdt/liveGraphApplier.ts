@@ -92,7 +92,8 @@ import {
   readDocInteriorHostPromotedNames,
   resolveBoundaryInput,
   readDocPromotedWidgets,
-  readInteriorNodeStamps,
+  laterStampEntry,
+  readInteriorNodeStampEntries,
   readReaddedInteriors,
   readReaddedPositionalInteriors,
   readRemovedSubgraphInteriors,
@@ -109,6 +110,7 @@ import type {
   DocItemId,
   BoundaryDeclarations,
   DocPromotedWidgets,
+  InteriorNodeStamp,
   InteriorLink,
   InteriorSlotNames,
   RemovedInteriors,
@@ -5850,28 +5852,38 @@ function liveNodeOf(
     : (subgraph.getNodeById(liveId) ?? undefined)
 }
 
+/**
+ * The latest removal of each node id outside definition `definitionId`: a
+ * root deletion or another definition's interior deletion, whichever stamp is
+ * later. A stamp written through an instance that is gone or replaced counts
+ * for its interior id too, unless `definitionId` also removed that id and the
+ * stamp could be its own.
+ */
 function removedOutside(
   doc: Y.Doc,
   removed: ReadonlyMap<string, RemovedInteriors>,
   definitionId: string,
 ): Map<string, Removal> {
   const stamps = doc.getMap<unknown>('__stamps')
-  const ids = new Map<string, Removal>()
+  const latest = new Map<string, InteriorNodeStamp>()
+  const offer = (id: string, entry: InteriorNodeStamp | undefined) => {
+    if (entry) latest.set(id, laterStampEntry(latest.get(id), entry))
+  }
   for (const id of removedKeys(nodesMap(doc))) {
     const key = JSON.stringify(['node', id])
-    ids.set(id, {
-      stamp: stampKeyOf(stamps.get(key)),
-      by: stamps._map.get(key)?.id,
-    })
+    offer(id, { stamp: stamps.get(key), key, by: stamps._map.get(key)?.id })
   }
-  const interiorStamps = readInteriorNodeStamps(doc)
+  const { byDefinition, unattributed } = readInteriorNodeStampEntries(doc)
+  const own = removed.get(definitionId)?.nodes
   for (const [id, interiors] of removed)
     if (id !== definitionId)
-      for (const node of interiors.nodes)
-        if (!ids.has(node))
-          ids.set(node, {
-            stamp: stampKeyOf(interiorStamps.get(id)?.get(node)),
-          })
+      for (const node of interiors.nodes) {
+        offer(node, byDefinition.get(id)?.get(node))
+        if (!own?.has(node)) offer(node, unattributed.get(node))
+      }
+  const ids = new Map<string, Removal>()
+  for (const [id, entry] of latest)
+    ids.set(id, { stamp: stampKeyOf(entry.stamp), by: entry.by })
   return ids
 }
 

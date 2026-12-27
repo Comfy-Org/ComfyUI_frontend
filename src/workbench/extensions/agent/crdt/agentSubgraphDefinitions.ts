@@ -437,45 +437,118 @@ function hasOpaqueValues(node: Y.Map<unknown>): boolean {
   return Array.isArray(values) && values.length > 0
 }
 
+/** A `["node", path, id]` stamp, its `__stamps` key and the item that wrote it. */
+export interface InteriorNodeStamp {
+  stamp: unknown
+  key: string
+  by?: Y.ID
+}
+
+/**
+ * Interior node stamps by resolved definition, and the stamps whose path no
+ * longer names that definition's current instance, by interior id.
+ */
+export interface InteriorNodeStampEntries {
+  byDefinition: Map<string, Map<string, InteriorNodeStamp>>
+  unattributed: Map<string, InteriorNodeStamp>
+}
+
 /** Latest `["node", path, id]` stamp per interior, by resolved definition; a deletion's for a deleted interior. */
 export function readInteriorNodeStamps(
   doc: Y.Doc,
 ): Map<string, Map<string, unknown>> {
   const result = new Map<string, Map<string, unknown>>()
-  const targets = readNodeStampTargets(doc)
-  if (targets.length === 0) return result
-  const interiorTypes = readSubgraphInteriorTypes(doc)
-  const stamps = doc.getMap<unknown>('__stamps')
-  for (const [path, id] of targets) {
-    const host = resolveHostDefinition(doc, interiorTypes, path)
-    if (typeof host !== 'string') continue
-    const byId = result.get(host) ?? new Map<string, unknown>()
-    const stamp = stamps.get(JSON.stringify(['node', path, id]))
-    byId.set(id, byId.has(id) ? laterStamp(byId.get(id), stamp) : stamp)
-    result.set(host, byId)
-  }
+  for (const [host, byId] of readInteriorNodeStampEntries(doc).byDefinition)
+    result.set(
+      host,
+      new Map([...byId].map(([id, entry]) => [id, entry.stamp] as const)),
+    )
   return result
 }
 
+/**
+ * {@link readInteriorNodeStamps} with each stamp's key and writing item. A
+ * stamp is attributed to the definition its path resolves to only when the
+ * root instance still exists and was not added after the stamp was written.
+ * Otherwise it went through an instance that is gone or was replaced, and it
+ * is kept apart in `unattributed`.
+ */
+export function readInteriorNodeStampEntries(
+  doc: Y.Doc,
+): InteriorNodeStampEntries {
+  const byDefinition = new Map<string, Map<string, InteriorNodeStamp>>()
+  const unattributed = new Map<string, InteriorNodeStamp>()
+  const targets = readNodeStampTargets(doc)
+  if (targets.length === 0) return { byDefinition, unattributed }
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  const stamps = doc.getMap<unknown>('__stamps')
+  for (const [path, id] of targets) {
+    const key = JSON.stringify(['node', path, id])
+    const entry: InteriorNodeStamp = {
+      stamp: stamps.get(key),
+      key,
+      by: stamps._map.get(key)?.id,
+    }
+    const host = resolveHostDefinition(doc, interiorTypes, path)
+    const rootAdded = stamps.get(JSON.stringify(['node', path[0]]))
+    if (typeof host !== 'string' || predatesRoot(entry.stamp, rootAdded)) {
+      unattributed.set(id, laterStampEntry(unattributed.get(id), entry))
+      continue
+    }
+    const byId = byDefinition.get(host) ?? new Map<string, InteriorNodeStamp>()
+    byId.set(id, laterStampEntry(byId.get(id), entry))
+    byDefinition.set(host, byId)
+  }
+  return { byDefinition, unattributed }
+}
+
+/** Whether `stamp` was written before the root instance's current addition. */
+function predatesRoot(stamp: unknown, rootAdded: unknown): boolean {
+  return isStampKey(stamp) && isStampKey(rootAdded) && stamp[0] < rootAdded[0]
+}
+
+/** A stamp the applier can order: a non-negative safe integer counter. */
 function isStampKey(value: unknown): value is StampKey {
   return (
     Array.isArray(value) &&
     value.length >= 3 &&
-    typeof value[0] === 'number' &&
+    Number.isSafeInteger(value[0]) &&
+    value[0] >= 0 &&
     typeof value[1] === 'string' &&
     typeof value[2] === 'string'
   )
 }
 
-/** The later of two stamps, a well-formed one over a malformed one. */
-function laterStamp(a: unknown, b: unknown): unknown {
-  if (!isStampKey(b)) return isStampKey(a) ? a : b
-  if (!isStampKey(a)) return b
+/**
+ * The later of two stamp entries, a well-formed stamp over a malformed one.
+ * Entries the stamps cannot order are decided by their serialized stamp and
+ * then their key, so every client picks the same one in any visit order.
+ */
+export function laterStampEntry(
+  a: InteriorNodeStamp | undefined,
+  b: InteriorNodeStamp,
+): InteriorNodeStamp {
+  if (!a) return b
+  const [aValid, bValid] = [isStampKey(a.stamp), isStampKey(b.stamp)]
+  if (aValid !== bValid) return aValid ? a : b
+  const order =
+    (aValid && bValid
+      ? compareStampKeys(a.stamp as StampKey, b.stamp as StampKey)
+      : codeUnitCompare(canonical(a.stamp), canonical(b.stamp))) ||
+    codeUnitCompare(a.key, b.key)
+  return order >= 0 ? a : b
+}
+
+function canonical(value: unknown): string {
   try {
-    return compareStampKeys(b, a) > 0 ? b : a
+    return JSON.stringify([value])
   } catch {
-    return a
+    return ''
   }
+}
+
+function codeUnitCompare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
 }
 
 /** Interior ids the document deleted and then added again. */
