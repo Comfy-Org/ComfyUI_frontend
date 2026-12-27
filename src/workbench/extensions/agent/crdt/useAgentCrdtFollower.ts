@@ -1769,6 +1769,14 @@ function startAgentCrdtFollower(
     lastFrameType.value = event.type
     retryFailedProjection(update.workflowId)
     const outcome = applyFrame(update)
+    // A later link can unlock a refused replacement after the pre-frame
+    // retry. Recheck the queue before the next turn captures its draft.
+    if (
+      outcome.applied &&
+      outcome.settledKeptFeed &&
+      outcome.failureCount === 0
+    )
+      retryFailedProjection(update.workflowId)
     armRefusedDeleteRetry(outcome)
     drainRejectedOps(update.workflowId)
     settleCatchUpProjection(update, outcome)

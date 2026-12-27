@@ -27,6 +27,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { setNodeTitle } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
@@ -450,11 +451,140 @@ async function saveAndReopen(
   return { saved, reopened }
 }
 
+async function replaceBothFeeds(page: Page, agentFlagEnabled: boolean) {
+  const { host, hostSocket, connectedInputs } = await openFollower(
+    page,
+    agentFlagEnabled,
+  )
+  hostSocket.send(host.apply([connect(31, 3, 0)]))
+  await waitForApplied(page, hostSocket)
+  expect(savedFeeds(host.projection())).toEqual([3, 2])
+  await expect.poll(() => switchFeeds(page)).toEqual([1, 2])
+
+  hostSocket.send(host.apply([connect(32, 4, 1)]))
+  await waitForApplied(page, hostSocket)
+  await expect.poll(() => switchFeeds(page)).toEqual([3, 4])
+  await expect(connectedInputs).toHaveCount(SWITCH_INPUTS.length)
+  return { host, hostSocket }
+}
+
+async function expectNextTurn(
+  page: Page,
+  hostSocket: AgentFollowerHostSocket,
+  sequence: number,
+  expectedFeeds: (number | null)[] = [3, 4],
+) {
+  const panel = new AgentPanel(page)
+  const ids = { thread_id: THREAD_ID, message_id: MESSAGE_ID }
+  hostSocket.send({
+    type: 'agent_message_done',
+    data: { ...ids, usage: null },
+  })
+  await panel.expectTurnSettled()
+  const next = {
+    ...ids,
+    message_id: '5426b3e0-4c1b-4b51-8f0e-7a2f5c9d1e13',
+  }
+  const posted = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' && request.url().endsWith('/messages'),
+  )
+  await mockAgentTurnApi(page, { ...next, workflow_id: WORKFLOW_ID })
+  await panel.sendMessage('Which nodes feed the Switch?')
+  const request = await posted
+  const body: {
+    workflow_id: string
+    draft?: { doc_seq: number; content: WorkflowJSON }
+  } = request.postDataJSON()
+  expect(body.workflow_id).toBe(WORKFLOW_ID)
+  expect(body.draft?.doc_seq).toBe(sequence)
+  if (!body.draft) throw new Error('Missing next-turn draft')
+  const feeds = savedFeeds(body.draft.content)
+  expect(feeds).toEqual(expectedFeeds)
+  await request.response()
+  const reply = `Switch inputs come from ${feeds
+    .map((feed) => feed ?? 'nothing')
+    .join(' and ')}.`
+  hostSocket.send({
+    type: 'agent_message_delta',
+    data: { ...next, delta: reply },
+  })
+  hostSocket.send({
+    type: 'agent_message_done',
+    data: { ...next, usage: null },
+  })
+  await expect(
+    panel.root.getByText(
+      `Switch inputs come from ${expectedFeeds
+        .map((feed) => feed ?? 'nothing')
+        .join(' and ')}.`,
+    ),
+  ).toBeVisible()
+}
+
 test.describe(
   'Agent replacement of a Switch input',
   { tag: ['@cloud', '@agent', '@canvas', '@vue-nodes'] },
   () => {
     // FRONT-5426 https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077#discussion_r5058747716
+    test('next turn receives both Switch replacements without a third frame', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { hostSocket } = await replaceBothFeeds(page, agentFlagEnabled)
+      await expectNextTurn(page, hostSocket, 3)
+    })
+
+    test('next turn receives both Switch replacements with a third frame', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, hostSocket } = await replaceBothFeeds(
+        page,
+        agentFlagEnabled,
+      )
+      hostSocket.send(host.apply([setNodeTitle(5, 'Replay marker')]))
+      await expect(
+        page.getByText('Replay marker', { exact: true }),
+      ).toBeVisible()
+      await expectNextTurn(page, hostSocket, 4)
+    })
+
+    test('next turn keeps a Switch input the user unplugged after both replacements', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, hostSocket } = await replaceBothFeeds(
+        page,
+        agentFlagEnabled,
+      )
+      await page.evaluate(
+        (switchId) =>
+          window.app!.graph.getNodeById(switchId)!.disconnectInput(1),
+        toNodeId(SWITCH_NODE),
+      )
+      await expect.poll(() => switchFeeds(page)).toEqual([3, null])
+      await expect(
+        page
+          .locator(`[data-node-id="${SWITCH_NODE}"]`)
+          .locator('.lg-slot--input.lg-slot--connected'),
+      ).toHaveCount(1)
+      // The host accepts the user's edit and sends it back as a new frame.
+      await expect
+        .poll(() => hostSocket.heldClientOps().map((op) => op.op))
+        .toContain('disconnect')
+      hostSocket.releaseHeldClientOps()
+      await waitForApplied(page, hostSocket)
+      expect(savedFeeds(host.projection())).toEqual([3, null])
+      await expect.poll(() => switchFeeds(page)).toEqual([3, null])
+      await expectNextTurn(page, hostSocket, 4, [3, null])
+      await expect.poll(() => switchFeeds(page)).toEqual([3, null])
+    })
+
     test('saved Switch restores the accepted cable on Undo and reopen', async ({
       page,
       agentFlagEnabled,

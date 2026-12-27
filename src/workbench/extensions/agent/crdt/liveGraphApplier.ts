@@ -278,6 +278,7 @@ export interface ApplyResult {
    * that attempt is swept as absent from the document.
    */
   replacementRemovals?: ReplacementRemovals
+  settledKeptFeed?: boolean
 }
 
 /** Root entities a replacement removes, captured on its first attempt. */
@@ -299,6 +300,7 @@ interface FrameFailures {
   settledInteriorLinks: Map<string, Set<string>>
   recoveredAdditions?: RecoveredAdditions
   replacementRemovals?: ReplacementRemovals
+  settledKeptFeed?: boolean
 }
 
 /**
@@ -1797,6 +1799,7 @@ export class LiveGraphApplier {
           ...(failures.recoveredAdditions && {
             recoveredAdditions: failures.recoveredAdditions,
           }),
+          ...(failures.settledKeptFeed && { settledKeptFeed: true }),
           ...(failures.replacementRemovals && {
             replacementRemovals: failures.replacementRemovals,
           }),
@@ -4737,6 +4740,8 @@ export class LiveGraphApplier {
       this.restoresSafely(graph, feed, context)
     if (refused.every(({ feed }) => restore(feed))) {
       for (const { key } of landed) this.keptFeeds.delete(key)
+      const frame = this.frameFailures.at(-1)
+      if (frame && landed.length > 0) frame.settledKeptFeed = true
       return
     }
     // A landed replacement left no room for a cable whose own replacement
