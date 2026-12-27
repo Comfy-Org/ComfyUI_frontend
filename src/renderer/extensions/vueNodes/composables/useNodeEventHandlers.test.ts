@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
@@ -8,6 +9,8 @@ import {
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
@@ -76,6 +79,23 @@ describe('useNodeEventHandlers', () => {
       expect(zIndexOf(graph, first) > zIndexOf(graph, second)).toBe(raised)
     },
   )
+
+  it('records a title edit in the undo history once the title is set', async () => {
+    const { first, handlers } = await setup()
+    const checkpoints: string[] = []
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: {
+        captureCanvasState: () => {
+          checkpoints.push(first.title)
+          return true
+        },
+      },
+    })
+
+    handlers.handleNodeTitleUpdate(first.id, 'Renamed')
+
+    expect(checkpoints).toEqual(['Renamed'])
+  })
 
   it('right click on a selected node keeps the multi-selection', async () => {
     const { canvas, first, second, handlers } = await setup()

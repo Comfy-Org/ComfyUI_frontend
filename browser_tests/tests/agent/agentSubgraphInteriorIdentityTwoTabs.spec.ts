@@ -86,6 +86,80 @@ function promptTexts(json: unknown): string[] {
     .sort((a, b) => a.localeCompare(b))
 }
 
+/** Each CLIPTextEncode in the open workflow's subgraph definition, text to id. */
+function promptIdsByText(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(() => {
+    const subgraph = [...window.app!.graph.subgraphs.values()].at(0)
+    return Object.fromEntries(
+      (subgraph?.nodes ?? [])
+        .filter((n) => n.type === 'CLIPTextEncode')
+        .map((n) => [
+          String(n.widgets?.find((w) => w.name === 'text')?.value),
+          String(n.id),
+        ]),
+    )
+  })
+}
+
+type DraftNode = {
+  id: unknown
+  type?: string
+  title?: string
+  widgets_values?: unknown
+}
+
+/** Per workflow draft in IndexedDB, the first subgraph definition's nodes. */
+async function draftSubgraphNodes(page: Page): Promise<DraftNode[][]> {
+  const payloads = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const request = indexedDB.open('comfy-workflow-drafts')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          if (!db.objectStoreNames.contains('payloads')) {
+            db.close()
+            resolve([])
+            return
+          }
+          const all = db
+            .transaction('payloads', 'readonly')
+            .objectStore('payloads')
+            .getAll()
+          all.onerror = () => reject(all.error)
+          all.onsuccess = () => {
+            db.close()
+            resolve(
+              (all.result as { data?: unknown }[])
+                .map((payload) => payload.data)
+                .filter((data): data is string => typeof data === 'string'),
+            )
+          }
+        }
+      }),
+  )
+  return payloads.map((data) => {
+    const workflow = JSON.parse(data) as {
+      definitions?: { subgraphs?: { nodes: DraftNode[] }[] }
+    }
+    return workflow.definitions?.subgraphs?.[0]?.nodes ?? []
+  })
+}
+
+/** Per workflow draft in IndexedDB, CLIPTextEncode text to node id. */
+async function draftPromptIds(page: Page): Promise<Record<string, string>[]> {
+  return (await draftSubgraphNodes(page)).map((nodes) =>
+    Object.fromEntries(
+      nodes
+        .filter((node) => node.type === 'CLIPTextEncode')
+        .map((node) => [
+          String((node.widgets_values as unknown[] | undefined)?.[0]),
+          String(node.id),
+        ]),
+    ),
+  )
+}
+
 /** Whether the canvas shows a subgraph rather than the root graph. */
 function openGraphIsSubgraph(page: Page): Promise<boolean> {
   return page.evaluate(() => {
@@ -440,6 +514,26 @@ function withAddedPrompt(
     pos: [pos[0], pos[1]],
     widgets_values: [text],
   })
+  return replaced as unknown as ExportedSubgraph
+}
+
+/**
+ * The host's current definition with interior `id` given `text`, as a
+ * whole-definition replacement from another tab delivers it.
+ */
+function withRetitledInterior(
+  host: HostDoc,
+  id: number,
+  text: string,
+): ExportedSubgraph {
+  const current = host.projection().definitions?.subgraphs?.[0]
+  if (!current) throw new Error('Missing definition')
+  const replaced = structuredClone(current) as unknown as {
+    nodes: { id: number; widgets_values?: unknown }[]
+  }
+  const node = replaced.nodes.find((n) => n.id === id)
+  if (!node) throw new Error(`Missing interior ${id}`)
+  node.widgets_values = [text]
   return replaced as unknown as ExportedSubgraph
 }
 
@@ -1141,6 +1235,286 @@ test.describe(
         await live.close()
       }
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+    // While the reloaded tab holds its deletion, a second tab replaces the
+    // same prompt under the same document id. When the host refuses the
+    // resend, the prompt that comes back must be the peer's replacement, built
+    // once, on both canvases and in the saved draft, never the deleted copy.
+    const peerReplacements = [
+      {
+        variant: 'ops',
+        pos: [1300, 1300] as [number, number],
+        replaceOn: (host: HostDoc, socket: AgentFollowerHostSocket) => {
+          socket.send(
+            host.apply([
+              {
+                op: 'delete_node',
+                path: [HOST_ID],
+                node_id: olderId,
+                removed_links: [],
+              },
+            ]),
+          )
+          socket.send(
+            host.apply([addPrompt(olderId, [1300, 1300], 'peer replacement')]),
+          )
+        },
+      },
+      {
+        // A whole-definition replacement keeps the canvas position, which is
+        // layout state outside the shared document.
+        variant: 'definition',
+        pos: REPLACEMENT_POS,
+        replaceOn: (host: HostDoc, socket: AgentFollowerHostSocket) => {
+          socket.send(
+            host.seedDefinition(
+              withRetitledInterior(host, olderId, 'peer replacement'),
+            ),
+          )
+        },
+      },
+    ]
+    for (const { variant, pos: replacedPos, replaceOn } of peerReplacements)
+      test(`a refused held deletion rebuilds a peer replacement of the same prompt (${variant})`, async ({
+        browser,
+        agentFlagEnabled,
+      }, testInfo) => {
+        test.setTimeout(240000)
+        const note = async (name: string, value: unknown) => {
+          await testInfo.attach(`${name}.json`, {
+            body: JSON.stringify(value, null, 2),
+            contentType: 'application/json',
+          })
+        }
+        const host = agentSubgraphHostDocFor(seed)
+        addOlderAndRestoreSeed(host)
+        const original = [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ]
+        const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+        const replaced = [...original, at(replacedPos, 'peer replacement')]
+        const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+        const live = await openTwoTabs(browser, agentFlagEnabled, host)
+        try {
+          await expectEveryTab(live.tabs, before)
+          const [local, peer] = live.tabs
+          const [socket, peerSocket] = live.sockets
+          const heldOpId = await deleteThenReloadOffline(local, socket, olderId)
+          await expectEveryTab([local], original)
+
+          // The second tab replaces the same prompt while the first is away.
+          replaceOn(host, peerSocket)
+          await expectEveryTab([peer], replaced)
+
+          socket.rejectHumanBatches(1, { held: true })
+          const framesBefore = socket.clientDocFrames().length
+          await reattach(local, socket)
+          await expect
+            .poll(() => socket.heldRejectionCount(), { timeout: 30_000 })
+            .toBe(1)
+          expect(sendsOf(socket, heldOpId, framesBefore)).toBe(1)
+          await note('held-local', await prompts(local.page))
+
+          socket.releaseRejections()
+          await expect(
+            local.page
+              .locator(toastSelector('error'))
+              .filter({ hasText: enMessages.agent.editRejected.generic }),
+          ).toBeVisible({ timeout: 15_000 })
+          await expectEveryTab([local, peer], replaced)
+          expect(promptTexts(host.projection())).toEqual(
+            [...texts, 'peer replacement'].sort(),
+          )
+          // Saved identity: the draft holds the replacement once, under the
+          // id the peer's canvas uses for it.
+          const ids = await Promise.all(
+            [local, peer].map(({ page }) => promptIdsByText(page)),
+          )
+          await note('live-ids', ids)
+          await expect
+            .poll(() => draftPromptIds(local.page), { timeout: 15_000 })
+            .toContainEqual(ids[0])
+          await note('drafts', await draftPromptIds(local.page))
+          expect(ids[0]).toEqual(ids[1])
+        } finally {
+          await live.close()
+        }
+      })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+    // As above, but the second tab edits its replacement again, retitling it
+    // and feeding it to the sampler, before the host refuses the resend. The
+    // refusal must bring back that latest edit, and reopening both tabs from
+    // the saved workflow must keep the text, the link and the document id.
+    const LATEST_TEXT = 'peer latest'
+    const LATEST_LINK_ID = 40
+    for (const { variant, pos: replacedPos, replaceOn } of peerReplacements)
+      test(`a refused held deletion keeps a peer's later edit of its replacement through undo and redo and reopen (${variant})`, async ({
+        browser,
+        agentFlagEnabled,
+      }, testInfo) => {
+        test.setTimeout(360000)
+        const note = async (name: string, value: unknown) => {
+          await testInfo.attach(`${name}.json`, {
+            body: JSON.stringify(value, null, 2),
+            contentType: 'application/json',
+          })
+        }
+        const host = agentSubgraphHostDocFor(seed)
+        addOlderAndRestoreSeed(host)
+        const original = [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ]
+        const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+        const replaced = [...original, at(replacedPos, 'peer replacement')]
+        const latest = [...original, at(replacedPos, LATEST_TEXT, true)]
+        const documentId = String(olderId)
+        let saved: typeof seed
+        const live = await openTwoTabs(browser, agentFlagEnabled, host)
+        try {
+          await expectEveryTab(live.tabs, before)
+          const [local, peer] = live.tabs
+          const [socket, peerSocket] = live.sockets
+          const heldOpId = await deleteThenReloadOffline(local, socket, olderId)
+          await expectEveryTab([local], original)
+
+          replaceOn(host, peerSocket)
+          await expectEveryTab([peer], replaced)
+          // The second peer edit, after the replacement and before the
+          // refusal: new text, and the replacement now feeds the sampler.
+          peerSocket.send(setText(host, olderId, LATEST_TEXT))
+          peerSocket.send(
+            host.apply([
+              {
+                op: 'connect',
+                path: [HOST_ID],
+                link_id: LATEST_LINK_ID,
+                from_node: olderId,
+                from_slot: 0,
+                to_node: 11,
+                to_slot: 1,
+                link_type: 'CONDITIONING',
+              },
+            ]),
+          )
+          await expectEveryTab([peer], latest)
+
+          socket.rejectHumanBatches(1, { held: true })
+          const framesBefore = socket.clientDocFrames().length
+          await reattach(local, socket)
+          await expect
+            .poll(() => socket.heldRejectionCount(), { timeout: 30_000 })
+            .toBe(1)
+          expect(sendsOf(socket, heldOpId, framesBefore)).toBe(1)
+          await note('held-local', await prompts(local.page))
+
+          socket.releaseRejections()
+          await expect(
+            local.page
+              .locator(toastSelector('error'))
+              .filter({ hasText: enMessages.agent.editRejected.generic }),
+          ).toBeVisible({ timeout: 15_000 })
+          await expectEveryTab([local, peer], latest)
+          expect(promptTexts(host.projection())).toEqual(
+            [
+              AGENT_SUBGRAPH_INITIAL_TEXT,
+              AGENT_SUBGRAPH_TWIN_TEXT,
+              LATEST_TEXT,
+            ].sort((a, b) => a.localeCompare(b)),
+          )
+          const ids = await Promise.all(
+            [local, peer].map(({ page }) => promptIdsByText(page)),
+          )
+          // Give history a visible local edit after reload. A no-op pair
+          // would otherwise pass even if the history stack were empty.
+          const marker = 'Local history marker'
+          const sibling = ids[0][AGENT_SUBGRAPH_INITIAL_TEXT]
+          const title = local.nodes
+            .getNodeLocator(sibling)
+            .getByTestId('node-title')
+          await local.nodes.renameNode(sibling, marker)
+          await expect(title).toHaveText(marker)
+          // The rename is committed with Enter in the title input; the
+          // keyboard Undo right after it must step back over that rename only.
+          await local.page.keyboard.press('Control+z')
+          await expect(title).toBeVisible()
+          await expect(title).not.toHaveText(marker)
+          const afterUndo = await prompts(local.page)
+          await note('after-undo', afterUndo)
+          expect.soft(afterUndo).toEqual(latest)
+          await local.page.keyboard.press('Control+y')
+          await expect.soft(title).toHaveText(marker)
+          expect.soft(await prompts(local.page)).toEqual(latest)
+          expect.soft(await prompts(peer.page)).toEqual(latest)
+          expect.soft(await promptIdsByText(local.page)).toEqual(ids[0])
+          expect.soft(await positiveLinkId(local.page)).toBe(LATEST_LINK_ID)
+          await note('live-ids', ids)
+          expect(ids.map((byText) => byText[LATEST_TEXT])).toEqual([
+            documentId,
+            documentId,
+          ])
+          await expect.soft
+            .poll(() => draftPromptIds(local.page), { timeout: 15_000 })
+            .toContainEqual(ids[0])
+          // The saved draft, read separately from the canvas: one workflow
+          // keeps both the redone rename and the peer's latest replacement.
+          await expect
+            .poll(
+              async () =>
+                (await draftSubgraphNodes(local.page)).some(
+                  (nodes) =>
+                    nodes.some(
+                      (n) => String(n.id) === sibling && n.title === marker,
+                    ) &&
+                    nodes.some(
+                      (n) =>
+                        String(n.id) === documentId &&
+                        (n.widgets_values as unknown[] | undefined)?.[0] ===
+                          LATEST_TEXT,
+                    ),
+                ),
+              { timeout: 15_000 },
+            )
+            .toBe(true)
+          await note('drafts', await draftSubgraphNodes(local.page))
+          saved = await local.page.evaluate(
+            ([seed]) => window.app!.graph.serialize() as unknown as typeof seed,
+            [seed],
+          )
+        } finally {
+          await live.close()
+        }
+
+        // Reopen both tabs from the workflow the refused tab saved.
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          await expectEveryTab(reopened.tabs, latest)
+          const ids = await Promise.all(
+            reopened.tabs.map(({ page }) => promptIdsByText(page)),
+          )
+          expect(
+            await Promise.all(
+              reopened.tabs.map(({ page }) => positiveLinkId(page)),
+            ),
+          ).toEqual([LATEST_LINK_ID, LATEST_LINK_ID])
+          await note('reopened-ids', ids)
+          expect(ids.map((byText) => byText[LATEST_TEXT])).toEqual([
+            documentId,
+            documentId,
+          ])
+          expect(ids[0]).toEqual(ids[1])
+        } finally {
+          await reopened.close()
+        }
+      })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437836
     // The host applied the deletion but its result never reached the tab.

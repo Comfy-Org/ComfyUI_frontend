@@ -1,6 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { createSharedComposable } from '@vueuse/core'
 
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
@@ -48,6 +49,11 @@ function useNodeEventHandlersIndividual() {
     if (node.isSubgraphNode()) {
       node.subgraph.name = newTitle
     }
+
+    // The title is committed from a text input, which the history's key and
+    // mouse checkpoints skip, so record it here. Otherwise the next Undo steps
+    // over the rename and discards it with the edit before it.
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 
   /**
