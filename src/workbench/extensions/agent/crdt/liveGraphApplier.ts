@@ -3149,6 +3149,7 @@ export class LiveGraphApplier {
     if (!interiorLinkAdds?.size && (rollback || !this.ambiguousFeeds.size))
       return
     const boundaries = readBoundaryDeclarations(doc)
+    const outputBoundaries = readBoundaryDeclarations(doc, 'outputs')
     const linkAdds = mergeInteriorKeys(
       interiorLinkAdds,
       rollback ? new Map() : this.takeAgreedFeeds(boundaries),
@@ -3163,6 +3164,7 @@ export class LiveGraphApplier {
       const finished = this.try(context, () =>
         this.buildInteriorLink({
           boundaries,
+          outputBoundaries,
           subgraph: add.subgraph,
           definitionId: add.definitionId,
           key: add.key,
@@ -3517,10 +3519,76 @@ export class LiveGraphApplier {
     )
   }
 
+  /**
+   * Builds a document link from an interior node into a boundary output. The
+   * output is resolved from the definition's output declaration, as a
+   * boundary input is, and joined through `SubgraphOutput.connect`, which
+   * replaces whatever fed that output before. An output already fed by the
+   * same node and slot is left alone, so a replayed frame is a no-op.
+   */
+  private buildInteriorOutputLink({
+    outputBoundaries,
+    subgraph,
+    definitionId,
+    link,
+    slotNames,
+  }: InteriorLinkBuild): void {
+    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
+    const originSlot = origin
+      ? liveOutputSlot(
+          origin,
+          slotNames?.get(link.origin)?.outputs,
+          link.originSlot,
+        )
+      : -1
+    const slot = origin?.outputs[originSlot]
+    const definition = subgraph.rootGraph.subgraphs.get(definitionId)
+    const output = resolveBoundaryInput({
+      declarations: outputBoundaries,
+      definitionId,
+      index: link.targetSlot,
+      slots: definition?.outputNode.slots,
+    })
+    const typeCompatible =
+      !!slot && !!output && LiteGraph.isValidConnection(slot.type, output.type)
+    if (!origin || !slot || !output || !typeCompatible) {
+      this.reportOnce(
+        `interior-link:${definitionId}:${link.id}`,
+        `Cannot resolve document interior link ${link.id} on the canvas`,
+        'agent_graph_link_unresolved',
+        {
+          definitionId,
+          linkId: link.id,
+          originFound: origin !== null,
+          outputFound: !!output,
+          typeCompatible,
+        },
+      )
+      return
+    }
+    const fed = output
+      .getLinks()
+      .some(
+        (live) =>
+          live.origin_id === origin.id && live.origin_slot === originSlot,
+      )
+    if (fed || output.connect(slot, origin)) return
+    this.reportOnce(
+      `interior-link:${definitionId}:${link.id}`,
+      `Live graph refused document interior link ${link.id}`,
+      'agent_graph_link_refused',
+      { definitionId, linkId: link.id },
+    )
+  }
+
   private buildInteriorLink(build: InteriorLinkBuild): void {
     const { subgraph, definitionId, link, slotNames } = build
     if (link.origin === String(SUBGRAPH_INPUT_ID)) {
       this.buildInteriorInputLink(build)
+      return
+    }
+    if (link.target === String(SUBGRAPH_OUTPUT_ID)) {
+      this.buildInteriorOutputLink(build)
       return
     }
     if (isInteriorIoEndpoint(link)) return
@@ -5191,6 +5259,8 @@ interface InteriorAdd<T> {
 
 interface InteriorLinkBuild {
   boundaries: BoundaryDeclarations
+  /** Boundary output declarations, resolved like `boundaries`. */
+  outputBoundaries: BoundaryDeclarations
   subgraph: LGraph
   definitionId: string
   key: string
