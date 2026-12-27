@@ -3326,6 +3326,232 @@ test.describe(
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26097
+    // The saved replacement wins on the first reopen against a document that
+    // never received it. The reopened canvas is then edited and saved again
+    // while the document still holds the replaced link. `sibling` edits an
+    // encoder the reopened canvas added, which the document accepts, so it has
+    // moved on but still lacks the replacement: the second reopen must keep
+    // only the seed encoder on the input. `disconnect` is the control: the
+    // user deliberately empties the input, so neither encoder may come back.
+    const SIBLING_TEXT = 'a sibling edited after the saved replacement won'
+    const STALE_LINKS = ['new CLIPTextEncode:0->new KSampler:1']
+    interface SecondEdit {
+      host: HostDoc
+      tabs: [Tab, Tab]
+      sampler: string
+      sibling: string
+    }
+    /** Every interior link into `sampler`'s positive input on `tab`. */
+    function positiveSources({ page }: Tab, sampler: string) {
+      return page.evaluate(
+        ({ id, seedEncoder }) => {
+          const graph = window.app!.canvas.graph!
+          const g = graph.rootGraph.subgraphs.get(graph.id)!
+          const input = g.getNodeById(id)?.inputs[1]
+          const label = (origin: string | number) =>
+            String(origin) === seedEncoder ? 'seed encoder' : 'peer encoder'
+          const into = [...g.links.values()]
+            .filter(
+              (link) =>
+                String(link.target_id) === String(id) && link.target_slot === 1,
+            )
+            .map((link) => label(link.origin_id))
+          if (!input) return { feed: 'missing', into }
+          if (input.link == null) return { feed: 'empty', into }
+          const link = g.links.get(input.link)
+          return { feed: link ? label(link.origin_id) : 'dangling', into }
+        },
+        { id: toNodeId(sampler), seedEncoder: INTERIOR_ID },
+      )
+    }
+    function encoderText({ page }: Tab, id: string) {
+      return page.evaluate(
+        (id) =>
+          window
+            .app!.canvas.graph!.getNodeById(id)
+            ?.widgets?.find((w) => w.name === 'text')?.value,
+        toNodeId(id),
+      )
+    }
+    async function editSibling({ host, tabs, sibling }: SecondEdit) {
+      const box = tabs[1].nodes
+        .getNodeLocator(sibling)
+        .getByRole('textbox', { name: 'text', exact: true })
+      await box.fill(SIBLING_TEXT)
+      await box.blur()
+      await expect
+        .poll(async () => {
+          drain(tabs[1])
+          return Promise.all(tabs.map((tab) => encoderText(tab, sibling)))
+        })
+        .toEqual([SIBLING_TEXT, SIBLING_TEXT])
+      expect(rejectedHumanOps(tabs[1])).toEqual([])
+      const docEncoder = zComfyWorkflow
+        .parse(host.projection())
+        .definitions!.subgraphs[0].nodes.find((n) => String(n.id) === sibling)
+      expect(JSON.stringify(docEncoder?.widgets_values)).toContain(SIBLING_TEXT)
+    }
+    async function disconnectPositive({ tabs, sampler }: SecondEdit) {
+      await tabs[1].page.evaluate(
+        (id) => window.app!.canvas.graph!.getNodeById(id)!.disconnectInput(1),
+        toNodeId(sampler),
+      )
+      drain(tabs[1])
+      expect(await positiveSources(tabs[1], sampler)).toEqual({
+        feed: 'empty',
+        into: [],
+      })
+    }
+    for (const { variant, step, edit, sources, text } of [
+      {
+        variant: 'sibling',
+        step: 'the second tab edits the encoder it added and the document accepts it',
+        edit: editSibling,
+        sources: { feed: 'seed encoder', into: ['seed encoder'] },
+        text: SIBLING_TEXT,
+      },
+      {
+        variant: 'disconnect',
+        step: 'the second tab deliberately disconnects the input',
+        edit: disconnectPositive,
+        sources: { feed: 'empty', into: [] },
+        text: '',
+      },
+    ] as const) {
+      test(`FE-5428 a second save after a saved replacement won keeps only the accepted source when reopened against the older document (${variant})`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(300000)
+        const host = agentSubgraphHostDoc()
+        const { tabs, close } = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+        )
+        const [a, b] = tabs
+        let saved: WorkflowJSON
+        let sampler = ''
+        try {
+          sampler =
+            await test.step('a link added inside the subgraph on the second tab reaches the first', async () => {
+              await deliverPeerLink(b, a, 900)
+              return a.page.evaluate((seedIds) => {
+                const graph = window.app!.canvas.graph!
+                return String(
+                  graph.nodes.find(
+                    (n) =>
+                      n.type === 'KSampler' && !seedIds.includes(String(n.id)),
+                  )!.id,
+                )
+              }, a.seedIds)
+            })
+
+          saved =
+            await test.step('the first tab feeds that input from the seed encoder and saves before the document receives it', async () => {
+              await humanConnect(a.page, INTERIOR_ID, sampler, 1)
+              await expect
+                .poll(() => a.socket.heldClientOps().length)
+                .toBeGreaterThan(0)
+              expect((await positiveSources(a, sampler)).feed).toBe(
+                'seed encoder',
+              )
+              expect(documentShape(host).links).toEqual(STALE_LINKS)
+              return savedCanvas(a.page)
+            })
+        } finally {
+          await close()
+        }
+
+        let sibling = ''
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          const [first, second] = reopened.tabs
+          sibling =
+            await test.step('the saved replacement wins on the first reopen', async () => {
+              const before = (await canvasShape(first.page, first.seedIds))
+                .nodes.length
+              const added = await humanAdd(
+                second.page,
+                'CLIPTextEncode',
+                [100, 1200],
+              )
+              await expect
+                .poll(async () => {
+                  drain(second)
+                  return (await canvasShape(first.page, first.seedIds)).nodes
+                    .length
+                })
+                .toBe(before + 1)
+              await Promise.all(reopened.tabs.map(({ page }) => redraw(page)))
+              expect(
+                await Promise.all(
+                  reopened.tabs.map((tab) => positiveSources(tab, sampler)),
+                ),
+              ).toEqual([
+                { feed: 'seed encoder', into: ['seed encoder'] },
+                { feed: 'seed encoder', into: ['seed encoder'] },
+              ])
+              expect(documentShape(host).links).toEqual(STALE_LINKS)
+              return added
+            })
+
+          await test.step(step, () =>
+            edit({ host, tabs: reopened.tabs, sampler, sibling }),
+          )
+
+          saved =
+            await test.step('the second tab saves again while the document still holds the replaced link', async () => {
+              expect(documentShape(host).links).toEqual(STALE_LINKS)
+              return savedCanvas(second.page)
+            })
+        } finally {
+          await reopened.close()
+        }
+
+        await test.step('two fresh tabs reopening the second save against the older document keep only the accepted source', async () => {
+          const fresh = await openTwoTabs(
+            browser,
+            agentFlagEnabled,
+            host,
+            saved,
+          )
+          try {
+            const [first, second] = fresh.tabs
+            const before = (await canvasShape(first.page, first.seedIds)).nodes
+              .length
+            await humanAdd(second.page, 'CLIPTextEncode', [100, 1500])
+            await expect
+              .poll(async () => {
+                drain(second)
+                return (await canvasShape(first.page, first.seedIds)).nodes
+                  .length
+              })
+              .toBe(before + 1)
+            await Promise.all(fresh.tabs.map(({ page }) => redraw(page)))
+            expect(
+              await Promise.all(
+                fresh.tabs.map((tab) => positiveSources(tab, sampler)),
+              ),
+            ).toEqual([sources, sources])
+            expect(
+              await Promise.all(
+                fresh.tabs.map((tab) => encoderText(tab, sibling)),
+              ),
+            ).toEqual([text, text])
+          } finally {
+            await fresh.close()
+          }
+        })
+      })
+    }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26097
     // The saved replacement's live id is a fresh local id, never a document
     // key. After the save, the host creates and deletes an unrelated link
     // between two other nodes. `collision` gives that link the saved
