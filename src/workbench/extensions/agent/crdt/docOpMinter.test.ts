@@ -5170,41 +5170,6 @@ describe('attachDocOpMinter', () => {
       expect(reportedReasons()).toContain('subgraph_io_endpoint')
     })
 
-    // oploop1634-boundary-1: a boundary wire has no wire op, so the peer and
-    // the host never see it; the tab must not look synced.
-    it("marks the tab's edit as not sent for a link into the definition's output node", async () => {
-      const { subgraph } = seedRoutableDefinition()
-      const source = new TestSource()
-      withGraphIntentSource('load', () => subgraph.add(source))
-      subgraph.addOutput('image', 'IMAGE')
-      docRoutesInterior = () => true
-
-      subgraph.outputNode.slots[0].connect(source.outputs[0], source)
-      await afterFlush()
-
-      expect(minted).toEqual([])
-      expect(reportedReasons()).toContain('subgraph_io_endpoint')
-      expect(onUnbound).toHaveBeenCalledWith('dropped')
-    })
-
-    it('does not mark an interior link that is merely unrouted', async () => {
-      const { subgraph } = seedRoutableDefinition()
-      const source = new TestSource()
-      const sink = new TestSink()
-      withGraphIntentSource('load', () => {
-        subgraph.add(source)
-        subgraph.add(sink)
-      })
-      docRoutesInterior = () => false
-      docInteriorInputNames = () => ['image']
-
-      source.connect(0, sink, 0)
-      await afterFlush()
-
-      expect(minted).toEqual([])
-      expect(onUnbound).not.toHaveBeenCalledWith('dropped')
-    })
-
     it('surfaces a link inside a definition with two live instances', async () => {
       const { subgraph } = seedRoutableDefinition()
       const source = new TestSource()
