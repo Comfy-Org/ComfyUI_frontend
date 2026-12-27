@@ -818,12 +818,15 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
 
   function settleResult(batch: InFlight, result: OpsResultView): void {
     retire(batch, 1)
+    // An earlier page may already have sent a restored batch, so its first
+    // send here is a resend too: a skipped op may be that page's lost send.
+    const resent = batch.sends > 1 || batch.restored === true
     settle(
       {
         state: 'acknowledged',
         ops: batch.ops,
         result,
-        ...(batch.sends > 1 && { resent: true }),
+        ...(resent && { resent: true }),
       },
       'host_result',
     )

@@ -2591,6 +2591,26 @@ describe('createOpSender', () => {
       expect(sent.map(({ tab }) => tab)).toEqual([EARLIER_TAB, 'tab-9'])
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437836
+    it("settles a restored op's first result as a resend, so a skipped op stays in doubt", () => {
+      const [held] = restoredOps(90)
+      sender.restore(WORKFLOW, [held])
+      resultListener?.({ ok: true, applied: [], skipped: [held.op_id] })
+
+      expect(sent).toHaveLength(1)
+      expect(settled).toEqual([
+        expect.objectContaining({ state: 'acknowledged', resent: true }),
+      ])
+    })
+
+    it("does not settle a fresh op's first result as a resend", () => {
+      sender.enqueue([addNode(2)])
+      const [wire] = sent[0].ops
+      resultListener?.({ ok: true, applied: [], skipped: [wire.op_id] })
+
+      expect(settled).toEqual([expect.not.objectContaining({ resent: true })])
+    })
+
     it("never sends another user's op", () => {
       sender.restore(WORKFLOW, restoredOps(90, 'human:other-user:tab-0'))
 
