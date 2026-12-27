@@ -284,7 +284,7 @@ async function driveThroughDuplicateInsert(
   }
 }
 
-interface RejectedWidgetEditHandles extends DuplicateInsertHandles {
+interface WidgetEditHandles extends DuplicateInsertHandles {
   accepted?: Awaited<ReturnType<typeof exportGraph>>
   seedInput: Locator
 }
@@ -306,6 +306,28 @@ async function exportGraph(page: Page, name: string) {
   const { id, extra, ...graph } = workflow
   const { scale: _scale, offset: _offset, ...viewport } = extra?.ds ?? {}
   return { file, id, graph: { ...graph, extra: { ...extra, ds: viewport } } }
+}
+
+async function reopenExport(
+  page: Page,
+  { seedInput, vueNodes, copyBNodeId }: WidgetEditHandles,
+  source: Awaited<ReturnType<typeof exportGraph>>,
+  expectedSeed: number,
+) {
+  const seed = source.graph.nodes.find(
+    (n) => String(n.id) === copyBNodeId,
+  )?.widgets_values
+  expect(Array.isArray(seed) && seed[0]).toBe(expectedSeed)
+  await page.reload()
+  await new Topbar(page).newWorkflowButton.click()
+  await expect(vueNodes.nodes).toHaveCount(0)
+  await page.locator('#comfy-file-input').setInputFiles(source.file)
+  await expect(vueNodes.nodes).toHaveCount(6)
+  await page.getByRole('button', { name: 'Fit View (.)', exact: true }).click()
+  await expect(seedInput).toHaveValue(String(expectedSeed))
+  await expect(vueNodes.nodes.locator('textarea').first()).toHaveValue(
+    EDITED_TEXT,
+  )
 }
 
 async function capturePromptSubmissions(page: Page) {
@@ -406,14 +428,17 @@ async function finishTurn(
   return queue
 }
 
-async function driveThroughRejectedWidgetEdit(
+async function driveThroughWidgetEdit(
   page: Page,
   getAgentSocket: () => Promise<WebSocketRoute>,
   turn?: { scenario: Scenario; getWebSocket: () => Promise<WebSocketRoute> },
-  delayedSocket?: () => Promise<WebSocketRoute>,
-): Promise<RejectedWidgetEditHandles> {
+  delayed?: {
+    getWebSocket: () => Promise<WebSocketRoute>
+    outcome: 'accept' | 'refuse'
+  },
+): Promise<WidgetEditHandles> {
   const types = { ...catalog.types }
-  if (delayedSocket) delete types.KSampler
+  if (delayed?.outcome === 'refuse') delete types.KSampler
   const handles = await driveThroughDuplicateInsert(page, getAgentSocket, {
     types,
   })
@@ -435,7 +460,7 @@ async function driveThroughRejectedWidgetEdit(
     .getByRole('spinbutton', { name: 'seed', exact: true })
 
   let pending: (() => void) | undefined
-  if (delayedSocket) {
+  if (delayed) {
     const prompt = vueNodes.nodes.locator('textarea').first()
     await expect(prompt).toHaveValue(PROMPT_TEXT)
     const start = outboundFrames.length
@@ -463,13 +488,13 @@ async function driveThroughRejectedWidgetEdit(
   const framesBeforeEdit = outboundFrames.length
   await seedInput.fill(String(EDITED_SEED_VALUE))
   await seedInput.blur()
-  if (pending && delayedSocket) {
+  if (pending && delayed) {
     await nextFrame(page)
     const queue = await finishTurn(
       page,
       socket,
       'decline then Stop',
-      delayedSocket,
+      delayed.getWebSocket,
     )
     await expect(queue.jobRow('approved-run')).toHaveCount(0)
     await queue.overlayToggle.click()
@@ -502,12 +527,17 @@ async function driveThroughRejectedWidgetEdit(
     )
     .find((frame) => frame.type === 'doc_ops')
   if (!opsFrame) throw new Error('expected a doc_ops frame for the widget edit')
-  if (delayedSocket) {
-    const { result } = handles.host.applyWire(opsFrame.data.ops)
-    expect(result).toMatchObject({
-      data: { failed: { code: 'opaque_widgets' } },
-    })
+  if (delayed) {
+    const { result, update } = handles.host.applyWire(opsFrame.data.ops)
+    if (delayed.outcome === 'refuse') {
+      expect(result).toMatchObject({
+        data: { failed: { code: 'opaque_widgets' } },
+      })
+    } else {
+      expect(update).not.toBeNull()
+    }
     socket.send(JSON.stringify(result))
+    if (update) socket.send(JSON.stringify(update))
     await nextFrame(page)
     await nextFrame(page)
     return { ...handles, seedInput, accepted }
@@ -548,7 +578,36 @@ test.describe(
     test.use({ connectWebSocketToServer: false })
     test.describe.configure({ timeout: 60_000 })
 
-    test('FRONT-5440 waits for confirmation after Stop and reopens both exports with the confirmed seed', async ({
+    test(`FRONT-5440 waits after Stop and reopens the confirmed seed (accept)`, async ({
+      page,
+      getAgentSocket,
+      getWebSocket,
+    }) => {
+      test.setTimeout(300_000)
+      test.info().annotations.push({
+        type: 'issue',
+        description: 'https://linear.app/comfyorg/issue/FRONT-5440',
+      })
+      const downloads: string[] = []
+      page.on('download', (file) => downloads.push(file.suggestedFilename()))
+      const prompts = await capturePromptSubmissions(page)
+      const handles = await driveThroughWidgetEdit(
+        page,
+        getAgentSocket,
+        undefined,
+        {
+          getWebSocket,
+          outcome: 'accept',
+        },
+      )
+      await expect(handles.seedInput).toHaveValue(String(EDITED_SEED_VALUE))
+      const retry = await exportGraph(page, 'retry')
+      await reopenExport(page, handles, retry, EDITED_SEED_VALUE)
+      expect(downloads).toHaveLength(1)
+      expect(prompts).toEqual([])
+    })
+
+    test(`FRONT-5440 waits after Stop and reopens the confirmed seed (refuse)`, async ({
       page,
       getAgentSocket,
       getWebSocket,
@@ -559,44 +618,31 @@ test.describe(
         type: 'issue',
         description: 'https://linear.app/comfyorg/issue/FRONT-5440',
       })
+      const downloads: string[] = []
+      page.on('download', (file) => downloads.push(file.suggestedFilename()))
       const prompts = await capturePromptSubmissions(page)
-      const { seedInput, vueNodes, copyBNodeId } =
-        await driveThroughRejectedWidgetEdit(
-          page,
-          getAgentSocket,
-          undefined,
+      const handles = await driveThroughWidgetEdit(
+        page,
+        getAgentSocket,
+        undefined,
+        {
           getWebSocket,
-        )
+          outcome: 'refuse',
+        },
+      )
       await expect(
         toast.toastErrors.filter({
           hasText: 'Widget edit was rejected and was not saved',
         }),
       ).toBeVisible()
-      await expect(seedInput).toHaveValue(String(SEED_VALUE))
+      await expect(handles.seedInput).toHaveValue(String(SEED_VALUE))
       const retry = await exportGraph(page, 'retry')
       const settled = await exportGraph(page, 'settled')
       expect(retry.graph).toEqual(settled.graph)
-      const reopen = async (source: typeof retry) => {
-        const seed = source.graph.nodes.find(
-          (n) => String(n.id) === copyBNodeId,
-        )?.widgets_values
-        expect(Array.isArray(seed) && seed[0]).toBe(SEED_VALUE)
-        await page.reload()
-        await new Topbar(page).newWorkflowButton.click()
-        await expect(vueNodes.nodes).toHaveCount(0)
-        await page.locator('#comfy-file-input').setInputFiles(source.file)
-        await expect(vueNodes.nodes).toHaveCount(6)
-        await page
-          .getByRole('button', { name: 'Fit View (.)', exact: true })
-          .click()
-        await expect(seedInput).toHaveValue(String(SEED_VALUE))
-        await expect(vueNodes.nodes.locator('textarea').first()).toHaveValue(
-          EDITED_TEXT,
-        )
-        expect(prompts).toEqual([])
-      }
-      await reopen(retry)
-      await reopen(settled)
+      await reopenExport(page, handles, retry, SEED_VALUE)
+      await reopenExport(page, handles, settled, SEED_VALUE)
+      expect(downloads).toHaveLength(2)
+      expect(prompts).toEqual([])
     })
 
     test('two insert_workflow calls with different op ids leave two copies of the template clear of each other', async ({
@@ -667,11 +713,14 @@ test.describe(
         toast,
       }) => {
         const prompts = await capturePromptSubmissions(page)
-        const { vueNodes, seedInput, accepted } =
-          await driveThroughRejectedWidgetEdit(page, getAgentSocket, {
+        const { vueNodes, seedInput, accepted } = await driveThroughWidgetEdit(
+          page,
+          getAgentSocket,
+          {
             scenario,
             getWebSocket,
-          })
+          },
+        )
         await expect(
           toast.toastErrors.filter({
             hasText: 'Widget edit was rejected and was not saved',
@@ -703,8 +752,10 @@ test.describe(
       toast,
       getAgentSocket,
     }) => {
-      const { host, seedInput, copyBNodeId } =
-        await driveThroughRejectedWidgetEdit(page, getAgentSocket)
+      const { host, seedInput, copyBNodeId } = await driveThroughWidgetEdit(
+        page,
+        getAgentSocket,
+      )
 
       // The refused register is put back from the document, so the widget
       // the human is looking at and the document a subsequent run would read
