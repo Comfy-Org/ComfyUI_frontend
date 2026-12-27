@@ -94,14 +94,6 @@ export function useAgentDocumentSync({
     return boundOrOpenWorkflowFor(followed)?.graph === root ? root : null
   }
 
-  function boundWorkflowGraphOnCanvas() {
-    if (!useApp().isGraphReady) return null
-    const root = useApp().rootGraphOrUndefined ?? null
-    const bound = boundWorkflowId.value
-    if (root === null || bound === null) return null
-    return boundOrOpenWorkflowFor(bound)?.graph === root ? root : null
-  }
-
   const {
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
@@ -187,7 +179,8 @@ export function useAgentDocumentSync({
         bound !== null && boundOrOpenWorkflowFor(bound)?.path === workflow.path
       )
     },
-    getGraph: boundWorkflowGraphOnCanvas,
+    getGraph: () =>
+      useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
     boundRootGraphId,
     boundWorkflowId: () => boundWorkflowId.value,
     boundGraph: () => {

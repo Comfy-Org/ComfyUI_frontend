@@ -225,23 +225,21 @@ describe(useAgentDocumentSync, () => {
     expect(getGraph()).toBeNull()
   })
 
-  it('gives the op minter the canvas graph only while it is the bound workflow graph', () => {
+  it('gives the op minter the visible canvas graph and the bound graph separately', () => {
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096#discussion_r5060225075
     const boundGraph = fromPartial<LGraph>({ id: 'bound-root' })
     const blankGraph = fromPartial<LGraph>({ id: 'blank-root' })
-    const { minterInputs, boundWorkflowId } = setup({
+    const { minterInputs } = setup({
       boundOrOpenWorkflowFor: (id) =>
         id === 'wf-1' ? fromPartial({ graph: boundGraph }) : null,
     })
+    assert.exists(minterInputs.boundGraph)
 
     liveApp.rootGraphOrUndefined = boundGraph
     expect(minterInputs.getGraph()).toBe(boundGraph)
     liveApp.rootGraphOrUndefined = blankGraph
-    expect(minterInputs.getGraph()).toBeNull()
-    liveApp.rootGraphOrUndefined = boundGraph
-    boundWorkflowId.value = null
-    expect(minterInputs.getGraph()).toBeNull()
-    boundWorkflowId.value = 'wf-1'
+    expect(minterInputs.getGraph()).toBe(blankGraph)
+    expect(minterInputs.boundGraph()).toBe(boundGraph)
     liveApp.isGraphReady = false
     expect(minterInputs.getGraph()).toBeNull()
   })
