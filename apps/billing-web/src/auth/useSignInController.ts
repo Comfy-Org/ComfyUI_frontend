@@ -72,6 +72,11 @@ export function sessionClientPort(): SignInPort {
         })
         const currentTarget = boundWorkspaceId()
         if (currentTarget !== target) {
+          if (
+            requestedUser &&
+            (user.value as { uid?: string } | null)?.uid !== requestedUser.uid
+          )
+            return { status: 'error', code: 'NOT_AUTHENTICATED' }
           target = currentTarget
           continue
         }
