@@ -16,6 +16,7 @@ import {
   agentSubgraphHostDoc,
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { WorkspaceStore } from '@e2e/types/globals'
@@ -368,6 +369,96 @@ async function expectBlankTab(
     .toEqual(BLANK)
 }
 
+const SAME_ID = 1
+
+/** Follows the subgraph workflow with an agent node `SAME_ID` on its saved root. */
+async function followWithSameIdNode(
+  page: Page,
+  agentFlagEnabled: boolean,
+  bodies: Map<string, string>,
+) {
+  const followed = await followSubgraphWorkflow(
+    page,
+    agentFlagEnabled,
+    (page, host) => persistUnderDistinctIds(page, host, bodies),
+    'apply',
+  )
+  const { host, socket } = followed
+  const topbar = new Topbar(page)
+  await page.getByTestId(TestIds.breadcrumb.back).click()
+  socket.send(addNode(host, SAME_ID, 'agent original'))
+  await socket.waitForDelivery()
+  await expect
+    .poll(() => rootTexts(page, [SAME_ID]))
+    .toEqual(['agent original'])
+  await saveTab(page, topbar, 0, ORIGINAL_NAME)
+  const docText = () => {
+    const values = host
+      .projection()
+      .nodes.find((node) => Number(node.id) === SAME_ID)?.widgets_values
+    return Array.isArray(values) ? values[0] : undefined
+  }
+  return { ...followed, topbar, docText }
+}
+
+/**
+ * Opens New Workflow and holds it after the new tab's graph is on the canvas
+ * but before it becomes the active workflow, while the Agent binding still
+ * reads as active.
+ */
+async function holdNewWorkflowBeforeAdoption(page: Page, topbar: Topbar) {
+  await page.evaluate(() => {
+    const w = window as unknown as Record<string, unknown>
+    w.__holdAdoption = new Promise<void>((r) => (w.__releaseAdoption = r))
+    window.app!.registerExtension({
+      name: 'e2e.holdNewWorkflowAdoption',
+      async afterConfigureGraph() {
+        const hold = w.__holdAdoption as Promise<void> | null
+        if (!hold) return
+        w.__holdAdoption = null
+        w.__heldAdoption = true
+        await hold
+      },
+    })
+  })
+  await topbar.newWorkflowButton.click()
+  await page.waitForFunction(
+    () => (window as unknown as Record<string, unknown>).__heldAdoption,
+  )
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        active: (window.app!.extensionManager as WorkspaceStore).workflow
+          .activeWorkflow?.path,
+        nodes: window.app!.rootGraph.nodes.length,
+      })),
+    )
+    .toEqual({ active: `workflows/${ORIGINAL_NAME}.json`, nodes: 0 })
+  return async () => {
+    await page.evaluate(() =>
+      (
+        (window as unknown as Record<string, unknown>)
+          .__releaseAdoption as () => void
+      )(),
+    )
+    await expect(topbar.tabs).toHaveCount(2)
+    await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+  }
+}
+
+function addTextNode(page: Page, presetId?: number) {
+  return page.evaluate(
+    (presetId) => {
+      const node = window.LiteGraph!.createNode('CLIPTextEncode')!
+      if (presetId !== undefined) node.id = presetId
+      node.pos = [300, 300]
+      window.app!.rootGraph.add(node)
+      return Number(node.id)
+    },
+    presetId === undefined ? undefined : toNodeId(presetId),
+  )
+}
+
 test.describe(
   'Agent New Workflow after following a workflow',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -691,6 +782,115 @@ test.describe(
       socket.send(addNode(host, AWAY_NODE_ID, 'sent after close'))
       await socket.waitForDelivery()
       await expect.poll(() => tabContents(page)).toEqual(BLANK)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096#discussion_r5060225075
+    test('keeps a same-id edit made on a new tab before adoption out of the followed workflow', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180_000)
+      const bodies = new Map<string, string>()
+      const { socket, nodes, topbar, docText } = await followWithSameIdNode(
+        page,
+        agentFlagEnabled,
+        bodies,
+      )
+      const framesBefore = socket.clientDocFrames().length
+      const release = await holdNewWorkflowBeforeAdoption(page, topbar)
+      expect(await addTextNode(page, SAME_ID)).toBe(SAME_ID)
+      const text = nodes
+        .getNodeLocator(String(SAME_ID))
+        .locator('textarea')
+        .first()
+      await text.fill('blank local')
+      await text.blur()
+      await release()
+      await socket.waitForDelivery()
+
+      const minted = socket
+        .clientDocFrames()
+        .slice(framesBefore)
+        .flatMap((frame) => frame.ops)
+      expect(minted, 'no op minted from the new tab').toEqual([])
+      expect(docText()).toBe('agent original')
+      const local = await saveTab(page, topbar, 1, BLANK_NAME)
+      expect(local.nodes.map((n) => [n.id, n.widgets_values?.[0]])).toEqual([
+        [SAME_ID, 'blank local'],
+      ])
+      await showTab(topbar, ORIGINAL_NAME)
+      await expect
+        .poll(() => rootTexts(page, [SAME_ID]))
+        .toEqual(['agent original'])
+
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(topbar.tabs).toHaveCount(2, { timeout: 30000 })
+      await showTab(topbar, BLANK_NAME)
+      await expect
+        .poll(() => rootTexts(page, [SAME_ID]))
+        .toEqual(['blank local'])
+      await showTab(topbar, ORIGINAL_NAME)
+      await expect
+        .poll(() => rootTexts(page, [SAME_ID]))
+        .toEqual(['agent original'])
+      expect(docText()).toBe('agent original')
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096#discussion_r5060225075
+    test('numbers a node added to a new tab before adoption as an ordinary local node', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180_000)
+      const bodies = new Map<string, string>()
+      const { socket, topbar, docText } = await followWithSameIdNode(
+        page,
+        agentFlagEnabled,
+        bodies,
+      )
+      const framesBefore = socket.clientDocFrames().length
+      const release = await holdNewWorkflowBeforeAdoption(page, topbar)
+      const heldId = await addTextNode(page)
+      await release()
+      const adoptedId = await addTextNode(page)
+      await socket.waitForDelivery()
+
+      expect(
+        socket
+          .clientDocFrames()
+          .slice(framesBefore)
+          .flatMap((frame) => frame.ops),
+      ).toEqual([])
+      expect({ heldId, adoptedId }).toEqual({ heldId: 1, adoptedId: 2 })
+      const local = await saveTab(page, topbar, 1, BLANK_NAME)
+      expect(local.nodes.map((n) => n.id)).toHaveLength(2)
+      expect(local.nodes.map((n) => n.id)).toEqual(
+        expect.arrayContaining([1, 2]),
+      )
+      await showTab(topbar, ORIGINAL_NAME)
+      await expect
+        .poll(() => rootTexts(page, [SAME_ID]))
+        .toEqual(['agent original'])
+      expect(docText()).toBe('agent original')
+    })
+
+    test('mints a bound same-id edit into the followed workflow', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { nodes, docText } = await followWithSameIdNode(
+        page,
+        agentFlagEnabled,
+        new Map(),
+      )
+      const text = nodes
+        .getNodeLocator(String(SAME_ID))
+        .locator('textarea')
+        .first()
+      await text.fill('bound edit')
+      await text.blur()
+      await expect.poll(docText).toBe('bound edit')
     })
   },
 )
