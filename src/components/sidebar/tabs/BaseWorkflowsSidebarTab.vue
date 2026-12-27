@@ -227,8 +227,9 @@ const isSearching = computed(() => searchQuery.value.trim().length > 0)
 const filteredWorkflows = computed(() => {
   const matches = createTermMatcher(searchQuery.value)
   if (!matches) return []
-  return applyFilter(workflowStore.workflows).filter((workflow) =>
-    matches([workflow.path]),
+  return applyFilter(workflowStore.workflows).filter(
+    (workflow) =>
+      !workflow.path.startsWith('subgraphs/') && matches([workflow.path]),
   )
 })
 useSearchQueryTracking('apps', searchQuery, filteredWorkflows)

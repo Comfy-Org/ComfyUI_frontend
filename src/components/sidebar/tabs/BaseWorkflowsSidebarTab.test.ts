@@ -266,6 +266,22 @@ describe('BaseWorkflowsSidebarTab', () => {
     expect(getLeafPaths(getSearchRoot())).toEqual(['workflows/test-alpha.json'])
   })
 
+  it('leaves blueprints out of the search results', async () => {
+    Object.assign(useWorkflowStore(), {
+      workflows: [
+        createMockWorkflow('workflows/test-alpha.json'),
+        createMockWorkflow('subgraphs/alpha-blueprint.json'),
+      ],
+    })
+
+    renderComponent()
+
+    await userEvent.type(screen.getByRole('combobox'), 'alpha')
+    await nextTick()
+
+    expect(getLeafPaths(getSearchRoot())).toEqual(['workflows/test-alpha.json'])
+  })
+
   it('refreshes when idle and exposes busy state while workflows are syncing', async () => {
     const user = userEvent.setup()
 
