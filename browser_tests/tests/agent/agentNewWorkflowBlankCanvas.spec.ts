@@ -874,6 +874,69 @@ test.describe(
       expect(docText()).toBe('agent original')
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096#discussion_r5060663575
+    test('isolates a held promoted edit from a blank tab allocating the same id', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, socket, nodes } = await followSubgraphWorkflow(
+        page,
+        agentFlagEnabled,
+        persistUnderDistinctIds,
+        'apply',
+      )
+      const topbar = new Topbar(page)
+      await page.getByTestId(TestIds.breadcrumb.back).click()
+      await saveTab(page, topbar, 0, ORIGINAL_NAME)
+      const originalText = () => {
+        const values = host
+          .projection()
+          .nodes.find((n) => String(n.id) === HOST_ID)?.widgets_values
+        return Array.isArray(values) ? values[0] : undefined
+      }
+      const before = originalText()
+      expect(before).toEqual(expect.any(String))
+      let vector = ''
+      socket.answerSubscribesWith((state) => {
+        vector = state
+        return []
+      })
+      await socket.disconnect()
+      await expect.poll(() => vector, { timeout: 15000 }).not.toBe('')
+      const text = nodes.getNodeLocator(HOST_ID).locator('textarea').first()
+      await text.fill('pending original')
+      await text.blur()
+      const release = await holdNewWorkflowBeforeAdoption(page, topbar)
+      // Simulate a local graph whose first ten nodes have been deleted.
+      await page.evaluate((id) => {
+        window.app!.rootGraph.last_node_id = id - 1
+      }, AGENT_SUBGRAPH_HOST_ID)
+      expect(await addTextNode(page)).toBe(AGENT_SUBGRAPH_HOST_ID)
+      await text.fill('blank local')
+      await text.blur()
+      expect(originalText()).toBe(before)
+      socket.send(host.subscribed())
+      socket.send(host.catchUp(vector))
+      await socket.waitForDelivery()
+      await expect.poll(originalText).toBe('pending original')
+      await release()
+      const local = await saveTab(page, topbar, 1, BLANK_NAME)
+      expect(local.nodes.map((n) => [n.id, n.widgets_values?.[0]])).toEqual([
+        [AGENT_SUBGRAPH_HOST_ID, 'blank local'],
+      ])
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(topbar.tabs).toHaveCount(2, { timeout: 30000 })
+      await showTab(topbar, BLANK_NAME)
+      await expect(text).toHaveValue('blank local')
+      await expect
+        .poll(() => tabContents(page))
+        .toEqual({ ...BLANK, nodes: ['CLIPTextEncode'] })
+      await showTab(topbar, ORIGINAL_NAME)
+      await expect(text).toHaveValue('pending original')
+      expect(originalText()).toBe('pending original')
+    })
+
     test('mints a bound same-id edit into the followed workflow', async ({
       page,
       agentFlagEnabled,
