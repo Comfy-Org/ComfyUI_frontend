@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex aspect-square items-center justify-center rounded-md bg-secondary text-base font-semibold text-foreground',
-        sizeClass
+        sizeClass,
       )
     "
     :style="workspaceAvatarStyle(workspaceName, subscriptionTier)"
@@ -22,7 +22,7 @@ const {
   workspaceName,
   subscriptionTier,
   large = false,
-  small = false
+  small = false,
 } = defineProps<{
   workspaceName: string
   subscriptionTier?: SubscriptionTier | null

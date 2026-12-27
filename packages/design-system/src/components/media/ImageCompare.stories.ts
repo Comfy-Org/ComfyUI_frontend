@@ -6,15 +6,15 @@ import ImageCompare from './ImageCompare.vue'
 
 const upscaleAfter = new URL(
   './__fixtures__/compare/alhambra-after.webp',
-  import.meta.url
+  import.meta.url,
 ).href
 const upscaleBefore = new URL(
   './__fixtures__/compare/alhambra-before-quarter.webp',
-  import.meta.url
+  import.meta.url,
 ).href
 const kontextAfter = new URL(
   './__fixtures__/compare/alhambra-kontext-graded.webp',
-  import.meta.url
+  import.meta.url,
 ).href
 
 const meta = {
@@ -29,23 +29,23 @@ const meta = {
     beforeLabel: 'Before',
     afterLabel: 'After',
     'onUpdate:position': fn(),
-    onUnavailable: fn()
+    onUnavailable: fn(),
   },
   argTypes: {
-    align: { control: 'select', options: ['exact', 'cover'] }
+    align: { control: 'select', options: ['exact', 'cover'] },
   },
   decorators: [
     () => ({
-      template: '<div class="bg-secondary w-100 p-4"><story /></div>'
-    })
+      template: '<div class="bg-secondary w-100 p-4"><story /></div>',
+    }),
   ],
   render: (args) => ({
     components: { ImageCompare },
     setup() {
       return { args, position: ref(args.position) }
     },
-    template: '<ImageCompare v-bind="args" v-model:position="position" />'
-  })
+    template: '<ImageCompare v-bind="args" v-model:position="position" />',
+  }),
 } satisfies Meta<typeof ImageCompare>
 
 export default meta
@@ -57,15 +57,15 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          'After is a real photo (CC0, Alhambra) at native resolution; Before is the same photo downscaled 4×, a stand-in for the low-resolution input an upscale starts from.'
-      }
-    }
+          'After is a real photo (CC0, Alhambra) at native resolution; Before is the same photo downscaled 4×, a stand-in for the low-resolution input an upscale starts from.',
+      },
+    },
   },
   args: {
     afterUrl: upscaleAfter,
     beforeUrl: upscaleBefore,
-    afterAlt: 'Upscaled Alhambra courtyard'
-  }
+    afterAlt: 'Upscaled Alhambra courtyard',
+  },
 }
 
 export const KontextCover: Story = {
@@ -74,16 +74,16 @@ export const KontextCover: Story = {
     docs: {
       description: {
         story:
-          'Before is the full photo; After is its centre square, colour-graded, standing in for a Kontext edit that centre-crops. Before is drawn with centred object-fit: cover so the two line up.'
-      }
-    }
+          'Before is the full photo; After is its centre square, colour-graded, standing in for a Kontext edit that centre-crops. Before is drawn with centred object-fit: cover so the two line up.',
+      },
+    },
   },
   args: {
     afterUrl: kontextAfter,
     beforeUrl: upscaleAfter,
     align: 'cover',
-    afterAlt: 'Color-graded Alhambra courtyard'
-  }
+    afterAlt: 'Color-graded Alhambra courtyard',
+  },
 }
 
 export const NarrowChat: Story = {
@@ -91,9 +91,9 @@ export const NarrowChat: Story = {
   args: Default.args,
   decorators: [
     () => ({
-      template: '<div class="bg-secondary w-60 p-2"><story /></div>'
-    })
-  ]
+      template: '<div class="bg-secondary w-60 p-2"><story /></div>',
+    }),
+  ],
 }
 
 export const InGrid: Story = {
@@ -102,7 +102,7 @@ export const InGrid: Story = {
   decorators: [
     () => ({
       template:
-        '<div class="bg-secondary grid w-100 grid-cols-2 gap-1 p-4"><div class="@container-size flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-accent"><story /></div><div class="aspect-square rounded-lg bg-accent" /></div>'
-    })
-  ]
+        '<div class="bg-secondary grid w-100 grid-cols-2 gap-1 p-4"><div class="@container-size flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-accent"><story /></div><div class="aspect-square rounded-lg bg-accent" /></div>',
+    }),
+  ],
 }

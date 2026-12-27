@@ -12,7 +12,7 @@ export interface AutoTopUpCardFacts {
 
 /** Served settings win over an in-flight refresh; no settings after a read is unavailable. */
 export function deriveAutoTopUpCard(
-  facts: AutoTopUpCardFacts
+  facts: AutoTopUpCardFacts,
 ): AutoTopUpCardState {
   if (facts.settings) return { kind: 'loaded', settings: facts.settings }
   return facts.isLoading ? { kind: 'loading' } : { kind: 'unavailable' }
@@ -31,7 +31,7 @@ export interface AutoTopUpSectionFacts {
 
 /** The card when `can_view_auto_top_up` is served true, else the member block when `can_view_auto_top_up_member_notice` is. */
 export function deriveAutoTopUpSection(
-  facts: AutoTopUpSectionFacts
+  facts: AutoTopUpSectionFacts,
 ): AutoTopUpSection {
   if (!facts.autoTopUpEnabled) return { kind: 'hidden' }
   if (facts.canViewAutoTopUpCard) return { kind: 'card' }
@@ -48,7 +48,7 @@ export interface AutoTopUpSetupFacts {
 
 const PAUSED_PLAN_REASONS: ReadonlySet<AutoTopUpSetup['reason']> = new Set([
   'payment_past_due',
-  'billing_paused'
+  'billing_paused',
 ])
 
 /** Auto top-up is hidden on every surface while setup is unavailable or frozen for a paused plan. */
@@ -76,7 +76,7 @@ export interface AutoTopUpOffViewFacts {
 
 /** An off card frozen for a missing default asks for a card when none is saved, else for a default. */
 export function autoTopUpOffView(
-  facts: AutoTopUpOffViewFacts
+  facts: AutoTopUpOffViewFacts,
 ): AutoTopUpOffView {
   const needsDefault =
     facts.setup?.state === 'frozen' &&

@@ -2,17 +2,19 @@ import type {
   HasBoundingRect,
   PointTuple,
   ReadOnlyRect,
-  RectTuple
+  RectTuple,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createBounds } from '@/lib/litegraph/src/measure'
 import type { WorkflowImageRender } from '@/platform/workflow/core/services/workflowService'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import { createElementRasterizer } from '@/renderer/core/canvas/workflowImage/rasterizeElement'
 import type { PositionedElement } from '@/renderer/core/canvas/workflowImage/rasterizeElement'
+import { guardAgainstTaint } from '@/renderer/core/canvas/workflowImage/taintGuard'
+import type { TaintGuard } from '@/renderer/core/canvas/workflowImage/taintGuard'
 import { isDOMWidget } from '@/scripts/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { anyItemOverlapsRect } from '@/utils/mathUtil'
@@ -41,16 +43,16 @@ function exportPixelRatio(width: number, height: number): number {
   return Math.min(
     window.devicePixelRatio || 1,
     MAX_CANVAS_SIDE / width,
-    MAX_CANVAS_SIDE / height
+    MAX_CANVAS_SIDE / height,
   )
 }
 
 function positionedNodes(
   root: HTMLElement,
-  graph: LGraph
+  graph: LGraph,
 ): PositionedElement[] | undefined {
   const elements = [
-    ...root.querySelectorAll<HTMLElement>('.lg-node[data-node-id]')
+    ...root.querySelectorAll<HTMLElement>('.lg-node[data-node-id]'),
   ]
   const ids = new Set(elements.map((element) => element.dataset.nodeId))
   if (graph._nodes.some((node) => !ids.has(String(node.id)))) return undefined
@@ -59,21 +61,21 @@ function positionedNodes(
     .sort((a, b) => zIndex(a) - zIndex(b))
     .map((element) => {
       const transform = new DOMMatrixReadOnly(
-        getComputedStyle(element).transform
+        getComputedStyle(element).transform,
       )
       return {
         element,
         x: transform.m41,
         y: transform.m42,
         width: element.offsetWidth,
-        height: element.offsetHeight
+        height: element.offsetHeight,
       }
     })
 }
 
 function positionedWidgets(
   root: HTMLElement,
-  graph: LGraph
+  graph: LGraph,
 ): PositionedElement[] | undefined {
   const positioned: PositionedElement[] = []
   const states = [...useDomWidgetStore().widgetStates.values()]
@@ -82,14 +84,14 @@ function positionedWidgets(
         active &&
         widget.node.graph === graph &&
         !widget.node.flags.collapsed &&
-        widget.isVisible()
+        widget.isVisible(),
     )
     .sort((a, b) => a.zIndex - b.zIndex)
   for (const { widget } of states) {
     const element = isDOMWidget(widget)
       ? widget.element
       : root.querySelector<HTMLElement>(
-          `[data-widget-id="${CSS.escape(widget.id)}"]`
+          `[data-widget-id="${CSS.escape(widget.id)}"]`,
         )
     if (!element) return undefined
     const margin = widget.margin
@@ -101,7 +103,7 @@ function positionedWidgets(
       x: widget.node.pos[0] + margin,
       y: widget.node.pos[1] + margin + widget.y,
       width,
-      height
+      height,
     })
   }
   return positioned
@@ -127,13 +129,13 @@ function mediaSize(media: DrawableMedia): [number, number] {
 function fitMedia(
   objectFit: string,
   [mediaWidth, mediaHeight]: [number, number],
-  [x, y, width, height]: ReadOnlyRect
+  [x, y, width, height]: ReadOnlyRect,
 ): RectTuple {
   if (objectFit !== 'contain' && objectFit !== 'cover')
     return [x, y, width, height]
   const scale = (objectFit === 'contain' ? Math.min : Math.max)(
     width / mediaWidth,
-    height / mediaHeight
+    height / mediaHeight,
   )
   const fittedWidth = mediaWidth * scale
   const fittedHeight = mediaHeight * scale
@@ -141,7 +143,7 @@ function fitMedia(
     x + (width - fittedWidth) / 2,
     y + (height - fittedHeight) / 2,
     fittedWidth,
-    fittedHeight
+    fittedHeight,
   ]
 }
 
@@ -164,7 +166,7 @@ function isReadable(ctx: CanvasRenderingContext2D): boolean {
 
 async function refetchSnapshot(
   media: DrawableMedia,
-  snapshot: MediaSnapshot
+  snapshot: MediaSnapshot,
 ): Promise<MediaSnapshot | undefined> {
   if (!(media instanceof HTMLImageElement)) return undefined
   try {
@@ -179,11 +181,11 @@ async function refetchSnapshot(
 
 export async function snapshotNodeMedia(
   positioned: PositionedElement,
-  scale: number
-): Promise<{ ok: true; media: MediaSnapshot[] } | Failure> {
+  scale: number,
+): Promise<{ ok: true; media: MediaSnapshot[]; omitted: number } | Failure> {
   const { element, x, y, width, height } = positioned
   const media = [
-    ...element.querySelectorAll<DrawableMedia>('img, video, canvas')
+    ...element.querySelectorAll<DrawableMedia>('img, video, canvas'),
   ]
   if (isDrawableMedia(element)) media.unshift(element)
   const snapshots: (MediaSnapshot | Promise<MediaSnapshot | undefined>)[] = []
@@ -201,7 +203,7 @@ export async function snapshotNodeMedia(
               x + (rect.left - elementRect.left) / scale,
               y + (rect.top - elementRect.top) / scale,
               rect.width / scale,
-              rect.height / scale
+              rect.height / scale,
             ]
       if (!box[2] || !box[3]) continue
       const image = document.createElement('canvas')
@@ -213,21 +215,26 @@ export async function snapshotNodeMedia(
       const snapshot: MediaSnapshot = {
         image,
         bounds: fitMedia(getComputedStyle(item).objectFit, size, box),
-        opacity
+        opacity,
       }
       snapshots.push(
-        isReadable(ctx) ? snapshot : refetchSnapshot(item, snapshot)
+        isReadable(ctx) ? snapshot : refetchSnapshot(item, snapshot),
       )
     }
-    const readable = await Promise.all(snapshots)
-    return { ok: true, media: readable.filter((snapshot) => !!snapshot) }
+    const settled = await Promise.all(snapshots)
+    const readable = settled.filter((snapshot) => !!snapshot)
+    return {
+      ok: true,
+      media: readable,
+      omitted: settled.length - readable.length,
+    }
   } catch (cause) {
     return { ok: false, cause }
   }
 }
 
 function batchBelowMedia(
-  elements: readonly PositionedElement[]
+  elements: readonly PositionedElement[],
 ): PositionedElement[][] {
   const batches: PositionedElement[][] = [[]]
   let mediaInBatch: { pos: PointTuple; size: PointTuple }[] = []
@@ -249,7 +256,7 @@ function drawGraph(
   canvas: LGraphCanvas,
   ctx: CanvasRenderingContext2D,
   area: ReadOnlyRect,
-  pixelRatio: number
+  pixelRatio: number,
 ): { ok: true } | Failure {
   const { graph, ds, visible_area } = canvas
   if (!graph) return { ok: false }
@@ -279,7 +286,7 @@ function drawGraph(
       ctx,
       canvas.colourGetter,
       undefined,
-      canvas.editor_alpha
+      canvas.editor_alpha,
     )
     ctx.restore()
     return canvas.graph === graph ? { ok: true } : { ok: false }
@@ -296,7 +303,7 @@ function drawGraph(
 
 function drawMedia(
   ctx: CanvasRenderingContext2D,
-  snapshots: MediaSnapshot[]
+  snapshots: MediaSnapshot[],
 ): void {
   for (const { image, bounds, opacity } of snapshots) {
     ctx.globalAlpha = opacity
@@ -306,20 +313,24 @@ function drawMedia(
 }
 
 async function encodePng(
-  canvas: HTMLCanvasElement
+  canvas: HTMLCanvasElement,
+  guard: TaintGuard,
 ): Promise<WorkflowImageRender> {
   try {
     const image = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/png')
+      canvas.toBlob(resolve, 'image/png'),
     )
-    return image ? { ok: true, image } : { ok: false }
+    if (!image) return { ok: false }
+    return guard.omitted
+      ? { ok: true, image, omittedMedia: guard.omitted }
+      : { ok: true, image }
   } catch (cause) {
     return { ok: false, cause }
   }
 }
 
 export async function renderWorkflowImage(
-  canvas: LGraphCanvas
+  canvas: LGraphCanvas,
 ): Promise<WorkflowImageRender> {
   const bounds = graphBounds(canvas)
   if (!bounds) return { ok: false }
@@ -330,25 +341,26 @@ export async function renderWorkflowImage(
   output.height = Math.ceil(height * pixelRatio)
   const ctx = output.getContext('2d')
   if (!ctx) return { ok: false }
+  const guard = guardAgainstTaint(ctx)
   const area: ReadOnlyRect = [
     left,
     top,
     output.width / pixelRatio,
-    output.height / pixelRatio
+    output.height / pixelRatio,
   ]
   const drawn = drawGraph(canvas, ctx, area, pixelRatio)
   if (!drawn.ok) return drawn
   const positioned = positionedElements(canvas)
   if (!positioned) return { ok: false }
   const batches = batchBelowMedia(positioned)
-  if (batches.length === 0) return encodePng(output)
+  if (batches.length === 0) return encodePng(output, guard)
   const rasterizer = createElementRasterizer()
   const captures = batches.map((batch) => ({
     rasterized: rasterizer.rasterize(batch, {
       padding: NODE_PADDING,
-      pixelRatio
+      pixelRatio,
     }),
-    media: batch.map((element) => snapshotNodeMedia(element, canvas.ds.scale))
+    media: batch.map((element) => snapshotNodeMedia(element, canvas.ds.scale)),
   }))
   ctx.setTransform(
     pixelRatio,
@@ -356,7 +368,7 @@ export async function renderWorkflowImage(
     0,
     pixelRatio,
     -left * pixelRatio,
-    -top * pixelRatio
+    -top * pixelRatio,
   )
   for (const capture of captures) {
     const rasterized = await capture.rasterized
@@ -364,8 +376,9 @@ export async function renderWorkflowImage(
     ctx.drawImage(rasterized.image, ...rasterized.bounds)
     for (const result of await Promise.all(capture.media)) {
       if (!result.ok) return result
+      guard.omit(result.omitted)
       drawMedia(ctx, result.media)
     }
   }
-  return encodePng(output)
+  return encodePng(output, guard)
 }

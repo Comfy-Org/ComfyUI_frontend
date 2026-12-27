@@ -21,7 +21,7 @@ export class WebGLViewport {
 
     this.renderer.forceContextLoss()
     this.renderer.domElement.dispatchEvent(
-      new Event('webglcontextlost', { bubbles: true, cancelable: true })
+      new Event('webglcontextlost', { bubbles: true, cancelable: true }),
     )
     this.renderer.dispose()
     this.renderer.domElement.remove()

@@ -5,6 +5,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 export interface UnsavedWorkDialogOptions {
   title: string
   message: string
+  secondaryMessage?: string
   itemList: string[]
   hint?: string
   denyLabel: string
@@ -14,7 +15,7 @@ export interface UnsavedWorkDialogOptions {
 const DIALOG_KEY = 'unsaved-work-before-switch'
 
 export function showUnsavedWorkDialog(
-  options: UnsavedWorkDialogOptions
+  options: UnsavedWorkDialogOptions,
 ): Promise<boolean | null> {
   return enqueuePrompt<boolean | null>(DIALOG_KEY, (resolve) => {
     const dialogStore = useDialogStore()
@@ -26,12 +27,12 @@ export function showUnsavedWorkDialog(
         onResult: (result: boolean | null) => {
           resolve(result)
           dialogStore.closeDialog({ key: DIALOG_KEY })
-        }
+        },
       },
       dialogComponentProps: {
         headless: true,
-        onRemoved: () => resolve(null)
-      }
+        onRemoved: () => resolve(null),
+      },
     })
   })
 }

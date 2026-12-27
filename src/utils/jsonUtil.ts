@@ -1,5 +1,5 @@
 export function parseJsonWithNonFinite<T = unknown>(
-  text: string & { readonly parsedType?: T }
+  text: string & { readonly parsedType?: T },
 ): T {
   try {
     return JSON.parse(text) as T
@@ -38,7 +38,7 @@ function replaceNonFiniteTokens(text: string): string {
   if (!parts.length) return text
 
   console.warn(
-    'JSON contained non-finite numeric tokens (NaN/Infinity); they were replaced with null.'
+    'JSON contained non-finite numeric tokens (NaN/Infinity); they were replaced with null.',
   )
   parts.push(text.slice(segmentStart))
   return parts.join('')

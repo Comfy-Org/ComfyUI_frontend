@@ -15,7 +15,7 @@ interface ClosedSocket {
  */
 export function socketReconnectDelayMs(
   { isCloud, opened, failedConnects }: ClosedSocket,
-  random: () => number = Math.random
+  random: () => number = Math.random,
 ): number {
   if (!opened) return reconnectDelayMs(failedConnects)
   if (!isCloud) return FIXED_RECONNECT_DELAY_MS

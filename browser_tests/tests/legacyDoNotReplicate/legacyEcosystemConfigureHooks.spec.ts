@@ -5,11 +5,11 @@ import {
   captureUndoCheckpoint,
   readEcosystemSimulacra,
   undoQueueLength,
-  undoWorkflowInBackground
+  undoWorkflowInBackground,
 } from '@e2e/fixtures/utils/ecosystemSimulacra'
 import {
   openSecondWorkflowTab,
-  switchToWorkflowTab
+  switchToWorkflowTab,
 } from '@e2e/fixtures/utils/legacyGraphInstancePatches'
 
 test.describe(
@@ -17,7 +17,7 @@ test.describe(
   { tag: '@canvas' },
   () => {
     test('switching back to a retained workflow fires only the load hooks', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const firstRoot = await activeRootId(comfyPage)
       await openSecondWorkflowTab(comfyPage)
@@ -27,10 +27,10 @@ test.describe(
       await switchToWorkflowTab(comfyPage, 0)
 
       expect(
-        (await readEcosystemSimulacra(comfyPage)).lifecycle.slice(before)
+        (await readEcosystemSimulacra(comfyPage)).lifecycle.slice(before),
       ).toEqual([
         { hook: 'beforeLoadGraph', configured: null, active: secondRoot },
-        { hook: 'afterLoadGraph', configured: null, active: firstRoot }
+        { hook: 'afterLoadGraph', configured: null, active: firstRoot },
       ])
     })
 
@@ -41,15 +41,15 @@ test.describe(
         await comfyPage.workflow.newBlankWorkflow()
         const secondRoot = await activeRootId(comfyPage)
         expect((await readEcosystemSimulacra(comfyPage)).registry?.graph).toBe(
-          secondRoot
+          secondRoot,
         )
 
         await switchToWorkflowTab(comfyPage, 0)
 
         expect((await readEcosystemSimulacra(comfyPage)).registry?.graph).toBe(
-          firstRoot
+          firstRoot,
         )
-      }
+      },
     )
 
     test.describe('background undo', () => {
@@ -61,7 +61,7 @@ test.describe(
       })
 
       test('configure hooks name the background graph and load hooks stay silent', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const secondRoot = await activeRootId(comfyPage)
         await switchToWorkflowTab(comfyPage, 0)
@@ -72,21 +72,21 @@ test.describe(
         await undoWorkflowInBackground(comfyPage, 1)
 
         const hooks = (await readEcosystemSimulacra(comfyPage)).lifecycle.slice(
-          before
+          before,
         )
         expect(
-          hooks.filter((entry) => entry.hook !== 'loadedGraphNode')
+          hooks.filter((entry) => entry.hook !== 'loadedGraphNode'),
         ).toEqual([
           {
             hook: 'beforeConfigureGraph',
             configured: secondRoot,
-            active: firstRoot
+            active: firstRoot,
           },
           {
             hook: 'afterConfigureGraph',
             configured: secondRoot,
-            active: firstRoot
-          }
+            active: firstRoot,
+          },
         ])
       })
 
@@ -100,10 +100,10 @@ test.describe(
 
           expect((await readEcosystemSimulacra(comfyPage)).registry).toEqual({
             graph: secondRoot,
-            nodes: []
+            nodes: [],
           })
-        }
+        },
       )
     })
-  }
+  },
 )

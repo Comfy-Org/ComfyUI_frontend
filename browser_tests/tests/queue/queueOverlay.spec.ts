@@ -1,14 +1,21 @@
-import { expect, mergeTests } from '@playwright/test'
+import assert from 'node:assert/strict'
 
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   createRouteMockJob,
-  jobsRouteFixture
+  jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
-import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
 
-const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
+const test = mergeTests(
+  comfyPageFixture,
+  jobsRouteFixture,
+  webSocketFixture,
+).extend<{
   mockInitialJobs: void
 }>({
   mockInitialJobs: [
@@ -16,8 +23,8 @@ const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
       await jobsRoutes.mockJobsScenario({ history: MOCK_JOBS, queue: [] })
       await use()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 const mockJobTimestamp = Date.UTC(2026, 0, 1, 12)
 
@@ -28,7 +35,7 @@ const MOCK_JOBS: RawJobListItem[] = [
     create_time: mockJobTimestamp - 60_000,
     execution_start_time: mockJobTimestamp - 60_000,
     execution_end_time: mockJobTimestamp - 50_000,
-    outputs_count: 2
+    outputs_count: 2,
   }),
   createRouteMockJob({
     id: 'job-completed-2',
@@ -36,7 +43,7 @@ const MOCK_JOBS: RawJobListItem[] = [
     create_time: mockJobTimestamp - 120_000,
     execution_start_time: mockJobTimestamp - 120_000,
     execution_end_time: mockJobTimestamp - 115_000,
-    outputs_count: 1
+    outputs_count: 1,
   }),
   createRouteMockJob({
     id: 'job-failed-1',
@@ -44,7 +51,7 @@ const MOCK_JOBS: RawJobListItem[] = [
     create_time: mockJobTimestamp - 30_000,
     execution_start_time: mockJobTimestamp - 30_000,
     execution_end_time: mockJobTimestamp - 28_000,
-    outputs_count: 0
+    outputs_count: 0,
   }),
   createRouteMockJob({
     id: 'job-failed-bottom',
@@ -52,16 +59,16 @@ const MOCK_JOBS: RawJobListItem[] = [
     create_time: mockJobTimestamp - 180_000,
     execution_start_time: mockJobTimestamp - 180_000,
     execution_end_time: mockJobTimestamp - 178_000,
-    outputs_count: 0
-  })
+    outputs_count: 0,
+  }),
 ]
 
 test.describe('Queue overlay', () => {
   test.use({
     initialSettings: {
       'Comfy.Minimap.Visible': false,
-      'Comfy.Queue.QPOV2': false
-    }
+      'Comfy.Queue.QPOV2': false,
+    },
   })
 
   test('Toggle button opens expanded queue overlay', async ({ comfyPage }) => {
@@ -77,15 +84,15 @@ test.describe('Queue overlay', () => {
     await toggle.click()
 
     await expect(
-      comfyPage.page.getByRole('button', { name: 'All', exact: true })
+      comfyPage.page.getByRole('button', { name: 'All', exact: true }),
     ).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('button', { name: 'Completed', exact: true })
+      comfyPage.page.getByRole('button', { name: 'Completed', exact: true }),
     ).toBeVisible()
   })
 
   test('Overlay shows Failed tab when failed jobs exist', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const toggle = comfyPage.page.getByTestId(TestIds.queue.overlayToggle)
     await toggle.click()
@@ -93,7 +100,7 @@ test.describe('Queue overlay', () => {
     await expect(comfyPage.page.locator('[data-job-id]').first()).toBeVisible()
 
     await expect(
-      comfyPage.page.getByRole('button', { name: 'Failed', exact: true })
+      comfyPage.page.getByRole('button', { name: 'Failed', exact: true }),
     ).toBeVisible()
   })
 
@@ -108,10 +115,10 @@ test.describe('Queue overlay', () => {
       .click()
 
     await expect(
-      comfyPage.page.locator('[data-job-id="job-completed-1"]')
+      comfyPage.page.locator('[data-job-id="job-completed-1"]'),
     ).toBeVisible()
     await expect(
-      comfyPage.page.locator('[data-job-id="job-failed-1"]')
+      comfyPage.page.locator('[data-job-id="job-failed-1"]'),
     ).toBeHidden()
   })
 
@@ -127,7 +134,7 @@ test.describe('Queue overlay', () => {
   })
 
   test('Job details popover stays inside the viewport for bottom rows', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.setViewportSize({ width: 1280, height: 420 })
 
@@ -135,20 +142,20 @@ test.describe('Queue overlay', () => {
     await toggle.click()
 
     const bottomJob = comfyPage.page.locator(
-      '[data-job-id="job-failed-bottom"]'
+      '[data-job-id="job-failed-bottom"]',
     )
     await expect(bottomJob).toBeVisible()
     await bottomJob.scrollIntoViewIfNeeded()
     await expect(bottomJob).toBeVisible()
 
     const viewportSize = comfyPage.page.viewportSize()
-    if (!viewportSize) throw new Error('Viewport must be available')
+    assert(viewportSize, 'Viewport must be available')
 
     const rowBox = await bottomJob.boundingBox()
-    if (!rowBox) throw new Error('Bottom job row should be measurable')
+    assert(rowBox, 'Bottom job row should be measurable')
     expect(
       rowBox.y + rowBox.height,
-      'Test row should be low enough to exercise bottom-edge collision handling'
+      'Test row should be low enough to exercise bottom-edge collision handling',
     ).toBeGreaterThan(viewportSize.height * 0.55)
     await expect
       .poll(async () =>
@@ -156,18 +163,18 @@ test.describe('Queue overlay', () => {
           const rect = element.getBoundingClientRect()
           const hitTarget = document.elementFromPoint(
             rect.x + rect.width / 2,
-            rect.y + rect.height / 2
+            rect.y + rect.height / 2,
           )
           return hitTarget ? element.contains(hitTarget) : false
-        })
+        }),
       )
       .toBe(true)
 
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await comfyPage.page.mouse.move(
       rowBox.x + rowBox.width / 2,
       rowBox.y + rowBox.height / 2,
-      { steps: 5 }
+      { steps: 5 },
     )
 
     const popover = comfyPage.page.getByTestId(TestIds.queue.jobDetailsPopover)
@@ -184,5 +191,51 @@ test.describe('Queue overlay', () => {
         )
       })
       .toBe(true)
+  })
+
+  test.describe('View on a completed job', () => {
+    test.beforeEach(async ({ jobsRoutes }) => {
+      // The overlay reads a 64-job page; the Assets sidebar reads the default
+      // page size, so serve the same history there too.
+      await jobsRoutes.mockJobsHistory(MOCK_JOBS)
+    })
+
+    test('opens Assets with exactly that job selected and keeps canvas outputs', async ({
+      comfyPage,
+      getWebSocket,
+    }) => {
+      const viewableJob = MOCK_JOBS[0]
+      const firstNode = await comfyPage.nodeOps.getFirstNodeRef()
+      if (!firstNode) throw new Error('The default workflow has no nodes')
+      const nodeId = String(firstNode.id)
+      const output = {
+        images: [
+          { filename: 'workflow-output.png', subfolder: '', type: 'output' },
+        ],
+      }
+      const readOutput = () =>
+        comfyPage.page.evaluate((id) => window.app!.nodeOutputs[id], nodeId)
+
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const runningJobId = await execution.run()
+      execution.executed(runningJobId, nodeId, output)
+      await expect.poll(readOutput).toEqual(output)
+
+      const assets = comfyPage.menu.assetsTab
+      await expect(assets.generatedTab).toBeHidden()
+
+      await comfyPage.page.getByTestId(TestIds.queue.overlayToggle).click()
+      const jobRow = comfyPage.page.locator(`[data-job-id="${viewableJob.id}"]`)
+      await jobRow.hover()
+      await jobRow.getByRole('button', { name: 'View' }).click()
+
+      await expect(assets.generatedTab).toHaveAttribute('aria-selected', 'true')
+      await expect(assets.selectedCards).toHaveCount(1)
+      await expect(assets.selectedCards).toHaveAttribute(
+        'data-asset-id',
+        viewableJob.id,
+      )
+      await expect.poll(readOutput).toEqual(output)
+    })
   })
 })

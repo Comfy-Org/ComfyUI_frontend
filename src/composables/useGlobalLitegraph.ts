@@ -7,7 +7,7 @@ import {
   LGraphGroup,
   LGraphNode,
   LLink,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 
 /**

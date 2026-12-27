@@ -1,15 +1,14 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, onTestFinished } from 'vitest'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { applyOps, mint, project } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { emitGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import { attachDocOpMinter } from './docOpMinter'
@@ -29,15 +28,15 @@ const LOAD_VIDEO_WIDGETS = [
   'custom_height',
   'frame_load_cap',
   'skip_first_frames',
-  'select_every_nth'
+  'select_every_nth',
 ]
 const CSV_COLUMN_WIDGETS = ['csv_path', 'column', 'frame_load_cap']
 const CATALOG: WidgetCatalog = {
   types: {
     PrimitiveInt: { widget_order: ['value', 'control_after_generate'] },
     VHS_LoadVideo: { widget_order: LOAD_VIDEO_WIDGETS },
-    CSVCVColumn: { widget_order: CSV_COLUMN_WIDGETS }
-  }
+    CSVCVColumn: { widget_order: CSV_COLUMN_WIDGETS },
+  },
 }
 
 function agentBuiltWorkflow(): WorkflowJSON {
@@ -48,10 +47,10 @@ function agentBuiltWorkflow(): WorkflowJSON {
         type: 'PrimitiveInt',
         pos: [0, 0],
         inputs: [
-          { name: 'value', type: 'INT', widget: { name: 'value' }, link: null }
+          { name: 'value', type: 'INT', widget: { name: 'value' }, link: null },
         ],
         outputs: [{ name: 'INT', type: 'INT', links: [] }],
-        widgets_values: [48, 'fixed']
+        widgets_values: [48, 'fixed'],
       },
       {
         id: LOAD_VIDEO,
@@ -59,13 +58,13 @@ function agentBuiltWorkflow(): WorkflowJSON {
         pos: [300, 0],
         inputs: [
           { name: 'meta_batch', type: 'VHS_BatchManager', link: null },
-          { name: 'vae', type: 'VAE', link: null }
+          { name: 'vae', type: 'VAE', link: null },
         ],
         outputs: [
           { name: 'IMAGE', type: 'IMAGE', links: [] },
-          { name: 'frame_count', type: 'INT', links: [] }
+          { name: 'frame_count', type: 'INT', links: [] },
         ],
-        widgets_values: ['clip.mp4', 0, 0, 0, 1000, 0, 1]
+        widgets_values: ['clip.mp4', 0, 0, 0, 1000, 0, 1],
       },
       {
         id: CSV_COLUMN,
@@ -73,10 +72,10 @@ function agentBuiltWorkflow(): WorkflowJSON {
         pos: [300, 300],
         inputs: [],
         outputs: [{ name: 'FLOAT', type: 'FLOAT', links: [] }],
-        widgets_values: ['cv.csv', 'cc1', 1000]
-      }
+        widgets_values: ['cv.csv', 'cc1', 1000],
+      },
     ],
-    links: []
+    links: [],
   }
 }
 
@@ -89,11 +88,11 @@ function socketedAgentBuiltWorkflow(): WorkflowJSON {
         name,
         type: 'INT',
         widget: { name },
-        link: null
+        link: null,
       }))
   workflow.nodes[1].inputs = [
     ...(workflow.nodes[1].inputs ?? []),
-    ...sockets(LOAD_VIDEO_WIDGETS)
+    ...sockets(LOAD_VIDEO_WIDGETS),
   ]
   workflow.nodes[2].inputs = sockets(CSV_COLUMN_WIDGETS)
   return workflow
@@ -103,7 +102,7 @@ function liveNode(
   type: string,
   id: number,
   linkInputs: string[],
-  widgetInputs: string[]
+  widgetInputs: string[],
 ): LGraphNode {
   const node = new LGraphNode(type)
   node.id = toNodeId(id)
@@ -121,18 +120,18 @@ function liveGraph(): LGraph {
         'VHS_LoadVideo',
         LOAD_VIDEO,
         ['meta_batch', 'vae'],
-        LOAD_VIDEO_WIDGETS
-      )
+        LOAD_VIDEO_WIDGETS,
+      ),
     ],
     [
       String(CSV_COLUMN),
-      liveNode('CSVCVColumn', CSV_COLUMN, [], CSV_COLUMN_WIDGETS)
-    ]
+      liveNode('CSVCVColumn', CSV_COLUMN, [], CSV_COLUMN_WIDGETS),
+    ],
   ])
   const graph = fromPartial<LGraph>({
     id: ROOT_GRAPH_ID,
     isRootGraph: true,
-    getNodeById: (id: unknown) => liveNodes.get(String(id)) ?? null
+    getNodeById: (id: unknown) => liveNodes.get(String(id)) ?? null,
   })
   return Object.assign(graph, { rootGraph: graph })
 }
@@ -146,7 +145,7 @@ interface ProjectedInput {
 describe('a human link into a widget input the agent-built document lacks', () => {
   it.for([
     { node: 'VHS_LoadVideo', linkId: 501, target: LOAD_VIDEO },
-    { node: 'CSVCVColumn', linkId: 502, target: CSV_COLUMN }
+    { node: 'CSVCVColumn', linkId: 502, target: CSV_COLUMN },
   ])(
     'reaches the document the agent reads, so $node frame_load_cap shows as linked',
     async ({ linkId, target }) => {
@@ -166,7 +165,7 @@ describe('a human link into a widget input the agent-built document lacks', () =
         docPromotedWidgets: (id) => readDocPromotedWidgets(doc, String(id)),
         mayWritePromotedHost: () => true,
         docHasSubgraphDefinition: () => true,
-        onWidgetWriteRefused: () => {}
+        onWidgetWriteRefused: () => {},
       })
       onTestFinished(() => port.detach())
 
@@ -180,8 +179,8 @@ describe('a human link into a widget input the agent-built document lacks', () =
           origin_slot: 0,
           target_id: toNodeId(target),
           target_slot: liveTarget?.findInputSlot('frame_load_cap'),
-          type: 'INT'
-        })
+          type: 'INT',
+        }),
       })
       await new Promise<void>((resolve) => queueMicrotask(resolve))
 
@@ -189,23 +188,23 @@ describe('a human link into a widget input the agent-built document lacks', () =
 
       const wireOps = mintWireOps(minted, {
         actor: 'human:u1:tab',
-        baseVersion: 1
+        baseVersion: 1,
       })
       expect(applyOps(doc, wireOps, CATALOG).outcomes).toEqual(
-        wireOps.map((op) => ({ op_id: op.op_id, outcome: 'applied' }))
+        wireOps.map((op) => ({ op_id: op.op_id, outcome: 'applied' })),
       )
 
       const agentView = project(doc, CATALOG)
       const projected = agentView.nodes.find(
-        (n) => String(n.id) === String(target)
+        (n) => String(n.id) === String(target),
       )
       const inputs = (projected?.inputs ?? []) as ProjectedInput[]
       const capIndex = inputs.findIndex(
-        (input) => input.name === 'frame_load_cap'
+        (input) => input.name === 'frame_load_cap',
       )
       expect(inputs[capIndex]).toMatchObject({
         link: linkId,
-        widget: { name: 'frame_load_cap' }
+        widget: { name: 'frame_load_cap' },
       })
       expect(agentView.links).toContainEqual([
         linkId,
@@ -213,9 +212,9 @@ describe('a human link into a widget input the agent-built document lacks', () =
         0,
         String(target),
         capIndex,
-        'INT'
+        'INT',
       ])
-    }
+    },
   )
 
   it('mints an ordinary connect, not a grow, once the document carries the widget socket', async () => {
@@ -235,13 +234,13 @@ describe('a human link into a widget input the agent-built document lacks', () =
       docPromotedWidgets: (id) => readDocPromotedWidgets(doc, String(id)),
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => true,
-      onWidgetWriteRefused: () => {}
+      onWidgetWriteRefused: () => {},
     })
     onTestFinished(() => port.detach())
     const docCapIndex = readDocSlotNames(
       doc,
       String(LOAD_VIDEO),
-      'inputs'
+      'inputs',
     )?.indexOf('frame_load_cap')
 
     emitGraphIntent({
@@ -255,8 +254,8 @@ describe('a human link into a widget input the agent-built document lacks', () =
         target_slot: rootGraph
           .getNodeById(toNodeId(LOAD_VIDEO))
           ?.findInputSlot('frame_load_cap'),
-        type: 'INT'
-      })
+        type: 'INT',
+      }),
     })
     await new Promise<void>((resolve) => queueMicrotask(resolve))
 
@@ -264,8 +263,8 @@ describe('a human link into a widget input the agent-built document lacks', () =
       expect.objectContaining({
         op: 'connect',
         link_id: 503,
-        to_slot: docCapIndex
-      })
+        to_slot: docCapIndex,
+      }),
     ])
     expect(minted[0]).not.toHaveProperty('grow')
   })

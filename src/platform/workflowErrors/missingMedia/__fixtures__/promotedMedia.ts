@@ -1,22 +1,22 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
   Subgraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import * as missingMediaScan from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 type NonEmptyIds = readonly [number, ...number[]]
 
@@ -50,7 +50,7 @@ export interface PromotedMediaRuntime {
 export function createMediaNodeDef(
   name: string,
   widgetName: string,
-  uploadFlag: 'image_upload' | 'video_upload' | 'audio_upload'
+  uploadFlag: 'image_upload' | 'video_upload' | 'audio_upload',
 ): ComfyNodeDefV1 {
   return {
     name,
@@ -62,7 +62,7 @@ export function createMediaNodeDef(
     output: [],
     output_name: [],
     output_is_list: [],
-    output_node: false
+    output_node: false,
   }
 }
 
@@ -71,7 +71,7 @@ export function seedMediaNodeDefs() {
     createMediaNodeDef('LoadImage', 'image', 'image_upload'),
     createMediaNodeDef('LoadImageMask', 'image', 'image_upload'),
     createMediaNodeDef('LoadVideo', 'file', 'video_upload'),
-    createMediaNodeDef('LoadAudio', 'audio', 'audio_upload')
+    createMediaNodeDef('LoadAudio', 'audio', 'audio_upload'),
   ])
 }
 
@@ -94,7 +94,7 @@ export function deferMediaVerification() {
 /** A candidate addressed by node path, without laundering the id brand. */
 export function createMissingMediaCandidate(
   nodePath: readonly [NodeId, ...NodeId[]],
-  overrides: Partial<MissingMediaCandidate> = {}
+  overrides: Partial<MissingMediaCandidate> = {},
 ): MissingMediaCandidate {
   return {
     nodeId: createNodeExecutionId(nodePath),
@@ -103,12 +103,12 @@ export function createMissingMediaCandidate(
     mediaType: 'image',
     name: 'missing.png',
     isMissing: true,
-    ...overrides
+    ...overrides,
   }
 }
 
 export function createPromotedMissingMediaCandidate(
-  host: LGraphNode
+  host: LGraphNode,
 ): MissingMediaCandidate {
   const hostWidget = host.widgets?.[0]
   if (!hostWidget) throw new Error('Expected promoted image host widget')
@@ -122,7 +122,7 @@ export function createPromotedMissingMediaCandidate(
     widgetName: hostWidget.name,
     mediaType: 'image',
     name: hostWidget.value,
-    isMissing: true
+    isMissing: true,
   }
 }
 
@@ -130,11 +130,11 @@ function addPromotedMediaSource(
   subgraph: Subgraph,
   id: number,
   value: string,
-  options: string[]
+  options: string[],
 ): LGraphNode {
   const sourceNode = new LGraphNode(
     promotedMediaNodeType,
-    promotedMediaNodeType
+    promotedMediaNodeType,
   )
   sourceNode.id = toNodeId(id)
   const sourceInput = sourceNode.addInput('image', 'COMBO')
@@ -143,7 +143,7 @@ function addPromotedMediaSource(
     'image',
     value,
     () => undefined,
-    { values: [...options] }
+    { values: [...options] },
   )
   sourceInput.widget = { name: sourceWidget.name }
   subgraph.add(sourceNode)
@@ -159,10 +159,10 @@ export function createPromotedMediaRuntime({
   hostValue = 'missing-host.png',
   hostOptions,
   sourceValue = 'stale-source.png',
-  sourceOptions = ['valid.png']
+  sourceOptions = ['valid.png'],
 }: PromotedMediaRuntimeOptions = {}): PromotedMediaRuntime {
   const subgraph = createTestSubgraph({
-    inputs: [{ name: 'outer_image', type: 'COMBO' }]
+    inputs: [{ name: 'outer_image', type: 'COMBO' }],
   })
   const rootGraph = subgraph.rootGraph
 
@@ -174,29 +174,29 @@ export function createPromotedMediaRuntime({
           subgraph,
           sourceId,
           sourceValue,
-          sourceOptions
-        )
+          sourceOptions,
+        ),
       }
     }
 
     const sourceGraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'middle_image', type: 'COMBO' }]
+      inputs: [{ name: 'middle_image', type: 'COMBO' }],
     })
     const sourceNode = addPromotedMediaSource(
       sourceGraph,
       sourceId,
       sourceValue,
-      sourceOptions
+      sourceOptions,
     )
     const intermediateHost = createTestSubgraphNode(sourceGraph, {
       parentGraph: subgraph,
-      id: 77 + index
+      id: 77 + index,
     })
     subgraph.add(intermediateHost)
     const link = subgraph.inputNode.slots[0].connect(
       intermediateHost.inputs[0],
-      intermediateHost
+      intermediateHost,
     )
     if (!link) throw new Error('Expected nested promoted image input link')
 
@@ -206,13 +206,13 @@ export function createPromotedMediaRuntime({
   const [firstSourceId, ...remainingSourceIds] = sourceIds
   const branches: [PromotedMediaBranch, ...PromotedMediaBranch[]] = [
     createBranch(firstSourceId, 0),
-    ...remainingSourceIds.map((id, index) => createBranch(id, index + 1))
+    ...remainingSourceIds.map((id, index) => createBranch(id, index + 1)),
   ]
 
   const createHost = (id: number) => {
     const host = createTestSubgraphNode(subgraph, {
       parentGraph: rootGraph,
-      id
+      id,
     })
     rootGraph.add(host)
     const hostWidget = host.widgets[0]
@@ -223,7 +223,7 @@ export function createPromotedMediaRuntime({
   const [firstHostId, ...remainingHostIds] = hostIds
   const hosts: [SubgraphNode, ...SubgraphNode[]] = [
     createHost(firstHostId),
-    ...remainingHostIds.map(createHost)
+    ...remainingHostIds.map(createHost),
   ]
   const [firstBranch, ...remainingBranches] = branches
 
@@ -233,14 +233,14 @@ export function createPromotedMediaRuntime({
     hosts,
     sourceGraphs: [
       firstBranch.sourceGraph,
-      ...remainingBranches.map((branch) => branch.sourceGraph)
+      ...remainingBranches.map((branch) => branch.sourceGraph),
     ],
     sourceNodes: [
       firstBranch.sourceNode,
-      ...remainingBranches.map((branch) => branch.sourceNode)
+      ...remainingBranches.map((branch) => branch.sourceNode),
     ],
     intermediateHosts: branches.flatMap((branch) =>
-      branch.intermediateHost ? [branch.intermediateHost] : []
-    )
+      branch.intermediateHost ? [branch.intermediateHost] : [],
+    ),
   }
 }

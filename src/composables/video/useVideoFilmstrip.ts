@@ -26,7 +26,7 @@ function waitForEvent(
   target: EventTarget,
   eventName: string,
   timeoutMs: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<Event> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -76,7 +76,7 @@ function canvasToJpegDataUrl(canvas: HTMLCanvasElement): Promise<string> {
     canvas.toBlob(
       (blob) => resolve(blob ? blobToDataUrl(blob) : ''),
       'image/jpeg',
-      0.7
+      0.7,
     )
   })
 }
@@ -84,12 +84,12 @@ function canvasToJpegDataUrl(canvas: HTMLCanvasElement): Promise<string> {
 async function captureFrameViaBitmap(
   video: HTMLVideoElement,
   width: number,
-  height: number
+  height: number,
 ): Promise<string> {
   const bitmap = await createImageBitmap(video, {
     resizeWidth: width,
     resizeHeight: height,
-    resizeQuality: 'high'
+    resizeQuality: 'high',
   })
   const offscreen = new OffscreenCanvas(bitmap.width, bitmap.height)
   const offscreenContext = offscreen.getContext('2d')
@@ -101,7 +101,7 @@ async function captureFrameViaBitmap(
   bitmap.close()
   const blob = await offscreen.convertToBlob({
     type: 'image/jpeg',
-    quality: 0.7
+    quality: 0.7,
   })
   return blobToDataUrl(blob)
 }
@@ -109,7 +109,7 @@ async function captureFrameViaBitmap(
 function captureFrame(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
-  context: CanvasRenderingContext2D
+  context: CanvasRenderingContext2D,
 ): Promise<string> {
   const sourceWidth = video.videoWidth
   const sourceHeight = video.videoHeight
@@ -118,7 +118,7 @@ function captureFrame(
   const scale = Math.min(
     FILMSTRIP_THUMBNAIL_HEIGHT / sourceHeight,
     FILMSTRIP_THUMBNAIL_MAX_WIDTH / sourceWidth,
-    1
+    1,
   )
   const width = Math.max(Math.round(sourceWidth * scale), 1)
   const height = Math.max(Math.round(sourceHeight * scale), 1)
@@ -138,7 +138,7 @@ function captureFrame(
 
 async function recoverUnknownDuration(
   video: HTMLVideoElement,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<number> {
   video.currentTime = Number.MAX_SAFE_INTEGER
   try {
@@ -159,7 +159,7 @@ async function waitForDecodableFrame(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
   context: CanvasRenderingContext2D,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<string> {
   const deadlineMs = Date.now() + FRAME_DECODE_TIMEOUT_MS
   while (Date.now() < deadlineMs) {
@@ -179,7 +179,7 @@ async function captureRepresentativeFrame(
   canvas: HTMLCanvasElement,
   context: CanvasRenderingContext2D,
   duration: number,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<string> {
   const target = representativeFrameTime(duration)
   if (video.readyState < 2 || Math.abs(video.currentTime - target) > 0.001) {
@@ -196,7 +196,7 @@ async function captureRepresentativeFrame(
 
 export function useVideoFilmstrip(
   videoUrl: Ref<string | undefined>,
-  options: UseVideoFilmstripOptions = {}
+  options: UseVideoFilmstripOptions = {},
 ) {
   const thumbnail = ref('')
   const duration = ref(0)
@@ -266,7 +266,7 @@ export function useVideoFilmstrip(
         video,
         'loadedmetadata',
         METADATA_EVENT_TIMEOUT_MS,
-        signal
+        signal,
       )
 
       if (isLoadStale(loadId, url)) return
@@ -298,7 +298,7 @@ export function useVideoFilmstrip(
         canvas,
         context,
         effectiveDuration,
-        signal
+        signal,
       )
 
       if (isLoadStale(loadId, url)) return
@@ -333,7 +333,7 @@ export function useVideoFilmstrip(
       }
       void loadVideo(url)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   onScopeDispose(cancelActiveLoad)
@@ -347,6 +347,6 @@ export function useVideoFilmstrip(
     fps,
     fileSize,
     loading,
-    error
+    error,
   }
 }

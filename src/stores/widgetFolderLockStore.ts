@@ -9,5 +9,5 @@ export const useWidgetFolderLockStore = defineWidgetComponentStore({
     .array(z.string().min(1))
     .min(1)
     .transform((directory) => ({ directory })),
-  encode: ({ directory }) => [...directory]
+  encode: ({ directory }) => [...directory],
 })

@@ -1,5 +1,5 @@
-import { nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
@@ -11,8 +11,8 @@ function useMenu(mode: 'Top' | 'Disabled') {
   useSettingStore().$patch({
     settingValues: {
       'Comfy.UseNewMenu': mode,
-      'Comfy.RightSidePanel.IsOpen': false
-    }
+      'Comfy.RightSidePanel.IsOpen': false,
+    },
   })
 }
 

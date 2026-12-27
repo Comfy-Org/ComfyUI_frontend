@@ -27,7 +27,7 @@ export const RUNS_ON_EXTERNAL_API = 'External or Remote API'
 /** A template without `includeOnDistributions` shows on every distribution. */
 export function isTemplateVisibleForDistributions(
   template: Pick<FilterableTemplate, 'includeOnDistributions'>,
-  distributions: readonly string[]
+  distributions: readonly string[],
 ): boolean {
   const allowed = template.includeOnDistributions
   if (!allowed?.length) return true
@@ -38,7 +38,7 @@ export function isTemplateVisibleForDistributions(
 export function filterByAnySelected<T>(
   templates: T[],
   selected: readonly string[],
-  valuesOf: (template: T) => readonly string[] | undefined
+  valuesOf: (template: T) => readonly string[] | undefined,
 ): T[] {
   if (selected.length === 0) return templates
   return templates.filter((template) => {
@@ -54,19 +54,19 @@ function runsOnOf(template: Pick<FilterableTemplate, 'openSource'>): string {
 }
 
 export function filterByRunsOn<
-  T extends Pick<FilterableTemplate, 'openSource'>
+  T extends Pick<FilterableTemplate, 'openSource'>,
 >(templates: T[], runsOn: readonly string[]): T[] {
   return filterByAnySelected(templates, runsOn, (template) => [
-    runsOnOf(template)
+    runsOnOf(template),
   ])
 }
 
 export function largestUsage(
-  templates: readonly Pick<FilterableTemplate, 'usage'>[]
+  templates: readonly Pick<FilterableTemplate, 'usage'>[],
 ): number {
   return templates.reduce(
     (max, template) => Math.max(max, template.usage ?? 0),
-    0
+    0,
   )
 }
 
@@ -81,7 +81,7 @@ function displayTitle(template: FilterableTemplate): string {
 
 function compareAlphabetical(
   a: FilterableTemplate,
-  b: FilterableTemplate
+  b: FilterableTemplate,
 ): number {
   const titleA = displayTitle(a)
   const titleB = displayTitle(b)
@@ -90,7 +90,7 @@ function compareAlphabetical(
   if (numericA !== numericB) return numericA ? 1 : -1
   return titleA.localeCompare(titleB, undefined, {
     numeric: true,
-    sensitivity: 'base'
+    sensitivity: 'base',
   })
 }
 
@@ -108,7 +108,7 @@ function sizeValue(template: FilterableTemplate): number {
 export function sortTemplates<T extends FilterableTemplate>(
   templates: readonly T[],
   sort: TemplateSortMode,
-  scoreRecommended: (template: T) => number
+  scoreRecommended: (template: T) => number,
 ): T[] {
   const sorted = [...templates]
   switch (sort) {

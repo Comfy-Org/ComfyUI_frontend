@@ -17,8 +17,8 @@ export const AGENT_USAGE_CUSTOMER_EVENTS = {
         charge_micro_usd: 33_044,
         input_tokens: 12_480,
         output_tokens: 1_536,
-        cached_input_tokens: 4_096
-      }
+        cached_input_tokens: 4_096,
+      },
     },
     {
       event_id: 'evt-api-usage-sub-credit',
@@ -26,8 +26,8 @@ export const AGENT_USAGE_CUSTOMER_EVENTS = {
       createdAt: '2026-09-20T11:30:00Z',
       params: {
         charge_micro_usd: 1_000,
-        input_tokens: 96
-      }
+        input_tokens: 96,
+      },
     },
     {
       event_id: 'evt-gpu-usage-one-credit',
@@ -35,8 +35,8 @@ export const AGENT_USAGE_CUSTOMER_EVENTS = {
       createdAt: '2026-09-20T11:15:00Z',
       params: {
         charge_micro_usd: 4_740,
-        gpu_seconds: 3
-      }
+        gpu_seconds: 3,
+      },
     },
     {
       event_id: 'evt-partner-node-usage',
@@ -44,12 +44,12 @@ export const AGENT_USAGE_CUSTOMER_EVENTS = {
       createdAt: '2026-09-20T11:00:00Z',
       params: {
         charge_micro_usd: 'pending',
-        input_tokens: 320
-      }
-    }
+        input_tokens: 320,
+      },
+    },
   ],
   page: 1,
   limit: 7,
   total: 4,
-  totalPages: 1
+  totalPages: 1,
 } satisfies BillingEventsResponse

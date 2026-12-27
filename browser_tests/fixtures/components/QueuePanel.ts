@@ -1,7 +1,6 @@
-import type { Locator, Page } from '@playwright/test'
-
-import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+import type { Locator, Page } from '@playwright/test'
 
 export class QueuePanel {
   readonly overlayToggle: Locator
@@ -20,23 +19,23 @@ export class QueuePanel {
     this.overlayToggle = page.getByTestId(TestIds.queue.overlayToggle)
     this.overlay = page.getByTestId(TestIds.queue.progressOverlay)
     this.progressNodeFill = this.overlay.getByTestId(
-      TestIds.queue.progressNodeFill
+      TestIds.queue.progressNodeFill,
     )
     this.moreOptionsButton = this.overlay.getByLabel(/More options/i)
     this.jobAssetsList = page.getByTestId(TestIds.queue.jobAssetsList)
     this.menu = page.getByRole('menu')
     this.dockedHistoryAction = page.getByRole('menuitemcheckbox', {
-      name: 'Docked Job History'
+      name: 'Docked Job History',
     })
     this.runProgressAction = page.getByRole('menuitemcheckbox', {
-      name: 'Show run progress bar'
+      name: 'Show run progress bar',
     })
     this.clearHistoryAction = page.getByRole('menuitem', {
       name: 'Clear job history',
-      exact: true
+      exact: true,
     })
     this.filterButton = this.overlay.getByRole('button', {
-      name: 'Filter jobs'
+      name: 'Filter jobs',
     })
     this.sortButton = this.overlay.getByRole('button', { name: 'Sort jobs' })
   }
@@ -61,14 +60,14 @@ export class QueuePanel {
 
     const moreButton = jobRow.getByRole('button', {
       name: 'More',
-      exact: true
+      exact: true,
     })
     await expect(moreButton).toBeVisible()
     await moreButton.click()
 
     const addToWorkflowButton = this.page.getByRole('menuitem', {
       name: 'Add to current workflow',
-      exact: true
+      exact: true,
     })
     await expect(addToWorkflowButton).toBeVisible()
     await addToWorkflowButton.click()

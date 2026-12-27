@@ -9,7 +9,7 @@ export interface DroppedFile {
 export function getDroppedUri(dataTransfer: DataTransfer): string | undefined {
   const validTypes = ['text/uri-list', 'text/x-moz-url']
   const match = [...dataTransfer.types].find((type) =>
-    validTypes.includes(type)
+    validTypes.includes(type),
   )
   return match && dataTransfer.getData(match).split('\n')[0]
 }
@@ -39,14 +39,14 @@ export function fileNameFromUri(uri: string): string {
 function sourceFileName(
   { name, ref }: DroppedFile,
   uri: string,
-  responseUrl: string
+  responseUrl: string,
 ): string {
   const resolvedUrl = new URL(responseUrl || uri, 'http://localhost')
   const named = [
     resolvedUrl.searchParams.get('filename'),
     ref,
     decodedBasename(resolvedUrl.pathname),
-    name
+    name,
   ].find((candidate) => candidate && /\.[a-z0-9]{1,8}$/i.test(candidate))
   return named || name
 }
@@ -57,19 +57,37 @@ interface FetchDroppedFileOptions {
   inferJsonType?: boolean
 }
 
+export interface OversizedDrop {
+  exceedsLimit: number
+}
+
+export function fetchDroppedFile(
+  asset: DroppedFile,
+  options?: FetchDroppedFileOptions & { maxBytes?: never },
+): Promise<File | undefined>
+export function fetchDroppedFile(
+  asset: DroppedFile,
+  options: FetchDroppedFileOptions & { maxBytes: number },
+): Promise<File | OversizedDrop | undefined>
 export async function fetchDroppedFile(
   asset: DroppedFile,
   {
     signal,
     nameFromSource = false,
-    inferJsonType = false
-  }: FetchDroppedFileOptions = {}
-): Promise<File | undefined> {
+    inferJsonType = false,
+    maxBytes,
+  }: FetchDroppedFileOptions & { maxBytes?: number } = {},
+): Promise<File | OversizedDrop | undefined> {
   const { name, uri } = asset
   if (!uri) return undefined
   try {
     const response = await fetch(uri, { signal })
     if (!response.ok) return undefined
+    const declared = Number(response.headers.get('content-length'))
+    if (maxBytes !== undefined && declared > maxBytes) {
+      await response.body?.cancel().catch(() => undefined)
+      return { exceedsLimit: maxBytes }
+    }
     const blob = await response.blob()
     const fileName = nameFromSource
       ? sourceFileName(asset, uri, response.url)

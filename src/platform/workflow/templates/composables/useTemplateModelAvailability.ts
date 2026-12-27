@@ -1,5 +1,7 @@
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { resolveTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 import { ResourceState, useModelStore } from '@/stores/modelStore'
 
@@ -17,40 +19,44 @@ export function useTemplateModelAvailability() {
 
       const folderResults = await Promise.allSettled(
         directories.map((directory) =>
-          modelStore.getLoadedModelFolder(directory)
-        )
+          modelStore.getLoadedModelFolder(directory),
+        ),
       )
       const failure = folderResults.find(
         (result): result is PromiseRejectedResult =>
-          result.status === 'rejected'
+          result.status === 'rejected',
       )
       if (failure) {
         reportError(failure.reason, {
           surface: 'graph',
           errorType: 'workflow_template_model_inventory_failed',
-          level: 'warning'
+          level: 'warning',
         })
       }
       isComplete = folderResults.every(
         (result) =>
           result.status === 'fulfilled' &&
-          result.value?.state === ResourceState.Loaded
+          result.value?.state === ResourceState.Loaded,
       )
     } catch (error) {
       reportError(error, {
         surface: 'graph',
         errorType: 'workflow_template_model_inventory_failed',
-        level: 'warning'
+        level: 'warning',
       })
     }
 
-    return resolveTemplateModelAvailability(models, {
-      isComplete,
-      models: modelStore.models.map((model) => ({
-        directory: model.directory,
-        name: model.normalized_file_name
-      }))
-    })
+    return resolveTemplateModelAvailability(
+      models,
+      {
+        isComplete,
+        models: modelStore.models.map((model) => ({
+          directory: model.directory,
+          name: model.file_name,
+        })),
+      },
+      useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels'),
+    )
   }
 
   return { resolveAvailability }

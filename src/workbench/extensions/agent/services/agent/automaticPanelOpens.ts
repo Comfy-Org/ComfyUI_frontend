@@ -1,6 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { createUuidv4 } from '@/utils/uuid'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 const AUTOMATIC_ACTIVATION_VISITS = 2
@@ -39,7 +40,7 @@ export function claimAutomaticActivationVisit(): boolean {
   return (
     safeLocalStorage.setItem(
       ACTIVATION_VISITS_STORAGE_KEY,
-      String(priorVisits + 1)
+      String(priorVisits + 1),
     ) === 'ok'
   )
 }
@@ -70,12 +71,12 @@ export function endAutomaticActivationVisits(): void {
   if (safeLocalStorage.backend !== 'localStorage') return
   const outcome = safeLocalStorage.write(
     AUTOMATIC_OPENS_ENDED_STORAGE_KEY,
-    createUuidv4()
+    createUuidv4(),
   )
   if (outcome.result === 'ok' || reportedEndNotSaved) return
   reportedEndNotSaved = true
   reportError(outcome.error, {
     surface: 'agent',
-    errorType: 'agent_panel_auto_open_end_not_saved'
+    errorType: 'agent_panel_auto_open_end_not_saved',
   })
 }

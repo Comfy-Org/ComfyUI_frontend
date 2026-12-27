@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
+
 import TagEditor from '@/components/common/TagEditor.vue'
 import en from '@/locales/en/main.json'
 
@@ -14,10 +15,10 @@ function renderEditor(props: InstanceType<typeof TagEditor>['$props'] = {}) {
           legacy: false,
           locale: 'en',
           escapeParameter: true,
-          messages: { en }
-        })
-      ]
-    }
+          messages: { en },
+        }),
+      ],
+    },
   })
 }
 
@@ -26,7 +27,7 @@ describe('TagEditor', () => {
     renderEditor({ modelValue: ['alpha', 'R&D'] })
 
     expect(
-      screen.getByRole('button', { name: 'Remove R&D' })
+      screen.getByRole('button', { name: 'Remove R&D' }),
     ).toBeInTheDocument()
   })
 
@@ -35,7 +36,7 @@ describe('TagEditor', () => {
     const update = vi.fn()
     renderEditor({
       modelValue: ['alpha', 'beta'],
-      'onUpdate:modelValue': update
+      'onUpdate:modelValue': update,
     })
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -53,7 +54,7 @@ describe('TagEditor', () => {
       modelValue: [],
       alwaysEditing: true,
       placeholder: 'Add tag',
-      'onUpdate:modelValue': update
+      'onUpdate:modelValue': update,
     })
 
     await user.type(screen.getByPlaceholderText('Add tag'), 'gamma{Enter}')
@@ -67,7 +68,7 @@ describe('TagEditor', () => {
     renderEditor({
       modelValue: ['alpha'],
       disabled: true,
-      'onUpdate:modelValue': update
+      'onUpdate:modelValue': update,
     })
 
     await user.click(screen.getByText('alpha'))

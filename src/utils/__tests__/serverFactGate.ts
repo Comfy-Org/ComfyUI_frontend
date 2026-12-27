@@ -16,7 +16,7 @@ interface ServerFactGate<T> {
 const FACT_VALUES = [true, false] as const
 
 /**
- * Orthogonality check for ADR-API-SERVER-FACTS-0042: a gate renders one
+ * Orthogonality check for ADR-API-SERVER-FACTS-server-facts-are-rendered-not-derived: a gate renders one
  * server fact. Every perturbation of a non-fact input must leave `read()`
  * unchanged for either fact value, and flipping the fact must change it.
  */
@@ -25,7 +25,7 @@ export function describeServerFactGate<T>({
   fact,
   perturbations,
   mount,
-  read
+  read,
 }: ServerFactGate<T>) {
   async function readWith(value: boolean, perturbation?: Perturbation) {
     perturbation?.apply()
@@ -35,7 +35,7 @@ export function describeServerFactGate<T>({
 
   describe(`${name} renders one server fact`, () => {
     const cases = FACT_VALUES.flatMap((value) =>
-      perturbations.map((perturbation) => ({ value, perturbation }))
+      perturbations.map((perturbation) => ({ value, perturbation })),
     )
 
     it.for(cases)(
@@ -43,7 +43,7 @@ export function describeServerFactGate<T>({
       async ({ value, perturbation }) => {
         const baseline = await readWith(value)
         expect(await readWith(value, perturbation)).toEqual(baseline)
-      }
+      },
     )
 
     it('changes when the fact flips', async () => {

@@ -36,7 +36,7 @@ describe('createUuidv4', () => {
 
     expect(() => createUuidv4()).toThrow(UuidGenerationError)
     expect(() => createUuidv4()).toThrow(
-      'Web Crypto is required to generate a UUID'
+      'Web Crypto is required to generate a UUID',
     )
     expect(new UuidGenerationError('x').name).toBe('UuidGenerationError')
   })

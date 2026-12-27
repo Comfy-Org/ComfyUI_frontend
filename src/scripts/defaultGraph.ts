@@ -18,11 +18,11 @@ export const stableDiffusion15Graph: ComfyWorkflowJSON = {
           name: 'CONDITIONING',
           type: 'CONDITIONING',
           links: [6],
-          slot_index: 0
-        }
+          slot_index: 0,
+        },
       ],
       properties: {},
-      widgets_values: ['text, watermark']
+      widgets_values: ['text, watermark'],
     },
     {
       id: 6,
@@ -38,13 +38,13 @@ export const stableDiffusion15Graph: ComfyWorkflowJSON = {
           name: 'CONDITIONING',
           type: 'CONDITIONING',
           links: [4],
-          slot_index: 0
-        }
+          slot_index: 0,
+        },
       ],
       properties: {},
       widgets_values: [
-        'beautiful scenery nature glass bottle landscape, , purple galaxy bottle,'
-      ]
+        'beautiful scenery nature glass bottle landscape, , purple galaxy bottle,',
+      ],
     },
     {
       id: 5,
@@ -56,7 +56,7 @@ export const stableDiffusion15Graph: ComfyWorkflowJSON = {
       mode: 0,
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [2], slot_index: 0 }],
       properties: {},
-      widgets_values: [512, 512, 1]
+      widgets_values: [512, 512, 1],
     },
     {
       id: 3,
@@ -70,11 +70,11 @@ export const stableDiffusion15Graph: ComfyWorkflowJSON = {
         { name: 'model', type: 'MODEL', link: 1 },
         { name: 'positive', type: 'CONDITIONING', link: 4 },
         { name: 'negative', type: 'CONDITIONING', link: 6 },
-        { name: 'latent_image', type: 'LATENT', link: 2 }
+        { name: 'latent_image', type: 'LATENT', link: 2 },
       ],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [7], slot_index: 0 }],
       properties: {},
-      widgets_values: [156680208700286, true, 20, 8, 'euler', 'normal', 1]
+      widgets_values: [156680208700286, true, 20, 8, 'euler', 'normal', 1],
     },
     {
       id: 8,
@@ -86,10 +86,10 @@ export const stableDiffusion15Graph: ComfyWorkflowJSON = {
       mode: 0,
       inputs: [
         { name: 'samples', type: 'LATENT', link: 7 },
-        { name: 'vae', type: 'VAE', link: 8 }
+        { name: 'vae', type: 'VAE', link: 8 },
       ],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [9], slot_index: 0 }],
-      properties: {}
+      properties: {},
     },
     {
       id: 9,
@@ -100,7 +100,7 @@ export const stableDiffusion15Graph: ComfyWorkflowJSON = {
       order: 6,
       mode: 0,
       inputs: [{ name: 'images', type: 'IMAGE', link: 9 }],
-      properties: {}
+      properties: {},
     },
     {
       id: 4,
@@ -113,19 +113,19 @@ export const stableDiffusion15Graph: ComfyWorkflowJSON = {
       outputs: [
         { name: 'MODEL', type: 'MODEL', links: [1], slot_index: 0 },
         { name: 'CLIP', type: 'CLIP', links: [3, 5], slot_index: 1 },
-        { name: 'VAE', type: 'VAE', links: [8], slot_index: 2 }
+        { name: 'VAE', type: 'VAE', links: [8], slot_index: 2 },
       ],
       properties: {
         models: [
           {
             name: 'v1-5-pruned-emaonly-fp16.safetensors',
             url: 'https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/main/v1-5-pruned-emaonly-fp16.safetensors',
-            directory: 'checkpoints'
-          }
-        ]
+            directory: 'checkpoints',
+          },
+        ],
       },
-      widgets_values: ['v1-5-pruned-emaonly-fp16.safetensors']
-    }
+      widgets_values: ['v1-5-pruned-emaonly-fp16.safetensors'],
+    },
   ],
   links: [
     [1, 4, 0, 3, 0, 'MODEL'],
@@ -136,17 +136,17 @@ export const stableDiffusion15Graph: ComfyWorkflowJSON = {
     [6, 7, 0, 3, 2, 'CONDITIONING'],
     [7, 3, 0, 8, 0, 'LATENT'],
     [8, 4, 2, 8, 1, 'VAE'],
-    [9, 8, 0, 9, 0, 'IMAGE']
+    [9, 8, 0, 9, 0, 'IMAGE'],
   ],
   groups: [],
   config: {},
   extra: {
     ds: {
       offset: [0, 0],
-      scale: 1
-    }
+      scale: 1,
+    },
   },
-  version: 0.4
+  version: 0.4,
 }
 
 export const zImageTurboGraph: ComfyWorkflowJSON = {
@@ -165,8 +165,8 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'images',
           type: 'IMAGE',
-          link: 80
-        }
+          link: 80,
+        },
       ],
       outputs: [],
       properties: {
@@ -179,9 +179,9 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
-      widgets_values: ['ComfyUI']
+      widgets_values: ['ComfyUI'],
     },
     {
       id: 62,
@@ -196,8 +196,8 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'CLIP',
           type: 'CLIP',
-          links: [79, 81]
-        }
+          links: [79, 81],
+        },
       ],
       properties: {
         'Node name for S&R': 'CLIPLoader',
@@ -207,8 +207,8 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
           {
             name: 'qwen_3_4b.safetensors',
             url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors',
-            directory: 'text_encoders'
-          }
+            directory: 'text_encoders',
+          },
         ],
         enableTabs: false,
         tabWidth: 65,
@@ -216,9 +216,9 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
-      widgets_values: ['qwen_3_4b.safetensors', 'lumina2', 'default']
+      widgets_values: ['qwen_3_4b.safetensors', 'lumina2', 'default'],
     },
     {
       id: 63,
@@ -233,8 +233,8 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'VAE',
           type: 'VAE',
-          links: [74]
-        }
+          links: [74],
+        },
       ],
       properties: {
         'Node name for S&R': 'VAELoader',
@@ -244,8 +244,8 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
           {
             name: 'ae.safetensors',
             url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors',
-            directory: 'vae'
-          }
+            directory: 'vae',
+          },
         ],
         enableTabs: false,
         tabWidth: 65,
@@ -253,9 +253,9 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
-      widgets_values: ['ae.safetensors']
+      widgets_values: ['ae.safetensors'],
     },
     {
       id: 65,
@@ -269,21 +269,21 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'samples',
           type: 'LATENT',
-          link: 73
+          link: 73,
         },
         {
           name: 'vae',
           type: 'VAE',
-          link: 74
-        }
+          link: 74,
+        },
       ],
       outputs: [
         {
           name: 'IMAGE',
           type: 'IMAGE',
           slot_index: 0,
-          links: [80]
-        }
+          links: [80],
+        },
       ],
       properties: {
         'Node name for S&R': 'VAEDecode',
@@ -295,9 +295,9 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
-      widgets_values: []
+      widgets_values: [],
     },
     {
       id: 66,
@@ -312,8 +312,8 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'MODEL',
           type: 'MODEL',
-          links: [72]
-        }
+          links: [72],
+        },
       ],
       properties: {
         'Node name for S&R': 'UNETLoader',
@@ -323,8 +323,8 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
           {
             name: 'z_image_turbo_bf16.safetensors',
             url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors',
-            directory: 'diffusion_models'
-          }
+            directory: 'diffusion_models',
+          },
         ],
         enableTabs: false,
         tabWidth: 65,
@@ -332,9 +332,9 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
-      widgets_values: ['z_image_turbo_bf16.safetensors', 'default']
+      widgets_values: ['z_image_turbo_bf16.safetensors', 'default'],
     },
     {
       id: 67,
@@ -348,15 +348,15 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'clip',
           type: 'CLIP',
-          link: 79
-        }
+          link: 79,
+        },
       ],
       outputs: [
         {
           name: 'CONDITIONING',
           type: 'CONDITIONING',
-          links: [76]
-        }
+          links: [76],
+        },
       ],
       properties: {
         'Node name for S&R': 'CLIPTextEncode',
@@ -368,11 +368,11 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
       widgets_values: [
-        'anime RPG game style, cute anime girl with gigantic fennec ears and a big fluffy fox tail with long wavy blonde hair and large blue eyes blonde colored eyelashes wearing a pink sweater a large oversized gold trimmed black winter coat and a long blue maxi skirt and a red scarf, she is sitting beside a campfire in the wilderness at night playing guitar with a milky way galaxy sky'
-      ]
+        'anime RPG game style, cute anime girl with gigantic fennec ears and a big fluffy fox tail with long wavy blonde hair and large blue eyes blonde colored eyelashes wearing a pink sweater a large oversized gold trimmed black winter coat and a long blue maxi skirt and a red scarf, she is sitting beside a campfire in the wilderness at night playing guitar with a milky way galaxy sky',
+      ],
     },
     {
       id: 68,
@@ -388,8 +388,8 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
           name: 'LATENT',
           type: 'LATENT',
           slot_index: 0,
-          links: [78]
-        }
+          links: [78],
+        },
       ],
       properties: {
         'Node name for S&R': 'EmptySD3LatentImage',
@@ -401,9 +401,9 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
-      widgets_values: [1024, 1024, 1]
+      widgets_values: [1024, 1024, 1],
     },
     {
       id: 69,
@@ -417,16 +417,16 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'model',
           type: 'MODEL',
-          link: 72
-        }
+          link: 72,
+        },
       ],
       outputs: [
         {
           name: 'MODEL',
           type: 'MODEL',
           slot_index: 0,
-          links: [75]
-        }
+          links: [75],
+        },
       ],
       properties: {
         'Node name for S&R': 'ModelSamplingAuraFlow',
@@ -438,9 +438,9 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
-      widgets_values: [3]
+      widgets_values: [3],
     },
     {
       id: 70,
@@ -454,31 +454,31 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'model',
           type: 'MODEL',
-          link: 75
+          link: 75,
         },
         {
           name: 'positive',
           type: 'CONDITIONING',
-          link: 76
+          link: 76,
         },
         {
           name: 'negative',
           type: 'CONDITIONING',
-          link: 82
+          link: 82,
         },
         {
           name: 'latent_image',
           type: 'LATENT',
-          link: 78
-        }
+          link: 78,
+        },
       ],
       outputs: [
         {
           name: 'LATENT',
           type: 'LATENT',
           slot_index: 0,
-          links: [73]
-        }
+          links: [73],
+        },
       ],
       properties: {
         'Node name for S&R': 'KSampler',
@@ -490,9 +490,9 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
-      widgets_values: [42, 'fixed', 8, 1, 'res_multistep', 'simple', 1]
+      widgets_values: [42, 'fixed', 8, 1, 'res_multistep', 'simple', 1],
     },
     {
       id: 71,
@@ -506,15 +506,15 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         {
           name: 'clip',
           type: 'CLIP',
-          link: 81
-        }
+          link: 81,
+        },
       ],
       outputs: [
         {
           name: 'CONDITIONING',
           type: 'CONDITIONING',
-          links: [82]
-        }
+          links: [82],
+        },
       ],
       properties: {
         'Node name for S&R': 'CLIPTextEncode',
@@ -526,12 +526,12 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
         hasSecondTab: false,
         secondTabText: 'Send Back',
         secondTabOffset: 80,
-        secondTabWidth: 65
+        secondTabWidth: 65,
       },
       widgets_values: [
-        'low quality, bad anatomy, extra digits, missing digits, extra limbs, missing limbs'
-      ]
-    }
+        'low quality, bad anatomy, extra digits, missing digits, extra limbs, missing limbs',
+      ],
+    },
   ],
   links: [
     [72, 66, 0, 69, 0, 'MODEL'],
@@ -543,17 +543,17 @@ export const zImageTurboGraph: ComfyWorkflowJSON = {
     [79, 62, 0, 67, 0, 'CLIP'],
     [80, 65, 0, 9, 0, 'IMAGE'],
     [81, 62, 0, 71, 0, 'CLIP'],
-    [82, 71, 0, 70, 2, 'CONDITIONING']
+    [82, 71, 0, 70, 2, 'CONDITIONING'],
   ],
   groups: [],
   config: {},
   extra: {
     ds: {
       scale: 0.9,
-      offset: [416, 110]
-    }
+      offset: [416, 110],
+    },
   },
-  version: 0.4
+  version: 0.4,
 }
 
 export const defaultGraph: ComfyWorkflowJSON =
@@ -571,5 +571,5 @@ export const blankGraph: ComfyWorkflowJSON = {
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }

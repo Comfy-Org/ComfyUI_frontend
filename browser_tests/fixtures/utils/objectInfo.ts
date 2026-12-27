@@ -1,16 +1,15 @@
-import type { Page, Route } from '@playwright/test'
-
 import {
   getComboSpecComboOptions,
   isComboInputSpec,
-  isComboInputSpecV1
+  isComboInputSpecV1,
 } from '@comfyorg/object-info-parser'
 import type {
   ComboInputSpec,
   ComboInputSpecV2,
   InputSpec,
-  ObjectInfoResponse
+  ObjectInfoResponse,
 } from '@comfyorg/object-info-parser'
+import type { Page, Route } from '@playwright/test'
 
 type ComboInput = ComboInputSpec | ComboInputSpecV2
 
@@ -18,7 +17,7 @@ const OBJECT_INFO_ROUTE = '**/object_info'
 
 export function getNodeInfo(
   objectInfo: Partial<ObjectInfoResponse>,
-  nodeType: string
+  nodeType: string,
 ) {
   const nodeInfo = objectInfo[nodeType]
   if (!nodeInfo) {
@@ -29,7 +28,7 @@ export function getNodeInfo(
 
 function getRequiredInputs(
   objectInfo: ObjectInfoResponse,
-  nodeType: string
+  nodeType: string,
 ): Partial<Record<string, InputSpec>> {
   const nodeInfo = getNodeInfo(objectInfo, nodeType)
   const requiredInputs = nodeInfo.input?.required
@@ -43,7 +42,7 @@ function getRequiredInputs(
 function getRequiredInput(
   objectInfo: ObjectInfoResponse,
   nodeType: string,
-  inputName: string
+  inputName: string,
 ): InputSpec {
   const input = getRequiredInputs(objectInfo, nodeType)[inputName]
   if (!input) {
@@ -57,7 +56,7 @@ export function setStringInputTooltip(
   objectInfo: ObjectInfoResponse,
   nodeType: string,
   inputName: string,
-  tooltip: string
+  tooltip: string,
 ): void {
   const requiredInputs = getRequiredInputs(objectInfo, nodeType)
   getRequiredInput(objectInfo, nodeType, inputName)
@@ -69,7 +68,7 @@ export function setStringInputTooltip(
 function getComboInput(
   objectInfo: ObjectInfoResponse,
   nodeType: string,
-  inputName: string
+  inputName: string,
 ): ComboInput {
   const input = getRequiredInput(objectInfo, nodeType, inputName)
   if (isComboInputSpec(input)) {
@@ -83,7 +82,7 @@ export function setComboInputOptions(
   objectInfo: ObjectInfoResponse,
   nodeType: string,
   inputName: string,
-  values: ReadonlyArray<string | number>
+  values: ReadonlyArray<string | number>,
 ): void {
   const input = getComboInput(objectInfo, nodeType, inputName)
   const nextValues = [...values]
@@ -100,12 +99,12 @@ export function appendComboInputOptions(
   objectInfo: ObjectInfoResponse,
   nodeType: string,
   inputName: string,
-  values: ReadonlyArray<string | number>
+  values: ReadonlyArray<string | number>,
 ): void {
   const input = getComboInput(objectInfo, nodeType, inputName)
   setComboInputOptions(objectInfo, nodeType, inputName, [
     ...getComboSpecComboOptions(input),
-    ...values
+    ...values,
   ])
 }
 
@@ -122,7 +121,7 @@ export function addNodeWithDisplayName(
   objectInfo: ObjectInfoResponse,
   nodeType: string,
   displayName: string,
-  donorNodeType = 'KSampler'
+  donorNodeType = 'KSampler',
 ): void {
   const donor = getNodeInfo(objectInfo, donorNodeType)
 
@@ -131,13 +130,13 @@ export function addNodeWithDisplayName(
     name: nodeType,
     display_name: displayName,
     category: 'testing',
-    description: ''
+    description: '',
   }
 }
 
 export async function routeObjectInfoFromSetupApi(
   page: Page,
-  customize?: (objectInfo: ObjectInfoResponse) => void | Promise<void>
+  customize?: (objectInfo: ObjectInfoResponse) => void | Promise<void>,
 ): Promise<() => Promise<void>> {
   const setupApiUrl =
     process.env.PLAYWRIGHT_SETUP_API_URL ?? 'http://127.0.0.1:8188'
@@ -147,13 +146,13 @@ export async function routeObjectInfoFromSetupApi(
     let objectInfo: ObjectInfoResponse
     try {
       const response = await fetch(objectInfoUrl, {
-        signal: AbortSignal.timeout(5_000)
+        signal: AbortSignal.timeout(5_000),
       })
       if (!response.ok) {
         await route.fulfill({
           status: response.status,
           contentType: response.headers.get('content-type') ?? 'text/plain',
-          body: await response.text()
+          body: await response.text(),
         })
         return
       }
@@ -165,8 +164,8 @@ export async function routeObjectInfoFromSetupApi(
         status: 502,
         contentType: 'application/json',
         body: JSON.stringify({
-          error: `Failed to fetch setup object_info from ${objectInfoUrl}: ${message}`
-        })
+          error: `Failed to fetch setup object_info from ${objectInfoUrl}: ${message}`,
+        }),
       })
       return
     }
@@ -175,7 +174,7 @@ export async function routeObjectInfoFromSetupApi(
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(objectInfo)
+      body: JSON.stringify(objectInfo),
     })
   }
 

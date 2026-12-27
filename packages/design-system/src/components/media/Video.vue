@@ -43,13 +43,11 @@
 </template>
 
 <script setup lang="ts">
-import { usePreferredReducedMotion } from '@vueuse/core'
-import { computed, ref, useTemplateRef, watchEffect } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
+import { cn } from '@comfyorg/tailwind-utils'
+import { usePreferredReducedMotion } from '@vueuse/core'
+import { computed, ref, useTemplateRef, watchEffect } from 'vue'
 
 const {
   sources = [],
@@ -58,7 +56,7 @@ const {
   muted = false,
   loop = false,
   playsInline = false,
-  playbackLabels
+  playbackLabels,
 } = defineProps<{
   sources?: Array<{ src: string; type: string }>
   posterSrc?: string
@@ -79,7 +77,7 @@ const framePlayed = ref(false)
 
 const reducedMotion = usePreferredReducedMotion()
 const shouldAutoplay = computed(
-  () => autoplay && reducedMotion.value !== 'reduce'
+  () => autoplay && reducedMotion.value !== 'reduce',
 )
 
 watchEffect(() => {
@@ -89,7 +87,7 @@ watchEffect(() => {
 const showsVideo = computed(() => sources.length > 0 && !failed.value)
 const showsPoster = computed(() => !!posterSrc && !framePlayed.value)
 const playbackIcon = computed(() =>
-  playing.value ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'
+  playing.value ? 'icon-[lucide--pause]' : 'icon-[lucide--play]',
 )
 
 function noteSourceFailed(index: number) {

@@ -5,7 +5,7 @@ import { tgpu } from 'typegpu'
 import { BrushShape } from './types'
 import type {
   Point2D as Point,
-  Extents as DirtyRect
+  Extents as DirtyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { useMaskEditorStore } from './maskEditorStore'
 import { parseToRgb } from './color'
@@ -13,7 +13,7 @@ import { parseToRgb } from './color'
 import {
   premultiplyData,
   resetDirtyRect,
-  updateDirtyRect
+  updateDirtyRect,
 } from './brushDrawingUtils'
 import { getEffectiveBrushSize, getEffectiveHardness } from './brushUtils'
 import { GPUBrushRenderer } from './gpu/GPUBrushRenderer'
@@ -49,7 +49,7 @@ export function useGPUResources() {
 
   watch(
     () => store.clearTrigger,
-    () => clearGPU()
+    () => clearGPU(),
   )
 
   watch(
@@ -58,7 +58,7 @@ export function useGPUResources() {
       if (isSavingHistory.value) return
       await updateGPUFromCanvas()
       if (renderer && previewContext) renderer.clearPreview(previewContext)
-    }
+    },
   )
 
   watch(
@@ -92,13 +92,13 @@ export function useGPUResources() {
             { texture: maskTexture },
             store.pendingGPUMaskData,
             { bytesPerRow: width * 4 },
-            { width, height }
+            { width, height },
           )
           device.queue.writeTexture(
             { texture: rgbTexture },
             store.pendingGPURgbData,
             { bytesPerRow: width * 4 },
-            { width, height }
+            { width, height },
           )
         } else {
           await updateGPUFromCanvas()
@@ -113,7 +113,7 @@ export function useGPUResources() {
       } catch (error) {
         console.error(
           '[useGPUResources] Failed to recreate GPU textures:',
-          error
+          error,
         )
       } finally {
         store.gpuTexturesNeedRecreation = false
@@ -124,7 +124,7 @@ export function useGPUResources() {
         isRecreatingTextures.value = false
       }
       /* c8 ignore stop */
-    }
+    },
   )
 
   onUnmounted(() => {
@@ -157,7 +157,7 @@ export function useGPUResources() {
   function createTexture(
     gpuDevice: GPUDevice,
     width: number,
-    height: number
+    height: number,
   ): GPUTexture {
     return gpuDevice.createTexture({
       size: [width, height],
@@ -167,14 +167,14 @@ export function useGPUResources() {
         GPUTextureUsage.STORAGE_BINDING |
         GPUTextureUsage.RENDER_ATTACHMENT |
         GPUTextureUsage.COPY_DST |
-        GPUTextureUsage.COPY_SRC
+        GPUTextureUsage.COPY_SRC,
     })
   }
 
   function resizeReadbackBuffers(
     gpuDevice: GPUDevice,
     width: number,
-    height: number
+    height: number,
   ): void {
     const bufferSize = width * height * 4
     if (currentBufferSize === bufferSize) return
@@ -186,19 +186,19 @@ export function useGPUResources() {
 
     readbackStorageMask = gpuDevice.createBuffer({
       size: bufferSize,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     })
     readbackStorageRgb = gpuDevice.createBuffer({
       size: bufferSize,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     })
     readbackStagingMask = gpuDevice.createBuffer({
       size: bufferSize,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     })
     readbackStagingRgb = gpuDevice.createBuffer({
       size: bufferSize,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     })
     currentBufferSize = bufferSize
   }
@@ -248,7 +248,7 @@ export function useGPUResources() {
       { texture: maskTexture },
       maskData.data,
       { bytesPerRow: w * 4 },
-      { width: w, height: h }
+      { width: w, height: h },
     )
 
     const rgbData = store.rgbCtx.getImageData(0, 0, w, h)
@@ -257,7 +257,7 @@ export function useGPUResources() {
       { texture: rgbTexture },
       rgbData.data,
       { bytesPerRow: w * 4 },
-      { width: w, height: h }
+      { width: w, height: h },
     )
     /* c8 ignore stop */
   }
@@ -293,7 +293,7 @@ export function useGPUResources() {
       console.warn('✅ GPU resources initialized successfully')
       renderer = new GPUBrushRenderer(
         device,
-        navigator.gpu.getPreferredCanvasFormat()
+        navigator.gpu.getPreferredCanvasFormat(),
       )
       hasRenderer.value = true
       console.warn('✅ Brush renderer initialized')
@@ -313,7 +313,7 @@ export function useGPUResources() {
     ctx.configure({
       device,
       format: navigator.gpu.getPreferredCanvasFormat(),
-      alphaMode: 'premultiplied'
+      alphaMode: 'premultiplied',
     })
     previewContext = ctx
     previewCanvas.value = canvas
@@ -331,13 +331,13 @@ export function useGPUResources() {
       { texture: maskTexture },
       zeros,
       { bytesPerRow: w * 4 },
-      { width: w, height: h }
+      { width: w, height: h },
     )
     device.queue.writeTexture(
       { texture: rgbTexture },
       zeros,
       { bytesPerRow: w * 4 },
-      { width: w, height: h }
+      { width: w, height: h },
     )
     /* c8 ignore stop */
   }
@@ -393,7 +393,7 @@ export function useGPUResources() {
     const effectiveHardness = getEffectiveHardness(
       size,
       hardness,
-      effectiveSize
+      effectiveSize,
     )
     const brushShape = type === BrushShape.Rect ? 1 : 0
     renderer.compositeStroke(targetTex.createView(), {
@@ -402,7 +402,7 @@ export function useGPUResources() {
       hardness: effectiveHardness,
       screenSize: [store.maskCanvas.width, store.maskCanvas.height],
       brushShape,
-      isErasing
+      isErasing,
     })
     /* c8 ignore stop */
   }
@@ -438,27 +438,27 @@ export function useGPUResources() {
       0,
       readbackStagingMask!,
       0,
-      currentBufferSize
+      currentBufferSize,
     )
     encoder.copyBufferToBuffer(
       readbackStorageRgb!,
       0,
       readbackStagingRgb!,
       0,
-      currentBufferSize
+      currentBufferSize,
     )
     device.queue.submit([encoder.finish()])
 
     await Promise.all([
       readbackStagingMask!.mapAsync(GPUMapMode.READ),
-      readbackStagingRgb!.mapAsync(GPUMapMode.READ)
+      readbackStagingRgb!.mapAsync(GPUMapMode.READ),
     ])
 
     const maskDataArr = new Uint8ClampedArray(
-      readbackStagingMask!.getMappedRange().slice(0)
+      readbackStagingMask!.getMappedRange().slice(0),
     )
     const rgbDataArr = new Uint8ClampedArray(
-      readbackStagingRgb!.getMappedRange().slice(0)
+      readbackStagingRgb!.getMappedRange().slice(0),
     )
     readbackStagingMask!.unmap()
     readbackStagingRgb!.unmap()
@@ -490,7 +490,7 @@ export function useGPUResources() {
     const effectiveHardness = getEffectiveHardness(
       size,
       hardness,
-      effectiveSize
+      effectiveSize,
     )
     const brushShape = store.brushSettings.type === BrushShape.Rect ? 1 : 0
 
@@ -501,7 +501,7 @@ export function useGPUResources() {
       color,
       width: store.maskCanvas!.width,
       height: store.maskCanvas!.height,
-      brushShape
+      brushShape,
     })
 
     for (const p of strokePoints) {
@@ -509,7 +509,7 @@ export function useGPUResources() {
         dirtyRect.value,
         p.x,
         p.y,
-        effectiveSize
+        effectiveSize,
       )
     }
 
@@ -526,9 +526,9 @@ export function useGPUResources() {
           hardness: effectiveHardness,
           screenSize: [store.maskCanvas!.width, store.maskCanvas!.height],
           brushShape,
-          isErasing
+          isErasing,
         },
-        targetTex
+        targetTex,
       )
     }
     /* c8 ignore stop */
@@ -545,7 +545,7 @@ export function useGPUResources() {
     const effectiveHardness = getEffectiveHardness(
       size,
       hardness,
-      effectiveSize
+      effectiveSize,
     )
     const brushShape = store.brushSettings.type === BrushShape.Rect ? 1 : 0
 
@@ -553,7 +553,7 @@ export function useGPUResources() {
       dirtyRect.value,
       point.x,
       point.y,
-      effectiveSize
+      effectiveSize,
     )
 
     renderer.renderStrokeToAccumulator(
@@ -565,8 +565,8 @@ export function useGPUResources() {
         color: [1, 1, 1],
         width,
         height,
-        brushShape
-      }
+        brushShape,
+      },
     )
 
     if (maskTexture && previewContext) {
@@ -582,9 +582,9 @@ export function useGPUResources() {
           hardness: effectiveHardness,
           screenSize: [width, height],
           brushShape,
-          isErasing
+          isErasing,
         },
-        undefined
+        undefined,
       )
     }
     /* c8 ignore stop */
@@ -621,6 +621,6 @@ export function useGPUResources() {
     hasRenderer,
     previewCanvas,
     isSavingHistory,
-    dirtyRect
+    dirtyRect,
   }
 }

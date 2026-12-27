@@ -13,12 +13,12 @@ const useFreeTierQuotaStore = defineStore('freeTierQuota', () => {
   watch(
     () => remoteConfigStore.config.free_tier_balance?.remaining,
     (val) => (available.value = val ?? 0),
-    { immediate: true }
+    { immediate: true },
   )
   watch(
     () => remoteConfigStore.config.free_tier_balance?.allowance,
     (val) => (maxAvailable.value = val ?? 0),
-    { immediate: true }
+    { immediate: true },
   )
 
   const quotaEnabled = computed(() => isCloud && maxAvailable.value > 0)
@@ -27,7 +27,7 @@ const useFreeTierQuotaStore = defineStore('freeTierQuota', () => {
     return app.isGraphReady && graphCreditsBadges(app.rootGraph).length > 0
   })
   const freeTierExecutionPermitted = computed(
-    () => !hasInvalidNodes.value && quotaEnabled.value && available.value > 0
+    () => !hasInvalidNodes.value && quotaEnabled.value && available.value > 0,
   )
 
   function trackRun() {
@@ -40,7 +40,7 @@ const useFreeTierQuotaStore = defineStore('freeTierQuota', () => {
     hasInvalidNodes,
     maxAvailable,
     quotaEnabled,
-    trackRun
+    trackRun,
   }
 })
 
@@ -52,7 +52,7 @@ export function useFreeTierQuota() {
     freeTierExecutionPermitted,
     hasInvalidNodes,
     maxAvailable,
-    quotaEnabled
+    quotaEnabled,
   } = storeToRefs(store)
   return {
     available,
@@ -60,6 +60,6 @@ export function useFreeTierQuota() {
     hasInvalidNodes,
     maxAvailable,
     quotaEnabled,
-    trackRun: store.trackRun
+    trackRun: store.trackRun,
   }
 }

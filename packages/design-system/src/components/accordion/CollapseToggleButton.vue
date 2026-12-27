@@ -30,9 +30,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { computed } from 'vue'
 
 const isAllCollapsed = defineModel<boolean>({ required: true })
 
@@ -43,6 +42,6 @@ const { show, expandLabel, collapseLabel } = defineProps<{
 }>()
 
 const label = computed(() =>
-  isAllCollapsed.value ? expandLabel : collapseLabel
+  isAllCollapsed.value ? expandLabel : collapseLabel,
 )
 </script>

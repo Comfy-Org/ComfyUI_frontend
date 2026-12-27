@@ -18,7 +18,7 @@ const { progress, mode = 'scale' } = defineProps<{
 const keyframes = computed<Keyframe[]>(() =>
   mode === 'scale'
     ? [{ scale: '0 1' }, { scale: '1 1' }]
-    : [{ translate: '-100%' }, { translate: '0%' }]
+    : [{ translate: '-100%' }, { translate: '0%' }],
 )
 
 useCompositedProgress(useTemplateRef('fillRef'), () => progress, keyframes)

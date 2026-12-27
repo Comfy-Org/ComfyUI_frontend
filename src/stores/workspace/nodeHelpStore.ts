@@ -19,6 +19,6 @@ export const useNodeHelpStore = defineStore('nodeHelp', () => {
     currentHelpNode,
     isHelpOpen,
     openHelp,
-    closeHelp
+    closeHelp,
   }
 })

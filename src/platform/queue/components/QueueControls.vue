@@ -1,5 +1,6 @@
 <template>
   <Button
+    v-if="canCancelQueue()"
     :tooltip="t('menu.interrupt')"
     tooltip-side="bottom"
     :variant="canInterrupt ? 'destructive' : 'secondary'"
@@ -42,19 +43,19 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useInterruptibleJob } from '@/platform/queue/composables/useInterruptibleJob'
 import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 const { queueOverlayExpanded = false } = defineProps<{
@@ -65,6 +66,7 @@ const { t, n } = useI18n()
 const commandStore = useCommandStore()
 const queueStore = useQueueStore()
 const sidebarTabStore = useSidebarTabStore()
+const { canCancelQueue } = useProjectPermissions()
 const { interruptibleJobId, canInterrupt } = useInterruptibleJob()
 const { activeJobsCount } = storeToRefs(queueStore)
 const { activeSidebarTabId } = storeToRefs(sidebarTabStore)
@@ -74,15 +76,15 @@ const queueToggleLabel = computed(() =>
   t(
     isQueuePanelV2Enabled.value
       ? 'sideToolbar.queueProgressOverlay.viewJobHistory'
-      : 'sideToolbar.queueProgressOverlay.expandCollapsedQueue'
-  )
+      : 'sideToolbar.queueProgressOverlay.expandCollapsedQueue',
+  ),
 )
 const activeJobsLabel = computed(() => {
   const count = activeJobsCount.value
   return t(
     'sideToolbar.queueProgressOverlay.activeJobsShort',
     { count: n(count) },
-    count
+    count,
   )
 })
 const queueContextMenuItems = computed<MenuItem[]>(() => [
@@ -90,11 +92,12 @@ const queueContextMenuItems = computed<MenuItem[]>(() => [
     label: t('sideToolbar.queueProgressOverlay.clearQueueTooltip'),
     icon: 'icon-[lucide--list-x] text-destructive',
     class: '*:text-destructive',
+    visible: canCancelQueue(),
     disabled: queueStore.pendingTasks.length === 0,
     command: () => {
       void commandStore.execute('Comfy.ClearPendingTasks')
-    }
-  }
+    },
+  },
 ])
 
 const cancelCurrentJob = async () => {

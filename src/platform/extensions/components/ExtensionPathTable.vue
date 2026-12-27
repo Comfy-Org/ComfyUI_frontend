@@ -17,7 +17,7 @@
               :disabled="disabled"
               :aria-label="
                 $t('g.extensionPathToggle', {
-                  name: extensionNameFromPath(path)
+                  name: extensionNameFromPath(path),
                 })
               "
               @update:model-value="
@@ -39,12 +39,13 @@ import TableCell from '@comfyorg/design-system/table/TableCell'
 import TableHead from '@comfyorg/design-system/table/TableHead'
 import TableHeader from '@comfyorg/design-system/table/TableHeader'
 import TableRow from '@comfyorg/design-system/table/TableRow'
+
 import { extensionNameFromPath } from '@/platform/settings/utils/extensionPath'
 
 const {
   paths,
   enabledByPath,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   paths: string[]
   enabledByPath: Record<string, boolean>

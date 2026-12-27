@@ -33,14 +33,14 @@ export function templateCategoryKey(group: string, title: string): string {
 
 /** Sidebar key to filter, for every grouped category that is not a Basics one. */
 export function templateCategoryFilters(
-  categories: readonly TemplateCategoryHeader[]
+  categories: readonly TemplateCategoryHeader[],
 ): Map<string, TemplateCategoryFilter> {
   const filters = new Map<string, TemplateCategoryFilter>()
   for (const { category: group, title, isEssential } of categories) {
     if (isEssential || !group) continue
     filters.set(templateCategoryKey(group, title), {
       category: title,
-      categoryGroup: group
+      categoryGroup: group,
     })
   }
   return filters
@@ -50,7 +50,7 @@ export function templateCategoryFilters(
 export function filterTemplatesByCategoryKey<T extends CategorizedTemplate>(
   templates: T[],
   key: string,
-  filters: ReadonlyMap<string, TemplateCategoryFilter>
+  filters: ReadonlyMap<string, TemplateCategoryFilter>,
 ): T[] {
   if (key === 'all' || key === 'popular') return templates
   if (key === 'partner-nodes') {
@@ -62,7 +62,7 @@ export function filterTemplatesByCategoryKey<T extends CategorizedTemplate>(
       (template) =>
         template.isEssential &&
         template.category !== undefined &&
-        slug(template.category) === basicsTitle
+        slug(template.category) === basicsTitle,
     )
   }
   if (isExtensionCategoryKey(key)) {
@@ -74,6 +74,6 @@ export function filterTemplatesByCategoryKey<T extends CategorizedTemplate>(
   return templates.filter(
     (template) =>
       (!filter.category || template.category === filter.category) &&
-      template.categoryGroup === filter.categoryGroup
+      template.categoryGroup === filter.categoryGroup,
   )
 }

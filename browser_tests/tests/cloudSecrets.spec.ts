@@ -1,17 +1,16 @@
-import { expect } from '@playwright/test'
-
-import { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
+import { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import {
   SECRETS_BOOT_FEATURES,
   SECRETS_BOOT_SETTINGS,
   mockSecretsBackend,
-  openSecretsPanel
+  openSecretsPanel,
 } from '@e2e/fixtures/utils/cloudSecretsMocks'
+import { expect } from '@playwright/test'
 
 /**
  * End-to-end coverage for the user-secrets (API keys) surface in the cloud app:
@@ -36,11 +35,11 @@ const RUNWAY_KEY_VALUE = 'sk-runway-do-not-echo-0xDEADBEEF'
 test.describe('Cloud user secrets (API keys)', { tag: '@cloud' }, () => {
   test('an entitled account can add, list, and delete a provider key', async ({
     page,
-    request
+    request,
   }) => {
     await mockCloudBoot(page, {
       features: SECRETS_BOOT_FEATURES,
-      settings: SECRETS_BOOT_SETTINGS
+      settings: SECRETS_BOOT_SETTINGS,
     })
     await bootCloud(page)
     const backend = await mockSecretsBackend(page, ['runway', 'gemini'])
@@ -87,7 +86,7 @@ test.describe('Cloud user secrets (API keys)', { tag: '@cloud' }, () => {
     expect(backend.createRequests[0]).toMatchObject({
       name: 'My Runway Key',
       provider: 'runway',
-      secret_value: RUNWAY_KEY_VALUE
+      secret_value: RUNWAY_KEY_VALUE,
     })
     // ...but the value must never be echoed back into the list — the API
     // response carries metadata only, so nothing should render it as text.
@@ -103,9 +102,9 @@ test.describe('Cloud user secrets (API keys)', { tag: '@cloud' }, () => {
         (fields, value) =>
           fields.some(
             (field) =>
-              (field as HTMLInputElement | HTMLTextAreaElement).value === value
+              (field as HTMLInputElement | HTMLTextAreaElement).value === value,
           ),
-        RUNWAY_KEY_VALUE
+        RUNWAY_KEY_VALUE,
       )
     expect(secretEchoedInField).toBe(false)
 
@@ -128,11 +127,11 @@ test.describe('Cloud user secrets (API keys)', { tag: '@cloud' }, () => {
 
   test('the Add Secret backdrop closes only Add Secret', async ({
     page,
-    request
+    request,
   }) => {
     await mockCloudBoot(page, {
       features: SECRETS_BOOT_FEATURES,
-      settings: SECRETS_BOOT_SETTINGS
+      settings: SECRETS_BOOT_SETTINGS,
     })
     await bootCloud(page)
     await mockSecretsBackend(page, ['runway'])
@@ -159,11 +158,11 @@ test.describe('Cloud user secrets (API keys)', { tag: '@cloud' }, () => {
 
   test('a non-entitled account never sees the gated providers', async ({
     page,
-    request
+    request,
   }) => {
     await mockCloudBoot(page, {
       features: SECRETS_BOOT_FEATURES,
-      settings: SECRETS_BOOT_SETTINGS
+      settings: SECRETS_BOOT_SETTINGS,
     })
     await bootCloud(page)
     // Non-entitled: the server omits runway/gemini from the allowlist.

@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -7,14 +8,14 @@ import {
   EXPECTED_PROMPT_NAN_COERCED,
   EXPECTED_WORKFLOW,
   mockFileReaderAbort,
-  mockFileReaderError
+  mockFileReaderError,
 } from './__fixtures__/helpers'
 import { getMp3Metadata } from './mp3'
 
 const fixturePath = path.resolve(__dirname, '__fixtures__/with_metadata.mp3')
 const nanFixturePath = path.resolve(
   __dirname,
-  '__fixtures__/with_nan_metadata.mp3'
+  '__fixtures__/with_nan_metadata.mp3',
 )
 
 describe('MP3 metadata', () => {
@@ -30,7 +31,7 @@ describe('MP3 metadata', () => {
 
   it('returns undefined fields when file has no embedded metadata', async () => {
     const file = new File([new Uint8Array(16)], 'empty.mp3', {
-      type: 'audio/mpeg'
+      type: 'audio/mpeg',
     })
 
     const result = await getMp3Metadata(file)
@@ -109,11 +110,11 @@ describe('MP3 metadata', () => {
     expect(result.workflow).toBeUndefined()
     expect(console.error).toHaveBeenCalledWith(
       'Failed to parse MP3 prompt metadata',
-      expect.any(SyntaxError)
+      expect.any(SyntaxError),
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to parse MP3 workflow metadata',
-      expect.any(SyntaxError)
+      expect.any(SyntaxError),
     )
   })
 

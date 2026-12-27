@@ -1,9 +1,10 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IRangeWidget,
-  IWidgetRangeOptions
+  IWidgetRangeOptions,
 } from '@comfyorg/graph-model/widgets'
 import type { RangeInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 export const useRangeWidget = (): ComfyWidgetConstructorV2 => {
@@ -18,7 +19,7 @@ export const useRangeWidget = (): ComfyWidgetConstructorV2 => {
       midpoint_scale: spec.midpoint_scale,
       value_min: spec.value_min,
       value_max: spec.value_max,
-      hideInPanel: true
+      hideInPanel: true,
     }
 
     const rawWidget = node.addWidget(
@@ -26,7 +27,7 @@ export const useRangeWidget = (): ComfyWidgetConstructorV2 => {
       spec.name,
       { ...defaultValue },
       () => {},
-      options
+      options,
     )
 
     if (rawWidget.type !== 'range') {

@@ -10,7 +10,7 @@ const overlaySrc = 'overlay.mp4'
 function renderSlider(startPosition?: number) {
   return render(VideoCompareSlider, {
     props: { baseSrc, overlaySrc, label: 'Compare', startPosition },
-    slots: { default: '<button type="button">Close</button>' }
+    slots: { default: '<button type="button">Close</button>' },
   })
 }
 
@@ -56,18 +56,18 @@ describe('VideoCompareSlider', () => {
     const slider = await screen.findByRole('slider')
     const track = screen.getByTestId('video-compare-divider')
     vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(
-      DOMRect.fromRect({ x: 20, width: 200, height: 100 })
+      DOMRect.fromRect({ x: 20, width: 200, height: 100 }),
     )
 
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target: slider, coords: { clientX: 120 } },
       { target: slider, coords: { clientX: 70 } },
-      { keys: '[/MouseLeft]', target: slider, coords: { clientX: 70 } }
+      { keys: '[/MouseLeft]', target: slider, coords: { clientX: 70 } },
     ])
 
     expect(slider).toHaveAttribute('aria-valuenow', '25')
     expect(screen.getAllByTestId('compare-clip')[1]).toHaveStyle({
-      clipPath: 'inset(0 75% 0 0)'
+      clipPath: 'inset(0 75% 0 0)',
     })
   })
 
@@ -89,8 +89,8 @@ describe('VideoCompareSlider', () => {
           onchange: null,
           addEventListener: vi.fn(),
           removeEventListener: vi.fn(),
-          dispatchEvent: vi.fn()
-        }))
+          dispatchEvent: vi.fn(),
+        })),
       )
       renderSlider(50)
 

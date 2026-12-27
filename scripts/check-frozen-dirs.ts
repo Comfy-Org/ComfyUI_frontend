@@ -3,13 +3,13 @@ import { execSync } from 'node:child_process'
 const FROZEN_DIRS = [
   'src/composables/',
   'src/stores/',
-  'src/services/'
+  'src/services/',
 ] as const
 
 function getNewlyAddedFiles(): string[] {
   try {
     const out = execSync('git diff --cached --name-only --diff-filter=A', {
-      encoding: 'utf8'
+      encoding: 'utf8',
     })
     return out.split('\n').filter(Boolean)
   } catch (error) {
@@ -53,7 +53,7 @@ function main() {
       offenders.map((f) => `  - ${f}`).join('\n') +
       `\n\n` +
       `This is a warning only; the commit will proceed. If this placement\n` +
-      `is intentional, no action needed.\n\n`
+      `is intentional, no action needed.\n\n`,
   )
 }
 

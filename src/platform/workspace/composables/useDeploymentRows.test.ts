@@ -9,7 +9,7 @@ import { followedUpdateOf, sectionRows } from './useDeploymentRows'
 const runs: DeploymentCompatibilityMark = { kind: 'runs' }
 const missing: DeploymentCompatibilityMark = {
   kind: 'missing',
-  nodeTypes: ['Image Saver']
+  nodeTypes: ['Image Saver'],
 }
 const unknown: DeploymentCompatibilityMark = { kind: 'unknown' }
 
@@ -19,25 +19,25 @@ describe('sectionRows', () => {
       when: 'no row is checked',
       marks: { cloud: null, a: null, b: null },
       picked: 'b',
-      sections: [['runOn', ['b', 'cloud', 'a']]]
+      sections: [['runOn', ['b', 'cloud', 'a']]],
     },
     {
       when: 'the check leaves out a row',
       marks: { cloud: runs, a: missing, b: null },
       picked: 'cloud',
-      sections: [['runOn', ['cloud', 'a', 'b']]]
+      sections: [['runOn', ['cloud', 'a', 'b']]],
     },
     {
       when: 'every row runs the workflow',
       marks: { cloud: runs, a: runs, b: runs },
       picked: 'a',
-      sections: [['runOn', ['a', 'cloud', 'b']]]
+      sections: [['runOn', ['a', 'cloud', 'b']]],
     },
     {
       when: 'no row runs the workflow',
       marks: { cloud: missing, a: unknown, b: missing },
       picked: 'cloud',
-      sections: [['runOn', ['cloud', 'a', 'b']]]
+      sections: [['runOn', ['cloud', 'a', 'b']]],
     },
     {
       when: 'the marks disagree',
@@ -46,8 +46,8 @@ describe('sectionRows', () => {
       sections: [
         ['current', ['cloud']],
         ['compatible', ['a']],
-        ['incompatible', ['b']]
-      ]
+        ['incompatible', ['b']],
+      ],
     },
     {
       when: 'the picked row is the only one that runs the workflow',
@@ -55,8 +55,8 @@ describe('sectionRows', () => {
       picked: 'a',
       sections: [
         ['current', ['a']],
-        ['incompatible', ['cloud', 'b']]
-      ]
+        ['incompatible', ['cloud', 'b']],
+      ],
     },
     {
       when: 'the picked row is not listed',
@@ -64,9 +64,9 @@ describe('sectionRows', () => {
       picked: 'gone',
       sections: [
         ['compatible', ['a']],
-        ['incompatible', ['cloud']]
-      ]
-    }
+        ['incompatible', ['cloud']],
+      ],
+    },
   ] satisfies {
     when: string
     marks: Record<string, DeploymentCompatibilityMark | null>
@@ -75,14 +75,14 @@ describe('sectionRows', () => {
   }[])('sections the rows when $when', ({ marks, picked, sections }) => {
     const rows = Object.entries(marks).map(([value, mark]) => ({
       value,
-      mark
+      mark,
     }))
 
     expect(
       sectionRows(rows, picked).map((section) => [
         section.key,
-        section.rows.map((row) => row.value)
-      ])
+        section.rows.map((row) => row.value),
+      ]),
     ).toEqual(sections)
   })
 })
@@ -95,7 +95,7 @@ describe('followedUpdateOf', () => {
     build_id: 'build-1',
     can_start: false,
     created_at: '2026-12-07T00:00:00Z',
-    status: 'ready'
+    status: 'ready',
   }
   const update: FollowedBuild = {
     accountId: 'acct',
@@ -110,7 +110,7 @@ describe('followedUpdateOf', () => {
     previousVersion: 1,
     stage: 'building',
     progress: null,
-    startedAt: 0
+    startedAt: 0,
   }
 
   it.for([
@@ -118,17 +118,17 @@ describe('followedUpdateOf', () => {
     { when: 'it deploys', build: { ...update, stage: 'deploying' as const } },
     {
       when: 'it builds from an unknown release',
-      build: { ...update, previousReleaseId: null, previousVersion: null }
+      build: { ...update, previousReleaseId: null, previousVersion: null },
     },
     {
       when: 'it moves to another Build whose versions run lower',
       build: { ...update, buildId: 'build-2', version: 1 },
-      listed: { ...deployment, release_id: 'rel-b-5', release_version: 5 }
+      listed: { ...deployment, release_id: 'rel-b-5', release_version: 5 },
     },
     {
       when: 'the listing still shows an older release than the one it started from',
-      build: { ...update, previousReleaseId: 'rel-0', previousVersion: 0 }
-    }
+      build: { ...update, previousReleaseId: 'rel-0', previousVersion: 0 },
+    },
   ] satisfies {
     when: string
     build: FollowedBuild
@@ -137,7 +137,7 @@ describe('followedUpdateOf', () => {
     'follows an update to a ready deployment while $when',
     ({ build, listed }) => {
       expect(followedUpdateOf(build, listed ?? deployment)).toBe(build)
-    }
+    },
   )
 
   it.for([
@@ -145,43 +145,47 @@ describe('followedUpdateOf', () => {
     {
       when: 'the build is new',
       build: { ...update, kind: 'new' as const },
-      listed: deployment
+      listed: deployment,
     },
     {
       when: 'the update finished',
       build: { ...update, stage: 'finishing' as const },
-      listed: deployment
+      listed: deployment,
     },
     {
       when: 'the update is for another deployment',
       build: { ...update, deploymentId: 'dep-2' },
-      listed: deployment
+      listed: deployment,
     },
     {
       when: 'the deployment is not ready',
       build: update,
-      listed: { ...deployment, status: 'starting' as const }
+      listed: { ...deployment, status: 'starting' as const },
     },
     {
       when: 'the deployment already runs the new release',
       build: update,
-      listed: { ...deployment, release_id: 'rel-2', release_version: 2 }
+      listed: { ...deployment, release_id: 'rel-2', release_version: 2 },
     },
     {
       when: 'the listing has no version but runs the new release',
       build: update,
-      listed: { ...deployment, release_id: 'rel-2', release_version: undefined }
+      listed: {
+        ...deployment,
+        release_id: 'rel-2',
+        release_version: undefined,
+      },
     },
     {
       when: 'a newer update replaced it',
       build: update,
-      listed: { ...deployment, release_id: 'rel-4', release_version: 4 }
+      listed: { ...deployment, release_id: 'rel-4', release_version: 4 },
     },
     {
       when: 'a newer update replaced one that started from an unknown release',
       build: { ...update, previousReleaseId: null, previousVersion: null },
-      listed: { ...deployment, release_id: 'rel-4', release_version: 4 }
-    }
+      listed: { ...deployment, release_id: 'rel-4', release_version: 4 },
+    },
   ])('follows no update when $when', ({ build, listed }) => {
     expect(followedUpdateOf(build, listed)).toBeNull()
   })

@@ -1,13 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-import type { ErrorResponse } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type {
   BillingPlansResponse,
-  BillingStatusResponse
+  BillingStatusResponse,
 } from '@comfyorg/billing-core'
-
+import type { ErrorResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
@@ -15,6 +10,10 @@ import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 /**
  * Which billing-portal origins the outstanding-payment recovery will open.
@@ -38,7 +37,7 @@ const LOOK_ALIKE_PORTAL = 'https://checkout.comfy.org.evil.test/p/session'
 
 const PAYMENT_REQUIRED = {
   code: 'SUBSCRIPTION_PAYMENT_REQUIRED',
-  message: 'Update your payment method before changing plans'
+  message: 'Update your payment method before changing plans',
 } satisfies ErrorResponse
 
 const PERSONAL = workspace('personal', 'owner')
@@ -57,7 +56,7 @@ const ACTIVE_PRO_STATUS: BillingStatusResponse = {
   ended_at: null,
   team_credit_stop: null,
   scheduled_change: null,
-  next_charge: null
+  next_charge: null,
 }
 
 const STANDARD_YEARLY_PLAN = createPlan({
@@ -65,7 +64,7 @@ const STANDARD_YEARLY_PLAN = createPlan({
   tier: 'STANDARD',
   duration: 'ANNUAL',
   priceCents: 16_000,
-  monthlyCredits: 4_200
+  monthlyCredits: 4_200,
 })
 
 /**
@@ -84,7 +83,7 @@ async function recordPortalOpens(page: Page) {
   })
   return () =>
     page.evaluate(() => [
-      ...(window as unknown as { __portalOpens: string[] }).__portalOpens
+      ...(window as unknown as { __portalOpens: string[] }).__portalOpens,
     ])
 }
 
@@ -98,13 +97,13 @@ async function setupRefusedPlanChange(page: Page, portalUrl: string) {
     // TutorialCompleted suppresses the new-user template browser, whose modal
     // overlay would otherwise intercept the avatar-menu click.
     features: { billing_control_enabled: true } satisfies RemoteConfig,
-    settings: { 'Comfy.TutorialCompleted': true }
+    settings: { 'Comfy.TutorialCompleted': true },
   })
   await page.route('**/api/billing/status', (r) =>
-    r.fulfill(jsonRoute(ACTIVE_PRO_STATUS))
+    r.fulfill(jsonRoute(ACTIVE_PRO_STATUS)),
   )
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(jsonRoute({ amount_micros: 6000, currency: 'usd' }))
+    r.fulfill(jsonRoute({ amount_micros: 6000, currency: 'usd' })),
   )
   await page.route('**/api/billing/capabilities', (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
@@ -113,15 +112,15 @@ async function setupRefusedPlanChange(page: Page, portalUrl: string) {
   await page.route('**/api/billing/plans', (r) =>
     r.fulfill(
       jsonRoute({
-        plans: [STANDARD_YEARLY_PLAN]
-      } satisfies BillingPlansResponse)
-    )
+        plans: [STANDARD_YEARLY_PLAN],
+      } satisfies BillingPlansResponse),
+    ),
   )
   await page.route('**/api/billing/preview-subscribe', (r) =>
-    r.fulfill({ ...jsonRoute(PAYMENT_REQUIRED), status: 402 })
+    r.fulfill({ ...jsonRoute(PAYMENT_REQUIRED), status: 402 }),
   )
   await page.route('**/api/billing/payment-portal', (r) =>
-    r.fulfill(jsonRoute({ url: portalUrl }))
+    r.fulfill(jsonRoute({ url: portalUrl })),
   )
   await bootCloud(page)
   return portalOpens
@@ -130,10 +129,10 @@ async function setupRefusedPlanChange(page: Page, portalUrl: string) {
 async function changeToStandardYearly(page: Page) {
   await page.goto(`${APP_URL}/?pricing=1`)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
   await expect(
-    page.getByRole('heading', { name: 'Choose a Plan' })
+    page.getByRole('heading', { name: 'Choose a Plan' }),
   ).toBeVisible({ timeout: 45_000 })
   await page.getByRole('button', { name: /Standard Yearly/ }).click()
 }
@@ -142,7 +141,7 @@ test.describe('Billing portal origin (#19892)', { tag: '@cloud' }, () => {
   test.beforeEach(({ page }) => keepPricingTableInApp(page))
 
   test('opens the custom-domain portal session the server mints', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const portalOpens = await setupRefusedPlanChange(page, CUSTOM_DOMAIN_PORTAL)
@@ -154,7 +153,7 @@ test.describe('Billing portal origin (#19892)', { tag: '@cloud' }, () => {
 
   test('opens nothing and reports the refusal for a look-alike portal host', async ({
     page,
-    toast
+    toast,
   }) => {
     test.setTimeout(60_000)
     const portalOpens = await setupRefusedPlanChange(page, LOOK_ALIKE_PORTAL)

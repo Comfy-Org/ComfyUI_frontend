@@ -11,7 +11,7 @@ describe('Live billing opt-in', () => {
       args: [],
       status: 1,
       count: 0,
-      hooks: true
+      hooks: true,
     },
     {
       name: 'enabled without a project filter',
@@ -19,7 +19,7 @@ describe('Live billing opt-in', () => {
       args: [],
       status: 0,
       count: 1,
-      hooks: false
+      hooks: false,
     },
     {
       name: 'enabled with a project filter',
@@ -27,8 +27,8 @@ describe('Live billing opt-in', () => {
       args: ['--project=cloud-live'],
       status: 0,
       count: 1,
-      hooks: false
-    }
+      hooks: false,
+    },
   ])(
     'collects live billing only when explicitly enabled: $name',
     { timeout: 90_000 },
@@ -42,19 +42,19 @@ describe('Live billing opt-in', () => {
           'tests/liveCloud/billingSmoke.spec.ts',
           ...args,
           '--list',
-          '--reporter=json'
+          '--reporter=json',
         ],
         {
           cwd: process.cwd(),
           env: {
             ...process.env,
             PLAYWRIGHT_CLOUD_LIVE: enabled,
-            DISTRIBUTION: 'cloud'
+            DISTRIBUTION: 'cloud',
           },
           encoding: 'utf8',
           timeout: 60_000,
-          maxBuffer: 10_000_000
-        }
+          maxBuffer: 10_000_000,
+        },
       )
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(status)
@@ -64,37 +64,39 @@ describe('Live billing opt-in', () => {
           config: z.object({
             globalSetup: z.unknown().optional(),
             globalTeardown: z.unknown().optional(),
-            projects: z.array(z.object({ name: z.string() }))
-          })
+            projects: z.array(z.object({ name: z.string() })),
+          }),
         })
         .parse(JSON.parse(result.stdout))
       expect(
-        report.config.projects.some((project) => project.name === 'cloud-live')
+        report.config.projects.some((project) => project.name === 'cloud-live'),
       ).toBe(enabled === '1')
       expect(
-        report.config.projects.every((project) => project.name === 'cloud-live')
+        report.config.projects.every(
+          (project) => project.name === 'cloud-live',
+        ),
       ).toBe(!hooks)
       const suites = z
         .array(
           z.object({
-            suites: z.array(z.object({ specs: z.array(z.unknown()) }))
-          })
+            suites: z.array(z.object({ specs: z.array(z.unknown()) })),
+          }),
         )
         .parse(report.suites)
       const specs = suites.flatMap((suite) =>
-        suite.suites.flatMap((child) => child.specs)
+        suite.suites.flatMap((child) => child.specs),
       )
       expect(specs).toHaveLength(count)
       expect(Boolean(report.config.globalSetup)).toBe(hooks)
       expect(Boolean(report.config.globalTeardown)).toBe(hooks)
-    }
+    },
   )
 })
 
 const specSchema = z.object({
   title: z.string(),
   file: z.string(),
-  tags: z.array(z.string()).default([])
+  tags: z.array(z.string()).default([]),
 })
 type CollectedSpec = z.infer<typeof specSchema>
 
@@ -104,8 +106,8 @@ const suiteSchema: z.ZodType<{
 }> = z.lazy(() =>
   z.object({
     specs: z.array(specSchema).default([]),
-    suites: z.array(suiteSchema).default([])
-  })
+    suites: z.array(suiteSchema).default([]),
+  }),
 )
 
 type CollectedSuite = z.infer<typeof suiteSchema>
@@ -113,7 +115,7 @@ type CollectedSuite = z.infer<typeof suiteSchema>
 function flattenNestedSuites(suites: CollectedSuite[]): CollectedSpec[] {
   return suites.flatMap((suite) => [
     ...suite.specs,
-    ...flattenNestedSuites((suite.suites ?? []) as CollectedSuite[])
+    ...flattenNestedSuites((suite.suites ?? []) as CollectedSuite[]),
   ])
 }
 
@@ -127,24 +129,24 @@ function collectSpecs(project: string, args: string[] = []): CollectedSpec[] {
       `--project=${project}`,
       ...args,
       '--list',
-      '--reporter=json'
+      '--reporter=json',
     ],
     {
       cwd: process.cwd(),
       env: {
         ...process.env,
         PLAYWRIGHT_CLOUD_LIVE: project === 'cloud-live' ? '1' : '0',
-        DISTRIBUTION: 'cloud'
+        DISTRIBUTION: 'cloud',
       },
       encoding: 'utf8',
       timeout: 180_000,
-      maxBuffer: 50_000_000
-    }
+      maxBuffer: 50_000_000,
+    },
   )
   expect(result.error).toBeUndefined()
   if (result.status !== 0) {
     throw new Error(
-      `playwright --list failed for project ${project}: ${result.stderr}`
+      `playwright --list failed for project ${project}: ${result.stderr}`,
     )
   }
   const report = z
@@ -167,8 +169,8 @@ describe('Staging smoke gate selection', { timeout: 300_000 }, () => {
     const [spec] = collectSpecs('cloud-live', ['--grep', '@staging-smoke'])
     expect(
       spec.tags.filter((tag) =>
-        TAGS_THAT_MOCK_AUTH_BILLING_AND_WORKSPACE.test(tag)
-      )
+        TAGS_THAT_MOCK_AUTH_BILLING_AND_WORKSPACE.test(tag),
+      ),
     ).toEqual([])
   })
 
@@ -176,17 +178,17 @@ describe('Staging smoke gate selection', { timeout: 300_000 }, () => {
     'keeps the live suite out of the %s pre-merge collection, as testIgnore intends',
     (project) => {
       const leakedLiveSpecs = collectSpecs(project).filter((spec) =>
-        spec.file.includes('liveCloud/')
+        spec.file.includes('liveCloud/'),
       )
       expect(leakedLiveSpecs.map((spec) => spec.file)).toEqual([])
-    }
+    },
   )
 
   it('needs the tag filter, because the bare cloud-live project is mostly local-SUT specs', () => {
     const collectedFiles = collectSpecs('cloud-live').map((spec) => spec.file)
     expect(collectedFiles).toContain(STAGING_SMOKE_FILE)
     expect(
-      collectedFiles.filter((file) => file !== STAGING_SMOKE_FILE).length
+      collectedFiles.filter((file) => file !== STAGING_SMOKE_FILE).length,
     ).toBeGreaterThan(0)
   })
 })

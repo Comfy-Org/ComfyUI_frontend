@@ -13,18 +13,18 @@ const i18n = createI18n({
   messages: {
     en: {
       subscription: {
-        monthlyUsageProgress: '{used} of {total} monthly credits used'
+        monthlyUsageProgress: '{used} of {total} monthly credits used',
       },
       workspaceSwitcher: {
         roleOwner: 'Owner',
         roleMember: 'Member',
-        roleWorkspaceAdmin: 'Workspace admin'
+        roleWorkspaceAdmin: 'Workspace admin',
       },
       workspacePanel: {
-        members: { columns: { creditsUsed: 'Monthly credits' } }
-      }
-    }
-  }
+        members: { columns: { creditsUsed: 'Monthly credits' } },
+      },
+    },
+  },
 })
 
 function member(overrides: Partial<WorkspaceMember>): WorkspaceMember {
@@ -35,7 +35,7 @@ function member(overrides: Partial<WorkspaceMember>): WorkspaceMember {
     role: 'member',
     joinDate: new Date('2026-01-01'),
     isOriginalOwner: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -43,16 +43,16 @@ function renderRow(
   props: Pick<
     ComponentProps<typeof MemberListItem>,
     'member' | 'showCreditsColumn' | 'showRoleColumn'
-  >
+  >,
 ) {
   return render(MemberListItem, {
     props: {
       isCurrentUser: false,
       gridCols: 'grid-cols-1',
       menuItems: [],
-      ...props
+      ...props,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -60,18 +60,18 @@ describe('MemberListItem credits column', () => {
   it('shows used / limit for a capped member', () => {
     renderRow({
       member: member({ creditsUsedThisMonth: 546, monthlyCreditLimit: 3000 }),
-      showCreditsColumn: true
+      showCreditsColumn: true,
     })
     expect(screen.getByText('546 / 3,000')).toBeInTheDocument()
     expect(
-      screen.getByRole('progressbar', { name: 'Monthly credits' })
+      screen.getByRole('progressbar', { name: 'Monthly credits' }),
     ).toHaveAttribute('aria-valuetext', '546 of 3,000 monthly credits used')
   })
 
   it('shows usage only for an uncapped member', () => {
     renderRow({
       member: member({ creditsUsedThisMonth: 12000, monthlyCreditLimit: null }),
-      showCreditsColumn: true
+      showCreditsColumn: true,
     })
     expect(screen.getByText('12,000')).toBeInTheDocument()
     expect(screen.queryByText(/\//)).not.toBeInTheDocument()
@@ -80,31 +80,31 @@ describe('MemberListItem credits column', () => {
   it('caps the usage bar at 100% when over the limit', () => {
     renderRow({
       member: member({ creditsUsedThisMonth: 5400, monthlyCreditLimit: 5000 }),
-      showCreditsColumn: true
+      showCreditsColumn: true,
     })
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
-      '100'
+      '100',
     )
   })
 
   it('renders a zero-credit cap without dividing by zero', () => {
     renderRow({
       member: member({ creditsUsedThisMonth: 0, monthlyCreditLimit: 0 }),
-      showCreditsColumn: true
+      showCreditsColumn: true,
     })
 
     expect(screen.getByText('0 / 0')).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
-      '100'
+      '100',
     )
   })
 
   it('shows an unknown-usage placeholder without a progress bar', () => {
     renderRow({
       member: member({ monthlyCreditLimit: 3000 }),
-      showCreditsColumn: true
+      showCreditsColumn: true,
     })
 
     expect(screen.getByText('— / 3,000')).toBeInTheDocument()
@@ -114,7 +114,7 @@ describe('MemberListItem credits column', () => {
   it('renders no credits cell when the column is disabled', () => {
     renderRow({
       member: member({ creditsUsedThisMonth: 546, monthlyCreditLimit: 3000 }),
-      showCreditsColumn: false
+      showCreditsColumn: false,
     })
     expect(screen.queryByText('546 / 3,000')).not.toBeInTheDocument()
   })

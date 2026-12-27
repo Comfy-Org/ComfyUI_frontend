@@ -8,7 +8,7 @@ interface CameraFromMatricesResult {
 
 export function computeCameraFromMatrices(
   extrinsics: readonly (readonly number[])[],
-  intrinsics: readonly (readonly number[])[]
+  intrinsics: readonly (readonly number[])[],
 ): CameraFromMatricesResult {
   assertMatrixShape(extrinsics, 4, 4, 'extrinsics')
   assertMatrixShape(intrinsics, 3, 3, 'intrinsics')
@@ -39,7 +39,7 @@ export function computeCameraFromMatrices(
   const cy = intrinsics[1][2]
   if (!Number.isFinite(fy) || fy === 0) {
     throw new Error(
-      `intrinsics[1][1] (fy) must be a non-zero finite number, got ${fy}`
+      `intrinsics[1][1] (fy) must be a non-zero finite number, got ${fy}`,
     )
   }
   const fovYRad = 2 * Math.atan(cy / fy)
@@ -48,7 +48,7 @@ export function computeCameraFromMatrices(
   return {
     position: [posX, -posY, -posZ],
     target: [targetX, -targetY, -targetZ],
-    fovYDegrees
+    fovYDegrees,
   }
 }
 
@@ -56,17 +56,17 @@ function assertMatrixShape(
   matrix: readonly (readonly number[])[],
   rows: number,
   cols: number,
-  name: string
+  name: string,
 ): void {
   if (matrix.length !== rows) {
     throw new Error(
-      `${name} must be ${rows}x${cols}, got ${matrix.length} rows`
+      `${name} must be ${rows}x${cols}, got ${matrix.length} rows`,
     )
   }
   for (let i = 0; i < rows; i++) {
     if (matrix[i].length !== cols) {
       throw new Error(
-        `${name} row ${i} must have ${cols} columns, got ${matrix[i].length}`
+        `${name} row ${i} must have ${cols} columns, got ${matrix[i].length}`,
       )
     }
   }

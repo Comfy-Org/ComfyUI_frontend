@@ -1,8 +1,7 @@
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { describe, expect, it } from 'vitest'
 
-import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { useMediaAssetGalleryStore } from '@/platform/assets/stores/useMediaAssetGalleryStore'
 
 describe('useMediaAssetGalleryStore', () => {
@@ -16,7 +15,7 @@ describe('useMediaAssetGalleryStore', () => {
         src: 'https://example.com/image.png',
         size: 1024,
         tags: [],
-        created_at: '2025-01-01'
+        created_at: '2025-01-01',
       })
 
       store.openSingle(mockAsset)
@@ -28,7 +27,7 @@ describe('useMediaAssetGalleryStore', () => {
         type: 'output',
         nodeId: '0',
         mediaType: 'images',
-        url: 'https://example.com/image.png'
+        url: 'https://example.com/image.png',
       })
       expect(store.activeIndex).toBe(0)
     })
@@ -42,14 +41,14 @@ describe('useMediaAssetGalleryStore', () => {
         src: 'https://example.com/video.mp4',
         size: 2048,
         tags: [],
-        created_at: '2025-01-01'
+        created_at: '2025-01-01',
       })
 
       store.openSingle(mockVideoAsset)
 
       expect(store.items[0]).toMatchObject({
         filename: 'test-video.mp4',
-        mediaType: 'video'
+        mediaType: 'video',
       })
     })
 
@@ -62,14 +61,14 @@ describe('useMediaAssetGalleryStore', () => {
         src: 'https://example.com/audio.mp3',
         size: 512,
         tags: [],
-        created_at: '2025-01-01'
+        created_at: '2025-01-01',
       })
 
       store.openSingle(mockAudioAsset)
 
       expect(store.items[0]).toMatchObject({
         filename: 'test-audio.mp3',
-        mediaType: 'audio'
+        mediaType: 'audio',
       })
     })
 
@@ -82,7 +81,7 @@ describe('useMediaAssetGalleryStore', () => {
         src: 'https://example.com/custom-url.png',
         size: 1024,
         tags: [],
-        created_at: '2025-01-01'
+        created_at: '2025-01-01',
       })
 
       store.openSingle(mockAsset)
@@ -99,7 +98,7 @@ describe('useMediaAssetGalleryStore', () => {
         src: '',
         size: 1024,
         tags: [],
-        created_at: '2025-01-01'
+        created_at: '2025-01-01',
       })
 
       store.openSingle(mockAsset)
@@ -116,7 +115,7 @@ describe('useMediaAssetGalleryStore', () => {
         src: 'url1',
         size: 100,
         tags: [],
-        created_at: '2025-01-01'
+        created_at: '2025-01-01',
       })
       const asset2 = fromPartial<AssetMeta>({
         id: '2',
@@ -125,7 +124,7 @@ describe('useMediaAssetGalleryStore', () => {
         src: 'url2',
         size: 200,
         tags: [],
-        created_at: '2025-01-01'
+        created_at: '2025-01-01',
       })
 
       store.openSingle(asset1)
@@ -149,7 +148,7 @@ describe('useMediaAssetGalleryStore', () => {
         src: 'test-url',
         size: 1024,
         tags: [],
-        created_at: '2025-01-01'
+        created_at: '2025-01-01',
       })
 
       store.openSingle(mockAsset)

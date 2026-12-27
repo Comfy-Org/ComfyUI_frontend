@@ -7,7 +7,7 @@ import type {
   CustomDeploymentOfferKind,
   CustomDeploymentOfferSurface,
   CustomDeploymentSwitchVia,
-  CustomDeploymentTelemetryEvent
+  CustomDeploymentTelemetryEvent,
 } from '@comfyorg/telemetry/types'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -27,7 +27,7 @@ function send(event: CustomDeploymentTelemetryEvent) {
 export function trackDeploymentDialogOpened(
   entry: CustomDeploymentEntry,
   request: PlatformFrameRequest,
-  workspaceId: string | null
+  workspaceId: string | null,
 ) {
   if (request.step === 'follow') return
   send({
@@ -36,8 +36,8 @@ export function trackDeploymentDialogOpened(
       entry,
       step: request.step,
       workspace_id: workspaceId,
-      deployment_id: request.deploymentId ?? null
-    }
+      deployment_id: request.deploymentId ?? null,
+    },
   })
 }
 
@@ -50,8 +50,8 @@ export function trackDeploymentCreateClicked(build: FollowedBuild) {
       deployment_id: build.deploymentId,
       release_id: build.releaseId,
       build_id: build.buildId,
-      version: build.version
-    }
+      version: build.version,
+    },
   })
 }
 
@@ -60,14 +60,14 @@ export function trackDeploymentLinkClicked(kind: CustomDeploymentLink) {
     name: 'platform:deployment_link_clicked',
     properties: {
       kind,
-      workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null
-    }
+      workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null,
+    },
   })
 }
 
 export function trackDeploymentLinkOpened(
   event: MouseEvent,
-  kind: CustomDeploymentLink
+  kind: CustomDeploymentLink,
 ) {
   setTimeout(() => {
     if (!event.defaultPrevented) trackDeploymentLinkClicked(kind)
@@ -84,27 +84,27 @@ export interface BuildOfferShown {
 function offerProperties(shown: BuildOfferShown) {
   return {
     ...shown,
-    workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null
+    workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null,
   }
 }
 
 export function trackBuildOfferShown(shown: BuildOfferShown) {
   send({
     name: 'platform:editor_build_offer_shown',
-    properties: offerProperties(shown)
+    properties: offerProperties(shown),
   })
 }
 
 export function trackBuildOfferClicked(shown: BuildOfferShown) {
   send({
     name: 'platform:editor_build_offer_clicked',
-    properties: offerProperties(shown)
+    properties: offerProperties(shown),
   })
 }
 
 export function trackDeploymentSwitchClicked(
   via: CustomDeploymentSwitchVia,
-  deploymentId: string | null
+  deploymentId: string | null,
 ) {
   send({
     name: 'platform:editor_deployment_switch_clicked',
@@ -112,15 +112,15 @@ export function trackDeploymentSwitchClicked(
       via,
       to: deploymentId === null ? 'comfy_cloud' : 'deployment',
       deployment_id: deploymentId,
-      workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null
-    }
+      workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null,
+    },
   })
 }
 
 /** Sends Build failed for a build or deploy the editor tells the user failed; false when the event is off and nothing was sent. */
 export function trackBuildFailed(
   build: FollowedBuild,
-  failed: CustomDeploymentFailedStep
+  failed: CustomDeploymentFailedStep,
 ): boolean {
   if (!isTracked()) return false
   send({
@@ -132,8 +132,8 @@ export function trackBuildFailed(
       deployment_id: build.deploymentId || null,
       release_id: build.releaseId,
       build_id: build.buildId,
-      version: build.version
-    }
+      version: build.version,
+    },
   })
   return true
 }

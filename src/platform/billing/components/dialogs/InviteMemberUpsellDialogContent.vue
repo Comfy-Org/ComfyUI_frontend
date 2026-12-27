@@ -28,8 +28,9 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import Button from '@comfyorg/design-system/button/Button'
+
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSubscriptionDialogAccess } from '@/platform/billing/subscription/composables/subscriptionDialogAccess'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -46,7 +47,7 @@ function onUpgrade() {
   dialogStore.closeDialog({ key: 'invite-member-upsell' })
   void subscriptionDialog.show({
     planMode: 'team',
-    reason: 'invite_member_upsell'
+    reason: 'invite_member_upsell',
   })
 }
 </script>

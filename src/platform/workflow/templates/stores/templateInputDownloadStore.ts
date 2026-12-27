@@ -19,14 +19,14 @@ export const useTemplateInputDownloadStore = defineStore(
   'templateInputDownload',
   () => {
     const downloadsById = shallowReactive(
-      new Map<string, TrackedTemplateInputDownload>()
+      new Map<string, TrackedTemplateInputDownload>(),
     )
     const previewRevisions = shallowReactive(new Map<string, number>())
     const completedIds = new Set<string>()
 
     const downloads = computed(() => [...downloadsById.values()])
     const blockingFilenames = computed(
-      () => new Set(downloads.value.map(({ filename }) => filename))
+      () => new Set(downloads.value.map(({ filename }) => filename)),
     )
 
     function updateProgress(progress: ComfyTemplateInputDownloadProgress) {
@@ -45,7 +45,7 @@ export const useTemplateInputDownloadStore = defineStore(
         completedIds.add(downloadId)
         previewRevisions.set(
           filename,
-          (previewRevisions.get(filename) ?? 0) + 1
+          (previewRevisions.get(filename) ?? 0) + 1,
         )
       }
 
@@ -53,7 +53,7 @@ export const useTemplateInputDownloadStore = defineStore(
         downloadId,
         filename,
         progress: normalizeProgress(progress.progress),
-        status
+        status,
       })
     }
 
@@ -85,7 +85,7 @@ export const useTemplateInputDownloadStore = defineStore(
       updateProgress,
       completeGraphSync,
       previewRevision,
-      clear
+      clear,
     }
-  }
+  },
 )

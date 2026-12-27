@@ -13,7 +13,7 @@ import { setAgentTabTitlePrefix } from './agentTabTitlePrefix'
  * setup, so the watchers outlive panel close and app-mode switches.
  */
 export function registerWorkflowTabActivityTracker(
-  enabled: Readonly<Ref<boolean>>
+  enabled: Readonly<Ref<boolean>>,
 ): () => void {
   const scope = effectScope(true)
   let trackerScope: EffectScope | undefined
@@ -38,15 +38,15 @@ export function registerWorkflowTabActivityTracker(
             () => workflowStore.activeWorkflow?.path,
             (path) => {
               if (path !== undefined) tabActivity.markSeen(path)
-            }
+            },
           )
           watch(
             () => workflowStore.openWorkflows.map((tab) => tab.path),
-            (paths) => tabActivity.pruneClosed(paths)
+            (paths) => tabActivity.pruneClosed(paths),
           )
         })
       },
-      { immediate: true }
+      { immediate: true },
     )
   })
   return () => {

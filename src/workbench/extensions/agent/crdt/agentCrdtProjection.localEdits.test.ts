@@ -1,18 +1,15 @@
-import { applyOps, mint } from '@comfyorg/comfy-multi-player'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import { SCHEMA_VERSION, applyOps, mint } from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
 
@@ -40,14 +37,7 @@ class TestNote extends LGraphNode {
 const WORKFLOW_ID = 'wf-a'
 const HUMAN_ACTOR = 'human:user:tab'
 const CATALOG: WidgetCatalog = {
-  types: { TestSource: { widget_order: ['steps'] } }
-}
-
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
-  }
+  types: { TestSource: { widget_order: ['steps'] } },
 }
 
 function createRegisteredNode(type: string): LGraphNode {
@@ -72,7 +62,7 @@ function nodeIds(graph: LGraph) {
     records: useNodeDataStore()
       .getGraphNodesFor(scope.rootGraphId, scope.owningGraphId)
       .map((state) => String(state.id)),
-    serialized: graph.serialize().nodes.map((node) => String(node.id))
+    serialized: graph.serialize().nodes.map((node) => String(node.id)),
   }
 }
 
@@ -96,8 +86,8 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
         seq: ++seq,
         update,
         actor: 'agent:comfy:host',
-        opIds: []
-      })
+        opIds: [],
+      }),
     ).toMatchObject({ applied })
   }
   projection.bind(WORKFLOW_ID, follower)
@@ -107,7 +97,9 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
   const hostApplies = (ops: Op[], applied = true): void => {
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(host, ops, CATALOG)
-    expect(outcomes.map((outcome) => outcome.outcome)).toEqual(['applied'])
+    expect(outcomes.map((outcome) => outcome.outcome)).toEqual(
+      Array.from({ length: ops.length }).fill('applied'),
+    )
     deliver(Y.encodeStateAsUpdate(host, before), applied)
   }
   /** The host refuses the ops; the projection reverts what they claimed. */
@@ -122,6 +114,11 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(['applied'])
     follower.applyRemoteUpdate(Y.encodeStateAsUpdate(host, before))
     projection.discardPending(WORKFLOW_ID)
+  }
+  const hostSetsSchema = (version: number): void => {
+    const before = Y.encodeStateVector(host)
+    host.getMap('meta').set('schema_version', version)
+    follower.applyRemoteUpdate(Y.encodeStateAsUpdate(host, before))
   }
   const tabReturn = (): void => {
     projection.bind(WORKFLOW_ID, follower)
@@ -143,9 +140,10 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     hostApplies,
     hostEchoes,
     hostRejects,
+    hostSetsSchema,
     tabReturn,
     withoutGraph,
-    destroy
+    destroy,
   }
 }
 
@@ -161,7 +159,7 @@ function setStepsOp(node: LGraphNode, value: number, actor = HUMAN_ACTOR): Op {
     stamp: [++stampClock, actor],
     node_id: node.id,
     widget: 'steps',
-    value
+    value,
   }
 }
 
@@ -183,8 +181,8 @@ function addNodeOp(node: LGraphNode, widgetsValues: unknown[]): Op {
       size: [node.size[0], node.size[1]],
       inputs: [],
       outputs: [],
-      widgets_values: widgetsValues
-    }
+      widgets_values: widgetsValues,
+    },
   }
 }
 
@@ -209,7 +207,7 @@ describe('AgentCrdtProjection after a tab return', () => {
     expect(nodeIds(graph)).toEqual({
       live: expected,
       records: expected,
-      serialized: expected
+      serialized: expected,
     })
     destroy()
   })
@@ -218,7 +216,7 @@ describe('AgentCrdtProjection after a tab return', () => {
     const { graph, source } = buildLiveGraph()
     const { hostApplies, withoutGraph, tabReturn, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const agentNode = createRegisteredNode('TestSource')
     agentNode.id = toNodeId(77)
@@ -236,20 +234,20 @@ describe('AgentCrdtProjection after a tab return', () => {
     {
       name: 'a catalogued node',
       type: 'TestSource',
-      widgetsValues: [20]
+      widgetsValues: [20],
     },
     {
       name: 'a frontend-only node the catalog does not describe',
       type: 'TestNote',
-      widgetsValues: ['']
-    }
+      widgetsValues: [''],
+    },
   ])(
     'keeps $name the user added once its add_node landed in the doc',
     ({ type, widgetsValues }) => {
       const { graph, source } = buildLiveGraph()
       const { hostApplies, tabReturn, destroy } = bindFollower(
         graph,
-        structuredClone(graph.serialize())
+        structuredClone(graph.serialize()),
       )
       const added = createRegisteredNode(type)
       graph.add(added)
@@ -261,17 +259,17 @@ describe('AgentCrdtProjection after a tab return', () => {
       expect(nodeIds(graph)).toEqual({
         live: [String(source.id), String(added.id)],
         records: [String(source.id), String(added.id)],
-        serialized: [String(source.id), String(added.id)]
+        serialized: [String(source.id), String(added.id)],
       })
       destroy()
-    }
+    },
   )
 
   it('keeps a node the doc never took when a later accepted add is echoed, without any tab return', () => {
     const { graph, source } = buildLiveGraph()
     const { hostApplies, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const rejectedByHost = createRegisteredNode('TestNote')
     graph.add(rejectedByHost)
@@ -287,14 +285,14 @@ describe('AgentCrdtProjection after a tab return', () => {
       stamp: [2, HUMAN_ACTOR],
       node_id: accepted.id,
       widget: 'steps',
-      value: 30
+      value: 30,
     }
     hostApplies([setWidget])
 
     expect(nodeIds(graph).live).toEqual([
       source.id,
       rejectedByHost.id,
-      accepted.id
+      accepted.id,
     ])
     destroy()
   })
@@ -305,7 +303,7 @@ describe('AgentCrdtProjection after the host rejects a human batch', () => {
     const { graph, source } = buildLiveGraph()
     const { hostRejects, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const refused = createRegisteredNode('TestSource')
     graph.add(refused)
@@ -323,7 +321,7 @@ describe('AgentCrdtProjection after the host rejects a human batch', () => {
     source.widgets![0].value = 55
     const { hostRejects, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     graph.remove(source)
     expect(nodeIds(graph).live).toEqual([])
@@ -337,9 +335,9 @@ describe('AgentCrdtProjection after the host rejects a human batch', () => {
           base_version: 1,
           stamp: [1, HUMAN_ACTOR],
           node_id: source.id,
-          removed_links: []
-        }
-      ])
+          removed_links: [],
+        },
+      ]),
     ).toMatchObject({ createdNodeIds: [source.id] })
 
     expect(nodeIds(graph).live).toEqual([String(source.id)])
@@ -351,7 +349,7 @@ describe('AgentCrdtProjection after the host rejects a human batch', () => {
     const { graph, source } = buildLiveGraph()
     const { hostRejects, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const other = createRegisteredNode('TestSource')
     graph.add(other)
@@ -367,8 +365,8 @@ describe('AgentCrdtProjection after the host rejects a human batch', () => {
         stamp: [1, HUMAN_ACTOR],
         node_id: source.id,
         widget: 'steps',
-        value: 99
-      }
+        value: 99,
+      },
     ])
 
     expect(source.widgets![0].value).toBe(20)
@@ -384,7 +382,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const { graph, source } = buildLiveGraph()
     const { projection, hostApplies, hostEchoes, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const steps = source.widgets![0]
 
@@ -403,7 +401,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const { graph, source } = buildLiveGraph()
     const { projection, hostApplies, hostEchoes, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const steps = source.widgets![0]
 
@@ -425,7 +423,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const { graph, source } = buildLiveGraph()
     const { projection, hostApplies, hostRejects, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const steps = source.widgets![0]
 
@@ -443,12 +441,12 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const { graph, source } = buildLiveGraph()
     const { projection, hostApplies, hostRejects, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const steps = source.widgets![0]
     const canvasSteps = () => ({
       live: steps.value,
-      serialized: graph.serialize().nodes[0].widgets_values
+      serialized: graph.serialize().nodes[0].widgets_values,
     })
 
     const localWrite = setStepsOp(source, 25)
@@ -468,7 +466,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const { graph, source } = buildLiveGraph()
     const { projection, hostApplies, hostRejects, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     const steps = source.widgets![0]
     const olderWrite = setStepsOp(source, 25)
@@ -482,7 +480,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
 
     expect({
       live: steps.value,
-      serialized: graph.serialize().nodes[0].widgets_values
+      serialized: graph.serialize().nodes[0].widgets_values,
     }).toEqual({ live: 30, serialized: [30] })
     destroy()
   })
@@ -493,7 +491,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     graph.add(other)
     const { projection, hostApplies, destroy } = bindFollower(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
 
     source.widgets![0].value = 25
@@ -501,6 +499,114 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     hostApplies([setStepsOp(other, 40, AGENT_ACTOR)])
     expect(other.widgets![0].value).toBe(40)
     expect(source.widgets![0].value).toBe(25)
+    destroy()
+  })
+  it('puts the remote value on the canvas when one frame carries the local write and a later remote one, then the ack lands', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, tabReturn, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    expect(steps.value).toBe(25)
+
+    projection.settleLocalWrites({
+      operations: [localWrite],
+      workflowId: WORKFLOW_ID,
+      readBack: true,
+    })
+    expect({
+      live: steps.value,
+      serialized: graph.serialize().nodes[0].widgets_values,
+    }).toEqual({ live: 40, serialized: [40] })
+
+    tabReturn()
+    expect(steps.value).toBe(40)
+    destroy()
+  })
+
+  it('keeps the local write when an older remote frame was held and the ack lands before the echo', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, hostEchoes, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    const steps = source.widgets![0]
+    const remoteWrite = setStepsOp(source, 40, AGENT_ACTOR)
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([remoteWrite])
+    expect(steps.value).toBe(25)
+
+    projection.settleLocalWrites({
+      operations: [localWrite],
+      workflowId: WORKFLOW_ID,
+      readBack: true,
+    })
+    hostEchoes([localWrite])
+    expect({
+      live: steps.value,
+      serialized: graph.serialize().nodes[0].widgets_values,
+    }).toEqual({ live: 25, serialized: [25] })
+    destroy()
+  })
+  it('lifts the hold without read-back when the document moved to a schema this build cannot read', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, hostSetsSchema, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    hostSetsSchema(SCHEMA_VERSION + 1)
+
+    expect(
+      projection.settleLocalWrites({
+        operations: [localWrite],
+        workflowId: WORKFLOW_ID,
+        readBack: true,
+      }),
+    ).toBeNull()
+    expect(steps.value).toBe(25)
+
+    hostSetsSchema(SCHEMA_VERSION)
+    hostApplies([setStepsOp(source, 50, AGENT_ACTOR)])
+    expect(steps.value).toBe(50)
+    destroy()
+  })
+  it('only lifts the hold, with no read-back, when the batch was not acknowledged', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    expect(
+      projection.settleLocalWrites({
+        operations: [localWrite],
+        workflowId: WORKFLOW_ID,
+      }),
+    ).toBeNull()
+    expect(steps.value).toBe(25)
+
+    hostApplies([setStepsOp(source, 45, AGENT_ACTOR)])
+    expect(steps.value).toBe(45)
     destroy()
   })
 })

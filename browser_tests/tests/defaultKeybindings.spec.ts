@@ -1,18 +1,17 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { SidebarTab } from '@e2e/fixtures/components/SidebarTab'
+import { expect } from '@playwright/test'
 
 async function pressKeyAndExpectRequest(
   comfyPage: ComfyPage,
   key: string,
   urlPattern: string,
-  method: string = 'POST'
+  method: string = 'POST',
 ) {
   const requestPromise = comfyPage.page.waitForRequest(
     (req) => req.url().includes(urlPattern) && req.method() === method,
-    { timeout: 5000 }
+    { timeout: 5000 },
   )
   await comfyPage.page.keyboard.press(key)
   return requestPromise
@@ -29,7 +28,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
       { key: 'KeyW', tabId: 'workflows', label: 'workflows' },
       { key: 'KeyN', tabId: 'node-library', label: 'node library' },
       { key: 'KeyM', tabId: 'model-library', label: 'model library' },
-      { key: 'KeyA', tabId: 'assets', label: 'assets' }
+      { key: 'KeyA', tabId: 'assets', label: 'assets' },
     ] as const
 
     for (const { key, tabId, label } of sidebarTabs) {
@@ -107,7 +106,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
 
   test.describe('Node State Toggles', () => {
     test("'Alt+c' collapses and expands selected nodes", async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodes = await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
       expect(nodes.length).toBeGreaterThan(0)
@@ -195,7 +194,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
         comfyPage,
         'Control+Enter',
         '/prompt',
-        'POST'
+        'POST',
       )
       expect(request.url()).toContain('/prompt')
     })
@@ -205,7 +204,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
         comfyPage,
         'Control+Shift+Enter',
         '/prompt',
-        'POST'
+        'POST',
       )
       const body = request.postDataJSON()
       expect(body.front).toBe(true)
@@ -216,7 +215,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
         comfyPage,
         'Control+Alt+Enter',
         '/interrupt',
-        'POST'
+        'POST',
       )
       expect(request.url()).toContain('/interrupt')
     })
@@ -238,10 +237,10 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
 
     for (const { label, key } of [
       { label: 'Ctrl+s', key: 'Control+s' },
-      { label: 'Cmd+s', key: 'Meta+s' }
+      { label: 'Cmd+s', key: 'Meta+s' },
     ]) {
       test(`'${label}' does not fall through to the browser while a dialog is open`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.keyboard.press('Control+s')
         await expect(comfyPage.page.getByRole('dialog')).toBeVisible()
@@ -261,7 +260,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
           .poll(() => comfyPage.page.evaluate(() => window.TestCommand))
           .toBe(true)
         expect(
-          await comfyPage.command.getExecutionCount('Comfy.SaveWorkflow')
+          await comfyPage.command.getExecutionCount('Comfy.SaveWorkflow'),
         ).toBe(0)
 
         await comfyPage.keyboard.press('Escape')
@@ -292,11 +291,11 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
 
   test.describe('Graph Operations', () => {
     test("'Ctrl+Shift+e' converts selection to subgraph", async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.expectNodeCountMinimum(
         2,
-        'Default workflow should have multiple nodes'
+        'Default workflow should have multiple nodes',
       )
 
       const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
@@ -309,7 +308,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
     })
 
     test('Select-all still reaches the canvas after the settings dialog closes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeCount = await comfyPage.nodeOps.getGraphNodesCount()
       expect(nodeCount).toBeGreaterThan(1)
@@ -321,7 +320,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
 
       await expect
         .poll(() =>
-          comfyPage.page.evaluate(() => window.app!.canvas.selectedItems.size)
+          comfyPage.page.evaluate(() => window.app!.canvas.selectedItems.size),
         )
         .toBe(nodeCount)
     })
@@ -331,7 +330,7 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
         comfyPage,
         'KeyR',
         '/object_info',
-        'GET'
+        'GET',
       )
       expect(request.url()).toContain('/object_info')
     })

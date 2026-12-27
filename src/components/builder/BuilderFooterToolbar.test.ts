@@ -1,3 +1,5 @@
+import type { AppMode } from '@comfyorg/graph-model/appMode'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -10,8 +12,6 @@ import BuilderFooterToolbar from '@/components/builder/BuilderFooterToolbar.vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAppModeStore } from '@/stores/appModeStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { AppMode } from '@comfyorg/graph-model/appMode'
 
 const mockSave = vi.hoisted(() => vi.fn())
 const mockSaveAs = vi.hoisted(() => vi.fn())
@@ -19,7 +19,7 @@ const mockSaveAs = vi.hoisted(() => vi.fn())
 vi.mock(import('@/composables/useAppMode'))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraph: { extra: {} } }
+  app: { rootGraph: { extra: {} } },
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -28,8 +28,8 @@ vi.mock<unknown>(import('./useBuilderSave'), () => ({
   useBuilderSave: () => ({
     save: mockSave,
     saveAs: mockSaveAs,
-    isSaving: { value: false }
-  })
+    isSaving: { value: false },
+  }),
 }))
 
 const i18n = createI18n({
@@ -42,15 +42,15 @@ const i18n = createI18n({
         viewApp: 'View app',
         saveAs: 'Save as',
         app: 'App',
-        nodeGraph: 'Node graph'
+        nodeGraph: 'Node graph',
       },
       builderFooter: {
         opensAsApp: 'Open as an {mode}',
-        opensAsGraph: 'Open as a {mode}'
+        opensAsGraph: 'Open as a {mode}',
       },
-      g: { back: 'Back', next: 'Next', save: 'Save' }
-    }
-  }
+      g: { back: 'Back', next: 'Next', save: 'Save' },
+    },
+  },
 })
 
 describe('BuilderFooterToolbar', () => {
@@ -64,7 +64,7 @@ describe('BuilderFooterToolbar', () => {
     useAppModeStore().selectedOutputs = [toNodeId('1')]
     useWorkflowStore().activeWorkflow = fromPartial({
       isTemporary: true,
-      initialMode: 'app'
+      initialMode: 'app',
     })
   })
 
@@ -77,9 +77,9 @@ describe('BuilderFooterToolbar', () => {
         stubs: {
           Button: false,
           BuilderOpensAsPopover: true,
-          ConnectOutputPopover: { template: '<div><slot /></div>' }
-        }
-      }
+          ConnectOutputPopover: { template: '<div><slot /></div>' },
+        },
+      },
     })
 
     return { user }
@@ -155,7 +155,7 @@ describe('BuilderFooterToolbar', () => {
   it('calls save when workflow is saved and modified', async () => {
     useWorkflowStore().activeWorkflow = fromPartial({
       isTemporary: false,
-      isModified: true
+      isModified: true,
     })
     const { user } = renderComponent()
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -165,7 +165,7 @@ describe('BuilderFooterToolbar', () => {
   it('disables save button when workflow has no unsaved changes', () => {
     useWorkflowStore().activeWorkflow = fromPartial({
       isTemporary: false,
-      isModified: false
+      isModified: false,
     })
     renderComponent()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()

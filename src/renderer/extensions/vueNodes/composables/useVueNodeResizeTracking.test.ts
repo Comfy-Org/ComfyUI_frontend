@@ -1,17 +1,19 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { cleanup, render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
 
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
+  readMountedNodeResize,
   readMountedNodeSize,
   retireMountedGraphSizes,
-  retireMountedNodeSize
+  retireMountedNodeSize,
 } from '@/renderer/core/layout/store/mountedNodeSizes'
+import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
 
 import { useMountedNodeSize } from './useVueNodeResizeTracking'
 
@@ -37,26 +39,31 @@ class Observer implements ResizeObserver {
           borderBoxSize: [size],
           contentBoxSize: [size],
           devicePixelContentBoxSize: [size],
-          contentRect: new DOMRect(0, 0, width, height)
-        }
+          contentRect: new DOMRect(0, 0, width, height),
+        },
       ],
-      this
+      this,
     )
   }
 }
 
 const id = toNodeId('node')
 const dirty = vi.fn()
+const resizeContract: NodeResizeContract = {
+  minAt: () => ({ width: 1, height: 1 }),
+  requestedSize: (drawn) => drawn,
+}
 const TrackedNode = defineComponent({
   props: { nodeId: { type: String, default: 'node' } },
   setup(props) {
     useMountedNodeSize(
       useTemplateRef<HTMLElement>('node'),
       () => props.nodeId,
-      () => 'Note'
+      () => 'Note',
+      () => resizeContract,
     )
     return () => h('div', { ref: 'node', 'data-testid': props.nodeId })
-  }
+  },
 })
 
 async function mountNode(nodeId = 'node') {
@@ -92,13 +99,24 @@ describe('mounted Vue node measurements', () => {
     expect(Observer.live.size).toBe(0)
   })
 
+  it('offers the resize contract of a mounted node in its own graph until it unmounts', async () => {
+    const { view } = await mountNode()
+
+    expect(readMountedNodeResize(graph, id)).toBe(resizeContract)
+    expect(readMountedNodeResize(new LGraph(), id)).toBeUndefined()
+
+    view.unmount()
+
+    expect(readMountedNodeResize(graph, id)).toBeUndefined()
+  })
+
   it('redraws changed measurements and uses the correct collapse state', async () => {
     const { observer, element } = await mountNode()
     observer.resize(element, 225, 100 + LiteGraph.NODE_TITLE_HEIGHT)
     observer.resize(element, 225, 100 + LiteGraph.NODE_TITLE_HEIGHT)
     expect(readMountedNodeSize(graph, id, { collapsed: false })).toEqual({
       width: 225,
-      height: 100
+      height: 100,
     })
     expect(dirty).toHaveBeenCalledTimes(1)
     element.dataset.collapsed = ''
@@ -106,20 +124,20 @@ describe('mounted Vue node measurements', () => {
     expect(readMountedNodeSize(graph, id, { collapsed: false })).toBeUndefined()
     expect(readMountedNodeSize(graph, id, { collapsed: true })).toEqual({
       width: 136,
-      height: 0
+      height: 0,
     })
     delete element.dataset.collapsed
     observer.resize(element, 225, 123 + LiteGraph.NODE_TITLE_HEIGHT)
     expect(readMountedNodeSize(graph, id, { collapsed: false })).toEqual({
       width: 225,
-      height: 123
+      height: 123,
     })
     expect(dirty).toHaveBeenCalledTimes(3)
   })
 
   it.for([
     { scope: 'node', retire: retireMountedNodeSize },
-    { scope: 'graph', retire: retireMountedGraphSizes }
+    { scope: 'graph', retire: retireMountedGraphSizes },
   ])(
     'drops measurements after retiring the $scope before a replacement can be measured',
     async ({ retire }) => {
@@ -128,15 +146,15 @@ describe('mounted Vue node measurements', () => {
       retire(graph, id)
       observer.resize(element, 420, 180)
       expect(
-        readMountedNodeSize(graph, id, { collapsed: false })
+        readMountedNodeSize(graph, id, { collapsed: false }),
       ).toBeUndefined()
       await nextTick()
       const replacementObserver = [...Observer.live][0]
       replacementObserver.resize(element, 225, 150)
       expect(readMountedNodeSize(graph, id, { collapsed: false })?.width).toBe(
-        225
+        225,
       )
-    }
+    },
   )
 
   it('does not reuse a measurement when a mounted element moves to another graph', async () => {
@@ -164,19 +182,19 @@ describe('mounted Vue node measurements', () => {
 
     graph.configure(snapshot, undefined, { preserveMountedNodeSizes: true })
     const restored = graph.subgraphs.get(original.id)
-    if (!restored || restored === original)
-      throw new Error('Expected a rebuilt subgraph')
+    assert.exists(restored, 'Expected a rebuilt subgraph')
+    assert(restored !== original, 'Expected a rebuilt subgraph')
     canvasStore.currentGraph = restored
     await nextTick()
     expect(readMountedNodeSize(restored, id, { collapsed: false })?.width).toBe(
-      420
+      420,
     )
 
     graph.configure(snapshot)
     const replacement = graph.subgraphs.get(original.id)
-    if (!replacement) throw new Error('Expected a replacement subgraph')
+    assert.exists(replacement, 'Expected a replacement subgraph')
     expect(
-      readMountedNodeSize(replacement, id, { collapsed: false })
+      readMountedNodeSize(replacement, id, { collapsed: false }),
     ).toBeUndefined()
   })
 
@@ -188,7 +206,7 @@ describe('mounted Vue node measurements', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     observer.resize(element, 420, 180)
     expect(readMountedNodeSize(graph, id, { collapsed: false })?.width).toBe(
-      225
+      225,
     )
     expect(observer.unobserve).toHaveBeenCalledWith(element)
     visibility.mockReturnValue('visible')

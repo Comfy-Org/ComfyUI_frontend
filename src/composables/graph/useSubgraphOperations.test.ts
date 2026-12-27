@@ -2,16 +2,16 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -20,6 +20,7 @@ import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSiz
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+
 import { useSubgraphOperations } from './useSubgraphOperations'
 
 const captureCanvasState = vi.fn()
@@ -28,9 +29,9 @@ vi.mock<unknown>(
   import('@/composables/canvas/useSelectedLiteGraphItems'),
   () => ({
     useSelectedLiteGraphItems: () => ({
-      getSelectedNodes: vi.fn(() => [])
-    })
-  })
+      getSelectedNodes: vi.fn(() => []),
+    }),
+  }),
 )
 
 function createSubgraphNode(): SubgraphNode {
@@ -46,7 +47,7 @@ describe('useSubgraphOperations', () => {
   beforeEach(() => {
     setCanvasSelection([])
     useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-      changeTracker: { captureCanvasState }
+      changeTracker: { captureCanvasState },
     })
     vi.mocked(useSubgraphStore().publishSubgraph).mockResolvedValue(undefined)
   })
@@ -61,24 +62,24 @@ describe('useSubgraphOperations', () => {
     vi.mocked(useCanvasStore().getCanvas).mockReturnValue(
       fromPartial<LGraphCanvas>({
         graph: fromPartial<LGraph>({ unpackSubgraph }),
-        selectedItems: new Set([firstSubgraphNode, secondSubgraphNode])
-      })
+        selectedItems: new Set([firstSubgraphNode, secondSubgraphNode]),
+      }),
     )
 
     useSubgraphOperations().unpackSubgraph()
 
     expect(unpackSubgraph).toHaveBeenCalledWith(firstSubgraphNode, {
       skipMissingNodes: true,
-      onceMounted: expect.any(Function)
+      onceMounted: expect.any(Function),
     })
     expect(unpackSubgraph).toHaveBeenCalledWith(secondSubgraphNode, {
       skipMissingNodes: true,
-      onceMounted: expect.any(Function)
+      onceMounted: expect.any(Function),
     })
     expect(revokeSubgraphPreviews).not.toHaveBeenCalled()
     expect(captureCanvasState).not.toHaveBeenCalled()
     expect(useToast().error).toHaveBeenCalledWith('Error', {
-      description: 'Unable to unpack the selected subgraph.'
+      description: 'Unable to unpack the selected subgraph.',
     })
   })
 
@@ -96,8 +97,8 @@ describe('useSubgraphOperations', () => {
     vi.mocked(useCanvasStore().getCanvas).mockReturnValue(
       fromPartial<LGraphCanvas>({
         graph,
-        selectedItems: new Set([refusedNode, unpackedNode])
-      })
+        selectedItems: new Set([refusedNode, unpackedNode]),
+      }),
     )
 
     useSubgraphOperations().unpackSubgraph()
@@ -107,7 +108,34 @@ describe('useSubgraphOperations', () => {
     expect(captureCanvasState).toHaveBeenCalledOnce()
   })
 
-  it('records the placement corrected after mount in the unpack history entry', () => {
+  it.for<{
+    name: string
+    beforeMount: (right: LGraphNode) => void
+    expected: number[][][]
+  }>([
+    {
+      name: 'records the placement corrected after mount in the unpack history entry',
+      beforeMount: () => {},
+      expected: [
+        [
+          [0, -45],
+          [210, -45],
+        ],
+      ],
+    },
+    {
+      name: 'keeps a move made before mount out of the unpack history entry',
+      beforeMount: (right) => {
+        right.pos = [600, 50]
+      },
+      expected: [
+        [
+          [0, 50],
+          [210, 50],
+        ],
+      ],
+    },
+  ])('$name', ({ beforeMount, expected }) => {
     const vueNodesMode = LiteGraph.vueNodesMode
     LiteGraph.vueNodesMode = true
     onTestFinished(() => {
@@ -139,36 +167,32 @@ describe('useSubgraphOperations', () => {
         },
         squashState: async () => {
           history.splice(-1, 1, placement())
-        }
-      }
+        },
+      },
     })
     vi.spyOn(useNodeOutputStore(), 'revokeSubgraphPreviews').mockImplementation(
-      () => {}
+      () => {},
     )
     vi.mocked(useCanvasStore().getCanvas).mockReturnValue(
       fromPartial<LGraphCanvas>({
         graph,
-        selectedItems: new Set([subgraphNode])
-      })
+        selectedItems: new Set([subgraphNode]),
+      }),
     )
 
     useSubgraphOperations().unpackSubgraph()
     const [unpackedLeft, unpackedRight] = unpackedNodes()
+    beforeMount(unpackedRight)
     bindMountedNodeSize(graph, unpackedLeft.id, () => {}).report(
       { width: 190, height: 200 },
-      false
+      false,
     )
     bindMountedNodeSize(graph, unpackedRight.id, () => {}).report(
       { width: 190, height: 260 },
-      false
+      false,
     )
 
-    expect(history).toEqual([
-      [
-        [0, -45],
-        [210, -45]
-      ]
-    ])
+    expect(history).toEqual(expected)
   })
 
   it('addSubgraphToLibrary calls publishSubgraph when single SubgraphNode selected', async () => {

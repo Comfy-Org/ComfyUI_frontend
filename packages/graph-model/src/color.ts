@@ -1,1 +1,1 @@
-export type ColorFormat = 'hex' | 'rgb' | 'hsb'
+export type ColorFormat = 'hex' | 'rgb' | 'hsv' | 'hsb'

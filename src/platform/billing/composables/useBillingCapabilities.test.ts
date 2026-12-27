@@ -1,31 +1,30 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import type { WebSession } from '@comfyorg/account-core/webSession'
+import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
+import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import axios, { AxiosError, AxiosHeaders } from 'axios'
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
-import { projectBillingCapabilities } from '@/platform/billing/sdk/billingCapabilitiesView'
-import { attachCapabilityRevisionInterceptor } from '@/platform/remote/ingest/capabilityRevision'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { refreshBillingAccount } from '@/platform/billing/billingAccountRefresh'
 import { setLocalBillingWebEnabled } from '@/platform/billing/localBillingWebEnabled'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { projectBillingCapabilities } from '@/platform/billing/sdk/billingCapabilitiesView'
+import { attachCapabilityRevisionInterceptor } from '@/platform/remote/ingest/capabilityRevision'
 import { handleAxiosError } from '@/platform/remote/ingest/ingestApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { describeServerFactGate } from '@/utils/__tests__/serverFactGate'
 
 import { useBillingCapabilities } from './useBillingCapabilities'
-import { describeServerFactGate } from '@/utils/__tests__/serverFactGate'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -39,25 +38,25 @@ const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/billing/api/billingApi'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 /** Null is the legacy client; a rail is what the SDK store would hand back. */
 const railState = vi.hoisted(() => ({
-  rail: null as { readCapabilities: ReturnType<typeof vi.fn> } | null
+  rail: null as { readCapabilities: ReturnType<typeof vi.fn> } | null,
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingReadRail'),
   () => ({
     useBillingReadRail: () => railState.rail,
-    provideBillingSdkStore: () => {}
-  })
+    provideBillingSdkStore: () => {},
+  }),
 )
 
 function capabilitiesResponse(
@@ -65,14 +64,14 @@ function capabilitiesResponse(
   workspaceId = 'workspace-1',
   canSubscribeSelfServe = true,
   freshness: { expiresAt?: string; revision?: number } = {},
-  overrides: Partial<BillingCapabilitiesResponse['capabilities']> = {}
+  overrides: Partial<BillingCapabilitiesResponse['capabilities']> = {},
 ): BillingCapabilitiesResponse {
   return {
     auto_top_up_enabled: false,
     billing_web_checkout_ui: 'full_page',
     resolved_for: {
       user_id: 'canonical-user-1',
-      workspace_id: workspaceId
+      workspace_id: workspaceId,
     },
     capabilities: {
       can_subscribe_self_serve: canSubscribeSelfServe,
@@ -102,15 +101,15 @@ function capabilitiesResponse(
       can_set_hard_caps: false,
       can_upgrade: false,
       can_downgrade_to_personal: true,
-      ...overrides
+      ...overrides,
     },
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
     revision: freshness.revision ?? 1,
-    expires_at: freshness.expiresAt ?? '2099-01-01T00:00:00Z'
+    expires_at: freshness.expiresAt ?? '2099-01-01T00:00:00Z',
   }
 }
 
@@ -121,7 +120,7 @@ function expiresIn(ms: number): string {
 /** Drives a mutation response through the shared capability-revision interceptor. */
 async function emitMutationRevision(
   revision: string | undefined,
-  status = 200
+  status = 200,
 ): Promise<void> {
   const client = axios.create()
   client.defaults.adapter = (config: InternalAxiosRequestConfig) => {
@@ -130,9 +129,9 @@ async function emitMutationRevision(
       status,
       statusText: '',
       headers: new AxiosHeaders(
-        revision === undefined ? {} : { 'X-Capability-Revision': revision }
+        revision === undefined ? {} : { 'X-Capability-Revision': revision },
       ),
-      config
+      config,
     }
     return status >= 400
       ? Promise.reject(
@@ -141,8 +140,8 @@ async function emitMutationRevision(
             'ERR_BAD_REQUEST',
             config,
             {},
-            response
-          )
+            response,
+          ),
         )
       : Promise.resolve(response)
   }
@@ -169,10 +168,10 @@ function capabilityReadsThroughInterceptor() {
           status: 200,
           statusText: '',
           headers: new AxiosHeaders({
-            'X-Capability-Revision': String(data.revision)
+            'X-Capability-Revision': String(data.revision),
           }),
-          config
-        })
+          config,
+        }),
       )
     })
   attachCapabilityRevisionInterceptor(client)
@@ -181,28 +180,28 @@ function capabilityReadsThroughInterceptor() {
     read: async (): Promise<BillingCapabilitiesResponse> =>
       (
         await client.get<BillingCapabilitiesResponse>(
-          '/api/billing/capabilities'
+          '/api/billing/capabilities',
         )
       ).data,
     async release(data: BillingCapabilitiesResponse): Promise<void> {
       await vi.advanceTimersByTimeAsync(0)
       pending.shift()!(data)
       await vi.advanceTimersByTimeAsync(0)
-    }
+    },
   }
 }
 
 beforeEach(() => {
   vi.mocked(billingApi.getBillingCapabilities).mockRejectedValue(
-    new Error('Unconfigured billing capabilities request')
+    new Error('Unconfigured billing capabilities request'),
   )
   Object.assign(useTeamWorkspaceStore(), {
     activeWorkspaceId: 'workspace-1',
-    activeWorkspace: { id: 'workspace-1', role: 'owner' }
+    activeWorkspace: { id: 'workspace-1', role: 'owner' },
   })
   Object.assign(useAuthStore(), {
     userId: 'firebase-user-1',
-    currentUser: { uid: 'firebase-user-1' }
+    currentUser: { uid: 'firebase-user-1' },
   })
 })
 
@@ -222,7 +221,7 @@ describe('useBillingCapabilities', () => {
   it('renders plan_kind as received', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce({
       ...capabilitiesResponse(true),
-      plan_kind: 'sales_managed'
+      plan_kind: 'sales_managed',
     })
 
     await billingCapabilities.initialize()
@@ -232,7 +231,7 @@ describe('useBillingCapabilities', () => {
 
   it('leaves plan_kind unset when the snapshot omits it', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-      capabilitiesResponse(true)
+      capabilitiesResponse(true),
     )
 
     await billingCapabilities.initialize()
@@ -245,35 +244,35 @@ describe('useBillingCapabilities', () => {
       'allowed',
       () => Promise.resolve(capabilitiesResponse(true)),
       undefined,
-      undefined
+      undefined,
     ],
     [
       'policy denied',
       () => Promise.resolve(capabilitiesResponse(false)),
       undefined,
-      undefined
+      undefined,
     ],
     [
       'access denied',
       () =>
         Promise.reject(
-          Object.assign(new Error('signed out'), { name: 'AuthStoreError' })
+          Object.assign(new Error('signed out'), { name: 'AuthStoreError' }),
         ),
       undefined,
-      undefined
+      undefined,
     ],
     [
       'unavailable',
       () => Promise.reject(new Error('network failed')),
       'failed',
-      'failure'
+      'failure',
     ],
     [
       'resolved for another workspace',
       () => Promise.resolve(capabilitiesResponse(true, 'workspace-2')),
       'failed',
-      'failure'
-    ]
+      'failure',
+    ],
   ] as const)(
     'records only failed capability reads, here %s',
     async ([, response, stage, outcome]) => {
@@ -282,7 +281,7 @@ describe('useBillingCapabilities', () => {
       registry.registerProvider({ trackBillingEvent: record })
       setTelemetryRegistry(registry)
       vi.mocked(billingApi.getBillingCapabilities).mockImplementationOnce(
-        response
+        response,
       )
       await billingCapabilities.initialize()
       if (stage === undefined) {
@@ -292,9 +291,9 @@ describe('useBillingCapabilities', () => {
       expect(record).toHaveBeenCalledExactlyOnceWith({
         operation: 'capability_read',
         stage,
-        outcome
+        outcome,
       })
-    }
+    },
   )
   afterEach(() => setTelemetryRegistry(null))
 
@@ -304,7 +303,7 @@ describe('useBillingCapabilities', () => {
       () =>
         new Promise<BillingCapabilitiesResponse>((resolve) => {
           resolveRequest = resolve
-        })
+        }),
     )
 
     expect(billingCapabilities.canTopUp.value).toBe(false)
@@ -351,9 +350,9 @@ describe('useBillingCapabilities', () => {
           can_change_seats: false,
           can_invite_members: false,
           can_manage_members: false,
-          can_downgrade_to_personal: false
-        }
-      )
+          can_downgrade_to_personal: false,
+        },
+      ),
     )
 
     await billingCapabilities.initialize()
@@ -376,14 +375,14 @@ describe('useBillingCapabilities', () => {
           'workspace-1',
           true,
           {},
-          { can_manage_subscription: served }
-        )
+          { can_manage_subscription: served },
+        ),
       )
 
       await billingCapabilities.initialize()
 
       expect(billingCapabilities.canManageSubscription.value).toBe(served)
-    }
+    },
   )
 
   it('exposes the delete capability and the reason the server named', async () => {
@@ -392,7 +391,7 @@ describe('useBillingCapabilities', () => {
       'workspace-1',
       true,
       {},
-      { can_delete_workspace: false }
+      { can_delete_workspace: false },
     )
     response.denied_reasons = { can_delete_workspace: 'plan_not_ended' }
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(response)
@@ -404,7 +403,7 @@ describe('useBillingCapabilities', () => {
 
     expect(billingCapabilities.canDeleteWorkspace.value).toBe(false)
     expect(billingCapabilities.deleteWorkspaceDenial.value).toBe(
-      'plan_not_ended'
+      'plan_not_ended',
     )
   })
 
@@ -414,7 +413,7 @@ describe('useBillingCapabilities', () => {
       'workspace-1',
       true,
       {},
-      { can_open_plans: false }
+      { can_open_plans: false },
     )
     response.denied_reasons = { can_open_plans: 'not_original_owner' }
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(response)
@@ -435,8 +434,8 @@ describe('useBillingCapabilities', () => {
       {},
       {
         can_top_up: false,
-        can_manage_billing: true
-      }
+        can_manage_billing: true,
+      },
     )
     response.denied_reasons = { can_top_up: 'payment_past_due' }
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(response)
@@ -460,56 +459,56 @@ describe('useBillingCapabilities', () => {
         true,
         {},
         {
-          can_top_up: false
-        }
+          can_top_up: false,
+        },
       )
       response.denied_reasons = { can_top_up: reason as never }
       vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-        response
+        response,
       )
 
       await billingCapabilities.initialize()
 
       expect(billingCapabilities.canTopUp.value).toBe(false)
       expect(billingCapabilities.topUpDenial.value).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     { served: true, expected: true },
     { served: false, expected: false },
-    { served: undefined, expected: false }
+    { served: undefined, expected: false },
   ])(
     'renders payment_recovery_available $served as $expected',
     async ({ served, expected }) => {
       const response = capabilitiesResponse(true, 'workspace-1', true)
       response.payment_recovery_available = served
       vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-        response
+        response,
       )
 
       await billingCapabilities.initialize()
 
       expect(billingCapabilities.paymentRecoveryAvailable.value).toBe(expected)
-    }
+    },
   )
 
   it.for([
     { served: true, expected: true },
-    { served: false, expected: false }
+    { served: false, expected: false },
   ])(
     'renders auto_top_up_enabled $served as $expected',
     async ({ served, expected }) => {
       const response = capabilitiesResponse(true, 'workspace-1', true)
       response.auto_top_up_enabled = served
       vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-        response
+        response,
       )
 
       await billingCapabilities.initialize()
 
       expect(billingCapabilities.autoTopUpEnabled.value).toBe(expected)
-    }
+    },
   )
 
   it('offers workspace editing only when the server does', async () => {
@@ -520,9 +519,9 @@ describe('useBillingCapabilities', () => {
         true,
         {},
         {
-          can_edit_workspace: true
-        }
-      )
+          can_edit_workspace: true,
+        },
+      ),
     )
 
     expect(billingCapabilities.canEditWorkspace.value).toBe(false)
@@ -539,8 +538,8 @@ describe('useBillingCapabilities', () => {
         'workspace-1',
         true,
         {},
-        { can_delete_workspace: true }
-      )
+        { can_delete_workspace: true },
+      ),
     )
 
     await billingCapabilities.initialize()
@@ -574,7 +573,7 @@ describe('useBillingCapabilities', () => {
   it('maps an explicit parked-payment fact to parked', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce({
       ...capabilitiesResponse(true),
-      has_parked_billing_operation: true
+      has_parked_billing_operation: true,
     })
 
     await billingCapabilities.initialize()
@@ -599,19 +598,19 @@ describe('useBillingCapabilities', () => {
   it('forwards the initialization signal to the capability request', async () => {
     const controller = new AbortController()
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-      capabilitiesResponse(true)
+      capabilitiesResponse(true),
     )
 
     await billingCapabilities.initialize(controller.signal)
 
     expect(billingApi.getBillingCapabilities).toHaveBeenCalledWith(
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
   })
 
   it('withholds top-up from owners when the endpoint is unavailable', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockRejectedValueOnce(
-      new Error('unavailable')
+      new Error('unavailable'),
     )
 
     await billingCapabilities.initialize()
@@ -632,10 +631,10 @@ describe('useBillingCapabilities', () => {
 
   it('withholds top-up from members when the endpoint is unavailable', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspace: { id: 'workspace-1', role: 'member' }
+      activeWorkspace: { id: 'workspace-1', role: 'member' },
     })
     vi.mocked(billingApi.getBillingCapabilities).mockRejectedValueOnce(
-      new Error('unavailable')
+      new Error('unavailable'),
     )
 
     await billingCapabilities.initialize()
@@ -650,18 +649,18 @@ describe('useBillingCapabilities', () => {
     {
       name: 'a legacy-rail 401',
       error: new WorkspaceApiError('authentication required', 401),
-      sentryMode: 'never'
+      sentryMode: 'never',
     },
     {
       name: 'a 403',
       error: new WorkspaceApiError('Forbidden', 403),
-      sentryMode: 'always'
+      sentryMode: 'always',
     },
     {
       name: 'an outage',
       error: new Error('unavailable'),
-      sentryMode: 'always'
-    }
+      sentryMode: 'always',
+    },
   ])(
     'reports $name once, keeping only an ended session out of Sentry',
     async ({ error, sentryMode }) => {
@@ -672,17 +671,17 @@ describe('useBillingCapabilities', () => {
       expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
         error,
         expect.objectContaining({
-          errorType: 'billing_capabilities_read_failure'
-        })
+          errorType: 'billing_capabilities_read_failure',
+        }),
       )
       const [, options] = mockReportError.mock.calls[0]
       expect(options.sentryMode).toBe(sentryMode)
-    }
+    },
   )
 
   it('fails closed when the endpoint denies the current actor', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockRejectedValueOnce(
-      new WorkspaceApiError('Forbidden', 403)
+      new WorkspaceApiError('Forbidden', 403),
     )
 
     await billingCapabilities.initialize()
@@ -703,10 +702,10 @@ describe('useBillingCapabilities', () => {
             'abort',
             () => reject(new Error('aborted')),
             {
-              once: true
-            }
+              once: true,
+            },
           )
-        })
+        }),
     )
 
     const initialization = billingCapabilities.initialize(controller.signal)
@@ -721,7 +720,7 @@ describe('useBillingCapabilities', () => {
 
   it('discards a response resolved for a different workspace', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-      capabilitiesResponse(false, 'workspace-2')
+      capabilitiesResponse(false, 'workspace-2'),
     )
 
     await billingCapabilities.initialize()
@@ -744,7 +743,7 @@ describe('useBillingCapabilities', () => {
         () =>
           new Promise<BillingCapabilitiesResponse>((resolve) => {
             resolveFirstRequest = resolve
-          })
+          }),
       )
       .mockResolvedValueOnce(capabilitiesResponse(false, 'workspace-2', false))
 
@@ -752,7 +751,7 @@ describe('useBillingCapabilities', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-2' })
     await nextTick()
     await vi.waitFor(() =>
-      expect(billingCapabilities.snapshotAuthoritative.value).toBe(true)
+      expect(billingCapabilities.snapshotAuthoritative.value).toBe(true),
     )
 
     resolveFirstRequest(capabilitiesResponse(true, 'workspace-1', true))
@@ -765,17 +764,17 @@ describe('useBillingCapabilities', () => {
 
   it.for([
     { role: 'owner', served: false },
-    { role: 'member', served: true }
+    { role: 'member', served: true },
   ] as const)(
     'applies the served top-up capability on local for a $role',
     async ({ role, served }) => {
       mockIsCloud.value = false
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: { id: 'workspace-1', role }
+        activeWorkspace: { id: 'workspace-1', role },
       })
       await nextTick()
       vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-        capabilitiesResponse(served)
+        capabilitiesResponse(served),
       )
 
       await billingCapabilities.initialize()
@@ -783,13 +782,13 @@ describe('useBillingCapabilities', () => {
       expect(billingApi.getBillingCapabilities).toHaveBeenCalledOnce()
       expect(billingCapabilities.canTopUp.value).toBe(served)
       expect(billingCapabilities.snapshotAuthoritative.value).toBe(true)
-    }
+    },
   )
 
   it('withholds every capability on local when the read fails', async () => {
     mockIsCloud.value = false
     vi.mocked(billingApi.getBillingCapabilities).mockRejectedValueOnce(
-      new Error('unavailable')
+      new Error('unavailable'),
     )
 
     await billingCapabilities.initialize()
@@ -819,10 +818,10 @@ describe('useBillingCapabilities', () => {
         {
           can_cancel: false,
           can_reactivate: false,
-          can_change_seats: false
-        }
+          can_change_seats: false,
+        },
       ),
-      subscription_state_authoritative: false
+      subscription_state_authoritative: false,
     })
 
     await billingCapabilities.initialize()
@@ -848,7 +847,7 @@ describe('useBillingCapabilities', () => {
   describe('for an API-key-only local session', () => {
     function signInWithApiKey(ownerId: string | null) {
       Object.assign(useApiKeyAuthStore(), {
-        currentUser: ownerId === null ? null : { id: ownerId }
+        currentUser: ownerId === null ? null : { id: ownerId },
       })
     }
 
@@ -863,7 +862,7 @@ describe('useBillingCapabilities', () => {
       'reaches the ready state with the served top-up capability (%s)',
       async (served) => {
         vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-          capabilitiesResponse(served, 'workspace-1', false)
+          capabilitiesResponse(served, 'workspace-1', false),
         )
 
         await billingCapabilities.initialize()
@@ -873,12 +872,12 @@ describe('useBillingCapabilities', () => {
         expect(billingCapabilities.snapshotAuthoritative.value).toBe(true)
         expect(billingCapabilities.canTopUp.value).toBe(served)
         expect(billingCapabilities.canSubscribeSelfServe.value).toBe(false)
-      }
+      },
     )
 
     it('reaches the ready state with every capability withheld when the server denies the key', async () => {
       vi.mocked(billingApi.getBillingCapabilities).mockRejectedValueOnce(
-        new WorkspaceApiError('Workspace context required', 401)
+        new WorkspaceApiError('Workspace context required', 401),
       )
 
       await billingCapabilities.initialize()
@@ -891,7 +890,7 @@ describe('useBillingCapabilities', () => {
 
     it.for([
       { name: 'a different owner', nextOwner: 'key-owner-2' },
-      { name: 'the same owner', nextOwner: 'key-owner-1' }
+      { name: 'the same owner', nextOwner: 'key-owner-1' },
     ])('rereads for a replacement key held by $name', async ({ nextOwner }) => {
       vi.mocked(billingApi.getBillingCapabilities)
         .mockResolvedValueOnce(capabilitiesResponse(true))
@@ -915,14 +914,14 @@ describe('useBillingCapabilities', () => {
 
     it('hides the key owner snapshot from a Firebase user who signs in over it', async () => {
       vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-        capabilitiesResponse(true)
+        capabilitiesResponse(true),
       )
       await billingCapabilities.initialize()
       expect(billingCapabilities.canTopUp.value).toBe(true)
 
       Object.assign(useAuthStore(), {
         userId: 'firebase-user-1',
-        currentUser: { uid: 'firebase-user-1' }
+        currentUser: { uid: 'firebase-user-1' },
       })
 
       expect(billingCapabilities.isReady.value).toBe(false)
@@ -932,7 +931,7 @@ describe('useBillingCapabilities', () => {
 
   it('accepts a canonical server user ID distinct from the Firebase UID', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValueOnce(
-      capabilitiesResponse(false)
+      capabilitiesResponse(false),
     )
 
     await billingCapabilities.initialize()
@@ -944,13 +943,13 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(false, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockResolvedValueOnce(
         capabilitiesResponse(true, 'workspace-1', true, {
-          expiresAt: expiresIn(90_000)
-        })
+          expiresAt: expiresIn(90_000),
+        }),
       )
 
     await billingCapabilities.initialize()
@@ -969,8 +968,8 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(false, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockResolvedValueOnce(capabilitiesResponse(true))
 
@@ -993,8 +992,8 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(false, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockResolvedValueOnce(capabilitiesResponse(true))
 
@@ -1018,25 +1017,25 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(false, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockResolvedValueOnce(
         capabilitiesResponse(false, 'workspace-2', true, {
-          expiresAt: expiresIn(120_000)
-        })
+          expiresAt: expiresIn(120_000),
+        }),
       )
       .mockResolvedValueOnce(
         capabilitiesResponse(true, 'workspace-2', true, {
-          expiresAt: expiresIn(600_000)
-        })
+          expiresAt: expiresIn(600_000),
+        }),
       )
 
     await billingCapabilities.initialize()
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-2' })
     await nextTick()
     await vi.waitFor(() =>
-      expect(billingCapabilities.snapshotAuthoritative.value).toBe(true)
+      expect(billingCapabilities.snapshotAuthoritative.value).toBe(true),
     )
     expect(billingApi.getBillingCapabilities).toHaveBeenCalledTimes(2)
 
@@ -1052,13 +1051,13 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(false, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockResolvedValueOnce(
         capabilitiesResponse(true, 'workspace-1', true, {
-          expiresAt: expiresIn(90_000)
-        })
+          expiresAt: expiresIn(90_000),
+        }),
       )
 
     await billingCapabilities.initialize()
@@ -1074,10 +1073,10 @@ describe('useBillingCapabilities', () => {
   it('refetches when a mutation reports a different capability revision', async () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
-        capabilitiesResponse(false, 'workspace-1', true, { revision: 4 })
+        capabilitiesResponse(false, 'workspace-1', true, { revision: 4 }),
       )
       .mockResolvedValueOnce(
-        capabilitiesResponse(true, 'workspace-1', true, { revision: 5 })
+        capabilitiesResponse(true, 'workspace-1', true, { revision: 5 }),
       )
 
     await billingCapabilities.initialize()
@@ -1092,10 +1091,10 @@ describe('useBillingCapabilities', () => {
   it('refetches when a failed mutation reports a different capability revision', async () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
-        capabilitiesResponse(false, 'workspace-1', true, { revision: 4 })
+        capabilitiesResponse(false, 'workspace-1', true, { revision: 4 }),
       )
       .mockResolvedValueOnce(
-        capabilitiesResponse(true, 'workspace-1', true, { revision: 5 })
+        capabilitiesResponse(true, 'workspace-1', true, { revision: 5 }),
       )
 
     await billingCapabilities.initialize()
@@ -1109,10 +1108,10 @@ describe('useBillingCapabilities', () => {
   it('ignores a mutation that reports the cached capability revision', async () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
-        capabilitiesResponse(false, 'workspace-1', true, { revision: 4 })
+        capabilitiesResponse(false, 'workspace-1', true, { revision: 4 }),
       )
       .mockResolvedValueOnce(
-        capabilitiesResponse(true, 'workspace-1', true, { revision: 6 })
+        capabilitiesResponse(true, 'workspace-1', true, { revision: 6 }),
       )
 
     await billingCapabilities.initialize()
@@ -1127,10 +1126,10 @@ describe('useBillingCapabilities', () => {
   it('ignores a mutation whose response omits the revision header', async () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
-        capabilitiesResponse(false, 'workspace-1', true, { revision: 4 })
+        capabilitiesResponse(false, 'workspace-1', true, { revision: 4 }),
       )
       .mockResolvedValueOnce(
-        capabilitiesResponse(true, 'workspace-1', true, { revision: 6 })
+        capabilitiesResponse(true, 'workspace-1', true, { revision: 6 }),
       )
 
     await billingCapabilities.initialize()
@@ -1148,14 +1147,14 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(true, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockImplementationOnce(
         () =>
           new Promise<BillingCapabilitiesResponse>((resolve) => {
             resolveRefresh = resolve
-          })
+          }),
       )
 
     await billingCapabilities.initialize()
@@ -1169,8 +1168,8 @@ describe('useBillingCapabilities', () => {
 
     resolveRefresh(
       capabilitiesResponse(false, 'workspace-1', false, {
-        expiresAt: expiresIn(60_000)
-      })
+        expiresAt: expiresIn(60_000),
+      }),
     )
     await vi.advanceTimersByTimeAsync(0)
 
@@ -1182,8 +1181,8 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(true, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockRejectedValueOnce(new Error('unavailable'))
 
@@ -1201,14 +1200,14 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(true, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockRejectedValueOnce(new Error('unavailable'))
       .mockResolvedValueOnce(
         capabilitiesResponse(false, 'workspace-1', false, {
-          expiresAt: expiresIn(180_000)
-        })
+          expiresAt: expiresIn(180_000),
+        }),
       )
 
     await billingCapabilities.initialize()
@@ -1227,8 +1226,8 @@ describe('useBillingCapabilities', () => {
     vi.mocked(billingApi.getBillingCapabilities)
       .mockResolvedValueOnce(
         capabilitiesResponse(true, 'workspace-1', true, {
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockRejectedValueOnce(new WorkspaceApiError('Forbidden', 403))
 
@@ -1249,11 +1248,11 @@ describe('useBillingCapabilities', () => {
       const webSession = useCloudWebSessionStore()
       webSession.state = {
         phase: 'signed_in',
-        session: sessionFor('firebase-user-1')
+        session: sessionFor('firebase-user-1'),
       }
       vi.mocked(billingApi.getBillingCapabilities)
         .mockRejectedValueOnce(
-          new WorkspaceApiError('authentication required', 401)
+          new WorkspaceApiError('authentication required', 401),
         )
         .mockResolvedValueOnce(capabilitiesResponse(true))
       await billingCapabilities.initialize()
@@ -1261,7 +1260,7 @@ describe('useBillingCapabilities', () => {
 
       webSession.state = {
         phase: 'signed_in',
-        session: sessionFor('firebase-user-1')
+        session: sessionFor('firebase-user-1'),
       }
       await vi.advanceTimersByTimeAsync(0)
     }
@@ -1294,9 +1293,9 @@ describe('useBillingCapabilities', () => {
       remoteConfigStore.acceptConfig(
         {
           ...remoteConfigStore.config,
-          web_session_lapse_recovery_enabled: true
+          web_session_lapse_recovery_enabled: true,
         },
-        false
+        false,
       )
       await vi.advanceTimersByTimeAsync(0)
 
@@ -1308,8 +1307,8 @@ describe('useBillingCapabilities', () => {
       { name: '403', error: new WorkspaceApiError('forbidden', 403) },
       {
         name: 'AuthStoreError',
-        error: Object.assign(new Error('no token'), { name: 'AuthStoreError' })
-      }
+        error: Object.assign(new Error('no token'), { name: 'AuthStoreError' }),
+      },
     ])(
       'leaves a $name denial alone on a session heartbeat',
       async ({ error }) => {
@@ -1317,42 +1316,42 @@ describe('useBillingCapabilities', () => {
         const webSession = useCloudWebSessionStore()
         webSession.state = {
           phase: 'signed_in',
-          session: sessionFor('firebase-user-1')
+          session: sessionFor('firebase-user-1'),
         }
         vi.mocked(billingApi.getBillingCapabilities).mockRejectedValueOnce(
-          error
+          error,
         )
         await billingCapabilities.initialize()
 
         webSession.state = {
           phase: 'signed_in',
-          session: sessionFor('firebase-user-1')
+          session: sessionFor('firebase-user-1'),
         }
         await vi.advanceTimersByTimeAsync(0)
 
         expect(billingApi.getBillingCapabilities).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('does not read again once its scope is disposed mid-flight', async () => {
       useCloudWebSessionStore().state = {
         phase: 'signed_in',
-        session: sessionFor('firebase-user-1')
+        session: sessionFor('firebase-user-1'),
       }
       let rejectRead: (error: Error) => void = () => {}
       vi.mocked(billingApi.getBillingCapabilities).mockReturnValueOnce(
         new Promise((_resolve, reject) => {
           rejectRead = reject
-        })
+        }),
       )
       const initialized = billingCapabilities.initialize()
       const remoteConfigStore = useRemoteConfigStore()
       remoteConfigStore.acceptConfig(
         {
           ...remoteConfigStore.config,
-          web_session_lapse_recovery_enabled: true
+          web_session_lapse_recovery_enabled: true,
         },
-        false
+        false,
       )
       await vi.advanceTimersByTimeAsync(0)
 
@@ -1367,14 +1366,14 @@ describe('useBillingCapabilities', () => {
     it('reads again when the flag arrives while the denied read is in flight', async () => {
       useCloudWebSessionStore().state = {
         phase: 'signed_in',
-        session: sessionFor('firebase-user-1')
+        session: sessionFor('firebase-user-1'),
       }
       let rejectRead: (error: Error) => void = () => {}
       vi.mocked(billingApi.getBillingCapabilities)
         .mockReturnValueOnce(
           new Promise((_resolve, reject) => {
             rejectRead = reject
-          })
+          }),
         )
         .mockResolvedValueOnce(capabilitiesResponse(true))
       const initialized = billingCapabilities.initialize()
@@ -1383,9 +1382,9 @@ describe('useBillingCapabilities', () => {
       remoteConfigStore.acceptConfig(
         {
           ...remoteConfigStore.config,
-          web_session_lapse_recovery_enabled: true
+          web_session_lapse_recovery_enabled: true,
         },
-        false
+        false,
       )
       await vi.advanceTimersByTimeAsync(0)
       rejectRead(new WorkspaceApiError('authentication required', 401))
@@ -1400,8 +1399,8 @@ describe('useBillingCapabilities', () => {
   it('paces the refresh on a fixed interval when the snapshot arrives expired', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValue(
       capabilitiesResponse(true, 'workspace-1', true, {
-        expiresAt: expiresIn(-60_000)
-      })
+        expiresAt: expiresIn(-60_000),
+      }),
     )
 
     await billingCapabilities.initialize()
@@ -1417,8 +1416,8 @@ describe('useBillingCapabilities', () => {
   it('bounds the refresh interval when the client clock lags the server', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValue(
       capabilitiesResponse(true, 'workspace-1', true, {
-        expiresAt: expiresIn(7 * 24 * 60 * 60 * 1000)
-      })
+        expiresAt: expiresIn(7 * 24 * 60 * 60 * 1000),
+      }),
     )
 
     await billingCapabilities.initialize()
@@ -1431,8 +1430,8 @@ describe('useBillingCapabilities', () => {
   it('paces the refresh on a fixed interval when the snapshot expiry is unparseable', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockResolvedValue(
       capabilitiesResponse(true, 'workspace-1', true, {
-        expiresAt: 'not-a-timestamp'
-      })
+        expiresAt: 'not-a-timestamp',
+      }),
     )
 
     await billingCapabilities.initialize()
@@ -1451,20 +1450,20 @@ describe('useBillingCapabilities', () => {
       .mockResolvedValueOnce(
         capabilitiesResponse(false, 'workspace-1', true, {
           revision: 4,
-          expiresAt: expiresIn(30_000)
-        })
+          expiresAt: expiresIn(30_000),
+        }),
       )
       .mockImplementationOnce(
         () =>
           new Promise<BillingCapabilitiesResponse>((resolve) => {
             resolveRefresh = resolve
-          })
+          }),
       )
       .mockResolvedValue(
         capabilitiesResponse(true, 'workspace-1', true, {
           revision: 8,
-          expiresAt: expiresIn(3_600_000)
-        })
+          expiresAt: expiresIn(3_600_000),
+        }),
       )
 
     await billingCapabilities.initialize()
@@ -1479,8 +1478,8 @@ describe('useBillingCapabilities', () => {
     resolveRefresh(
       capabilitiesResponse(false, 'workspace-1', true, {
         revision: 7,
-        expiresAt: expiresIn(3_600_000)
-      })
+        expiresAt: expiresIn(3_600_000),
+      }),
     )
     await vi.advanceTimersByTimeAsync(0)
 
@@ -1498,10 +1497,10 @@ describe('useBillingCapabilities', () => {
         () =>
           new Promise<BillingCapabilitiesResponse>((resolve) => {
             resolveInitial = resolve
-          })
+          }),
       )
       .mockResolvedValueOnce(
-        capabilitiesResponse(true, 'workspace-1', true, { revision: 9 })
+        capabilitiesResponse(true, 'workspace-1', true, { revision: 9 }),
       )
 
     const initialization = billingCapabilities.initialize()
@@ -1509,7 +1508,7 @@ describe('useBillingCapabilities', () => {
     expect(billingApi.getBillingCapabilities).toHaveBeenCalledOnce()
 
     resolveInitial(
-      capabilitiesResponse(false, 'workspace-1', true, { revision: 7 })
+      capabilitiesResponse(false, 'workspace-1', true, { revision: 7 }),
     )
     await initialization
     await vi.advanceTimersByTimeAsync(0)
@@ -1524,7 +1523,7 @@ describe('useBillingCapabilities', () => {
 
     const initialization = billingCapabilities.initialize()
     await reads.release(
-      capabilitiesResponse(true, 'workspace-1', true, { revision: 4 })
+      capabilitiesResponse(true, 'workspace-1', true, { revision: 4 }),
     )
     await initialization
 
@@ -1543,13 +1542,13 @@ describe('useBillingCapabilities', () => {
     // Serialized after the mutation stamped its header, so it carries a higher
     // revision than the mutation despite having read pre-mutation data.
     await reads.release(
-      capabilitiesResponse(false, 'workspace-1', true, { revision: 7 })
+      capabilitiesResponse(false, 'workspace-1', true, { revision: 7 }),
     )
     await initialization
     expect(billingApi.getBillingCapabilities).toHaveBeenCalledTimes(2)
 
     await reads.release(
-      capabilitiesResponse(true, 'workspace-1', true, { revision: 8 })
+      capabilitiesResponse(true, 'workspace-1', true, { revision: 8 }),
     )
 
     expect(billingApi.getBillingCapabilities).toHaveBeenCalledTimes(2)
@@ -1566,7 +1565,7 @@ describe('useBillingCapabilities', () => {
 
     it.for([
       ['resolves', () => Promise.resolve(capabilitiesResponse(false))],
-      ['fails', () => Promise.reject(new Error('unavailable'))]
+      ['fails', () => Promise.reject(new Error('unavailable'))],
     ] as const)(
       'reads once more when refresh() is called during a read that %s',
       async ([, settleEarlierRead]) => {
@@ -1575,7 +1574,7 @@ describe('useBillingCapabilities', () => {
           .mockImplementationOnce(() =>
             new Promise<void>((resolve) => {
               releaseEarlierRead = resolve
-            }).then(settleEarlierRead)
+            }).then(settleEarlierRead),
           )
           .mockResolvedValue(capabilitiesResponse(true))
 
@@ -1588,13 +1587,13 @@ describe('useBillingCapabilities', () => {
 
         expect(billingApi.getBillingCapabilities).toHaveBeenCalledTimes(2)
         expect(billingCapabilities.canTopUp.value).toBe(true)
-      }
+      },
     )
 
     it('settles several refresh() calls made during one read after one later read', async () => {
       const reads = capabilityReadsThroughInterceptor()
       vi.mocked(billingApi.getBillingCapabilities).mockImplementation(
-        reads.read
+        reads.read,
       )
       let settledRefreshes = 0
       const countSettled = () => {
@@ -1622,17 +1621,17 @@ describe('useBillingCapabilities', () => {
           () =>
             new Promise<BillingCapabilitiesResponse>((resolve) => {
               resolveEarlierRead = resolve
-            })
+            }),
         )
         .mockResolvedValue(
-          capabilitiesResponse(true, 'workspace-1', true, { revision: 9 })
+          capabilitiesResponse(true, 'workspace-1', true, { revision: 9 }),
         )
 
       void billingCapabilities.initialize()
       await emitMutationRevision('5')
       const refreshed = billingCapabilities.refresh()
       resolveEarlierRead(
-        capabilitiesResponse(false, 'workspace-1', true, { revision: 7 })
+        capabilitiesResponse(false, 'workspace-1', true, { revision: 7 }),
       )
       await refreshed
 
@@ -1642,7 +1641,7 @@ describe('useBillingCapabilities', () => {
 
     it('reads once when refresh() is called with no read in flight', async () => {
       vi.mocked(billingApi.getBillingCapabilities).mockResolvedValue(
-        capabilitiesResponse(true)
+        capabilitiesResponse(true),
       )
       await billingCapabilities.initialize()
 
@@ -1658,7 +1657,7 @@ describe('useBillingCapabilities', () => {
           () =>
             new Promise<BillingCapabilitiesResponse>((resolve) => {
               resolveEarlierRead = resolve
-            })
+            }),
         )
         .mockResolvedValue(capabilitiesResponse(true))
 
@@ -1677,7 +1676,7 @@ describe('useBillingCapabilities', () => {
         .mockImplementationOnce(() =>
           new Promise<void>((resolve) => {
             releaseEarlierRead = resolve
-          }).then(() => capabilitiesResponse(false))
+          }).then(() => capabilitiesResponse(false)),
         )
         .mockResolvedValue(capabilitiesResponse(true))
 
@@ -1700,7 +1699,7 @@ describe('useBillingCapabilities', () => {
         () =>
           new Promise<BillingCapabilitiesResponse>((resolve) => {
             resolveEarlierRead = resolve
-          })
+          }),
       )
       .mockResolvedValue(capabilitiesResponse(true))
 
@@ -1731,7 +1730,7 @@ describe('useBillingCapabilities', () => {
   it('backs off between retries and reports the outage once', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     vi.mocked(billingApi.getBillingCapabilities).mockRejectedValue(
-      new Error('unavailable')
+      new Error('unavailable'),
     )
 
     await billingCapabilities.initialize()
@@ -1767,7 +1766,7 @@ describe('useBillingCapabilities', () => {
         () =>
           new Promise<BillingCapabilitiesResponse>((resolve) => {
             resolveRetry = resolve
-          })
+          }),
       )
 
     await billingCapabilities.initialize()
@@ -1806,7 +1805,7 @@ describe('useBillingCapabilities', () => {
 
   it('does not retry a denial', async () => {
     vi.mocked(billingApi.getBillingCapabilities).mockRejectedValue(
-      new WorkspaceApiError('Forbidden', 403)
+      new WorkspaceApiError('Forbidden', 403),
     )
 
     await billingCapabilities.initialize()
@@ -1822,7 +1821,7 @@ describe('useBillingCapabilities', () => {
     {
       failure: 'a request aborted before any response',
       error: new AxiosError('Request aborted', AxiosError.ECONNABORTED),
-      sentryMode: 'never'
+      sentryMode: 'never',
     },
     {
       failure: 'a 503 response',
@@ -1831,10 +1830,10 @@ describe('useBillingCapabilities', () => {
         AxiosError.ERR_BAD_RESPONSE,
         undefined,
         undefined,
-        fromPartial<AxiosResponse>({ status: 503, data: {}, headers: {} })
+        fromPartial<AxiosResponse>({ status: 503, data: {}, headers: {} }),
       ),
-      sentryMode: 'always'
-    }
+      sentryMode: 'always',
+    },
   ])(
     'reports $failure on the legacy rail with Sentry mode $sentryMode',
     async ({ error, sentryMode }) => {
@@ -1853,10 +1852,10 @@ describe('useBillingCapabilities', () => {
         expect.any(WorkspaceApiError),
         expect.objectContaining({
           errorType: 'billing_capabilities_read_failure',
-          sentryMode
-        })
+          sentryMode,
+        }),
       )
-    }
+    },
   )
 })
 
@@ -1879,14 +1878,14 @@ describe('useBillingCapabilities on the SDK rail', () => {
 
   it.for([
     { name: 'with its 401', httpStatus: 401 },
-    { name: 'before any response', httpStatus: undefined }
+    { name: 'before any response', httpStatus: undefined },
   ])(
     'keeps a NOT_AUTHENTICATED read $name out of Sentry and publishes no capabilities',
     async ({ httpStatus }) => {
       readCapabilities.mockResolvedValueOnce({
         status: 'error',
         code: 'NOT_AUTHENTICATED',
-        ...(httpStatus === undefined ? {} : { httpStatus })
+        ...(httpStatus === undefined ? {} : { httpStatus }),
       })
 
       await billingCapabilities.initialize()
@@ -1898,16 +1897,16 @@ describe('useBillingCapabilities on the SDK rail', () => {
         expect.any(WorkspaceApiError),
         expect.objectContaining({
           errorType: 'billing_capabilities_read_failure',
-          sentryMode: 'never'
-        })
+          sentryMode: 'never',
+        }),
       )
-    }
+    },
   )
 
   it('applies the server capability read through the rail and leaves the legacy client alone', async () => {
     readCapabilities.mockResolvedValueOnce({
       status: 'ok',
-      value: capabilitiesResponse(true)
+      value: capabilitiesResponse(true),
     })
 
     await billingCapabilities.initialize()
@@ -1916,7 +1915,7 @@ describe('useBillingCapabilities on the SDK rail', () => {
     expect(billingCapabilities.snapshotAuthoritative.value).toBe(true)
     expect(readCapabilities).toHaveBeenCalledWith({
       signal: expect.any(AbortSignal),
-      forceRefresh: false
+      forceRefresh: false,
     })
     expect(billingApi.getBillingCapabilities).not.toHaveBeenCalled()
   })
@@ -1952,41 +1951,41 @@ describe('useBillingCapabilities on the SDK rail', () => {
           can_run_workflows: false,
           can_set_budgets: false,
           can_set_hard_caps: false,
-          can_upgrade: false
+          can_upgrade: false,
         },
         denials: {
           can_cancel: 'no_subscription',
           can_delete_workspace: 'personal_workspace',
           can_leave_workspace: 'personal_workspace_creator',
-          can_reactivate: 'no_subscription'
+          can_reactivate: 'no_subscription',
         },
         rolloutDefaultsApplied: {
           can_downgrade_to_personal: false,
           can_subscribe_self_serve: false,
-          can_top_up: false
+          can_top_up: false,
         },
         revision: 1,
         scope: {
           userId: 'canonical-user-1',
           workspaceId: 'workspace-1',
-          role: 'owner'
+          role: 'owner',
         },
-        freshUntil: Date.now() + 60_000
-      })
+        freshUntil: Date.now() + 60_000,
+      }),
     })
 
     await billingCapabilities.initialize()
 
     expect(billingCapabilities.canDeleteWorkspace.value).toBe(false)
     expect(billingCapabilities.deleteWorkspaceDenial.value).toBe(
-      'personal_workspace'
+      'personal_workspace',
     )
   })
 
   it('bypasses the SDK cache when a mutation reports a new revision', async () => {
     readCapabilities.mockResolvedValue({
       status: 'ok',
-      value: capabilitiesResponse(true, 'workspace-1', true, { revision: 7 })
+      value: capabilitiesResponse(true, 'workspace-1', true, { revision: 7 }),
     })
     await billingCapabilities.initialize()
 
@@ -1995,7 +1994,7 @@ describe('useBillingCapabilities on the SDK rail', () => {
     expect(readCapabilities).toHaveBeenCalledTimes(2)
     expect(readCapabilities).toHaveBeenLastCalledWith({
       signal: expect.any(AbortSignal),
-      forceRefresh: true
+      forceRefresh: true,
     })
   })
 
@@ -2005,15 +2004,15 @@ describe('useBillingCapabilities on the SDK rail', () => {
       result: { status: 'error', code: 'ACCESS_DENIED', httpStatus: 403 },
       canTopUp: false,
       authoritative: true,
-      reads: 1
+      reads: 1,
     },
     {
       failure: 'REQUEST_FAILED at 503',
       result: { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
       canTopUp: false,
       authoritative: false,
-      reads: 2
-    }
+      reads: 2,
+    },
   ])(
     'treats $failure on the rail as the legacy client treats the same status',
     async ({ result, canTopUp, authoritative, reads }) => {
@@ -2022,31 +2021,31 @@ describe('useBillingCapabilities on the SDK rail', () => {
       await billingCapabilities.initialize()
       expect(billingCapabilities.canTopUp.value).toBe(canTopUp)
       expect(billingCapabilities.snapshotAuthoritative.value).toBe(
-        authoritative
+        authoritative,
       )
 
       await vi.advanceTimersByTimeAsync(600_000)
       expect(readCapabilities.mock.calls.length).toBeGreaterThanOrEqual(reads)
       if (reads === 1) expect(readCapabilities).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it.for([
     {
       failure: 'REQUEST_FAILED with no response',
       result: { status: 'error', code: 'REQUEST_FAILED' },
-      sentryMode: 'never'
+      sentryMode: 'never',
     },
     {
       failure: 'REQUEST_FAILED at 503',
       result: { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
-      sentryMode: 'always'
+      sentryMode: 'always',
     },
     {
       failure: 'MALFORMED_RESPONSE with no response status',
       result: { status: 'error', code: 'MALFORMED_RESPONSE' },
-      sentryMode: 'always'
-    }
+      sentryMode: 'always',
+    },
   ])(
     'reports $failure on the rail with Sentry mode $sentryMode',
     async ({ result, sentryMode }) => {
@@ -2059,10 +2058,10 @@ describe('useBillingCapabilities on the SDK rail', () => {
         expect.objectContaining({ code: result.code }),
         expect.objectContaining({
           errorType: 'billing_capabilities_read_failure',
-          sentryMode
-        })
+          sentryMode,
+        }),
       )
-    }
+    },
   )
 
   it('retries a read the scope moved on under without reporting it', async () => {
@@ -2070,7 +2069,7 @@ describe('useBillingCapabilities on the SDK rail', () => {
       .mockResolvedValueOnce({ status: 'error', code: 'SUPERSEDED' })
       .mockResolvedValueOnce({
         status: 'ok',
-        value: capabilitiesResponse(true)
+        value: capabilitiesResponse(true),
       })
 
     await billingCapabilities.initialize()
@@ -2087,7 +2086,7 @@ describe('useBillingCapabilities on the SDK rail', () => {
   it.for([
     { denial: 'payment_past_due' },
     { denial: 'no_funds' },
-    { denial: undefined }
+    { denial: undefined },
   ])(
     'exposes a can_run_workflows denial of $denial as the server sent it',
     async ({ denial }) => {
@@ -2095,14 +2094,14 @@ describe('useBillingCapabilities on the SDK rail', () => {
         status: 'ok',
         value: {
           ...capabilitiesResponse(true),
-          denied_reasons: { can_run_workflows: denial }
-        }
+          denied_reasons: { can_run_workflows: denial },
+        },
       })
 
       await billingCapabilities.initialize()
 
       expect(billingCapabilities.runWorkflowsDenial.value).toBe(denial)
-    }
+    },
   )
 })
 
@@ -2117,7 +2116,7 @@ describe('useBillingCapabilities capability gates', () => {
     railState.rail = null
     response = capabilitiesResponse(true)
     vi.mocked(billingApi.getBillingCapabilities).mockImplementation(() =>
-      Promise.resolve(structuredClone(response))
+      Promise.resolve(structuredClone(response)),
     )
   })
 
@@ -2139,19 +2138,19 @@ describe('useBillingCapabilities capability gates', () => {
     const capabilities = capabilitiesResponse(true).capabilities
     return Object.keys(capabilities)
       .filter(
-        (key): key is keyof Capabilities => key in capabilities && key !== fact
+        (key): key is keyof Capabilities => key in capabilities && key !== fact,
       )
       .map((key) => ({
         name: `a flipped ${key}`,
         apply: () => {
           response.capabilities[key] = !response.capabilities[key]
-        }
+        },
       }))
   }
 
   it.for([
     { view: true, manage: false, topUp: false },
-    { view: false, manage: true, topUp: true }
+    { view: false, manage: true, topUp: true },
   ])(
     'renders the auto top-up card as the served can_view_auto_top_up $view, not can_manage_auto_top_up $manage with can_top_up $topUp',
     async ({ view, manage, topUp }) => {
@@ -2162,12 +2161,12 @@ describe('useBillingCapabilities capability gates', () => {
       const billingCapabilities = await mount()
 
       expect(billingCapabilities.canViewAutoTopUpCard.value).toBe(view)
-    }
+    },
   )
 
   it.for([
     { notice: true, topUp: false },
-    { notice: false, topUp: true }
+    { notice: false, topUp: true },
   ])(
     'renders the member auto top-up notice as the served can_view_auto_top_up_member_notice $notice, not can_top_up $topUp',
     async ({ notice, topUp }) => {
@@ -2177,15 +2176,15 @@ describe('useBillingCapabilities capability gates', () => {
       const billingCapabilities = await mount()
 
       expect(billingCapabilities.canViewAutoTopUpMemberNotice.value).toBe(
-        notice
+        notice,
       )
-    }
+    },
   )
 
   it.for([
     { served: true, expected: true },
     { served: false, expected: false },
-    { served: undefined, expected: false }
+    { served: undefined, expected: false },
   ])(
     'exposes canViewProjectsOwnerNotice as $expected when can_view_projects_owner_notice is $served',
     async ({ served, expected }) => {
@@ -2198,15 +2197,15 @@ describe('useBillingCapabilities capability gates', () => {
       const billingCapabilities = await mount()
 
       expect(billingCapabilities.canViewProjectsOwnerNotice.value).toBe(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it('keeps the auto top-up card independent of the local member role', async () => {
     response.capabilities.can_view_auto_top_up = true
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspace: { id: 'workspace-1', role: 'member' }
+      activeWorkspace: { id: 'workspace-1', role: 'member' },
     })
 
     const billingCapabilities = await mount()
@@ -2223,29 +2222,29 @@ describe('useBillingCapabilities capability gates', () => {
     ['can_change_seats', 'canChangeSeats'],
     ['can_manage_members', 'canManageMembers'],
     ['can_invite_members', 'canInviteMembers'],
-    ['can_downgrade_to_personal', 'canDowngradeToPersonal']
+    ['can_downgrade_to_personal', 'canDowngradeToPersonal'],
   ] as const)('%s', ([fact, gate]) => {
     describeServerFactGate({
       name: gate,
       fact: {
         set: (value) => {
           response.capabilities[fact] = value
-        }
+        },
       },
       perturbations: [
         {
           name: 'the member role',
           apply: () => {
             Object.assign(useTeamWorkspaceStore(), {
-              activeWorkspace: { id: 'workspace-1', role: 'member' }
+              activeWorkspace: { id: 'workspace-1', role: 'member' },
             })
-          }
+          },
         },
         {
           name: 'the local distribution',
           apply: () => {
             mockIsCloud.value = false
-          }
+          },
         },
         ...otherCapabilityFlips(fact),
         {
@@ -2254,17 +2253,17 @@ describe('useBillingCapabilities capability gates', () => {
             response.rollout_defaults_applied = {
               can_downgrade_to_personal: true,
               can_subscribe_self_serve: true,
-              can_top_up: true
+              can_top_up: true,
             }
-          }
+          },
         },
         {
           name: 'a denied reason',
           apply: () => {
             response.denied_reasons = {
-              can_subscribe_self_serve: 'not_workspace_owner'
+              can_subscribe_self_serve: 'not_workspace_owner',
             }
-          }
+          },
         },
         {
           name: 'the SDK billing rail',
@@ -2273,15 +2272,15 @@ describe('useBillingCapabilities capability gates', () => {
               readCapabilities: vi.fn(() =>
                 Promise.resolve({
                   status: 'ok',
-                  value: structuredClone(response)
-                })
-              )
+                  value: structuredClone(response),
+                }),
+              ),
             }
-          }
-        }
+          },
+        },
       ],
       mount,
-      read: (billingCapabilities) => billingCapabilities[gate].value
+      read: (billingCapabilities) => billingCapabilities[gate].value,
     })
   })
 })

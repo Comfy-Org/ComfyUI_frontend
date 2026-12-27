@@ -1,15 +1,15 @@
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-
-import { api } from '@/scripts/api'
 import type {
   PromptQueuedEventPayload,
-  PromptQueueingEventPayload
+  PromptQueueingEventPayload,
 } from '@comfyorg/api-client/ComfyApi'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { resultItemUrlWithTimestamp } from '@/utils/resultItemUrl'
 import { isImageResult } from '@comfyorg/api-client/results/resultItem'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+
 import { jobStateFromTask } from '@/platform/queue/presentation/queueDisplay'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { api } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
+import { resultItemUrlWithTimestamp } from '@/utils/resultItemUrl'
 
 const BANNER_DISMISS_DELAY_MS = 4000
 const MAX_COMPLETION_THUMBNAILS = 2
@@ -65,7 +65,7 @@ export const useQueueNotificationBanners = () => {
     () =>
       queueStore.pendingTasks.length > 0 ||
       queueStore.runningTasks.length > 0 ||
-      !executionStore.isIdle
+      !executionStore.isIdle,
   )
 
   const clearIdleCompletionHooks = () => {
@@ -105,7 +105,7 @@ export const useQueueNotificationBanners = () => {
     clearDismissTimer()
     dismissTimer.value = window.setTimeout(
       dismissActiveNotification,
-      BANNER_DISMISS_DELAY_MS
+      BANNER_DISMISS_DELAY_MS,
     )
   }
 
@@ -127,7 +127,7 @@ export const useQueueNotificationBanners = () => {
         activeNotification.value = null
         pendingNotifications.value = [
           notification,
-          ...pendingNotifications.value
+          ...pendingNotifications.value,
         ]
         showNextNotification()
         return
@@ -143,38 +143,38 @@ export const useQueueNotificationBanners = () => {
   const toQueueLifecycleNotification = (
     type: QueueQueuedNotificationType,
     count: number,
-    requestId?: number
+    requestId?: number,
   ): QueueQueuedNotification => {
     if (requestId === undefined) {
       return {
         type,
-        count
+        count,
       }
     }
     return {
       type,
       count,
-      requestId
+      requestId,
     }
   }
 
   const toCompletedNotification = (
     count: number,
-    thumbnailUrls: string[]
+    thumbnailUrls: string[],
   ): QueueCompletedNotification => ({
     type: 'completed',
     count,
-    thumbnailUrls: thumbnailUrls.slice(0, MAX_COMPLETION_THUMBNAILS)
+    thumbnailUrls: thumbnailUrls.slice(0, MAX_COMPLETION_THUMBNAILS),
   })
 
   const toFailedNotification = (count: number): QueueFailedNotification => ({
     type: 'failed',
-    count
+    count,
   })
 
   const convertQueuedPendingToQueued = (
     requestId: number | undefined,
-    count: number
+    count: number,
   ) => {
     if (
       activeNotification.value?.type === 'queuedPending' &&
@@ -184,7 +184,7 @@ export const useQueueNotificationBanners = () => {
       activeNotification.value = toQueueLifecycleNotification(
         'queued',
         count,
-        requestId
+        requestId,
       )
       return true
     }
@@ -192,7 +192,7 @@ export const useQueueNotificationBanners = () => {
     const pendingIndex = pendingNotifications.value.findIndex(
       (notification) =>
         notification.type === 'queuedPending' &&
-        (requestId === undefined || notification.requestId === requestId)
+        (requestId === undefined || notification.requestId === requestId),
     )
 
     if (pendingIndex === -1) {
@@ -209,21 +209,21 @@ export const useQueueNotificationBanners = () => {
       toQueueLifecycleNotification(
         'queued',
         count,
-        queuedPendingNotification.requestId
+        queuedPendingNotification.requestId,
       ),
-      ...pendingNotifications.value.slice(pendingIndex + 1)
+      ...pendingNotifications.value.slice(pendingIndex + 1),
     ]
 
     return true
   }
 
   const handlePromptQueueing = (
-    event: CustomEvent<PromptQueueingEventPayload>
+    event: CustomEvent<PromptQueueingEventPayload>,
   ) => {
     const payload = event.detail
     const count = sanitizeCount(payload.batchCount)
     queueNotification(
-      toQueueLifecycleNotification('queuedPending', count, payload.requestId)
+      toQueueLifecycleNotification('queuedPending', count, payload.requestId),
     )
   }
 
@@ -233,7 +233,7 @@ export const useQueueNotificationBanners = () => {
     const handled = convertQueuedPendingToQueued(payload.requestId, count)
     if (!handled) {
       queueNotification(
-        toQueueLifecycleNotification('queued', count, payload.requestId)
+        toQueueLifecycleNotification('queued', count, payload.requestId),
       )
     }
   }
@@ -299,7 +299,7 @@ export const useQueueNotificationBanners = () => {
         }
         queueCompletionBatchNotifications()
         clearIdleCompletionHooks()
-      }
+      },
     )
 
     void nextTick(() => {
@@ -327,7 +327,7 @@ export const useQueueNotificationBanners = () => {
         scheduleIdleCompletionBatchNotifications()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   onUnmounted(() => {
@@ -343,6 +343,6 @@ export const useQueueNotificationBanners = () => {
   const currentNotification = computed(() => activeNotification.value)
 
   return {
-    currentNotification
+    currentNotification,
   }
 }

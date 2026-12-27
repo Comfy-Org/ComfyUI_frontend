@@ -28,11 +28,11 @@ class LegacyMenuCompat {
               `Please use the new context menu API instead.\n\n` +
               `See: https://docs.comfy.org/custom-nodes/js/context-menu-migration`,
             'color: orange; font-weight: bold',
-            'color: inherit'
+            'color: inherit',
           )
         }
         currentImpl = newImpl
-      }
+      },
     })
   }
 }

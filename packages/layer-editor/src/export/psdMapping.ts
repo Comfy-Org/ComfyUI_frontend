@@ -31,7 +31,7 @@ export const PSD_BLEND_MODES: Partial<
   hue: 'hue',
   saturation: 'saturation',
   color: 'color',
-  luminosity: 'luminosity'
+  luminosity: 'luminosity',
 }
 
 export function hexToPsdColor(hex: string): RGB {
@@ -46,7 +46,7 @@ export function hexToPsdColor(hex: string): RGB {
   return {
     r: parseInt(full.slice(0, 2), 16) || 0,
     g: parseInt(full.slice(2, 4), 16) || 0,
-    b: parseInt(full.slice(4, 6), 16) || 0
+    b: parseInt(full.slice(4, 6), 16) || 0,
   }
 }
 
@@ -57,7 +57,7 @@ function toColorStops(stops: GradientStop[]) {
   return stops.map((s) => ({
     color: hexToPsdColor(s.color),
     location: clamp(s.offset, 0, 1),
-    midpoint: 0.5
+    midpoint: 0.5,
   }))
 }
 
@@ -65,7 +65,7 @@ function toOpacityStops(stops: GradientStop[]) {
   return stops.map((s) => ({
     opacity: s.alpha === undefined ? 1 : clamp(s.alpha, 0, 1),
     location: clamp(s.offset, 0, 1),
-    midpoint: 0.5
+    midpoint: 0.5,
   }))
 }
 
@@ -78,7 +78,7 @@ export function fillToVectorContent(spec: FillSpec): VectorContent {
     type: 'solid' as const,
     smoothness: 1,
     colorStops: toColorStops(spec.stops),
-    opacityStops: toOpacityStops(spec.stops)
+    opacityStops: toOpacityStops(spec.stops),
   }
   if (spec.type === 'linear') {
     const angle = ((-spec.angle % 360) + 360) % 360
@@ -86,7 +86,7 @@ export function fillToVectorContent(spec: FillSpec): VectorContent {
       ...base,
       style: 'linear',
       angle: angle > 180 ? angle - 360 : angle,
-      scale: 100
+      scale: 100,
     }
   }
   return {
@@ -94,6 +94,6 @@ export function fillToVectorContent(spec: FillSpec): VectorContent {
     style: 'radial',
     angle: 0,
     scale: clamp(spec.radius * 100, 1, 400),
-    offset: { x: clamp(spec.cx - 0.5, -1, 1), y: clamp(spec.cy - 0.5, -1, 1) }
+    offset: { x: clamp(spec.cx - 0.5, -1, 1), y: clamp(spec.cy - 0.5, -1, 1) },
   }
 }

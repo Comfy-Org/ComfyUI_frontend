@@ -1,16 +1,16 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
-import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
-import Button from '@comfyorg/design-system/button/Button'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import type { AssetExport } from '@/platform/assets/stores/assetExportStore'
 import { useAssetExportStore } from '@/platform/assets/stores/assetExportStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
 const assetExportStore = useAssetExportStore()
@@ -20,10 +20,10 @@ const isExpanded = ref(false)
 
 const exportJobs = computed(() => assetExportStore.exportList)
 const failedJobs = computed(() =>
-  assetExportStore.finishedExports.filter((e) => e.status === 'failed')
+  assetExportStore.finishedExports.filter((e) => e.status === 'failed'),
 )
-const cancelledJobs = computed(() =>
-  assetExportStore.finishedExports.filter((e) => e.status === 'cancelled')
+const canceledJobs = computed(() =>
+  assetExportStore.finishedExports.filter((e) => e.status === 'cancelled'),
 )
 
 const isInProgress = computed(() => assetExportStore.hasActiveExports)
@@ -44,12 +44,12 @@ const footerLabel = computed(() => {
   if (isInProgress.value) return currentJobName.value
   if (failedJobs.value.length > 0)
     return t('exportToast.exportFailed', { count: failedJobs.value.length })
-  if (cancelledJobs.value.length > 0) return t('electronFileDownload.cancelled')
+  if (canceledJobs.value.length > 0) return t('electronFileDownload.cancelled')
   return t('exportToast.allExportsCompleted')
 })
 
 const announcement = computed(() =>
-  isInProgress.value ? t('exportToast.exportingAssets') : footerLabel.value
+  isInProgress.value ? t('exportToast.exportingAssets') : footerLabel.value,
 )
 
 const footerIconClass = computed(() => {
@@ -57,7 +57,7 @@ const footerIconClass = computed(() => {
     return 'icon-[lucide--loader-circle] animate-spin text-muted-foreground'
   if (failedJobs.value.length > 0)
     return 'icon-[lucide--circle-alert] text-destructive'
-  if (cancelledJobs.value.length > 0)
+  if (canceledJobs.value.length > 0)
     return 'icon-[lucide--circle-x] text-muted-foreground'
   return 'icon-[lucide--check-circle] text-success'
 })
@@ -89,7 +89,7 @@ function closeDialog() {
             :class="
               cn(
                 'flex items-center justify-between rounded-lg bg-secondary px-4 py-3',
-                job.status === 'completed' && 'opacity-50'
+                job.status === 'completed' && 'opacity-50',
               )
             "
           >
@@ -100,7 +100,7 @@ function closeDialog() {
                     'block truncate text-sm',
                     job.status === 'failed'
                       ? 'text-destructive'
-                      : 'text-foreground'
+                      : 'text-foreground',
                   )
                 "
               >
@@ -168,7 +168,7 @@ function closeDialog() {
           <span class="text-sm text-muted-foreground">
             {{
               t('exportToast.noExportsInQueue', {
-                filter: t('progressToast.filter.all')
+                filter: t('progressToast.filter.all'),
               })
             }}
           </span>
@@ -191,7 +191,7 @@ function closeDialog() {
             :class="
               cn(
                 'truncate overflow-hidden font-bold transition-all duration-300',
-                isExpanded ? 'min-w-0 flex-1' : 'w-0'
+                isExpanded ? 'min-w-0 flex-1' : 'w-0',
               )
             "
           >
@@ -205,14 +205,14 @@ function closeDialog() {
             :class="
               cn(
                 'overflow-hidden text-sm text-muted-foreground transition-all duration-300',
-                isExpanded ? 'whitespace-nowrap' : 'w-0'
+                isExpanded ? 'whitespace-nowrap' : 'w-0',
               )
             "
           >
             {{
               t('progressToast.progressCount', {
                 completed: completedCount,
-                total: totalCount
+                total: totalCount,
               })
             }}
           </span>

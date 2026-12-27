@@ -8,7 +8,7 @@
         :aria-modal="!dialogOpen"
         :aria-label="t('gettingStarted.title')"
         tabindex="-1"
-        @keydown.escape.capture.prevent="dismissGettingStarted()"
+        @keydown.escape.capture.prevent="dismissGettingStarted('escape')"
       >
         <div class="m-auto flex w-full flex-col items-center gap-8 px-8 py-16">
           <div class="flex flex-col items-center gap-3 text-center">
@@ -107,7 +107,7 @@
           <Button
             variant="muted-textonly"
             data-testid="getting-started-blank"
-            @click="dismissGettingStarted()"
+            @click="dismissGettingStarted('start_blank')"
           >
             {{ t('gettingStarted.startBlank') }}
           </Button>
@@ -118,30 +118,29 @@
 </template>
 
 <script setup lang="ts">
-import { take, uniqBy } from 'es-toolkit'
+import Button from '@comfyorg/design-system/button/Button'
+import Tab from '@comfyorg/design-system/tab/Tab'
+import TabList from '@comfyorg/design-system/tab/TabList'
+import TabPanel from '@comfyorg/design-system/tab/TabPanel'
+import { cn } from '@comfyorg/tailwind-utils'
 import { FocusScope } from 'reka-ui'
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Tab from '@comfyorg/design-system/tab/Tab'
-import TabList from '@comfyorg/design-system/tab/TabList'
-import TabPanel from '@comfyorg/design-system/tab/TabPanel'
-import Button from '@comfyorg/design-system/button/Button'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
+import { useFirstRunEntry } from './firstRunEntry'
 import GettingStartedCard from './GettingStartedCard.vue'
 import GettingStartedTemplateCard from './GettingStartedTemplateCard.vue'
-import { useFirstRunEntry } from './firstRunEntry'
 import type { TutorialCard } from './tutorialCards'
 import {
   CURATED_TEMPLATE_IDS,
   FALLBACK_TEMPLATE_IDS,
   TUTORIAL_BADGE_ICON,
-  tutorialCards
+  resolveCuratedTemplates,
+  tutorialCards,
 } from './tutorialCards'
 
 type TabValue = 'templates' | 'tutorials'
@@ -150,13 +149,13 @@ const tabs = [
   {
     value: 'templates' as const,
     labelKey: 'gettingStarted.tabs.templates',
-    icon: 'icon-[lucide--layout-template]'
+    icon: 'icon-[lucide--layout-template]',
   },
   {
     value: 'tutorials' as const,
     labelKey: 'gettingStarted.tabs.tutorials',
-    icon: 'icon-[lucide--tv-minimal-play]'
-  }
+    icon: 'icon-[lucide--tv-minimal-play]',
+  },
 ]
 
 const { t } = useI18n()
@@ -176,31 +175,15 @@ const resolvingCards = ref(false)
 
 const screenRef = useTemplateRef<HTMLElement>('screenRef')
 
-function resolveTemplates(ids: readonly string[]) {
-  return ids
-    .map((id) => templatesStore.getTemplateByName(id))
-    .filter((template) => template !== undefined)
-}
-
 /** Backfills past the pinned ids so a template-package skew cannot empty the grid. */
 const cards = computed(() =>
-  take(
-    uniqBy(
-      [
-        ...resolveTemplates(CURATED_TEMPLATE_IDS),
-        ...resolveTemplates(FALLBACK_TEMPLATE_IDS),
-        ...templatesStore.enhancedTemplates,
-        ...templatesStore.catalogTemplateList
-      ],
-      (template) => template.name
-    ),
-    CURATED_TEMPLATE_IDS.length
-  )
+  resolveCuratedTemplates(templatesStore, CURATED_TEMPLATE_IDS.length),
 )
 
 const showCards = computed(
   () =>
-    templatesStore.isLoaded && (cards.value.length > 0 || !resolvingCards.value)
+    templatesStore.isLoaded &&
+    (cards.value.length > 0 || !resolvingCards.value),
 )
 
 async function resolveCards() {
@@ -208,7 +191,7 @@ async function resolveCards() {
   try {
     await templatesStore.resolveTemplatesByName([
       ...CURATED_TEMPLATE_IDS,
-      ...FALLBACK_TEMPLATE_IDS
+      ...FALLBACK_TEMPLATE_IDS,
     ])
     if (cards.value.length < CURATED_TEMPLATE_IDS.length)
       await templatesStore.resolvePopularTemplates(CURATED_TEMPLATE_IDS.length)
@@ -235,7 +218,7 @@ onMounted(() => {
 
 function tutorialThumbnail(
   id: TutorialCard['thumbnailTemplate'],
-  index: number
+  index: number,
 ) {
   const fallbacks = cards.value
   const template =

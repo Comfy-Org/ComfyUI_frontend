@@ -14,14 +14,14 @@ export function proactiveGreetingCopy({ variant, canvas }: AgentGreeting) {
   return {
     title: `${key}.title`,
     description: `${key}.description`,
-    prefill: hasPrefill ? `${key}.prompt` : undefined
+    prefill: hasPrefill ? `${key}.prompt` : undefined,
   }
 }
 
 export function resolveProactiveGreetingCopyLocale(
   variant: AgentGreeting['variant'],
   locale: string,
-  hasMessage: (key: string, locale: string) => boolean
+  hasMessage: (key: string, locale: string) => boolean,
 ): string | undefined {
   if (variant === 'A') return
   const canvases: AgentGreeting['canvas'][] =
@@ -29,7 +29,7 @@ export function resolveProactiveGreetingCopyLocale(
   const hasAllCopy = canvases.every((canvas) => {
     const { title, description, prefill } = proactiveGreetingCopy({
       variant,
-      canvas
+      canvas,
     })
     return (
       hasMessage(title, locale) &&

@@ -1,7 +1,6 @@
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
-
-import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 
 /**
  * @param property - Raw node property value.
@@ -11,7 +10,7 @@ import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 export function parseNodePropertyArray<T>(
   property: NodeProperty | undefined,
   schema: z.ZodType<T[]>,
-  contextName: string
+  contextName: string,
 ): T[] {
   if (property === undefined) return []
 

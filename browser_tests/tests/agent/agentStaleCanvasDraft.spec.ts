@@ -1,28 +1,27 @@
-import { expect } from '@playwright/test'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_NODE_IDS,
   addLoadImageNode,
   catalog,
-  emptySeed
+  emptySeed,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const WORKFLOW_ID = '720f3de6-b8a2-4ed2-833b-e5c55cb9e001'
 const THREAD_ID = '720f3de6-b8a2-4ed2-833b-e5c55cb9e002'
@@ -49,7 +48,7 @@ function titleWrite(nodeId: number, value: string): RecordedGraphOperation {
   return { op: 'set_node_field', node_id: nodeId, field: 'title', value }
 }
 
-function parsePost(body: string | null): AgentPostMessageRequest {
+function parsePost(body: string | null): ParsedAgentPostMessageRequest {
   const parsed: unknown = JSON.parse(body ?? '{}')
   return zAgentPostMessageRequest.parse(parsed)
 }
@@ -57,7 +56,7 @@ function parsePost(body: string | null): AgentPostMessageRequest {
 function done(messageId: string): AgentWsEvent {
   return {
     type: 'agent_message_done',
-    data: { thread_id: THREAD_ID, message_id: messageId, usage: null }
+    data: { thread_id: THREAD_ID, message_id: messageId, usage: null },
   }
 }
 
@@ -71,18 +70,18 @@ test.describe(
         annotation: [
           {
             type: 'issue',
-            description: 'https://linear.app/comfy/issue/PM-1890'
+            description: 'https://linear.app/comfy/issue/PM-1890',
           },
           {
             type: 'issue',
-            description: 'https://linear.app/comfy/issue/PM-2118'
+            description: 'https://linear.app/comfy/issue/PM-2118',
           },
           {
             type: 'review',
             description:
-              'https://github.com/Comfy-Org/ComfyUI_frontend/pull/21268#discussion_r4308978765'
-          }
-        ]
+              'https://github.com/Comfy-Org/ComfyUI_frontend/pull/21268#discussion_r4308978765',
+          },
+        ],
       },
       async ({ page, request }) => {
         test.setTimeout(60_000)
@@ -90,16 +89,16 @@ test.describe(
         const host = new HostDoc(WORKFLOW_ID, emptySeed, catalog)
         const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
         const panel = new AgentPanel(page)
-        const posts: AgentPostMessageRequest[] = []
+        const posts: ParsedAgentPostMessageRequest[] = []
 
         await page.route('**/api/object_info', (route) =>
-          route.fulfill(jsonRoute(agentReplayNodeDefs))
+          route.fulfill(jsonRoute(agentReplayNodeDefs)),
         )
         await hostSocket.install()
         await mockAgentTurnApi(page, {
           thread_id: THREAD_ID,
           message_id: FIRST_MESSAGE_ID,
-          workflow_id: WORKFLOW_ID
+          workflow_id: WORKFLOW_ID,
         })
         await page.route('**/api/agent/threads/*/messages', (route) => {
           if (route.request().method() !== 'POST') return route.fallback()
@@ -112,30 +111,30 @@ test.describe(
               widgetWrite(FIRST_NODE_ID, FIRST_STALE_VALUE),
               widgetWrite(SECOND_NODE_ID, SECOND_STALE_VALUE),
               titleWrite(FIRST_NODE_ID, staleTitle(FIRST_STALE_VALUE)),
-              titleWrite(SECOND_NODE_ID, staleTitle(SECOND_STALE_VALUE))
+              titleWrite(SECOND_NODE_ID, staleTitle(SECOND_STALE_VALUE)),
             ])
           }
           return route.fulfill(
             jsonRoute({
               thread_id: THREAD_ID,
               message_id: messageId,
-              workflow_id: WORKFLOW_ID
-            })
+              workflow_id: WORKFLOW_ID,
+            }),
           )
         })
         await bootAgentApp(page, true, {
           objectInfo: 'server',
           settings: {
-            'Comfy.Graph.CanvasInfo': false
-          }
+            'Comfy.Graph.CanvasInfo': false,
+          },
         })
         await mockWorkflowPersistence(page, WORKFLOW_ID)
 
         const firstNode = comfyPage.vueNodes.getNodeLocator(
-          String(FIRST_NODE_ID)
+          String(FIRST_NODE_ID),
         )
         const secondNode = comfyPage.vueNodes.getNodeLocator(
-          String(SECOND_NODE_ID)
+          String(SECOND_NODE_ID),
         )
         const firstTitle = firstNode.getByTestId('node-title')
         const secondTitle = secondNode.getByTestId('node-title')
@@ -150,8 +149,8 @@ test.describe(
               addLoadImageNode(FIRST_NODE_ID, 0),
               addLoadImageNode(SECOND_NODE_ID, 1),
               titleWrite(FIRST_NODE_ID, staleTitle(FIRST_STALE_VALUE)),
-              titleWrite(SECOND_NODE_ID, staleTitle(SECOND_STALE_VALUE))
-            ])
+              titleWrite(SECOND_NODE_ID, staleTitle(SECOND_STALE_VALUE)),
+            ]),
           )
           hostSocket.send(done(FIRST_MESSAGE_ID))
 
@@ -177,8 +176,8 @@ test.describe(
               widgetWrite(FIRST_NODE_ID, FIRST_FRESH_VALUE),
               widgetWrite(SECOND_NODE_ID, SECOND_FRESH_VALUE),
               titleWrite(FIRST_NODE_ID, freshTitle(FIRST_FRESH_VALUE)),
-              titleWrite(SECOND_NODE_ID, freshTitle(SECOND_FRESH_VALUE))
-            ])
+              titleWrite(SECOND_NODE_ID, freshTitle(SECOND_FRESH_VALUE)),
+            ]),
           )
 
           await panel.sendMessage('What is on the canvas now?')
@@ -207,10 +206,10 @@ test.describe(
           await expect(firstTitle).toHaveText(freshTitle(FIRST_FRESH_VALUE))
           await expect(secondTitle).toHaveText(freshTitle(SECOND_FRESH_VALUE))
           await expect(
-            panel.root.getByText('What is on the canvas now?')
+            panel.root.getByText('What is on the canvas now?'),
           ).toBeVisible()
         })
-      }
+      },
     )
-  }
+  },
 )

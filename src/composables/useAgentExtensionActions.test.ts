@@ -1,8 +1,8 @@
+import type { Settings } from '@comfyorg/settings-core/types'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@comfyorg/settings-core/types'
 import { api } from '@/scripts/api'
 
 import { useAgentExtensionActions } from './useAgentExtensionActions'
@@ -12,7 +12,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const EXTENSION = {
   name: 'agent.tools.sidebar',
-  provenance: { createdBy: 'comfy-agent' as const }
+  provenance: { createdBy: 'comfy-agent' as const },
 }
 
 async function loadSettings(values: Partial<Settings> = {}) {
@@ -23,7 +23,7 @@ async function loadSettings(values: Partial<Settings> = {}) {
     id: 'Comfy.Extension.Disabled',
     name: 'Disabled extension names',
     type: 'hidden',
-    defaultValue: [] as string[]
+    defaultValue: [] as string[],
   })
   return settingStore
 }
@@ -38,35 +38,35 @@ describe('useAgentExtensionActions', () => {
     useExtensionStore().registerExtension(EXTENSION)
 
     await expect(
-      useAgentExtensionActions().disableExtension(EXTENSION)
+      useAgentExtensionActions().disableExtension(EXTENSION),
     ).resolves.toBe(true)
 
     expect(api.storeSetting).toHaveBeenCalledExactlyOnceWith(
       'Comfy.Extension.Disabled',
-      ['agent.tools.sidebar']
+      ['agent.tools.sidebar'],
     )
     expect(settingStore.settingValues['Comfy.Extension.Disabled']).toEqual([
-      'agent.tools.sidebar'
+      'agent.tools.sidebar',
     ])
     expect(
       changed,
-      'the extension-facing `<id>.change` bridge consumes this event'
+      'the extension-facing `<id>.change` bridge consumes this event',
     ).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'Comfy.Extension.Disabled' })
+      expect.objectContaining({ id: 'Comfy.Extension.Disabled' }),
     )
     expect(reload).toHaveBeenCalledOnce()
   })
 
   it('applies a saved-but-unapplied disable without writing the name twice', async () => {
     await loadSettings({
-      'Comfy.Extension.Disabled': ['agent.tools.sidebar']
+      'Comfy.Extension.Disabled': ['agent.tools.sidebar'],
     })
     vi.mocked(api.storeSetting).mockResolvedValue(new Response())
     const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
     useExtensionStore().registerExtension(EXTENSION)
 
     await expect(
-      useAgentExtensionActions().disableExtension(EXTENSION)
+      useAgentExtensionActions().disableExtension(EXTENSION),
     ).resolves.toBe(true)
 
     expect(api.storeSetting).not.toHaveBeenCalled()
@@ -75,14 +75,14 @@ describe('useAgentExtensionActions', () => {
 
   it('does nothing when the extension is already disabled at runtime', async () => {
     await loadSettings({
-      'Comfy.Extension.Disabled': ['agent.tools.sidebar']
+      'Comfy.Extension.Disabled': ['agent.tools.sidebar'],
     })
     vi.mocked(api.storeSetting).mockResolvedValue(new Response())
     const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
     useExtensionStore().loadDisabledExtensionNames(['agent.tools.sidebar'])
 
     await expect(
-      useAgentExtensionActions().disableExtension(EXTENSION)
+      useAgentExtensionActions().disableExtension(EXTENSION),
     ).resolves.toBe(false)
 
     expect(api.storeSetting).not.toHaveBeenCalled()

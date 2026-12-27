@@ -1,20 +1,19 @@
 import type {
   LGraph,
   LGraphNode,
-  LLink
+  LLink,
 } from '@comfyorg/graph-model/entityRegistry'
-import { useLinkStore } from '@/stores/linkStore'
-import type { EndpointPatch, EndpointUpdateError } from '@/stores/linkStore'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
-
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
+import { useLinkStore } from '@/stores/linkStore'
+import type { EndpointPatch, EndpointUpdateError } from '@/stores/linkStore'
 /**
  * Store-backed reads over the links attached to a node's slots.
  * These replace the `output.links[]` / `input.link` mirrors: the link
@@ -25,7 +24,7 @@ import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 export function inputHasLink(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): boolean {
   return useLinkStore().isInputSlotConnected(graphScopeOf(graph), nodeId, slot)
 }
@@ -34,7 +33,7 @@ export function inputHasLink(
 export function inputLinkId(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): LinkId | undefined {
   return useLinkStore().getInputSlotLink(graphScopeOf(graph), nodeId, slot)?.id
 }
@@ -43,7 +42,7 @@ export function inputLinkId(
 export function inputLink(
   graph: LGraph,
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): LLink | undefined {
   const id = inputLinkId(graph, nodeId, slot)
   return id === undefined ? undefined : graph.getLink(id)
@@ -53,7 +52,7 @@ export function inputLink(
 export function outputHasLinks(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): boolean {
   return useLinkStore().isOutputSlotConnected(graphScopeOf(graph), nodeId, slot)
 }
@@ -63,7 +62,7 @@ export function slotLinkIds(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
   direction: SlotDirection,
-  slot: number
+  slot: number,
 ): LinkId[] {
   if (direction === 'output') return outputLinkIds(graph, nodeId, slot)
   const linkId = inputLinkId(graph, nodeId, slot)
@@ -74,26 +73,38 @@ export function slotLinkIds(
 export function outputLinkIds(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): LinkId[] {
   const ids = [
-    ...useLinkStore().getOutputSlotLinks(graphScopeOf(graph), nodeId, slot)
+    ...useLinkStore().getOutputSlotLinks(graphScopeOf(graph), nodeId, slot),
   ].map((topology) => topology.id)
   return ids.sort((a, b) => a - b)
 }
 
 export function nodeLinkIds(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
-  node: Pick<LGraphNode, 'id' | 'inputs' | 'outputs'>
+  node: Pick<LGraphNode, 'id' | 'inputs' | 'outputs'>,
 ): LinkId[] {
   const inputIds = node.inputs.flatMap((_, slot) => {
     const id = inputLinkId(graph, node.id, slot)
     return id === undefined ? [] : [id]
   })
   const outputIds = node.outputs.flatMap((_, slot) =>
-    outputLinkIds(graph, node.id, slot)
+    outputLinkIds(graph, node.id, slot),
   )
   return [...inputIds, ...outputIds]
+}
+
+/** The links attached to one slot: every link leaving an output, or the one feeding an input. */
+export function slotLinks(
+  graph: LGraph,
+  nodeId: NodeId,
+  direction: SlotDirection,
+  slot: number,
+): LLink[] {
+  if (direction === 'output') return outputLinks(graph, nodeId, slot)
+  const link = inputLink(graph, nodeId, slot)
+  return link ? [link] : []
 }
 
 /**
@@ -103,7 +114,7 @@ export function nodeLinkIds(
 export function outputLinks(
   graph: LGraph,
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): LLink[] {
   const links: LLink[] = []
   for (const id of outputLinkIds(graph, nodeId, slot)) {
@@ -134,7 +145,7 @@ export function finalizeInputLinkRemoval(
   slot: number,
   link: LLink,
   keepReroutes: boolean,
-  keepFloatingReroute?: RerouteId
+  keepFloatingReroute?: RerouteId,
 ): void {
   const graph = node.graph
   if (!graph) return
@@ -150,7 +161,7 @@ export function finalizeInputLinkRemoval(
       slot,
       false,
       link,
-      connection.subgraphInput
+      connection.subgraphInput,
     )
     return
   }
@@ -164,18 +175,18 @@ export function finalizeInputLinkRemoval(
       link.origin_slot,
       false,
       link,
-      connection.output
+      connection.output,
     )
   }
 }
 /** Applies every link endpoint patch at once, or none of them. */
 export function updateLinkEndpoints(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
-  updates: readonly { link: LLink; patch: EndpointPatch }[]
+  updates: readonly { link: LLink; patch: EndpointPatch }[],
 ): boolean {
   const result = useLinkStore().updateEndpoints(
     graphScopeOf(graph),
-    updates.map(({ link, patch }) => ({ topology: link._state, patch }))
+    updates.map(({ link, patch }) => ({ topology: link._state, patch })),
   )
   if (!result.ok) console.error('Failed to update link endpoints', result.error)
   return result.ok
@@ -197,7 +208,7 @@ export function replaceNodeInputs(
   previous: InputLayoutSnapshot,
   finalInputs: readonly INodeInputSlot[],
   assignments: ReadonlyMap<INodeInputSlot, LLink> = previous.links,
-  keepReroutes = false
+  keepReroutes = false,
 ): InputReplacementResult {
   if (
     node.inputs.length !== previous.inputs.length ||
@@ -230,12 +241,12 @@ export function replaceNodeInputs(
     const store = useLinkStore()
     const updates = finalAssignments.map(({ link, slot }) => ({
       topology: link._state,
-      patch: { targetNodeId: node.id, targetSlot: slot }
+      patch: { targetNodeId: node.id, targetSlot: slot },
     }))
     const result = store.updateEndpoints(
       graphScopeOf(node.graph),
       updates,
-      removals.map(({ link }) => link._state)
+      removals.map(({ link }) => link._state),
     )
     if (!result.ok) {
       console.error('Failed to replace node inputs', result.error)
@@ -248,7 +259,7 @@ export function replaceNodeInputs(
         previous.inputs[slot],
         slot,
         link,
-        keepReroutes
+        keepReroutes,
       )
     }
   } else if (finalAssignments.length) {
@@ -260,6 +271,6 @@ export function replaceNodeInputs(
   const oldInputs = new Set(previous.inputs)
   return {
     ok: true,
-    replacements: finalAssignments.filter(({ input }) => !oldInputs.has(input))
+    replacements: finalAssignments.filter(({ input }) => !oldInputs.has(input)),
   }
 }

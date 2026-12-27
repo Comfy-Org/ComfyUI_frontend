@@ -1,16 +1,15 @@
+import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { addBreadcrumb } from '@sentry/vue'
 import { watch } from 'vue'
 
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   consumeSurveyReplayRequest,
-  isSurveyReplayRequested
+  isSurveyReplayRequested,
 } from '@/platform/onboarding/onboardingReplay'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 interface UserCloudStatus {
   status: 'active'
@@ -24,7 +23,7 @@ function captureApiError(
   errorType: 'http_error' | 'network_error',
   httpStatus?: number,
   operation?: string,
-  extraContext?: Record<string, unknown>
+  extraContext?: Record<string, unknown>,
 ) {
   reportError(error, {
     surface: 'platform',
@@ -32,9 +31,9 @@ function captureApiError(
     tags: {
       api_endpoint: endpoint,
       http_status: httpStatus,
-      operation
+      operation,
     },
-    context: extraContext
+    context: extraContext,
   })
 }
 
@@ -47,8 +46,8 @@ export async function getUserCloudStatus(): Promise<UserCloudStatus> {
     const response = await api.fetchApi('/user', {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     })
     if (!response.ok) {
       const error = new Error(`Failed to get user: ${response.statusText}`)
@@ -63,9 +62,9 @@ export async function getUserCloudStatus(): Promise<UserCloudStatus> {
             method: 'GET',
             endpoint: '/user',
             status_code: response.status,
-            status_text: response.statusText
-          }
-        }
+            status_text: response.statusText,
+          },
+        },
       )
       throw error
     }
@@ -80,7 +79,7 @@ export async function getUserCloudStatus(): Promise<UserCloudStatus> {
 }
 
 export async function getSurveyCompletedStatus(
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): Promise<boolean> {
   if (isSurveyReplayRequested(ownerId)) return false
 
@@ -105,8 +104,8 @@ async function readStoredSurvey(signal?: AbortSignal): Promise<StoredSurvey> {
       method: 'GET',
       signal,
       headers: {
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     })
     if (response.status === 404) {
       return 'absent'
@@ -118,8 +117,8 @@ async function readStoredSurvey(signal?: AbortSignal): Promise<StoredSurvey> {
         level: 'warning',
         data: {
           status: response.status,
-          endpoint: `/settings/${ONBOARDING_SURVEY_KEY}`
-        }
+          endpoint: `/settings/${ONBOARDING_SURVEY_KEY}`,
+        },
       })
       return 'unknown'
     }
@@ -133,9 +132,9 @@ async function readStoredSurvey(signal?: AbortSignal): Promise<StoredSurvey> {
       tags: { api_endpoint: '/settings/{key}' },
       context: {
         route_template: '/settings/{key}',
-        route_actual: `/settings/${ONBOARDING_SURVEY_KEY}`
+        route_actual: `/settings/${ONBOARDING_SURVEY_KEY}`,
       },
-      level: 'warning'
+      level: 'warning',
     })
     return 'unknown'
   }
@@ -149,7 +148,7 @@ export type SurveySubmissionResult =
 
 export async function submitSurvey(
   survey: Record<string, unknown>,
-  ownerId: string
+  ownerId: string,
 ): Promise<SurveySubmissionResult> {
   const identityChanged = new AbortController()
   const auth = useAuthStore()
@@ -159,12 +158,12 @@ export async function submitSurvey(
     }
   }
   const stopWatchingFirebase = firebaseIdentity.onUserChanged((user) =>
-    abortUnlessOwner(user?.uid)
+    abortUnlessOwner(user?.uid),
   )
   const stopWatchingSession = watch(
     () => auth.sessionOnlyUser?.id,
     () => abortUnlessOwner(auth.currentUser?.uid),
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   try {
@@ -176,7 +175,7 @@ export async function submitSurvey(
         return {
           status: 'failed',
           cause:
-            'Could not read the stored survey answers, so the replayed submission was not written'
+            'Could not read the stored survey answers, so the replayed submission was not written',
         }
       }
       if (stored === 'present') {
@@ -190,17 +189,17 @@ export async function submitSurvey(
       message: 'Submitting survey',
       level: 'info',
       data: {
-        survey_fields: Object.keys(survey)
-      }
+        survey_fields: Object.keys(survey),
+      },
     })
 
     const response = await api.fetchApi('/settings', {
       method: 'POST',
       signal: identityChanged.signal,
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ [ONBOARDING_SURVEY_KEY]: survey })
+      body: JSON.stringify({ [ONBOARDING_SURVEY_KEY]: survey }),
     })
 
     if (identityChanged.signal.aborted) return { status: 'cancelled' }
@@ -215,9 +214,9 @@ export async function submitSurvey(
         {
           survey: {
             field_count: Object.keys(survey).length,
-            field_names: Object.keys(survey)
-          }
-        }
+            field_names: Object.keys(survey),
+          },
+        },
       )
       return { status: 'failed', cause: error }
     }
@@ -227,7 +226,7 @@ export async function submitSurvey(
     addBreadcrumb({
       category: 'auth',
       message: 'Survey submitted successfully',
-      level: 'info'
+      level: 'info',
     })
 
     return { status: 'stored' }
@@ -242,7 +241,7 @@ export async function submitSurvey(
       '/settings',
       'network_error',
       undefined,
-      'submit_survey'
+      'submit_survey',
     )
     return { status: 'failed', cause: error }
   } finally {

@@ -40,11 +40,11 @@ const PointerSchema = z.object({
         'authentication',
         'payment_method',
         'invoice_payment',
-        'checkout'
+        'checkout',
       ]),
-      method_kind: z.enum(['card', 'alipay', 'other']).optional()
+      method_kind: z.enum(['card', 'alipay', 'other']).optional(),
     })
-    .optional()
+    .optional(),
 })
 
 export type BillingOperationPointer = z.infer<typeof PointerSchema>
@@ -92,7 +92,7 @@ function attempt<T>(read: () => T, fallback: T): T {
 
 function decodePointer(
   raw: string | null,
-  now: number
+  now: number,
 ): BillingOperationPointer | undefined {
   if (raw === null) return undefined
   const parsed = PointerSchema.safeParse(attempt(() => JSON.parse(raw), null))
@@ -106,7 +106,7 @@ function decodePointer(
 /** A success is no longer awaited; an operation still being reconciled is. */
 function settledPointer(
   pointer: BillingOperationPointer,
-  phase: SettledPhase
+  phase: SettledPhase,
 ): BillingOperationPointer {
   if (phase === 'reconciliation_needed') return { ...pointer, settled: phase }
   const { awaited: _seen, ...rest } = pointer
@@ -116,13 +116,13 @@ function settledPointer(
 export function createOperationPointerStore(
   storage: BillingOperationPointerStorage,
   now: () => number = Date.now,
-  { retainSettled = false }: OperationPointerStoreOptions = {}
+  { retainSettled = false }: OperationPointerStoreOptions = {},
 ): OperationPointerStore {
   const read = (scope: BillingScope) => {
     const key = operationPointerKey(scope)
     const pointer = decodePointer(
       attempt(() => storage.getItem(key), null),
-      now()
+      now(),
     )
     if (pointer === undefined) attempt(() => storage.removeItem(key), undefined)
     return pointer
@@ -132,7 +132,7 @@ export function createOperationPointerStore(
     attempt(
       () =>
         storage.setItem(operationPointerKey(scope), JSON.stringify(pointer)),
-      undefined
+      undefined,
     )
 
   const clear = (scope: BillingScope, operationId?: string) => {
@@ -172,5 +172,5 @@ export const NO_POINTER_STORE: OperationPointerStore = {
   read: () => undefined,
   write: () => {},
   clear: () => {},
-  settle: () => {}
+  settle: () => {},
 }

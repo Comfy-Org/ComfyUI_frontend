@@ -1,6 +1,22 @@
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  NodeExecutionId,
+  NodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import {
+  createLeafNodeExecutionId,
+  createNodeLocatorId,
+  parseNodeExecutionId,
+  parseNodeLocatorId,
+  tryNormalizeNodeExecutionId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
-import { union } from 'es-toolkit/compat'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { createEventHook, until } from '@vueuse/core'
+import { union } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef, toRaw, watch } from 'vue'
 import type { Raw } from 'vue'
@@ -8,72 +24,69 @@ import type { Raw } from 'vue'
 import { assert } from '@/base/assert'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
+import type {
+  LGraph,
+  LGraphNode,
+  Subgraph,
+} from '@/lib/litegraph/src/litegraph'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import {
+  areWorkflowIdsEquivalent,
+  ensureWorkflowId,
+  getLegacyWorkflowId,
+} from '@/platform/workflow/core/utils/workflowId'
+import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  clearUnrecoveredDraftPath,
+  isProjectSwitching,
+  isUnrecoveredDraftPath,
+} from '@/platform/workspace/projects/projectSwitchState'
+import {
+  bumpDeleteRestorableRevision,
   deleteProjectWorkflowMeta,
+  getDeleteRestorableRevision,
   getProjectWorkflowMeta,
   parseWorkflowTimestamp,
   projectWorkflowDraftKey,
   projectWorkflowNameFromPath,
   projectWorkflowPath,
-  setProjectWorkflowMeta
+  setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import {
   formatProjectWorkflowError,
-  projectWorkflowsApi
+  projectWorkflowsApi,
 } from '@/platform/workspace/projects/projectWorkflowsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
-import type {
-  LGraph,
-  LGraphNode,
-  Subgraph
-} from '@/lib/litegraph/src/litegraph'
-import {
-  areWorkflowIdsEquivalent,
-  ensureWorkflowId,
-  getLegacyWorkflowId
-} from '@/platform/workflow/core/utils/workflowId'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useDialogService } from '@/services/dialogService'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type {
-  NodeExecutionId,
-  NodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import {
-  createLeafNodeExecutionId,
-  createNodeLocatorId,
-  parseNodeExecutionId,
-  parseNodeLocatorId,
-  tryNormalizeNodeExecutionId
-} from '@comfyorg/graph-model/nodeIdentification'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { generateUUID, getPathDetails } from '@/utils/formatUtil'
 import { syncEntities } from '@/utils/syncUtil'
 import { isAbortError, isSubgraph } from '@/utils/typeGuardUtil'
+
 import {
   ComfyWorkflow,
   registerWorkflowRuntime,
-  reportWorkflowStateAnomaly
+  reportWorkflowStateAnomaly,
 } from './comfyWorkflow'
 import type {
   ChangeTrackerConstructor,
-  LoadedComfyWorkflow
+  LoadedComfyWorkflow,
 } from './comfyWorkflow'
 import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
-import type { WorkflowRenameResult, WorkflowStore } from './workflowStoreTypes'
+import type {
+  SyncWorkflowsOutcome,
+  WorkflowRenameResult,
+  WorkflowSavedAsEvent,
+  WorkflowStore,
+} from './workflowStoreTypes'
 export { ComfyWorkflow, type LoadedComfyWorkflow }
 
 export const useWorkflowStore = defineStore('workflow', () => {
@@ -86,7 +99,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function providedChangeTracker(): ChangeTrackerConstructor {
     assert(
       changeTrackerClass,
-      'No change tracker provided; call provideChangeTracker before loading workflows'
+      'No change tracker provided; call provideChangeTracker before loading workflows',
     )
     return changeTrackerClass
   }
@@ -112,7 +125,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const detachOnNotFound = <T>(
     request: Promise<T>,
-    onNotFound: () => void
+    onNotFound: () => void,
   ): Promise<T> =>
     request.catch((error: unknown) => {
       if (error instanceof WorkspaceApiError && error.status === 404) {
@@ -120,6 +133,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
       }
       return Promise.reject(error)
     })
+
+  const workflowForgotten = createEventHook<string>()
+
+  function forgetWorkflowState(rootGraphId: string) {
+    useWidgetHistoryStore().clearWorkflow(rootGraphId)
+    void workflowForgotten.trigger(rootGraphId)
+  }
 
   registerWorkflowRuntime({
     createChangeTracker: (workflow, initialState) =>
@@ -129,40 +149,54 @@ export const useWorkflowStore = defineStore('workflow', () => {
     getDraftKey: (workflow) => projectWorkflowDraftKey(workflow),
     getDraft: (path) => useWorkflowDraftStoreV2().getDraft(path),
     saveDraft(workflow, state) {
+      const draftStore = useWorkflowDraftStoreV2()
+      const draftKey = projectWorkflowDraftKey(workflow)
+      if (isUnrecoveredDraftPath(draftStore.getScope(), draftKey)) {
+        return false
+      }
       try {
-        const saved = useWorkflowDraftStoreV2().saveDraft(
-          projectWorkflowDraftKey(workflow),
+        const saved = draftStore.saveDraft(
+          draftKey,
           JSON.stringify(state),
           { name: workflow.key, isTemporary: workflow.isTemporary },
-          { minUpdatedAt: workflow.lastModified }
+          { minUpdatedAt: workflow.lastModified },
         )
         if (saved) return true
       } catch (error) {
         reportError(error, {
           surface: 'graph',
-          errorType: 'error_persisting_workflow_draft'
+          errorType: 'error_persisting_workflow_draft',
         })
       }
       showDraftSaveFailedToast()
       return false
     },
-    removeDraft: (path) => useWorkflowDraftStoreV2().removeDraft(path),
-    markDraftUsed: (path) => useWorkflowDraftStoreV2().markDraftUsed(path),
+    removeDraft(path) {
+      const draftStore = useWorkflowDraftStoreV2()
+      if (isUnrecoveredDraftPath(draftStore.getScope(), path)) return
+      draftStore.removeDraft(path)
+    },
+    markDraftUsed(path) {
+      const draftStore = useWorkflowDraftStoreV2()
+      draftStore.markDraftUsed(path)
+      if (!isProjectSwitching()) {
+        clearUnrecoveredDraftPath(draftStore.getScope(), path)
+      }
+    },
     isDraftPersistenceEnabled: () =>
       useSettingStore().get('Comfy.Workflow.Persist'),
-    forgetNodeHistories: (rootGraphId) =>
-      useWidgetHistoryStore().clearWorkflow(rootGraphId),
+    forgetNodeHistories: forgetWorkflowState,
     async promptSave(workflow) {
       try {
         return await useDialogService().prompt({
           title: t(workflow.saveNamePrompt.title),
           message: t(workflow.saveNamePrompt.message),
-          defaultValue: workflow.filename
+          defaultValue: workflow.filename,
         })
       } catch (error) {
         reportError(error, {
           surface: 'graph',
-          errorType: 'error_loading_dialog_service_prompt_save'
+          errorType: 'error_loading_dialog_service_prompt_save',
         })
         return null
       }
@@ -170,38 +204,70 @@ export const useWorkflowStore = defineStore('workflow', () => {
     async loadRemote(workflow) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (!meta) return null
+      const restoreRevisionBeforeLoad = getDeleteRestorableRevision(
+        workflow.instanceId,
+      )
       const [details, versionContent] = await detachOnNotFound(
         Promise.all([
           projectWorkflowsApi.get(meta.id),
-          projectWorkflowsApi.getContent(meta.id)
+          projectWorkflowsApi.getContent(meta.id),
         ]),
-        () => detachMissingWorkflow(workflow)
+        () => detachMissingWorkflow(workflow),
       )
-      setProjectWorkflowMeta(workflow.instanceId, {
-        ...meta,
-        latestVersion: Math.max(details.latest_version, versionContent.version),
-        loadedVersion: versionContent.version
-      })
+      const current = getProjectWorkflowMeta(workflow.instanceId)
+      if (current) {
+        const canApplyDeleteRestorable =
+          getDeleteRestorableRevision(workflow.instanceId) ===
+          restoreRevisionBeforeLoad
+        if (canApplyDeleteRestorable) {
+          bumpDeleteRestorableRevision(workflow.instanceId)
+        }
+        setProjectWorkflowMeta(workflow.instanceId, {
+          ...current,
+          ...(canApplyDeleteRestorable
+            ? { delete_restorable: details.delete_restorable }
+            : {}),
+          latestVersion: Math.max(
+            current.latestVersion,
+            details.latest_version,
+            versionContent.version,
+          ),
+          loadedVersion: versionContent.version,
+          versionId: versionContent.id,
+        })
+      }
       return {
         content: JSON.stringify(versionContent.workflow_json),
-        lastModified: parseWorkflowTimestamp(details.updated_at)
+        lastModified: parseWorkflowTimestamp(details.updated_at),
       }
     },
     async saveRemote(workflow, state, content) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (meta) {
+        const savingTracker = workflow.changeTracker
         const saved = await projectWorkflowsApi.saveVersion(meta.id, {
           base_version: meta.loadedVersion ?? meta.latestVersion,
-          workflow_json: state
+          workflow_json: state,
         })
-        setProjectWorkflowMeta(workflow.instanceId, {
-          ...meta,
-          latestVersion: saved.latest_version,
-          loadedVersion: saved.latest_version
-        })
+        const current = getProjectWorkflowMeta(workflow.instanceId)
+        if (current) {
+          const savedContentStillLoaded =
+            workflow.changeTracker === savingTracker
+          setProjectWorkflowMeta(workflow.instanceId, {
+            ...current,
+            latestVersion: Math.max(
+              current.latestVersion,
+              saved.latest_version,
+            ),
+            ...(savedContentStillLoaded && {
+              loadedVersion: saved.latest_version,
+              versionId: saved.id,
+            }),
+          })
+        }
         return {
           lastModified: parseWorkflowTimestamp(saved.created_at),
-          size: content.length
+          size: content.length,
         }
       }
       const projectId = activeProjectId()
@@ -212,17 +278,19 @@ export const useWorkflowStore = defineStore('workflow', () => {
         default_view:
           workflow.initialMode === 'app' || workflow.suffix === 'app.json'
             ? 'app'
-            : 'workflow'
+            : 'workflow',
       })
+      bumpDeleteRestorableRevision(workflow.instanceId)
       setProjectWorkflowMeta(workflow.instanceId, {
         id: created.id,
         projectId: created.project_id ?? projectId,
+        delete_restorable: created.delete_restorable,
         latestVersion: created.latest_version,
-        loadedVersion: created.latest_version
+        loadedVersion: created.latest_version,
       })
       return {
         lastModified: parseWorkflowTimestamp(created.updated_at),
-        size: content.length
+        size: content.length,
       }
     },
     async renameRemote(workflow, newPath) {
@@ -230,17 +298,19 @@ export const useWorkflowStore = defineStore('workflow', () => {
       if (!meta) return null
       const updated = await detachOnNotFound(
         projectWorkflowsApi.rename(meta.id, {
-          name: projectWorkflowNameFromPath(newPath)
+          name: projectWorkflowNameFromPath(newPath),
         }),
-        () => detachMissingWorkflow(workflow)
+        () => detachMissingWorkflow(workflow),
       )
       const current = getProjectWorkflowMeta(workflow.instanceId) ?? meta
+      bumpDeleteRestorableRevision(workflow.instanceId)
       setProjectWorkflowMeta(workflow.instanceId, {
         ...current,
-        latestVersion: Math.max(current.latestVersion, updated.latest_version)
+        delete_restorable: updated.delete_restorable,
+        latestVersion: Math.max(current.latestVersion, updated.latest_version),
       })
       return {
-        lastModified: parseWorkflowTimestamp(updated.updated_at)
+        lastModified: parseWorkflowTimestamp(updated.updated_at),
       }
     },
     async deleteRemote(workflow) {
@@ -252,7 +322,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       })
       deleteProjectWorkflowMeta(workflow.instanceId)
       return true
-    }
+    },
   })
 
   /**
@@ -273,7 +343,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const index = openWorkflowPaths.value.indexOf(workflow.path)
     if (index !== -1) {
       openWorkflowPaths.value = openWorkflowPaths.value.filter(
-        (path) => path !== workflow.path
+        (path) => path !== workflow.path,
       )
     }
     return index
@@ -303,7 +373,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   const workflowLookup = ref<Record<string, ComfyWorkflow>>({})
   const workflows = computed<ComfyWorkflow[]>(() =>
-    Object.values(workflowLookup.value)
+    Object.values(workflowLookup.value),
   )
   const getWorkflowByPath = (path: string): ComfyWorkflow | null =>
     workflowLookup.value[path] ?? null
@@ -317,7 +387,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const openWorkflows = computed(() =>
     openWorkflowPaths.value
       .map(getWorkflowByPath)
-      .filter((workflow) => workflow !== null)
+      .filter((workflow) => workflow !== null),
   )
   const reorderWorkflows = (from: number, to: number) => {
     const paths = openWorkflows.value.map((workflow) => workflow.path)
@@ -347,14 +417,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (!left.length && !right.length) return
 
     const isValidPath = (
-      path: unknown
+      path: unknown,
     ): path is keyof typeof workflowLookup.value =>
       typeof path === 'string' && path in workflowLookup.value
 
     openWorkflowPaths.value = union(
       left,
       openWorkflowPaths.value,
-      right
+      right,
     ).filter(isValidPath)
   }
 
@@ -363,7 +433,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * @param workflow The workflow to open.
    */
   const openWorkflow = async (
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
   ): Promise<LoadedComfyWorkflow> => {
     if (isActive(workflow)) {
       const isActiveInstance = toRaw(activeWorkflow.value) === toRaw(workflow)
@@ -374,7 +444,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           'openWorkflow called on an active workflow that is not loaded',
           'workflowStore.openWorkflow',
           workflow,
-          { isActive: true }
+          { isActive: true },
         )
     }
 
@@ -384,7 +454,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const loadedWorkflow = await workflow.load().catch((error: unknown) => {
       if (addedTab) {
         openWorkflowPaths.value = openWorkflowPaths.value.filter(
-          (path) => path !== workflow.path
+          (path) => path !== workflow.path,
         )
       }
       throw error
@@ -393,6 +463,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
       throw new DOMException('Workflow load was replaced', 'AbortError')
     }
     activeWorkflow.value = loadedWorkflow
+    if (!isProjectSwitching() && !loadedWorkflow.isTemporary) {
+      const scope = useWorkflowDraftStoreV2().getScope()
+      clearUnrecoveredDraftPath(scope, projectWorkflowDraftKey(loadedWorkflow))
+    }
     useApp().canvas.bg_tint = loadedWorkflow.tintCanvasBg
 
     const historyIndex = tabActivationHistory.value.indexOf(workflow.path)
@@ -407,24 +481,38 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return loadedWorkflow
   }
 
-  const getUnconflictedPath = (basePath: string): string => {
+  const getUnconflictedPath = (
+    basePath: string,
+    options: { allowProtectedPath?: string } = {},
+  ): string => {
     const { directory, filename, suffix } = getPathDetails(basePath)
+    const draftStore = useWorkflowDraftStoreV2()
+    const scope = draftStore.getScope()
     let counter = 2
     let newPath = basePath
-    while (Object.hasOwn(workflowLookup.value, newPath)) {
+    let skippedProtected = false
+    for (;;) {
+      const isProtected =
+        newPath !== options.allowProtectedPath &&
+        isUnrecoveredDraftPath(scope, newPath)
+      if (isProtected) skippedProtected = true
+      const isTaken =
+        Object.hasOwn(workflowLookup.value, newPath) ||
+        isProtected ||
+        (skippedProtected && draftStore.hasDraft(newPath))
+      if (!isTaken) return newPath
       newPath = `${directory}/${filename} (${counter}).${suffix}`
       counter++
     }
-    return newPath
   }
   const saveAs = (
     existingWorkflow: ComfyWorkflow,
-    path: string
+    path: string,
   ): ComfyWorkflow => {
     existingWorkflow.changeTracker?.prepareForSave()
     const id = generateUUID()
     const state = JSON.parse(
-      JSON.stringify(existingWorkflow.activeState)
+      JSON.stringify(existingWorkflow.activeState),
     ) as ComfyWorkflowJSON
     state.id = id
 
@@ -432,9 +520,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
       new (existingWorkflow.constructor as typeof ComfyWorkflow)({
         path,
         modified: Date.now(),
-        size: -1
+        size: -1,
       })
     workflow.initialMode = existingWorkflow.initialMode
+    workflow.searchId = existingWorkflow.searchId
+    workflow.searchSessionId = existingWorkflow.searchSessionId
+    workflow.templateName = existingWorkflow.templateName
     workflow.originalContent = workflow.content = JSON.stringify(state)
     workflowLookup.value[workflow.path] = workflow
     return workflow
@@ -445,17 +536,17 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   const createNewWorkflow = (
     path: string,
-    workflowData?: ComfyWorkflowJSON
+    workflowData?: ComfyWorkflowJSON,
   ): ComfyWorkflow => {
     const workflow = new ComfyWorkflow({
       path,
       modified: Date.now(),
-      size: -1
+      size: -1,
     })
     workflow.legacyId = getLegacyWorkflowId(workflowData?.id)
 
     const initialWorkflowData = ensureWorkflowId(
-      workflowData ?? getDefaultWorkflow()
+      workflowData ?? getDefaultWorkflow(),
     )
     workflow.originalContent = workflow.content =
       JSON.stringify(initialWorkflowData)
@@ -467,31 +558,36 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /**
    * Create a temporary workflow, attempting to reuse an existing workflow if conditions match
    */
-  const createTemporary = (path?: string, workflowData?: ComfyWorkflowJSON) => {
+  const createTemporary = (
+    path?: string,
+    workflowData?: ComfyWorkflowJSON,
+    options?: { allowProtectedPath?: string },
+  ) => {
     const fullPath = getUnconflictedPath(
-      ComfyWorkflow.basePath + (path ?? 'Unsaved Workflow.json')
+      ComfyWorkflow.basePath + (path ?? 'Unsaved Workflow.json'),
+      options,
     )
 
     // Try to reuse an existing loaded workflow with the same filename
     // that is not stored in the workflows directory
     if (path && workflowData) {
       const existingWorkflow = workflows.value.find(
-        (w) => w.fullFilename === path
+        (w) => w.fullFilename === path,
       )
       if (
         existingWorkflow?.changeTracker &&
         !existingWorkflow.directory.startsWith(
-          ComfyWorkflow.basePath.slice(0, -1)
+          ComfyWorkflow.basePath.slice(0, -1),
         ) &&
         areWorkflowIdsEquivalent(
           existingWorkflow.activeState?.id,
           workflowData.id,
-          existingWorkflow.legacyId
+          existingWorkflow.legacyId,
         )
       ) {
         existingWorkflow.legacyId ??= getLegacyWorkflowId(workflowData.id)
         existingWorkflow.changeTracker.reset(
-          ensureWorkflowId(workflowData, existingWorkflow.activeState?.id)
+          ensureWorkflowId(workflowData, existingWorkflow.activeState?.id),
         )
         return existingWorkflow
       }
@@ -505,24 +601,33 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   const createNewTemporary = (
     path?: string,
-    workflowData?: ComfyWorkflowJSON
+    workflowData?: ComfyWorkflowJSON,
   ): ComfyWorkflow => {
     const fullPath = getUnconflictedPath(
-      ComfyWorkflow.basePath + (path ?? 'Unsaved Workflow.json')
+      ComfyWorkflow.basePath + (path ?? 'Unsaved Workflow.json'),
     )
     return createNewWorkflow(fullPath, workflowData)
   }
 
   function forgetNodeHistories(workflow: ComfyWorkflow) {
     const rootGraphId = workflow.activeState?.id
-    if (rootGraphId) useWidgetHistoryStore().clearWorkflow(rootGraphId)
+    if (rootGraphId) forgetWorkflowState(rootGraphId)
   }
 
-  const closeWorkflow = async (workflow: ComfyWorkflow) => {
+  const closeWorkflow = async (
+    workflow: ComfyWorkflow,
+    options: { keepDraft?: boolean } = {},
+  ) => {
     openWorkflowPaths.value = openWorkflowPaths.value.filter(
-      (path) => path !== workflow.path
+      (path) => path !== workflow.path,
     )
-    useWorkflowDraftStoreV2().removeDraft(projectWorkflowDraftKey(workflow))
+    if (!options.keepDraft) {
+      const draftStore = useWorkflowDraftStoreV2()
+      const draftKey = projectWorkflowDraftKey(workflow)
+      if (!isUnrecoveredDraftPath(draftStore.getScope(), draftKey)) {
+        draftStore.removeDraft(draftKey)
+      }
+    }
     if (workflow.isTemporary) {
       forgetNodeHistories(workflow)
       clearThumbnail(workflow.key)
@@ -533,7 +638,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       if (meta?.loadedVersion !== undefined) {
         setProjectWorkflowMeta(workflow.instanceId, {
           ...meta,
-          loadedVersion: undefined
+          loadedVersion: undefined,
+          versionId: undefined,
         })
       }
       workflow.isModified = false
@@ -548,7 +654,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   const openedWorkflowIndexShift = (shift: number): ComfyWorkflow | null => {
     const index = openWorkflows.value.findIndex(
-      (workflow) => workflow.path === activeWorkflow.value?.path
+      (workflow) => workflow.path === activeWorkflow.value?.path,
     )
 
     if (index !== -1) {
@@ -598,13 +704,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
       (workflow) =>
         workflow.isPersisted &&
         !workflow.path.startsWith('subgraphs/') &&
-        belongsToActiveProject(workflow)
-    )
+        belongsToActiveProject(workflow),
+    ),
   )
 
   const forkProjectWorkflow = async (
     workflow: ComfyWorkflow,
-    name: string
+    name: string,
   ): Promise<ComfyWorkflow | null> => {
     if (workflow.isTemporary) return null
     const meta = getProjectWorkflowMeta(workflow.instanceId)
@@ -613,20 +719,22 @@ export const useWorkflowStore = defineStore('workflow', () => {
       projectWorkflowsApi.fork(
         meta.id,
         { source_version: meta.latestVersion, name },
-        meta.projectId
+        meta.projectId,
       ),
-      () => detachMissingWorkflow(workflow)
+      () => detachMissingWorkflow(workflow),
     )
     const path = getUnconflictedPath(projectWorkflowPath(forked))
     const duplicate = new ComfyWorkflow({
       path,
       modified: parseWorkflowTimestamp(forked.updated_at),
-      size: 0
+      size: 0,
     })
+    bumpDeleteRestorableRevision(duplicate.instanceId)
     setProjectWorkflowMeta(duplicate.instanceId, {
       id: forked.id,
       projectId: forked.project_id ?? meta.projectId,
-      latestVersion: forked.latest_version
+      delete_restorable: forked.delete_restorable,
+      latestVersion: forked.latest_version,
     })
     workflowLookup.value[duplicate.path] = duplicate
     return duplicate
@@ -634,7 +742,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const allocateUniquePath = (
     row: WorkflowResponse,
-    usedPaths: Set<string>
+    usedPaths: Set<string>,
   ): string => {
     const basePath = projectWorkflowPath(row)
     if (!usedPaths.has(basePath)) {
@@ -669,15 +777,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const refreshSyncedProjectMetadata = (
     existing: ComfyWorkflow,
     row: WorkflowResponse,
-    projectId: string
+    projectId: string,
   ): boolean => {
     const previousMeta = getProjectWorkflowMeta(existing.instanceId)
     const versionChanged = previousMeta?.latestVersion !== row.latest_version
+    bumpDeleteRestorableRevision(existing.instanceId)
     setProjectWorkflowMeta(existing.instanceId, {
       id: row.id,
       projectId: row.project_id ?? projectId,
+      delete_restorable: row.delete_restorable,
       latestVersion: row.latest_version,
-      loadedVersion: previousMeta?.loadedVersion
+      loadedVersion: previousMeta?.loadedVersion,
+      versionId: previousMeta?.versionId,
     })
     return versionChanged
   }
@@ -686,7 +797,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     existing: ComfyWorkflow,
     row: WorkflowResponse,
     path: string,
-    projectId: string
+    projectId: string,
   ) => {
     const isActiveWorkflow = activeWorkflow.value?.path === existing.path
     moveWorkflowPathInStore(existing, path)
@@ -694,13 +805,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const versionChanged = refreshSyncedProjectMetadata(
       existing,
       row,
-      projectId
+      projectId,
     )
     if (!isActiveWorkflow && existing.isModified) return
 
     const nextLastModified = Math.max(
       existing.lastModified,
-      parseWorkflowTimestamp(row.updated_at)
+      parseWorkflowTimestamp(row.updated_at),
     )
     const isMetadataUnchanged =
       !versionChanged && nextLastModified === existing.lastModified
@@ -713,7 +824,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (meta) {
       setProjectWorkflowMeta(existing.instanceId, {
         ...meta,
-        loadedVersion: undefined
+        loadedVersion: undefined,
+        versionId: undefined,
       })
     }
     existing.unload()
@@ -725,7 +837,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       if (keptInstanceIds.has(workflow.instanceId)) continue
       if (isActive(workflow) || workflow.isModified) continue
       openWorkflowPaths.value = openWorkflowPaths.value.filter(
-        (openPath) => openPath !== path
+        (openPath) => openPath !== path,
       )
       workflow.unload()
       deleteProjectWorkflowMeta(workflow.instanceId)
@@ -760,7 +872,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     row: WorkflowResponse,
     path: string,
     projectId: string,
-    existingByRemoteId: Map<string, ComfyWorkflow>
+    existingByRemoteId: Map<string, ComfyWorkflow>,
   ): string => {
     const existing = existingByRemoteId.get(row.id)
     if (existing) {
@@ -770,12 +882,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const workflow = new ComfyWorkflow({
       path,
       modified: parseWorkflowTimestamp(row.updated_at),
-      size: 0
+      size: 0,
     })
+    bumpDeleteRestorableRevision(workflow.instanceId)
     setProjectWorkflowMeta(workflow.instanceId, {
       id: row.id,
       projectId: row.project_id ?? projectId,
-      latestVersion: row.latest_version
+      delete_restorable: row.delete_restorable,
+      latestVersion: row.latest_version,
     })
     workflowLookup.value[path] = workflow
     return workflow.instanceId
@@ -783,7 +897,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const syncProjectWorkflows = async (
     projectId: string,
-    generation: number
+    generation: number,
   ) => {
     const rows = await projectWorkflowsApi.list()
     if (generation !== syncGeneration || activeProjectId() !== projectId) return
@@ -795,7 +909,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     for (const row of rows) {
       const path = allocateUniquePath(row, usedPaths)
       keptInstanceIds.add(
-        upsertSyncedProjectRow(row, path, projectId, existingByRemoteId)
+        upsertSyncedProjectRow(row, path, projectId, existingByRemoteId),
       )
     }
 
@@ -804,7 +918,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const updateSyncedUserDataWorkflow = (
     existingWorkflow: ComfyWorkflow,
-    file: { modified: number; size: number }
+    file: { modified: number; size: number },
   ) => {
     const isActiveWorkflow =
       activeWorkflow.value?.path === existingWorkflow.path
@@ -813,7 +927,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
     const nextLastModified = Math.max(
       existingWorkflow.lastModified,
-      file.modified
+      file.modified,
     )
 
     const isMetadataUnchanged =
@@ -832,7 +946,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const discardUnretainedWorkflow = (workflow: ComfyWorkflow, path: string) => {
     openWorkflowPaths.value = openWorkflowPaths.value.filter(
-      (openPath) => openPath !== path
+      (openPath) => openPath !== path,
     )
     workflow.unload()
     deleteProjectWorkflowMeta(workflow.instanceId)
@@ -860,7 +974,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     workflowLookup.value[file.path] = new ComfyWorkflow({
       path: file.path,
       modified: file.modified,
-      size: file.size
+      size: file.size,
     })
   }
 
@@ -878,7 +992,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const syncUserDataWorkflows = async (
     dir: string,
     generation: number,
-    projectsAvailable: boolean
+    projectsAvailable: boolean,
   ) => {
     const fullDir = dir ? 'workflows/' + dir : 'workflows'
     if (!projectsAvailable) {
@@ -889,26 +1003,26 @@ export const useWorkflowStore = defineStore('workflow', () => {
           new ComfyWorkflow({
             path: file.path,
             modified: file.modified,
-            size: file.size
+            size: file.size,
           }),
         updateSyncedUserDataWorkflow,
         (workflow) => workflow.isTemporary,
         (workflow, path) => {
           if (isActive(workflow)) return false
           openWorkflowPaths.value = openWorkflowPaths.value.filter(
-            (openPath) => openPath !== path
+            (openPath) => openPath !== path,
           )
           workflow.unload()
           deleteProjectWorkflowMeta(workflow.instanceId)
           return true
-        }
+        },
       )
       return
     }
 
     const files = (await api.listUserDataFullInfo(fullDir)).map((file) => ({
       ...file,
-      path: `${fullDir}/${file.path}`
+      path: `${fullDir}/${file.path}`,
     }))
     if (generation !== syncGeneration || activeProjectId() !== undefined) return
 
@@ -920,28 +1034,32 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const handleSyncWorkflowsError = (
     error: unknown,
-    projectsAvailable: boolean
-  ) => {
-    if (error instanceof UnauthorizedError || isAbortError(error)) return
+    projectsAvailable: boolean,
+  ): SyncWorkflowsOutcome => {
+    if (isAbortError(error)) return 'superseded'
+    if (error instanceof UnauthorizedError) return 'reported'
     if (
       projectsAvailable &&
       error instanceof WorkspaceApiError &&
       (error.status === 403 || error.status === 404)
     ) {
       useErrorHandling().toastErrorHandler(formatProjectWorkflowError(error))
-      return
+      return 'reported'
     }
     reportError(error, {
       surface: 'graph',
-      errorType: 'error_listing_workflows'
+      errorType: 'error_listing_workflows',
     })
+    return 'failed'
   }
 
   const isSyncReady = ref(false)
   const isSyncLoading = ref(false)
   let syncGeneration = 0
 
-  async function syncWorkflows(dir: string = '') {
+  async function syncWorkflowsOutcome(
+    dir: string = '',
+  ): Promise<SyncWorkflowsOutcome> {
     const projectsAvailable = useProjectsStore().available
     const generation = ++syncGeneration
     const projectId = activeProjectId()
@@ -950,18 +1068,27 @@ export const useWorkflowStore = defineStore('workflow', () => {
       await (projectId !== undefined
         ? syncProjectWorkflows(projectId, generation)
         : syncUserDataWorkflows(dir, generation, projectsAvailable))
-      if (!projectsAvailable || generation === syncGeneration) {
-        isSyncReady.value = true
-      }
+      const current = !projectsAvailable || generation === syncGeneration
+      if (current) isSyncReady.value = true
+      return current ? 'synced' : 'superseded'
     } catch (error) {
       if (!projectsAvailable || generation === syncGeneration) {
-        handleSyncWorkflowsError(error, projectsAvailable)
+        return handleSyncWorkflowsError(error, projectsAvailable)
       }
+      return 'superseded'
     } finally {
       if (!projectsAvailable || generation === syncGeneration) {
         isSyncLoading.value = false
       }
     }
+  }
+
+  async function syncWorkflowsResult(dir: string = ''): Promise<boolean> {
+    return (await syncWorkflowsOutcome(dir)) === 'synced'
+  }
+
+  async function syncWorkflows(dir: string = ''): Promise<void> {
+    await syncWorkflowsOutcome(dir)
   }
 
   async function loadWorkflows(): Promise<void> {
@@ -980,32 +1107,42 @@ export const useWorkflowStore = defineStore('workflow', () => {
     activeProjectId() !== undefined
       ? []
       : workflows.value.filter((workflow) =>
-          bookmarkStore.isBookmarked(workflow.path)
-        )
+          bookmarkStore.isBookmarked(workflow.path),
+        ),
   )
   const modifiedWorkflows = computed(() =>
-    workflows.value.filter((workflow) => workflow.isModified)
+    workflows.value.filter((workflow) => workflow.isModified),
   )
 
   /** A filesystem operation is currently in progress (e.g. save, rename, delete) */
   const isBusy = ref<boolean>(false)
   const workflowRenamed = createEventHook<ComfyWorkflow>()
+  const workflowSavedAs = createEventHook<WorkflowSavedAsEvent>()
   const userActivation = createEventHook<ComfyWorkflow>()
   function reportActivationError(error: unknown) {
     return reportError(error, {
       surface: 'graph',
       errorType: 'user_activation_listener_failure',
-      level: 'warning'
+      level: 'warning',
     })
   }
   const { moveWorkflowThumbnail, clearThumbnail } = useWorkflowThumbnail()
 
   const pendingRenames = new Map<ComfyWorkflow, Promise<WorkflowRenameResult>>()
 
+  const isPathClaimable = (workflow: ComfyWorkflow, path: string): boolean => {
+    const scope = useWorkflowDraftStoreV2().getScope()
+    return !(
+      isUnrecoveredDraftPath(scope, path) &&
+      projectWorkflowDraftKey(workflow) !== path
+    )
+  }
+
   const renameWorkflow = async (
     workflow: ComfyWorkflow,
-    newPath: string
+    newPath: string,
   ): Promise<WorkflowRenameResult> => {
+    if (!isPathClaimable(workflow, newPath)) return false
     for (;;) {
       const occupant = getWorkflowByPath(newPath)
       if (!occupant || toRaw(occupant) === toRaw(workflow)) break
@@ -1026,7 +1163,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const applyRename = async (
     workflow: ComfyWorkflow,
-    newPath: string
+    newPath: string,
   ): Promise<WorkflowRenameResult> => {
     isBusy.value = true
     try {
@@ -1047,7 +1184,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
       }
 
       const newDraftKey = projectWorkflowDraftKey(workflow)
-      if (oldDraftKey !== newDraftKey) {
+      if (
+        oldDraftKey !== newDraftKey &&
+        !isUnrecoveredDraftPath(draftStore.getScope(), oldDraftKey)
+      ) {
         draftStore.moveDraft(oldDraftKey, newDraftKey, workflow.key)
       }
 
@@ -1062,14 +1202,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
-  const deleteWorkflow = async (workflow: ComfyWorkflow) => {
+  const deleteWorkflow = async (
+    workflow: ComfyWorkflow,
+    { onFileRemoved }: { onFileRemoved?: () => void } = {},
+  ) => {
     isBusy.value = true
     try {
       const isProjectWorkflow = Boolean(
-        getProjectWorkflowMeta(workflow.instanceId)
+        getProjectWorkflowMeta(workflow.instanceId),
       )
       const draftKey = projectWorkflowDraftKey(workflow)
       await workflow.delete()
+      onFileRemoved?.()
       useWorkflowDraftStoreV2().removeDraft(draftKey)
       const unbookmarked = isProjectWorkflow
         ? true
@@ -1088,7 +1232,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   const saveWorkflow = async (
     workflow: ComfyWorkflow,
-    options: { overwrite?: boolean } = {}
+    options: { overwrite?: boolean } = {},
   ) => {
     isBusy.value = true
     try {
@@ -1133,7 +1277,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const getSubgraphsFromInstanceIds = (
     currentGraph: LGraph | Subgraph,
-    subgraphNodeIds: string[]
+    subgraphNodeIds: string[],
   ): Subgraph[] | undefined => {
     const currentPart = subgraphNodeIds.at(0)
     const remainingParts = subgraphNodeIds.slice(1)
@@ -1165,7 +1309,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
     const subgraphs = getSubgraphsFromInstanceIds(
       useApp().rootGraph,
-      executionPath.slice(0, -1)
+      executionPath.slice(0, -1),
     )
     if (subgraphs?.at(-1) === subgraph) return nodeId
   }
@@ -1180,7 +1324,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   const nodeIdToNodeLocatorId = (
     nodeId: NodeId,
-    subgraph?: Subgraph
+    subgraph?: Subgraph,
   ): NodeLocatorId => {
     const targetSubgraph = subgraph ?? activeSubgraph.value
     if (!targetSubgraph) {
@@ -1217,7 +1361,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   const nodeLocatorIdToNodeExecutionId = (
     locatorId: NodeLocatorId,
-    targetSubgraph?: Subgraph
+    targetSubgraph?: Subgraph,
   ): NodeExecutionId | null => {
     const parsed = parseNodeLocatorId(locatorId)
     if (!parsed) return null
@@ -1233,7 +1377,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const findSubgraphPath = (
       graph: LGraph | Subgraph,
       targetUuid: string,
-      path: NodeId[] = []
+      path: NodeId[] = [],
     ): NodeId[] | null => {
       if (isSubgraph(graph) && graph.id === targetUuid) {
         return path
@@ -1243,7 +1387,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         if (node.isSubgraphNode()) {
           const result = findSubgraphPath(node.subgraph, targetUuid, [
             ...path,
-            node.id
+            node.id,
           ])
           if (result) return result
         }
@@ -1261,7 +1405,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       !path.some((_, idx) => {
         const subgraphs = getSubgraphsFromInstanceIds(
           useApp().rootGraph,
-          path.slice(0, idx + 1).map((id) => String(id))
+          path.slice(0, idx + 1).map((id) => String(id)),
         )
         return subgraphs?.at(-1) === targetSubgraph
       })
@@ -1288,8 +1432,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     closeWorkflow,
     createTemporary,
     createNewTemporary,
+    isPathClaimable,
     renameWorkflow,
     onWorkflowRenamed: workflowRenamed.on,
+    onWorkflowSavedAs: workflowSavedAs.on,
+    /** Announces that `target` is the file Save As made from `source`. */
+    reportSavedAs: (source: ComfyWorkflow, target: ComfyWorkflow) =>
+      void workflowSavedAs.trigger({ source, target }),
+    onWorkflowForgotten: workflowForgotten.on,
     onUserActivation: (listener: (workflow: ComfyWorkflow) => unknown) =>
       userActivation.on(async (workflow) => {
         try {
@@ -1311,6 +1461,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     modifiedWorkflows,
     getWorkflowByPath,
     syncWorkflows,
+    syncWorkflowsResult,
+    syncWorkflowsOutcome,
     isSyncLoading,
     loadWorkflows,
 
@@ -1323,6 +1475,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     nodeIdToNodeLocatorId,
     nodeToNodeLocatorId,
     nodeLocatorIdToNodeId,
-    nodeLocatorIdToNodeExecutionId
+    nodeLocatorIdToNodeExecutionId,
   }
 }) satisfies () => WorkflowStore

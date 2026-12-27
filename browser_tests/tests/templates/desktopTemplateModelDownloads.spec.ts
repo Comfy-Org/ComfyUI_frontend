@@ -1,17 +1,16 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import {
   canvasDownload,
-  twoMissingModelsTemplate as template
+  twoMissingModelsTemplate as template,
 } from '@e2e/fixtures/data/desktopModelDownloads'
 import { makeTemplate } from '@e2e/fixtures/data/templateFixtures'
 import { desktopModelDownloadFixture } from '@e2e/fixtures/desktopModelDownloadFixture'
 import {
   cleanupFakeModel,
-  loadWorkflowAndOpenErrorsTab
+  loadWorkflowAndOpenErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
 import { templateApiFixture } from '@e2e/fixtures/templateApiFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(desktopModelDownloadFixture, templateApiFixture)
 
@@ -20,20 +19,20 @@ test.describe(
   { tag: '@desktop' },
   () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test.beforeEach(async ({ comfyPage, templateApi }) => {
       await cleanupFakeModel(comfyPage)
       templateApi.configure(
         withTemplates([
-          makeTemplate({ name: template.name, title: template.name })
-        ])
+          makeTemplate({ name: template.name, title: template.name }),
+        ]),
       )
       await templateApi.mock()
       await templateApi.mockWorkflow(
         template.name,
-        `browser_tests/assets/${template.workflow}.json`
+        `browser_tests/assets/${template.workflow}.json`,
       )
       await loadWorkflowAndOpenErrorsTab(comfyPage, template.workflow)
     })
@@ -41,7 +40,7 @@ test.describe(
     test('shows progress and offers only opening when every model is already downloading', async ({
       comfyPage,
       modelDownloadHost,
-      templateApi
+      templateApi,
     }) => {
       await modelDownloadHost.emitProgress(canvasDownload(template.modelA))
       await modelDownloadHost.emitProgress(canvasDownload(template.modelB))
@@ -51,19 +50,19 @@ test.describe(
 
       await expect(
         detail.getByRole('progressbar', {
-          name: `Downloading ${template.modelA}`
-        })
+          name: `Downloading ${template.modelA}`,
+        }),
       ).toBeVisible()
       await expect(
         detail.getByRole('progressbar', {
-          name: `Downloading ${template.modelB}`
-        })
+          name: `Downloading ${template.modelB}`,
+        }),
       ).toBeVisible()
       await expect(
-        detail.getByRole('button', { name: /^Download assets & open/ })
+        detail.getByRole('button', { name: /^Download assets & open/ }),
       ).toBeHidden()
       await expect(
-        detail.getByRole('button', { name: 'Just open', exact: true })
+        detail.getByRole('button', { name: 'Just open', exact: true }),
       ).toBeHidden()
       await detail.getByRole('button', { name: 'Open', exact: true }).click()
 
@@ -74,7 +73,7 @@ test.describe(
     test('requests only the model not yet downloading', async ({
       comfyPage,
       modelDownloadHost,
-      templateApi
+      templateApi,
     }) => {
       await modelDownloadHost.emitProgress(canvasDownload(template.modelA))
 
@@ -83,11 +82,11 @@ test.describe(
 
       await expect(
         detail.getByRole('progressbar', {
-          name: `Downloading ${template.modelA}`
-        })
+          name: `Downloading ${template.modelA}`,
+        }),
       ).toBeVisible()
       await expect(
-        detail.getByRole('button', { name: 'Just open', exact: true })
+        detail.getByRole('button', { name: 'Just open', exact: true }),
       ).toBeVisible()
       await detail
         .getByRole('button', { name: /^Download assets & open/ })
@@ -99,8 +98,8 @@ test.describe(
           {
             url: template.modelUrl,
             filename: template.modelB,
-            directory: 'checkpoints'
-          }
+            directory: 'checkpoints',
+          },
         ])
       await expect(detail).toBeHidden()
       await expect
@@ -111,10 +110,10 @@ test.describe(
     test('resumes a paused model instead of requesting it again', async ({
       comfyPage,
       modelDownloadHost,
-      templateApi
+      templateApi,
     }) => {
       await modelDownloadHost.emitProgress(
-        canvasDownload(template.modelA, { status: 'paused' })
+        canvasDownload(template.modelA, { status: 'paused' }),
       )
       await modelDownloadHost.emitProgress(canvasDownload(template.modelB))
 
@@ -122,7 +121,7 @@ test.describe(
       const detail = comfyPage.templates.detail(template.name)
 
       await expect(
-        detail.getByRole('button', { name: 'Just open', exact: true })
+        detail.getByRole('button', { name: 'Just open', exact: true }),
       ).toBeVisible()
       await detail
         .getByRole('button', { name: /^Download assets & open/ })
@@ -133,5 +132,5 @@ test.describe(
         .toEqual([{ action: 'resume', ref: `canvas-${template.modelA}` }])
       expect(await modelDownloadHost.downloads()).toEqual([])
     })
-  }
+  },
 )

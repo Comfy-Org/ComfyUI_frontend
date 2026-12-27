@@ -12,19 +12,19 @@ describe('the auto top-up card event', () => {
         operation: 'auto_top_up_card',
         stage: 'viewed',
         outcome: 'pending',
-        status
+        status,
       } as const
 
       expect(getBillingTelemetryEventName(event)).toBe(
-        'billing.auto_top_up_card.viewed'
+        'billing.auto_top_up_card.viewed',
       )
       expect(Object.values(BILLING_TELEMETRY_EVENTS)).toContain(
-        'billing.auto_top_up_card.viewed'
+        'billing.auto_top_up_card.viewed',
       )
       expect(getCloudAppBillingTelemetryEventPayload(event)).toStrictEqual({
         ...event,
-        billing_surface: 'cloud_app'
+        billing_surface: 'cloud_app',
       })
-    }
+    },
   )
 })

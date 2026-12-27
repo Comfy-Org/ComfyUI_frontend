@@ -1,6 +1,6 @@
 import type {
   Size2D,
-  Bounds as ViewportRect
+  Bounds as ViewportRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import * as THREE from 'three'
 
@@ -16,7 +16,7 @@ import type {
   CameraState,
   EventCallback,
   Load3DOptions,
-  SceneOverlay
+  SceneOverlay,
 } from './interfaces'
 import { attachContextMenuGuard } from './load3dContextMenuGuard'
 import type { RenderLoopHandle } from './load3dRenderLoop'
@@ -27,7 +27,7 @@ import {
   computeLetterboxBars,
   computeLetterboxedViewport,
   isLoad3dActive,
-  normalize
+  normalize,
 } from './load3dViewport'
 
 const LETTERBOX_CLEAR_COLOR = 0x0a0a0a
@@ -41,7 +41,7 @@ type LetterboxDimmer = {
 }
 
 function supportsViewOffset(
-  camera: THREE.Camera
+  camera: THREE.Camera,
 ): camera is THREE.PerspectiveCamera | THREE.OrthographicCamera {
   return (
     camera instanceof THREE.PerspectiveCamera ||
@@ -56,7 +56,7 @@ function createLetterboxDimmer(): LetterboxDimmer {
     transparent: true,
     opacity: LETTERBOX_DIM_OPACITY,
     depthTest: false,
-    depthWrite: false
+    depthWrite: false,
   })
   const scene = new THREE.Scene()
   scene.add(new THREE.Mesh(geometry, material))
@@ -111,7 +111,7 @@ export class Viewport3d {
   constructor(
     container: HTMLElement,
     deps: Viewport3dDeps,
-    options: Load3DOptions = {}
+    options: Load3DOptions = {},
   ) {
     this.view = deps.view
     this.timer = new THREE.Timer()
@@ -184,7 +184,7 @@ export class Viewport3d {
     this.disposeContextMenuGuard = attachContextMenuGuard(
       this.view.canvas,
       (event) => this.onContextMenuCallback?.(event),
-      { isDisabled: () => this.isViewerMode }
+      { isDisabled: () => this.isViewerMode },
     )
   }
 
@@ -210,7 +210,7 @@ export class Viewport3d {
   getTargetSize(): Size2D {
     return {
       width: this.targetWidth,
-      height: this.targetHeight
+      height: this.targetHeight,
     }
   }
 
@@ -235,7 +235,7 @@ export class Viewport3d {
     this.view.setScissorTest(false)
     this.viewHelperManager.render(
       this.view,
-      VIEW_HELPER_SIZE * this.viewPixelScale
+      VIEW_HELPER_SIZE * this.viewPixelScale,
     )
 
     this.view.blit()
@@ -336,7 +336,7 @@ export class Viewport3d {
     if (!this.shouldMaintainAspectRatio()) {
       this.renderer.setClearColor(
         this.view.state.clearColor,
-        this.view.state.clearAlpha
+        this.view.state.clearAlpha,
       )
       this.renderer.clear()
       this.sceneManager.renderBackground()
@@ -347,7 +347,7 @@ export class Viewport3d {
     const container = { width: viewWidth, height: viewHeight }
     const viewport = computeLetterboxedViewport(
       container,
-      this.targetAspectRatio
+      this.targetAspectRatio,
     )
 
     this.renderer.setClearColor(LETTERBOX_CLEAR_COLOR)
@@ -362,13 +362,13 @@ export class Viewport3d {
         viewport.offsetX,
         viewport.offsetY,
         viewport.width,
-        viewport.height
+        viewport.height,
       )
       this.view.setScissor(
         viewport.offsetX,
         viewport.offsetY,
         viewport.width,
-        viewport.height
+        viewport.height,
       )
       this.sceneManager.renderBackground()
       this.renderer.render(this.sceneManager.scene, camera)
@@ -381,7 +381,7 @@ export class Viewport3d {
       -viewport.offsetX,
       -viewport.offsetY,
       viewWidth,
-      viewHeight
+      viewHeight,
     )
 
     this.renderLetterboxedBackground(viewport)
@@ -401,13 +401,13 @@ export class Viewport3d {
       viewport.offsetX,
       viewport.offsetY,
       viewport.width,
-      viewport.height
+      viewport.height,
     )
     this.view.setScissor(
       viewport.offsetX,
       viewport.offsetY,
       viewport.width,
-      viewport.height
+      viewport.height,
     )
     this.sceneManager.renderBackground()
     this.view.setViewport(0, 0, this.view.width, this.view.height)
@@ -432,7 +432,7 @@ export class Viewport3d {
       normalize(clientX, rect.left, rect.right),
       normalize(clientY, rect.top, rect.bottom),
       { width: rect.width, height: rect.height },
-      this.shouldMaintainAspectRatio() ? this.targetAspectRatio : null
+      this.shouldMaintainAspectRatio() ? this.targetAspectRatio : null,
     )
   }
 
@@ -443,7 +443,7 @@ export class Viewport3d {
         this.tickPerFrame(delta)
         this.renderView()
       },
-      isActive: () => this.isActive()
+      isActive: () => this.isActive(),
     })
   }
 
@@ -469,7 +469,7 @@ export class Viewport3d {
       mouseOnViewer: this.STATUS_MOUSE_ON_VIEWER,
       recording: false,
       initialRenderDone: this.INITIAL_RENDER_DONE,
-      animationPlaying: false
+      animationPlaying: false,
     })
   }
 
@@ -544,13 +544,13 @@ export class Viewport3d {
 
     this.view.setSize(
       containerWidth * this.viewPixelScale,
-      containerHeight * this.viewPixelScale
+      containerHeight * this.viewPixelScale,
     )
 
     if (this.shouldMaintainAspectRatio()) {
       const { width, height } = computeLetterboxedViewport(
         { width: containerWidth, height: containerHeight },
-        this.targetAspectRatio
+        this.targetAspectRatio,
       )
 
       this.cameraManager.handleResize(width, height)

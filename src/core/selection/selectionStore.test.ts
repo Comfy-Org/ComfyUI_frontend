@@ -1,32 +1,32 @@
-import { computed } from 'vue'
-import { describe, expect, it } from 'vitest'
-
-import { toSelectableKey } from '@/core/selection/selectionState'
-import type {
-  SelectableKey,
-  SelectionCommand
-} from '@/core/selection/selectionState'
-import { useSelectionStore } from '@/core/selection/selectionStore'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { describe, expect, it } from 'vitest'
+import { computed } from 'vue'
+
+import { toSelectableKey } from '@/core/selection/selectionState'
+import type {
+  SelectableKey,
+  SelectionCommand,
+} from '@/core/selection/selectionState'
+import { useSelectionStore } from '@/core/selection/selectionStore'
 
 const root = toRootGraphId('root')
 const rootScope: GraphScope = {
   rootGraphId: root,
-  owningGraphId: toOwningGraphId('root')
+  owningGraphId: toOwningGraphId('root'),
 }
 const subgraphScope: GraphScope = {
   rootGraphId: root,
-  owningGraphId: toOwningGraphId('sub')
+  owningGraphId: toOwningGraphId('sub'),
 }
 const otherRootScope: GraphScope = {
   rootGraphId: toRootGraphId('other'),
-  owningGraphId: toOwningGraphId('other')
+  owningGraphId: toOwningGraphId('other'),
 }
 const node = toSelectableKey('node', toNodeId(1))
 const group = toSelectableKey('group', toGroupId(2))
@@ -43,59 +43,59 @@ describe('useSelectionStore', () => {
       name: 'add appends',
       initial: [node, group],
       command: { type: 'selection.add', key: otherNode },
-      expected: [node, group, otherNode]
+      expected: [node, group, otherNode],
     },
     {
       name: 'add preserves existing order',
       initial: [node, group],
       command: { type: 'selection.add', key: node },
-      expected: [node, group]
+      expected: [node, group],
     },
     {
       name: 'remove preserves remaining order',
       initial: [node, group, otherNode],
       command: { type: 'selection.remove', key: group },
-      expected: [node, otherNode]
+      expected: [node, otherNode],
     },
     {
       name: 'remove ignores absent keys',
       initial: [node],
       command: { type: 'selection.remove', key: group },
-      expected: [node]
+      expected: [node],
     },
     {
       name: 'replace deduplicates in first-occurrence order',
       initial: [node, group],
       command: {
         type: 'selection.replace',
-        keys: [otherNode, group, otherNode]
+        keys: [otherNode, group, otherNode],
       },
-      expected: [otherNode, group]
+      expected: [otherNode, group],
     },
     {
       name: 'replace can reorder the same members',
       initial: [node, group],
       command: { type: 'selection.replace', keys: [group, node] },
-      expected: [group, node]
+      expected: [group, node],
     },
     {
       name: 'empty replace clears',
       initial: [node, group],
       command: { type: 'selection.replace', keys: [] },
-      expected: []
+      expected: [],
     },
     {
       name: 'clear empties selection',
       initial: [node, group],
       command: { type: 'selection.clear' },
-      expected: []
+      expected: [],
     },
     {
       name: 'clear ignores empty selection',
       initial: [],
       command: { type: 'selection.clear' },
-      expected: []
-    }
+      expected: [],
+    },
   ])('$name and replay is unobservable', ({ initial, command, expected }) => {
     const store = useSelectionStore()
     store.apply(rootScope, { type: 'selection.replace', keys: initial })
@@ -157,7 +157,7 @@ describe('useSelectionStore', () => {
 
     store.apply(rootScope, {
       type: 'selection.replace',
-      keys: [node, group, node]
+      keys: [node, group, node],
     })
 
     expect(keys.value).toBe(before)

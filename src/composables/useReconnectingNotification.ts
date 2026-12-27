@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { createToastId } from '@/types/toastId'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { createToastId } from '@/types/toastId'
 
 const RECONNECT_TOAST_DELAY_MS = 2000
 // Backgrounded-tab timer throttling can let disconnect and reconnect both fire right as the tab regains focus, racing past RECONNECT_TOAST_DELAY_MS, so use a longer delay during the grace window below.
@@ -27,7 +27,7 @@ export function useReconnectingNotification() {
       toast.error(t('g.reconnecting'), { id: reconnectingToastId })
     },
     toastDelayMs,
-    { immediate: false }
+    { immediate: false },
   )
 
   const { start: startGracePeriod } = useTimeoutFn(
@@ -35,7 +35,7 @@ export function useReconnectingNotification() {
       toastDelayMs.value = RECONNECT_TOAST_DELAY_MS
     },
     VISIBILITY_REGAINED_GRACE_MS,
-    { immediate: false }
+    { immediate: false },
   )
 
   const visibility = useDocumentVisibility()
@@ -69,7 +69,7 @@ export function useReconnectingNotification() {
     toast.dismiss(reconnectingToastId)
     toast.error(t('g.sessionRevoked'), {
       id: sessionRevokedToastId,
-      action: { label: t('auth.signOut.signOut'), onClick: handleSignOut }
+      action: { label: t('auth.signOut.signOut'), onClick: handleSignOut },
     })
   }
 

@@ -1,14 +1,15 @@
-import { clamp } from 'es-toolkit/compat'
-
 import type {
   IKnobWidget,
-  WidgetLayoutSize
+  WidgetLayoutSize,
 } from '@comfyorg/graph-model/widgets'
+import { clamp } from 'es-toolkit/compat'
+
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import {
   coerceNumericWidgetValue,
-  formatNumericWidgetValue
+  formatNumericWidgetValue,
+  snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseWidget } from './BaseWidget'
@@ -20,7 +21,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       minHeight: 60,
       minWidth: 20,
       maxHeight: 1_000_000,
-      maxWidth: 1_000_000
+      maxWidth: 1_000_000,
     }
   }
 
@@ -30,7 +31,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
 
   drawWidget(
     ctx: CanvasRenderingContext2D,
-    { width, showText = true }: DrawWidgetOptions
+    { width, showText = true }: DrawWidgetOptions,
   ): void {
     // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx
@@ -59,7 +60,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
         arc_size + ctx.lineWidth,
         0,
         0,
-        arc_size + ctx.lineWidth
+        arc_size + ctx.lineWidth,
       )
       gradient.addColorStop(0, 'rgb(29, 29, 29)')
       gradient.addColorStop(1, 'rgb(116, 116, 116)')
@@ -74,7 +75,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
         arc_size + ctx.lineWidth / 2,
         0,
         Math.PI * 2,
-        false
+        false,
       )
       ctx.fill()
       ctx.closePath()
@@ -83,7 +84,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     // Draw knob's background
     const arc = {
       start_angle: Math.PI * 0.6,
-      end_angle: Math.PI * 2.4
+      end_angle: Math.PI * 2.4,
     }
     ctx.beginPath()
     {
@@ -93,7 +94,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
         arc_size + ctx.lineWidth,
         0,
         0,
-        arc_size + ctx.lineWidth
+        arc_size + ctx.lineWidth,
       )
       gradient.addColorStop(0, 'rgb(99, 99, 99)')
       gradient.addColorStop(1, 'rgb(36, 36, 36)')
@@ -105,7 +106,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       arc_size,
       arc.start_angle,
       arc.end_angle,
-      false
+      false,
     )
     ctx.stroke()
     ctx.closePath()
@@ -120,7 +121,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     const gradient = ctx.createConicGradient(
       arc.start_angle,
       arc_center.x,
-      arc_center.y
+      arc_center.y,
     )
     const gs = gradient_stops.split(';')
     for (const [index, stop] of gs.entries()) {
@@ -136,7 +137,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       arc_size,
       arc.start_angle,
       value_end_angle,
-      false
+      false,
     )
     ctx.stroke()
     ctx.closePath()
@@ -153,7 +154,7 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
         arc_size + ctx.lineWidth / 2,
         0,
         Math.PI * 2,
-        false
+        false,
       )
       ctx.lineWidth = 1
       ctx.stroke()
@@ -171,13 +172,13 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
         value,
         this.options.precision,
         {
-          trimZeros: litegraph().trimNumericTrailingZeros
-        }
+          trimZeros: litegraph().trimNumericTrailingZeros,
+        },
       )
       ctx.fillText(
         `${this.label || this.name}\n${fixedValue}`,
         width * 0.5,
-        y + effective_height * 0.5
+        y + effective_height * 0.5,
       )
     }
 
@@ -194,7 +195,6 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     if (this.options.read_only) return
     const { e } = options
     const step = getWidgetStep(this.options)
-    // Shift to move by 10% increments
     const range = this.options.max - this.options.min
     const range_10_percent = range / 10
     const range_1_percent = range / 100
@@ -207,13 +207,12 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       delta_y:
         range_1_percent > step
           ? range_1_percent - (range_1_percent % step)
-          : step // 1% increments
+          : step,
     }
 
     const use_y = Math.abs(e.movementY) > Math.abs(e.movementX)
-    const delta = use_y ? -e.movementY : e.movementX // Y is inverted so that UP increases the value
+    const delta = use_y ? -e.movementY : e.movementX
     const drag_threshold = 15
-    // Calculate new value based on drag movement
     this.current_drag_offset += delta
     let adjustment = 0
     if (this.current_drag_offset > drag_threshold) {
@@ -230,13 +229,20 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
         ? step_for.delta_y
         : step
 
-    const deltaValue = adjustment * step_with_shift_modifier
     const currentValue = coerceNumericWidgetValue(this.value)
+    const startValue = Number.isNaN(currentValue)
+      ? this.options.min
+      : currentValue
     const newValue = clamp(
-      (Number.isNaN(currentValue) ? this.options.min : currentValue) +
-        deltaValue,
+      adjustment
+        ? snapSteppedValue(
+            startValue + adjustment * step_with_shift_modifier,
+            step,
+            this.options,
+          )
+        : startValue,
       this.options.min,
-      this.options.max
+      this.options.max,
     )
     if (newValue !== this.value) {
       this.setValue(newValue, options)

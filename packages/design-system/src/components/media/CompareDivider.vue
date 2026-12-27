@@ -7,14 +7,31 @@ const { label, imagePosition } = defineProps<{
   imagePosition?: number
 }>()
 const position = defineModel<number>({ default: 50 })
+const emit = defineEmits<{ dragged: [] }>()
+let dragStart: { pointerId: number; x: number } | null = null
+
+function onPointerDown(event: PointerEvent) {
+  if (event.button !== 0) return
+  dragStart = { pointerId: event.pointerId, x: event.clientX }
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (dragStart?.pointerId === event.pointerId && dragStart.x !== event.clientX)
+    emit('dragged')
+}
+
+function onPointerEnd(event: PointerEvent) {
+  if (dragStart?.pointerId === event.pointerId) dragStart = null
+}
+
 const clipStyle = computed(() => ({
-  clipPath: `inset(0 ${100 - (imagePosition ?? position.value)}% 0 0)`
+  clipPath: `inset(0 ${100 - (imagePosition ?? position.value)}% 0 0)`,
 }))
 const slider = computed({
   get: () => [position.value],
   set: ([value]) => {
     if (value !== undefined) position.value = value
-  }
+  },
 })
 
 function onKeydown(event: KeyboardEvent) {
@@ -39,6 +56,11 @@ function onKeydown(event: KeyboardEvent) {
     :step="0.1"
     thumb-alignment="overflow"
     class="pointer-events-none absolute inset-0 select-none"
+    @pointerdown.capture="onPointerDown"
+    @pointermove.capture="onPointerMove"
+    @pointerup="onPointerEnd"
+    @pointercancel="onPointerEnd"
+    @lostpointercapture="onPointerEnd"
   >
     <slot :clip-style="clipStyle" />
     <SliderThumb

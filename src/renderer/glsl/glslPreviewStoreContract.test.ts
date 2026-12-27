@@ -1,18 +1,18 @@
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, shallowRef } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { useStringWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useStringWidget'
 import { DEBOUNCE_MS } from '@/renderer/glsl/glslPreviewUtils'
 import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 /**
  * Guards the writer/reader store contract behind the GLSL live preview: the
@@ -41,13 +41,13 @@ const mockRenderer = vi.hoisted(() => {
       isContextLost: vi.fn(() => false),
       render: vi.fn(),
       toBlob: vi.fn(() => Promise.resolve(new Blob(['x']))),
-      dispose: vi.fn()
-    })
+      dispose: vi.fn(),
+    }),
   }
 })
 
 vi.mock<unknown>(import('@/renderer/glsl/useGLSLRenderer'), () => ({
-  useGLSLRenderer: (_config?: GLSLRendererConfig) => mockRenderer.create()
+  useGLSLRenderer: (_config?: GLSLRendererConfig) => mockRenderer.create(),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -57,7 +57,7 @@ function seedShaderThroughWidget(node: LGraphNode, value: string): void {
     type: 'STRING',
     name: 'fragment_shader',
     default: '',
-    multiline: true
+    multiline: true,
   }
   const widget = useStringWidget()(node, inputSpec)
   widget.value = value
@@ -65,19 +65,19 @@ function seedShaderThroughWidget(node: LGraphNode, value: string): void {
 
 beforeEach(() => {
   vi.mocked(useWorkflowStore().nodeIdToNodeLocatorId).mockImplementation((id) =>
-    createNodeLocatorId(null, id)
+    createNodeLocatorId(null, id),
   )
   vi.mocked(useWorkflowStore().nodeToNodeLocatorId).mockImplementation((node) =>
-    createNodeLocatorId(null, node.id)
+    createNodeLocatorId(null, node.id),
   )
   vi.mocked(useNodeOutputStore().setNodePreviewsByNodeId).mockImplementation(
-    () => undefined
+    () => undefined,
   )
   vi.mocked(useNodeOutputStore().setNodePreviewsByLocatorId).mockImplementation(
-    () => undefined
+    () => undefined,
   )
   vi.mocked(useNodeOutputStore().revokePreviewsByLocatorId).mockImplementation(
-    () => undefined
+    () => undefined,
   )
 })
 
@@ -92,11 +92,11 @@ describe('GLSL live preview reads the shader written by the customtext widget', 
     const node = createDOMWidgetNode({
       id: toNodeId(nodeId),
       type: 'GLSLShader',
-      graph: new LGraph()
+      graph: new LGraph(),
     })
     seedShaderThroughWidget(node, SHADER)
     useNodeOutputStore().nodeOutputs[String(nodeId)] = {
-      images: [{ filename: 'test.png', subfolder: '', type: 'temp' }]
+      images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
     }
 
     const nodeRef = shallowRef<LGraphNode | null>(null)

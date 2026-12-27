@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   describeImageLoadFailure,
-  resetImageFailureProbesForTest
+  resetImageFailureProbesForTest,
 } from '@/platform/telemetry/imageFailureDiagnostics'
 
 const ORIGIN = 'https://cloud.comfy.org'
@@ -21,7 +21,7 @@ describe('describeImageLoadFailure', () => {
     vi.mocked(fetch).mockImplementation(respondWith(401))
 
     const result = await describeImageLoadFailure(
-      `${ORIGIN}/api/view?filename=a.png&type=output`
+      `${ORIGIN}/api/view?filename=a.png&type=output`,
     )
 
     expect(result.status).toBe(401)
@@ -32,21 +32,21 @@ describe('describeImageLoadFailure', () => {
     vi.mocked(fetch).mockImplementation(respondWith(404))
 
     const output = await describeImageLoadFailure(
-      `${ORIGIN}/api/view?type=output&filename=${'a'.repeat(64)}.png`
+      `${ORIGIN}/api/view?type=output&filename=${'a'.repeat(64)}.png`,
     )
     const template = await describeImageLoadFailure(
-      `${ORIGIN}/api/view?filename=template-Magazine_Cover.png`
+      `${ORIGIN}/api/view?filename=template-Magazine_Cover.png`,
     )
 
     expect(output).toMatchObject({
       status: 404,
       resource_kind: 'output',
-      filename_kind: 'content_hash'
+      filename_kind: 'content_hash',
     })
     expect(template).toMatchObject({
       status: 404,
       resource_kind: 'unspecified',
-      filename_kind: 'template'
+      filename_kind: 'template',
     })
   })
 
@@ -59,8 +59,8 @@ describe('describeImageLoadFailure', () => {
       expect.any(String),
       expect.objectContaining({
         credentials: 'include',
-        headers: { Range: 'bytes=0-0' }
-      })
+        headers: { Range: 'bytes=0-0' },
+      }),
     )
   })
 
@@ -68,7 +68,7 @@ describe('describeImageLoadFailure', () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'))
 
     const result = await describeImageLoadFailure(
-      `${ORIGIN}/api/view?filename=a.png`
+      `${ORIGIN}/api/view?filename=a.png`,
     )
 
     expect(result.probe_outcome).toBe('probe_failed')
@@ -81,7 +81,7 @@ describe('describeImageLoadFailure', () => {
     const results = []
     for (let i = 0; i < 25; i++) {
       results.push(
-        await describeImageLoadFailure(`${ORIGIN}/api/view?filename=a.png`)
+        await describeImageLoadFailure(`${ORIGIN}/api/view?filename=a.png`),
       )
     }
 
@@ -93,7 +93,7 @@ describe('describeImageLoadFailure', () => {
 
   it('does not probe cross-origin urls, which would report our own opacity', async () => {
     const result = await describeImageLoadFailure(
-      'https://cdn.example.com/a.png'
+      'https://cdn.example.com/a.png',
     )
 
     expect(fetch).not.toHaveBeenCalled()
@@ -111,12 +111,12 @@ describe('describeImageLoadFailure', () => {
   it('reports a redirect as a redirect, not as our own status', async () => {
     vi.mocked(fetch).mockResolvedValue(
       Object.defineProperty(new Response(null), 'type', {
-        value: 'opaqueredirect'
-      })
+        value: 'opaqueredirect',
+      }),
     )
 
     const result = await describeImageLoadFailure(
-      `${ORIGIN}/api/view?filename=a.png`
+      `${ORIGIN}/api/view?filename=a.png`,
     )
 
     expect(result.probe_outcome).toBe('probe_redirected')
@@ -130,7 +130,7 @@ describe('describeImageLoadFailure', () => {
 
     expect(fetch).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ redirect: 'manual' })
+      expect.objectContaining({ redirect: 'manual' }),
     )
   })
 
@@ -141,14 +141,14 @@ describe('describeImageLoadFailure', () => {
           new ReadableStream({
             cancel() {
               throw new TypeError('already errored')
-            }
+            },
           }),
-          { status: 404 }
-        )
+          { status: 404 },
+        ),
     )
 
     const result = await describeImageLoadFailure(
-      `${ORIGIN}/api/view?filename=a.png`
+      `${ORIGIN}/api/view?filename=a.png`,
     )
 
     expect(result).toMatchObject({ status: 404, probe_outcome: 'probed' })
@@ -160,13 +160,13 @@ describe('describeImageLoadFailure', () => {
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}))
 
     const pending = describeImageLoadFailure(
-      `${ORIGIN}/api/view?filename=a.png`
+      `${ORIGIN}/api/view?filename=a.png`,
     )
     window.dispatchEvent(new Event('pagehide'))
 
     await expect(pending).resolves.toMatchObject({
       source: 'node_image_preview',
-      probe_outcome: 'probe_abandoned'
+      probe_outcome: 'probe_abandoned',
     })
   })
 
@@ -196,7 +196,7 @@ describe('describeImageLoadFailure', () => {
     vi.spyOn(performance, 'now').mockReturnValue(7_500_000)
 
     const result = await describeImageLoadFailure(
-      `${ORIGIN}/api/view?filename=a.png`
+      `${ORIGIN}/api/view?filename=a.png`,
     )
 
     expect(result.page_age_ms).toBe(7_500_000)

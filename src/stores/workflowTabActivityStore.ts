@@ -20,15 +20,15 @@ export const useWorkflowTabActivityStore = defineStore(
     const waitingEditPaths = shallowRef<ReadonlySet<string>>(new Set())
 
     const editingPaths = computed(
-      () => new Set(agentTurnTabs.value.map(({ path }) => path))
+      () => new Set(agentTurnTabs.value.map(({ path }) => path)),
     )
     const awaitingApprovalPaths = computed(
       () =>
         new Set(
           agentTurnTabs.value.flatMap(({ path, awaitingApproval }) =>
-            awaitingApproval ? [path] : []
-          )
-        )
+            awaitingApproval ? [path] : [],
+          ),
+        ),
     )
 
     function setAgentTurnTabs(tabs: readonly AgentTurnTab[]): void {
@@ -76,7 +76,7 @@ export const useWorkflowTabActivityStore = defineStore(
       markModified,
       markSeen,
       pruneClosed,
-      clearAgentActivity
+      clearAgentActivity,
     }
-  }
+  },
 )

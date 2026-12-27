@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
@@ -8,7 +8,7 @@ import {
   drainBackendToIdle,
   runWithCollectedCleanup,
   submittedPromptCount,
-  trackSubmittedPrompts
+  trackSubmittedPrompts,
 } from '@e2e/fixtures/utils/customNodeSuite'
 import { expectNoVisibleErrors } from '@e2e/fixtures/utils/errorSurfaces'
 
@@ -17,17 +17,17 @@ const NODE_TYPE = 'DevToolsNodeWithPreAttachLegacyWidgets'
 const WIDGET_FILL = {
   pre_attach_first: '255,0,0',
   pre_attach_second: '0,255,0',
-  pre_attach_third: '0,0,255'
+  pre_attach_third: '0,0,255',
 } as const
 
 const EXPECTED_WIDGET_ORDER = [
   'pre_attach_third',
   'pre_attach_first',
-  'pre_attach_second'
+  'pre_attach_second',
 ] as const
 
 const EXPECTED_RENDERED_FILLS = EXPECTED_WIDGET_ORDER.map(
-  (name) => WIDGET_FILL[name]
+  (name) => WIDGET_FILL[name],
 )
 
 test.use({ initialSettings: customNodeSuiteSettings })
@@ -40,15 +40,15 @@ test.afterEach(async ({ comfyPage }) => {
   await runWithCollectedCleanup(async () => {
     expect(
       await submittedPromptCount(comfyPage.page),
-      'legacy widget registration submitted a prompt'
+      'legacy widget registration submitted a prompt',
     ).toBe(0)
   }, [
     async () => {
       expect(
         await drainBackendToIdle(comfyPage.page, 10_000),
-        'legacy widget registration left test-owned backend work running'
+        'legacy widget registration left test-owned backend work running',
       ).toBe(0)
-    }
+    },
   ])
 })
 
@@ -59,17 +59,17 @@ test.describe(
     test.describe.configure({ timeout: 30_000 })
 
     test('renders foreign widgets built before graph attachment', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.clearGraph()
 
       const created = await comfyPage.page.evaluate((type) => {
         const node = window.LiteGraph!.createNode(type, undefined, {
-          pos: [400, 200]
+          pos: [400, 200],
         })
         if (!node) return null
         const detachedWidgetNames = (node.widgets ?? []).map(
-          (widget) => widget.name
+          (widget) => widget.name,
         )
         window.app!.graph.add(node)
         return {
@@ -77,23 +77,23 @@ test.describe(
           detachedWidgetNames,
           attachedWidgetNames: (
             window.app!.graph.getNodeById(node.id)?.widgets ?? []
-          ).map((widget) => widget.name)
+          ).map((widget) => widget.name),
         }
       }, NODE_TYPE)
 
       expect(
         created,
-        `${NODE_TYPE} is not registered - ComfyUI_devtools is not installed on this backend`
+        `${NODE_TYPE} is not registered - ComfyUI_devtools is not installed on this backend`,
       ).not.toBeNull()
 
       expect(
         created!.detachedWidgetNames,
-        'fixture did not build its widgets before graph attachment'
+        'fixture did not build its widgets before graph attachment',
       ).toEqual(EXPECTED_WIDGET_ORDER)
 
       expect(
         created!.attachedWidgetNames,
-        'graph attachment did not preserve the live widget order'
+        'graph attachment did not preserve the live widget order',
       ).toEqual(EXPECTED_WIDGET_ORDER)
 
       const node = comfyPage.vueNodes.getNodeLocator(created!.id)
@@ -117,22 +117,22 @@ test.describe(
                   Math.floor(element.width / 2),
                   Math.floor(element.height / 2),
                   1,
-                  1
+                  1,
                 ).data
                 return alpha === 0 ? 'never-drawn' : `${red},${green},${blue}`
-              })
+              }),
             ),
           {
             message:
-              'Nodes 2.0 did not paint one legacy widget per row in node.widgets order'
-          }
+              'Nodes 2.0 did not paint one legacy widget per row in node.widgets order',
+          },
         )
         .toEqual(EXPECTED_RENDERED_FILLS)
 
       await expectNoVisibleErrors(
         comfyPage.page,
-        'after mounting legacy widgets'
+        'after mounting legacy widgets',
       )
     })
-  }
+  },
 )

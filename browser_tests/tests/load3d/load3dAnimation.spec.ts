@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
-import { assetPath } from '@e2e/fixtures/utils/paths'
 import { load3dTest as test } from '@e2e/fixtures/helpers/Load3DFixtures'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
 
 test.describe('Load3D animation controls', { tag: '@vue-nodes' }, () => {
   test(
@@ -10,7 +9,7 @@ test.describe('Load3D animation controls', { tag: '@vue-nodes' }, () => {
     async ({ comfyPage, load3d }) => {
       const uploadResponsePromise = comfyPage.page.waitForResponse(
         (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-        { timeout: 15000 }
+        { timeout: 15000 },
       )
       const fileChooserPromise = comfyPage.page.waitForEvent('filechooser')
       await load3d.getUploadButton('upload 3d model').click()
@@ -28,7 +27,7 @@ test.describe('Load3D animation controls', { tag: '@vue-nodes' }, () => {
         load3d.playAnimationButton.boundingBox(),
         load3d.menuButton.boundingBox(),
         load3d.recordingButton.boundingBox(),
-        load3d.canvas.boundingBox()
+        load3d.canvas.boundingBox(),
       ])
       expect(play).not.toBeNull()
       expect(topBar).not.toBeNull()
@@ -41,6 +40,6 @@ test.describe('Load3D animation controls', { tag: '@vue-nodes' }, () => {
 
       await load3d.playAnimationButton.click()
       await expect(load3d.pauseAnimationButton).toBeVisible()
-    }
+    },
   )
 })

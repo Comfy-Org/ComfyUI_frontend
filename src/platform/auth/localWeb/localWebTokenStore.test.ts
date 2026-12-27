@@ -3,14 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   LOCAL_WEB_TOKENS_KEY,
-  createStorageTokenStore
+  createStorageTokenStore,
 } from '@/platform/auth/localWeb/localWebTokenStore'
 
 const TOKENS: OAuthTokens = {
   accessToken: 'access-1',
   refreshToken: 'refresh-1',
   expiresAt: 1_700_000_000_000,
-  scope: 'comfy-cloud:user:read'
+  scope: 'comfy-cloud:user:read',
 }
 
 function memoryStorage() {
@@ -19,7 +19,7 @@ function memoryStorage() {
     items,
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
-    removeItem: (key: string) => void items.delete(key)
+    removeItem: (key: string) => void items.delete(key),
   }
 }
 
@@ -33,7 +33,7 @@ describe('createStorageTokenStore', () => {
     createStorageTokenStore(storage, new EventTarget()).write(TOKENS)
 
     expect(createStorageTokenStore(storage, new EventTarget()).read()).toEqual(
-      TOKENS
+      TOKENS,
     )
   })
 
@@ -70,7 +70,7 @@ describe('createStorageTokenStore', () => {
       ...memoryStorage(),
       setItem: () => {
         throw new DOMException('quota exceeded', 'QuotaExceededError')
-      }
+      },
     }
     const store = createStorageTokenStore(storage, new EventTarget())
 
@@ -81,13 +81,13 @@ describe('createStorageTokenStore', () => {
   it.for([
     { stored: 'not json' },
     { stored: JSON.stringify({ accessToken: 'access-1' }) },
-    { stored: JSON.stringify({ ...TOKENS, expiresAt: 'soon' }) }
+    { stored: JSON.stringify({ ...TOKENS, expiresAt: 'soon' }) },
   ])('treats a malformed stored value $stored as signed out', ({ stored }) => {
     const storage = memoryStorage()
     storage.setItem(LOCAL_WEB_TOKENS_KEY, stored)
 
     expect(
-      createStorageTokenStore(storage, new EventTarget()).read()
+      createStorageTokenStore(storage, new EventTarget()).read(),
     ).toBeUndefined()
   })
 

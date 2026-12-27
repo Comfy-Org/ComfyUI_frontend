@@ -39,13 +39,13 @@ export type UnitBaseline =
     }
 
 /**
- * A cancelled run can still hold coverage, because its upload is an `always()`
+ * A canceled run can still hold coverage, because its upload is an `always()`
  * step, and may have been killed partway through merging the shard reports.
  * Only a run that reached a verdict is trusted.
  */
 async function measuredRunFor(
   history: History,
-  sha: string
+  sha: string,
 ): Promise<number | null> {
   for (const run of await history.unitRunsFor(sha)) {
     if (run.conclusion !== 'success' && run.conclusion !== 'failure') continue
@@ -64,7 +64,7 @@ async function measuredRunFor(
  */
 export async function resolveUnitBaseline(
   history: History,
-  headSha: string
+  headSha: string,
 ): Promise<UnitBaseline> {
   const directParent = await history.firstParentOf(headSha)
   let ancestor = directParent
@@ -96,10 +96,10 @@ function workflowRunsOf(page: unknown): WorkflowRun[] {
           {
             id: run.id,
             conclusion:
-              typeof run.conclusion === 'string' ? run.conclusion : null
-          }
+              typeof run.conclusion === 'string' ? run.conclusion : null,
+          },
         ]
-      : []
+      : [],
   )
 }
 
@@ -115,7 +115,7 @@ export function liveArtifactNamesOf(page: unknown): string[] {
     typeof artifact.name === 'string' &&
     artifact.expired !== true
       ? [artifact.name]
-      : []
+      : [],
   )
 }
 
@@ -123,25 +123,25 @@ function githubHistory(repository: string): History {
   return {
     async firstParentOf(sha) {
       return firstParentOf(
-        await fetchGitHubJson(`/repos/${repository}/commits/${sha}`)
+        await fetchGitHubJson(`/repos/${repository}/commits/${sha}`),
       )
     },
     async unitRunsFor(sha) {
       return workflowRunsOf(
         await fetchGitHubJson(
           `/repos/${repository}/actions/workflows/${UNIT_WORKFLOW}/runs` +
-            `?branch=main&event=push&head_sha=${sha}&per_page=20`
-        )
+            `?branch=main&event=push&head_sha=${sha}&per_page=20`,
+        ),
       )
     },
     async liveArtifactsOf(runId) {
       return liveArtifactNamesOf(
         await fetchGitHubJson(
           `/repos/${repository}/actions/runs/${runId}/artifacts` +
-            `?name=${UNIT_COVERAGE_ARTIFACT}&per_page=100`
-        )
+            `?name=${UNIT_COVERAGE_ARTIFACT}&per_page=100`,
+        ),
       )
-    }
+    },
   }
 }
 
@@ -165,11 +165,11 @@ async function main() {
       ? `back as far as ${baseline.lastChecked}`
       : 'and it has no parent'
     process.stdout.write(
-      `::warning::No measured ancestor within ${MAX_HOPS} commits of ${headSha} (${reach}); unit coverage has nothing to compare against, and movement since then goes unreported.\n`
+      `::warning::No measured ancestor within ${MAX_HOPS} commits of ${headSha} (${reach}); unit coverage has nothing to compare against, and movement since then goes unreported.\n`,
     )
   } else if (baseline.spanned) {
     process.stdout.write(
-      `Nearest measured ancestor is ${baseline.ancestor}, not the direct parent.\n`
+      `Nearest measured ancestor is ${baseline.ancestor}, not the direct parent.\n`,
     )
   }
 

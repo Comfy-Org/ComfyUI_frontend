@@ -3,26 +3,26 @@ import type { User } from 'firebase/auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { hasPendingDesktopLoginCode } from '@/platform/cloud/onboarding/desktopLoginRedemption'
 import {
   capturePreservedQuery,
-  clearPreservedQuery
+  clearPreservedQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { createAppRouter } from '@/router'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@/platform/auth/session/cloudIdentityBoot'), () => ({
-  cloudSignIn: vi.fn()
+  cloudSignIn: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -40,7 +40,7 @@ const VALID_CODE = `dlc_${'A'.repeat(43)}`
 
 function stashCode() {
   capturePreservedQuery(NAMESPACE, { desktop_login_code: VALID_CODE }, [
-    'desktop_login_code'
+    'desktop_login_code',
   ])
 }
 

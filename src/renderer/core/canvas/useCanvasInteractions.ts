@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import {
   isMiddleButtonEvent,
   isMiddleButtonHeld,
-  isMiddlePointerInput
+  isMiddlePointerInput,
 } from '@/base/pointerUtils'
 import { isCanvasGestureWheel } from '@/base/wheelGestures'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -18,7 +18,7 @@ export function useCanvasInteractions() {
   const canvasStore = useCanvasStore()
 
   const isStandardNavMode = computed(
-    () => settingStore.get('Comfy.Canvas.NavigationMode') === 'standard'
+    () => settingStore.get('Comfy.Canvas.NavigationMode') === 'standard',
   )
 
   /**
@@ -78,7 +78,7 @@ export function useCanvasInteractions() {
    */
   const forwardMiddlePointerIfNeeded = (
     event: PointerEvent,
-    isMiddleInput: (event: PointerEvent) => boolean
+    isMiddleInput: (event: PointerEvent) => boolean,
   ) => {
     if (isMiddleInput(event)) {
       forwardEventToCanvas(event)
@@ -115,7 +115,7 @@ export function useCanvasInteractions() {
    * Forwards an event to the LiteGraph canvas
    */
   const forwardEventToCanvas = (
-    event: WheelEvent | PointerEvent | MouseEvent
+    event: WheelEvent | PointerEvent | MouseEvent,
   ) => {
     // Honor wheel capture only when the element is focused
     if (event instanceof WheelEvent && !shouldForwardWheelEvent(event)) return
@@ -136,8 +136,8 @@ export function useCanvasInteractions() {
           deltaY,
           ctrlKey,
           metaKey,
-          shiftKey
-        })
+          shiftKey,
+        }),
       )
       return
     }
@@ -156,6 +156,6 @@ export function useCanvasInteractions() {
     handlePointerMove,
     handlePointerUp,
     forwardEventToCanvas,
-    shouldHandleNodePointerEvents
+    shouldHandleNodePointerEvents,
   }
 }

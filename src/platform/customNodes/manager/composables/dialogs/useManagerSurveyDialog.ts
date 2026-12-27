@@ -1,6 +1,6 @@
+import ManagerSurveyDialog from '@/platform/customNodes/manager/components/survey/ManagerSurveyDialog.vue'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
-import ManagerSurveyDialog from '@/platform/customNodes/manager/components/survey/ManagerSurveyDialog.vue'
 
 const DIALOG_KEY = 'global-manager-survey'
 
@@ -17,13 +17,13 @@ export function useManagerSurveyDialog() {
       key: DIALOG_KEY,
       component: ManagerSurveyDialog,
       props: {
-        onClose: hide
-      }
+        onClose: hide,
+      },
     })
   }
 
   return {
     show,
-    hide
+    hide,
   }
 }

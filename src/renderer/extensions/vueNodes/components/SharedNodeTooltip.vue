@@ -10,11 +10,10 @@
 </template>
 
 <script setup lang="ts">
-import { useMutationObserver } from '@vueuse/core'
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
-
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import { useMutationObserver } from '@vueuse/core'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import SharedNodeTooltipTrigger from '@/renderer/extensions/vueNodes/components/SharedNodeTooltipTrigger.vue'
 
@@ -58,14 +57,14 @@ useMutationObserver(
       target.value = null
     }
   },
-  { childList: true, subtree: true }
+  { childList: true, subtree: true },
 )
 
 useMutationObserver(target, readTarget, {
   attributeFilter: [
     'data-node-tooltip',
     'data-node-tooltip-title',
-    'data-node-tooltip-side'
-  ]
+    'data-node-tooltip-side',
+  ],
 })
 </script>

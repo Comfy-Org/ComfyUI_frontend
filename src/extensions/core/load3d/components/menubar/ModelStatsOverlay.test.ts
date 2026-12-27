@@ -8,25 +8,25 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 describe('ModelStatsOverlay', () => {
   it('lists every statistic with locale-formatted counts', () => {
     render(ModelStatsOverlay, {
       props: {
-        stats: { vertices: 25921, edges: 51520, triangles: 51200 }
+        stats: { vertices: 25921, edges: 51520, triangles: 51200 },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getAllByRole('term').map((el) => el.textContent)).toEqual([
       'Vertices',
       'Edges',
-      'Triangles'
+      'Triangles',
     ])
     expect(
-      screen.getAllByRole('definition').map((el) => el.textContent)
+      screen.getAllByRole('definition').map((el) => el.textContent),
     ).toEqual(['25,921', '51,520', '51,200'])
   })
 })

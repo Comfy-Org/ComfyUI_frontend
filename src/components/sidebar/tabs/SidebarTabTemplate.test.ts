@@ -10,13 +10,13 @@ import SidebarTabTemplate from './SidebarTabTemplate.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { sideToolbar: { closeSidebar: 'Close sidebar' } } }
+  messages: { en: { sideToolbar: { closeSidebar: 'Close sidebar' } } },
 })
 
 function renderTemplate(closable?: boolean) {
   return render(SidebarTabTemplate, {
     props: { title: 'Media Assets', closable },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -34,7 +34,7 @@ describe('SidebarTabTemplate', () => {
     renderTemplate(false)
 
     expect(
-      screen.queryByRole('button', { name: 'Close sidebar' })
+      screen.queryByRole('button', { name: 'Close sidebar' }),
     ).not.toBeInTheDocument()
   })
 })

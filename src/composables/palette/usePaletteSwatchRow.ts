@@ -11,7 +11,7 @@ interface UsePaletteSwatchRowOptions {
 export function usePaletteSwatchRow({
   modelValue,
   container,
-  onEditEnd
+  onEditEnd,
 }: UsePaletteSwatchRowOptions) {
   function updateAt(i: number, value: string) {
     if (modelValue.value[i] === value) return
@@ -46,7 +46,7 @@ export function usePaletteSwatchRow({
       index: i,
       startX: e.clientX,
       startY: e.clientY,
-      active: false
+      active: false,
     }
   }
 
@@ -100,6 +100,6 @@ export function usePaletteSwatchRow({
     updateAt,
     remove,
     addColor,
-    onPointerDown
+    onPointerDown,
   }
 }

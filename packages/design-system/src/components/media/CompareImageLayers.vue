@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTemplateRef } from 'vue'
 
 defineProps<{
   afterUrl: string
@@ -12,7 +13,16 @@ defineProps<{
 const emit = defineEmits<{
   size: [size: { width: number; height: number }]
   unavailable: []
+  shown: []
 }>()
+
+const beforeImage = useTemplateRef<HTMLImageElement>('beforeImage')
+const afterImage = useTemplateRef<HTMLImageElement>('afterImage')
+
+function reportShown() {
+  if (beforeImage.value?.naturalWidth && afterImage.value?.naturalWidth)
+    emit('shown')
+}
 
 function readNaturalSize(event: Event) {
   const image = event.target
@@ -22,12 +32,14 @@ function readNaturalSize(event: Event) {
     image.naturalHeight
   ) {
     emit('size', { width: image.naturalWidth, height: image.naturalHeight })
+    reportShown()
   }
 }
 </script>
 
 <template>
   <img
+    ref="afterImage"
     :src="afterUrl"
     :alt="afterAlt"
     data-testid="compare-image-after"
@@ -37,6 +49,7 @@ function readNaturalSize(event: Event) {
     @error="emit('unavailable')"
   />
   <img
+    ref="beforeImage"
     :src="beforeUrl"
     alt=""
     data-testid="compare-image-before"
@@ -44,10 +57,11 @@ function readNaturalSize(event: Event) {
     :class="
       cn(
         'pointer-events-none absolute inset-0 size-full',
-        align === 'cover' ? 'object-cover object-center' : 'object-fill'
+        align === 'cover' ? 'object-cover object-center' : 'object-fill',
       )
     "
     :style="clipStyle"
+    @load="reportShown"
     @error="emit('unavailable')"
   />
 </template>

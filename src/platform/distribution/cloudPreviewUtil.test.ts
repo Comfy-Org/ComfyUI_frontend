@@ -7,7 +7,7 @@ const mockIsCloud = vi.hoisted(() => ({ value: false }))
 vi.mock(import('./types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 function buildParams(filename?: string): URLSearchParams {
@@ -28,7 +28,7 @@ describe('appendCloudResParam', () => {
       mockIsCloud.value = true
       const params = buildParams(`file.${ext}`)
       expect(params.get('res')).toBe('512')
-    }
+    },
   )
 
   it.for([
@@ -37,7 +37,7 @@ describe('appendCloudResParam', () => {
     'audio.mp3',
     'audio.wav',
     'model.glb',
-    'icon.svg'
+    'icon.svg',
   ])('does not set res for %s in cloud mode', (name) => {
     mockIsCloud.value = true
     expect(buildParams(name).has('res')).toBe(false)

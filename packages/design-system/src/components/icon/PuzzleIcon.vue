@@ -35,7 +35,7 @@ interface Props {
 const {
   size = 16,
   color = 'currentColor',
-  class: className
+  class: className,
 } = defineProps<Props>()
 const iconClass = computed(() => className || '')
 </script>

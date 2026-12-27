@@ -126,7 +126,7 @@ const methodValueId = useId()
 const methodLabels = computed((): Record<ColorComparisonMethod, string> => ({
   [ColorComparisonMethod.Simple]: t('maskEditor.methodSimple'),
   [ColorComparisonMethod.HSL]: t('maskEditor.methodHsl'),
-  [ColorComparisonMethod.LAB]: t('maskEditor.methodLab')
+  [ColorComparisonMethod.LAB]: t('maskEditor.methodLab'),
 }))
 
 const methodMenuItems = computed<MenuItem[]>(() =>
@@ -136,15 +136,15 @@ const methodMenuItems = computed<MenuItem[]>(() =>
     checked: store.colorComparisonMethod === method,
     command: () => {
       store.colorComparisonMethod = method
-    }
-  }))
+    },
+  })),
 )
 
 const colorTolerancePercent = computed(() =>
-  Math.round((store.colorSelectTolerance / 255) * 100)
+  Math.round((store.colorSelectTolerance / 255) * 100),
 )
 const maskTolerancePercent = computed(() =>
-  Math.round((store.maskTolerance / 255) * 100)
+  Math.round((store.maskTolerance / 255) * 100),
 )
 
 function percentToChannel(percent: number): number {

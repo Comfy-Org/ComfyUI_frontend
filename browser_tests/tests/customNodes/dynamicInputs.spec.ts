@@ -1,16 +1,15 @@
-import type { Page } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { LocalDesktopTarget } from '@e2e/fixtures/customNode/ComfyTarget'
 import { isForeignExecutionNoise } from '@e2e/fixtures/customNode/consoleErrorLedger'
+import { loadApplicableAutogrowCases } from '@e2e/fixtures/customNode/manifest'
 import { missingExpectedNodes } from '@e2e/fixtures/customNode/objectInfoValidator'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
-import { loadApplicableAutogrowCases } from '@e2e/fixtures/customNode/manifest'
 import { customNodeSuiteSettings } from '@e2e/fixtures/utils/customNodeSuite'
 import { errorSurfaces } from '@e2e/fixtures/utils/errorSurfaces'
+import type { Page } from '@playwright/test'
 
 // Dynamic-input (autogrow) tier: packs whose JS adds an input slot when the
 // last one is connected and removes trailing empties on disconnect. That
@@ -43,18 +42,18 @@ test.use({ initialSettings: customNodeSuiteSettings })
 
 async function consumerShape(
   page: Page,
-  consumerId: string
+  consumerId: string,
 ): Promise<{ inputCount: number; domSlotDots: number }> {
   return await page.evaluate((id) => {
     const node = window.app!.graph.nodes.find(
-      (candidate) => String(candidate.id) === id
+      (candidate) => String(candidate.id) === id,
     )
     const root = document.querySelector(`[data-node-id="${id}"]`)
     return {
       inputCount: node?.inputs.length ?? -1,
       domSlotDots:
         root?.querySelectorAll('[data-testid="slot-connection-dot"]').length ??
-        -1
+        -1,
     }
   }, consumerId)
 }
@@ -70,25 +69,25 @@ for (const { autogrowCase } of applicableAutogrowCases) {
           const objectInfo = await target.getObjectInfo(comfyPage.page)
           expect(
             Object.keys(objectInfo).length,
-            'object_info sanity floor'
+            'object_info sanity floor',
           ).toBeGreaterThan(50)
           const missing = missingExpectedNodes(objectInfo, [
             autogrowCase.consumerType,
-            autogrowCase.producerType
+            autogrowCase.producerType,
           ])
           expect(
             missing,
-            `${autogrowCase.pack} not installed on this backend (missing: ${missing.join(', ')})`
+            `${autogrowCase.pack} not installed on this backend (missing: ${missing.join(', ')})`,
           ).toEqual([])
           expect(
             await comfyPage.page.evaluate(
               (extensionName) =>
                 window.app!.extensions.some(
-                  (extension) => extension.name === extensionName
+                  (extension) => extension.name === extensionName,
                 ),
-              autogrowCase.extensionName
+              autogrowCase.extensionName,
             ),
-            `${autogrowCase.pack} autogrow extension ${autogrowCase.extensionName} is registered before S12`
+            `${autogrowCase.pack} autogrow extension ${autogrowCase.extensionName} is registered before S12`,
           ).toBe(true)
 
           const consoleErrors = collectConsoleErrors(comfyPage.page)
@@ -99,12 +98,12 @@ for (const { autogrowCase } of applicableAutogrowCases) {
             const producer = await comfyPage.nodeOps.addNode(
               autogrowCase.producerType,
               undefined,
-              { x: 150, y: 200 }
+              { x: 150, y: 200 },
             )
             const consumer = await comfyPage.nodeOps.addNode(
               autogrowCase.consumerType,
               undefined,
-              { x: 700, y: 200 }
+              { x: 700, y: 200 },
             )
             await comfyPage.nextFrame()
             const consumerId = String(consumer.id)
@@ -118,39 +117,39 @@ for (const { autogrowCase } of applicableAutogrowCases) {
               // the slot rows mounted, so the census below reads settled DOM.
               await expect(
                 comfyPage.vueNodes.getInputSlotConnectionDot(consumerId, 0),
-                `${context}: consumer slot dots mounted before baseline`
+                `${context}: consumer slot dots mounted before baseline`,
               ).toBeVisible()
             }
 
             const before = await consumerShape(comfyPage.page, consumerId)
             expect(
               before.inputCount,
-              `${context}: consumer instantiates with at least one input`
+              `${context}: consumer instantiates with at least one input`,
             ).toBeGreaterThan(0)
             const lastIndex = before.inputCount - 1
             const outIndex = await comfyPage.page.evaluate(
               ([producerId, slotName]) => {
                 const node = window.app!.graph.nodes.find(
-                  (candidate) => String(candidate.id) === producerId
+                  (candidate) => String(candidate.id) === producerId,
                 )!
                 return node.outputs.findIndex((slot) => slot.name === slotName)
               },
-              [String(producer.id), autogrowCase.producerSlot] as const
+              [String(producer.id), autogrowCase.producerSlot] as const,
             )
             expect(
               outIndex,
-              `${context}: producer slot on instance`
+              `${context}: producer slot on instance`,
             ).toBeGreaterThan(-1)
 
             if (connectPath === 'drag') {
               if (vueNodesEnabled) {
                 const outDot = comfyPage.vueNodes.getOutputSlotConnectionDot(
                   String(producer.id),
-                  outIndex
+                  outIndex,
                 )
                 const inDot = comfyPage.vueNodes.getInputSlotConnectionDot(
                   consumerId,
-                  lastIndex
+                  lastIndex,
                 )
                 await outDot.dragTo(inDot)
               } else {
@@ -161,20 +160,20 @@ for (const { autogrowCase } of applicableAutogrowCases) {
                 ([producerId, consumerId, out, input]) => {
                   const byId = (id: string) =>
                     window.app!.graph.nodes.find(
-                      (node) => String(node.id) === id
+                      (node) => String(node.id) === id,
                     )!
                   byId(producerId).connect(
                     Number(out),
                     byId(consumerId),
-                    Number(input)
+                    Number(input),
                   )
                 },
                 [
                   String(producer.id),
                   consumerId,
                   String(outIndex),
-                  String(lastIndex)
-                ] as const
+                  String(lastIndex),
+                ] as const,
               )
             }
             await comfyPage.nextFrame()
@@ -189,13 +188,13 @@ for (const { autogrowCase } of applicableAutogrowCases) {
                   comfyPage.page.evaluate(
                     ([id, index]) => {
                       const node = window.app!.graph.nodes.find(
-                        (candidate) => String(candidate.id) === id
+                        (candidate) => String(candidate.id) === id,
                       )
                       return node?.inputs[Number(index)]?.link != null
                     },
-                    [consumerId, String(lastIndex)] as const
+                    [consumerId, String(lastIndex)] as const,
                   ),
-                { message: `${context}: link lands on the last input` }
+                { message: `${context}: link lands on the last input` },
               )
               .toBe(true)
 
@@ -204,7 +203,7 @@ for (const { autogrowCase } of applicableAutogrowCases) {
               .poll(
                 async () =>
                   (await consumerShape(comfyPage.page, consumerId)).inputCount,
-                { message: `${context}: input count grows by one on connect` }
+                { message: `${context}: input count grows by one on connect` },
               )
               .toBe(before.inputCount + 1)
 
@@ -217,18 +216,18 @@ for (const { autogrowCase } of applicableAutogrowCases) {
                   async () =>
                     (await consumerShape(comfyPage.page, consumerId))
                       .domSlotDots,
-                  { message: `${context}: grown input renders a slot dot` }
+                  { message: `${context}: grown input renders a slot dot` },
                 )
                 .toBe(before.domSlotDots + 1)
 
             await comfyPage.page.evaluate(
               ([id, index]) => {
                 const node = window.app!.graph.nodes.find(
-                  (candidate) => String(candidate.id) === id
+                  (candidate) => String(candidate.id) === id,
                 )!
                 node.disconnectInput(Number(index))
               },
-              [consumerId, String(lastIndex)] as const
+              [consumerId, String(lastIndex)] as const,
             )
             await comfyPage.nextFrame()
             await expect
@@ -236,8 +235,8 @@ for (const { autogrowCase } of applicableAutogrowCases) {
                 async () =>
                   (await consumerShape(comfyPage.page, consumerId)).inputCount,
                 {
-                  message: `${context}: trailing empty input removed on disconnect`
-                }
+                  message: `${context}: trailing empty input removed on disconnect`,
+                },
               )
               .toBe(before.inputCount)
 
@@ -250,7 +249,7 @@ for (const { autogrowCase } of applicableAutogrowCases) {
                   async () =>
                     (await consumerShape(comfyPage.page, consumerId))
                       .domSlotDots,
-                  { message: `${context}: removed input's slot dot unrenders` }
+                  { message: `${context}: removed input's slot dot unrenders` },
                 )
                 .toBe(before.domSlotDots)
           }
@@ -258,18 +257,18 @@ for (const { autogrowCase } of applicableAutogrowCases) {
           consoleErrors.stop()
           expect(
             consoleErrors.errors.filter(
-              (error) => !isForeignExecutionNoise(error)
+              (error) => !isForeignExecutionNoise(error),
             ),
-            `console errors with VueNodes=${vueNodesEnabled}`
+            `console errors with VueNodes=${vueNodesEnabled}`,
           ).toEqual([])
           for (const [surface, locator] of Object.entries(
-            errorSurfaces(comfyPage.page)
+            errorSurfaces(comfyPage.page),
           ))
             await expect(
               locator,
-              `after VueNodes=${vueNodesEnabled} pass: ${surface}`
+              `after VueNodes=${vueNodesEnabled} pass: ${surface}`,
             ).toHaveCount(0)
-        }
+        },
       )
     }
   })

@@ -66,7 +66,7 @@ const PNPM_BUILTINS = [
   'update',
   'version',
   'view',
-  'why'
+  'why',
 ]
 const PNPM_OPTIONS_WITH_VALUE = new Set([
   '--filter',
@@ -74,7 +74,7 @@ const PNPM_OPTIONS_WITH_VALUE = new Set([
   '-C',
   '--dir',
   '--workspace-dir',
-  '--reporter'
+  '--reporter',
 ])
 const MODULE_EXTENSIONS = ['.ts', '.vue', '.mts', '.js', '.tsx', '/index.ts']
 const PLACEHOLDER_SEGMENT =
@@ -93,13 +93,13 @@ function isPlaceholder(reference: string): boolean {
   return segments.some(
     (segment, index) =>
       PLACEHOLDER_SEGMENT.test(segment) ||
-      (segment === 'path' && segments[index + 1] === 'to')
+      (segment === 'path' && segments[index + 1] === 'to'),
   )
 }
 
 function exists(paths: ReadonlySet<string>, path: string): boolean {
   return [path, ...MODULE_EXTENSIONS.map((extension) => path + extension)].some(
-    (candidate) => paths.has(candidate)
+    (candidate) => paths.has(candidate),
   )
 }
 
@@ -118,7 +118,7 @@ function stripLocation(reference: string): string {
 function checkLinkTarget(
   rawTarget: string,
   documentDirectory: string,
-  index: RepoIndex
+  index: RepoIndex,
 ): Finding['targets'] | undefined {
   if (URL_SCHEME.test(rawTarget) || rawTarget.startsWith('#')) return
   const target = stripLocation(safeDecode(rawTarget.replace(/\?.*$/, '')))
@@ -140,16 +140,16 @@ function safeDecode(value: string): string {
 function checkCodePath(
   token: string,
   documentDirectory: string,
-  index: RepoIndex
+  index: RepoIndex,
 ): Finding['targets'] | undefined {
   const reference = stripLocation(
-    token.replace(/^["'(]+/, '').replace(/[.,:;)"']+$/, '')
+    token.replace(/^["'(]+/, '').replace(/[.,:;)"']+$/, ''),
   ).replace(/^@\//, 'src/')
   const [first] = reference.split('/')
   if (!reference.includes('/') || !index.topLevelDirectories.has(first)) return
   if (isPlaceholder(reference)) return
   const candidates = ancestors(documentDirectory).map((base) =>
-    posix.join(base, reference)
+    posix.join(base, reference),
   )
   return candidates.some((candidate) => exists(index.paths, candidate))
     ? undefined
@@ -162,7 +162,7 @@ function findUndefinedPnpmCommands(code: string, index: RepoIndex): string[] {
       const command = pnpmCommand(argumentText.trim().split(/\s+/))
       if (!command || PLACEHOLDER_CHARACTERS.test(command)) return []
       return index.commands.has(command) ? [] : [command]
-    }
+    },
   )
 }
 
@@ -200,14 +200,14 @@ function commandIssues(code: string, index: RepoIndex): LineIssue[] {
   return findUndefinedPnpmCommands(code, index).map((command) => ({
     message: `pnpm command "${command}" is not defined`,
     targets: [],
-    inferExtensions: false
+    inferExtensions: false,
   }))
 }
 
 function proseIssues(
   line: string,
   documentDirectory: string,
-  index: RepoIndex
+  index: RepoIndex,
 ): LineIssue[] {
   const codeIssues = [...line.matchAll(INLINE_CODE)].flatMap(([, , code]) => [
     ...commandIssues(code, index),
@@ -218,16 +218,16 @@ function proseIssues(
             {
               message: `path "${token}" does not exist`,
               targets,
-              inferExtensions: true
-            }
+              inferExtensions: true,
+            },
           ]
         : []
-    })
+    }),
   ])
   const prose = line.replace(INLINE_CODE, ' ')
   const linkIssues = [
     ...[...prose.matchAll(LINK_TARGET)].map(([, target]) => target),
-    ...(LINK_DEFINITION.exec(prose)?.slice(1, 2) ?? [])
+    ...(LINK_DEFINITION.exec(prose)?.slice(1, 2) ?? []),
   ].flatMap((target) => {
     const targets = checkLinkTarget(target, documentDirectory, index)
     return targets
@@ -235,8 +235,8 @@ function proseIssues(
           {
             message: `link "${target}" does not resolve`,
             targets,
-            inferExtensions: false
-          }
+            inferExtensions: false,
+          },
         ]
       : []
   })
@@ -247,37 +247,37 @@ function proseIssues(
 export function findBrokenReferences(
   markdownPath: string,
   contents: string,
-  index: RepoIndex
+  index: RepoIndex,
 ): Finding[] {
   const documentDirectory = posix.dirname(markdownPath)
   return classifyLines(contents).flatMap(({ text, fenced }, lineIndex) =>
     (fenced
       ? commandIssues(text, index)
       : proseIssues(text, documentDirectory, index)
-    ).map((issue) => ({ line: lineIndex + 1, ...issue }))
+    ).map((issue) => ({ line: lineIndex + 1, ...issue })),
   )
 }
 
 /** Reports whether a finding's reference names one of the removed paths. */
 export function referencesRemovedPath(
   { targets, inferExtensions }: Omit<Finding, 'line' | 'message'>,
-  removed: ReadonlySet<string>
+  removed: ReadonlySet<string>,
 ): boolean {
   return targets.some((target) =>
-    inferExtensions ? exists(removed, target) : removed.has(target)
+    inferExtensions ? exists(removed, target) : removed.has(target),
   )
 }
 
 function git(args: string[]): string {
   return execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
     encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024
+    maxBuffer: 256 * 1024 * 1024,
   })
 }
 
 function withAncestors(files: string[]): Set<string> {
   return new Set(
-    files.flatMap((file) => [file, ...ancestors(posix.dirname(file))])
+    files.flatMap((file) => [file, ...ancestors(posix.dirname(file))]),
   )
 }
 
@@ -285,7 +285,7 @@ function buildIndex(files: string[], removedFiles: string[]): RepoIndex {
   const packageScripts = files
     .filter((file) => posix.basename(file) === 'package.json')
     .flatMap((file) =>
-      Object.keys(JSON.parse(readFileSync(file, 'utf8')).scripts ?? {})
+      Object.keys(JSON.parse(readFileSync(file, 'utf8')).scripts ?? {}),
     )
   const binaries = existsSync('node_modules/.bin')
     ? readdirSync('node_modules/.bin')
@@ -295,9 +295,9 @@ function buildIndex(files: string[], removedFiles: string[]): RepoIndex {
     topLevelDirectories: new Set(
       [...files, ...removedFiles]
         .filter((file) => file.includes('/'))
-        .map((file) => file.split('/')[0])
+        .map((file) => file.split('/')[0]),
     ),
-    commands: new Set([...PNPM_BUILTINS, ...packageScripts, ...binaries])
+    commands: new Set([...PNPM_BUILTINS, ...packageScripts, ...binaries]),
   }
 }
 
@@ -309,7 +309,7 @@ function filesRemovedSince(base: string): string[] {
     '--diff-filter=DR',
     '-z',
     mergeBase,
-    'HEAD'
+    'HEAD',
   ])
     .split('\0')
     .filter((_, position, entries) => /^[DR]/.test(entries[position - 1] ?? ''))
@@ -320,7 +320,7 @@ function changedMarkdown(base: string): Set<string> {
   return new Set(
     git(['diff', '--name-only', '--diff-filter=ACMR', '-z', mergeBase, 'HEAD'])
       .split('\0')
-      .filter((file) => /\.mdx?$/.test(file))
+      .filter((file) => /\.mdx?$/.test(file)),
   )
 }
 
@@ -332,18 +332,18 @@ function main(argv: string[]): number {
     '--cached',
     '--others',
     '--exclude-standard',
-    '-z'
+    '-z',
   ])
     .split('\0')
     .filter((file) => file && existsSync(file))
   const removedFiles = base ? filesRemovedSince(base) : []
   const index = buildIndex(files, removedFiles)
   const markdownFiles = files.filter(
-    (file) => /\.mdx?$/.test(file) && !lstatSync(file).isSymbolicLink()
+    (file) => /\.mdx?$/.test(file) && !lstatSync(file).isSymbolicLink(),
   )
   const changed = base ? changedMarkdown(base) : undefined
   const removed = new Set(
-    [...withAncestors(removedFiles)].filter((path) => !index.paths.has(path))
+    [...withAncestors(removedFiles)].filter((path) => !index.paths.has(path)),
   )
   function isReported(file: string, finding: Finding): boolean {
     return (
@@ -354,23 +354,23 @@ function main(argv: string[]): number {
   const failures = markdownFiles.flatMap((file) =>
     findBrokenReferences(file, readFileSync(file, 'utf8'), index)
       .filter((finding) => isReported(file, finding))
-      .map((finding) => ({ file, ...finding }))
+      .map((finding) => ({ file, ...finding })),
   )
   for (const { file, line, message } of failures) {
     console.error(
       process.env.GITHUB_ACTIONS
         ? `::error file=${file},line=${line}::${message}`
-        : `${file}:${line}: ${message}`
+        : `${file}:${line}: ${message}`,
     )
   }
   if (failures.length) {
     console.error(
-      `\n${failures.length} broken markdown reference(s). Point each at the current file or script, delete the stale text, or drop the backticks when it names a file that does not exist yet.`
+      `\n${failures.length} broken markdown reference(s). Point each at the current file or script, delete the stale text, or drop the backticks when it names a file that does not exist yet.`,
     )
     return 1
   }
   console.log(
-    `Markdown references resolve in ${changed ? `${changed.size} changed file(s)` : `${markdownFiles.length} file(s)`}`
+    `Markdown references resolve in ${changed ? `${changed.size} changed file(s)` : `${markdownFiles.length} file(s)`}`,
   )
   return 0
 }

@@ -1,11 +1,9 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { ref } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import ToastDock from '@comfyorg/design-system/toast/ToastDock'
 import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { ref } from 'vue'
 
 interface StoryJob {
   id: string
@@ -25,7 +23,7 @@ function createMockJob(overrides: Partial<StoryJob> = {}): StoryJob {
     id: 'task-1',
     name: 'model-v1.safetensors',
     progress: 0,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -61,8 +59,8 @@ const meta: Meta<PanelStoryArgs> = {
           </template>
         </ToastPanel>
       </ToastDock>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -76,14 +74,14 @@ export const InProgress: Story = {
       createMockJob({
         name: 'lora-style.safetensors',
         progress: 0.45,
-        id: 'task-2'
+        id: 'task-2',
       }),
-      createMockJob({ name: 'vae-decoder.safetensors', id: 'task-3' })
+      createMockJob({ name: 'vae-decoder.safetensors', id: 'task-3' }),
     ],
     status: 'lora-style.safetensors',
     statusIcon:
-      'icon-[lucide--loader-circle] motion-safe:animate-spin text-muted-foreground'
-  }
+      'icon-[lucide--loader-circle] motion-safe:animate-spin text-muted-foreground',
+  },
 }
 
 export const Completed: Story = {
@@ -91,8 +89,8 @@ export const Completed: Story = {
     expanded: false,
     jobs: [createMockJob({ progress: 1 })],
     status: 'All downloads completed',
-    statusIcon: 'icon-[lucide--check-circle] text-jade-600'
-  }
+    statusIcon: 'icon-[lucide--check-circle] text-jade-600',
+  },
 }
 
 export const WithError: Story = {
@@ -100,6 +98,6 @@ export const WithError: Story = {
     expanded: true,
     jobs: [createMockJob({ progress: 0.23 })],
     status: '1 download failed',
-    statusIcon: 'icon-[lucide--circle-alert] text-destructive'
-  }
+    statusIcon: 'icon-[lucide--circle-alert] text-destructive',
+  },
 }

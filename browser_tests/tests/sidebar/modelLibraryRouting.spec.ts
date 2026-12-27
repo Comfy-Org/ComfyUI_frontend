@@ -1,7 +1,6 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { assetApiFixture } from '@e2e/fixtures/assetApiFixture'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, assetApiFixture)
 
@@ -10,13 +9,13 @@ const assetBrowserModal = '[data-component-id="AssetBrowserModal"]'
 test.describe('Model library tab routing', () => {
   test('Opens the asset browser when the assets capability and browser setting are enabled', async ({
     comfyPage,
-    assetApi
+    assetApi,
   }) => {
     await assetApi.mock()
     await comfyPage.featureFlags.setServerFlagsPersistent({ assets: true })
     await comfyPage.settings.setSetting(
       'Comfy.ModelLibrary.UseAssetBrowser',
-      true
+      true,
     )
 
     await comfyPage.menu.modelLibraryTab.tabButton.click()
@@ -26,12 +25,12 @@ test.describe('Model library tab routing', () => {
   })
 
   test('Keeps the sidebar tree when the assets capability is disabled', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({ assets: false })
     await comfyPage.settings.setSetting(
       'Comfy.ModelLibrary.UseAssetBrowser',
-      true
+      true,
     )
 
     await comfyPage.menu.modelLibraryTab.open()
@@ -42,13 +41,13 @@ test.describe('Model library tab routing', () => {
 
   test('Keeps the sidebar tree when only the assets capability is enabled', async ({
     comfyPage,
-    assetApi
+    assetApi,
   }) => {
     await assetApi.mock()
     await comfyPage.featureFlags.setServerFlagsPersistent({ assets: true })
     await comfyPage.settings.setSetting(
       'Comfy.ModelLibrary.UseAssetBrowser',
-      false
+      false,
     )
 
     await comfyPage.menu.modelLibraryTab.open()
@@ -67,7 +66,7 @@ test.describe('Model library tab routing on cloud', { tag: '@cloud' }, () => {
     // Assert the default itself, not only the routing result.
     await expect
       .poll(() =>
-        comfyPage.settings.getSetting('Comfy.ModelLibrary.UseAssetBrowser')
+        comfyPage.settings.getSetting('Comfy.ModelLibrary.UseAssetBrowser'),
       )
       .toBe(true)
     await expect(comfyPage.page.locator(assetBrowserModal)).toBeVisible()

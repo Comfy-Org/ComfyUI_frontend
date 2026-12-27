@@ -20,7 +20,7 @@ describe('useSelectionGrid', () => {
     { start: 90, gap: 12 },
     { start: 100, gap: 0 },
     { start: 112.4, gap: 12.4 },
-    { start: 300, gap: 48 }
+    { start: 300, gap: 48 },
   ])(
     'chooses a $gap default gap for nodes starting $start apart',
     ({ start, gap }) => {
@@ -34,21 +34,21 @@ describe('useSelectionGrid', () => {
       const canvasStore = useCanvasStore()
       canvasStore.canvas = fromPartial<LGraphCanvas>({
         graph,
-        setDirty: vi.fn()
+        setDirty: vi.fn(),
       })
       canvasStore.currentGraph = graph
 
       expect(
-        useSelectionGrid().tidyUp([a, b], { captureUndo: false })
+        useSelectionGrid().tidyUp([a, b], { captureUndo: false }),
       ).toBeCloseTo(gap)
       expect(b.pos[0]).toBeCloseTo(100 + gap)
       expect(b.pos[1]).toBe(0)
-    }
+    },
   )
 
   it.for([
     { canvas: 'an editable canvas', isReadOnly: false, canTidy: true },
-    { canvas: 'a read-only canvas', isReadOnly: true, canTidy: false }
+    { canvas: 'a read-only canvas', isReadOnly: true, canTidy: false },
   ])(
     'lets two selected nodes be tidied on $canvas: $canTidy',
     ({ isReadOnly, canTidy }) => {
@@ -56,7 +56,7 @@ describe('useSelectionGrid', () => {
       useCanvasStore().isReadOnly = isReadOnly
 
       expect(useSelectionGrid().canTidy.value).toBe(canTidy)
-    }
+    },
   )
 
   it('measures only nodes that are unpinned and on the shown graph when it runs', () => {
@@ -78,7 +78,7 @@ describe('useSelectionGrid', () => {
     expect(measure().map((box) => box.id)).toEqual([
       a.id,
       b.id,
-      unpinnedLater.id
+      unpinnedLater.id,
     ])
   })
 
@@ -88,22 +88,22 @@ describe('useSelectionGrid', () => {
       pinned: true,
       isReadOnly: false,
       moved: false,
-      position: [100, 200]
+      position: [100, 200],
     },
     {
       nodes: 'a movable node',
       pinned: false,
       isReadOnly: false,
       moved: true,
-      position: [10, 40]
+      position: [10, 40],
     },
     {
       nodes: 'a read-only node',
       pinned: false,
       isReadOnly: true,
       moved: false,
-      position: [100, 200]
-    }
+      position: [100, 200],
+    },
   ])(
     'reports a move for $nodes: $moved',
     ({ pinned, isReadOnly, moved, position }) => {
@@ -114,7 +114,7 @@ describe('useSelectionGrid', () => {
       const canvasStore = useCanvasStore()
       canvasStore.canvas = fromPartial<LGraphCanvas>({
         graph,
-        setDirty: vi.fn()
+        setDirty: vi.fn(),
       })
       canvasStore.currentGraph = graph
       canvasStore.isReadOnly = isReadOnly
@@ -122,11 +122,11 @@ describe('useSelectionGrid', () => {
 
       expect(
         moveBoxes([node], [{ id: node.id, x: 10, y: 10 }], {
-          captureUndo: false
-        })
+          captureUndo: false,
+        }),
       ).toBe(moved)
       expect(Array.from(node.pos)).toEqual(position)
-    }
+    },
   )
 
   it('spaces nodes by rendered size when content has grown past size', () => {
@@ -139,7 +139,7 @@ describe('useSelectionGrid', () => {
     b.size = [100, 50]
     bindMountedNodeSize(graph, a.id, () => {}).report(
       { width: 100, height: 200 },
-      false
+      false,
     )
     const previousMode = LiteGraph.vueNodesMode
     LiteGraph.vueNodesMode = true
@@ -174,15 +174,15 @@ describe('useSelectionGrid', () => {
     const [inX, inY] = b.getInputPos(0)
     const threeQuartersAlong: [number, number] = [
       outX + 0.75 * (inX - outX),
-      outY + 0.75 * (inY - outY)
+      outY + 0.75 * (inY - outY),
     ]
     const enclosed = graph.createReroute(
       threeQuartersAlong,
-      createTestLink(graph, a, 0, b, 0)
+      createTestLink(graph, a, 0, b, 0),
     )
     const leading = graph.createReroute(
       [400, 200],
-      createTestLink(graph, a, 0, outside, 0)
+      createTestLink(graph, a, 0, outside, 0),
     )
     assert.exists(enclosed)
     assert.exists(leading)
@@ -212,7 +212,7 @@ describe('useSelectionGrid', () => {
     const [x, y] = b.getInputPos(0)
     const reroute = graph.createReroute(
       [x + 109, y + 60],
-      createTestLink(graph, a, 0, b, 0)
+      createTestLink(graph, a, 0, b, 0),
     )
     assert.exists(reroute)
     const canvasStore = useCanvasStore()
@@ -238,7 +238,7 @@ describe('useSelectionGrid', () => {
     b.size = [100, 100]
     const reroute = graph.createReroute(
       [200.5, 114],
-      createTestLink(graph, a, 0, b, 0)
+      createTestLink(graph, a, 0, b, 0),
     )
     assert.exists(reroute)
     const canvasStore = useCanvasStore()
@@ -255,7 +255,7 @@ describe('useSelectionGrid', () => {
 
     const finish = capturePositions(nodes)
     moveBoxes(nodes, [first, { ...second, x: second.x + 150 }], {
-      captureUndo: false
+      captureUndo: false,
     })
     moveBoxes(nodes, target, { captureUndo: false })
     finish('commit')
@@ -278,7 +278,7 @@ describe('useSelectionGrid', () => {
     assert.exists(internalLink)
     const reroute = graph.createReroute(
       [225, 50],
-      createTestLink(graph, a, 0, b, 0)
+      createTestLink(graph, a, 0, b, 0),
     )
     const becomesEnclosed = graph.createReroute([400, 200], internalLink)
     assert.exists(reroute)
@@ -323,8 +323,8 @@ describe('useSelectionGrid', () => {
 
     expect(
       moveBoxes([node], [{ id: node.id, x: 300, y: 400 }], {
-        captureUndo: false
-      })
+        captureUndo: false,
+      }),
     ).toBe(true)
 
     expect(measure([node])).toEqual([{ ...before, x: 300, y: 400 }])

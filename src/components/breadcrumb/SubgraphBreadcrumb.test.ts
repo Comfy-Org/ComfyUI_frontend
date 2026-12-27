@@ -11,16 +11,16 @@ vi.mock<unknown>(import('@/composables/element/useOverflowObserver'), () => ({
   useOverflowObserver: () => ({
     dispose: vi.fn(),
     checkOverflow: vi.fn(),
-    disposed: { value: false }
-  })
+    disposed: { value: false },
+  }),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { g: { graphNavigation: 'Graph navigation' } }
-  }
+    en: { g: { graphNavigation: 'Graph navigation' } },
+  },
 })
 
 function renderBreadcrumb() {
@@ -28,15 +28,15 @@ function renderBreadcrumb() {
     global: {
       plugins: [
         i18n,
-        createRouter({ history: createMemoryHistory(), routes: [] })
+        createRouter({ history: createMemoryHistory(), routes: [] }),
       ],
       stubs: {
         WorkflowActionsDropdown: { template: '<div data-testid="wad" />' },
         Breadcrumb: true,
         Button: true,
-        SubgraphBreadcrumbItem: true
-      }
-    }
+        SubgraphBreadcrumbItem: true,
+      },
+    },
   })
 }
 

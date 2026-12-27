@@ -1,7 +1,7 @@
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 beforeEach(() => {
   vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(true)
@@ -16,8 +16,8 @@ describe('useWorkspaceSwitch', () => {
         type: 'personal',
         role: 'owner',
         created_at: '2026-01-01T00:00:00Z',
-        joined_at: '2026-01-01T00:00:00Z'
-      }
+        joined_at: '2026-01-01T00:00:00Z',
+      },
     })
   })
 
@@ -34,7 +34,7 @@ describe('useWorkspaceSwitch', () => {
     it('defers to the store for the active workspace while a switch is in progress', async () => {
       Object.assign(useTeamWorkspaceStore(), { isSwitching: true })
       vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(
-        false
+        false,
       )
       const { switchWorkspace } = useWorkspaceSwitch()
 
@@ -42,7 +42,8 @@ describe('useWorkspaceSwitch', () => {
 
       expect(result).toBe(false)
       expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-        'workspace-1'
+        'workspace-1',
+        undefined,
       )
     })
 
@@ -54,13 +55,14 @@ describe('useWorkspaceSwitch', () => {
 
       expect(result).toBe(true)
       expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-        'workspace-2'
+        'workspace-2',
+        undefined,
       )
     })
 
     it('returns false if the store refuses the switch', async () => {
       vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(
-        false
+        false,
       )
       const { switchWorkspace } = useWorkspaceSwitch()
 
@@ -71,7 +73,7 @@ describe('useWorkspaceSwitch', () => {
 
     it('returns false if switchWorkspace throws an error', async () => {
       vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockRejectedValue(
-        new Error('Switch failed')
+        new Error('Switch failed'),
       )
       const { switchWorkspace } = useWorkspaceSwitch()
 

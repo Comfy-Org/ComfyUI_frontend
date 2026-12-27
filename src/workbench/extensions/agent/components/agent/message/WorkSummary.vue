@@ -2,7 +2,7 @@
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -24,14 +24,14 @@ const unconfirmedCanvasWrite = computed(() =>
       (isUnconfirmedCanvasWrite(part) ||
         (part.ok === true &&
           part.state === 'streaming' &&
-          toolCanMutateCanvas(part.name)))
-  )
+          toolCanMutateCanvas(part.name))),
+  ),
 )
 
 const durationSeconds = computed(() => {
   const durationMs = parts.reduce(
     (total, part) => total + (part.durationMs ?? 0),
-    0
+    0,
   )
   return durationMs > 0 ? Math.ceil(durationMs / 1000) : undefined
 })

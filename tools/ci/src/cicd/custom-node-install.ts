@@ -7,10 +7,11 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+
 import { isMainModule } from '../isMainModule'
 
 export interface ShardPack {
@@ -55,7 +56,7 @@ export function parseDeployRef(value: string): DeployRef {
   if (identity.startsWith('http://') || identity.startsWith('https://')) {
     if (!GITHUB_PATTERN.test(identity))
       throw new Error(
-        `deployRef repo must be an https://github.com/<owner>/<name> URL: ${identity}`
+        `deployRef repo must be an https://github.com/<owner>/<name> URL: ${identity}`,
       )
     if (!SHA_PATTERN.test(version))
       throw new Error(`deployRef must pin a full commit SHA: ${version}`)
@@ -113,13 +114,13 @@ async function fetchWithRetries(
   url: string,
   attempts: number,
   delayMs: number,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<Response> {
   let lastError: unknown
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const response = await fetch(url, {
-        signal: AbortSignal.timeout(timeoutMs)
+        signal: AbortSignal.timeout(timeoutMs),
       })
       if (response.ok) return response
       lastError = new Error(`${url} returned ${response.status}`)
@@ -142,7 +143,7 @@ async function fetchCommit(target: string, sha: string): Promise<void> {
 
 async function installGitPack(
   target: string,
-  ref: Extract<DeployRef, { kind: 'git' }>
+  ref: Extract<DeployRef, { kind: 'git' }>,
 ): Promise<void> {
   run('git', ['init', '-q', '-b', 'main', target])
   run('git', ['remote', 'add', 'origin', ref.repository], target)
@@ -152,13 +153,13 @@ async function installGitPack(
 
 async function installRegistryPack(
   target: string,
-  ref: Extract<DeployRef, { kind: 'registry' }>
+  ref: Extract<DeployRef, { kind: 'registry' }>,
 ): Promise<void> {
   const metadata = await fetchWithRetries(
     `https://api.comfy.org/nodes/${ref.id}/versions/${ref.version}`,
     3,
     2_000,
-    30_000
+    30_000,
   )
   const url = registryArtifactUrl(await metadata.json())
   const artifact = await fetchWithRetries(url, 6, 5_000, 60_000)
@@ -182,7 +183,7 @@ function restoreCache(target: string, cache: string, ref: string): boolean {
 export function refreshSourceCache(
   target: string,
   cache: string,
-  ref: string
+  ref: string,
 ): void {
   rmSync(cache, { recursive: true, force: true })
   rmSync(`${cache}.ref`, { force: true })
@@ -228,7 +229,7 @@ function installPhase(value: string | undefined): 'prepare' | 'requirements' {
   if (value === '--prepare') return 'prepare'
   if (value === '--requirements') return 'requirements'
   throw new Error(
-    'expected exactly one install phase: --prepare or --requirements'
+    'expected exactly one install phase: --prepare or --requirements',
   )
 }
 
@@ -250,7 +251,7 @@ export async function main(): Promise<void> {
   if (phase === 'requirements')
     writeFileSync(constraints, torchConstraints(output('pip', ['freeze'])))
   process.stdout.write(
-    `shard ${process.env.CUSTOM_NODES_SHARD ?? '?'} owns ${rows.length} pack(s)\n`
+    `shard ${process.env.CUSTOM_NODES_SHARD ?? '?'} owns ${rows.length} pack(s)\n`,
   )
   const failed: string[] = []
   for (const row of rows) {
@@ -260,10 +261,10 @@ export async function main(): Promise<void> {
     } catch (error) {
       rmSync(join('ComfyUI', 'custom_nodes', row.pack), {
         recursive: true,
-        force: true
+        force: true,
       })
       console.error(
-        `::error::${row.pack}: ${error instanceof Error ? error.message : String(error)}`
+        `::error::${row.pack}: ${error instanceof Error ? error.message : String(error)}`,
       )
       failed.push(row.pack)
     }
@@ -271,14 +272,14 @@ export async function main(): Promise<void> {
   if (phase === 'prepare') pruneCache(rows)
   if (failed.length > 0)
     throw new Error(
-      `${failed.length} pack(s) failed to install: ${failed.join(', ')}`
+      `${failed.length} pack(s) failed to install: ${failed.join(', ')}`,
     )
 }
 
 if (isMainModule(import.meta.url))
   void main().catch((error: unknown) => {
     console.error(
-      `::error::${error instanceof Error ? error.message : String(error)}`
+      `::error::${error instanceof Error ? error.message : String(error)}`,
     )
     process.exitCode = 1
   })

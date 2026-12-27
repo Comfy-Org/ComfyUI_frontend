@@ -1,15 +1,15 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { assetService } from '@/platform/assets/services/assetService'
 import type { WorkspaceLibraryModels } from '@/platform/assets/services/assetService'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -19,7 +19,7 @@ const deployment: WorkspaceDeployment = {
   release_id: 'release-1',
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 describe('useDeploymentLibraryModelsStore', () => {
@@ -28,7 +28,7 @@ describe('useDeploymentLibraryModelsStore', () => {
   beforeEach(() => {
     library.clear()
     vi.spyOn(assetService, 'getWorkspaceLibraryModels').mockImplementation(
-      async (folder) => ({ names: library.get(folder) ?? [], blocked: [] })
+      async (folder) => ({ names: library.get(folder) ?? [], blocked: [] }),
     )
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     useDeploymentPickStore().bootDeployment = deployment
@@ -48,7 +48,7 @@ describe('useDeploymentLibraryModelsStore', () => {
 
     expect(assetService.getWorkspaceLibraryModels).toHaveBeenCalledTimes(2)
     expect(assetService.getWorkspaceLibraryModels).toHaveBeenLastCalledWith(
-      'loras'
+      'loras',
     )
     await store.waitForSettled('loras')
     expect(store.namesIn('loras')).toEqual(['a.safetensors'])
@@ -87,7 +87,7 @@ describe('useDeploymentLibraryModelsStore', () => {
       name,
       tags: ['models', 'loras'],
       created_at: '2026-10-29T00:00:00Z',
-      updated_at: '2026-10-29T00:00:00Z'
+      updated_at: '2026-10-29T00:00:00Z',
     })
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       new Response(
@@ -97,20 +97,20 @@ describe('useDeploymentLibraryModelsStore', () => {
             {
               ...row(
                 '3f0b6c1e-0000-4000-8000-000000000022',
-                'banned.safetensors'
+                'banned.safetensors',
               ),
-              blocked_by_model_policy: true
+              blocked_by_model_policy: true,
             },
             {
               ...row('3f0b6c1e-0000-4000-8000-000000000023', 'banned.ckpt'),
-              blocked_by_model_policy: true
-            }
+              blocked_by_model_policy: true,
+            },
           ],
           total: 3,
-          has_more: false
+          has_more: false,
         }),
-        { status: 200 }
-      )
+        { status: 200 },
+      ),
     )
     const store = useDeploymentLibraryModelsStore()
 
@@ -135,23 +135,23 @@ describe('useDeploymentLibraryModelsStore', () => {
       name: 'my_style.safetensors',
       tags: ['models', 'loras'],
       created_at: '2026-10-29T00:00:00Z',
-      updated_at: '2026-10-29T00:00:00Z'
+      updated_at: '2026-10-29T00:00:00Z',
     }
     vi.mocked(api.fetchApi)
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({ total_tags: ['models'], removed: ['loras'] }),
-          { status: 200 }
-        )
+          { status: 200 },
+        ),
       )
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
             total_tags: ['models', 'checkpoints'],
-            added: ['checkpoints']
+            added: ['checkpoints'],
           }),
-          { status: 200 }
-        )
+          { status: 200 },
+        ),
       )
     library.set('loras', [])
     library.set('checkpoints', ['my_style.safetensors'])
@@ -159,7 +159,7 @@ describe('useDeploymentLibraryModelsStore', () => {
     await Promise.all(
       vi
         .mocked(assetService.getWorkspaceLibraryModels)
-        .mock.results.map((read) => read.value)
+        .mock.results.map((read) => read.value),
     )
 
     expect(store.namesIn('loras')).toEqual([])

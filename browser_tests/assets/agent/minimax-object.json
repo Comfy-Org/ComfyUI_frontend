@@ -1,0 +1,36 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MiniMaxH3MotionContext",
+      "pos": [80, 80],
+      "size": [300, 110],
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": {
+        "motion": "pan left"
+      }
+    },
+    {
+      "id": 2,
+      "type": "MiniMaxH3MotionContextTrim",
+      "pos": [80, 240],
+      "size": [300, 110],
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": {
+        "segment": "last four frames"
+      }
+    },
+    {
+      "id": 3,
+      "type": "UnrelatedNote",
+      "pos": [80, 400],
+      "size": [300, 110],
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": ["original"]
+    }
+  ],
+  "links": []
+}

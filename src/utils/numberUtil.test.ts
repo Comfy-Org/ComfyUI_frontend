@@ -4,7 +4,7 @@ import {
   clampPercentInt,
   formatCurrencyCents,
   formatPercent0,
-  formatUsdCents
+  formatUsdCents,
 } from './numberUtil'
 
 describe('clampPercentInt', () => {

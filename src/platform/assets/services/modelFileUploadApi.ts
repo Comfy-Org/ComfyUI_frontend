@@ -2,20 +2,19 @@ import {
   awaitWithAbort,
   combineAbortSignals,
   createTimeoutSignal,
-  throwIfAborted
+  throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
-import type { z } from 'zod'
-
 import type {
   zCompleteModelUploadBody,
   zReportModelUploadEventBody,
-  zStartModelUploadBody
+  zStartModelUploadBody,
 } from '@comfyorg/ingest-types/zod'
 import {
   zCompleteModelUploadResponse,
   zErrorResponse,
-  zStartModelUploadResponse
+  zStartModelUploadResponse,
 } from '@comfyorg/ingest-types/zod'
+import type { z } from 'zod'
 
 import { api } from '@/scripts/api'
 
@@ -49,7 +48,7 @@ const FAILURE_BY_CODE: Partial<Record<string, ModelFileUploadFailure>> = {
   UNSUPPORTED_MODEL_TYPE: 'unsupportedType',
   PRIVATE_MODELS_DISABLED: 'privateModelsDisabled',
   PRIVATE_MODELS_UNAVAILABLE: 'planUnavailable',
-  UPLOAD_NOT_FOUND: 'sessionExpired'
+  UPLOAD_NOT_FOUND: 'sessionExpired',
 }
 
 interface ModelFileUploadStopped {
@@ -67,7 +66,7 @@ export type ModelFileUploadResult =
 /** Sends one JSON request to an upload route, such as `/assets/uploads`. */
 export type UploadRouteRequest = (
   route: string,
-  init: RequestInit
+  init: RequestInit,
 ) => Promise<Response>
 
 interface ModelFileUploadOptions {
@@ -100,7 +99,7 @@ async function readFailure(res: Response): Promise<ModelFileUploadStopped> {
   return {
     ok: false,
     reason: 'failed',
-    cause: `${res.status} ${body.success ? body.data.code : ''}`
+    cause: `${res.status} ${body.success ? body.data.code : ''}`,
   }
 }
 
@@ -119,9 +118,9 @@ async function putFile(
     signal,
     onProgress,
     canStartTransfer,
-    canSendBytes
+    canSendBytes,
   }: ModelFileUploadOptions,
-  contentRange?: string
+  contentRange?: string,
 ): Promise<StorageAnswer | ModelFileUploadStopped> {
   const granted =
     file && canSendBytes && !signal.aborted
@@ -152,7 +151,7 @@ async function putFile(
     request.onload = () =>
       resolve({
         status: request.status,
-        range: request.getResponseHeader('Range')
+        range: request.getResponseHeader('Range'),
       })
     request.onerror = request.ontimeout = () =>
       resolve({ status: 0, range: null })
@@ -214,7 +213,7 @@ type ResumableAnswer =
 
 function readResumableAnswer(
   answer: StorageAnswer,
-  size: number
+  size: number,
 ): ResumableAnswer {
   const { status, range } = answer
   if ([200, 201, 412].includes(status)) return { status: 'complete' }
@@ -243,7 +242,7 @@ async function sendPiece(
   start: ReturnType<typeof zStartModelUploadResponse.parse>,
   file: File,
   options: ModelFileUploadOptions,
-  { offset, query }: TransferPosition
+  { offset, query }: TransferPosition,
 ): Promise<ResumableAnswer> {
   const chunkSize = Number(start.chunk_size_bytes ?? 64 * 1024 * 1024)
   if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) {
@@ -255,7 +254,7 @@ async function sendPiece(
     start,
     query ? null : file.slice(offset, end),
     { ...options, onProgress: (sent) => options.onProgress(offset + sent) },
-    query ? `bytes */${file.size}` : `bytes ${offset}-${end - 1}/${file.size}`
+    query ? `bytes */${file.size}` : `bytes ${offset}-${end - 1}/${file.size}`,
   )
   return 'status' in answer ? readResumableAnswer(answer, file.size) : answer
 }
@@ -263,13 +262,13 @@ async function sendPiece(
 function nextPosition(
   previous: TransferPosition,
   next: number,
-  size: number
+  size: number,
 ): TransferPosition {
   return {
     offset: next,
     query: next >= size || (!previous.query && next <= previous.offset),
     delay: next > previous.offset ? 1000 : previous.delay,
-    resumed: previous.resumed || (previous.query && next > 0 && next < size)
+    resumed: previous.resumed || (previous.query && next > 0 && next < size),
   }
 }
 
@@ -281,13 +280,13 @@ interface Transfer {
 async function putResumable(
   start: ReturnType<typeof zStartModelUploadResponse.parse>,
   file: File,
-  options: ModelFileUploadOptions
+  options: ModelFileUploadOptions,
 ): Promise<Transfer> {
   let position: TransferPosition = {
     offset: 0,
     query: false,
     delay: 1000,
-    resumed: false
+    resumed: false,
   }
   while (!options.signal.aborted) {
     const outcome = await sendPiece(start, file, options, position)
@@ -307,23 +306,23 @@ async function putResumable(
     position = {
       ...position,
       query: true,
-      delay: Math.min(position.delay * 2, 60_000)
+      delay: Math.min(position.delay * 2, 60_000),
     }
   }
   return {
     stopped: { ok: false, reason: 'cancelled' },
-    resumed: position.resumed
+    resumed: position.resumed,
   }
 }
 
 async function putOnce(
   start: ReturnType<typeof zStartModelUploadResponse.parse>,
   file: File,
-  options: ModelFileUploadOptions
+  options: ModelFileUploadOptions,
 ): Promise<Transfer> {
   const answer = await putFile(start, file, options)
   return {
-    stopped: 'status' in answer ? readStorageAnswer(answer.status) : answer
+    stopped: 'status' in answer ? readStorageAnswer(answer.status) : answer,
   }
 }
 
@@ -334,19 +333,19 @@ async function postJson(
   route: string,
   body: unknown,
   signal: AbortSignal,
-  request: UploadRouteRequest = sameServer
+  request: UploadRouteRequest = sameServer,
 ) {
   return request(route, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal
+    signal,
   })
 }
 
 async function startFileUpload(
   file: File,
-  options: ModelFileUploadOptions
+  options: ModelFileUploadOptions,
 ): Promise<Response | undefined> {
   if (options.canStartTransfer?.() === false) return
   throwIfAborted(options.signal)
@@ -355,20 +354,20 @@ async function startFileUpload(
     size_bytes: file.size,
     resumable: true,
     tags: options.tags,
-    upload_analytics: { client: UPLOAD_CLIENT }
+    upload_analytics: { client: UPLOAD_CLIENT },
   } satisfies z.input<typeof zStartModelUploadBody>
   const response = await postJson(
     UPLOADS_ENDPOINT,
     body,
     options.signal,
-    options.request
+    options.request,
   )
   if (response.status !== 403) return response
   const refusal = zErrorResponse.safeParse(
     await response
       .clone()
       .json()
-      .catch(() => null)
+      .catch(() => null),
   )
   if (!refusal.success || refusal.data.code !== 'FEATURE_DISABLED')
     return response
@@ -378,7 +377,7 @@ async function startFileUpload(
     UPLOADS_ENDPOINT,
     { ...body, resumable: false },
     options.signal,
-    options.request
+    options.request,
   )
 }
 
@@ -386,7 +385,7 @@ type TransferReport = z.input<typeof zReportModelUploadEventBody>
 
 function transferReason({
   reason,
-  cause
+  cause,
 }: ModelFileUploadStopped): TransferReport['reason'] {
   if (reason === 'cancelled') return 'canceled'
   if (reason === 'sessionExpired') return 'session_expired'
@@ -398,7 +397,7 @@ function transferReason({
 function reportTransferStop(
   uploadId: string,
   report: TransferReport,
-  request?: UploadRouteRequest
+  request?: UploadRouteRequest,
 ): void {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TRANSFER_REPORT_TIMEOUT_MS)
@@ -406,7 +405,7 @@ function reportTransferStop(
     `${UPLOADS_ENDPOINT}/${encodeURIComponent(uploadId)}/events`,
     report,
     controller.signal,
-    request
+    request,
   )
     .catch(() => undefined)
     .finally(() => clearTimeout(timer))
@@ -419,7 +418,7 @@ export interface StagedModelFile {
 
 async function readUploadStart(
   file: File,
-  options: ModelFileUploadOptions
+  options: ModelFileUploadOptions,
 ): Promise<
   z.output<typeof zStartModelUploadResponse> | ModelFileUploadStopped
 > {
@@ -435,18 +434,18 @@ async function readUploadStart(
 
 async function stageFile(
   file: File,
-  options: ModelFileUploadOptions
+  options: ModelFileUploadOptions,
 ): Promise<StagedModelFile | ModelFileUploadStopped> {
   const signal =
     options.startTimeoutMs === undefined
       ? options.signal
       : combineAbortSignals([
           options.signal,
-          createTimeoutSignal(options.startTimeoutMs)
+          createTimeoutSignal(options.startTimeoutMs),
         ])
   const start = await awaitWithAbort(
     readUploadStart(file, { ...options, signal }),
-    signal
+    signal,
   )
   if ('ok' in start) return start
 
@@ -464,9 +463,9 @@ async function stageFile(
         size_bytes: file.size,
         model_folder: options.tags.find((tag) => tag !== 'models') ?? '',
         reason: transferReason(stopped),
-        resumed
+        resumed,
       },
-      options.request
+      options.request,
     )
   }
   return stopped
@@ -475,7 +474,7 @@ async function stageFile(
 async function completeStagedFile(
   file: File,
   staged: StagedModelFile,
-  { tags, signal, completionTimeoutMs, request }: ModelFileUploadOptions
+  { tags, signal, completionTimeoutMs, request }: ModelFileUploadOptions,
 ): Promise<ModelFileUploadResult> {
   const completionSignal =
     completionTimeoutMs === undefined
@@ -487,10 +486,10 @@ async function completeStagedFile(
     {
       filename: file.name,
       tags,
-      upload_analytics: { client: UPLOAD_CLIENT, resumed: staged.resumed }
+      upload_analytics: { client: UPLOAD_CLIENT, resumed: staged.resumed },
     } satisfies z.input<typeof zCompleteModelUploadBody>,
     completionSignal,
-    request
+    request,
   )
   if (!completeRes.ok) return await readFailure(completeRes)
   const task = zCompleteModelUploadResponse.safeParse(await completeRes.json())
@@ -502,7 +501,7 @@ async function completeStagedFile(
 
 async function uploadModelFile(
   file: File,
-  options: ModelFileUploadOptions
+  options: ModelFileUploadOptions,
 ): Promise<ModelFileUploadResult> {
   const { signal } = options
   try {

@@ -46,7 +46,7 @@ const {
   totalPercent,
   totalPercentFormatted,
   currentNodePercent,
-  currentNodePercentFormatted
+  currentNodePercentFormatted,
 } = useQueueProgress()
 
 const currentNodeName = computed(() => {
@@ -56,8 +56,8 @@ const currentNodeName = computed(() => {
       : null,
     {
       emptyLabel: t('g.emDash'),
-      untitledLabel: t('g.untitled')
-    }
+      untitledLabel: t('g.untitled'),
+    },
   )
 })
 
@@ -66,6 +66,6 @@ const shouldShow = computed(
     !props.hidden &&
     (!executionStore.isIdle ||
       totalPercent.value > 0 ||
-      currentNodePercent.value > 0)
+      currentNodePercent.value > 0),
 )
 </script>

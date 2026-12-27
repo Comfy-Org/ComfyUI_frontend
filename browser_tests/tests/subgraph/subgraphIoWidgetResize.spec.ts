@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { heightOf } from '@e2e/fixtures/utils/locatorBox'
@@ -12,7 +12,7 @@ test.describe(
   () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-two-hosts-three-promoted-widgets'
+        'subgraphs/subgraph-two-hosts-three-promoted-widgets',
       )
       await fitToViewInstant(comfyPage)
       await comfyPage.vueNodes.enterSubgraph('12')
@@ -21,7 +21,7 @@ test.describe(
 
     test('dragging a text widget edge in the input panel resizes only that widget and keeps its links on their rows', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const { inputPanel } = comfyPage.subgraph
       const text = comfyPage.subgraph.inputWidget('text')
@@ -30,13 +30,13 @@ test.describe(
         text: await heightOf(text),
         text1: await heightOf(text1),
         panel: await heightOf(inputPanel),
-        port: await comfyPage.subgraph.inputPortScreenY('text_1')
+        port: await comfyPage.subgraph.inputPortScreenY('text_1'),
       }
 
       await test.step('Drag the first text widget edge down', async () => {
         await comfyMouse.dragElementBy(
           text.getByTestId('growable-region-handle'),
-          { y: 80 }
+          { y: 80 },
         )
 
         await expect
@@ -54,7 +54,7 @@ test.describe(
       await test.step('Reordering keeps the height with its widget', async () => {
         await comfyMouse.dragElementBy(
           inputPanel.getByRole('button', { name: 'Reorder text', exact: true }),
-          { y: initial.text1 + 80 }
+          { y: initial.text1 + 80 },
         )
 
         await expect
@@ -64,8 +64,8 @@ test.describe(
               .evaluateAll((ports) =>
                 ports
                   .map((port) => port.getAttribute('aria-label'))
-                  .filter((label) => label?.startsWith('text'))
-              )
+                  .filter((label) => label?.startsWith('text')),
+              ),
           )
           .toEqual(['text_1', 'text', 'text_2'])
         await expect
@@ -87,7 +87,7 @@ test.describe(
 
     test('a panel resize grows only the widgets the user has not sized', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const { inputPanel } = comfyPage.subgraph
       const text = comfyPage.subgraph.inputWidget('text')
@@ -96,19 +96,19 @@ test.describe(
       const initial = {
         text: await heightOf(text),
         text1: await heightOf(text1),
-        text2: await heightOf(text2)
+        text2: await heightOf(text2),
       }
       await comfyMouse.dragElementBy(
         text.getByTestId('growable-region-handle'),
-        { y: 60 }
+        { y: 60 },
       )
       await expect.poll(() => heightOf(text)).toBeCloseTo(initial.text + 60, 0)
 
       await comfyMouse.dragElementBy(
         inputPanel.getByRole('button', {
-          name: 'Resize from bottom-right corner'
+          name: 'Resize from bottom-right corner',
         }),
-        { y: 90 }
+        { y: 90 },
       )
 
       await expect.poll(() => heightOf(text)).toBeCloseTo(initial.text + 60, 0)
@@ -122,12 +122,12 @@ test.describe(
 
     test('panel and host node share a widget height that survives save and reload', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const panelText = comfyPage.subgraph.inputWidget('text')
       const hostText = () =>
         new VueNodeFixture(comfyPage.vueNodes.getNodeLocator('12')).widgetRow(
-          'text'
+          'text',
         )
       const enterHost = async () => {
         await fitToViewInstant(comfyPage)
@@ -143,7 +143,7 @@ test.describe(
       await test.step('Resizing on the host node resizes the panel widget', async () => {
         await comfyMouse.dragElementBy(
           hostText().getByTestId('growable-region-handle'),
-          { y: 60 }
+          { y: 60 },
         )
         growth = 60 / (await comfyPage.canvasOps.getScale())
         await expect
@@ -159,7 +159,7 @@ test.describe(
       await test.step('Resizing in the panel resizes the host node widget', async () => {
         await comfyMouse.dragElementBy(
           panelText.getByTestId('growable-region-handle'),
-          { y: 80 }
+          { y: 80 },
         )
         growth += 80 / (await comfyPage.canvasOps.getScale())
         await expect
@@ -187,5 +187,5 @@ test.describe(
           .toBeCloseTo(panelInitial + growth, -1)
       })
     })
-  }
+  },
 )

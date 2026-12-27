@@ -1,3 +1,4 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +12,6 @@ import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetImageCompare from './WidgetImageCompare.vue'
 
@@ -38,11 +38,11 @@ function buildGraph() {
 function setSavedImages(
   compare: LGraphNode,
   before: string[],
-  after: string[]
+  after: string[],
 ) {
   useNodeOutputStore().nodeOutputs[String(compare.id)] = {
     a_images: savedItems(before),
-    b_images: savedItems(after)
+    b_images: savedItems(after),
   }
 }
 
@@ -50,8 +50,8 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { batch: messages.batch, imageCompare: messages.imageCompare }
-  }
+    en: { batch: messages.batch, imageCompare: messages.imageCompare },
+  },
 })
 
 function renderWidget(compare: LGraphNode) {
@@ -59,14 +59,14 @@ function renderWidget(compare: LGraphNode) {
   useWidgetValueStore().registerWidget(id, {
     type: 'imagecompare',
     value: [],
-    options: {}
+    options: {},
   })
   return render(WidgetImageCompare, {
     global: { plugins: [i18n] },
     props: {
       widgetId: id,
-      nodeId: compare.id
-    }
+      nodeId: compare.id,
+    },
   })
 }
 
@@ -113,7 +113,7 @@ describe('WidgetImageCompare', () => {
 
     it.for([
       { name: 'only a before image', before: ['before.png'], after: [] },
-      { name: 'only an after image', before: [], after: ['after.png'] }
+      { name: 'only an after image', before: [], after: ['after.png'] },
     ])('renders one image without a slider for $name', (row) => {
       const { compare } = buildGraph()
       setSavedImages(compare, row.before, row.after)
@@ -145,16 +145,16 @@ describe('WidgetImageCompare', () => {
       renderWidget(compare)
 
       expect(
-        within(screen.getByTestId('before-batch')).getByTestId('batch-counter')
+        within(screen.getByTestId('before-batch')).getByTestId('batch-counter'),
       ).toHaveTextContent('1 / 3')
       expect(
-        within(screen.getByTestId('after-batch')).getByTestId('batch-counter')
+        within(screen.getByTestId('after-batch')).getByTestId('batch-counter'),
       ).toHaveTextContent('1 / 2')
     })
 
     it.for([
       { name: 'single images', before: ['a1.png'], after: ['b1.png'] },
-      { name: 'no images', before: [], after: [] }
+      { name: 'no images', before: [], after: [] },
     ])('hides the navigation for $name', (row) => {
       const { compare } = buildGraph()
       setSavedImages(compare, row.before, row.after)
@@ -171,7 +171,7 @@ describe('WidgetImageCompare', () => {
       renderWidget(compare)
 
       expect(
-        within(screen.getByTestId('before-batch')).getByTestId('batch-counter')
+        within(screen.getByTestId('before-batch')).getByTestId('batch-counter'),
       ).toBeInTheDocument()
       expect(screen.queryByTestId('after-batch')).not.toBeInTheDocument()
     })
@@ -191,12 +191,12 @@ describe('WidgetImageCompare', () => {
       await user.click(nextBtn)
       expect(screen.getAllByRole('img')[1]).toHaveAttribute(
         'src',
-        savedUrl('a2.png')
+        savedUrl('a2.png'),
       )
 
       await user.click(nextBtn)
       expect(
-        within(beforeBatch).getByTestId('batch-counter')
+        within(beforeBatch).getByTestId('batch-counter'),
       ).toHaveTextContent('3 / 3')
       expect(nextBtn).toBeDisabled()
 
@@ -216,7 +216,7 @@ describe('WidgetImageCompare', () => {
       await user.click(within(afterBatch).getByTestId('batch-next'))
 
       expect(within(afterBatch).getByTestId('batch-counter')).toHaveTextContent(
-        '2 / 2'
+        '2 / 2',
       )
       const images = screen.getAllByRole('img')
       expect(images[0]).toHaveAttribute('src', savedUrl('b2.png'))
@@ -230,10 +230,10 @@ describe('WidgetImageCompare', () => {
 
       renderWidget(compare)
       await user.click(
-        within(screen.getByTestId('before-batch')).getByTestId('batch-next')
+        within(screen.getByTestId('before-batch')).getByTestId('batch-next'),
       )
       expect(
-        within(screen.getByTestId('before-batch')).getByTestId('batch-counter')
+        within(screen.getByTestId('before-batch')).getByTestId('batch-counter'),
       ).toHaveTextContent('2 / 2')
 
       const producer = new LGraphNode('EmptyImage')
@@ -247,7 +247,7 @@ describe('WidgetImageCompare', () => {
 
       expect(screen.getAllByRole('img')[1]).toHaveAttribute(
         'src',
-        savedUrl('a2.png')
+        savedUrl('a2.png'),
       )
     })
 
@@ -258,10 +258,10 @@ describe('WidgetImageCompare', () => {
 
       renderWidget(compare)
       await user.click(
-        within(screen.getByTestId('before-batch')).getByTestId('batch-next')
+        within(screen.getByTestId('before-batch')).getByTestId('batch-next'),
       )
       expect(
-        within(screen.getByTestId('before-batch')).getByTestId('batch-counter')
+        within(screen.getByTestId('before-batch')).getByTestId('batch-counter'),
       ).toHaveTextContent('2 / 2')
 
       setSavedImages(compare, ['a3.png'], ['b1.png'])
@@ -269,7 +269,7 @@ describe('WidgetImageCompare', () => {
 
       expect(screen.getAllByRole('img')[1]).toHaveAttribute(
         'src',
-        savedUrl('a3.png')
+        savedUrl('a3.png'),
       )
       expect(screen.queryByTestId('batch-nav')).not.toBeInTheDocument()
     })

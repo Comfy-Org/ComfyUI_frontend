@@ -1,15 +1,15 @@
 import { get, useAsyncState } from '@vueuse/core'
 import type { Ref } from 'vue'
 
-import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { UseNodePacksOptions } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 
 /**
  * Handles fetching node packs from the registry given a list of node pack IDs
  */
 export const useNodePacks = (
   packsIds: string[] | Ref<string[]>,
-  options: UseNodePacksOptions = {}
+  options: UseNodePacksOptions = {},
 ) => {
   const { immediate = false } = options
   const { getPacksByIds } = useComfyRegistryStore()
@@ -21,9 +21,9 @@ export const useNodePacks = (
     isLoading,
     error,
     execute,
-    state: nodePacks
+    state: nodePacks,
   } = useAsyncState(fetchPacks, [], {
-    immediate
+    immediate,
   })
 
   const cleanup = () => {
@@ -38,6 +38,6 @@ export const useNodePacks = (
     isReady,
     nodePacks,
     startFetch: execute,
-    cleanup
+    cleanup,
   }
 }

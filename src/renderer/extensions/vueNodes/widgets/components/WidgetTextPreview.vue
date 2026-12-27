@@ -43,7 +43,7 @@
         cn(
           WidgetInputBaseClass,
           'size-full min-h-0 resize-none font-mono text-(length:--comfy-textarea-font-size) leading-normal',
-          'overflow-y-auto'
+          'overflow-y-auto',
         )
       "
       data-capture-wheel="true"
@@ -55,35 +55,35 @@
 </template>
 
 <script setup lang="ts">
+import type {
+  NodeOutputWith,
+  ResultItem,
+} from '@comfyorg/api-client/executionTypes'
+import Button from '@comfyorg/design-system/button/Button'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { api } from '@/scripts/api'
 import { downloadFile } from '@/base/common/downloadUtil'
-import type {
-  NodeOutputWith,
-  ResultItem
-} from '@comfyorg/api-client/executionTypes'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { api } from '@/scripts/api'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { resolveNode } from '@/utils/litegraphUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import MarkdownView from './MarkdownView.vue'
 import { WidgetInputBaseClass } from './layout'
+import MarkdownView from './MarkdownView.vue'
 
 type SaveTextOutput = NodeOutputWith<{
   files?: ResultItem[]
@@ -108,7 +108,7 @@ const nodeOutputStore = useNodeOutputStore()
 const { nodeToNodeLocatorId } = useWorkflowStore()
 
 const localNodeId = computed(() =>
-  nodeId === undefined ? null : stripGraphPrefix(nodeId)
+  nodeId === undefined ? null : stripGraphPrefix(nodeId),
 )
 
 const showMarkdown = computed<boolean>(() => {
@@ -116,7 +116,7 @@ const showMarkdown = computed<boolean>(() => {
   if (!graphId || localNodeId.value === null) return false
   return (
     widgetValueStore.getWidget(
-      toWidgetId(graphId, localNodeId.value, MODE_WIDGET_NAME)
+      toWidgetId(graphId, localNodeId.value, MODE_WIDGET_NAME),
     )?.value === true
   )
 })
@@ -137,7 +137,7 @@ const downloadUrl = computed(() => {
   const params = new URLSearchParams({
     filename: file.filename,
     subfolder: file.subfolder ?? '',
-    type: file.type ?? 'output'
+    type: file.type ?? 'output',
   })
   return api.apiURL(`/view?${params}`)
 })

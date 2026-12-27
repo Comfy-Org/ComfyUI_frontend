@@ -1,8 +1,8 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 test.afterEach(async ({ comfyPage }) => {
   await comfyPage.workflow.loadWorkflow('default')
@@ -17,7 +17,7 @@ for (const vueNodesEnabled of [false, true] as const) {
     async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'Comfy.VueNodes.Enabled',
-        vueNodesEnabled
+        vueNodesEnabled,
       )
       await comfyPage.menu.topbar.newWorkflowButton.click()
       const producerId = toNodeId('same-name-producer')
@@ -39,7 +39,7 @@ for (const vueNodesEnabled of [false, true] as const) {
           window.app!.graph.add(producer)
           window.app!.graph.add(consumer)
         },
-        [producerId, consumerId] as const
+        [producerId, consumerId] as const,
       )
       if (vueNodesEnabled) await comfyPage.vueNodes.waitForNodes()
       else {
@@ -73,7 +73,7 @@ for (const vueNodesEnabled of [false, true] as const) {
       const clicks = () =>
         comfyPage.page.evaluate(
           (id) => window.app!.graph.getNodeById(id)!.properties.clicks,
-          consumerId
+          consumerId,
         )
       const sourceRowCount = () =>
         comfyPage.page.evaluate(
@@ -81,7 +81,7 @@ for (const vueNodesEnabled of [false, true] as const) {
             window
               .app!.graph.getNodeById(id)!
               .widgets?.filter((widget) => widget.name === 'model').length ?? 0,
-          consumerId
+          consumerId,
         )
       const consumer = await comfyPage.nodeOps.getNodeRefById(consumerId)
       const legacyControl = await consumer.getWidgetByName('model')
@@ -100,15 +100,15 @@ for (const vueNodesEnabled of [false, true] as const) {
             comfyPage.page.evaluate((id) => {
               const node = window.app!.graph.getNodeById(id)!
               return Number(node.properties.drawFrames)
-            }, consumerId)
+            }, consumerId),
           )
           .toBeGreaterThan(beforeFrame)
         expect(
           await comfyPage.page.evaluate(
             (id) =>
               window.app!.graph.getNodeById(id)!.properties.drawnModelLabels,
-            consumerId
-          )
+            consumerId,
+          ),
         ).toBe(1)
         const position = await legacyControlCenter()
         const distinctColors = await comfyPage.canvas.evaluate(
@@ -122,17 +122,17 @@ for (const vueNodesEnabled of [false, true] as const) {
                 Math.round((x - rect.left - 50) * scaleX),
                 Math.round((y - rect.top - 8) * scaleY),
                 Math.round(100 * scaleX),
-                Math.round(16 * scaleY)
+                Math.round(16 * scaleY),
               ).data
             const colors = new Set<string>()
             for (let index = 0; index < pixels.length; index += 4) {
               colors.add(
-                `${pixels[index]},${pixels[index + 1]},${pixels[index + 2]}`
+                `${pixels[index]},${pixels[index + 1]},${pixels[index + 2]}`,
               )
             }
             return colors.size
           },
-          position
+          position,
         )
         expect(distinctColors).toBeGreaterThan(1)
       }
@@ -160,6 +160,6 @@ for (const vueNodesEnabled of [false, true] as const) {
         .poll(() => consumer.getInput(0).then((input) => input.getLinkCount()))
         .toBe(1)
       await expectControlUsable(2)
-    }
+    },
   )
 }

@@ -1,16 +1,17 @@
-/* oxlint-disable testing-library/no-container, testing-library/no-node-access, testing-library/prefer-user-event */
-import { fireEvent, render, screen, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
-import BoundingBoxesEditor from './BoundingBoxesEditor.vue'
-import WidgetBoundingBoxes from './WidgetBoundingBoxes.vue'
-import boundingBoxes from '@/locales/en/main.json'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { IWidgetBoundingBoxesOptions } from '@comfyorg/graph-model/widgets'
+import userEvent from '@testing-library/user-event'
+/* oxlint-disable testing-library/no-container, testing-library/no-node-access, testing-library/prefer-user-event */
+import { fireEvent, render, screen, within } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import boundingBoxes from '@/locales/en/main.json'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+
+import BoundingBoxesEditor from './BoundingBoxesEditor.vue'
+import WidgetBoundingBoxes from './WidgetBoundingBoxes.vue'
 
 const { appState } = vi.hoisted(() => {
   const appState: { node: unknown } = { node: null }
@@ -21,19 +22,19 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     rootGraph: { id: 'graph', getNodeById: () => appState.node },
     canvas: {
-      graph: { id: 'graph', getNodeById: () => appState.node }
+      graph: { id: 'graph', getNodeById: () => appState.node },
     },
     nodeOutputs: {},
-    nodePreviewImages: {}
-  }
+    nodePreviewImages: {},
+  },
 }))
 
 const { openBoundingBoxesDialog } = vi.hoisted(() => ({
-  openBoundingBoxesDialog: vi.fn()
+  openBoundingBoxesDialog: vi.fn(),
 }))
 
 vi.mock(import('@/components/boundingBoxes/boundingBoxesDialog'), () => ({
-  openBoundingBoxesDialog
+  openBoundingBoxesDialog,
 }))
 
 const i18n = createI18n({
@@ -42,9 +43,9 @@ const i18n = createI18n({
   messages: {
     en: {
       boundingBoxes: boundingBoxes.boundingBoxes,
-      palette: { swatchTitle: 'Edit', addColor: 'Add' }
-    }
-  }
+      palette: { swatchTitle: 'Edit', addColor: 'Add' },
+    },
+  },
 })
 
 const box = (over: Partial<BoundingBox> = {}): BoundingBox => ({
@@ -53,7 +54,7 @@ const box = (over: Partial<BoundingBox> = {}): BoundingBox => ({
   width: 256,
   height: 256,
   metadata: { type: 'obj', text: '', desc: '', palette: ['#ff0000'] },
-  ...over
+  ...over,
 })
 
 const fakeCtx = {
@@ -72,17 +73,17 @@ const fakeCtx = {
   font: '',
   fillStyle: '',
   strokeStyle: '',
-  lineWidth: 0
+  lineWidth: 0,
 } as unknown as CanvasRenderingContext2D
 
 function prepCanvas(canvas: HTMLCanvasElement) {
   Object.defineProperty(canvas, 'clientWidth', {
     value: 100,
-    configurable: true
+    configurable: true,
   })
   Object.defineProperty(canvas, 'clientHeight', {
     value: 100,
-    configurable: true
+    configurable: true,
   })
   canvas.getContext = (() =>
     fakeCtx) as unknown as HTMLCanvasElement['getContext']
@@ -95,7 +96,7 @@ function prepCanvas(canvas: HTMLCanvasElement) {
     height: 100,
     x: 0,
     y: 0,
-    toJSON: () => ({})
+    toJSON: () => ({}),
   })
   canvas.setPointerCapture = () => {}
   canvas.releasePointerCapture = () => {}
@@ -106,7 +107,7 @@ function registerEditorWidget(options: IWidgetBoundingBoxesOptions = {}) {
     name: 'editor_state',
     type: 'boundingboxes',
     value: [],
-    options
+    options,
   })
 }
 
@@ -117,7 +118,7 @@ function renderWidget(modelValue: BoundingBox[], fullscreen = false) {
   const result = fullscreen
     ? render(BoundingBoxesEditor, {
         ...options,
-        props: { ...props, fullscreen }
+        props: { ...props, fullscreen },
       })
     : render(WidgetBoundingBoxes, { ...options, props })
   const canvas = screen.getByTestId('bounding-boxes').querySelector('canvas')!
@@ -134,10 +135,10 @@ beforeEach(() => {
   appState.node = {
     widgets: [
       { name: 'width', value: 512 },
-      { name: 'height', value: 512 }
+      { name: 'height', value: 512 },
     ],
     findInputSlot: () => -1,
-    getInputNode: () => null
+    getInputNode: () => null,
   }
   vi.stubGlobal('requestAnimationFrame', () => 1)
   vi.stubGlobal('cancelAnimationFrame', () => {})
@@ -147,7 +148,7 @@ describe('WidgetBoundingBoxes', () => {
   it('renders the canvas and editor shell', () => {
     renderWidget([])
     expect(
-      screen.getByTestId('bounding-boxes').querySelector('canvas')
+      screen.getByTestId('bounding-boxes').querySelector('canvas'),
     ).not.toBeNull()
   })
 
@@ -160,11 +161,11 @@ describe('WidgetBoundingBoxes', () => {
   it('reveals the text field after switching the region to text', async () => {
     renderWidget([box()])
     expect(
-      screen.queryByPlaceholderText('text to render (verbatim)')
+      screen.queryByPlaceholderText('text to render (verbatim)'),
     ).toBeNull()
     await userEvent.click(screen.getByText('text'))
     expect(
-      screen.getByPlaceholderText('text to render (verbatim)')
+      screen.getByPlaceholderText('text to render (verbatim)'),
     ).toBeTruthy()
   })
 
@@ -180,17 +181,17 @@ describe('WidgetBoundingBoxes', () => {
       button: 0,
       clientX: 10,
       clientY: 10,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerMove(canvas, {
       clientX: 60,
       clientY: 60,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerUp(canvas, {
       clientX: 60,
       clientY: 60,
-      pointerId: 1
+      pointerId: 1,
     })
     expect(lastBoxes(emitted)).toHaveLength(1)
   })
@@ -212,7 +213,7 @@ describe('WidgetBoundingBoxes', () => {
     const { emitted } = renderWidget([box()])
     await fireEvent.update(
       screen.getByPlaceholderText('description of this region'),
-      'a caption'
+      'a caption',
     )
     expect(lastBoxes(emitted)[0].metadata.desc).toBe('a caption')
   })
@@ -222,7 +223,7 @@ describe('WidgetBoundingBoxes', () => {
     await userEvent.click(screen.getByText('text'))
     await fireEvent.update(
       screen.getByPlaceholderText('text to render (verbatim)'),
-      'hello'
+      'hello',
     )
     expect(lastBoxes(emitted)[0].metadata.text).toBe('hello')
   })
@@ -235,7 +236,7 @@ describe('WidgetBoundingBoxes', () => {
 
   it('clears hover state on pointer leave', async () => {
     const { canvas } = renderWidget([
-      box({ x: 10, y: 10, width: 256, height: 256 })
+      box({ x: 10, y: 10, width: 256, height: 256 }),
     ])
     await fireEvent.pointerMove(canvas, { clientX: 15, clientY: 15 })
     await fireEvent.pointerLeave(canvas)
@@ -254,13 +255,13 @@ describe('WidgetBoundingBoxes', () => {
   it('opens the fullscreen editor for this widget', async () => {
     const { widgetId } = renderWidget([box()])
     await userEvent.click(
-      screen.getByRole('button', { name: 'Open fullscreen editor' })
+      screen.getByRole('button', { name: 'Open fullscreen editor' }),
     )
     await vi.waitFor(() =>
       expect(openBoundingBoxesDialog).toHaveBeenCalledWith(
         toNodeId('1'),
-        widgetId
-      )
+        widgetId,
+      ),
     )
   })
 })
@@ -280,7 +281,7 @@ describe('WidgetBoundingBoxes fullscreen', () => {
 
     expect(target.textContent).toContain('Clear all')
     expect(
-      screen.queryByRole('button', { name: 'Open fullscreen editor' })
+      screen.queryByRole('button', { name: 'Open fullscreen editor' }),
     ).toBeNull()
   })
 
@@ -296,14 +297,14 @@ describe('WidgetBoundingBoxes fullscreen', () => {
     const { emitted } = renderWidget(
       [
         box({
-          metadata: { type: 'obj', text: '', desc: 'first', palette: [] }
+          metadata: { type: 'obj', text: '', desc: 'first', palette: [] },
         }),
         box({
           x: 300,
-          metadata: { type: 'obj', text: '', desc: 'second', palette: [] }
-        })
+          metadata: { type: 'obj', text: '', desc: 'second', palette: [] },
+        }),
       ],
-      true
+      true,
     )
 
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
@@ -311,7 +312,7 @@ describe('WidgetBoundingBoxes fullscreen', () => {
 
     expect(lastBoxes(emitted).map((b) => b.metadata.desc)).toEqual([
       'first',
-      'edited'
+      'edited',
     ])
   })
 
@@ -331,7 +332,7 @@ describe('WidgetBoundingBoxes fullscreen', () => {
     headerActions()
     const { emitted } = renderWidget([box(), box({ x: 300 })], true)
     await userEvent.click(
-      screen.getByRole('button', { name: 'Delete region 02' })
+      screen.getByRole('button', { name: 'Delete region 02' }),
     )
 
     expect(lastBoxes(emitted)).toEqual([box()])
@@ -342,7 +343,7 @@ describe('WidgetBoundingBoxes fullscreen', () => {
     const { emitted } = renderWidget([box()], true)
     await fireEvent.update(
       screen.getByPlaceholderText('description of this region'),
-      'side panel'
+      'side panel',
     )
 
     expect(lastBoxes(emitted)[0].metadata.desc).toBe('side panel')
@@ -356,8 +357,8 @@ describe('WidgetBoundingBoxes max boxes', () => {
       props: {
         nodeId: toNodeId('1'),
         widgetId: registerEditorWidget({ max_boxes: maxBoxes }),
-        modelValue
-      }
+        modelValue,
+      },
     })
   }
 
@@ -371,20 +372,20 @@ describe('WidgetBoundingBoxes max boxes', () => {
     { count: 3, maxBoxes: 3, shown: '3/3', spoken: '3 of 3 boxes' },
     { count: 5, maxBoxes: 3, shown: '3/3', spoken: '3 of 3 boxes' },
     { count: 0, maxBoxes: 1, shown: '0/1', spoken: '0 of 1 box' },
-    { count: 1, maxBoxes: 1, shown: '1/1', spoken: '1 of 1 box' }
+    { count: 1, maxBoxes: 1, shown: '1/1', spoken: '1 of 1 box' },
   ])(
     'shows $shown and reads "$spoken" for $count boxes with a limit of $maxBoxes',
     ({ count, maxBoxes, shown, spoken }) => {
       renderWithLimit(
         Array.from({ length: count }, () => box()),
-        maxBoxes
+        maxBoxes,
       )
       const counter = screen.getByTestId('bounding-boxes-count')
       expect(within(counter).getByText(shown)).toHaveAttribute(
         'aria-hidden',
-        'true'
+        'true',
       )
       expect(within(counter).getByText(spoken)).toHaveClass('sr-only')
-    }
+    },
   )
 })

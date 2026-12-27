@@ -24,6 +24,11 @@ describe('getDevOverride', () => {
     expect(getDevOverride<boolean>('some_flag')).toBe(true)
   })
 
+  it('turns on the flag that an overridden flag requires', () => {
+    localStorage.setItem('ff:asset_search', 'true')
+    expect(getDevOverride<boolean>('asset_management')).toBe(true)
+  })
+
   it('returns parsed boolean false', () => {
     localStorage.setItem('ff:some_flag', 'false')
     expect(getDevOverride<boolean>('some_flag')).toBe(false)
@@ -42,7 +47,7 @@ describe('getDevOverride', () => {
   it('returns parsed object', () => {
     localStorage.setItem('ff:complex', '{"nested": true}')
     expect(getDevOverride<Record<string, boolean>>('complex')).toEqual({
-      nested: true
+      nested: true,
     })
   })
 
@@ -60,7 +65,7 @@ describe('getDevOverride', () => {
     expect(getDevOverride('bad')).toBeUndefined()
     expect(console.warn).toHaveBeenCalledWith(
       '[ff] Invalid JSON for override "bad":',
-      'True'
+      'True',
     )
   })
 
@@ -68,7 +73,7 @@ describe('getDevOverride', () => {
     vi.stubGlobal('localStorage', {
       getItem: () => {
         throw new DOMException('blocked', 'SecurityError')
-      }
+      },
     })
 
     expect(getDevOverride('some_flag')).toBeUndefined()

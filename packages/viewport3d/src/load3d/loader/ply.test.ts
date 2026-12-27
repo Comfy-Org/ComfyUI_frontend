@@ -16,18 +16,18 @@ const SPLAT_PROPERTIES = [
   'rot_0',
   'rot_1',
   'rot_2',
-  'rot_3'
+  'rot_3',
 ]
 
 function binaryPLYHeader(
   elements: Record<string, string[]>,
   format = 'binary_little_endian',
-  comments: string[] = []
+  comments: string[] = [],
 ): ArrayBuffer {
   const lines = [
     'ply',
     `format ${format} 1.0`,
-    ...comments.map((comment) => `comment ${comment}`)
+    ...comments.map((comment) => `comment ${comment}`),
   ]
   for (const [name, properties] of Object.entries(elements)) {
     lines.push(`element ${name} 1`)
@@ -93,50 +93,50 @@ end_header`
       {
         name: 'a 3DGS vertex element',
         buffer: binaryPLYHeader({ vertex: SPLAT_PROPERTIES }),
-        expected: true
+        expected: true,
       },
       {
         name: 'a 3DGS header whose comment mentions end_header',
         buffer: binaryPLYHeader(
           { vertex: SPLAT_PROPERTIES },
           'binary_little_endian',
-          ['the end_header token below terminates this file']
+          ['the end_header token below terminates this file'],
         ),
-        expected: true
+        expected: true,
       },
       {
         name: 'a point cloud without scale/rot',
         buffer: binaryPLYHeader({ vertex: ['x', 'y', 'z', 'red', 'green'] }),
-        expected: false
+        expected: false,
       },
       {
         name: 'only the f_dc_* DC term',
         buffer: binaryPLYHeader({ vertex: SPLAT_PROPERTIES.slice(0, 7) }),
-        expected: false
+        expected: false,
       },
       {
         name: 'splat properties on a non-vertex element',
         buffer: binaryPLYHeader({
           vertex: ['x', 'y', 'z'],
-          face: SPLAT_PROPERTIES
+          face: SPLAT_PROPERTIES,
         }),
-        expected: false
+        expected: false,
       },
       {
         name: 'an ASCII PLY',
         buffer: binaryPLYHeader({ vertex: SPLAT_PROPERTIES }, 'ascii'),
-        expected: false
+        expected: false,
       },
       {
         name: 'a header without end_header',
         buffer: createPLYBuffer('ply\nformat binary_little_endian 1.0\n'),
-        expected: false
+        expected: false,
       },
       {
         name: 'a non-PLY buffer',
         buffer: new ArrayBuffer(0),
-        expected: false
-      }
+        expected: false,
+      },
     ])('returns $expected for $name', ({ buffer, expected }) => {
       expect(isGaussianSplatPLY(buffer)).toBe(expected)
     })

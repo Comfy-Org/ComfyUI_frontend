@@ -9,7 +9,7 @@ async function sectionContent(env: Record<string, string>) {
   const script = workflowStepRun(
     'snapshot-update-commit.yaml',
     'result',
-    'Build the section content'
+    'Build the section content',
   )
   assert.exists(script)
   const stepEnv = {
@@ -20,7 +20,7 @@ async function sectionContent(env: Record<string, string>) {
     COMMIT_RESULT: 'success',
     HAS_CHANGES: 'false',
     CHANGED_COUNT: '0',
-    ...env
+    ...env,
   }
   for (const [name, value] of Object.entries(stepEnv)) vi.stubEnv(name, value)
   await new AsyncFunction('core', 'context', script)(
@@ -28,8 +28,8 @@ async function sectionContent(env: Record<string, string>) {
     {
       serverUrl: 'https://github.com',
       repo: { owner: 'o', repo: 'r' },
-      runId: 1
-    }
+      runId: 1,
+    },
   )
   return outputs.get('section-content') ?? ''
 }
@@ -47,32 +47,32 @@ describe('snapshot update report', () => {
       state: 'no changes and every job reported',
       env: {},
       alert: '> [!TIP]',
-      message: /^> All screenshots are already up to date\.$/
+      message: /^> All screenshots are already up to date\.$/,
     },
     {
       state: 'no changes while jobs left nothing to check',
       env: { MISSING: 'shard 3, desktop' },
       alert: '> [!CAUTION]',
       message:
-        /cannot be confirmed up to date\..*not checked: shard 3, desktop\./
+        /cannot be confirmed up to date\..*not checked: shard 3, desktop\./,
     },
     {
       state: 'changes while jobs left nothing to check',
       env: {
         MISSING: 'shard 3, desktop',
         HAS_CHANGES: 'true',
-        CHANGED_COUNT: '2'
+        CHANGED_COUNT: '2',
       },
       alert: '> [!WARNING]',
       message:
-        /Updated 2 screenshots .*pushed to the branch\. These jobs in the \[E2E run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/900\) .*not checked: shard 3, desktop\./
+        /Updated 2 screenshots .*pushed to the branch\. These jobs in the \[E2E run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/900\) .*not checked: shard 3, desktop\./,
     },
     {
       state: 'changes and every job reported',
       env: { HAS_CHANGES: 'true', CHANGED_COUNT: '1' },
       alert: '> [!TIP]',
-      message: /^> Updated 1 screenshot taken from .*pushed to the branch\.$/
-    }
+      message: /^> Updated 1 screenshot taken from .*pushed to the branch\.$/,
+    },
   ])('reports $state', async ({ env, alert, message }) => {
     const lines = (await sectionContent(env)).split('\n')
 

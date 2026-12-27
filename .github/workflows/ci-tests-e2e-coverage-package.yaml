@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Checkout sources for coverage packaging
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           sparse-checkout: |
@@ -30,7 +30,7 @@ jobs:
             tools/ci/src/cicd/package-e2e-coverage.sh
 
       - name: Download all shard coverage data
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: e2e-coverage-shard-*
           path: temp/coverage-shards
@@ -50,7 +50,7 @@ jobs:
 
       - name: Upload merged coverage data
         if: steps.coverage.outputs.has-coverage == 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: e2e-coverage
           path: coverage/playwright/
@@ -59,7 +59,7 @@ jobs:
 
       - name: Upload HTML report artifact
         if: steps.coverage.outputs.has-coverage == 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: e2e-coverage-html
           path: coverage/html/

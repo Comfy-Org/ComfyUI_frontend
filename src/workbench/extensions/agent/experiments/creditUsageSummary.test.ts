@@ -1,13 +1,13 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'
-
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+
 import {
   CREDIT_USAGE_SUMMARY_FLAG,
-  useCreditUsageSummary
+  useCreditUsageSummary,
 } from './creditUsageSummary'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -20,7 +20,7 @@ describe('useCreditUsageSummary', () => {
     ([arm, shown]) => {
       useRemoteConfigStore().acceptConfig(
         { [CREDIT_USAGE_SUMMARY_FLAG]: arm },
-        true
+        true,
       )
       const experiment = useCreditUsageSummary()
 
@@ -29,15 +29,15 @@ describe('useCreditUsageSummary', () => {
       experiment.expose()
 
       expect(
-        useTelemetry()?.trackAgentCreditUsageExposure
+        useTelemetry()?.trackAgentCreditUsageExposure,
       ).toHaveBeenCalledOnce()
       expect(
-        useTelemetry()?.trackAgentCreditUsageExposure
+        useTelemetry()?.trackAgentCreditUsageExposure,
       ).toHaveBeenCalledWith({
         variant: arm,
-        [`$feature/${CREDIT_USAGE_SUMMARY_FLAG}`]: arm
+        [`$feature/${CREDIT_USAGE_SUMMARY_FLAG}`]: arm,
       })
-    }
+    },
   )
 
   it('does not attribute missing, malformed, pre-auth, or QA assignments', () => {
@@ -51,7 +51,7 @@ describe('useCreditUsageSummary', () => {
     expect(useTelemetry()?.trackAgentCreditUsageExposure).not.toHaveBeenCalled()
 
     const malformedConfig: Record<string, unknown> = {
-      [CREDIT_USAGE_SUMMARY_FLAG]: 'unexpected'
+      [CREDIT_USAGE_SUMMARY_FLAG]: 'unexpected',
     }
     useRemoteConfigStore().acceptConfig(malformedConfig, true)
     experiment.expose()
@@ -67,7 +67,7 @@ describe('useCreditUsageSummary', () => {
   it('permits one new exposure after the panel reopens', () => {
     useRemoteConfigStore().acceptConfig(
       { [CREDIT_USAGE_SUMMARY_FLAG]: 'treatment' },
-      true
+      true,
     )
     const panelStore = useAgentPanelStore()
     const experiment = useCreditUsageSummary()
@@ -77,7 +77,7 @@ describe('useCreditUsageSummary', () => {
     experiment.expose()
 
     expect(useTelemetry()?.trackAgentCreditUsageExposure).toHaveBeenCalledTimes(
-      2
+      2,
     )
   })
 })

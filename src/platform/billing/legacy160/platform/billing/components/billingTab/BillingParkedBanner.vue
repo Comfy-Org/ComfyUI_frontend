@@ -37,7 +37,7 @@ import { productLink } from '@/platform/links/productLink'
 
 const CONTACT_SUPPORT_URL = productLink(
   'https://comfy.org/contact/',
-  'billing_banner'
+  'billing_banner',
 )
 
 const { parked } = defineProps<{

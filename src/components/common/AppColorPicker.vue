@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import { useForwardProps } from 'reka-ui'
-
 import ColorPicker from '@comfyorg/design-system/color-picker/ColorPicker'
 import type { ColorPickerOptions } from '@comfyorg/design-system/lib/color-picker/types'
+import { useForwardProps } from 'reka-ui'
+import { useI18n } from 'vue-i18n'
 
 const { class: className, ...restProps } = defineProps<ColorPickerOptions>()
 const forwarded = useForwardProps(restProps)
@@ -24,7 +23,7 @@ const { t } = useI18n()
     :red-label="t('color.red')"
     :green-label="t('color.green')"
     :blue-label="t('color.blue')"
-    :saturation-brightness-label="t('color.saturationBrightness')"
+    :saturation-value-label="t('color.saturationBrightness')"
     :format-label="t('g.color')"
   >
     <template v-if="$slots.trigger" #trigger><slot name="trigger" /></template>

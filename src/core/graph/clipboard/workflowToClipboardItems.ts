@@ -1,7 +1,7 @@
 import type {
   ClipboardItems,
   ISerialisedGraph,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
@@ -13,12 +13,12 @@ type LegacyWorkflowGraph = Omit<ISerialisedGraph, 'links'> & {
 type WorkflowGraph = LegacyWorkflowGraph | SerialisableGraph | ComfyWorkflowJSON
 
 export function workflowToClipboardItems(
-  workflow: WorkflowGraph
+  workflow: WorkflowGraph,
 ): ClipboardItems {
   const graph = structuredClone(workflow)
 
   return zClipboardItems.parse({
-    nodes: graph.nodes ?? [],
+    nodes: dropLegacyNulls(graph.nodes ?? []),
     groups: graph.groups ?? [],
     reroutes:
       graph.version === 0.4
@@ -27,8 +27,48 @@ export function workflowToClipboardItems(
           ? (graph.reroutes ?? [])
           : [],
     links: getLinks(graph),
-    subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? [])
+    subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? []).map(
+      dropLegacySubgraphNulls,
+    ),
   })
+}
+
+const LEGACY_NULLABLE_NODE_KEYS = [
+  'inputs',
+  'outputs',
+  'widgets_values',
+  'color',
+  'bgcolor',
+] as const
+
+function dropLegacyNulls<T extends readonly unknown[]>(nodes: T): T {
+  for (const node of nodes) {
+    if (!isRecord(node)) continue
+    for (const key of LEGACY_NULLABLE_NODE_KEYS) {
+      if (node[key] === null) delete node[key]
+    }
+    dropLegacySlotIndexNulls(node.inputs)
+    dropLegacySlotIndexNulls(node.outputs)
+  }
+  return nodes
+}
+
+function dropLegacySubgraphNulls(subgraph: NestedSubgraph): NestedSubgraph {
+  if (Array.isArray(subgraph.nodes)) dropLegacyNulls(subgraph.nodes)
+  dropLegacySlotIndexNulls(subgraph.inputs)
+  dropLegacySlotIndexNulls(subgraph.outputs)
+  return subgraph
+}
+
+function dropLegacySlotIndexNulls(slots: unknown): void {
+  if (!Array.isArray(slots)) return
+  for (const slot of slots) {
+    if (isRecord(slot) && slot.slot_index === null) delete slot.slot_index
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }
 
 function getLinks(graph: WorkflowGraph) {
@@ -36,8 +76,8 @@ function getLinks(graph: WorkflowGraph) {
   const parentIds = new Map<number, number | undefined>(
     graph.extra?.linkExtensions?.map(({ id: extensionId, parentId }) => [
       Number(extensionId),
-      parentId
-    ])
+      parentId,
+    ]),
   )
   return (graph.links ?? []).map((entry) => {
     if (!Array.isArray(entry)) return entry
@@ -49,7 +89,7 @@ function getLinks(graph: WorkflowGraph) {
       target_id,
       target_slot,
       type,
-      parentId: parentIds.get(id)
+      parentId: parentIds.get(id),
     }
     return { ...link, ...presentation?.[id] }
   })
@@ -57,6 +97,9 @@ function getLinks(graph: WorkflowGraph) {
 
 interface NestedSubgraph {
   id: string
+  nodes?: unknown
+  inputs?: unknown
+  outputs?: unknown
   definitions?: { subgraphs?: NestedSubgraph[] }
 }
 

@@ -2,12 +2,12 @@ import { FirebaseError } from 'firebase/app'
 import { AuthErrorCodes } from 'firebase/auth'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import type { ErrorRecoveryStrategy } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
-import { useDialogService } from '@/services/dialogService'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useDialogService } from '@/services/dialogService'
 
 /**
  * Password update with recovery from Firebase auth/requires-recent-login:
@@ -30,7 +30,7 @@ export function useUpdatePassword(requestSignIn: () => Promise<boolean>) {
       const confirmed = await dialogService.confirm({
         title: t('auth.reauthRequired.title'),
         message: t('auth.reauthRequired.message'),
-        type: 'default'
+        type: 'default',
       })
 
       if (!confirmed) {
@@ -42,7 +42,7 @@ export function useUpdatePassword(requestSignIn: () => Promise<boolean>) {
       if (await requestSignIn()) {
         await retry(...args)
       }
-    }
+    },
   }
 
   return wrapWithErrorHandlingAsync(
@@ -50,11 +50,11 @@ export function useUpdatePassword(requestSignIn: () => Promise<boolean>) {
       await authStore.updatePassword(newPassword)
       toast.success(t('auth.passwordUpdate.success'), {
         description: t('auth.passwordUpdate.successDetail'),
-        duration: 5000
+        duration: 5000,
       })
     },
     reportError,
     undefined,
-    [reauthenticationRecovery]
+    [reauthenticationRecovery],
   )
 }

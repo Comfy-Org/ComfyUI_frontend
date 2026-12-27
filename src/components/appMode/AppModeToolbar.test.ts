@@ -17,9 +17,9 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
-      linearMode: { appModeToolbar: { buildAnApp: BUILD_AN_APP } }
-    }
-  }
+      linearMode: { appModeToolbar: { buildAnApp: BUILD_AN_APP } },
+    },
+  },
 })
 
 function renderToolbar() {
@@ -28,9 +28,9 @@ function renderToolbar() {
     global: {
       plugins: [i18n],
       stubs: {
-        WorkflowActionsDropdown: true
-      }
-    }
+        WorkflowActionsDropdown: true,
+      },
+    },
   })
   return { ...result, user }
 }
@@ -65,7 +65,7 @@ describe('AppModeToolbar', () => {
     renderToolbar()
 
     expect(
-      screen.queryByRole('button', { name: BUILD_AN_APP })
+      screen.queryByRole('button', { name: BUILD_AN_APP }),
     ).not.toBeInTheDocument()
   })
 })

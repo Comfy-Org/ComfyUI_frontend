@@ -22,7 +22,7 @@ describe('documentation package manager', () => {
     ['npm -w @comfyorg/website run build', [1]],
     ['pnpm install\npnpm exec playwright test\npnpx vitest', []],
     ['the npm registry hosts it', []],
-    ['@scope/npm install-helper', []]
+    ['@scope/npm install-helper', []],
   ] as const)('finds npm commands in %j', ([text, lines]) => {
     expect(npmCommandLines(text)).toEqual(lines)
   })
@@ -31,10 +31,10 @@ describe('documentation package manager', () => {
     const offenders = trackedFiles('*.md', '*.mdx')
       .filter(
         (file) =>
-          !AGENT_TOOLING_PREFIXES.some((prefix) => file.startsWith(prefix))
+          !AGENT_TOOLING_PREFIXES.some((prefix) => file.startsWith(prefix)),
       )
       .flatMap((file) =>
-        npmCommandLines(readTracked(file)).map((line) => `${file}:${line}`)
+        npmCommandLines(readTracked(file)).map((line) => `${file}:${line}`),
       )
 
     expect(offenders).toEqual([])

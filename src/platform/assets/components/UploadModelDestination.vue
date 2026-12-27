@@ -34,12 +34,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import RadioGroup from '@comfyorg/design-system/radio-group/RadioGroup'
 import RadioGroupItem from '@comfyorg/design-system/radio-group/RadioGroupItem'
+import { computed, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
 
 const { disabled = false, buildOffered = false } = defineProps<{
@@ -58,7 +58,7 @@ const labelId = useId()
 
 const options = computed<{ value: UploadDestination; label: string }[]>(() => [
   { value: 'library', label: t('assetBrowser.fileUpload.toLibrary') },
-  { value: 'deployment', label: t('assetBrowser.fileUpload.toDeployment') }
+  { value: 'deployment', label: t('assetBrowser.fileUpload.toDeployment') },
 ])
 
 function choose(value: unknown) {

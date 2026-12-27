@@ -1,10 +1,9 @@
+import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Locator, Page } from '@playwright/test'
 
-import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import { TestIds } from '@e2e/fixtures/selectors'
-
-/** Drives a node's appearance the way a user does: toolbox colour, menu shape. */
+/** Drives a node's appearance the way a user does: toolbox color, menu shape. */
 export class NodeAppearanceEditor {
   private readonly contextMenu: ContextMenu
   private readonly vueNodes: VueNodeHelpers
@@ -20,13 +19,13 @@ export class NodeAppearanceEditor {
 
   async backgroundColor(nodeId: number | string): Promise<string> {
     return this.wrapper(nodeId).evaluate(
-      (element) => getComputedStyle(element).backgroundColor
+      (element) => getComputedStyle(element).backgroundColor,
     )
   }
 
   async borderRadius(nodeId: number | string): Promise<string> {
     return this.wrapper(nodeId).evaluate(
-      (element) => getComputedStyle(element).borderTopLeftRadius
+      (element) => getComputedStyle(element).borderTopLeftRadius,
     )
   }
 

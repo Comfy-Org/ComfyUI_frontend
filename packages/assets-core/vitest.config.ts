@@ -12,8 +12,8 @@ export default defineConfig({
         statements: 69,
         branches: 60,
         functions: 67,
-        lines: 70
-      }
+        lines: 70,
+      },
     },
     mockReset: true,
     restoreMocks: true,
@@ -24,7 +24,7 @@ export default defineConfig({
     setupFiles: [
       '../../vitest.console.setup.ts',
       '../../vitest.network.setup.ts',
-      '../../vitest.timer.setup.ts'
-    ]
-  }
+      '../../vitest.timer.setup.ts',
+    ],
+  },
 })

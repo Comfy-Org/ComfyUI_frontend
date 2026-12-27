@@ -30,7 +30,7 @@ export async function initTelemetry(): Promise<void> {
       { SyftTelemetryProvider },
       { CustomerIoTelemetryProvider },
       { DatadogRumTelemetryProvider },
-      { SentryTelemetryProvider }
+      { SentryTelemetryProvider },
     ] = await Promise.all([
       import('@comfyorg/telemetry/TelemetryRegistry'),
       import('./providers/cloud/MixpanelTelemetryProvider'),
@@ -41,7 +41,7 @@ export async function initTelemetry(): Promise<void> {
       import('./providers/cloud/SyftTelemetryProvider'),
       import('./providers/cloud/CustomerIoTelemetryProvider'),
       import('./providers/cloud/DatadogRumTelemetryProvider'),
-      import('./providers/cloud/SentryTelemetryProvider')
+      import('./providers/cloud/SentryTelemetryProvider'),
     ])
 
     const registry = new TelemetryRegistry()

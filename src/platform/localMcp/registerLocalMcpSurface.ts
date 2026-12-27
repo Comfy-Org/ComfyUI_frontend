@@ -4,7 +4,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud } from '@/platform/distribution/types'
 import {
   LOCAL_MCP_TAB_ID,
-  useLocalMcpSidebarTab
+  useLocalMcpSidebarTab,
 } from '@/platform/localMcp/useLocalMcpSidebarTab'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -25,7 +25,7 @@ export function registerLocalMcpSurface() {
     () => flags.localMcpConnectEnabled,
     (enabled) => {
       const registered = sidebarTabStore.sidebarTabs.some(
-        (tab) => tab.id === LOCAL_MCP_TAB_ID
+        (tab) => tab.id === LOCAL_MCP_TAB_ID,
       )
       if (enabled && !registered) {
         sidebarTabStore.registerSidebarTab(useLocalMcpSidebarTab())
@@ -36,6 +36,6 @@ export function registerLocalMcpSurface() {
         store.stopWatching()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

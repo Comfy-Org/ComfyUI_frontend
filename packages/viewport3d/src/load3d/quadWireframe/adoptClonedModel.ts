@@ -16,7 +16,7 @@ export function adoptClonedModel(
   clone: THREE.Object3D,
   source: THREE.Object3D,
   sourceOriginals: MaterialMap,
-  cloneOriginals?: MaterialMap
+  cloneOriginals?: MaterialMap,
 ): void {
   const overlays: THREE.Object3D[] = []
   clone.traverse((child) => {

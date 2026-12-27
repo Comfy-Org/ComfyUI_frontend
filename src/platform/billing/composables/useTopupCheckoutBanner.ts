@@ -1,68 +1,61 @@
+import {
+  selectTopupCheckoutBanner,
+  topupCheckoutBannerKey,
+} from '@comfyorg/account-core/billing'
+import type { TopupCheckoutSnapshot } from '@comfyorg/account-core/billing'
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   useAsyncState,
   useDocumentVisibility,
-  useIntervalFn
+  useIntervalFn,
 } from '@vueuse/core'
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import {
-  selectTopupCheckoutBanner,
-  topupCheckoutBannerKey
-} from '@comfyorg/account-core/billing'
-import type { TopupCheckoutSnapshot } from '@comfyorg/account-core/billing'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 const CREDITS_APPLYING_POLL_MS = 5_000
 
 const NO_CHECKOUTS: TopupCheckoutSnapshot = {
   newestSessionId: null,
-  checkouts: []
+  checkouts: [],
 }
 
 export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
   const workspaceStore = useWorkspaceIdentity()
   const workspaceScope = () =>
     `${workspaceStore.workspaceTransitionGeneration}:${workspaceStore.activeWorkspaceId}`
-  const reportedSessions = new Set<string>()
-  let listFailureOpen = false
+  const reportedFailures = new Set<string>()
   let refreshQueued = false
 
   function reportCheckoutReadFailure(error: unknown, key: string) {
-    if (key === 'list') {
-      if (listFailureOpen) return
-      listFailureOpen = true
-    } else if (reportedSessions.has(key)) {
-      return
-    } else {
-      reportedSessions.add(key)
-    }
+    const routing = transientReadReporting(error)
+    const budgetKey = `${key}:${routing.sentryMode ?? 'sentry'}`
+    if (reportedFailures.has(budgetKey)) return
+    reportedFailures.add(budgetKey)
     reportError(error, {
       errorType: 'topup_checkout_read_failed',
-      surface: 'billing'
+      surface: 'billing',
+      ...routing,
     })
   }
 
   async function readTopupCheckouts(): Promise<TopupCheckoutSnapshot> {
     const launchedScope = workspaceScope()
-    let listed: Awaited<ReturnType<typeof billingApi.listTopupCheckouts>>
-    try {
-      listed = await billingApi.listTopupCheckouts()
-      listFailureOpen = false
-    } catch (error) {
-      reportCheckoutReadFailure(error, 'list')
-      throw error
-    }
-    const { checkouts } = listed
+    const { checkouts } = await billingApi.listTopupCheckouts()
     const reads = await Promise.allSettled(
-      checkouts.map(({ session_id }) => billingApi.getTopupCheckout(session_id))
+      checkouts.map(({ session_id }) =>
+        billingApi.getTopupCheckout(session_id),
+      ),
     )
+    reportedFailures.delete('list:sentry')
+    reportedFailures.delete('list:never')
     if (workspaceScope() !== launchedScope) return read.state.value
     const lastKnown = new Map(
-      read.state.value.checkouts.map((known) => [known.session_id, known])
+      read.state.value.checkouts.map((known) => [known.session_id, known]),
     )
     return {
       newestSessionId: checkouts[0]?.session_id ?? null,
@@ -73,27 +66,28 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
         reportCheckoutReadFailure(result.reason, sessionId)
         const known = lastKnown.get(sessionId)
         return known ? [known] : []
-      })
+      }),
     }
   }
 
   const read = useAsyncState(readTopupCheckouts, NO_CHECKOUTS, {
     immediate: false,
-    resetOnExecute: false
+    resetOnExecute: false,
+    onError: (error) => reportCheckoutReadFailure(error, 'list'),
   })
   const dismissed = shallowRef<ReadonlySet<string>>(new Set())
 
   const banner = computed(() =>
     toValue(enabled)
       ? selectTopupCheckoutBanner(read.state.value, dismissed.value)
-      : null
+      : null,
   )
 
   function dismiss() {
     if (!banner.value) return
     dismissed.value = new Set([
       ...dismissed.value,
-      topupCheckoutBannerKey(banner.value)
+      topupCheckoutBannerKey(banner.value),
     ])
   }
 
@@ -113,15 +107,15 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
   })
 
   const poll = useIntervalFn(executeRead, CREDITS_APPLYING_POLL_MS, {
-    immediate: false
+    immediate: false,
   })
   watch(
     () =>
       toValue(enabled) &&
       read.state.value.checkouts.some(
-        ({ state }) => state === 'credits_applying'
+        ({ state }) => state === 'credits_applying',
       ),
-    (applying) => (applying ? poll.resume() : poll.pause())
+    (applying) => (applying ? poll.resume() : poll.pause()),
   )
 
   watch(workspaceScope, () => {

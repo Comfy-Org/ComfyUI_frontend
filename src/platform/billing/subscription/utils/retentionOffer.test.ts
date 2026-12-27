@@ -4,7 +4,7 @@ import type { RetentionOfferEvent, RetentionOfferPhase } from './retentionOffer'
 import {
   discountedAmount,
   outcomeOnClose,
-  reduceRetentionOffer
+  reduceRetentionOffer,
 } from './retentionOffer'
 
 const phases: RetentionOfferPhase[] = [
@@ -14,7 +14,7 @@ const phases: RetentionOfferPhase[] = [
   'failed',
   'declined',
   'expired',
-  'unconfirmed'
+  'unconfirmed',
 ]
 
 const transitions: Record<
@@ -24,13 +24,13 @@ const transitions: Record<
   acceptRequested: {
     offered: 'accepting',
     failed: 'accepting',
-    unconfirmed: 'accepting'
+    unconfirmed: 'accepting',
   },
   applied: { accepting: 'applied' },
   rejected: { accepting: 'failed' },
   declined: { accepting: 'declined' },
   expired: { offered: 'expired', accepting: 'expired' },
-  unconfirmed: { accepting: 'unconfirmed' }
+  unconfirmed: { accepting: 'unconfirmed' },
 }
 
 const events: RetentionOfferEvent[] = [
@@ -39,15 +39,15 @@ const events: RetentionOfferEvent[] = [
   { type: 'rejected' },
   { type: 'declined' },
   { type: 'expired' },
-  { type: 'unconfirmed' }
+  { type: 'unconfirmed' },
 ]
 
 const cases = phases.flatMap((phase) =>
   events.map((event) => ({
     phase,
     event,
-    expected: transitions[event.type][phase] ?? phase
-  }))
+    expected: transitions[event.type][phase] ?? phase,
+  })),
 )
 
 describe('reduceRetentionOffer', () => {
@@ -55,7 +55,7 @@ describe('reduceRetentionOffer', () => {
     '$event.type from $phase leads to $expected',
     ({ phase, event, expected }) => {
       expect(reduceRetentionOffer(phase, event)).toBe(expected)
-    }
+    },
   )
 })
 
@@ -67,7 +67,7 @@ describe('outcomeOnClose', () => {
     { phase: 'expired', outcome: 'dismissed' },
     { phase: 'accepting', outcome: 'pending' },
     { phase: 'unconfirmed', outcome: 'pending' },
-    { phase: 'applied', outcome: 'retained' }
+    { phase: 'applied', outcome: 'retained' },
   ] as const)('closing from $phase is $outcome', ({ phase, outcome }) => {
     expect(outcomeOnClose(phase)).toBe(outcome)
   })
@@ -77,7 +77,7 @@ describe('discountedAmount', () => {
   it.for([
     { amount: 2000, percent: 30, expected: 1400 },
     { amount: 999, percent: 30, expected: 699 },
-    { amount: 2000, percent: 0, expected: 2000 }
+    { amount: 2000, percent: 0, expected: 2000 },
   ])('$percent% off $amount is $expected', ({ amount, percent, expected }) => {
     expect(discountedAmount(amount, { percent_off: percent })).toBe(expected)
   })

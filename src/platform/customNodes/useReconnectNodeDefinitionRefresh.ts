@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until, useEventListener, useIntervalFn } from '@vueuse/core'
 import { delay } from 'es-toolkit'
 import { getCurrentScope, watch } from 'vue'
@@ -6,13 +7,12 @@ import type { ComputedRef } from 'vue'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { isCloud } from '@/platform/distribution/types'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { reduceAllNodes } from '@/utils/graphTraversalUtil'
 
@@ -45,7 +45,7 @@ function canvasHasRebuildablePlaceholder(): boolean {
     (found, node) =>
       found ||
       (node.last_serialization !== undefined && isRegistered(node.type)),
-    false
+    false,
   )
 }
 
@@ -53,7 +53,7 @@ async function rebuildWhenIdle(
   workflow: LoadedComfyWorkflow,
   userBusy: ComputedRef<boolean>,
   isDisposed: () => boolean,
-  reloadAnyway: boolean
+  reloadAnyway: boolean,
 ): Promise<boolean> {
   const workflowStore = useWorkflowStore()
   const isActive = () =>
@@ -72,7 +72,7 @@ async function rebuildWhenIdle(
           attempt.deferred = !(isActive() && isIdle())
           return !attempt.deferred
         },
-        keepSavedBaseline: true
+        keepSavedBaseline: true,
       })
       if (rebuilt || !attempt.deferred) return true
     }
@@ -86,7 +86,7 @@ function reportRefreshFailure(error: unknown): void {
   reportError(error, {
     surface: 'graph',
     errorType: 'failure_refreshing_node_definitions_after_reconnect',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -98,8 +98,8 @@ async function refreshNodeDefinitions(): Promise<boolean> {
     {
       errorHandler: (error) => {
         throw error
-      }
-    }
+      },
+    },
   )
   if (reloaded === false) return false
   return !(hooksOwed && extensionStore.areNodeDefHooksOwed())
@@ -142,7 +142,7 @@ export function useReconnectNodeDefinitionRefresh() {
 
   async function refreshAndRebuild(
     restarted: boolean,
-    reloadAnyway: boolean
+    reloadAnyway: boolean,
   ): Promise<'settled' | 'refused' | 'deferred'> {
     if (isDisposed()) return 'settled'
     if (restarted || (await serverAddedNodeTypes())) {

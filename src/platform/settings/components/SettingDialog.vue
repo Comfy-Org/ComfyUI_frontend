@@ -83,7 +83,7 @@
         :class="
           cn(
             'flex min-h-0 flex-1 flex-col',
-            isWorkspaceCategoryActive && 'px-6'
+            isWorkspaceCategoryActive && 'px-6',
           )
         "
         @scroll.capture="handlePanelScroll"
@@ -116,33 +116,33 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
-import SettingsWorkspaceHeader from '@/platform/settings/components/SettingsWorkspaceHeader.vue'
-import CurrentUserMessage from '@/platform/localUsers/CurrentUserMessage.vue'
 import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
 import NavItem from '@comfyorg/design-system/navigation/NavItem'
 import NavTitle from '@comfyorg/design-system/navigation/NavTitle'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
-import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
-import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
-import { cn } from '@comfyorg/tailwind-utils'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import ThemePresetMessage from '@/platform/theme/ThemePresetMessage.vue'
-import SettingsPanel from '@/platform/settings/components/SettingsPanel.vue'
-import { useSettingSearch } from '@/platform/settings/composables/useSettingSearch'
-import { useSettingUI } from '@/platform/settings/composables/useSettingUI'
-import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
-import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import type {
   ISettingGroup,
   SettingDialogProps,
-  SettingParams
+  SettingParams,
 } from '@comfyorg/settings-core/types'
+import { cn } from '@comfyorg/tailwind-utils'
+import { storeToRefs } from 'pinia'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+
 import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
+import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
+import CurrentUserMessage from '@/platform/localUsers/CurrentUserMessage.vue'
+import SettingsPanel from '@/platform/settings/components/SettingsPanel.vue'
+import SettingsWorkspaceHeader from '@/platform/settings/components/SettingsWorkspaceHeader.vue'
+import { useSettingSearch } from '@/platform/settings/composables/useSettingSearch'
+import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
+import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
+import { useSettingUI } from '@/platform/settings/composables/useSettingUI'
+import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+import ThemePresetMessage from '@/platform/theme/ThemePresetMessage.vue'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { flattenTree } from '@/utils/treeUtil'
 
 const { onClose, defaultPanel, scrollToSettingId, navigationRequestId } =
@@ -156,7 +156,7 @@ const {
   navGroups,
   unifiedBillingSettingsEnabled,
   findCategoryByKey,
-  findPanelByKey
+  findPanelByKey,
 } = useSettingUI(defaultPanel, scrollToSettingId)
 
 const {
@@ -165,7 +165,7 @@ const {
   searchResultsCategories,
   matchedNavItemKeys,
   handleSearch: handleSearchBase,
-  getSearchResults
+  getSearchResults,
 } = useSettingSearch()
 
 const { fetchBalance } = useBillingContext()
@@ -176,18 +176,18 @@ const activeCategoryKey = ref<string | null>(defaultCategory.value?.key ?? null)
 const WORKSPACE_CATEGORY_KEYS = new Set([
   'workspace',
   'workspace-members',
-  'workspace-allowlist'
+  'workspace-allowlist',
 ])
 const closeButtonVariant = computed(() =>
-  unifiedBillingSettingsEnabled.value ? 'textonly' : undefined
+  unifiedBillingSettingsEnabled.value ? 'textonly' : undefined,
 )
 const closeIcon = computed(() =>
-  unifiedBillingSettingsEnabled.value ? 'icon-[lucide--x]' : undefined
+  unifiedBillingSettingsEnabled.value ? 'icon-[lucide--x]' : undefined,
 )
 const isWorkspaceCategoryActive = computed(
   () =>
     activeCategoryKey.value !== null &&
-    WORKSPACE_CATEGORY_KEYS.has(activeCategoryKey.value)
+    WORKSPACE_CATEGORY_KEYS.has(activeCategoryKey.value),
 )
 const { workspaceName } = storeToRefs(useTeamWorkspaceStore())
 const { activeSummary } = storeToRefs(useWorkspaceBillingStateStore())
@@ -204,8 +204,8 @@ const navItems = computed(() => navGroups.value.flatMap((group) => group.items))
 const searchableNavItems = computed(() =>
   navItems.value.map((item) => ({
     key: item.id,
-    label: item.label
-  }))
+    label: item.label,
+  })),
 )
 
 watch(navItems, (items) => {
@@ -236,7 +236,7 @@ watch(
         return node && categories.has(node.label)
       })
     activeCategoryKey.value = firstMatch?.id ?? null
-  }
+  },
 )
 
 const activeSettingCategory = computed<SettingTreeNode | null>(() => {
@@ -267,7 +267,7 @@ function sortedGroups(category: SettingTreeNode): ISettingGroup[] {
         const sortOrderA = a.sortOrder ?? 0
         const sortOrderB = b.sortOrder ?? 0
         return sortOrderB - sortOrderA
-      })
+      }),
     }))
 }
 
@@ -295,7 +295,7 @@ if (scrollToSettingId) {
     () => {
       void nextTick(() => {
         const el = document.querySelector(
-          `[data-setting-id="${CSS.escape(scrollToSettingId)}"]`
+          `[data-setting-id="${CSS.escape(scrollToSettingId)}"]`,
         )
         if (!el) return
         stopScrollWatch()
@@ -304,11 +304,11 @@ if (scrollToSettingId) {
         el.addEventListener(
           'animationend',
           () => el.classList.remove('setting-highlight'),
-          { once: true }
+          { once: true },
         )
       })
     },
-    { immediate: true }
+    { immediate: true },
   )
   onBeforeUnmount(stopScrollWatch)
 }

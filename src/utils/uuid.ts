@@ -41,7 +41,7 @@ export function createUuidv4(): UUID {
       (
         Number(a) ^
         ((random[i++] * 3.725_290_298_461_914e-9) >> (Number(a) * 0.25))
-      ).toString(16)
+      ).toString(16),
     )
   }
   throw new UuidGenerationError('Web Crypto is required to generate a UUID')

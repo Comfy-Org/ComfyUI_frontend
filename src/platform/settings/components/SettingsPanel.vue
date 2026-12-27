@@ -17,8 +17,9 @@
 
 <script setup lang="ts">
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
-import SettingGroup from '@/platform/settings/components/SettingGroup.vue'
 import type { ISettingGroup } from '@comfyorg/settings-core/types'
+
+import SettingGroup from '@/platform/settings/components/SettingGroup.vue'
 
 const props = defineProps<{
   settingGroups: ISettingGroup[]

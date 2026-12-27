@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -10,12 +10,12 @@ import UserSelectView from './UserSelectView.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 const mockRouterPush = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('vue-router'), () => ({
-  useRouter: () => ({ push: mockRouterPush })
+  useRouter: () => ({ push: mockRouterPush }),
 }))
 
 let userStoreMock: ReturnType<typeof useUserStore>
@@ -23,15 +23,15 @@ let userStoreMock: ReturnType<typeof useUserStore>
 vi.mock<unknown>(import('@/views/templates/BaseViewTemplate.vue'), () => ({
   default: {
     name: 'BaseViewTemplate',
-    template: '<div><slot /></div>'
-  }
+    template: '<div><slot /></div>',
+  },
 }))
 
 const mountView = () =>
   render(UserSelectView, {
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
 describe('UserSelectView', () => {
@@ -45,7 +45,7 @@ describe('UserSelectView', () => {
     mountView()
 
     await waitFor(() =>
-      expect(userStoreMock.initialize).toHaveBeenCalledTimes(1)
+      expect(userStoreMock.initialize).toHaveBeenCalledTimes(1),
     )
   })
 
@@ -53,7 +53,7 @@ describe('UserSelectView', () => {
     mountView()
 
     expect(
-      screen.getByRole('combobox', { name: 'userSelect.existingUser:' })
+      screen.getByRole('combobox', { name: 'userSelect.existingUser:' }),
     ).toBeInTheDocument()
   })
 
@@ -61,7 +61,7 @@ describe('UserSelectView', () => {
     mountView()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'userSelect.next' })
+      screen.getByRole('button', { name: 'userSelect.next' }),
     )
 
     expect(await screen.findByText('No user selected')).toBeInTheDocument()
@@ -76,10 +76,10 @@ describe('UserSelectView', () => {
 
     await userEvent.type(
       screen.getByPlaceholderText('userSelect.enterUsername'),
-      'bob'
+      'bob',
     )
     await userEvent.click(
-      screen.getByRole('button', { name: 'userSelect.next' })
+      screen.getByRole('button', { name: 'userSelect.next' }),
     )
 
     expect(userStoreMock.createUser).toHaveBeenCalledWith('bob')
@@ -93,11 +93,11 @@ describe('UserSelectView', () => {
 
     await userEvent.type(
       screen.getByPlaceholderText('userSelect.enterUsername'),
-      'bob'
+      'bob',
     )
 
     expect(
-      await screen.findByText('User "bob" already exists')
+      await screen.findByText('User "bob" already exists'),
     ).toBeInTheDocument()
   })
 
@@ -107,10 +107,10 @@ describe('UserSelectView', () => {
 
     await userEvent.type(
       screen.getByPlaceholderText('userSelect.enterUsername'),
-      'bob'
+      'bob',
     )
     await userEvent.click(
-      screen.getByRole('button', { name: 'userSelect.next' })
+      screen.getByRole('button', { name: 'userSelect.next' }),
     )
 
     expect(await screen.findByText('boom')).toBeInTheDocument()

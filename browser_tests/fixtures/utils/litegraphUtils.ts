@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
-import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { SerialisableLLink } from '@comfyorg/graph-model/serialisation'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerialisableLLink } from '@comfyorg/graph-model/serialisation'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { ClipboardHelper } from '@e2e/fixtures/helpers/ClipboardHelper'
-import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
 import type { Position, Size } from '@e2e/fixtures/types'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly canvasOps: CanvasHelper
@@ -32,7 +31,7 @@ type ComfyPageHost = ComfyPageCore & {
 export const getMiddlePoint = (pos1: Position, pos2: Position) => {
   return {
     x: (pos1.x + pos2.x) / 2,
-    y: (pos1.y + pos2.y) / 2
+    y: (pos1.y + pos2.y) / 2,
   }
 }
 
@@ -40,7 +39,7 @@ export class SubgraphSlotReference {
   constructor(
     readonly type: 'input' | 'output',
     readonly slotName: string,
-    readonly comfyPage: ComfyPageHost
+    readonly comfyPage: ComfyPageHost,
   ) {}
 
   async getPosition(): Promise<Position> {
@@ -51,7 +50,7 @@ export class SubgraphSlotReference {
         // Check if we're in a subgraph (subgraphs have inputNode property)
         if (!('inputNode' in currentGraph)) {
           throw new Error(
-            'Not in a subgraph - this method only works inside subgraphs'
+            'Not in a subgraph - this method only works inside subgraphs',
           )
         }
 
@@ -72,12 +71,12 @@ export class SubgraphSlotReference {
 
         return window.app!.canvasPosToClientPos([slot.pos[0], slot.pos[1]])
       },
-      [this.type, this.slotName] as const
+      [this.type, this.slotName] as const,
     )
 
     return {
       x: pos[0],
-      y: pos[1]
+      y: pos[1],
     }
   }
 
@@ -89,7 +88,7 @@ export class SubgraphSlotReference {
         // Check if we're in a subgraph (subgraphs have inputNode property)
         if (!('inputNode' in currentGraph)) {
           throw new Error(
-            'Not in a subgraph - this method only works inside subgraphs'
+            'Not in a subgraph - this method only works inside subgraphs',
           )
         }
 
@@ -98,15 +97,15 @@ export class SubgraphSlotReference {
 
         return window.app!.canvasPosToClientPos([
           node.emptySlot.pos[0],
-          node.emptySlot.pos[1]
+          node.emptySlot.pos[1],
         ])
       },
-      [this.type] as const
+      [this.type] as const,
     )
 
     return {
       x: pos[0],
-      y: pos[1]
+      y: pos[1],
     }
   }
 }
@@ -115,7 +114,7 @@ class NodeSlotReference {
   constructor(
     readonly type: 'input' | 'output',
     readonly index: number,
-    readonly node: NodeReference
+    readonly node: NodeReference,
   ) {}
   async getPosition() {
     const pos: [number, number] = await this.node.comfyPage.page.evaluate(
@@ -131,11 +130,11 @@ class NodeSlotReference {
         // progress bar shifting it off (0,0)).
         return window.app!.canvasPosToClientPos([rawPos[0], rawPos[1]])
       },
-      [this.type, this.node.id, this.index] as const
+      [this.type, this.node.id, this.index] as const,
     )
     return {
       x: pos[0],
-      y: pos[1]
+      y: pos[1],
     }
   }
   async getLinkCount() {
@@ -148,7 +147,7 @@ class NodeSlotReference {
         }
         return node.outputs[index].links?.length ?? 0
       },
-      [this.type, this.node.id, this.index] as const
+      [this.type, this.node.id, this.index] as const,
     )
   }
   async expectLinkCount(expected: number, message?: string): Promise<void> {
@@ -165,7 +164,7 @@ class NodeSlotReference {
           node.disconnectOutput(index)
         }
       },
-      [this.type, this.node.id, this.index] as const
+      [this.type, this.node.id, this.index] as const,
     )
   }
 
@@ -192,10 +191,10 @@ class NodeSlotReference {
           target_id: link.target_id,
           target_slot: link.target_slot,
           type: link.type,
-          parentId: link.parentId
+          parentId: link.parentId,
         }
       },
-      [this.type, this.node.id, this.index] as const
+      [this.type, this.node.id, this.index] as const,
     )
   }
 }
@@ -203,7 +202,7 @@ class NodeSlotReference {
 class NodeWidgetReference {
   constructor(
     readonly index: number,
-    readonly node: NodeReference
+    readonly node: NodeReference,
   ) {}
 
   /**
@@ -224,18 +223,18 @@ class NodeWidgetReference {
         const [x, y, w, _h] = node.getBounding()
         const pos = window.app!.canvasPosToClientPos([
           x + w / 2,
-          y + window.LiteGraph!['NODE_TITLE_HEIGHT'] + widget.last_y + 1
+          y + window.LiteGraph!['NODE_TITLE_HEIGHT'] + widget.last_y + 1,
         ])
         return pos.every(Number.isFinite) ? pos : null
       },
-      [this.node.id, this.index] as const
+      [this.node.id, this.index] as const,
     )
     const pos = await position.jsonValue()
     await position.dispose()
     if (!pos) throw new Error('Widget position is unavailable')
     return {
       x: pos[0],
-      y: pos[1]
+      y: pos[1],
     }
   }
 
@@ -251,21 +250,21 @@ class NodeWidgetReference {
         if (!widget) throw new Error(`Widget ${index} not found.`)
 
         const slot = node.inputs.find(
-          (slot) => slot.widget?.name === widget.name
+          (slot) => slot.widget?.name === widget.name,
         )
         if (!slot) throw new Error(`Socket ${widget.name} not found.`)
 
         const [x, y] = node.getBounding()
         return window.app!.canvasPosToClientPos([
           x + slot.pos![0],
-          y + slot.pos![1] + window.LiteGraph!['NODE_TITLE_HEIGHT']
+          y + slot.pos![1] + window.LiteGraph!['NODE_TITLE_HEIGHT'],
         ])
       },
-      [this.node.id, this.index] as const
+      [this.node.id, this.index] as const,
     )
     return {
       x: pos[0],
-      y: pos[1]
+      y: pos[1],
     }
   }
 
@@ -287,7 +286,7 @@ class NodeWidgetReference {
   async fillNumber(value: number, name?: string) {
     const { comfyPage } = this.node
     const isVueNodes = await comfyPage.page.evaluate(() =>
-      window.app!.extensionManager.setting.get('Comfy.VueNodes.Enabled')
+      window.app!.extensionManager.setting.get('Comfy.VueNodes.Enabled'),
     )
     if (isVueNodes) {
       const input = comfyPage.vueNodes
@@ -305,7 +304,7 @@ class NodeWidgetReference {
     const pos = await this.getPosition()
     await this.node.comfyPage.canvasOps.dragAndDrop(pos, {
       x: pos.x + delta,
-      y: pos.y
+      y: pos.y,
     })
   }
 
@@ -318,14 +317,14 @@ class NodeWidgetReference {
         if (!widget) throw new Error(`Widget ${index} not found.`)
         return widget.value
       },
-      [this.node.id, this.index] as const
+      [this.node.id, this.index] as const,
     )
   }
 }
 export class NodeReference {
   constructor(
     readonly id: NodeId,
-    readonly comfyPage: ComfyPageHost
+    readonly comfyPage: ComfyPageHost,
   ) {}
   async exists(): Promise<boolean> {
     return await this.comfyPage.page.evaluate((id) => {
@@ -349,11 +348,11 @@ export class NodeReference {
   }
   async getPosition(): Promise<Position> {
     const pos = await this.comfyPage.canvasOps.convertOffsetToCanvas(
-      await this.getProperty<[number, number]>('pos')
+      await this.getProperty<[number, number]>('pos'),
     )
     return {
       x: pos[0],
-      y: pos[1]
+      y: pos[1],
     }
   }
   async getBounding(): Promise<Position & Size> {
@@ -366,7 +365,7 @@ export class NodeReference {
       x,
       y,
       width,
-      height
+      height,
     }
   }
   /** Page-space bounds of the node's current pos and size, title bar included. */
@@ -391,7 +390,7 @@ export class NodeReference {
     const size = await this.getProperty<[number, number]>('size')
     return {
       width: size[0],
-      height: size[1]
+      height: size[1],
     }
   }
   async getFlags(): Promise<{ collapsed?: boolean; pinned?: boolean }> {
@@ -406,10 +405,10 @@ export class NodeReference {
     delta: Position,
     options?: {
       modifiers?: ('Shift' | 'Control' | 'Alt' | 'Meta')[]
-    }
+    },
   ): Promise<void> {
     const titlePos = await this.comfyPage.canvasOps.toAbsolute(
-      await this.getTitlePosition()
+      await this.getTitlePosition(),
     )
     const target = { x: titlePos.x + delta.x, y: titlePos.y + delta.y }
     const modifiers = options?.modifiers ?? []
@@ -435,7 +434,7 @@ export class NodeReference {
    */
   async toggleCollapse() {
     const vueLocator = this.comfyPage.page.locator(
-      `[data-node-id="${this.id}"]`
+      `[data-node-id="${this.id}"]`,
     )
     if ((await vueLocator.count()) > 0) {
       await new VueNodeFixture(vueLocator).toggleCollapse()
@@ -453,7 +452,7 @@ export class NodeReference {
         if (!node) throw new Error('Node not found')
         return (node as unknown as Record<string, T>)[prop]
       },
-      [this.id, prop] as const
+      [this.id, prop] as const,
     )
   }
   /** Source of the node's first preview image once decoded, otherwise null. */
@@ -470,24 +469,30 @@ export class NodeReference {
     return new NodeSlotReference('input', index, this)
   }
   async getInputByName(name: string) {
+    return this.getSlotByName('input', name)
+  }
+  async getOutputByName(name: string) {
+    return this.getSlotByName('output', name)
+  }
+  private async getSlotByName(type: 'input' | 'output', name: string) {
     const index = await this.comfyPage.page.evaluate(
-      ([id, inputName]) => {
+      ([id, type, slotName]) => {
         const node = window.app!.canvas.graph!.getNodeById(id)
         if (!node) throw new Error(`Node ${id} not found`)
 
-        const inputIndex = node.inputs.findIndex(
-          (input) => input.name === inputName
-        )
-        if (inputIndex < 0) {
-          throw new Error(`Input "${inputName}" not found on node ${id}`)
+        const [slots, label] =
+          type === 'input' ? [node.inputs, 'Input'] : [node.outputs, 'Output']
+        const slotIndex = slots.findIndex((slot) => slot.name === slotName)
+        if (slotIndex < 0) {
+          throw new Error(`${label} "${slotName}" not found on node ${id}`)
         }
 
-        return inputIndex
+        return slotIndex
       },
-      [this.id, name] as const
+      [this.id, type, name] as const,
     )
 
-    return new NodeSlotReference('input', index, this)
+    return new NodeSlotReference(type, index, this)
   }
   async getWidget(index: number) {
     return new NodeWidgetReference(index, this)
@@ -506,7 +511,7 @@ export class NodeReference {
 
         return widgetIndex
       },
-      [this.id, name] as const
+      [this.id, name] as const,
     )
 
     return new NodeWidgetReference(index, this)
@@ -520,27 +525,27 @@ export class NodeReference {
     const position = await (await this.getWidgetByName(name)).getPosition()
     const textboxes = this.comfyPage.page.getByRole('textbox', {
       name,
-      exact: true
+      exact: true,
     })
     const boxes = await textboxes.evaluateAll((elements) =>
       elements.map((element) => {
         const { x, y, width, height } = element.getBoundingClientRect()
         return { x, y, width, height }
-      })
+      }),
     )
     const closestIndex = boxes.reduce(
       (best, box, index) => {
         const distance = Math.hypot(
           box.x + box.width / 2 - position.x,
-          box.y + box.height / 2 - position.y
+          box.y + box.height / 2 - position.y,
         )
         return distance < best.distance ? { index, distance } : best
       },
-      { index: -1, distance: Number.POSITIVE_INFINITY }
+      { index: -1, distance: Number.POSITIVE_INFINITY },
     ).index
     if (closestIndex < 0) {
       throw new Error(
-        `Text widget "${name}" for node ${this.id} was not rendered`
+        `Text widget "${name}" for node ${this.id} was not rendered`,
       )
     }
     return textboxes.nth(closestIndex)
@@ -555,7 +560,7 @@ export class NodeReference {
   }
   async expectPromotedTextWidgetValue(
     name: string,
-    value: string
+    value: string,
   ): Promise<void> {
     const widget = await this.getPromotedTextWidget(name)
     await expect(widget).toHaveValue(value)
@@ -582,7 +587,7 @@ export class NodeReference {
       button?: 'left' | 'right' | 'middle'
       modifiers?: ('Shift' | 'Control' | 'Alt' | 'Meta')[]
       moveMouseToEmptyArea?: boolean
-    }
+    },
   ) {
     let clickPos: Position
     switch (position) {
@@ -615,7 +620,7 @@ export class NodeReference {
   async duplicate(): Promise<NodeReference> {
     const getNodeIds = () =>
       this.comfyPage.page.evaluate(() =>
-        window.app!.canvas.graph!.nodes.map((node) => String(node.id))
+        window.app!.canvas.graph!.nodes.map((node) => String(node.id)),
       )
     const existingIds = new Set(await getNodeIds())
 
@@ -636,26 +641,26 @@ export class NodeReference {
   async connectWidget(
     originSlotIndex: number,
     targetNode: NodeReference,
-    targetWidgetIndex: number
+    targetWidgetIndex: number,
   ) {
     const originSlot = await this.getOutput(originSlotIndex)
     const targetWidget = await targetNode.getWidget(targetWidgetIndex)
     await this.comfyPage.canvasOps.dragAndDrop(
       await originSlot.getPosition(),
-      await targetWidget.getSocketPosition()
+      await targetWidget.getSocketPosition(),
     )
     return originSlot
   }
   async connectOutput(
     originSlotIndex: number,
     targetNode: NodeReference,
-    targetSlotIndex: number
+    targetSlotIndex: number,
   ) {
     const originSlot = await this.getOutput(originSlotIndex)
     const targetSlot = await targetNode.getInput(targetSlotIndex)
     await this.comfyPage.canvasOps.dragAndDrop(
       await originSlot.getPosition(),
-      await targetSlot.getPosition()
+      await targetSlot.getPosition(),
     )
     return originSlot
   }
@@ -675,7 +680,7 @@ export class NodeReference {
       await this.comfyPage.nodeOps.getNodeRefsByTitle('New Subgraph')
     if (nodes.length !== 1) {
       throw new Error(
-        `Did not find single subgraph node (found=${nodes.length})`
+        `Did not find single subgraph node (found=${nodes.length})`,
       )
     }
     return nodes[0]
@@ -692,9 +697,9 @@ export class NodeReference {
       { x: nodePos.x + nodeSize.width / 2, y: nodePos.y + titleHeight + 5 },
       {
         x: nodePos.x + nodeSize.width / 2,
-        y: nodePos.y + nodeSize.height / 2
+        y: nodePos.y + nodeSize.height / 2,
       },
-      { x: nodePos.x + 20, y: nodePos.y + titleHeight + 5 }
+      { x: nodePos.x + 20, y: nodePos.y + titleHeight + 5 },
     ]
 
     // Click the enter_subgraph title button (top-right of title bar).
@@ -702,11 +707,11 @@ export class NodeReference {
     // promoted DOM widgets can overlay the body and intercept events.
     const subgraphButtonPos = {
       x: nodePos.x + nodeSize.width - 15,
-      y: nodePos.y - titleHeight / 2
+      y: nodePos.y - titleHeight / 2,
     }
 
     const graphIdBefore = await this.comfyPage.page.evaluate(
-      () => window.app!.canvas.graph?.id ?? null
+      () => window.app!.canvas.graph?.id ?? null,
     )
 
     const checkEnteredNewSubgraph = async () => {

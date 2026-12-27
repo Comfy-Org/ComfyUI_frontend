@@ -2,6 +2,7 @@ import type { Mock } from 'vitest'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createTestIdentity } from '#/testing'
+
 import type { AccountIdentity } from './identity'
 import type { LazyIdentity } from './lazyIdentity'
 import { createLazyIdentity, createUnavailableIdentity } from './lazyIdentity'
@@ -21,7 +22,7 @@ function innerIdentity() {
       return () => {
         callbacks.delete(callback)
       }
-    }
+    },
   })
   return {
     identity,
@@ -30,7 +31,7 @@ function innerIdentity() {
     subscriptions: () => subscriptions,
     subscribed: () => callbacks.size,
     whenSubscribed: () =>
-      vi.waitFor(() => expect(callbacks.size).toBeGreaterThan(0))
+      vi.waitFor(() => expect(callbacks.size).toBeGreaterThan(0)),
   }
 }
 
@@ -42,7 +43,7 @@ function leakyIdentity() {
       subscriptions += 1
       callbacks.add(callback)
       return () => undefined
-    }
+    },
   })
   return {
     identity,
@@ -50,7 +51,7 @@ function leakyIdentity() {
       callbacks.forEach((callback) => callback(user)),
     subscriptions: () => subscriptions,
     whenSubscribed: () =>
-      vi.waitFor(() => expect(callbacks.size).toBeGreaterThan(0))
+      vi.waitFor(() => expect(callbacks.size).toBeGreaterThan(0)),
   }
 }
 
@@ -69,7 +70,7 @@ async function activated(
   port: LazyIdentity<AccountUser>,
   release: () => void,
   inner: Inner,
-  user: AccountUser | null
+  user: AccountUser | null,
 ): Promise<void> {
   const activation = port.activate()
   release()
@@ -113,7 +114,7 @@ describe('createLazyIdentity', () => {
 
     expect(
       isSettled(),
-      'a subscribed but silent identity has not answered yet'
+      'a subscribed but silent identity has not answered yet',
     ).toBe(false)
     inner.fire(alice)
     await activation
@@ -126,7 +127,7 @@ describe('createLazyIdentity', () => {
       settle: async (release: () => void, inner: Inner) => {
         release()
         await inner.whenSubscribed()
-      }
+      },
     },
     {
       phase: 'active',
@@ -134,8 +135,8 @@ describe('createLazyIdentity', () => {
         release()
         await inner.whenSubscribed()
         inner.fire(alice)
-      }
-    }
+      },
+    },
   ])(
     'reuses the activation while $phase: one load, one inner subscription',
     async ({ settle }) => {
@@ -153,7 +154,7 @@ describe('createLazyIdentity', () => {
       expect(second).toBe(first)
       expect(load).toHaveBeenCalledOnce()
       expect(inner.subscriptions()).toBe(1)
-    }
+    },
   )
 
   it('forwards every inner event to every registered listener once active', async () => {
@@ -183,7 +184,7 @@ describe('createLazyIdentity', () => {
 
     expect(
       listener.mock.calls,
-      'the Firebase port replays the current user on subscribe, so the lazy port must too'
+      'the Firebase port replays the current user on subscribe, so the lazy port must too',
     ).toEqual([[bob]])
   })
 
@@ -194,32 +195,32 @@ describe('createLazyIdentity', () => {
       reach: async (port: LazyIdentity<AccountUser>) => {
         void port.activate()
       },
-      delivered: []
+      delivered: [],
     },
     {
       phase: 'awaiting the first delivery',
       reach: async (
         port: LazyIdentity<AccountUser>,
         release: () => void,
-        inner: Inner
+        inner: Inner,
       ) => {
         void port.activate()
         release()
         await inner.whenSubscribed()
       },
-      delivered: []
+      delivered: [],
     },
     {
       phase: 'active',
       reach: async (
         port: LazyIdentity<AccountUser>,
         release: () => void,
-        inner: Inner
+        inner: Inner,
       ) => {
         await activated(port, release, inner, alice)
       },
-      delivered: [[alice], [null]]
-    }
+      delivered: [[alice], [null]],
+    },
   ])(
     'deactivate while $phase leaves the inner identity unsubscribed and delivers $delivered',
     async ({ reach, delivered }) => {
@@ -237,7 +238,7 @@ describe('createLazyIdentity', () => {
 
       expect(inner.subscribed()).toBe(0)
       expect(listener.mock.calls).toEqual(delivered)
-    }
+    },
   )
 
   it('resolves an activation that deactivate interrupts before the first delivery', async () => {
@@ -251,7 +252,7 @@ describe('createLazyIdentity', () => {
 
     await expect(
       activation,
-      'the host re-checks liveness after the await, so an interrupted activation resolves'
+      'the host re-checks liveness after the await, so an interrupted activation resolves',
     ).resolves.toBeUndefined()
   })
 
@@ -285,14 +286,14 @@ describe('createLazyIdentity', () => {
     {
       failure: 'the loader rejects',
       failOnce: (load: Mock<() => Promise<AccountIdentity>>) =>
-        load.mockRejectedValueOnce(new Error('chunk failed'))
+        load.mockRejectedValueOnce(new Error('chunk failed')),
     },
     {
       failure: 'the loader throws synchronously',
       failOnce: (load: Mock<() => Promise<AccountIdentity>>) =>
         load.mockImplementationOnce(() => {
           throw new Error('chunk failed')
-        })
+        }),
     },
     {
       failure: 'the loaded identity throws on subscribe',
@@ -301,10 +302,10 @@ describe('createLazyIdentity', () => {
           createTestIdentity<AccountUser>({
             onUserChanged: () => {
               throw new Error('chunk failed')
-            }
-          })
-        )
-    }
+            },
+          }),
+        ),
+    },
   ])(
     'rejects when $failure and lets a later activation retry',
     async ({ failOnce }) => {
@@ -321,12 +322,12 @@ describe('createLazyIdentity', () => {
 
       expect(load).toHaveBeenCalledTimes(2)
       expect(inner.subscribed()).toBe(1)
-    }
+    },
   )
 
   it('delivers signed-out to listeners when the loader rejects, and still rejects activate()', async () => {
     const load = vi.fn<() => Promise<AccountIdentity>>(() =>
-      Promise.reject(new Error('chunk failed'))
+      Promise.reject(new Error('chunk failed')),
     )
     const port = createLazyIdentity(load)
     const listener = vi.fn()
@@ -339,7 +340,7 @@ describe('createLazyIdentity', () => {
 
   it('rejects activate() with the loader error even when a listener throws on the signed-out delivery', async () => {
     const load = vi.fn<() => Promise<AccountIdentity>>(() =>
-      Promise.reject(new Error('chunk failed'))
+      Promise.reject(new Error('chunk failed')),
     )
     const port = createLazyIdentity(load)
     port.onUserChanged(() => {
@@ -387,7 +388,7 @@ describe('createLazyIdentity', () => {
       () =>
         new Promise<AccountIdentity>((_resolve, reject) => {
           fail = reject
-        })
+        }),
     )
     const port = createLazyIdentity(load)
     const activation = port.activate()
@@ -415,7 +416,7 @@ describe('createLazyIdentity', () => {
     expect(load).toHaveBeenCalledTimes(2)
     expect(
       inner.subscriptions(),
-      'a cached import() resolves both activations with one identity; only the live one may subscribe'
+      'a cached import() resolves both activations with one identity; only the live one may subscribe',
     ).toBe(1)
     expect(listener.mock.calls).toEqual([[alice]])
   })
@@ -467,7 +468,7 @@ describe('createLazyIdentity', () => {
 
     expect(
       listener.mock.calls,
-      'the stale first-generation subscription must not deliver bob a second time'
+      'the stale first-generation subscription must not deliver bob a second time',
     ).toEqual([[alice], [null], [bob]])
   })
 
@@ -488,7 +489,7 @@ describe('createLazyIdentity', () => {
     const port = createLazyIdentity(load)
     const client = createSessionClient(
       { exchangeUrl: 'https://example.test/token', storage: noopStorage },
-      port
+      port,
     )
     const activation = port.activate()
     release()
@@ -516,7 +517,7 @@ describe('createUnavailableIdentity', () => {
     const identity = createUnavailableIdentity<AccountUser>()
     const client = createSessionClient(
       { exchangeUrl: 'https://example.test/token', storage: noopStorage },
-      identity
+      identity,
     )
 
     expect(client.getSnapshot().phase).toBe('signed-out')

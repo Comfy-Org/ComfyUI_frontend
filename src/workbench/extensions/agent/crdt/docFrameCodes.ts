@@ -6,7 +6,7 @@ export const SERVER_DOC_FRAME_TYPES = [
   'doc_ops_result',
   'doc_reset',
   'doc_reseed_result',
-  'awareness'
+  'awareness',
 ] as const
 
 export type ServerDocFrameType = (typeof SERVER_DOC_FRAME_TYPES)[number]
@@ -14,20 +14,29 @@ export type ServerDocFrameType = (typeof SERVER_DOC_FRAME_TYPES)[number]
 const PERMANENT_DOC_SUBSCRIBE_REFUSAL_CODES = [
   'schema_version_mismatch',
   'catalog_mismatch',
-  'unsupported'
+  'unsupported',
 ] as const
 export type PermanentDocSubscribeRefusalCode =
   (typeof PERMANENT_DOC_SUBSCRIBE_REFUSAL_CODES)[number]
 
 const PERMANENT_SUBSCRIBE_REFUSAL_CODES: ReadonlySet<string> = new Set(
-  PERMANENT_DOC_SUBSCRIBE_REFUSAL_CODES
+  PERMANENT_DOC_SUBSCRIBE_REFUSAL_CODES,
 )
 
 export function isPermanentSubscribeRefusalCode(
-  code: string
+  code: string,
 ): code is PermanentDocSubscribeRefusalCode {
   return PERMANENT_SUBSCRIBE_REFUSAL_CODES.has(code)
 }
+
+/** Catalog-known classes behind a `catalog_mismatch` refusal, plus the uncapped count. */
+export interface CatalogRefusalDetail {
+  refusedClasses?: string[]
+  refusedTotal?: number
+}
+
+export const MAX_REFUSED_CLASSES = 8
+export const MAX_REFUSED_CLASS_LENGTH = 256
 
 /** The relay uses these codes to invalidate a subscription it already confirmed. */
 export function invalidatesConfirmedSubscribe(code: unknown): boolean {
@@ -53,7 +62,7 @@ const TELEMETRY_REFUSAL_CODES: ReadonlySet<string> = new Set<
   'too_many',
   'too_large',
   'engine_mismatch',
-  'invalid_frame'
+  'invalid_frame',
 ])
 
 export type RetryableDocSubscribeRefusalTelemetryCode = AgentSyncRefusalCode
@@ -63,7 +72,7 @@ function isTelemetryRefusalCode(code: string): code is AgentSyncRefusalCode {
 }
 
 export function retryableDocSubscribeRefusalTelemetryCode(
-  code: string | undefined
+  code: string | undefined,
 ): RetryableDocSubscribeRefusalTelemetryCode {
   if (code === undefined) return 'none'
   return isTelemetryRefusalCode(code) ? code : 'other'
@@ -79,11 +88,11 @@ const RETRYABLE_RESEED_CODES: ReadonlySet<string> =
     'retry',
     'unavailable',
     'overloaded',
-    'error'
+    'error',
   ] as const)
 
 export function isRetryableReseedCode(
-  code: string | undefined
+  code: string | undefined,
 ): code is RetryableReseedCode {
   return code !== undefined && RETRYABLE_RESEED_CODES.has(code)
 }

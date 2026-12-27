@@ -1,7 +1,6 @@
-import type { Page, Route } from '@playwright/test'
-
 import type { ModelFolderInfo } from '@comfyorg/api-client/types'
 import type { ModelFile } from '@comfyorg/assets-core/schema'
+import type { Page, Route } from '@playwright/test'
 
 const modelFoldersRoutePattern = /\/api\/experiment\/models$/
 const modelFilesRoutePattern = /\/api\/experiment\/models\/([^?]+)/
@@ -43,7 +42,7 @@ export class ModelLibraryHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(this.folders)
+        body: JSON.stringify(this.folders),
       })
     }
 
@@ -63,7 +62,7 @@ export class ModelLibraryHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(files)
+        body: JSON.stringify(files),
       })
     }
 
@@ -71,7 +70,7 @@ export class ModelLibraryHelper {
   }
 
   async mockMetadata(
-    entries: Record<string, MockModelMetadata>
+    entries: Record<string, MockModelMetadata>,
   ): Promise<void> {
     Object.assign(this.metadataByModel, entries)
 
@@ -85,7 +84,7 @@ export class ModelLibraryHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(metadata ?? {})
+        body: JSON.stringify(metadata ?? {}),
       })
     }
 
@@ -108,7 +107,7 @@ export class ModelLibraryHelper {
     if (this.foldersRouteHandler) {
       await this.page.unroute(
         modelFoldersRoutePattern,
-        this.foldersRouteHandler
+        this.foldersRouteHandler,
       )
       this.foldersRouteHandler = null
     }
@@ -121,7 +120,7 @@ export class ModelLibraryHelper {
     if (this.metadataRouteHandler) {
       await this.page.unroute(
         viewMetadataRoutePattern,
-        this.metadataRouteHandler
+        this.metadataRouteHandler,
       )
       this.metadataRouteHandler = null
     }

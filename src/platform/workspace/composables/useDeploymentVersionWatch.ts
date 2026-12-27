@@ -1,7 +1,7 @@
 import {
   useDocumentVisibility,
   useEventListener,
-  useIntervalFn
+  useIntervalFn,
 } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, effectScope, toValue, watch } from 'vue'
@@ -11,13 +11,13 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   DEPLOYMENT_VERSION_FOCUS_GAP_MS,
-  DEPLOYMENT_VERSION_WATCH_MS
+  DEPLOYMENT_VERSION_WATCH_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   releaseNoticeId,
-  useReleaseNoticeStore
+  useReleaseNoticeStore,
 } from '@/platform/workspace/stores/releaseNoticeStore'
 
 const NOTICE_OWNER = 'deploymentVersionWatch'
@@ -32,7 +32,7 @@ interface VersionWatchOptions {
 
 export function useDeploymentVersionWatch({
   active,
-  reload
+  reload,
 }: VersionWatchOptions) {
   const { t } = useI18n()
   const store = useDeploymentPickStore()
@@ -61,12 +61,12 @@ export function useDeploymentVersionWatch({
   }
 
   const timer = useIntervalFn(read, DEPLOYMENT_VERSION_WATCH_MS, {
-    immediate: false
+    immediate: false,
   })
   watch(
     () => isWatching.value && visibility.value === 'visible',
     (running) => (running ? timer.resume() : timer.pause()),
-    { immediate: true }
+    { immediate: true },
   )
   useEventListener(window, 'focus', readOnReturn)
   watch(visibility, (now) => {
@@ -79,19 +79,19 @@ export function useDeploymentVersionWatch({
       return t(
         'deploymentSwitcher.deploymentChanged',
         { deployment },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
     const version = pickedDeployment.value?.release_version
     return version === undefined
       ? t(
           'deploymentSwitcher.versionChangedNoVersion',
           { deployment },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       : t(
           'deploymentSwitcher.versionChanged',
           { deployment, version },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
   }
 
@@ -110,9 +110,9 @@ export function useDeploymentVersionWatch({
           onClick: () => {
             dismissedKey = key
             toast.close(releaseNoticeId)
-          }
-        }
-      ]
+          },
+        },
+      ],
     })
   }
 

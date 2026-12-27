@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ToggleGroupRootEmits, ToggleGroupRootProps } from 'reka-ui'
 import { ToggleGroupRoot, useForwardProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { provide, toRef } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import type { ToggleGroupVariants } from './toggleGroup.variants'
 import {
   toggleGroupVariantKey,
-  toggleGroupVariants
+  toggleGroupVariants,
 } from './toggleGroup.variants'
 
 interface Props extends ToggleGroupRootProps {
@@ -36,7 +35,7 @@ function updateModelValue(value: ToggleGroupRootEmits['update:modelValue'][0]) {
 
 provide(
   toggleGroupVariantKey,
-  toRef(() => variant)
+  toRef(() => variant),
 )
 </script>
 

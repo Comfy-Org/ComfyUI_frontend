@@ -1,28 +1,28 @@
 import type {
   TemplateInfo,
-  WorkflowTemplates
+  WorkflowTemplates,
 } from '@comfyorg/api-client/templateTypes'
 
 export function makeTemplate(
-  overrides: Partial<TemplateInfo> & Pick<TemplateInfo, 'name'>
+  overrides: Partial<TemplateInfo> & Pick<TemplateInfo, 'name'>,
 ): TemplateInfo {
   return {
     description: overrides.name,
     mediaType: 'image',
     mediaSubtype: 'webp',
-    ...overrides
+    ...overrides,
   }
 }
 
 export function mockTemplateIndex(
-  templates: TemplateInfo[]
+  templates: TemplateInfo[],
 ): WorkflowTemplates[] {
   return [
     {
       moduleName: 'default',
       title: 'Test Templates',
       type: 'image',
-      templates
-    }
+      templates,
+    },
   ]
 }

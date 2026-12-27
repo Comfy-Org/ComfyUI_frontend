@@ -8,7 +8,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/**'],
-      exclude: ['src/**/*.stories.ts']
+      exclude: ['src/**/*.stories.ts'],
     },
     mockReset: true,
     restoreMocks: true,
@@ -22,9 +22,9 @@ export default defineConfig({
         settings: {
           disableIframePageLoading: true,
           disableCSSFileLoading: true,
-          disableJavaScriptFileLoading: true
-        }
-      }
+          disableJavaScriptFileLoading: true,
+        },
+      },
     },
     include: ['src/**/*.{test,spec}.ts'],
     globals: true,
@@ -33,7 +33,7 @@ export default defineConfig({
       '../../vitest.console.setup.ts',
       '../../vitest.network.setup.ts',
       '../../vitest.timer.setup.ts',
-      './vitest.setup.ts'
-    ]
-  }
+      './vitest.setup.ts',
+    ],
+  },
 })

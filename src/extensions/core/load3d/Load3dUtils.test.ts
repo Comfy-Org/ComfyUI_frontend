@@ -11,24 +11,24 @@ describe('Load3dUtils.isSameResourceURL', () => {
     {
       a: '/api/view?filename=a.glb&type=input&rand=0.1',
       b: '/api/view?filename=a.glb&type=input&rand=0.9',
-      same: true
+      same: true,
     },
     {
       a: '/api/view?type=input&filename=a.glb',
       b: '/api/view?filename=a.glb&type=input',
-      same: true
+      same: true,
     },
     {
       a: '/api/view?filename=a.glb&type=input',
       b: '/api/view?filename=b.glb&type=input',
-      same: false
+      same: false,
     },
     {
       a: '/api/view?filename=a.glb&type=input',
       b: '/api/view?filename=a.glb&type=output',
-      same: false
+      same: false,
     },
-    { a: null, b: '/api/view?filename=a.glb', same: false }
+    { a: null, b: '/api/view?filename=a.glb', same: false },
   ])('$a and $b name the same file: $same', ({ a, b, same }) => {
     expect(Load3dUtils.isSameResourceURL(a, b)).toBe(same)
   })
@@ -42,7 +42,7 @@ describe('Load3dUtils.mapSceneLightIntensityToHdri', () => {
 
   it('maps midpoint proportionally', () => {
     expect(Load3dUtils.mapSceneLightIntensityToHdri(5.5, 1, 10)).toBeCloseTo(
-      2.5
+      2.5,
     )
   })
 
@@ -64,14 +64,14 @@ describe('Load3dUtils upload failures', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(serverError())
 
     await expect(
-      Load3dUtils.uploadFile(new File(['x'], 'mesh.glb'), '3d')
+      Load3dUtils.uploadFile(new File(['x'], 'mesh.glb'), '3d'),
     ).resolves.toBeUndefined()
 
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Upload failed: 500 - Internal Server Error'
-      })
+        title: 'Upload failed: 500 - Internal Server Error',
+      }),
     ])
   })
 
@@ -79,14 +79,14 @@ describe('Load3dUtils upload failures', () => {
     vi.mocked(api.fetchApi).mockRejectedValue(new Error('Network Error'))
 
     await expect(
-      Load3dUtils.uploadFile(new File(['x'], 'mesh.glb'), '3d')
+      Load3dUtils.uploadFile(new File(['x'], 'mesh.glb'), '3d'),
     ).resolves.toBeUndefined()
 
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Upload failed: Network Error'
-      })
+        title: 'Upload failed: Network Error',
+      }),
     ])
   })
 
@@ -95,14 +95,14 @@ describe('Load3dUtils upload failures', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(serverError())
 
     await expect(
-      Load3dUtils.uploadTempImage('data:image/png;base64,', 'scene')
+      Load3dUtils.uploadTempImage('data:image/png;base64,', 'scene'),
     ).rejects.toThrow('Error uploading temp file: 500 - Internal Server Error')
 
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Upload failed: 500 - Internal Server Error'
-      })
+        title: 'Upload failed: 500 - Internal Server Error',
+      }),
     ])
   })
 })

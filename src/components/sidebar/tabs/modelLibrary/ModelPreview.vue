@@ -46,8 +46,8 @@ import { ComfyModelDef } from '@/stores/modelStore'
 const props = defineProps({
   modelDef: {
     type: ComfyModelDef,
-    required: true
-  }
+    required: true,
+  },
 })
 
 const initialModelDef = props.modelDef

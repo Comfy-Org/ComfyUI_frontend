@@ -16,7 +16,7 @@ const pair: ComparePair = {
   after: { node_id: '9', filename: 'up.png', subfolder: '', type: 'output' },
   align: 'exact',
   job_id: 'job-1',
-  job_started_at: '2026-12-04T10:00:00Z'
+  job_started_at: '2026-12-04T10:00:00Z',
 }
 
 function result(filename: string) {
@@ -35,7 +35,7 @@ function bind(assets = [result('up.png')], pairs = [pair]) {
 
 function beforeResponse() {
   return new Response(null, {
-    headers: { 'Last-Modified': 'Fri, 04 Dec 2026 09:00:00 GMT' }
+    headers: { 'Last-Modified': 'Fri, 04 Dec 2026 09:00:00 GMT' },
   })
 }
 
@@ -84,7 +84,7 @@ it('releases the Before URL only after the last result sharing it is dismissed',
   const revoke = vi.spyOn(URL, 'revokeObjectURL')
   const binding = bind(
     [first, second],
-    [pair, { ...pair, after: { ...pair.after, filename: 'other.png' } }]
+    [pair, { ...pair, after: { ...pair.after, filename: 'other.png' } }],
   )
   await vi.waitFor(() => expect(binding.boundCompareFor(first)).not.toBeNull())
   const url = binding.boundCompareFor(first)?.beforeUrl

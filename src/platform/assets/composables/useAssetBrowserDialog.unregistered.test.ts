@@ -1,7 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useAssetBrowserDialog } from '@/platform/assets/composables/useAssetBrowserDialog'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@/i18n'))
@@ -13,8 +13,8 @@ describe('useAssetBrowserDialog without a registered modal', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_opening_asset_browser_modal'
-      })
+        errorType: 'failure_opening_asset_browser_modal',
+      }),
     )
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   })

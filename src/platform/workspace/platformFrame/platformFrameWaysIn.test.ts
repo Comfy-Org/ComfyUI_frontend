@@ -6,13 +6,13 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { usePlatformFrameStore } from './platformFrameStore'
 import {
   NEW_DEPLOYMENT_FOR_WORKFLOW,
-  openPlatformFrameOnClick
+  openPlatformFrameOnClick,
 } from './platformFrameWaysIn'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -24,14 +24,14 @@ function framedAt(): Record<string, string> | null {
   if (!url) return null
   return Object.fromEntries(
     [...new URL(url).searchParams].filter(([key]) =>
-      ['step', 'start'].includes(key)
-    )
+      ['step', 'start'].includes(key),
+    ),
   )
 }
 
 function flagOn(on: boolean) {
   Object.assign(useFeatureFlags().flags, {
-    customDeploymentsEditorEnabled: on
+    customDeploymentsEditorEnabled: on,
   })
 }
 
@@ -49,7 +49,7 @@ describe('openPlatformFrameOnClick', () => {
     const click = new MouseEvent('click', { cancelable: true })
 
     expect(
-      openPlatformFrameOnClick(click, NEW_DEPLOYMENT_FOR_WORKFLOW, 'set_up')
+      openPlatformFrameOnClick(click, NEW_DEPLOYMENT_FOR_WORKFLOW, 'set_up'),
     ).toBe(true)
 
     expect(click.defaultPrevented).toBe(true)
@@ -58,13 +58,13 @@ describe('openPlatformFrameOnClick', () => {
 
   it.for([
     { label: 'a click that asks for its own tab', key: { metaKey: true } },
-    { label: 'the flag off', key: {} }
+    { label: 'the flag off', key: {} },
   ])('leaves the link alone on $label', ({ key }) => {
     if (!('metaKey' in key)) flagOn(false)
     const click = new MouseEvent('click', { cancelable: true, ...key })
 
     expect(
-      openPlatformFrameOnClick(click, NEW_DEPLOYMENT_FOR_WORKFLOW, 'set_up')
+      openPlatformFrameOnClick(click, NEW_DEPLOYMENT_FOR_WORKFLOW, 'set_up'),
     ).toBe(false)
 
     expect(click.defaultPrevented).toBe(false)

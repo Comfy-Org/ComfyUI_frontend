@@ -1,12 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useBrowserTabTitleStore } from '@/stores/browserTabTitleStore'
 
 import {
   holdAgentTabTitlePrefixUntil,
-  setAgentTabTitlePrefix
+  setAgentTabTitlePrefix,
 } from './agentTabTitlePrefix'
 
 describe('agentTabTitlePrefix', () => {
@@ -135,7 +134,7 @@ describe('agentTabTitlePrefix', () => {
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'agent',
         errorType: 'failure_setting_desktop_attention',
-        level: 'warning'
+        level: 'warning',
       })
     })
   })

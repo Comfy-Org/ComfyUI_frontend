@@ -33,12 +33,11 @@
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
+import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
 import { computed, ref } from 'vue'
 
 import { useRetryableMediaSrc } from '@/composables/media/useRetryableMediaSrc'
-import type { AssetMeta } from '@comfyorg/assets-core/media'
-
-import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
 
 const { asset, showNativeControls = true } = defineProps<{
   asset: AssetMeta
@@ -50,12 +49,12 @@ const isHovered = ref(false)
 const isPlaying = ref(false)
 
 const { src, status, onError } = useRetryableMediaSrc(
-  () => asset.src || undefined
+  () => asset.src || undefined,
 )
 
 // Show native controls only while actively playing and hovered.
 const shouldShowControls = computed(
-  () => showNativeControls && isPlaying.value && isHovered.value
+  () => showNativeControls && isPlaying.value && isHovered.value,
 )
 
 const onVideoPlay = () => {

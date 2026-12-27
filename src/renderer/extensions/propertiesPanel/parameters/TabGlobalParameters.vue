@@ -5,9 +5,9 @@ import { useI18n } from 'vue-i18n'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import type { ValidFavoritedWidget } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 
-import { searchWidgets } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgets } from './widgetSearch'
 
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const searchQuery = ref('')
@@ -16,17 +16,17 @@ const { t } = useI18n()
 const isSearching = ref(false)
 
 const favoritedWidgets = computed(
-  () => favoritedWidgetsStore.validFavoritedWidgets
+  () => favoritedWidgetsStore.validFavoritedWidgets,
 )
 
 const label = computed(() =>
   favoritedWidgets.value.length === 0
     ? t('rightSidePanel.favoritesNone')
-    : t('rightSidePanel.favorites')
+    : t('rightSidePanel.favorites'),
 )
 
 const searchedFavoritedWidgets = shallowRef<ValidFavoritedWidget[]>(
-  favoritedWidgets.value
+  favoritedWidgets.value,
 )
 
 async function searcher(query: string) {
@@ -36,7 +36,7 @@ async function searcher(query: string) {
 
 function handleReorder({
   fromIndex,
-  toIndex
+  toIndex,
 }: {
   fromIndex: number
   toIndex: number

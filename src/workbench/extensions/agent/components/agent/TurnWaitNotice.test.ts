@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
@@ -9,7 +9,7 @@ import TurnWaitNotice from './TurnWaitNotice.vue'
 function mount(limit?: number) {
   return render(TurnWaitNotice, {
     props: { limit },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -20,7 +20,7 @@ describe('TurnWaitNotice', () => {
     const status = screen.getByRole('status')
     expect(status).toHaveAttribute('aria-live', 'polite')
     expect(status).toHaveTextContent(
-      '3 agents are working. This starts when one of them finishes.'
+      '3 agents are working. This starts when one of them finishes.',
     )
     expect(screen.queryByText('3 agents are working.')).toBeNull()
   })
@@ -30,7 +30,7 @@ describe('TurnWaitNotice', () => {
 
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent(
-      '1 agent is working. This starts when it finishes.'
+      '1 agent is working. This starts when it finishes.',
     )
     expect(screen.queryByText('1 agent is working.')).toBeNull()
   })
@@ -40,7 +40,7 @@ describe('TurnWaitNotice', () => {
 
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent(
-      'Your agents are all busy. This starts when one of them finishes.'
+      'Your agents are all busy. This starts when one of them finishes.',
     )
     expect(screen.queryByText('Your agents are all busy.')).toBeNull()
   })
@@ -57,7 +57,7 @@ describe('TurnWaitNotice', () => {
   it('keeps the polite live region mounted and hidden when visible is false', () => {
     render(TurnWaitNotice, {
       props: { visible: false, limit: 3 },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const status = screen.getByRole('status', { hidden: true })

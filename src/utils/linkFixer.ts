@@ -1,3 +1,10 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  ISerialisedGraph,
+  ISerialisedNode,
+} from '@comfyorg/graph-model/serialisation'
 /**
  * This code is adapted from rgthree-comfy's link_fixer.ts
  * @see https://github.com/rgthree/rgthree-comfy/blob/b84f39c7c224de765de0b54c55b967329011819d/src_web/common/link_fixer.ts
@@ -25,24 +32,18 @@
  * SOFTWARE.
  */
 import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
+
+import type { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
+import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
 import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
 import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerialisedLLinkArray } from '@/lib/litegraph/src/LLink'
-import type { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
-import type {
-  ISerialisedGraph,
-  ISerialisedNode
-} from '@comfyorg/graph-model/serialisation'
 
-type FixableSerialisedGraph = Omit<ISerialisedGraph, 'links'> & {
-  links: (SerialisedLLinkArray | null)[]
+type FixableSerializedGraph = Omit<ISerialisedGraph, 'links'> & {
+  links: (SerializedLLinkArray | null)[]
 }
 
-interface BadLinksData<T = FixableSerialisedGraph | LGraph> {
+interface BadLinksData<T = FixableSerializedGraph | LGraph> {
   hasBadLinks: boolean
   fixed: boolean
   graph: T
@@ -52,16 +53,16 @@ interface BadLinksData<T = FixableSerialisedGraph | LGraph> {
 
 enum IoDirection {
   INPUT,
-  OUTPUT
+  OUTPUT,
 }
 
-function isLiveGraph(graph: FixableSerialisedGraph | LGraph): graph is LGraph {
+function isLiveGraph(graph: FixableSerializedGraph | LGraph): graph is LGraph {
   return 'getNodeById' in graph
 }
 
 function getNodeById(
-  graph: FixableSerialisedGraph | LGraph,
-  id: SerializedNodeId
+  graph: FixableSerializedGraph | LGraph,
+  id: SerializedNodeId,
 ) {
   if (isLiveGraph(graph)) {
     const parsedNodeId = parseNodeId(id)
@@ -72,7 +73,7 @@ function getNodeById(
 
 function outputLinkIdsOf(
   node: ISerialisedNode | LGraphNode,
-  slot: number
+  slot: number,
 ): readonly number[] | undefined {
   const slotData = node.outputs?.[slot]
   if (!slotData) return undefined
@@ -84,7 +85,7 @@ function outputLinkIdsOf(
   return ids.length ? ids : undefined
 }
 
-function extendLink(link: SerialisedLLinkArray) {
+function extendLink(link: SerializedLLinkArray) {
   return {
     link: link,
     id: link[0],
@@ -92,12 +93,12 @@ function extendLink(link: SerialisedLLinkArray) {
     origin_slot: link[2],
     target_id: link[3],
     target_slot: link[4],
-    type: link[5]
+    type: link[5],
   }
 }
 
 /**
- * Takes a ISerialisedGraph or live LGraph and inspects the links and nodes to ensure the linking
+ * Takes a ISerializedGraph or live LGraph and inspects the links and nodes to ensure the linking
  * makes logical sense. Can apply fixes when passed the `fix` argument as true.
  *
  * Note that fixes are a best-effort attempt. Seems to get it correct in most cases, but there is a
@@ -106,12 +107,12 @@ function extendLink(link: SerialisedLLinkArray) {
  * result.
  */
 export function fixBadLinks(
-  graph: FixableSerialisedGraph | LGraph,
+  graph: FixableSerializedGraph | LGraph,
   options: {
     fix?: boolean
     silent?: boolean
     logger?: { log: (...args: unknown[]) => void }
-  } = {}
+  } = {},
 ): BadLinksData {
   const { fix = false, silent = false, logger: _logger = console } = options
   const logger = {
@@ -119,7 +120,7 @@ export function fixBadLinks(
       if (!silent) {
         _logger.log(...args)
       }
-    }
+    },
   }
 
   const patchedNodeSlots: {
@@ -145,7 +146,7 @@ export function fixBadLinks(
     deletedLinks: number[]
   } = {
     patchedNodes: [],
-    deletedLinks: []
+    deletedLinks: [],
   }
 
   /**
@@ -156,7 +157,7 @@ export function fixBadLinks(
     ioDir: IoDirection,
     slot: number,
     linkId: number,
-    op: 'ADD' | 'REMOVE'
+    op: 'ADD' | 'REMOVE',
   ) {
     const patchedNode = patchedNodeSlots[node.id] ?? {}
     patchedNodeSlots[node.id] = patchedNode
@@ -167,7 +168,7 @@ export function fixBadLinks(
         logger.log(
           ` > Already set ${node.id}.inputs[${slot}] to ${
             patchedNode['inputs'][slot]!
-          } Skipping.`
+          } Skipping.`,
         )
         return false
       }
@@ -175,7 +176,7 @@ export function fixBadLinks(
       const inputSlot = node.inputs?.[slot]
       if (fix && !inputSlot) {
         logger.log(
-          ` > Cannot patch ${node.id}.inputs[${slot}] because the input slot is missing.`
+          ` > Cannot patch ${node.id}.inputs[${slot}] because the input slot is missing.`,
         )
         return false
       }
@@ -190,13 +191,13 @@ export function fixBadLinks(
       patchedNode['outputs'] = patchedNode['outputs'] || {}
       patchedNode['outputs'][slot] = patchedNode['outputs'][slot] || {
         links: [...(outputLinkIdsOf(node, slot) ?? [])],
-        changes: {}
+        changes: {},
       }
       if (patchedNode['outputs'][slot]['changes'][linkId] !== undefined) {
         logger.log(
           ` > Already set ${node.id}.outputs[${slot}] to ${
             patchedNode['inputs']![slot]
-          }! Skipping.`
+          }! Skipping.`,
         )
         return false
       }
@@ -206,7 +207,7 @@ export function fixBadLinks(
           patchedNode['outputs'][slot]['links'].indexOf(linkId)
         if (linkIdIndex !== -1) {
           logger.log(
-            ` > Hmmm.. asked to add ${linkId} but it is already in list...`
+            ` > Hmmm.. asked to add ${linkId} but it is already in list...`,
           )
           return false
         }
@@ -226,7 +227,7 @@ export function fixBadLinks(
           patchedNode['outputs'][slot]['links'].indexOf(linkId)
         if (linkIdIndex === -1) {
           logger.log(
-            ` > Hmmm.. asked to remove ${linkId} but it doesn't exist...`
+            ` > Hmmm.. asked to remove ${linkId} but it doesn't exist...`,
           )
           return false
         }
@@ -248,7 +249,7 @@ export function fixBadLinks(
     node: ISerialisedNode | LGraphNode,
     ioDir: IoDirection,
     slot: number,
-    linkId: number
+    linkId: number,
   ) {
     // Patched data should be canonical. We can double check if fixing too.
     let has: boolean
@@ -288,7 +289,7 @@ export function fixBadLinks(
   function nodeHasAnyLink(
     node: ISerialisedNode | LGraphNode,
     ioDir: IoDirection,
-    slot: number
+    slot: number,
   ) {
     // Patched data should be canonical. We can double check if fixing too.
     let hasAny: boolean
@@ -322,7 +323,7 @@ export function fixBadLinks(
     return hasAny
   }
 
-  const links: Array<SerialisedLLinkArray | LLink | null> = isLiveGraph(graph)
+  const links: Array<SerializedLLinkArray | LLink | null> = isLiveGraph(graph)
     ? Array.from(graph.links.values())
     : graph.links
 
@@ -353,27 +354,27 @@ export function fixBadLinks(
       if (!originNode && !targetNode) {
         logger.log(
           `Link ${link.id} is invalid, ` +
-            `both origin ${link.origin_id} and target ${link.target_id} do not exist`
+            `both origin ${link.origin_id} and target ${link.target_id} do not exist`,
         )
       } else if (!originNode) {
         logger.log(
           `Link ${link.id} is funky... ` +
-            `origin ${link.origin_id} does not exist, but target ${link.target_id} does.`
+            `origin ${link.origin_id} does not exist, but target ${link.target_id} does.`,
         )
         if (targetHasLink()) {
           logger.log(
-            ` > [PATCH] ${targetLog} does have link, will remove the inputs' link first.`
+            ` > [PATCH] ${targetLog} does have link, will remove the inputs' link first.`,
           )
           patchTarget('REMOVE', -1)
         }
       } else if (!targetNode) {
         logger.log(
           `Link ${link.id} is funky... ` +
-            `target ${link.target_id} does not exist, but origin ${link.origin_id} does.`
+            `target ${link.target_id} does not exist, but origin ${link.origin_id} does.`,
         )
         if (originHasLink()) {
           logger.log(
-            ` > [PATCH] Origin's links' has ${link.id}; will remove the link first.`
+            ` > [PATCH] Origin's links' has ${link.id}; will remove the link first.`,
           )
           patchOrigin('REMOVE')
         }
@@ -384,33 +385,33 @@ export function fixBadLinks(
     if (targetHasLink() || originHasLink()) {
       if (!originHasLink()) {
         logger.log(
-          `${link.id} is funky... ${originLog} does NOT contain it, but ${targetLog} does.`
+          `${link.id} is funky... ${originLog} does NOT contain it, but ${targetLog} does.`,
         )
 
         logger.log(
-          ` > [PATCH] Attempt a fix by adding this ${link.id} to ${originLog}.`
+          ` > [PATCH] Attempt a fix by adding this ${link.id} to ${originLog}.`,
         )
         patchOrigin('ADD')
       } else if (!targetHasLink()) {
         logger.log(
           `${link.id} is funky... ${targetLog} is NOT correct (is ${
             targetNode.inputs?.[link.target_slot]?.link
-          }), but ${originLog} contains it`
+          }), but ${originLog} contains it`,
         )
         if (!targetHasAnyLink()) {
           logger.log(
-            ` > [PATCH] ${targetLog} is not defined, will set to ${link.id}.`
+            ` > [PATCH] ${targetLog} is not defined, will set to ${link.id}.`,
           )
           const patched = patchTarget('ADD')
           if (!patched) {
             logger.log(
-              ` > [PATCH] Nvm, ${targetLog} already patched. Removing ${link.id} from ${originLog}.`
+              ` > [PATCH] Nvm, ${targetLog} already patched. Removing ${link.id} from ${originLog}.`,
             )
             patchOrigin('REMOVE')
           }
         } else {
           logger.log(
-            ` > [PATCH] ${targetLog} is defined, removing ${link.id} from ${originLog}.`
+            ` > [PATCH] ${targetLog} is defined, removing ${link.id} from ${originLog}.`,
           )
           patchOrigin('REMOVE')
         }
@@ -431,14 +432,14 @@ export function fixBadLinks(
           originNode,
           IoDirection.OUTPUT,
           link.origin_slot,
-          link.id
+          link.id,
         )) &&
       (!targetNode ||
         !nodeHasLinkId(
           targetNode,
           IoDirection.INPUT,
           link.target_slot,
-          link.id
+          link.id,
         ))
     ) {
       logger.log(
@@ -446,7 +447,7 @@ export function fixBadLinks(
           !originNode ? 'is removed' : `doesn't have ${link.id}`
         } and ${link.origin_id} target node ${
           !targetNode ? 'is removed' : `doesn't have ${link.id}`
-        }.`
+        }.`,
       )
       data.deletedLinks.push(link.id)
       continue
@@ -468,7 +469,7 @@ export function fixBadLinks(
           (l) =>
             l != null &&
             (l[0] === data.deletedLinks[i] ||
-              ('id' in l && l.id === data.deletedLinks[i]))
+              ('id' in l && l.id === data.deletedLinks[i])),
         )
         if (idx === -1) {
           logger.log(`INDEX NOT FOUND for #${data.deletedLinks[i]}`)
@@ -488,14 +489,14 @@ export function fixBadLinks(
       fixed: false,
       graph,
       patched: data.patchedNodes.length,
-      deleted: data.deletedLinks.length
+      deleted: data.deletedLinks.length,
     }
   }
 
   logger.log(
     `${fix ? 'Made' : 'Would make'} ${data.patchedNodes.length || 'no'} node link patches, and ${
       data.deletedLinks.length || 'no'
-    } stale link removals.`
+    } stale link removals.`,
   )
 
   const hasChanges = !!(data.patchedNodes.length || data.deletedLinks.length)
@@ -511,6 +512,6 @@ export function fixBadLinks(
     fixed: fix && hasChanges && !hasBadLinks,
     graph,
     patched: data.patchedNodes.length,
-    deleted: data.deletedLinks.length
+    deleted: data.deletedLinks.length,
   }
 }

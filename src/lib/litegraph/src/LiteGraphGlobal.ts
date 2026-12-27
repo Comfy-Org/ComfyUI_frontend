@@ -1,46 +1,47 @@
-import { ContextMenu } from './ContextMenu'
-import { CurveEditor } from './CurveEditor'
-import { DragAndScale } from './DragAndScale'
-import { LGraph } from './LGraph'
-import { LGraphCanvas } from './LGraphCanvas'
-import { LGraphGroup } from './LGraphGroup'
-import { LGraphNode } from './LGraphNode'
-import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
-import { LLink } from './LLink'
-import { Reroute } from './Reroute'
-import { InputIndicators } from './canvas/InputIndicators'
-import { LabelPosition, SlotDirection, SlotShape, SlotType } from './draw'
-import { Rectangle } from './infrastructure/Rectangle'
-import type {
-  Dictionary,
-  INodeFlags,
-  ISlotType,
-  WhenNullish
-} from '@comfyorg/graph-model/interfaces'
-import type {
-  PointTuple as Point,
-  Rect,
-  SizeTuple as Size
-} from '@comfyorg/shared-frontend-utils/geometry'
-import { distance, isInsideRectangle, overlapBounding } from './measure'
-import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
-import { SubgraphSlot } from './subgraph/SubgraphSlotBase'
-import type {
-  INodeInputSlot,
-  INodeOutputSlot
-} from '@comfyorg/graph-model/slots'
+import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
 import {
   LGraphEventMode,
   LinkDirection,
   LinkRenderType,
   NodeSlotType,
   RenderShape,
-  TitleMode
+  TitleMode,
 } from '@comfyorg/graph-model/globalEnums'
-import { createUuidv4 } from '@/utils/uuid'
-import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
+import type {
+  Dictionary,
+  INodeFlags,
+  ISlotType,
+  WhenNullish,
+} from '@comfyorg/graph-model/interfaces'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import type {
+  PointTuple as Point,
+  Rect,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
 
+import { createUuidv4 } from '@/utils/uuid'
+
+import { InputIndicators } from './canvas/InputIndicators'
+import { ContextMenu } from './ContextMenu'
+import { CurveEditor } from './CurveEditor'
+import { DragAndScale } from './DragAndScale'
+import { LabelPosition, SlotDirection, SlotShape, SlotType } from './draw'
+import { Rectangle } from './infrastructure/Rectangle'
+import { LGraph } from './LGraph'
+import { LGraphCanvas } from './LGraphCanvas'
+import { LGraphGroup } from './LGraphGroup'
+import { LGraphNode } from './LGraphNode'
+import { LLink } from './LLink'
+import { distance, isInsideRectangle, overlapBounding } from './measure'
 import { createLegacyNode } from './nodeConstruction'
+import { Reroute } from './Reroute'
+import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
+import { SubgraphSlot } from './subgraph/SubgraphSlotBase'
 
 /** Options for {@link LiteGraphGlobal.createNode}. Node fields are shallow-copied onto the new node. */
 export interface CreateNodeOptions {
@@ -81,7 +82,7 @@ export class LiteGraphGlobal {
   SlotType = SlotType
   LabelPosition = LabelPosition
 
-  /** Used in serialised graphs at one point. */
+  /** Used in serialized graphs at one point. */
   VERSION = 0.4 as const
 
   CANVAS_GRID_SIZE = 10
@@ -160,7 +161,7 @@ export class LiteGraphGlobal {
 
   /** helper, will add "On Request" and more in the future */
   NODE_MODES = ['Always', 'On Event', 'Never', 'On Trigger']
-  /** use with node_box_coloured_by_mode */
+  /** use with node_box_colored_by_mode */
   NODE_MODES_COLORS = ['#666', '#422', '#333', '#224', '#626']
   ALWAYS = LGraphEventMode.ALWAYS
   ON_EVENT = LGraphEventMode.ON_EVENT
@@ -209,7 +210,7 @@ export class LiteGraphGlobal {
   /** @deprecated Unused and will be deleted. */
   searchbox_extras: Dictionary<unknown> = {}
 
-  /** [true!] this make the nodes box (top left circle) coloured when triggered (execute/action), visual feedback */
+  /** [true!] this make the nodes box (top left circle) colored when triggered (execute/action), visual feedback */
   node_box_coloured_when_on = false
   /** [true!] nodebox based on node mode, visual feedback */
   node_box_coloured_by_mode = false
@@ -350,6 +351,9 @@ export class LiteGraphGlobal {
   /** [true!] allows to create and connect a node clicking with the third button (wheel) */
   middle_click_slot_add_default_node = false
 
+  /** Reroute shortcuts create link reroutes instead of the default node for the slot */
+  prefer_link_reroutes = false
+
   /** [true!] dragging a link to empty space will open a menu, add from list, search or defaults */
   release_link_on_empty_shows_menu = false
 
@@ -379,7 +383,7 @@ export class LiteGraphGlobal {
    * @see alwaysRepeatWarnings By default, will not repeat identical messages.
    */
   onDeprecationWarning: ((message: string, source?: object) => void)[] = [
-    console.warn
+    console.warn,
   ]
 
   /**
@@ -435,7 +439,7 @@ export class LiteGraphGlobal {
   saveViewportWithGraph: boolean = true
 
   /**
-   * If `true`, widgets values are deserialised using a map of widget names to values instead of a list.
+   * If `true`, widgets values are deserialized using a map of widget names to values instead of a list.
    * This is intended as a temporary setting. It is planned to be made the default and eventually removed.
    * @default false
    */
@@ -492,14 +496,14 @@ export class LiteGraphGlobal {
     // Debug / helpers
     get InputIndicators() {
       return InputIndicators
-    }
+    },
   }
 
   onNodeTypeRegistered?(type: string, base_class: typeof LGraphNode): void
   onNodeTypeReplaced?(
     type: string,
     base_class: typeof LGraphNode,
-    prev: unknown
+    prev: unknown,
   ): void
 
   /**
@@ -546,7 +550,7 @@ export class LiteGraphGlobal {
     // warnings
     if (base_class.prototype.onPropertyChange)
       console.warn(
-        `LiteGraph node class ${type} has onPropertyChange method, it must be called onPropertyChanged with d at the end`
+        `LiteGraph node class ${type} has onPropertyChange method, it must be called onPropertyChanged with d at the end`,
       )
 
     // TODO one would want to know input and output :: this would allow through registerNodeAndSlotType to get all the slots types
@@ -580,7 +584,7 @@ export class LiteGraphGlobal {
   registerNodeAndSlotType(
     type: LGraphNode,
     slot_type: ISlotType,
-    out?: boolean
+    out?: boolean,
   ): void {
     out ||= false
     const class_type = type.constructor.type
@@ -634,7 +638,7 @@ export class LiteGraphGlobal {
   createNode(
     type: string,
     title?: string,
-    options?: CreateNodeOptions
+    options?: CreateNodeOptions,
   ): LGraphNode | null {
     return createLegacyNode(this, type, title, options)
   }
@@ -725,7 +729,7 @@ export class LiteGraphGlobal {
   /** @deprecated Prefer {@link structuredClone} */
   cloneObject<T extends object | undefined | null>(
     obj: T,
-    target?: T
+    target?: T,
   ): WhenNullish<T, null> {
     if (obj == null) return null as WhenNullish<T, null>
 
@@ -801,7 +805,7 @@ export class LiteGraphGlobal {
     oDOM: Node | null,
     sEvIn: string,
     fCall: (e: Event) => boolean | void,
-    capture = false
+    capture = false,
   ): void {
     if (!oDOM || !sEvIn || typeof fCall !== 'function') return
 
@@ -813,7 +817,7 @@ export class LiteGraphGlobal {
     if (sMethod == 'pointer' && !Reflect.has(window, 'PointerEvent')) {
       console.warn("sMethod=='pointer' && !window.PointerEvent")
       console.warn(
-        `Converting pointer[${sEvent}] : down move up cancel enter TO touchstart touchmove touchend, etc ..`
+        `Converting pointer[${sEvent}] : down move up cancel enter TO touchstart touchmove touchend, etc ..`,
       )
       switch (sEvent) {
         case 'down': {
@@ -843,7 +847,7 @@ export class LiteGraphGlobal {
         // case "over": case "out": not used at now
         default: {
           console.warn(
-            `PointerEvent not available in this browser ? The event ${sEvent} would not be called`
+            `PointerEvent not available in this browser ? The event ${sEvent} would not be called`,
           )
         }
       }
@@ -881,7 +885,7 @@ export class LiteGraphGlobal {
     oDOM: Node | null,
     sEvent: string,
     fCall: (e: Event) => boolean | void,
-    capture = false
+    capture = false,
   ): void {
     if (!oDOM || !sEvent || typeof fCall !== 'function') return
 
@@ -900,7 +904,7 @@ export class LiteGraphGlobal {
           oDOM.removeEventListener(
             this.pointerevents_method + sEvent,
             fCall,
-            capture
+            capture,
           )
           return
         }
@@ -916,7 +920,7 @@ export class LiteGraphGlobal {
           return oDOM.removeEventListener(
             this.pointerevents_method + sEvent,
             fCall,
-            capture
+            capture,
           )
         }
         return oDOM.removeEventListener(sEvent, fCall, capture)
@@ -935,10 +939,10 @@ export class LiteGraphGlobal {
   distance = distance
 
   colorToString(
-    c: [number, number, number] | [number, number, number, number]
+    c: [number, number, number] | [number, number, number, number],
   ): string {
     return `rgba(${Math.round(c[0] * 255).toFixed()},${Math.round(
-      c[1] * 255
+      c[1] * 255,
     ).toFixed()},${Math.round(c[2] * 255).toFixed()},${
       c.length == 4 ? c[3].toFixed(2) : '1.0'
     })`
@@ -977,7 +981,7 @@ export class LiteGraphGlobal {
   }
 
   // Convert a hex value to its decimal value - the inputted hex must be in the
-  // format of a hex triplet - the kind we use for HTML colours. The function
+  // format of a hex triplet - the kind we use for HTML colors. The function
   // will return an array with three values.
   hex2num(hex: string): number[] {
     if (hex.charAt(0) == '#') {
@@ -1012,7 +1016,7 @@ export class LiteGraphGlobal {
 
   closeAllContextMenus(ref_window: Window = window): void {
     const elements = [
-      ...ref_window.document.querySelectorAll('.litecontextmenu')
+      ...ref_window.document.querySelectorAll('.litecontextmenu'),
     ]
     if (!elements.length) return
 
@@ -1027,7 +1031,7 @@ export class LiteGraphGlobal {
 
   extendClass(
     target: Record<string, unknown> & { prototype?: object },
-    origin: Record<string, unknown> & { prototype?: object }
+    origin: Record<string, unknown> & { prototype?: object },
   ): void {
     for (const i in origin) {
       // copy class properties
@@ -1069,10 +1073,10 @@ declare module '@comfyorg/graph-model/entityRegistry' {
 }
 
 function allowCallWithoutNew<T extends new (...args: never[]) => object>(
-  constructor: T
+  constructor: T,
 ): T {
   return new Proxy(constructor, {
     apply: (target, _thisArg, args: ConstructorParameters<T>) =>
-      new target(...args)
+      new target(...args),
   })
 }

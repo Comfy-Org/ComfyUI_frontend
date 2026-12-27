@@ -7,7 +7,7 @@ import type { OrbitHandleType } from '#/cameraInfo/handles/OrbitHandles'
 import {
   orbitAnglesFor,
   orbitHandleState,
-  orbitPosition
+  orbitPosition,
 } from './lightTransform'
 import { createDefaultLight } from './types'
 import type { LightInfoEntry } from './types'
@@ -57,7 +57,7 @@ describe('orbitHandleState', () => {
   const aimedLight: LightInfoEntry = {
     ...createDefaultLight('directional'),
     position: { x: 2.8, y: 1.8, z: -1 },
-    target: { x: 1, y: 0, z: -1 }
+    target: { x: 1, y: 0, z: -1 },
   }
 
   function handlesFor(light: LightInfoEntry | null): OrbitHandles {
@@ -78,12 +78,12 @@ describe('orbitHandleState', () => {
   it.for([
     { type: 'yaw', expected: [2.5, 0, -1] },
     { type: 'pitch', expected: [round(1 + DIAGONAL), round(DIAGONAL), -1] },
-    { type: 'distance', expected: [2.8, 1.8, -1] }
+    { type: 'distance', expected: [2.8, 1.8, -1] },
   ] as const)(
     'places the $type handle around the light target',
     ({ type, expected }) => {
       expect(handlePosition(handlesFor(aimedLight), type)).toEqual(expected)
-    }
+    },
   )
 
   it.for([
@@ -91,10 +91,10 @@ describe('orbitHandleState', () => {
     {
       label: 'point light',
       light: createDefaultLight('point'),
-      visible: false
+      visible: false,
     },
     { label: 'spot light', light: createDefaultLight('spot'), visible: false },
-    { label: 'no light', light: null, visible: false }
+    { label: 'no light', light: null, visible: false },
   ])('shows the orbit handles for a $label: $visible', ({ light, visible }) => {
     expect(handlesFor(light).isVisible()).toBe(visible)
   })
@@ -102,13 +102,13 @@ describe('orbitHandleState', () => {
   it('drags yaw on the horizontal plane through the target', () => {
     const plane = new OrbitHandles().dragPlaneFor(
       'yaw',
-      orbitHandleState(aimedLight)
+      orbitHandleState(aimedLight),
     )
 
     expect(plane.distanceToPoint(new THREE.Vector3(1, 0, -1))).toBeCloseTo(0)
     expect(plane.distanceToPoint(new THREE.Vector3(9, 0, 7))).toBeCloseTo(0)
     expect(
-      Math.abs(plane.distanceToPoint(new THREE.Vector3(1, 1, -1)))
+      Math.abs(plane.distanceToPoint(new THREE.Vector3(1, 1, -1))),
     ).toBeCloseTo(1)
   })
 
@@ -117,14 +117,14 @@ describe('orbitHandleState', () => {
     (type) => {
       const plane = new OrbitHandles().dragPlaneFor(
         type,
-        orbitHandleState(aimedLight)
+        orbitHandleState(aimedLight),
       )
 
       expect(plane.distanceToPoint(new THREE.Vector3(1, 0, -1))).toBeCloseTo(0)
       expect(
-        plane.distanceToPoint(new THREE.Vector3(2.8, 1.8, -1))
+        plane.distanceToPoint(new THREE.Vector3(2.8, 1.8, -1)),
       ).toBeCloseTo(0)
       expect(plane.distanceToPoint(new THREE.Vector3(1, 5, -1))).toBeCloseTo(0)
-    }
+    },
   )
 })

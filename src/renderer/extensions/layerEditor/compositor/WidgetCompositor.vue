@@ -60,21 +60,20 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
-
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useCompositorEditor } from '@/renderer/extensions/layerEditor/compositor/useCompositorEditor'
 import {
   getCompositorPreviewOverride,
-  hasCompositorLayers
+  hasCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
 import { useCompositorPsdDownload } from '@/renderer/extensions/layerEditor/compositor/useCompositorPsdDownload'
 import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const { nodeId } = defineProps<{
   nodeId: NodeId
@@ -99,7 +98,7 @@ function updateOutputUrl(): void {
 
 watch(() => nodeOutputStore.nodeOutputs, updateOutputUrl, {
   deep: true,
-  immediate: true
+  immediate: true,
 })
 watch(() => nodeOutputStore.nodePreviewImages, updateOutputUrl, { deep: true })
 watch(litegraphNode, updateOutputUrl)
@@ -115,7 +114,7 @@ watch(previewUrl, () => {
 })
 
 const dimensionsLabel = computed(() =>
-  naturalSize.value ? `${naturalSize.value.w} × ${naturalSize.value.h}` : null
+  naturalSize.value ? `${naturalSize.value.w} × ${naturalSize.value.h}` : null,
 )
 
 const canOpen = computed(() => {

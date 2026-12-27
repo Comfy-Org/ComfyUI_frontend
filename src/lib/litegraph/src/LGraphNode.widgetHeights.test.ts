@@ -1,14 +1,14 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it } from 'vitest'
 
 import type { ISerialisedNode } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 function savedNode(widgetHeights: Record<string, number | string>) {
   return {
     ...new LGraphNode('Prompt').serialize(),
-    properties: { widgetHeights }
+    properties: { widgetHeights },
   } satisfies ISerialisedNode
 }
 
@@ -21,7 +21,7 @@ describe('LGraphNode widget heights', () => {
     const store = useWidgetHeightStore()
 
     expect(store.get(widgetId(graph.id, node.id, 'text'))).toEqual({
-      height: 120
+      height: 120,
     })
     expect(store.get(widgetId(graph.id, node.id, 'image'))).toBe(undefined)
 
@@ -29,7 +29,7 @@ describe('LGraphNode widget heights', () => {
 
     expect(node.serialize().properties?.widgetHeights).toEqual({
       text: 120,
-      image: 80
+      image: 80,
     })
   })
 
@@ -41,7 +41,7 @@ describe('LGraphNode widget heights', () => {
     node.configure(new LGraphNode('Prompt').serialize())
 
     expect(
-      useWidgetHeightStore().get(widgetId(graph.id, node.id, 'text'))
+      useWidgetHeightStore().get(widgetId(graph.id, node.id, 'text')),
     ).toBe(undefined)
     expect(node.serialize().properties?.widgetHeights).toBe(undefined)
   })
@@ -53,7 +53,7 @@ describe('LGraphNode widget heights', () => {
     graph.add(node)
 
     expect(
-      useWidgetHeightStore().get(widgetId(graph.id, node.id, 'text'))
+      useWidgetHeightStore().get(widgetId(graph.id, node.id, 'text')),
     ).toEqual({ height: 120 })
     expect(node.serialize().properties?.widgetHeights).toEqual({ text: 120 })
   })
@@ -74,10 +74,10 @@ describe('LGraphNode widget heights', () => {
 
     expect(pasted.id).not.toBe(original.id)
     expect(store.get(widgetId(graph.id, original.id, 'text'))).toEqual({
-      height: 120
+      height: 120,
     })
     expect(store.get(widgetId(graph.id, pasted.id, 'text'))).toEqual({
-      height: 240
+      height: 240,
     })
   })
 

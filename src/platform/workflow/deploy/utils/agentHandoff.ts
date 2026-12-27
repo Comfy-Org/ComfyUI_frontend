@@ -1,7 +1,7 @@
 import type { Distribution } from '@/platform/distribution/types'
 import type {
   BuildInputs,
-  NodePack
+  NodePack,
 } from '@/platform/workflow/deploy/utils/buildInputs'
 
 function isControlCharacter(character: string): boolean {
@@ -11,7 +11,7 @@ function isControlCharacter(character: string): boolean {
 
 function singleLine(value: string): string {
   return Array.from(value, (character) =>
-    isControlCharacter(character) ? ' ' : character
+    isControlCharacter(character) ? ' ' : character,
   )
     .join('')
     .replace(/ {2,}/g, ' ')
@@ -22,7 +22,7 @@ function codeSpan(value: string): string {
   const text = singleLine(value)
   const longestRun = Math.max(
     0,
-    ...Array.from(text.matchAll(/`+/g), (run) => run[0].length)
+    ...Array.from(text.matchAll(/`+/g), (run) => run[0].length),
   )
   const fence = '`'.repeat(longestRun + 1)
   const padding = text.startsWith('`') || text.endsWith('`') ? ' ' : ''
@@ -35,7 +35,7 @@ function workflowText(
 ): string {
   return values.reduce(
     (text, value, index) => `${text}${codeSpan(value)}${strings[index + 1]}`,
-    strings[0]
+    strings[0],
   )
 }
 
@@ -126,7 +126,7 @@ const PATH_BY_DISTRIBUTION: Record<
 > = {
   cloud: cloudPath,
   localhost: localhostPath,
-  desktop: desktopPath
+  desktop: desktopPath,
 }
 
 function nodePackItem({ id, versions }: NodePack): string {
@@ -189,7 +189,7 @@ asked.`
 
 export function buildAgentHandoffDocument({
   distribution,
-  inputs
+  inputs,
 }: {
   distribution: Distribution
   inputs: BuildInputs
@@ -200,6 +200,6 @@ export function buildAgentHandoffDocument({
     PATH_BY_DISTRIBUTION[distribution](inputs),
     contents(inputs),
     CONSENT,
-    CLOSING
+    CLOSING,
   ].join('\n\n')
 }

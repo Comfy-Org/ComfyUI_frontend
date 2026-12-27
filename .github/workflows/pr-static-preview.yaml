@@ -1,0 +1,116 @@
+---
+name: 'PR: Static Preview Dispatch'
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: pr-static-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Gate static preview on author and pusher
+    if: >
+      github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.sender.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      allowed: ${{ steps.author.outputs.allowed == 'true' && steps.pusher.outputs.allowed == 'true' }}
+    steps:
+      - name: Check the PR author
+        id: author
+        uses: Comfy-Org/ComfyUI_frontend/.github/actions/preview-gate@06f20cd09f40235d6d65167819496d4e41260f6a # FRONT-5209 #25383
+        with:
+          sender-login: ${{ github.event.pull_request.user.login }}
+          sender-type: ${{ github.event.pull_request.user.type }}
+          head-repo: ${{ github.event.pull_request.head.repo.full_name }}
+          app-id: ${{ vars.PREVIEW_GATE_APP_ID }}
+          app-private-key: ${{ secrets.PREVIEW_GATE_APP_PRIVATE_KEY }}
+          bot-allowlist: ${{ vars.PREVIEW_GATE_BOT_ALLOWLIST }}
+
+      - name: Check the pusher
+        id: pusher
+        uses: Comfy-Org/ComfyUI_frontend/.github/actions/preview-gate@06f20cd09f40235d6d65167819496d4e41260f6a # FRONT-5209 #25383
+        with:
+          sender-login: ${{ github.event.sender.login }}
+          sender-type: ${{ github.event.sender.type }}
+          head-repo: ${{ github.event.pull_request.head.repo.full_name }}
+          app-id: ${{ vars.PREVIEW_GATE_APP_ID }}
+          app-private-key: ${{ secrets.PREVIEW_GATE_APP_PRIVATE_KEY }}
+          bot-allowlist: ${{ vars.PREVIEW_GATE_BOT_ALLOWLIST }}
+
+      - name: Summarize the gate decision
+        if: ${{ !cancelled() }}
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR_REASON: ${{ steps.author.outputs.reason }}
+          PUSHER: ${{ github.event.sender.login }}
+          PUSHER_REASON: ${{ steps.pusher.outputs.reason }}
+          OUTCOME: ${{ steps.author.outputs.allowed == 'true' && steps.pusher.outputs.allowed == 'true' && 'allowed' || 'denied, static preview dispatch skipped' }}
+        run: |
+          {
+            echo "### Static preview gate: ${OUTCOME}"
+            echo
+            echo "- author \`${AUTHOR}\`: ${AUTHOR_REASON:-not checked}"
+            echo "- pusher \`${PUSHER}\`: ${PUSHER_REASON:-not checked}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  dispatch:
+    name: Dispatch static preview build
+    needs: gate
+    if: >
+      needs.gate.outputs.allowed == 'true' &&
+      vars.PR_STATIC_PREVIEW_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: pr-preview
+    permissions: {}
+    steps:
+      - name: Build static preview payload
+        id: payload
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          ASSET_CACHE_BUST: ${{ vars.ASSET_CACHE_BUST }}
+        run: |
+          set -euo pipefail
+
+          refuse() {
+            echo "::error::Refusing static preview dispatch: $1"
+            exit 1
+          }
+
+          [[ "${PR_NUMBER}" =~ ^[1-9][0-9]*$ ]] || refuse 'pr_number is not a positive integer'
+          [[ "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]] || refuse 'head_sha is not a full commit SHA'
+          [ -n "${BRANCH}" ] || refuse 'branch is empty'
+          case "${BRANCH}" in
+            main | refs/heads/main) refuse 'branch is main' ;;
+          esac
+
+          payload="$(jq -nc \
+            --arg mode static \
+            --arg ref "${HEAD_SHA}" \
+            --arg head_sha "${HEAD_SHA}" \
+            --arg branch "${BRANCH}" \
+            --arg pr_number "${PR_NUMBER}" \
+            --arg asset_cache_bust "${ASSET_CACHE_BUST}" \
+            '{mode: $mode, ref: $ref, head_sha: $head_sha, branch: $branch, pr_number: $pr_number, variant: "", asset_cache_bust: $asset_cache_bust}')"
+          echo "json=${payload}" >> "${GITHUB_OUTPUT}"
+
+      - name: Dispatch to cloud repo
+        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
+        with:
+          token: ${{ secrets.CLOUD_DISPATCH_TOKEN }}
+          repository: Comfy-Org/cloud
+          event-type: frontend-asset-build
+          client-payload: ${{ steps.payload.outputs.json }}

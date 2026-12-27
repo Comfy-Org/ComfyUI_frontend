@@ -1,15 +1,15 @@
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { createUuidv4 } from '@/utils/uuid'
 
 /**
- * Characterisation baseline for QA-1 / invariant I2: undo after a *compound*
+ * Characterization baseline for QA-1 / invariant I2: undo after a *compound*
  * edit.
  *
  * Links, reroutes, widget values and positions each already have their own
@@ -26,7 +26,7 @@ import { createUuidv4 } from '@/utils/uuid'
  * `this.rootGraph.configure(graphData)` — on the *same* LGraph instance.
  * Reaching `ChangeTracker` from a unit test means mocking `app`, `api`, the
  * workflow store and the node-output store, at which point `loadGraphData` is a
- * stub and no graph behaviour is under test at all (see
+ * stub and no graph behavior is under test at all (see
  * `src/scripts/changeTracker.test.ts`, where `loadGraphData` is
  * `vi.fn(() => Promise.resolve())`).
  *
@@ -38,13 +38,13 @@ import { createUuidv4 } from '@/utils/uuid'
  * navigation, node outputs. Those need a browser-level test.
  *
  * These assertions describe what `main` does **today**. They are a baseline,
- * not a specification: where current behaviour looks questionable it is
+ * not a specification: where current behavior looks questionable it is
  * asserted as-is and called out in a comment.
  */
 
 const NODE_TYPE = 'test/compound-undo'
 
-/** A node with an input, an output and two serialised widgets. */
+/** A node with an input, an output and two serialized widgets. */
 class CompoundNode extends LGraphNode {
   static override title = 'CompoundUndoNode'
 
@@ -117,7 +117,7 @@ function buildCompoundGraph(): CompoundGraph {
     sinkId: sink.id,
     inboundLinkId: inbound.id,
     outboundLinkId: outbound.id,
-    rerouteId: reroute.id
+    rerouteId: reroute.id,
   }
 }
 
@@ -138,21 +138,21 @@ function endpoints(link: LLink | undefined) {
     origin_id: link.origin_id,
     origin_slot: link.origin_slot,
     target_id: link.target_id,
-    target_slot: link.target_slot
+    target_slot: link.target_slot,
   }
 }
 
 function linkInto(
   graph: LGraph,
   targetId: NodeId,
-  targetSlot: number
+  targetSlot: number,
 ): LLink | undefined {
   return [...graph.links.values()].find(
-    (link) => link.target_id === targetId && link.target_slot === targetSlot
+    (link) => link.target_id === targetId && link.target_slot === targetSlot,
   )
 }
 
-function serialisedReroutes(state: ISerialisedGraph) {
+function serializedReroutes(state: ISerialisedGraph) {
   return state.extra?.reroutes ?? []
 }
 
@@ -182,7 +182,7 @@ describe('compound undo', () => {
       // The reroute is *not* removed with the link it was on. It stays in the
       // graph, and the floating-link id it holds resolves to a real registered
       // floating link — the store migration made the preserved reroute chain
-      // authoritative instead of leaving a dangling id (see ADR-CRDT-LAYOUT-0003).
+      // authoritative instead of leaving a dangling id (see ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement).
       const orphan = graph.reroutes.get(rerouteId)!
       expect(orphan).toBeDefined()
       expect([...orphan.linkIds]).toEqual([])
@@ -218,13 +218,13 @@ describe('compound undo', () => {
         origin_id: sourceId,
         origin_slot: 0,
         target_id: middleId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(endpoints(linkInto(graph, sinkId, 0))).toEqual({
         origin_id: middleId,
         origin_slot: 0,
         target_id: sinkId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(graph.links.size).toBe(2)
       expect(graph.floatingLinks.size).toBe(0)
@@ -266,7 +266,9 @@ describe('compound undo', () => {
 
       const widgets = graph.getNodeById(middleId)!.widgets!
       expect(
-        Object.fromEntries(widgets.map((widget) => [widget.name, widget.value]))
+        Object.fromEntries(
+          widgets.map((widget) => [widget.name, widget.value]),
+        ),
       ).toEqual({ steps: STEPS_VALUE, prompt: PROMPT_VALUE })
     })
 
@@ -303,7 +305,7 @@ describe('compound undo', () => {
       expect(linkInto(graph, middleId, 0)).toBeUndefined()
       expect(linkInto(graph, sinkId, 0)).toBeUndefined()
       expect(graph.links.size).toBe(0)
-      // The preserved reroute chain's floating link is serialised and restored
+      // The preserved reroute chain's floating link is serialized and restored
       // with the snapshot, so redo reproduces the post-delete state exactly.
       expect(graph.floatingLinks.size).toBe(1)
       expect(graph.getNodeById(sinkId)!.inputs[0].link).toBeNull()
@@ -317,7 +319,7 @@ describe('compound undo', () => {
 
       // The post-removal snapshot still carries the orphan, with no links.
       expect(
-        serialisedReroutes(redoState).map((reroute) => reroute.id)
+        serializedReroutes(redoState).map((reroute) => reroute.id),
       ).toEqual([rerouteId])
 
       restore(graph, redoState)
@@ -326,10 +328,10 @@ describe('compound undo', () => {
       // reroute survives validation on reload: redo and the original delete
       // now leave the same graph. (The dedicated stores made the preserved
       // chain a real floating link where it used to be a dangling id that
-      // reload validation discarded; see ADR-CRDT-LAYOUT-0003.)
+      // reload validation discarded; see ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement.)
       expect(graph.reroutes.size).toBe(1)
       expect(
-        serialisedReroutes(snapshot(graph)).map((reroute) => reroute.id)
+        serializedReroutes(snapshot(graph)).map((reroute) => reroute.id),
       ).toEqual([rerouteId])
     })
 
@@ -417,13 +419,13 @@ describe('compound undo', () => {
         origin_id: sourceId,
         origin_slot: 0,
         target_id: middleId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(endpoints(linkInto(graph, sinkId, 0))).toEqual({
         origin_id: middleId,
         origin_slot: 0,
         target_id: sinkId,
-        target_slot: 0
+        target_slot: 0,
       })
 
       const reroute = graph.reroutes.get(rerouteId)!

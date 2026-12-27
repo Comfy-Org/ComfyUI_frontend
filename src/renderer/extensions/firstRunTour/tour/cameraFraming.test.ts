@@ -1,18 +1,17 @@
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import {
   CARD_GLIDE_MS,
   CARD_WIDTH,
   CURSOR_GAP,
-  topSafeInset
+  topSafeInset,
 } from '@/platform/onboarding/coachmarkLayout'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { MAX_FOCUS_SCALE, focusFill, frameNode } from './cameraFraming'
 
@@ -22,14 +21,14 @@ const VIEWPORT = { width: 1280, height: 720 }
 function scaleFor(bounds: ReadOnlyRect, fill: number): number {
   return Math.min(
     (fill * VIEWPORT.width) / Math.max(bounds[2], 300),
-    (fill * VIEWPORT.height) / Math.max(bounds[3], 300)
+    (fill * VIEWPORT.height) / Math.max(bounds[3], 300),
   )
 }
 
 const camera = {
   animateToBounds: vi.fn(),
   setDirty: vi.fn(),
-  ds: { fitToBounds: vi.fn(), offset: [0, 0] as [number, number], scale: 1 }
+  ds: { fitToBounds: vi.fn(), offset: [0, 0] as [number, number], scale: 1 },
 }
 
 let canvasRect = new DOMRect(0, 0, VIEWPORT.width, VIEWPORT.height)
@@ -45,8 +44,8 @@ function mountCanvas(): LGraphNode {
     ...camera,
     graph,
     canvas: Object.assign(document.createElement('canvas'), {
-      getBoundingClientRect: () => canvasRect
-    })
+      getBoundingClientRect: () => canvasRect,
+    }),
   })
   return node
 }
@@ -54,7 +53,7 @@ function mountCanvas(): LGraphNode {
 function setReducedMotion(reduce: boolean) {
   vi.stubGlobal(
     'matchMedia',
-    vi.fn(() => ({ matches: reduce }))
+    vi.fn(() => ({ matches: reduce })),
   )
 }
 
@@ -64,7 +63,7 @@ describe('focusFill', () => {
   beforeEach(() => {
     document.documentElement.style.setProperty(
       '--comfy-topbar-height',
-      `${TOP_BAR_HEIGHT}px`
+      `${TOP_BAR_HEIGHT}px`,
     )
   })
 
@@ -77,7 +76,7 @@ describe('focusFill', () => {
 
     expect(
       scaleFor(bounds, focusFill(bounds, VIEWPORT)),
-      'a node blown up to fill the viewport reads as a bug, not a spotlight'
+      'a node blown up to fill the viewport reads as a bug, not a spotlight',
     ).toBeCloseTo(MAX_FOCUS_SCALE)
   })
 
@@ -91,7 +90,7 @@ describe('focusFill', () => {
 
     expect(
       freePerSide,
-      'the fit centres the node, so half the free width is all the card gets'
+      'the fit centres the node, so half the free width is all the card gets',
     ).toBeGreaterThanOrEqual(cardColumn - 1)
   })
 
@@ -100,7 +99,7 @@ describe('focusFill', () => {
 
     expect(
       focusFill([0, 0, 120, 80], narrow),
-      'reserving both columns anyway solves a negative width, and zooms the camera inside out'
+      'reserving both columns anyway solves a negative width, and zooms the camera inside out',
     ).toBeGreaterThan(0)
   })
 
@@ -113,7 +112,7 @@ describe('focusFill', () => {
 
     expect(
       freePerEnd,
-      'the fit centres the node, so a node fitted to the whole viewport wears the workflow tabs across its title bar — the part the step points at, and the only part it can be dragged by'
+      'the fit centres the node, so a node fitted to the whole viewport wears the workflow tabs across its title bar — the part the step points at, and the only part it can be dragged by',
     ).toBeGreaterThanOrEqual(TOP_BAR_HEIGHT)
   })
 
@@ -122,7 +121,7 @@ describe('focusFill', () => {
 
     expect(
       focusFill([0, 0, 120, 80], short),
-      'reserving both ends anyway leaves nothing to fit the node into, and collapses the camera onto a zoom of zero'
+      'reserving both ends anyway leaves nothing to fit the node into, and collapses the camera onto a zoom of zero',
     ).toBeGreaterThan(0)
   })
 })
@@ -162,7 +161,7 @@ describe('frameNode', () => {
     camera.ds.scale = scale
     camera.ds.offset = [
       VIEWPORT.width / 2 / scale - (x + width / 2),
-      VIEWPORT.height / 2 / scale - (y + height / 2)
+      VIEWPORT.height / 2 / scale - (y + height / 2),
     ]
 
     await frameStep(node.id)
@@ -170,7 +169,7 @@ describe('frameNode', () => {
 
     expect(
       camera.animateToBounds,
-      'animating a camera already there is 750ms of nothing'
+      'animating a camera already there is 750ms of nothing',
     ).not.toHaveBeenCalled()
   })
 
@@ -182,7 +181,7 @@ describe('frameNode', () => {
     camera.ds.scale = scale
     camera.ds.offset = [
       VIEWPORT.width / 2 / scale - (x + width / 2),
-      VIEWPORT.height / 2 / scale - (y + height / 2)
+      VIEWPORT.height / 2 / scale - (y + height / 2),
     ]
 
     void frameStep(node.id)
@@ -190,7 +189,7 @@ describe('frameNode', () => {
 
     expect(
       camera.animateToBounds,
-      'centred is not framed: the step still has to zoom in'
+      'centred is not framed: the step still has to zoom in',
     ).toHaveBeenCalled()
   })
 
@@ -210,7 +209,7 @@ describe('frameNode', () => {
     await vi.advanceTimersByTimeAsync(CARD_GLIDE_MS - 1)
     expect(
       camera.animateToBounds,
-      'the camera must not move while the card is still gliding'
+      'the camera must not move while the card is still gliding',
     ).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(1)
@@ -218,8 +217,8 @@ describe('frameNode', () => {
       node.boundingRect,
       expect.objectContaining({
         duration: FOCUS_MS,
-        zoom: expect.any(Number)
-      })
+        zoom: expect.any(Number),
+      }),
     )
   })
 
@@ -233,7 +232,7 @@ describe('frameNode', () => {
 
     expect(
       camera.animateToBounds,
-      'a scrim that lands and then sits still before moving reads as a stall'
+      'a scrim that lands and then sits still before moving reads as a stall',
     ).toHaveBeenCalled()
   })
 
@@ -245,7 +244,7 @@ describe('frameNode', () => {
     await vi.advanceTimersByTimeAsync(CARD_GLIDE_MS + FOCUS_MS - 1)
     expect(
       settled,
-      'the step reveals its copy on this promise, and copy over a moving view is unreadable'
+      'the step reveals its copy on this promise, and copy over a moving view is unreadable',
     ).toBe(false)
 
     await vi.advanceTimersByTimeAsync(1)
@@ -260,11 +259,11 @@ describe('frameNode', () => {
 
     expect(camera.ds.fitToBounds).toHaveBeenCalledWith(
       node.boundingRect,
-      expect.objectContaining({ zoom: expect.any(Number) })
+      expect.objectContaining({ zoom: expect.any(Number) }),
     )
     expect(
       camera.animateToBounds,
-      'a zero-duration animateToBounds throws'
+      'a zero-duration animateToBounds throws',
     ).not.toHaveBeenCalled()
   })
 
@@ -293,7 +292,7 @@ describe('frameNode', () => {
     expect(refitFill).not.toBe(framedFill)
     expect(
       refitFill,
-      'a fill kept from the old viewport reserves the wrong room for the card'
+      'a fill kept from the old viewport reserves the wrong room for the card',
     ).toBe(focusFill(node.boundingRect, resized))
   })
 
@@ -307,7 +306,7 @@ describe('frameNode', () => {
 
     expect(
       camera.ds.fitToBounds,
-      'dividing by a collapsed height hands the camera a NaN zoom it never recovers from'
+      'dividing by a collapsed height hands the camera a NaN zoom it never recovers from',
     ).not.toHaveBeenCalled()
   })
 

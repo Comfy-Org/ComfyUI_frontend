@@ -1,11 +1,10 @@
+import type {
+  BillingOpStatusResponse,
+  SavedPaymentMethod,
+} from '@comfyorg/billing-core'
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type {
-  BillingOpStatusResponse,
-  SavedPaymentMethod
-} from '@comfyorg/billing-core'
 
 const { mockAxiosInstance } = vi.hoisted(() => ({
   mockAxiosInstance: {
@@ -14,8 +13,8 @@ const { mockAxiosInstance } = vi.hoisted(() => ({
     put: vi.fn(),
     patch: vi.fn(),
     delete: vi.fn(),
-    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } }
-  }
+    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } },
+  },
 }))
 
 vi.mock<unknown>(import('axios'), () => ({
@@ -28,26 +27,27 @@ vi.mock<unknown>(import('axios'), () => ({
         'isAxiosError' in err &&
         (err as Record<string, unknown>).isAxiosError === true
       )
-    })
-  }
+    }),
+  },
 }))
 
 vi.mock(import('@/i18n'))
 
 vi.mock(import('@/platform/remote/ingest/ingestApiUrl'), () => ({
-  ingestApiUrl: (path: string) => `/api${path}`
+  ingestApiUrl: (path: string) => `/api${path}`,
 }))
 
-import { workspaceApi } from './workspaceApi'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { setIngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 import type { IngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
 import { DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
+
+import { workspaceApi } from './workspaceApi'
 const auth = {
   getWorkspaceAuthHeader: vi.fn<IngestApiAuth['getWorkspaceAuthHeader']>(),
   getFirebaseAuthHeader: vi.fn<IngestApiAuth['getFirebaseAuthHeader']>(),
-  attachRetryInterceptor: vi.fn()
+  attachRetryInterceptor: vi.fn(),
 }
 
 beforeEach(() => {
@@ -62,7 +62,7 @@ function modelEntryBody(status: string) {
     filename: 'my_style_v2.safetensors',
     sizeBytes: 12,
     status,
-    type: 'loras'
+    type: 'loras',
   }
 }
 
@@ -77,7 +77,7 @@ function axiosRejection(status: number, data: unknown) {
     code: 'ERR_BAD_RESPONSE',
     message: `Request failed with status code ${status}`,
     status,
-    response: { status, statusText: '', headers: {}, data }
+    response: { status, statusText: '', headers: {}, data },
   }
 }
 
@@ -103,17 +103,17 @@ describe('workspaceApi', () => {
         const response = { billing_op_id: 'op-subscription', status }
         mockAxiosInstance.post.mockResolvedValueOnce({ data: response })
         await expect(billingApi.subscribe('standard-monthly')).resolves.toEqual(
-          response
+          response,
         )
         expect(record).toHaveBeenLastCalledWith({
           operation: 'subscription_checkout',
           stage: 'checkout_received',
           outcome: 'pending',
           billing_op_id: 'op-subscription',
-          checkout_status: status
+          checkout_status: status,
         })
         expect(record).toHaveBeenCalledTimes(2)
-      }
+      },
     )
 
     it.for(['pending', 'failed', 'completed'] as const)(
@@ -123,7 +123,7 @@ describe('workspaceApi', () => {
           billing_op_id: 'op-topup',
           topup_id: 'op-topup',
           status,
-          amount_cents: 5000
+          amount_cents: 5000,
         }
         mockAxiosInstance.post.mockResolvedValueOnce({ data: response })
         await expect(billingApi.createTopup(5000)).resolves.toEqual(response)
@@ -132,10 +132,10 @@ describe('workspaceApi', () => {
           stage: 'checkout_received',
           outcome: 'pending',
           billing_op_id: 'op-topup',
-          checkout_status: status
+          checkout_status: status,
         })
         expect(record).toHaveBeenCalledTimes(2)
-      }
+      },
     )
 
     it.for(['subscription_checkout', 'topup'] as const)(
@@ -150,7 +150,7 @@ describe('workspaceApi', () => {
           expect(record).toHaveBeenCalledExactlyOnceWith({
             operation,
             stage: 'request_sent',
-            outcome: 'pending'
+            outcome: 'pending',
           })
           return Promise.reject(error)
         })
@@ -162,7 +162,7 @@ describe('workspaceApi', () => {
         await expect(send()).rejects.toBe(error)
         expect(record).not.toHaveBeenCalled()
         expect(mockAxiosInstance.post).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 
@@ -187,14 +187,14 @@ describe('workspaceApi', () => {
       const axiosErr = {
         isAxiosError: true,
         response: { headers: {}, status: 403, data: { message: 'Forbidden' } },
-        message: 'Request failed'
+        message: 'Request failed',
       }
       mockAxiosInstance.get.mockRejectedValue(axiosErr)
 
       await expect(workspaceApi.list()).rejects.toMatchObject({
         name: 'WorkspaceApiError',
         status: 403,
-        message: 'Forbidden'
+        message: 'Forbidden',
       })
     })
 
@@ -202,18 +202,18 @@ describe('workspaceApi', () => {
       {
         operation: 'getBillingOpStatus',
         call: () => billingApi.getBillingOpStatus('op-1'),
-        code: undefined
+        code: undefined,
       },
       {
         operation: 'acceptInvite',
         call: () => workspaceApi.acceptInvite('token'),
-        code: undefined
+        code: undefined,
       },
       {
         operation: 'getCurrentWorkspace',
         call: () => workspaceApi.getCurrentWorkspace(),
-        code: 'no_workspace_access'
-      }
+        code: 'no_workspace_access',
+      },
     ])(
       'names $operation as the failed operation',
       async ({ operation, call, code }) => {
@@ -222,21 +222,21 @@ describe('workspaceApi', () => {
           response: {
             headers: {},
             status: 403,
-            data: { message: 'Forbidden', code }
+            data: { message: 'Forbidden', code },
           },
-          message: 'Request failed'
+          message: 'Request failed',
         }
         mockAxiosInstance.get.mockRejectedValue(axiosErr)
         mockAxiosInstance.post.mockRejectedValue(axiosErr)
 
         await expect(call()).rejects.toMatchObject({ operation })
-      }
+      },
     )
 
     it.for([
       { status: 403, code: 'no_workspace_access', typed: true },
       { status: 403, code: undefined, typed: false },
-      { status: 404, code: 'no_workspace_access', typed: false }
+      { status: 404, code: 'no_workspace_access', typed: false },
     ])(
       'a $status with code $code is NoWorkspaceAccessError: $typed',
       async ({ status, code, typed }) => {
@@ -245,29 +245,29 @@ describe('workspaceApi', () => {
           response: {
             headers: {},
             status,
-            data: { message: 'No workspace', code }
+            data: { message: 'No workspace', code },
           },
-          message: 'Request failed'
+          message: 'Request failed',
         })
 
         const error = await workspaceApi.list().catch((e: unknown) => e)
 
         expect(error instanceof NoWorkspaceAccessError).toBe(typed)
         expect(error).toMatchObject({ status, code })
-      }
+      },
     )
 
     it('falls back to err.message when response data has no message', async () => {
       const axiosErr = {
         isAxiosError: true,
         response: { headers: {}, status: 500, data: {} },
-        message: 'Network Error'
+        message: 'Network Error',
       }
       mockAxiosInstance.get.mockRejectedValue(axiosErr)
 
       await expect(workspaceApi.list()).rejects.toMatchObject({
         message: 'Network Error',
-        status: 500
+        status: 500,
       })
     })
 
@@ -277,15 +277,15 @@ describe('workspaceApi', () => {
         response: {
           headers: {},
           status: 400,
-          data: { message: 'Already cancelled', code: 'ALREADY_CANCELED' }
+          data: { message: 'Already cancelled', code: 'ALREADY_CANCELED' },
         },
-        message: 'Request failed'
+        message: 'Request failed',
       }
       mockAxiosInstance.get.mockRejectedValue(axiosErr)
 
       await expect(workspaceApi.list()).rejects.toMatchObject({
         code: 'ALREADY_CANCELED',
-        status: 400
+        status: 400,
       })
     })
 
@@ -295,15 +295,15 @@ describe('workspaceApi', () => {
         response: {
           headers: {},
           status: 400,
-          data: { message: 'Bad', code: { a: 1 } }
+          data: { message: 'Bad', code: { a: 1 } },
         },
-        message: 'Request failed'
+        message: 'Request failed',
       }
       mockAxiosInstance.get.mockRejectedValue(axiosErr)
 
       await expect(workspaceApi.list()).rejects.toMatchObject({
         code: undefined,
-        message: 'Bad'
+        message: 'Bad',
       })
     })
 
@@ -323,7 +323,7 @@ describe('workspaceApi', () => {
       const result = await workspaceApi.list()
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/workspaces', {
-        headers: AUTH_HEADER
+        headers: AUTH_HEADER,
       })
       expect(result).toEqual(data)
     })
@@ -337,7 +337,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspaces',
         { name: 'ws' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(workspace)
     })
@@ -351,7 +351,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.patch).toHaveBeenCalledWith(
         '/api/workspaces/ws-1',
         { name: 'renamed' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(workspace)
     })
@@ -364,8 +364,8 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.delete).toHaveBeenCalledWith(
         '/api/workspaces/ws-1',
         {
-          headers: AUTH_HEADER
-        }
+          headers: AUTH_HEADER,
+        },
       )
     })
 
@@ -377,7 +377,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspace/leave',
         null,
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
   })
@@ -389,7 +389,7 @@ describe('workspaceApi', () => {
 
       const result = await workspaceApi.listDeployments('ws-1', {
         startedDeploymentIds: [],
-        refusedDeploymentIds: []
+        refusedDeploymentIds: [],
       })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
@@ -397,8 +397,8 @@ describe('workspaceApi', () => {
         expect.objectContaining({
           headers: AUTH_HEADER,
           timeout: 30_000,
-          __skipStatusRetry: true
-        })
+          __skipStatusRetry: true,
+        }),
       )
       expect(result).toEqual(data)
     })
@@ -411,41 +411,41 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployment/cpu-server',
-        { headers: AUTH_HEADER, timeout: 15_000 }
+        { headers: AUTH_HEADER, timeout: 15_000 },
       )
       expect(result).toEqual(data)
     })
 
     it('getDeploymentCpuServer() rejects a step it does not know instead of reading it as one', async () => {
       mockAxiosInstance.get.mockResolvedValue({
-        data: { cpu_server: 'exists' }
+        data: { cpu_server: 'exists' },
       })
 
       await expect(
-        workspaceApi.getDeploymentCpuServer('ws-1')
+        workspaceApi.getDeploymentCpuServer('ws-1'),
       ).rejects.toThrow()
     })
 
     it.for([
       { status: 404, code: 'NOT_FOUND' },
-      { status: 502, code: 'cpu_server_unknown' }
+      { status: 502, code: 'cpu_server_unknown' },
     ])(
       'getDeploymentCpuServer() turns a $status into a WorkspaceApiError with code $code',
       async ({ status, code }) => {
         mockAxiosInstance.get.mockRejectedValue(
-          axiosRejection(status, { code, message: 'Refused' })
+          axiosRejection(status, { code, message: 'Refused' }),
         )
 
         await expect(
-          workspaceApi.getDeploymentCpuServer('ws-1')
+          workspaceApi.getDeploymentCpuServer('ws-1'),
         ).rejects.toMatchObject({
           name: 'WorkspaceApiError',
           status,
           code,
           message: 'Refused',
-          operation: 'getDeploymentCpuServer'
+          operation: 'getDeploymentCpuServer',
         })
-      }
+      },
     )
 
     it('getReleaseUnsupportedPacks() sends GET /release/unsupported-packs and reads the packs and their release', async () => {
@@ -456,9 +456,9 @@ describe('workspaceApi', () => {
             folder: 'ComfyUI-NVIDIA-VFX',
             registry_id: 'comfyui-nvidia-vfx',
             repository: 'https://github.com/NVIDIA/ComfyUI-NVIDIA-VFX',
-            cause: 'needs a GPU'
-          }
-        ]
+            cause: 'needs a GPU',
+          },
+        ],
       }
       mockAxiosInstance.get.mockResolvedValue({ data })
 
@@ -466,7 +466,7 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/release/unsupported-packs',
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -479,9 +479,9 @@ describe('workspaceApi', () => {
             folder: 'ComfyUI_Nvidia_RTX_Nodes',
             registry_id: '',
             repository: '',
-            cause: 'needs a GPU'
-          }
-        ]
+            cause: 'needs a GPU',
+          },
+        ],
       }
       mockAxiosInstance.get.mockResolvedValue({ data })
 
@@ -492,8 +492,8 @@ describe('workspaceApi', () => {
           folder: 'ComfyUI_Nvidia_RTX_Nodes',
           registry_id: '',
           repository: '',
-          cause: 'needs a GPU'
-        }
+          cause: 'needs a GPU',
+        },
       ])
     })
 
@@ -506,10 +506,10 @@ describe('workspaceApi', () => {
               folder: 'ComfyUI_Nvidia_RTX_Nodes',
               registryId: '',
               repository: '',
-              cause: 'needs a GPU'
-            }
-          ]
-        }
+              cause: 'needs a GPU',
+            },
+          ],
+        },
       })
 
       await expect(workspaceApi.getReleaseUnsupportedPacks()).rejects.toThrow()
@@ -529,7 +529,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.put).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployment',
         { deployment_id: 'dep-1' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -542,18 +542,18 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/dep-1%2Fx/start',
         undefined,
-        { headers: AUTH_HEADER, timeout: 30_000 }
+        { headers: AUTH_HEADER, timeout: 30_000 },
       )
       expect(result).toEqual(data)
     })
 
     it('startDeployment() rejects an answer that does not say the status', async () => {
       mockAxiosInstance.post.mockResolvedValue({
-        data: { deployment_id: 'dep-1' }
+        data: { deployment_id: 'dep-1' },
       })
 
       await expect(
-        workspaceApi.startDeployment('ws-1', 'dep-1')
+        workspaceApi.startDeployment('ws-1', 'dep-1'),
       ).rejects.toThrow()
     })
 
@@ -561,18 +561,18 @@ describe('workspaceApi', () => {
       mockAxiosInstance.post.mockRejectedValue(
         axiosRejection(429, {
           code: 'CONCURRENCY_LIMIT',
-          message: 'Three deployments are already running.'
-        })
+          message: 'Three deployments are already running.',
+        }),
       )
 
       await expect(
-        workspaceApi.startDeployment('ws-1', 'dep-1')
+        workspaceApi.startDeployment('ws-1', 'dep-1'),
       ).rejects.toMatchObject({
         name: 'WorkspaceApiError',
         status: 429,
         code: 'CONCURRENCY_LIMIT',
         message: 'Three deployments are already running.',
-        operation: 'startDeployment'
+        operation: 'startDeployment',
       })
     })
 
@@ -581,12 +581,12 @@ describe('workspaceApi', () => {
         code: 'PAYMENT_REQUIRED',
         message: "This deployment's budget has been reached.",
         error_type: 'budget_exceeded',
-        denied_reason: 'deployment_cap_exceeded'
+        denied_reason: 'deployment_cap_exceeded',
       }
       mockAxiosInstance.post.mockRejectedValue(axiosRejection(402, body))
 
       await expect(
-        workspaceApi.startDeployment('ws-1', 'dep-1')
+        workspaceApi.startDeployment('ws-1', 'dep-1'),
       ).rejects.toMatchObject({ status: 402, response: body })
     })
 
@@ -600,25 +600,25 @@ describe('workspaceApi', () => {
             offsetBytes: 0,
             sizeBytes: 12,
             uploadUrl: 'https://storage.example.com/blob-1/1?sig=a',
-            expiresAt: '2026-11-20T12:15:00Z'
-          }
-        ]
+            expiresAt: '2026-11-20T12:15:00Z',
+          },
+        ],
       }
       mockAxiosInstance.post.mockResolvedValue({ data })
       const payload = {
         filename: 'my_style_v2.safetensors',
         sizeBytes: 12,
         sha256: 'a'.repeat(64),
-        parts: true as const
+        parts: true as const,
       }
 
       await expect(
-        workspaceApi.createDeploymentModelUpload('ws-1', 'dep-1/x', payload)
+        workspaceApi.createDeploymentModelUpload('ws-1', 'dep-1/x', payload),
       ).resolves.toEqual(data)
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/dep-1%2Fx/model-uploads',
         payload,
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -628,13 +628,13 @@ describe('workspaceApi', () => {
         offsetBytes: 12,
         sizeBytes: 12,
         uploadUrl: 'https://storage.example.com/blob-1/2?sig=b',
-        expiresAt: '2026-11-20T12:30:00Z'
+        expiresAt: '2026-11-20T12:30:00Z',
       }
       mockAxiosInstance.post.mockResolvedValueOnce({
-        data: { blobId: 'blob/1', parts: [fresh] }
+        data: { blobId: 'blob/1', parts: [fresh] },
       })
       mockAxiosInstance.post.mockResolvedValueOnce({
-        data: { blobId: 'blob/1', sizeBytes: 24 }
+        data: { blobId: 'blob/1', sizeBytes: 24 },
       })
       const controller = new AbortController()
 
@@ -643,68 +643,68 @@ describe('workspaceApi', () => {
           'ws-1',
           'dep-1',
           'blob/1',
-          controller.signal
-        )
+          controller.signal,
+        ),
       ).resolves.toEqual([fresh])
       await workspaceApi.completeDeploymentModelUpload(
         'ws-1',
         'dep-1',
         'blob/1',
-        controller.signal
+        controller.signal,
       )
 
       expect(mockAxiosInstance.post).toHaveBeenNthCalledWith(
         1,
         '/api/workspaces/ws-1/deployments/dep-1/model-uploads/blob%2F1/parts',
         undefined,
-        { headers: AUTH_HEADER, signal: controller.signal }
+        { headers: AUTH_HEADER, signal: controller.signal },
       )
       expect(mockAxiosInstance.post).toHaveBeenNthCalledWith(
         2,
         '/api/workspaces/ws-1/deployments/dep-1/model-uploads/blob%2F1/complete',
         undefined,
-        { headers: AUTH_HEADER, signal: controller.signal }
+        { headers: AUTH_HEADER, signal: controller.signal },
       )
     })
 
     it('addDeploymentModel() sends POST /workspaces/:id/deployments/:deployment/models with the upload and its folder', async () => {
       mockAxiosInstance.post.mockResolvedValue({
-        data: modelEntryBody('adding')
+        data: modelEntryBody('adding'),
       })
       const payload = { blobId: 'blob-1', type: 'loras' }
 
       await expect(
-        workspaceApi.addDeploymentModel('ws-1', 'dep-1', payload)
+        workspaceApi.addDeploymentModel('ws-1', 'dep-1', payload),
       ).resolves.toEqual(parsedModelEntry('adding'))
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/dep-1/models',
         payload,
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
     it('addDeploymentModel() reads a 404 without a code as the models switch being off', async () => {
       mockAxiosInstance.post.mockRejectedValue(
-        axiosRejection(404, { message: 'Not Found' })
+        axiosRejection(404, { message: 'Not Found' }),
       )
 
       await expect(
         workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
           blobId: 'blob-1',
-          type: 'loras'
-        })
+          type: 'loras',
+        }),
       ).resolves.toBe('notOn')
     })
 
     it.for([
       {
         body: { code: 'NOT_FOUND', message: 'Workspace not found.' },
-        code: 'NOT_FOUND'
+        code: 'NOT_FOUND',
       },
       {
         body: { error: 'UPLOAD_NOT_FOUND', message: 'No such upload.' },
-        code: 'UPLOAD_NOT_FOUND'
-      }
+        code: 'UPLOAD_NOT_FOUND',
+      },
     ])(
       'addDeploymentModel() refuses a 404 naming $code instead of reading it as the switch',
       async ({ body, code }) => {
@@ -713,86 +713,86 @@ describe('workspaceApi', () => {
         await expect(
           workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
             blobId: 'blob-1',
-            type: 'loras'
-          })
+            type: 'loras',
+          }),
         ).rejects.toMatchObject({
           name: 'WorkspaceApiError',
           status: 404,
           code,
           message: body.message,
-          operation: 'addDeploymentModel'
+          operation: 'addDeploymentModel',
         })
-      }
+      },
     )
 
     it("addDeploymentModel() turns comfy-deploy's 409 into a WorkspaceApiError with its sentence", async () => {
       const message = 'Model storage for this deployment is full.'
       mockAxiosInstance.post.mockRejectedValue(
-        axiosRejection(409, { error: 'MODEL_STORAGE_EXCEEDED', message })
+        axiosRejection(409, { error: 'MODEL_STORAGE_EXCEEDED', message }),
       )
 
       await expect(
         workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
           blobId: 'blob-1',
-          type: 'loras'
-        })
+          type: 'loras',
+        }),
       ).rejects.toMatchObject({ status: 409, message })
     })
 
     it('listDeploymentModels() reads GET /workspaces/:id/deployments/:deployment/models', async () => {
       mockAxiosInstance.get.mockResolvedValue({
-        data: { addEnabled: true, models: [modelEntryBody('ready')] }
+        data: { addEnabled: true, models: [modelEntryBody('ready')] },
       })
       const controller = new AbortController()
 
       await expect(
-        workspaceApi.listDeploymentModels('ws-1', 'dep-1', controller.signal)
+        workspaceApi.listDeploymentModels('ws-1', 'dep-1', controller.signal),
       ).resolves.toEqual([parsedModelEntry('ready')])
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/dep-1/models',
-        { headers: AUTH_HEADER, signal: controller.signal }
+        { headers: AUTH_HEADER, signal: controller.signal },
       )
     })
 
     it.for([
       {
         body: { models: [modelEntryBody('ready')] },
-        reason: 'has no addEnabled'
+        reason: 'has no addEnabled',
       },
       {
         body: { addEnabled: true, models: [modelEntryBody('uploading')] },
-        reason: 'has an entry with an unknown status'
+        reason: 'has an entry with an unknown status',
       },
       {
         body: {
           addEnabled: true,
           models: [
-            { id: 'model-1', filename: 'a.safetensors', status: 'ready' }
-          ]
+            { id: 'model-1', filename: 'a.safetensors', status: 'ready' },
+          ],
         },
-        reason: 'has an entry without its size and folder'
-      }
+        reason: 'has an entry without its size and folder',
+      },
     ])(
       'listDeploymentModels() rejects a list that $reason',
       async ({ body }) => {
         mockAxiosInstance.get.mockResolvedValue({ data: body })
 
         await expect(
-          workspaceApi.listDeploymentModels('ws-1', 'dep-1')
+          workspaceApi.listDeploymentModels('ws-1', 'dep-1'),
         ).rejects.toMatchObject({ name: 'ZodError' })
-      }
+      },
     )
 
     it('addDeploymentModel() rejects an entry with an unknown status', async () => {
       mockAxiosInstance.post.mockResolvedValue({
-        data: modelEntryBody('uploading')
+        data: modelEntryBody('uploading'),
       })
 
       await expect(
         workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
           blobId: 'blob-1',
-          type: 'loras'
-        })
+          type: 'loras',
+        }),
       ).rejects.toMatchObject({ name: 'ZodError' })
     })
 
@@ -803,7 +803,7 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.delete).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/dep-1/models/model%2F1',
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -817,7 +817,7 @@ describe('workspaceApi', () => {
       const selected = workspaceApi.pickDeployment(
         'ws-1',
         { deployment_id: 'dep-1' },
-        controller.signal
+        controller.signal,
       )
       controller.abort()
       finishAuth(AUTH_HEADER)
@@ -835,7 +835,7 @@ describe('workspaceApi', () => {
       const checkout = billingApi.createTopupCheckout(
         1000,
         'https://cloud.comfy.org/topup-return',
-        controller.signal
+        controller.signal,
       )
       controller.abort()
       finishAuth(AUTH_HEADER)
@@ -863,7 +863,7 @@ describe('workspaceApi', () => {
       await billingApi.getTopupCheckout('cs_1', controller.signal)
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/billing/topup/checkouts/cs_1',
-        { headers: AUTH_HEADER, timeout: 10_000, signal: controller.signal }
+        { headers: AUTH_HEADER, timeout: 10_000, signal: controller.signal },
       )
     })
 
@@ -873,12 +873,12 @@ describe('workspaceApi', () => {
       await workspaceApi.pickDeployment(
         'ws-1',
         { deployment_id: 'dep-1' },
-        controller.signal
+        controller.signal,
       )
       expect(mockAxiosInstance.put).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployment',
         { deployment_id: 'dep-1' },
-        { headers: AUTH_HEADER, signal: controller.signal }
+        { headers: AUTH_HEADER, signal: controller.signal },
       )
     })
 
@@ -891,12 +891,12 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.delete).toHaveBeenNthCalledWith(
         1,
         '/api/workspaces/ws-1/deployment',
-        { headers: AUTH_HEADER, params: undefined }
+        { headers: AUTH_HEADER, params: undefined },
       )
       expect(mockAxiosInstance.delete).toHaveBeenNthCalledWith(
         2,
         '/api/workspaces/ws-1/deployment',
-        { headers: AUTH_HEADER, params: { follow: 'workspace' } }
+        { headers: AUTH_HEADER, params: { follow: 'workspace' } },
       )
     })
 
@@ -906,7 +906,7 @@ describe('workspaceApi', () => {
       await workspaceApi.clearDeployment('ws-1', { signal: controller.signal })
       expect(mockAxiosInstance.delete).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployment',
-        { headers: AUTH_HEADER, params: undefined, signal: controller.signal }
+        { headers: AUTH_HEADER, params: undefined, signal: controller.signal },
       )
     })
 
@@ -918,7 +918,7 @@ describe('workspaceApi', () => {
       vi.mocked(auth.getWorkspaceAuthHeader).mockReturnValue(pendingAuth)
       const controller = new AbortController()
       const cleared = workspaceApi.clearDeployment('ws-1', {
-        signal: controller.signal
+        signal: controller.signal,
       })
       controller.abort()
       finishAuth(AUTH_HEADER)
@@ -930,13 +930,13 @@ describe('workspaceApi', () => {
       mockAxiosInstance.put.mockResolvedValue({})
 
       await workspaceApi.setDefaultDeployment('ws-1', {
-        deployment_id: 'dep-1'
+        deployment_id: 'dep-1',
       })
 
       expect(mockAxiosInstance.put).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/default-deployment',
         { deployment_id: 'dep-1' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -947,28 +947,28 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.delete).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/default-deployment',
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
     it('checkDeploymentCompatibility() sends POST /workspaces/:id/deployments/compatibility with the node types', async () => {
       const data = {
         deployments: [
-          { deployment_id: 'dep-1', missing_node_types: [], unknown: false }
+          { deployment_id: 'dep-1', missing_node_types: [], unknown: false },
         ],
-        cloud: { missing_node_types: ['Power Lora Loader (rgthree)'] }
+        cloud: { missing_node_types: ['Power Lora Loader (rgthree)'] },
       }
       mockAxiosInstance.post.mockResolvedValue({ data })
 
       const result = await workspaceApi.checkDeploymentCompatibility('ws-1', [
         'KSampler',
-        'Power Lora Loader (rgthree)'
+        'Power Lora Loader (rgthree)',
       ])
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/compatibility',
         { node_types: ['KSampler', 'Power Lora Loader (rgthree)'] },
-        { headers: AUTH_HEADER, timeout: DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS }
+        { headers: AUTH_HEADER, timeout: DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS },
       )
       expect(result).toEqual(data)
     })
@@ -978,27 +978,27 @@ describe('workspaceApi', () => {
         answer: 'a Comfy Cloud answer with no missing list',
         data: {
           deployments: [
-            { deployment_id: 'dep-1', missing_node_types: [], unknown: false }
+            { deployment_id: 'dep-1', missing_node_types: [], unknown: false },
           ],
-          cloud: {}
-        }
+          cloud: {},
+        },
       },
       {
         answer: 'a deployment answer with no unknown flag',
         data: {
           deployments: [{ deployment_id: 'dep-1', missing_node_types: [] }],
-          cloud: { missing_node_types: [] }
-        }
-      }
+          cloud: { missing_node_types: [] },
+        },
+      },
     ])(
       'checkDeploymentCompatibility() rejects $answer instead of reading it as runs',
       async ({ data }) => {
         mockAxiosInstance.post.mockResolvedValue({ data })
 
         await expect(
-          workspaceApi.checkDeploymentCompatibility('ws-1', ['KSampler'])
+          workspaceApi.checkDeploymentCompatibility('ws-1', ['KSampler']),
         ).rejects.toMatchObject({ name: 'ZodError' })
-      }
+      },
     )
   })
 
@@ -1006,21 +1006,21 @@ describe('workspaceApi', () => {
     it('listMembers() sends GET with params', async () => {
       const data = {
         members: [],
-        pagination: { offset: 0, limit: 10, total: 0 }
+        pagination: { offset: 0, limit: 10, total: 0 },
       }
       mockAxiosInstance.get.mockResolvedValue({ data })
 
       const result = await workspaceApi.listMembers({
         offset: 0,
-        limit: 10
+        limit: 10,
       })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/workspace/members',
         {
           headers: AUTH_HEADER,
-          params: { offset: 0, limit: 10 }
-        }
+          params: { offset: 0, limit: 10 },
+        },
       )
       expect(result).toEqual(data)
     })
@@ -1032,7 +1032,7 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.delete).toHaveBeenCalledWith(
         '/api/workspace/members/user-42',
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -1043,7 +1043,7 @@ describe('workspaceApi', () => {
         email: 'jane@test.comfy.org',
         joined_at: '2025-01-03T00:00:00Z',
         role: 'owner',
-        is_original_owner: false
+        is_original_owner: false,
       }
       mockAxiosInstance.patch.mockResolvedValue({ data: updated })
 
@@ -1052,7 +1052,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.patch).toHaveBeenCalledWith(
         '/api/workspace/members/user-42',
         { role: 'owner' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(updated)
     })
@@ -1068,8 +1068,8 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/workspace/invites',
         {
-          headers: AUTH_HEADER
-        }
+          headers: AUTH_HEADER,
+        },
       )
       expect(result).toEqual(data)
     })
@@ -1083,7 +1083,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspace/invites',
         { email: 'a@b.com' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(invite)
     })
@@ -1095,7 +1095,7 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.delete).toHaveBeenCalledWith(
         '/api/workspace/invites/inv-1',
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -1104,7 +1104,7 @@ describe('workspaceApi', () => {
         id: 'inv-1',
         email: 'a@b.com',
         invited_at: '2024-02-01T00:00:00Z',
-        expires_at: '2024-02-08T00:00:00Z'
+        expires_at: '2024-02-08T00:00:00Z',
       }
       mockAxiosInstance.post.mockResolvedValue({ data: invite })
 
@@ -1113,7 +1113,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspace/invites/inv-1/resend',
         null,
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(invite)
     })
@@ -1129,7 +1129,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/invites/abc-token/accept',
         null,
-        { headers: AUTH_HEADER, __skipUnifiedRemint: true }
+        { headers: AUTH_HEADER, __skipUnifiedRemint: true },
       )
       expect(result).toEqual(data)
     })
@@ -1145,8 +1145,8 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/billing/status',
         {
-          headers: AUTH_HEADER
-        }
+          headers: AUTH_HEADER,
+        },
       )
       expect(result).toEqual(data)
     })
@@ -1160,8 +1160,8 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/billing/balance',
         {
-          headers: AUTH_HEADER
-        }
+          headers: AUTH_HEADER,
+        },
       )
       expect(result).toEqual(data)
     })
@@ -1186,8 +1186,8 @@ describe('workspaceApi', () => {
           can_view_team_usage: false,
           can_view_workspace_usage: false,
           can_view_unallocated_usage: false,
-          can_downgrade_to_personal: false
-        }
+          can_downgrade_to_personal: false,
+        },
       }
       mockAxiosInstance.get.mockResolvedValue({ data })
 
@@ -1195,7 +1195,7 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/billing/capabilities',
-        { headers: AUTH_HEADER, timeout: 10_000, signal: controller.signal }
+        { headers: AUTH_HEADER, timeout: 10_000, signal: controller.signal },
       )
       expect(result).toEqual(data)
     })
@@ -1208,7 +1208,7 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/billing/auto-reload',
-        { headers: AUTH_HEADER, timeout: 10_000 }
+        { headers: AUTH_HEADER, timeout: 10_000 },
       )
       expect(result).toEqual(data)
     })
@@ -1220,7 +1220,7 @@ describe('workspaceApi', () => {
       const result = await billingApi.getBillingPlans()
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/billing/plans', {
-        headers: AUTH_HEADER
+        headers: AUTH_HEADER,
       })
       expect(result).toEqual(data)
     })
@@ -1232,8 +1232,8 @@ describe('workspaceApi', () => {
         currency: 'usd',
         unit_amount: 2000,
         quantity: 1,
-        period_end: 2_000_000_000
-      }
+        period_end: 2_000_000_000,
+      },
     }
 
     it.for([
@@ -1246,10 +1246,10 @@ describe('workspaceApi', () => {
           offer: {
             id: 'save_30_next_3_v1',
             percent_off: 30,
-            duration_in_months: 3
-          }
-        }
-      }
+            duration_in_months: 3,
+          },
+        },
+      },
     ])('prepareRetentionFlow() returns a session $name', async ({ data }) => {
       mockAxiosInstance.post.mockResolvedValue({ data })
 
@@ -1257,17 +1257,17 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/retention/prepare',
         {},
-        { headers: AUTH_HEADER, timeout: 5_000 }
+        { headers: AUTH_HEADER, timeout: 5_000 },
       )
     })
 
     it('prepareRetentionFlow() rejects a malformed session', async () => {
       mockAxiosInstance.post.mockResolvedValue({
-        data: { ...retentionFlow, session_id: 'not-a-session' }
+        data: { ...retentionFlow, session_id: 'not-a-session' },
       })
 
       await expect(billingApi.prepareRetentionFlow()).rejects.toMatchObject({
-        name: 'ZodError'
+        name: 'ZodError',
       })
     })
 
@@ -1276,12 +1276,12 @@ describe('workspaceApi', () => {
       mockAxiosInstance.post.mockResolvedValue({ data })
 
       await expect(
-        billingApi.acceptRetentionOffer(retentionFlow.session_id)
+        billingApi.acceptRetentionOffer(retentionFlow.session_id),
       ).resolves.toEqual(data)
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/retention/accept',
         { session_id: retentionFlow.session_id },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -1289,7 +1289,7 @@ describe('workspaceApi', () => {
       mockAxiosInstance.post.mockResolvedValue({ data: undefined })
       const event = {
         session_id: retentionFlow.session_id,
-        event: 'offer_shown'
+        event: 'offer_shown',
       } as const
 
       await billingApi.recordRetentionFlowEvent(event)
@@ -1297,7 +1297,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/retention/events',
         event,
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -1309,18 +1309,18 @@ describe('workspaceApi', () => {
           status: 503,
           data: {
             message: 'cancellation offers are unavailable',
-            code: 'RETENTION_UNAVAILABLE'
-          }
+            code: 'RETENTION_UNAVAILABLE',
+          },
         },
         message: 'Request failed',
-        config: { headers: AUTH_HEADER }
+        config: { headers: AUTH_HEADER },
       })
 
       await expect(billingApi.prepareRetentionFlow()).rejects.toMatchObject({
         name: 'WorkspaceApiError',
         status: 503,
         code: 'RETENTION_UNAVAILABLE',
-        message: 'cancellation offers are unavailable'
+        message: 'cancellation offers are unavailable',
       })
     })
   })
@@ -1333,8 +1333,8 @@ describe('workspaceApi', () => {
           id: 'pm_saved',
           brand: 'visa',
           last4: '4242',
-          is_default: true
-        }
+          is_default: true,
+        },
       ]
       mockAxiosInstance.get.mockResolvedValue({ data })
 
@@ -1342,7 +1342,7 @@ describe('workspaceApi', () => {
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/billing/payment-methods',
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -1351,26 +1351,26 @@ describe('workspaceApi', () => {
       mockAxiosInstance.post.mockResolvedValue({ data: { allowed: true } })
 
       await billingApi.previewSubscribe('pro-monthly', {
-        promotionCode: 'SAVE20'
+        promotionCode: 'SAVE20',
       })
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/preview-subscribe',
         expect.objectContaining({ promotion_code: 'SAVE20' }),
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
     it('subscribe() echoes the quote and selected saved method', async () => {
       mockAxiosInstance.post.mockResolvedValue({
-        data: { billing_op_id: 'op-quote', status: 'subscribed' }
+        data: { billing_op_id: 'op-quote', status: 'subscribed' },
       })
 
       await billingApi.subscribe('pro-monthly', {
         promotionCode: 'SAVE20',
         quoteId: 'quote_123',
         quoteVersion: 2,
-        savedPaymentMethodId: 'pm_saved'
+        savedPaymentMethodId: 'pm_saved',
       })
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
@@ -1379,15 +1379,15 @@ describe('workspaceApi', () => {
           promotion_code: 'SAVE20',
           quote_id: 'quote_123',
           quote_version: 2,
-          saved_payment_method_id: 'pm_saved'
+          saved_payment_method_id: 'pm_saved',
         }),
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
     it('subscribe() omits a promotion code when none is applied', async () => {
       mockAxiosInstance.post.mockResolvedValue({
-        data: { billing_op_id: 'op-no-promo', status: 'subscribed' }
+        data: { billing_op_id: 'op-no-promo', status: 'subscribed' },
       })
 
       await billingApi.subscribe('pro-monthly')
@@ -1395,7 +1395,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/subscribe',
         expect.objectContaining({ promotion_code: undefined }),
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
     })
 
@@ -1406,17 +1406,17 @@ describe('workspaceApi', () => {
       const result = await billingApi.previewSubscribe(
         'team_per_credit_annual',
         {
-          teamCreditStopId: 'team_700'
-        }
+          teamCreditStopId: 'team_700',
+        },
       )
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/preview-subscribe',
         {
           plan_slug: 'team_per_credit_annual',
-          team_credit_stop_id: 'team_700'
+          team_credit_stop_id: 'team_700',
         },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -1428,7 +1428,7 @@ describe('workspaceApi', () => {
       const result = await billingApi.subscribe('pro-monthly', {
         confirmationToken: 'ctoken_1',
         returnUrl: 'https://return.url',
-        cancelUrl: 'https://cancel.url'
+        cancelUrl: 'https://cancel.url',
       })
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
@@ -1439,9 +1439,9 @@ describe('workspaceApi', () => {
           return_url: 'https://return.url',
           cancel_url: 'https://cancel.url',
           team_credit_stop_id: undefined,
-          billing_cycle: undefined
+          billing_cycle: undefined,
         },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -1452,7 +1452,7 @@ describe('workspaceApi', () => {
 
       const result = await billingApi.subscribe('team_per_credit_annual', {
         teamCreditStopId: 'team_700',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
@@ -1463,9 +1463,9 @@ describe('workspaceApi', () => {
           return_url: undefined,
           cancel_url: undefined,
           team_credit_stop_id: 'team_700',
-          billing_cycle: 'yearly'
+          billing_cycle: 'yearly',
         },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -1476,7 +1476,7 @@ describe('workspaceApi', () => {
 
       const result = await billingApi.subscribe('pro-monthly', {
         confirmReactivation: true,
-        prorationAt: '2026-07-29T12:00:00Z'
+        prorationAt: '2026-07-29T12:00:00Z',
       })
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
@@ -1484,9 +1484,9 @@ describe('workspaceApi', () => {
         expect.objectContaining({
           plan_slug: 'pro-monthly',
           confirm_reactivation: true,
-          proration_at: '2026-07-29T12:00:00Z'
+          proration_at: '2026-07-29T12:00:00Z',
         }),
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -1500,7 +1500,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/subscription/cancel',
         { idempotency_key: 'key-1' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -1514,7 +1514,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/subscription/resubscribe',
         { idempotency_key: 'key-2' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -1526,34 +1526,34 @@ describe('workspaceApi', () => {
       mockAxiosInstance.post.mockResolvedValue({ data })
 
       const result = await billingApi.getPaymentPortalUrl(
-        'https://app.com/settings'
+        'https://app.com/settings',
       )
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/payment-portal',
         { return_url: 'https://app.com/settings' },
-        { headers: AUTH_HEADER, timeout: 30_000 }
+        { headers: AUTH_HEADER, timeout: 30_000 },
       )
       expect(result).toEqual(data)
     })
 
     it('getPaymentPortalUrl() asks for the payment-method update flow when named', async () => {
       mockAxiosInstance.post.mockResolvedValue({
-        data: { url: 'https://stripe.com/portal' }
+        data: { url: 'https://stripe.com/portal' },
       })
 
       await billingApi.getPaymentPortalUrl(
         'https://app.com/settings',
-        'payment_method_update'
+        'payment_method_update',
       )
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/payment-portal',
         {
           return_url: 'https://app.com/settings',
-          flow_type: 'payment_method_update'
+          flow_type: 'payment_method_update',
         },
-        { headers: AUTH_HEADER, timeout: 30_000 }
+        { headers: AUTH_HEADER, timeout: 30_000 },
       )
     })
 
@@ -1562,15 +1562,15 @@ describe('workspaceApi', () => {
         axiosRejection(400, {
           code: 'INVALID_AMOUNT',
           message: "Amount is above this workspace's top-up limit.",
-          details: { reason: 'above_max' }
-        })
+          details: { reason: 'above_max' },
+        }),
       )
 
       await expect(billingApi.createTopup(500_100)).rejects.toMatchObject({
         name: 'WorkspaceApiError',
         status: 400,
         code: 'INVALID_AMOUNT',
-        details: { reason: 'above_max' }
+        details: { reason: 'above_max' },
       })
     })
 
@@ -1579,7 +1579,7 @@ describe('workspaceApi', () => {
         billing_op_id: 'op-4',
         topup_id: 'top-1',
         status: 'pending',
-        amount_cents: 1000
+        amount_cents: 1000,
       }
       mockAxiosInstance.post.mockResolvedValue({ data })
 
@@ -1588,7 +1588,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/billing/topup',
         { amount_cents: 1000, idempotency_key: 'key-3' },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER },
       )
       expect(result).toEqual(data)
     })
@@ -1601,15 +1601,15 @@ describe('workspaceApi', () => {
 
       const result = await billingApi.getBillingEvents({
         page: 1,
-        limit: 10
+        limit: 10,
       })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/billing/events',
         {
           headers: AUTH_HEADER,
-          params: { page: 1, limit: 10 }
-        }
+          params: { page: 1, limit: 10 },
+        },
       )
       expect(result).toEqual(data)
     })
@@ -1621,7 +1621,7 @@ describe('workspaceApi', () => {
         authentication_state: 'failed_retryable',
         decline_reason: 'card_declined',
         payment_intent_client_secret: 'pi_secret_current',
-        started_at: '2026-01-01T00:00:00Z'
+        started_at: '2026-01-01T00:00:00Z',
       } satisfies BillingOpStatusResponse
       mockAxiosInstance.get.mockResolvedValue({ data })
 
@@ -1631,8 +1631,8 @@ describe('workspaceApi', () => {
         '/api/billing/ops/op-1',
         {
           headers: AUTH_HEADER,
-          timeout: 30_000
-        }
+          timeout: 30_000,
+        },
       )
       expect(result).toEqual(data)
     })

@@ -33,7 +33,7 @@ export class LGraphIcon {
     size,
     circlePadding = 2,
     xOffset = 0,
-    yOffset = 0
+    yOffset = 0,
   }: LGraphIconOptions) {
     this.unicode = unicode
     this.fontFamily = fontFamily

@@ -51,7 +51,7 @@ function parseLatestChoice(raw: string | null): LatestChoice | undefined {
     )
       return {
         askBeforeCheck: parsed.askBeforeCheck,
-        revision: parsed.revision
+        revision: parsed.revision,
       }
   } catch {
     return undefined
@@ -61,7 +61,7 @@ function parseLatestChoice(raw: string | null): LatestChoice | undefined {
 
 function readLatestChoice(): LatestChoice | undefined {
   const shared = parseLatestChoice(
-    safeLocalStorage.getItem(keyForCurrentProfile(LATEST_CHOICE_KEY))
+    safeLocalStorage.getItem(keyForCurrentProfile(LATEST_CHOICE_KEY)),
   )
   const inThisTab = choiceInThisTab()
   if (!shared) return inThisTab
@@ -73,19 +73,19 @@ function recordNewChoice(askBeforeCheck: boolean): LatestChoice {
   const previousRevision = readLatestChoice()?.revision ?? 0
   const choice = {
     askBeforeCheck,
-    revision: Math.max(Date.now(), previousRevision + 1)
+    revision: Math.max(Date.now(), previousRevision + 1),
   }
   choicesInThisTab.set(currentProfile(), choice)
   safeLocalStorage.setItem(
     keyForCurrentProfile(LATEST_CHOICE_KEY),
-    JSON.stringify(choice)
+    JSON.stringify(choice),
   )
   return choice
 }
 
 function hasPendingAskAgain() {
   const forProfile = safeLocalStorage.getItem(
-    keyForCurrentProfile(PENDING_ASK_AGAIN_KEY)
+    keyForCurrentProfile(PENDING_ASK_AGAIN_KEY),
   )
   if (forProfile !== null) return forProfile === 'true'
   return safeLocalStorage.getItem(PENDING_ASK_AGAIN_KEY) === 'true'
@@ -126,11 +126,11 @@ const TIMED_OUT = Symbol('timed out')
 function queueSave(
   askBeforeCheck: boolean,
   revision: number,
-  appliedLocally: Promise<unknown>
+  appliedLocally: Promise<unknown>,
 ) {
   setPendingAskAgain(askBeforeCheck)
   pendingSave = pendingSave.then(() =>
-    persistAskBeforeCloudCheck(askBeforeCheck, revision, appliedLocally)
+    persistAskBeforeCloudCheck(askBeforeCheck, revision, appliedLocally),
   )
   return pendingSave
 }
@@ -140,14 +140,14 @@ function resendLatestChoice() {
   if (!latest) return
   const appliedLocally = useSettingStore().applySettingLocally(
     ASK_BEFORE_CLOUD_CHECK,
-    latest.askBeforeCheck
+    latest.askBeforeCheck,
   )
   void queueSave(latest.askBeforeCheck, latest.revision, appliedLocally)
 }
 
 async function storeAskBeforeCloudCheck(
   askBeforeCheck: boolean,
-  revision: number
+  revision: number,
 ) {
   const request = api.storeSetting(ASK_BEFORE_CLOUD_CHECK, askBeforeCheck)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -156,9 +156,9 @@ async function storeAskBeforeCloudCheck(
     new Promise<typeof TIMED_OUT>((resolve) => {
       timer = setTimeout(
         () => resolve(TIMED_OUT),
-        CLOUD_CHECK_CONSENT_SAVE_TIMEOUT_MS
+        CLOUD_CHECK_CONSENT_SAVE_TIMEOUT_MS,
       )
-    })
+    }),
   ]).finally(() => clearTimeout(timer))
   if (result === TIMED_OUT) {
     unsettledLateWrites += 1
@@ -173,15 +173,15 @@ async function storeAskBeforeCloudCheck(
     }
     request.then(
       (response) => settleLateWrite(response.ok),
-      () => settleLateWrite(false)
+      () => settleLateWrite(false),
     )
     return new Error(
-      `Timed out storing ${ASK_BEFORE_CLOUD_CHECK} after ${CLOUD_CHECK_CONSENT_SAVE_TIMEOUT_MS} ms`
+      `Timed out storing ${ASK_BEFORE_CLOUD_CHECK} after ${CLOUD_CHECK_CONSENT_SAVE_TIMEOUT_MS} ms`,
     )
   }
   if (result.ok) return undefined
   return new Error(
-    `Failed to store ${ASK_BEFORE_CLOUD_CHECK}: ${result.status} ${result.statusText || 'Request failed'}`
+    `Failed to store ${ASK_BEFORE_CLOUD_CHECK}: ${result.status} ${result.statusText || 'Request failed'}`,
   )
 }
 
@@ -189,13 +189,13 @@ function reportSaveFailure(cause: unknown, askBeforeCheck: boolean) {
   reportError(cause, {
     surface: 'platform',
     errorType: 'error_saving_cloud_check_consent',
-    level: 'warning'
+    level: 'warning',
   })
   if (!isCurrentChoice(askBeforeCheck)) return
   useToast().error(t('openOnCloud.runDialog.consentNotSaved'), {
     description: askBeforeCheck
       ? t('openOnCloud.runDialog.askAgainNotSaved')
-      : t('openOnCloud.runDialog.dontAskAgainNotSaved')
+      : t('openOnCloud.runDialog.dontAskAgainNotSaved'),
   })
 }
 
@@ -211,7 +211,7 @@ function settleSavedChoice(askBeforeCheck: boolean, revision: number) {
 async function persistAskBeforeCloudCheck(
   askBeforeCheck: boolean,
   revision: number,
-  appliedLocally: Promise<unknown>
+  appliedLocally: Promise<unknown>,
 ) {
   try {
     await appliedLocally
@@ -231,7 +231,7 @@ export function saveAskBeforeCloudCheck(askBeforeCheck: boolean) {
   setPendingAskAgain(askBeforeCheck)
   const appliedLocally = useSettingStore().applySettingLocally(
     ASK_BEFORE_CLOUD_CHECK,
-    askBeforeCheck
+    askBeforeCheck,
   )
   const { revision } = recordNewChoice(askBeforeCheck)
   return queueSave(askBeforeCheck, revision, appliedLocally)

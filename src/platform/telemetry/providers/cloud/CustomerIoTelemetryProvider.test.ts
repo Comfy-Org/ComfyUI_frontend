@@ -9,7 +9,7 @@ const hoisted = vi.hoisted(() => {
     page: vi.fn(),
     track: vi.fn().mockResolvedValue(undefined),
     reset: vi.fn(),
-    register: vi.fn().mockResolvedValue(undefined)
+    register: vi.fn().mockResolvedValue(undefined),
   }
   let resolvedCb: ((user: { id: string }) => void) | undefined
   let logoutCb: (() => void) | undefined
@@ -40,17 +40,17 @@ const hoisted = vi.hoisted(() => {
       resolvedCb = undefined
       logoutCb = undefined
       resolvedUserInfo.value = null
-    }
+    },
   }
 })
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: hoisted.reportError
+  reportError: hoisted.reportError,
 }))
 
 vi.mock<unknown>(import('@customerio/cdp-analytics-browser'), () => ({
   AnalyticsBrowser: { load: hoisted.load },
-  InAppPlugin: hoisted.inAppPlugin
+  InAppPlugin: hoisted.inAppPlugin,
 }))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -59,7 +59,7 @@ import { i18n } from '@/i18n'
 
 import {
   CustomerIoTelemetryProvider,
-  EVENT_SOURCE
+  EVENT_SOURCE,
 } from './CustomerIoTelemetryProvider'
 
 const WRITE_KEY = 'cdp_test_write_key'
@@ -68,8 +68,8 @@ const SOURCE = { event_source: EVENT_SOURCE }
 
 function createProvider(
   config: Partial<typeof window.__CONFIG__> = {
-    customer_io: { write_key: WRITE_KEY, site_id: SITE_ID }
-  }
+    customer_io: { write_key: WRITE_KEY, site_id: SITE_ID },
+  },
 ): CustomerIoTelemetryProvider {
   window.__CONFIG__ = config
   return new CustomerIoTelemetryProvider()
@@ -88,20 +88,20 @@ describe('CustomerIoTelemetryProvider', () => {
     const currentUser = vi.mocked(useCurrentUser())
     currentUser.userEmail = computed(() => hoisted.userEmail.value)
     currentUser.resolvedUserInfo = computed(
-      () => hoisted.resolvedUserInfo.value
+      () => hoisted.resolvedUserInfo.value,
     )
     currentUser.onUserResolved.mockImplementation((callback) => {
       hoisted.onUserResolved(callback)
       return watch(
         () => false,
-        () => {}
+        () => {},
       )
     })
     currentUser.onUserLogout.mockImplementation((callback) => {
       hoisted.onUserLogout(callback)
       return watch(
         () => false,
-        () => {}
+        () => {},
       )
     })
     hoisted.resetCallbacks()
@@ -121,7 +121,7 @@ describe('CustomerIoTelemetryProvider', () => {
 
     expect(hoisted.load).toHaveBeenCalledWith({ writeKey: WRITE_KEY })
     expect(hoisted.inAppPlugin).toHaveBeenCalledWith(
-      expect.objectContaining({ siteId: SITE_ID })
+      expect.objectContaining({ siteId: SITE_ID }),
     )
     expect(hoisted.analytics.register).toHaveBeenCalled()
   })
@@ -129,14 +129,14 @@ describe('CustomerIoTelemetryProvider', () => {
   it('reports the current page after registering the in-app plugin', async () => {
     const provider = createProvider()
     provider.trackPageView('workflow_editor', {
-      path: 'https://cloud.comfy.org/'
+      path: 'https://cloud.comfy.org/',
     })
     await vi.dynamicImportSettled()
 
     expect(hoisted.analytics.page).toHaveBeenCalledOnce()
     expect(hoisted.analytics.page).toHaveBeenCalledWith()
     expect(hoisted.analytics.register.mock.invocationCallOrder[0]).toBeLessThan(
-      hoisted.analytics.page.mock.invocationCallOrder[0]
+      hoisted.analytics.page.mock.invocationCallOrder[0],
     )
   })
 
@@ -150,13 +150,13 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.dynamicImportSettled()
 
     provider.trackPageView('workflow_editor', {
-      path: 'https://cloud.comfy.org/'
+      path: 'https://cloud.comfy.org/',
     })
     expect(hoisted.analytics.page).not.toHaveBeenCalled()
 
     resolveRegistration?.()
     await vi.waitFor(() =>
-      expect(hoisted.analytics.page).toHaveBeenCalledOnce()
+      expect(hoisted.analytics.page).toHaveBeenCalledOnce(),
     )
   })
 
@@ -167,7 +167,7 @@ describe('CustomerIoTelemetryProvider', () => {
     expect(hoisted.analytics.page).not.toHaveBeenCalled()
 
     provider.trackPageView('workflow_editor', {
-      path: 'https://cloud.comfy.org/'
+      path: 'https://cloud.comfy.org/',
     })
 
     expect(hoisted.analytics.page).toHaveBeenCalledOnce()
@@ -180,30 +180,30 @@ describe('CustomerIoTelemetryProvider', () => {
     const provider = createProvider()
     provider.trackWorkflowExecution()
     provider.trackPageView('workflow_editor', {
-      path: 'https://cloud.comfy.org/'
+      path: 'https://cloud.comfy.org/',
     })
 
     await vi.dynamicImportSettled()
 
     expect(hoisted.analytics.track).toHaveBeenCalledWith(
       'execution_start',
-      SOURCE
+      SOURCE,
     )
     expect(hoisted.analytics.page).toHaveBeenCalledOnce()
     expect(hoisted.reportError).toHaveBeenCalledWith(registrationError, {
       surface: 'platform',
-      errorType: 'customerio_in_app_plugin_registration_failure'
+      errorType: 'customerio_in_app_plugin_registration_failure',
     })
 
     provider.trackAddApiCreditButtonClicked()
     await vi.waitFor(() =>
       expect(hoisted.analytics.track).toHaveBeenCalledWith(
         'app:add_api_credit_button_clicked',
-        SOURCE
-      )
+        SOURCE,
+      ),
     )
     provider.trackPageView('settings', {
-      path: 'https://cloud.comfy.org/settings'
+      path: 'https://cloud.comfy.org/settings',
     })
     expect(hoisted.analytics.page).toHaveBeenCalledTimes(2)
   })
@@ -234,8 +234,8 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.identify).toHaveBeenCalledWith(
         'test-uid-7f3a9c',
-        { email: 'user@example.com', locale: 'en' }
-      )
+        { email: 'user@example.com', locale: 'en' },
+      ),
     )
   })
 
@@ -248,8 +248,8 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.identify).toHaveBeenCalledWith(
         'test-uid-7f3a9c',
-        { email: 'user@example.com', locale: 'en' }
-      )
+        { email: 'user@example.com', locale: 'en' },
+      ),
     )
 
     i18n.global.locale.value = 'fr'
@@ -257,8 +257,8 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.identify).toHaveBeenCalledWith(
         'test-uid-7f3a9c',
-        { email: 'user@example.com', locale: 'fr' }
-      )
+        { email: 'user@example.com', locale: 'fr' },
+      ),
     )
     i18n.global.locale.value = 'en'
   })
@@ -268,13 +268,13 @@ describe('CustomerIoTelemetryProvider', () => {
       customer_io: {
         write_key: WRITE_KEY,
         site_id: SITE_ID,
-        user_id: 'forced-uid'
-      }
+        user_id: 'forced-uid',
+      },
     })
     await vi.dynamicImportSettled()
 
     expect(hoisted.analytics.identify).toHaveBeenCalledWith('forced-uid', {
-      locale: 'en'
+      locale: 'en',
     })
     expect(hoisted.onUserResolved).toHaveBeenCalledOnce()
   })
@@ -287,15 +287,15 @@ describe('CustomerIoTelemetryProvider', () => {
       customer_io: {
         write_key: WRITE_KEY,
         site_id: SITE_ID,
-        user_id: 'forced-uid'
-      }
+        user_id: 'forced-uid',
+      },
     })
     await vi.dynamicImportSettled()
 
     expect(hoisted.analytics.identify).toHaveBeenCalledOnce()
     expect(hoisted.analytics.identify).toHaveBeenCalledWith('forced-uid', {
       email: 'restored@example.com',
-      locale: 'en'
+      locale: 'en',
     })
   })
 
@@ -304,8 +304,8 @@ describe('CustomerIoTelemetryProvider', () => {
       customer_io: {
         write_key: WRITE_KEY,
         site_id: SITE_ID,
-        user_id: 'forced-uid'
-      }
+        user_id: 'forced-uid',
+      },
     })
     await vi.dynamicImportSettled()
 
@@ -317,8 +317,8 @@ describe('CustomerIoTelemetryProvider', () => {
       expect(hoisted.analytics.identify).toHaveBeenNthCalledWith(
         2,
         'forced-uid',
-        { email: 'returning@example.com', locale: 'en' }
-      )
+        { email: 'returning@example.com', locale: 'en' },
+      ),
     )
     expect(hoisted.analytics.reset).toHaveBeenCalledOnce()
   })
@@ -328,8 +328,8 @@ describe('CustomerIoTelemetryProvider', () => {
       customer_io: {
         write_key: WRITE_KEY,
         site_id: SITE_ID,
-        user_id: 'forced-uid'
-      }
+        user_id: 'forced-uid',
+      },
     })
     provider.trackWorkflowExecution()
 
@@ -357,7 +357,7 @@ describe('CustomerIoTelemetryProvider', () => {
 
     provider.trackAuth({
       user_id: 'queued-uid',
-      email: 'queued@example.com'
+      email: 'queued@example.com',
     })
     provider.trackWorkflowExecution()
     await vi.dynamicImportSettled()
@@ -366,13 +366,13 @@ describe('CustomerIoTelemetryProvider', () => {
       expect(hoisted.analytics.identify.mock.calls).toEqual([
         ['current-uid', { email: 'current@example.com', locale: 'en' }],
         ['queued-uid', { email: 'queued@example.com', locale: 'en' }],
-        ['current-uid', { email: 'current@example.com', locale: 'en' }]
-      ])
+        ['current-uid', { email: 'current@example.com', locale: 'en' }],
+      ]),
     )
     expect(activeUser).toBe('current-uid')
     expect(trackedUsers).toEqual([
       ['app:user_auth_completed', 'queued-uid'],
-      ['execution_start', 'current-uid']
+      ['execution_start', 'current-uid'],
     ])
   })
 
@@ -394,7 +394,7 @@ describe('CustomerIoTelemetryProvider', () => {
 
     provider.trackAuth({
       user_id: 'queued-uid',
-      email: 'queued@example.com'
+      email: 'queued@example.com',
     })
     await vi.dynamicImportSettled()
 
@@ -410,7 +410,7 @@ describe('CustomerIoTelemetryProvider', () => {
     hoisted.logoutUser()
 
     await vi.waitFor(() =>
-      expect(hoisted.analytics.reset).toHaveBeenCalledOnce()
+      expect(hoisted.analytics.reset).toHaveBeenCalledOnce(),
     )
   })
 
@@ -425,12 +425,12 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.track).toHaveBeenCalledWith(
         'execution_start',
-        SOURCE
-      )
+        SOURCE,
+      ),
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to process Customer.io operation:',
-      expect.any(Error)
+      expect.any(Error),
     )
   })
 
@@ -442,43 +442,43 @@ describe('CustomerIoTelemetryProvider', () => {
     {
       event: 'app:user_auth_completed',
       invoke: (p) => p.trackAuth({ method: 'google', is_new_user: true }),
-      expected: { ...SOURCE, method: 'google', is_new_user: true }
+      expected: { ...SOURCE, method: 'google', is_new_user: true },
     },
     {
       event: 'app:subscription_required_modal_opened',
       invoke: (p) =>
         p.trackSubscription('modal_opened', { current_tier: 'pro' }),
-      expected: { ...SOURCE, current_tier: 'pro' }
+      expected: { ...SOURCE, current_tier: 'pro' },
     },
     {
       event: 'app:subscribe_now_button_clicked',
       invoke: (p) => p.trackSubscription('subscribe_clicked'),
-      expected: SOURCE
+      expected: SOURCE,
     },
     {
       event: 'app:add_api_credit_button_clicked',
       invoke: (p) => p.trackAddApiCreditButtonClicked(),
-      expected: SOURCE
+      expected: SOURCE,
     },
     {
       event: 'execution_start',
       invoke: (p) => p.trackWorkflowExecution(),
-      expected: SOURCE
+      expected: SOURCE,
     },
     {
       event: 'execution_success',
       invoke: (p) => p.trackExecutionSuccess({ jobId: 'job-abc' }),
-      expected: { ...SOURCE, jobId: 'job-abc' }
+      expected: { ...SOURCE, jobId: 'job-abc' },
     },
     {
       event: 'app:template_workflow_opened',
       invoke: (p) => p.trackTemplate({ workflow_name: 'flux-dev' }),
-      expected: { ...SOURCE, workflow_name: 'flux-dev' }
+      expected: { ...SOURCE, workflow_name: 'flux-dev' },
     },
     {
       event: 'app:template_library_opened',
       invoke: (p) => p.trackTemplateLibraryOpened({ source: 'sidebar' }),
-      expected: { ...SOURCE, source: 'sidebar' }
+      expected: { ...SOURCE, source: 'sidebar' },
     },
     {
       event: 'app:share_flow',
@@ -487,15 +487,15 @@ describe('CustomerIoTelemetryProvider', () => {
           step: 'dialog_opened',
           share_id: 'share-1',
           view_mode: 'graph',
-          is_app_mode: false
+          is_app_mode: false,
         }),
       expected: {
         ...SOURCE,
         step: 'dialog_opened',
         view_mode: 'graph',
-        is_app_mode: false
-      }
-    }
+        is_app_mode: false,
+      },
+    },
   ]
 
   it.for(DIRECT_EVENTS)(
@@ -507,9 +507,9 @@ describe('CustomerIoTelemetryProvider', () => {
       invoke(provider)
 
       await vi.waitFor(() =>
-        expect(hoisted.analytics.track).toHaveBeenCalledWith(event, expected)
+        expect(hoisted.analytics.track).toHaveBeenCalledWith(event, expected),
       )
-    }
+    },
   )
 
   it('awaits auth identification before tracking without raw identifiers', async () => {
@@ -522,13 +522,13 @@ describe('CustomerIoTelemetryProvider', () => {
       is_new_user: true,
       user_id: 'uid-1',
       email: 'person@example.com',
-      share_id: 'share-1'
+      share_id: 'share-1',
     })
     await vi.dynamicImportSettled()
 
     expect(hoisted.analytics.identify).toHaveBeenCalledWith('uid-1', {
       email: 'person@example.com',
-      locale: 'en'
+      locale: 'en',
     })
     expect(hoisted.analytics.track).not.toHaveBeenCalled()
 
@@ -541,12 +541,12 @@ describe('CustomerIoTelemetryProvider', () => {
           ...SOURCE,
           method: 'google',
           is_new_user: true,
-          user_id: 'uid-1'
-        }
-      )
+          user_id: 'uid-1',
+        },
+      ),
     )
     expect(hoisted.analytics.identify.mock.invocationCallOrder[0]).toBeLessThan(
-      hoisted.analytics.track.mock.invocationCallOrder[0]
+      hoisted.analytics.track.mock.invocationCallOrder[0],
     )
   })
 
@@ -560,11 +560,11 @@ describe('CustomerIoTelemetryProvider', () => {
     hoisted.resolveUser('uid-1')
     provider.trackAuth({
       user_id: 'uid-1',
-      email: 'person@example.com'
+      email: 'person@example.com',
     })
 
     await vi.waitFor(() =>
-      expect(hoisted.analytics.identify).toHaveBeenCalledOnce()
+      expect(hoisted.analytics.identify).toHaveBeenCalledOnce(),
     )
     expect(hoisted.analytics.track).not.toHaveBeenCalled()
     identifyResult.resolve()
@@ -572,8 +572,8 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.track).toHaveBeenCalledWith(
         'app:user_auth_completed',
-        { ...SOURCE, user_id: 'uid-1' }
-      )
+        { ...SOURCE, user_id: 'uid-1' },
+      ),
     )
     expect(hoisted.analytics.identify).toHaveBeenCalledOnce()
   })
@@ -599,7 +599,7 @@ describe('CustomerIoTelemetryProvider', () => {
 
     provider.trackAuth({
       user_id: 'uid-1',
-      email: 'person@example.com'
+      email: 'person@example.com',
     })
     hoisted.logoutUser()
     identifyResult.resolve()
@@ -607,7 +607,7 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() => expect(hoisted.analytics.reset).toHaveBeenCalled())
     expect(trackedUser).toBe('uid-1')
     expect(hoisted.analytics.track.mock.invocationCallOrder[0]).toBeLessThan(
-      hoisted.analytics.reset.mock.invocationCallOrder[0]
+      hoisted.analytics.reset.mock.invocationCallOrder[0],
     )
     trackResult.resolve()
   })
@@ -633,21 +633,21 @@ describe('CustomerIoTelemetryProvider', () => {
     hoisted.resolveUser('uid-1')
     hoisted.logoutUser()
     await vi.waitFor(() =>
-      expect(hoisted.analytics.reset).toHaveBeenCalledOnce()
+      expect(hoisted.analytics.reset).toHaveBeenCalledOnce(),
     )
 
     provider.trackAuth({
       user_id: 'uid-1',
-      email: 'person@example.com'
+      email: 'person@example.com',
     })
 
     await vi.waitFor(() =>
-      expect(hoisted.analytics.reset).toHaveBeenCalledTimes(2)
+      expect(hoisted.analytics.reset).toHaveBeenCalledTimes(2),
     )
     expect(trackedUser).toBe('uid-1')
     expect(activeUser).toBeNull()
     expect(hoisted.analytics.track.mock.invocationCallOrder[0]).toBeLessThan(
-      hoisted.analytics.reset.mock.invocationCallOrder[1]
+      hoisted.analytics.reset.mock.invocationCallOrder[1],
     )
   })
 
@@ -656,25 +656,25 @@ describe('CustomerIoTelemetryProvider', () => {
       customer_io: {
         write_key: WRITE_KEY,
         site_id: SITE_ID,
-        user_id: 'forced-uid'
-      }
+        user_id: 'forced-uid',
+      },
     })
     await vi.dynamicImportSettled()
     hoisted.analytics.identify.mockClear()
 
     provider.trackAuth({
       user_id: 'firebase-uid',
-      email: 'person@example.com'
+      email: 'person@example.com',
     })
 
     await vi.waitFor(() =>
       expect(hoisted.analytics.identify.mock.calls).toEqual([
         ['firebase-uid', { email: 'person@example.com', locale: 'en' }],
-        ['forced-uid', { locale: 'en' }]
-      ])
+        ['forced-uid', { locale: 'en' }],
+      ]),
     )
     expect(hoisted.analytics.track.mock.invocationCallOrder[0]).toBeLessThan(
-      hoisted.analytics.identify.mock.invocationCallOrder[1]
+      hoisted.analytics.identify.mock.invocationCallOrder[1],
     )
   })
 
@@ -689,8 +689,8 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.track).toHaveBeenCalledWith(
         'app:user_auth_completed',
-        { ...SOURCE, user_id: 'uid-1' }
-      )
+        { ...SOURCE, user_id: 'uid-1' },
+      ),
     )
     expect(hoisted.analytics.identify).toHaveBeenCalledOnce()
     expect(hoisted.analytics.reset).not.toHaveBeenCalled()
@@ -710,12 +710,12 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.track.mock.calls).toEqual([
         ['app:user_auth_completed', { ...SOURCE, user_id: 'uid-1' }],
-        ['execution_start', SOURCE]
-      ])
+        ['execution_start', SOURCE],
+      ]),
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to identify Customer.io user:',
-      expect.any(Error)
+      expect.any(Error),
     )
   })
 
@@ -728,14 +728,14 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.identify).toHaveBeenCalledWith(
         'uid-without-email',
-        { locale: 'en' }
-      )
+        { locale: 'en' },
+      ),
     )
     await vi.waitFor(() =>
       expect(hoisted.analytics.track).toHaveBeenCalledWith(
         'app:user_auth_completed',
-        { ...SOURCE, user_id: 'uid-without-email' }
-      )
+        { ...SOURCE, user_id: 'uid-without-email' },
+      ),
     )
   })
 
@@ -748,33 +748,33 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.track).toHaveBeenCalledWith(
         'app:user_auth_completed',
-        { ...SOURCE, method: 'google' }
-      )
+        { ...SOURCE, method: 'google' },
+      ),
     )
     expect(hoisted.analytics.identify).not.toHaveBeenCalled()
   })
 
   it('tracks auth after identification fails', async () => {
     hoisted.analytics.identify.mockRejectedValueOnce(
-      new Error('identify failed')
+      new Error('identify failed'),
     )
     const provider = createProvider()
     await vi.dynamicImportSettled()
 
     provider.trackAuth({
       user_id: 'uid-1',
-      email: 'person@example.com'
+      email: 'person@example.com',
     })
 
     await vi.waitFor(() =>
       expect(hoisted.analytics.track).toHaveBeenCalledWith(
         'app:user_auth_completed',
-        { ...SOURCE, user_id: 'uid-1' }
-      )
+        { ...SOURCE, user_id: 'uid-1' },
+      ),
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to identify Customer.io user:',
-      expect.any(Error)
+      expect.any(Error),
     )
   })
 
@@ -788,7 +788,7 @@ describe('CustomerIoTelemetryProvider', () => {
 
     expect(hoisted.analytics.track.mock.calls).toEqual([
       ['execution_start', SOURCE],
-      ['app:add_api_credit_button_clicked', SOURCE]
+      ['app:add_api_credit_button_clicked', SOURCE],
     ])
   })
 
@@ -798,7 +798,7 @@ describe('CustomerIoTelemetryProvider', () => {
     const provider = createProvider()
     provider.trackAuth({
       user_id: 'uid-1',
-      email: 'person@example.com'
+      email: 'person@example.com',
     })
     provider.trackWorkflowExecution()
 
@@ -809,8 +809,8 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.track.mock.calls).toEqual([
         ['app:user_auth_completed', { ...SOURCE, user_id: 'uid-1' }],
-        ['execution_start', SOURCE]
-      ])
+        ['execution_start', SOURCE],
+      ]),
     )
   })
 
@@ -826,8 +826,8 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.waitFor(() =>
       expect(hoisted.analytics.track.mock.calls).toEqual([
         ['execution_start', SOURCE],
-        ['app:add_api_credit_button_clicked', SOURCE]
-      ])
+        ['app:add_api_credit_button_clicked', SOURCE],
+      ]),
     )
     trackResult.resolve()
   })
@@ -848,8 +848,8 @@ describe('CustomerIoTelemetryProvider', () => {
       expect(hoisted.analytics.identify).toHaveBeenNthCalledWith(
         2,
         'resolved-uid',
-        { email: 'first@example.com', locale: 'en' }
-      )
+        { email: 'first@example.com', locale: 'en' },
+      ),
     )
   })
 
@@ -872,17 +872,17 @@ describe('CustomerIoTelemetryProvider', () => {
     await vi.dynamicImportSettled()
 
     hoisted.analytics.track.mockImplementationOnce(() =>
-      Promise.reject(new Error('network blip'))
+      Promise.reject(new Error('network blip')),
     )
     provider.trackWorkflowExecution()
     provider.trackAddApiCreditButtonClicked()
 
     await vi.waitFor(() =>
-      expect(hoisted.analytics.track).toHaveBeenCalledTimes(2)
+      expect(hoisted.analytics.track).toHaveBeenCalledTimes(2),
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to track Customer.io event:',
-      expect.any(Error)
+      expect.any(Error),
     )
   })
 })

@@ -1,5 +1,4 @@
 import type { AgentSkillListResponse } from '@comfyorg/ingest-types'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 
@@ -13,9 +12,9 @@ const SKILLS: AgentSkillListResponse = {
       body: 'Reply briefly; do not run workflows.',
       body_hash: 'c'.repeat(64),
       created_at: '2026-11-22T00:00:00Z',
-      updated_at: '2026-11-22T00:00:00Z'
-    }
-  ]
+      updated_at: '2026-11-22T00:00:00Z',
+    },
+  ],
 }
 
 type SkillRetryFixtures = {
@@ -39,9 +38,9 @@ export const agentSkillMenuRetryTest = agentTest.extend<SkillRetryFixtures>({
         ? route.fulfill(jsonRoute(SKILLS))
         : route.fulfill({
             status: skillCatalog.failureStatus,
-            json: { error: 'Skills failed' }
+            json: { error: 'Skills failed' },
           })
     })
     await use(page)
-  }
+  },
 })

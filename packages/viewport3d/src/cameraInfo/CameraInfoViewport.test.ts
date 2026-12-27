@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { createViewport3dMock } = vi.hoisted(() => ({
-  createViewport3dMock: vi.fn()
+  createViewport3dMock: vi.fn(),
 }))
 
 vi.mock(import('#/load3d/createViewport3d'), () => ({
-  createViewport3d: createViewport3dMock
+  createViewport3d: createViewport3dMock,
 }))
 
 import type { Load3dHost } from '#/load3d/interfaces'
@@ -19,11 +19,11 @@ function makeViewportStub() {
   canvas.height = 600
   Object.defineProperty(canvas, 'clientWidth', {
     value: 800,
-    configurable: true
+    configurable: true,
   })
   Object.defineProperty(canvas, 'clientHeight', {
     value: 600,
-    configurable: true
+    configurable: true,
   })
   canvas.setPointerCapture = vi.fn()
   canvas.releasePointerCapture = vi.fn()
@@ -33,22 +33,22 @@ function makeViewportStub() {
   return {
     sceneManager: {
       scene: new THREE.Scene(),
-      gridHelper: new THREE.GridHelper()
+      gridHelper: new THREE.GridHelper(),
     },
     cameraManager: { activeCamera: new THREE.PerspectiveCamera() },
     controlsManager: {
-      controls: { enabled: true, target: new THREE.Vector3(), update: vi.fn() }
+      controls: { enabled: true, target: new THREE.Vector3(), update: vi.fn() },
     },
     viewHelperManager: { visibleViewHelper: vi.fn() },
     rendererView: {
       setViewport: vi.fn(),
       setScissor: vi.fn(),
-      setScissorTest: vi.fn()
+      setScissorTest: vi.fn(),
     },
     renderer: {
       setClearColor: vi.fn(),
       clear: vi.fn(),
-      render: vi.fn()
+      render: vi.fn(),
     },
     domElement: canvas,
     setOverlay: vi.fn(),
@@ -64,7 +64,7 @@ function makeViewportStub() {
     forceRender: vi.fn(),
     remove: vi.fn(),
     runPreRender: () => preRender?.(),
-    runPostRender: () => postRender?.()
+    runPostRender: () => postRender?.(),
   }
 }
 
@@ -86,7 +86,7 @@ describe('CameraInfoViewport look-through', () => {
     viewport.setLookThrough(true)
 
     expect(stub.setExternalActiveCamera).toHaveBeenCalledWith(
-      viewport.overlay.getSubjectCamera()
+      viewport.overlay.getSubjectCamera(),
     )
     expect(viewport.orbitHandles.isVisible()).toBe(false)
   })
@@ -100,7 +100,7 @@ describe('CameraInfoViewport look-through', () => {
     expect(stub.setExternalActiveCamera).toHaveBeenLastCalledWith(null)
     expect(viewport.orbitHandles.isVisible()).toBe(true)
     expect(stub.viewHelperManager.visibleViewHelper).toHaveBeenLastCalledWith(
-      false
+      false,
     )
   })
 
@@ -119,7 +119,7 @@ describe('CameraInfoViewport look-through', () => {
     viewport.applyState({ ...state, cameraType: 'orthographic' })
 
     expect(stub.setExternalActiveCamera).toHaveBeenCalledWith(
-      viewport.overlay.getSubjectCamera()
+      viewport.overlay.getSubjectCamera(),
     )
   })
 
@@ -221,7 +221,7 @@ describe('CameraInfoViewport subject preview', () => {
   it('renders the preview for an orthographic subject camera too', () => {
     viewport.applyState({
       ...viewport.overlay.getState(),
-      cameraType: 'orthographic'
+      cameraType: 'orthographic',
     })
     stub.renderer.render.mockClear()
 
@@ -244,7 +244,7 @@ function dispatchPointer(
   target: HTMLElement,
   type: string,
   clientX: number,
-  clientY: number
+  clientY: number,
 ): void {
   const event = new MouseEvent(type, { clientX, clientY, button: 0 })
   Object.defineProperty(event, 'pointerId', { value: 1 })
@@ -267,7 +267,7 @@ describe('CameraInfoViewport look-through drag', () => {
     const viewport = new CameraInfoViewport(
       document.createElement('div'),
       undefined,
-      { onHandleDrag }
+      { onHandleDrag },
     )
 
     viewport.setLookThrough(true)
@@ -286,7 +286,7 @@ describe('CameraInfoViewport look-through drag', () => {
     const viewport = new CameraInfoViewport(
       document.createElement('div'),
       undefined,
-      { onHandleDrag }
+      { onHandleDrag },
     )
 
     viewport.setLookThrough(true)
@@ -294,7 +294,7 @@ describe('CameraInfoViewport look-through drag', () => {
 
     expect(onHandleDrag).toHaveBeenCalledWith(
       'mode.distance',
-      expect.any(Number)
+      expect.any(Number),
     )
 
     viewport.remove()
@@ -307,7 +307,7 @@ describe('CameraInfoViewport look-through drag', () => {
     const viewport = new CameraInfoViewport(
       document.createElement('div'),
       undefined,
-      { onHandleDrag }
+      { onHandleDrag },
     )
 
     stub.domElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }))
@@ -324,7 +324,7 @@ describe('CameraInfoViewport look-through drag', () => {
     const viewport = new CameraInfoViewport(
       document.createElement('div'),
       undefined,
-      { onHandleDrag }
+      { onHandleDrag },
     )
 
     viewport.setLookThrough(true)
@@ -354,7 +354,7 @@ describe('CameraInfoViewport gizmo drag callbacks', () => {
     const viewport = new CameraInfoViewport(
       document.createElement('div'),
       undefined,
-      { onHandleDrag }
+      { onHandleDrag },
     )
     viewport.applyState({ ...viewport.overlay.getState(), mode: 'quaternion' })
 
@@ -363,7 +363,7 @@ describe('CameraInfoViewport gizmo drag callbacks', () => {
     for (const axis of ['x', 'y', 'z']) {
       expect(onHandleDrag).toHaveBeenCalledWith(
         `mode.position_${axis}`,
-        expect.any(Number)
+        expect.any(Number),
       )
     }
 
@@ -377,7 +377,7 @@ describe('CameraInfoViewport gizmo drag callbacks', () => {
     const viewport = new CameraInfoViewport(
       document.createElement('div'),
       undefined,
-      { onHandleDrag }
+      { onHandleDrag },
     )
     viewport.applyState({ ...viewport.overlay.getState(), mode: 'quaternion' })
     viewport.setTransformGizmoMode('camera-rotate')
@@ -396,7 +396,7 @@ describe('CameraInfoViewport gizmo drag callbacks', () => {
     const viewport = new CameraInfoViewport(
       document.createElement('div'),
       undefined,
-      { onHandleDrag }
+      { onHandleDrag },
     )
 
     controlsOf(viewport.targetHandle).dispatchEvent({ type: 'objectChange' })
@@ -404,7 +404,7 @@ describe('CameraInfoViewport gizmo drag callbacks', () => {
     for (const axis of ['x', 'y', 'z']) {
       expect(onHandleDrag).toHaveBeenCalledWith(
         `target_${axis}`,
-        expect.any(Number)
+        expect.any(Number),
       )
     }
 
@@ -418,13 +418,13 @@ describe('CameraInfoViewport gizmo drag callbacks', () => {
 
     controlsOf(viewport.targetHandle).dispatchEvent({
       type: 'dragging-changed',
-      value: true
+      value: true,
     } as { type: string })
     expect(stub.controlsManager.controls.enabled).toBe(false)
 
     controlsOf(viewport.targetHandle).dispatchEvent({
       type: 'dragging-changed',
-      value: false
+      value: false,
     } as { type: string })
     expect(stub.controlsManager.controls.enabled).toBe(true)
 
@@ -451,7 +451,7 @@ endsolid triangle`
     return {
       fetchApi: vi.fn(respond),
       getPLYEngine: () => 'threejs',
-      resolveImageURL: (path) => path
+      resolveImageURL: (path) => path,
     }
   }
 
@@ -505,7 +505,7 @@ endsolid triangle`
       worldRadius(
         viewport.orbitHandles
           .pickableMeshes()
-          .find((m) => m.userData.handleType === 'yaw')!
+          .find((m) => m.userData.handleType === 'yaw')!,
       )
     const rollRadius = () =>
       worldRadius(viewport.rollHandle.pickableMeshes()[0])
@@ -566,7 +566,7 @@ endsolid triangle`
   it('drops a load that a newer request replaced', async () => {
     let release: (response: Response) => void = () => {}
     const slow = hostServing(
-      () => new Promise<Response>((resolve) => (release = resolve))
+      () => new Promise<Response>((resolve) => (release = resolve)),
     )
 
     const stale = viewport.showSubjectModel(slow, source)
@@ -580,7 +580,7 @@ endsolid triangle`
   it('drops a load that finishes after the viewport is removed', async () => {
     let release: (response: Response) => void = () => {}
     const slow = hostServing(
-      () => new Promise<Response>((resolve) => (release = resolve))
+      () => new Promise<Response>((resolve) => (release = resolve)),
     )
 
     const pending = viewport.showSubjectModel(slow, source)

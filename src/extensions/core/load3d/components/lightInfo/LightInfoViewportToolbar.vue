@@ -75,19 +75,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import { actionClass } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { LightTransformGizmoMode } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
 import {
   lightPositionApplies,
-  targetApplies
+  targetApplies,
 } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
 import type { LightInfoType } from '@comfyorg/viewport3d/lightInfo/types'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { actionClass } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 
 const { compact, lightType } = defineProps<{
   compact: boolean
@@ -97,7 +96,7 @@ const { compact, lightType } = defineProps<{
 const gizmosOn = defineModel<boolean>('gizmosOn', { required: true })
 const transformGizmoMode = defineModel<LightTransformGizmoMode>(
   'transformGizmoMode',
-  { required: true }
+  { required: true },
 )
 const cameraLocked = defineModel<boolean>('cameraLocked', { required: true })
 
@@ -108,11 +107,11 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const gizmosLabel = computed(() =>
-  gizmosOn.value ? t('load3d.hideGizmos') : t('load3d.showGizmos')
+  gizmosOn.value ? t('load3d.hideGizmos') : t('load3d.showGizmos'),
 )
 
 const cameraLockLabel = computed(() =>
-  cameraLocked.value ? t('load3d.unlockCamera') : t('load3d.lockCamera')
+  cameraLocked.value ? t('load3d.unlockCamera') : t('load3d.lockCamera'),
 )
 
 const transformGizmoOptions = computed(() => [
@@ -120,27 +119,27 @@ const transformGizmoOptions = computed(() => [
     value: 'none' as const,
     labelKey: 'load3d.transformGizmo.none',
     icon: 'icon-[lucide--ban]',
-    enabled: true
+    enabled: true,
   },
   {
     value: 'light-position' as const,
     labelKey: 'load3d.transformGizmo.lightPosition',
     icon: 'icon-[lucide--move-3d]',
-    enabled: lightType !== null && lightPositionApplies(lightType)
+    enabled: lightType !== null && lightPositionApplies(lightType),
   },
   {
     value: 'target' as const,
     labelKey: 'load3d.transformGizmo.target',
     icon: 'icon-[lucide--target]',
-    enabled: lightType !== null && targetApplies(lightType)
-  }
+    enabled: lightType !== null && targetApplies(lightType),
+  },
 ])
 
 const effectiveTransformGizmoMode = computed<LightTransformGizmoMode>(() =>
   transformGizmoOptions.value.some(
-    ({ value, enabled }) => value === transformGizmoMode.value && enabled
+    ({ value, enabled }) => value === transformGizmoMode.value && enabled,
   )
     ? transformGizmoMode.value
-    : 'none'
+    : 'none',
 )
 </script>

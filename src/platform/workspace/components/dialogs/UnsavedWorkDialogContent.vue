@@ -7,7 +7,12 @@
       {{ title }}
     </template>
 
-    <p class="m-0 wrap-break-word">{{ message }}</p>
+    <div class="flex flex-col">
+      <p class="m-0 wrap-break-word">{{ message }}</p>
+      <p v-if="secondaryMessage" class="m-0 wrap-break-word">
+        {{ secondaryMessage }}
+      </p>
+    </div>
     <ul class="m-0 max-h-48 list-disc overflow-y-auto ps-5 break-all">
       <li v-for="item of itemList" :key="item">{{ item }}</li>
     </ul>
@@ -28,12 +33,14 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import Button from '@comfyorg/design-system/button/Button'
+
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 
 defineProps<{
   title: string
   message: string
+  secondaryMessage?: string
   itemList: string[]
   hint?: string
   denyLabel: string

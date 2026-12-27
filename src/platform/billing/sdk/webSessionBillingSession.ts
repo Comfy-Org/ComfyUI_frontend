@@ -1,23 +1,23 @@
 import type {
   BillingScope,
   BillingScopeSource,
-  BillingSession
+  BillingSession,
 } from '@comfyorg/account-core/billing'
 import type {
   SessionErrorCode,
   SessionRequestOptions,
   SessionResult,
-  SessionSnapshot
+  SessionSnapshot,
 } from '@comfyorg/account-core/session'
 import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint'
 import type { WebSessionErrorCode } from '@comfyorg/account-core/webSession'
+import type {
+  WebSessionRequestScope,
+  WebSessionRequests,
+} from '@comfyorg/api-client/webSessionFetch'
 import { watch } from 'vue'
 
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
-import type {
-  WebSessionRequestScope,
-  WebSessionRequests
-} from '@comfyorg/api-client/webSessionFetch'
 import { useWorkspaceSession } from '@/platform/workspace/ports/workspaceSession'
 
 export type WebSessionBillingSession = BillingSession & BillingScopeSource
@@ -32,13 +32,13 @@ const SESSION_CODE: Readonly<
   CSRF_STALE: 'TOKEN_EXCHANGE_FAILED',
   SESSION_REQUEST_REFUSED: 'TOKEN_EXCHANGE_FAILED',
   SSO_REQUIRED: 'SSO_REQUIRED',
-  SESSION_UNAVAILABLE: 'TOKEN_EXCHANGE_FAILED'
+  SESSION_UNAVAILABLE: 'TOKEN_EXCHANGE_FAILED',
 }
 
 const SIGNED_OUT: SessionSnapshot = {
   phase: 'signed-out',
   user: null,
-  session: undefined
+  session: undefined,
 }
 
 function sessionResult(result: SessionTokenResult): SessionResult | undefined {
@@ -50,7 +50,7 @@ function sessionResult(result: SessionTokenResult): SessionResult | undefined {
     code: SESSION_CODE[result.code],
     ...(result.httpStatus === undefined
       ? {}
-      : { httpStatus: result.httpStatus })
+      : { httpStatus: result.httpStatus }),
   }
 }
 
@@ -60,7 +60,7 @@ function sessionResult(result: SessionTokenResult): SessionResult | undefined {
  * selected workspace, which are known before anything is minted.
  */
 export function createWebSessionBillingSession(
-  requests: WebSessionRequests
+  requests: WebSessionRequests,
 ): WebSessionBillingSession {
   const webSession = useCloudWebSessionStore()
   const workspaceAuth = useWorkspaceSession()
@@ -80,9 +80,9 @@ export function createWebSessionBillingSession(
       user: {
         uid: scope.userId,
         getIdToken: () =>
-          Promise.reject(new Error('A web session has no Firebase ID token'))
+          Promise.reject(new Error('A web session has no Firebase ID token')),
       },
-      session: undefined
+      session: undefined,
     }
   }
 
@@ -90,12 +90,12 @@ export function createWebSessionBillingSession(
     (mint: (scope: WebSessionRequestScope) => Promise<SessionTokenResult>) =>
     async (
       _user: unknown,
-      options?: SessionRequestOptions
+      options?: SessionRequestOptions,
     ): Promise<SessionResult | undefined> => {
       const scope = await requests.scope()
       if (!scope) return undefined
       return sessionResult(
-        await mint({ ...scope, workspaceId: options?.workspaceId })
+        await mint({ ...scope, workspaceId: options?.workspaceId }),
       )
     }
 
@@ -104,9 +104,9 @@ export function createWebSessionBillingSession(
     getSnapshot,
     subscribe: (listener) =>
       watch(getScope, () => listener(getSnapshot()), {
-        flush: 'sync'
+        flush: 'sync',
       }),
     ensureFresh: mintWith(requests.workspaceToken),
-    remint: mintWith(requests.remintWorkspaceToken)
+    remint: mintWith(requests.remintWorkspaceToken),
   }
 }

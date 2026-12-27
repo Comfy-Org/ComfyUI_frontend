@@ -9,7 +9,7 @@ import { COMFY_ICON_PREFIX, loadComfyIconSet } from './comfyIconSet.js'
 const SIZE = 'calc(var(--spacing) * 4)'
 
 const options = {
-  iconSets: { [COMFY_ICON_PREFIX]: loadComfyIconSet() }
+  iconSets: { [COMFY_ICON_PREFIX]: loadComfyIconSet() },
 }
 
 function getModeCSSRules(icon: string, mode: 'mask' | 'background') {
@@ -25,7 +25,7 @@ function getModeCSSRules(icon: string, mode: 'mask' | 'background') {
 
   const generated = getIconsCSSData(iconSet, [name], {
     iconSelector: '.icon',
-    mode
+    mode,
   })
   if (generated.css.length !== 1) return {}
 
@@ -34,7 +34,7 @@ function getModeCSSRules(icon: string, mode: 'mask' | 'background') {
     ...generated.css[0].rules,
     width: SIZE,
     height: SIZE,
-    'flex-shrink': '0'
+    'flex-shrink': '0',
   }
 }
 
@@ -46,13 +46,13 @@ export default plugin(({ matchComponents }) => {
           ...getDynamicCSSRules(icon, options),
           width: SIZE,
           height: SIZE,
-          'flex-shrink': '0'
+          'flex-shrink': '0',
         }
       } catch {
         return {}
       }
     },
     'icon-img': (icon) => getModeCSSRules(icon, 'background'),
-    'icon-mask': (icon) => getModeCSSRules(icon, 'mask')
+    'icon-mask': (icon) => getModeCSSRules(icon, 'mask'),
   })
 })

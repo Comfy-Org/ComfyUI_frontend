@@ -5,13 +5,13 @@ import {
   clearPendingSubscriptionCheckout,
   clearPendingSubscriptionCheckoutIfTerminal,
   getPendingSubscriptionCheckout,
-  savePendingSubscriptionCheckout
+  savePendingSubscriptionCheckout,
 } from './pendingSubscriptionCheckout'
 
 const STORAGE_KEY = 'comfy:pending-subscription-checkout'
 
 function checkoutFixture(
-  overrides: Partial<PendingSubscriptionCheckout> = {}
+  overrides: Partial<PendingSubscriptionCheckout> = {},
 ): PendingSubscriptionCheckout {
   return {
     operationId: 'op-1',
@@ -20,10 +20,10 @@ function checkoutFixture(
     selection: {
       planMode: 'personal',
       tierKey: 'standard',
-      billingCycle: 'yearly'
+      billingCycle: 'yearly',
     },
     attemptedAt: Date.now(),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -42,8 +42,8 @@ describe('pendingSubscriptionCheckout', () => {
     savePendingSubscriptionCheckout(
       checkoutFixture({
         operationId: 'op-stale',
-        attemptedAt: now - 24 * 60 * 60_000 - 1
-      })
+        attemptedAt: now - 24 * 60 * 60_000 - 1,
+      }),
     )
 
     expect(getPendingSubscriptionCheckout(now)).toBeNull()
@@ -58,9 +58,9 @@ describe('pendingSubscriptionCheckout', () => {
         selection: {
           planMode: 'personal',
           tierKey: 'free',
-          billingCycle: 'yearly'
-        }
-      })
+          billingCycle: 'yearly',
+        },
+      }),
     )
 
     expect(getPendingSubscriptionCheckout()).toBeNull()
@@ -96,7 +96,7 @@ describe('clearPendingSubscriptionCheckoutIfTerminal', () => {
       clearPendingSubscriptionCheckoutIfTerminal('op-1', status)
 
       expect(getPendingSubscriptionCheckout()).toBeNull()
-    }
+    },
   )
 
   it.for(['pending', 'timeout'] as const)(
@@ -105,7 +105,7 @@ describe('clearPendingSubscriptionCheckoutIfTerminal', () => {
       clearPendingSubscriptionCheckoutIfTerminal('op-1', status)
 
       expect(getPendingSubscriptionCheckout()?.operationId).toBe('op-1')
-    }
+    },
   )
 
   it('leaves a pointer belonging to a different operation alone', () => {

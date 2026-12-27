@@ -13,7 +13,7 @@ function setDesktopAttentionNeeded(needed: boolean): void {
     reportError(error, {
       surface: 'agent',
       errorType: 'failure_setting_desktop_attention',
-      level: 'warning'
+      level: 'warning',
     })
   }
 }
@@ -42,7 +42,7 @@ export function setAgentTabTitlePrefix(text: string | null | undefined): void {
  */
 export function holdAgentTabTitlePrefixUntil(
   deadline: number,
-  clearOn?: (listener: () => void) => () => void
+  clearOn?: (listener: () => void) => () => void,
 ): void {
   endHold()
   const clear = () => {

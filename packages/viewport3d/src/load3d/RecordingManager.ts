@@ -22,7 +22,7 @@ export class RecordingManager {
   constructor(
     scene: THREE.Scene,
     sourceCanvas: HTMLCanvasElement,
-    eventManager: EventManagerInterface
+    eventManager: EventManagerInterface,
   ) {
     this.scene = scene
     this.sourceCanvas = sourceCanvas
@@ -36,13 +36,13 @@ export class RecordingManager {
         btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
         <circle cx="32" cy="32" r="24" fill="#4CAF50" opacity="0.8" />
         <circle cx="32" cy="32" r="16" fill="#2E7D32" opacity="0.8" />
-      </svg>`)
+      </svg>`),
     )
     const material = new THREE.SpriteMaterial({
       map: map,
       transparent: true,
       depthTest: false,
-      depthWrite: false
+      depthWrite: false,
     })
     this.recordingIndicator = new THREE.Sprite(material)
     this.recordingIndicator.scale.set(0.5, 0.5, 0.5)
@@ -54,7 +54,7 @@ export class RecordingManager {
 
   public async startRecording(
     targetWidth?: number,
-    targetHeight?: number
+    targetHeight?: number,
   ): Promise<void> {
     if (this.isRecording) {
       return
@@ -72,7 +72,7 @@ export class RecordingManager {
       this.recordingCanvas.width = recordWidth
       this.recordingCanvas.height = recordHeight
       this.recordingContext = this.recordingCanvas.getContext('2d', {
-        alpha: false
+        alpha: false,
       })
 
       if (!this.recordingContext) {
@@ -111,7 +111,7 @@ export class RecordingManager {
           0,
           0,
           recordWidth,
-          recordHeight
+          recordHeight,
         )
 
         this.animationFrameId = requestAnimationFrame(captureFrame)
@@ -121,7 +121,7 @@ export class RecordingManager {
 
       this.mediaRecorder = new MediaRecorder(this.recordingStream, {
         mimeType: 'video/webm;codecs=vp9',
-        videoBitsPerSecond: 5000000
+        videoBitsPerSecond: 5000000,
       })
 
       this.recordedChunks = []
@@ -144,7 +144,7 @@ export class RecordingManager {
 
         this.eventManager.emitEvent('recordingStopped', {
           duration: this.recordingDuration,
-          hasRecording: this.recordedChunks.length > 0
+          hasRecording: this.recordedChunks.length > 0,
         })
       }
 
@@ -212,7 +212,7 @@ export class RecordingManager {
     if (this.recordedChunks.length === 0) {
       this.eventManager.emitEvent(
         'recordingError',
-        new Error('No recording available to export')
+        new Error('No recording available to export'),
       )
       return
     }

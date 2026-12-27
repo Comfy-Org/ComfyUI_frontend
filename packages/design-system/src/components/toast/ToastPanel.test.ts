@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
-
-import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
 
 const PanelWithToggle = defineComponent({
   components: { ToastPanel },
@@ -18,7 +17,7 @@ const PanelWithToggle = defineComponent({
         <button @click="toggle">{{ expanded ? 'Collapse' : 'Expand' }}</button>
       </template>
     </ToastPanel>
-  `
+  `,
 })
 
 describe('ToastPanel', () => {
@@ -30,13 +29,13 @@ describe('ToastPanel', () => {
 
     expect(screen.getByTestId('content')).toHaveTextContent('collapsed')
     expect(screen.getByRole('status')).not.toContainElement(
-      screen.getByTestId('content')
+      screen.getByTestId('content'),
     )
   })
 
   it('announces its status politely only while visible', async () => {
     const { rerender } = render(ToastPanel, {
-      props: { announcement: 'Importing Models', visible: false }
+      props: { announcement: 'Importing Models', visible: false },
     })
     const status = screen.getByRole('status')
     expect(status).toBeEmptyDOMElement()

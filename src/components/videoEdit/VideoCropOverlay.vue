@@ -8,7 +8,7 @@
       :class="
         cn(
           'pointer-events-auto absolute -m-0.5 box-content cursor-move border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]',
-          disabled && 'pointer-events-none opacity-60'
+          disabled && 'pointer-events-none opacity-60',
         )
       "
       :style="cropBoxStyle"
@@ -24,7 +24,7 @@
           'pointer-events-auto absolute',
           handle.strip,
           handle.cursor,
-          disabled && 'pointer-events-none'
+          disabled && 'pointer-events-none',
         )
       "
       :style="edgeStyle(handle.dir)"
@@ -38,7 +38,7 @@
         cn(
           'pointer-events-auto absolute size-2.5 -translate-1/2 rounded-sm bg-white/80',
           handle.cursor,
-          disabled && 'pointer-events-none opacity-60'
+          disabled && 'pointer-events-none opacity-60',
         )
       "
       :style="handleStyle(handle.dir)"
@@ -49,18 +49,18 @@
 </template>
 
 <script setup lang="ts">
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, toRef, useTemplateRef } from 'vue'
 
 import { useCropBoxEditor } from '@/composables/video/useCropBoxEditor'
 import type { CropResizeDir } from '@/composables/video/useCropBoxEditor'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const CORNER_HANDLES: Array<{ dir: CropResizeDir; cursor: string }> = [
   { dir: 'nw', cursor: 'cursor-nwse-resize' },
   { dir: 'ne', cursor: 'cursor-nesw-resize' },
   { dir: 'se', cursor: 'cursor-nwse-resize' },
-  { dir: 'sw', cursor: 'cursor-nesw-resize' }
+  { dir: 'sw', cursor: 'cursor-nesw-resize' },
 ]
 
 const EDGE_HANDLES: Array<{
@@ -71,14 +71,14 @@ const EDGE_HANDLES: Array<{
   { dir: 'n', cursor: 'cursor-ns-resize', strip: 'h-2 -translate-y-1/2' },
   { dir: 'e', cursor: 'cursor-ew-resize', strip: 'w-2 -translate-x-1/2' },
   { dir: 's', cursor: 'cursor-ns-resize', strip: 'h-2 -translate-y-1/2' },
-  { dir: 'w', cursor: 'cursor-ew-resize', strip: 'w-2 -translate-x-1/2' }
+  { dir: 'w', cursor: 'cursor-ew-resize', strip: 'w-2 -translate-x-1/2' },
 ]
 
 const {
   sourceWidth,
   sourceHeight,
   lockedRatio = null,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   sourceWidth: number
   sourceHeight: number
@@ -100,7 +100,7 @@ const { startDrag } = useCropBoxEditor(bounds, {
   sourceHeight: toRef(() => sourceHeight),
   isDisabled: () => disabled,
   lockedRatio: toRef(() => lockedRatio),
-  onEditEnd: () => emit('editEnd')
+  onEditEnd: () => emit('editEnd'),
 })
 
 function pct(value: number, total: number) {
@@ -111,7 +111,7 @@ const cropBoxStyle = computed(() => ({
   left: pct(bounds.value.x, sourceWidth),
   top: pct(bounds.value.y, sourceHeight),
   width: pct(bounds.value.width, sourceWidth),
-  height: pct(bounds.value.height, sourceHeight)
+  height: pct(bounds.value.height, sourceHeight),
 }))
 
 function handleStyle(dir: CropResizeDir) {
@@ -137,13 +137,13 @@ function edgeStyle(dir: CropResizeDir) {
     return {
       left: pct(x, sourceWidth),
       top: pct(dir === 'n' ? y : y + height, sourceHeight),
-      width: pct(width, sourceWidth)
+      width: pct(width, sourceWidth),
     }
   }
   return {
     left: pct(dir === 'w' ? x : x + width, sourceWidth),
     top: pct(y, sourceHeight),
-    height: pct(height, sourceHeight)
+    height: pct(height, sourceHeight),
   }
 }
 </script>

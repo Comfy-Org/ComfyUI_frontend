@@ -5,7 +5,7 @@ const FOCUS_ROW_ATTRIBUTE = 'data-focus-row'
 
 function focusedRow() {
   const row = document.activeElement?.closest<HTMLElement>(
-    `[${FOCUS_ROW_ATTRIBUTE}]`
+    `[${FOCUS_ROW_ATTRIBUTE}]`,
   )
   const menu = row?.parentElement?.closest('[role="menu"]')
   const value = row?.getAttribute(FOCUS_ROW_ATTRIBUTE)
@@ -26,10 +26,10 @@ export function useKeepRowFocus(source: WatchSource) {
       if (document.activeElement === focused.row) return
       focused.menu
         .querySelector<HTMLElement>(
-          `[${FOCUS_ROW_ATTRIBUTE}="${CSS.escape(focused.value)}"]`
+          `[${FOCUS_ROW_ATTRIBUTE}="${CSS.escape(focused.value)}"]`,
         )
         ?.focus()
     },
-    { flush: 'pre' }
+    { flush: 'pre' },
   )
 }

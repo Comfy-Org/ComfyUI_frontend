@@ -8,19 +8,19 @@ import {
   claimDesktopLoginRedemptionStatus,
   desktopLoginRedemptionStatus,
   hasPendingDesktopLoginCode,
-  restoreShownDesktopLoginRedemptionStatus
+  restoreShownDesktopLoginRedemptionStatus,
 } from '@/platform/cloud/onboarding/desktopLoginRedemption'
 
 import CloudDesktopLoginView from './CloudDesktopLoginView.vue'
 
 vi.mock(import('@/platform/cloud/onboarding/desktopLoginRedemption'), {
-  spy: true
+  spy: true,
 })
 
 function renderView() {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: { template: '<div />' } }]
+    routes: [{ path: '/', component: { template: '<div />' } }],
   })
   const replace = vi.spyOn(router, 'replace')
   const { unmount } = render(CloudDesktopLoginView, {
@@ -30,10 +30,10 @@ function renderView() {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
   return { replace, unmount }
 }
@@ -60,12 +60,12 @@ describe('CloudDesktopLoginView', () => {
     const { replace } = renderView()
 
     expect(
-      screen.getByText(enMessages.desktopLogin.approvalPendingSummary)
+      screen.getByText(enMessages.desktopLogin.approvalPendingSummary),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('link', {
-        name: enMessages.desktopLogin.continueToCloud
-      })
+        name: enMessages.desktopLogin.continueToCloud,
+      }),
     ).toBeNull()
     expect(replace).not.toHaveBeenCalled()
   })
@@ -77,19 +77,19 @@ describe('CloudDesktopLoginView', () => {
     renderView()
 
     expect(
-      screen.getByText(enMessages.desktopLogin.redeemingSummary)
+      screen.getByText(enMessages.desktopLogin.redeemingSummary),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('link', {
-        name: enMessages.desktopLogin.continueToCloud
-      })
+        name: enMessages.desktopLogin.continueToCloud,
+      }),
     ).toBeNull()
   })
 
   it.for([
     ['redeemed', enMessages.desktopLogin.successSummary],
     ['declined', enMessages.desktopLogin.declinedSummary],
-    ['sso_unavailable', enMessages.desktopLogin.ssoUnavailableSummary]
+    ['sso_unavailable', enMessages.desktopLogin.ssoUnavailableSummary],
   ] as const)(
     'shows the %s outcome with a continue link',
     ([status, heading]) => {
@@ -101,11 +101,11 @@ describe('CloudDesktopLoginView', () => {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
       expect(
         screen.getByRole('link', {
-          name: enMessages.desktopLogin.continueToCloud
-        })
+          name: enMessages.desktopLogin.continueToCloud,
+        }),
       ).toBeInTheDocument()
       expect(replace).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('announces a dismissed approval, which no toast reports', async () => {
@@ -119,19 +119,19 @@ describe('CloudDesktopLoginView', () => {
 
     await vi.waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        enMessages.desktopLogin.declinedDetail
-      )
+        enMessages.desktopLogin.declinedDetail,
+      ),
     )
   })
 
   function expectSentToWorkspace(
-    replace: ReturnType<typeof renderView>['replace']
+    replace: ReturnType<typeof renderView>['replace'],
   ) {
     expect(replace).toHaveBeenCalledWith(expect.objectContaining({ path: '/' }))
     expect(
       screen.queryByRole('heading', {
-        name: enMessages.desktopLogin.successSummary
-      })
+        name: enMessages.desktopLogin.successSummary,
+      }),
     ).toBeNull()
   }
 
@@ -162,15 +162,15 @@ describe('CloudDesktopLoginView', () => {
       () => {
         desktopLoginRedemptionStatus.value = 'redeemed'
         return true
-      }
+      },
     )
 
     const { replace } = renderView()
 
     expect(
       screen.getByRole('heading', {
-        name: enMessages.desktopLogin.successSummary
-      })
+        name: enMessages.desktopLogin.successSummary,
+      }),
     ).toBeInTheDocument()
     expect(replace).not.toHaveBeenCalled()
   })
@@ -185,8 +185,8 @@ describe('CloudDesktopLoginView', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: enMessages.desktopLogin.successSummary
-      })
+        name: enMessages.desktopLogin.successSummary,
+      }),
     ).toBeInTheDocument()
     expect(replace).not.toHaveBeenCalled()
   })

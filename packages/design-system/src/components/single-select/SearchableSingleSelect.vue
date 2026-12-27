@@ -18,9 +18,9 @@
           cn(
             selectTriggerVariants({
               size,
-              border: invalid ? 'invalid' : 'none'
+              border: invalid ? 'invalid' : 'none',
             }),
-            attrsClass
+            attrsClass,
           )
         "
       >
@@ -28,7 +28,7 @@
           :class="
             cn(
               'flex flex-1 items-center gap-2 overflow-hidden py-2 pl-2',
-              size === 'md' ? 'text-xs' : 'text-sm'
+              size === 'md' ? 'text-xs' : 'text-sm',
             )
           "
         >
@@ -101,6 +101,18 @@
 </template>
 
 <script setup lang="ts">
+import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
+import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import { useSelectSearch } from '@comfyorg/design-system/lib/select/useSelectSearch'
+import {
+  selectContentClass,
+  selectDropdownClass,
+  selectEmptyMessageClass,
+  selectItemVariants,
+  selectTriggerVariants,
+  stopEscapeToDocument,
+} from '@comfyorg/design-system/select.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 import { unrefElement } from '@vueuse/core'
 import {
@@ -114,23 +126,10 @@ import {
   ComboboxTrigger,
   ComboboxViewport,
   FocusScope,
-  ComboboxPortal
+  ComboboxPortal,
 } from 'reka-ui'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { StyleValue } from 'vue'
-
-import {
-  selectContentClass,
-  selectDropdownClass,
-  selectEmptyMessageClass,
-  selectItemVariants,
-  selectTriggerVariants,
-  stopEscapeToDocument
-} from '@comfyorg/design-system/select.variants'
-import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import { useSelectSearch } from '@comfyorg/design-system/lib/select/useSelectSearch'
-import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
-import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
 
 defineOptions({ inheritAttrs: false })
 
@@ -149,7 +148,7 @@ const {
   listMaxHeight = '28rem',
   popoverMinWidth,
   popoverMaxWidth,
-  contentStyle
+  contentStyle,
 } = defineProps<{
   label?: string
   accessibleLabel: string
@@ -168,7 +167,7 @@ const {
 }>()
 
 const selectedItem = defineModel<string | number | undefined>({
-  required: true
+  required: true,
 })
 const triggerRef = useTemplateRef('trigger')
 const isOpen = ref(false)
@@ -178,7 +177,7 @@ const selectedOption = computed({
   get: () => options.find(({ value }) => value === selectedItem.value),
   set: (option: SelectOption<string | number> | undefined) => {
     selectedItem.value = option?.value
-  }
+  },
 })
 
 watch(isOpen, (open) => {
@@ -199,6 +198,6 @@ function onContentKeydown(event: KeyboardEvent) {
 
 const optionStyle = usePopoverSizing({
   minWidth: popoverMinWidth,
-  maxWidth: popoverMaxWidth
+  maxWidth: popoverMaxWidth,
 })
 </script>

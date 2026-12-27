@@ -1,25 +1,23 @@
-import { expect } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type {
   AgentMessage,
   AgentThreadListResponse,
   WorkflowListResponse,
-  WorkflowSidebarFileResponse
+  WorkflowSidebarFileResponse,
 } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const THREAD_ID = '5d0c9a4e-2b1f-4c3d-8e7f-6a5b4c3d2e1f'
 const TURN_ID = '7e1d0b5f-3c2a-4d4e-9f8a-7b6c5d4e3f2a'
@@ -46,8 +44,8 @@ const NODE_DEFINITIONS: Record<string, ComfyNodeDef> = {
     input: { required: {} },
     output: [],
     output_is_list: [],
-    output_name: []
-  }
+    output_name: [],
+  },
 }
 
 const SAVED_WORKFLOW: ComfyWorkflowJSON = {
@@ -65,17 +63,17 @@ const SAVED_WORKFLOW: ComfyWorkflowJSON = {
       mode: 0,
       inputs: [],
       outputs: [],
-      properties: {}
-    }
+      properties: {},
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: { ds: { offset: [0, 0], scale: 1 } },
-  version: 0.4
+  version: 0.4,
 }
 
-// ADR-AGENT-HISTORY-0038: selecting a historical chat whose saved target
+// ADR-AGENT-HISTORY-wait-for-chat-and-workflow-readiness: selecting a historical chat whose saved target
 // workflow has no open tab reopens that saved workflow, and the history list
 // stays on screen with a loading row until both the transcript and the
 // workflow are ready. Only then is the conversation revealed, with the saved
@@ -88,7 +86,7 @@ test.describe(
   () => {
     test('reveals the chat and its saved workflow only after both are ready', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       let releaseTranscript: () => void = () => {}
       const transcriptReleased = new Promise<void>((resolve) => {
@@ -112,10 +110,10 @@ test.describe(
             message_count: 2,
             created_at: SAVED_AT,
             updated_at: SAVED_AT,
-            last_message_at: SAVED_AT
-          }
+            last_message_at: SAVED_AT,
+          },
         ],
-        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
       }
       const transcript: AgentMessage[] = [
         {
@@ -126,7 +124,7 @@ test.describe(
           role: 'user',
           status: 'complete',
           workflow_id: SAVED_WORKFLOW_ID,
-          content: { text: USER_REQUEST }
+          content: { text: USER_REQUEST },
         },
         {
           id: TURN_ID,
@@ -136,8 +134,8 @@ test.describe(
           role: 'assistant',
           status: 'complete',
           workflow_id: SAVED_WORKFLOW_ID,
-          content: { text: ASSISTANT_REPLY }
-        }
+          content: { text: ASSISTANT_REPLY },
+        },
       ]
       const cloudWorkflows: WorkflowListResponse = {
         data: [
@@ -147,24 +145,24 @@ test.describe(
             created_at: SAVED_AT,
             updated_at: SAVED_AT,
             created_by: 'test-user-e2e',
-            latest_version: 1
-          }
+            latest_version: 1,
+          },
         ],
-        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
       }
       const savedFiles: UserDataFullInfo[] = [
         {
           path: SAVED_WORKFLOW_PATH.slice('workflows/'.length),
           modified: Date.parse(SAVED_AT),
-          size: JSON.stringify(SAVED_WORKFLOW).length
-        }
+          size: JSON.stringify(SAVED_WORKFLOW).length,
+        },
       ]
 
       await bootAgentApp(page, agentFlagEnabled, {
         objectInfo: NODE_DEFINITIONS,
         beforeNavigate: async (page) => {
           await page.route('**/api/agent/threads?*', (route) =>
-            route.fulfill(jsonRoute(threads))
+            route.fulfill(jsonRoute(threads)),
           )
           await page.route('**/api/agent/threads/*/messages', async (route) => {
             if (route.request().method() !== 'GET') return route.fallback()
@@ -173,7 +171,7 @@ test.describe(
             return route.fulfill(jsonRoute(transcript))
           })
           await page.route('**/api/workflows?*', (route) =>
-            route.fulfill(jsonRoute(cloudWorkflows))
+            route.fulfill(jsonRoute(cloudWorkflows)),
           )
           await page.route(
             `**/api/workflows/${SAVED_WORKFLOW_ID}/sidebar-file`,
@@ -181,10 +179,10 @@ test.describe(
               const sidebarFile: WorkflowSidebarFileResponse = {
                 path: SAVED_WORKFLOW_PATH,
                 modified: Date.parse(SAVED_AT),
-                size: JSON.stringify(SAVED_WORKFLOW).length
+                size: JSON.stringify(SAVED_WORKFLOW).length,
               }
               return route.fulfill(jsonRoute(sidebarFile))
-            }
+            },
           )
           await page.route('**/api/userdata?*', (route) => {
             const dir = new URL(route.request().url()).searchParams.get('dir')
@@ -194,7 +192,7 @@ test.describe(
           await page.route('**/api/userdata/*', async (route) => {
             const request = route.request()
             const path = decodeURIComponent(
-              new URL(request.url()).pathname.split('/userdata/')[1]
+              new URL(request.url()).pathname.split('/userdata/')[1],
             )
             if (request.method() !== 'GET' || path !== SAVED_WORKFLOW_PATH)
               return route.fallback()
@@ -202,7 +200,7 @@ test.describe(
             await savedWorkflowReleased
             return route.fulfill(jsonRoute(SAVED_WORKFLOW))
           })
-        }
+        },
       })
 
       const topbar = new Topbar(page)
@@ -211,11 +209,11 @@ test.describe(
       const agentPanel = new AgentPanel(page)
       const panel = agentPanel.root
       const historyHeading = panel.getByRole('heading', {
-        name: enMessages.agent.history
+        name: enMessages.agent.history,
       })
-      const historyRow = panel.getByRole('button', {
+      const historyRow = agentPanel.historyRecentRegion.getByRole('button', {
         name: THREAD_TITLE,
-        exact: true
+        exact: true,
       })
       const userBubbles = panel.getByTestId('user-message-bubble')
       const assistantReply = panel.getByText(ASSISTANT_REPLY, { exact: true })
@@ -267,5 +265,5 @@ test.describe(
         await expect(topbar.getActiveTab()).toHaveText(SAVED_WORKFLOW_NAME)
       })
     })
-  }
+  },
 )

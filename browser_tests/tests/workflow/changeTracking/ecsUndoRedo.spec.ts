@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -10,8 +10,8 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Top',
-        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
-      }
+        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar',
+      },
     })
 
     test.afterEach(async ({ comfyPage }) => {
@@ -20,14 +20,14 @@ test.describe(
 
     for (const { renderer, tag } of [
       { renderer: 'LiteGraph', tag: [] },
-      { renderer: 'Vue', tag: ['@vue-nodes'] }
+      { renderer: 'Vue', tag: ['@vue-nodes'] },
     ]) {
       test(
         `moving a node can be undone and a second redo is a no-op (${renderer})`,
         { tag },
         async ({ comfyPage }) => {
           await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
-            nodes: { 3: { pos: [400, 300] } }
+            nodes: { 3: { pos: [400, 300] } },
           })
           const node = await comfyPage.nodeOps.getNodeRefById('3')
           const initialPosition = await node.getBounding()
@@ -56,7 +56,7 @@ test.describe(
           })
 
           await expect(comfyPage.toast.toastErrors).toHaveCount(0)
-        }
+        },
       )
     }
 
@@ -70,7 +70,7 @@ test.describe(
         await comfyPage.canvasOps.dragGroup({
           name: 'Pair',
           deltaX: 100,
-          deltaY: 60
+          deltaY: 60,
         })
         await expect
           .poll(() => comfyPage.canvasOps.getGroupPosition('Pair'))
@@ -96,7 +96,7 @@ test.describe(
       { tag: ['@widget'] },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
-          nodes: { 3: { pos: [400, 300] } }
+          nodes: { 3: { pos: [400, 300] } },
         })
         const node = await comfyPage.nodeOps.getNodeRefById('3')
         const steps = await node.getWidget(2)
@@ -118,7 +118,7 @@ test.describe(
           await comfyPage.keyboard.redo()
           await expect.poll(() => steps.getValue()).toBe(changedValue)
         })
-      }
+      },
     )
 
     test(
@@ -126,13 +126,13 @@ test.describe(
       { tag: ['@widget', '@vue-nodes'] },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
-          nodes: { 3: { pos: [400, 300] } }
+          nodes: { 3: { pos: [400, 300] } },
         })
         const node = await comfyPage.nodeOps.getNodeRefById('3')
         const steps = await node.getWidget(2)
         const input = comfyPage.vueNodes.getNumberWidgetInput(
           'KSampler',
-          'steps'
+          'steps',
         )
         const initialValue = await steps.getValue()
 
@@ -140,7 +140,7 @@ test.describe(
           await comfyPage.vueNodes.editAndCommitNumber(
             'KSampler',
             'steps',
-            '31'
+            '31',
           )
           await expect.poll(() => steps.getValue()).toBe(31)
           await expect(input).toHaveValue('31')
@@ -155,13 +155,13 @@ test.describe(
           await comfyPage.keyboard.redo()
           await expect.poll(() => steps.getValue()).toBe(31)
         })
-      }
+      },
     )
 
     test(
       'three mixed Vue Nodes edits can be undone and redone in order',
       {
-        tag: ['@vue-nodes', '@widget']
+        tag: ['@vue-nodes', '@widget'],
       },
       async ({ comfyPage, comfyMouse }) => {
         await comfyPage.workflow.loadWorkflow('default')
@@ -185,7 +185,7 @@ test.describe(
 
         const input = comfyPage.vueNodes.getNumberWidgetInput(
           'KSampler',
-          'steps'
+          'steps',
         )
         const initialSteps = await input.inputValue()
 
@@ -193,7 +193,7 @@ test.describe(
           await comfyPage.vueNodes.editAndCommitNumber(
             'KSampler',
             'steps',
-            '31'
+            '31',
           )
           await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(2)
           await comfyPage.workflow.waitForHistorySettled()
@@ -210,7 +210,7 @@ test.describe(
         const expectState = async (
           position: typeof initialPosition,
           steps: string,
-          nodeCount: number
+          nodeCount: number,
         ) => {
           await expect.poll(() => node.getBounding()).toEqual(position)
           await expect(input).toHaveValue(steps)
@@ -246,7 +246,7 @@ test.describe(
           await comfyPage.keyboard.redo()
           await expectState(movedPosition, '31', initialNodeCount + 1)
         })
-      }
+      },
     )
 
     test.describe('compound graph history', () => {
@@ -254,8 +254,8 @@ test.describe(
         initialSettings: {
           'Comfy.UseNewMenu': 'Top',
           'Comfy.Workflow.WorkflowTabsPosition': 'Topbar',
-          'Comfy.LinkRelease.Action': 'no action'
-        }
+          'Comfy.LinkRelease.Action': 'no action',
+        },
       })
 
       test(
@@ -292,19 +292,19 @@ test.describe(
 
           await test.step('Create a checkpoint loader', async () => {
             await comfyPage.searchBoxV2.addNode('Load Checkpoint', {
-              position: { x: 250, y: 250 }
+              position: { x: 250, y: 250 },
             })
             await comfyPage.expectNodeCount(1)
             await checkpoint('checkpoint loader created')
           })
 
           const loader = await comfyPage.nodeOps.getNodeRefByType(
-            'CheckpointLoaderSimple'
+            'CheckpointLoaderSimple',
           )
 
           await test.step('Create a KSampler', async () => {
             await comfyPage.searchBoxV2.addNode('KSampler', {
-              position: { x: 650, y: 250 }
+              position: { x: 650, y: 250 },
             })
             await comfyPage.expectNodeCount(2)
             await checkpoint('KSampler created')
@@ -337,7 +337,7 @@ test.describe(
             await comfyPage.vueNodes.editAndCommitNumber(
               'KSampler',
               'steps',
-              '31'
+              '31',
             )
             await checkpoint('steps value changed')
           })
@@ -346,7 +346,7 @@ test.describe(
             await comfyPage.vueNodes.editAndCommitNumber(
               'KSampler',
               'cfg',
-              '9.5'
+              '9.5',
             )
             await checkpoint('CFG value changed')
           })
@@ -354,7 +354,7 @@ test.describe(
           await test.step('Disconnect the loader from the sampler', async () => {
             await comfyPage.canvasOps.dragAndDrop(
               await samplerInput.getPosition(),
-              { x: 900, y: 650 }
+              { x: 900, y: 650 },
             )
             await samplerInput.expectLinkCount(0)
             await output.expectLinkCount(0)
@@ -367,7 +367,7 @@ test.describe(
               .poll(async () => {
                 const [source, target] = await Promise.all([
                   output.getPosition(),
-                  samplerInput.getPosition()
+                  samplerInput.getPosition(),
                 ])
                 return target.x - source.x
               })
@@ -405,7 +405,7 @@ test.describe(
           })
 
           await expect(comfyPage.toast.toastErrors).toHaveCount(0)
-        }
+        },
       )
     })
 
@@ -414,18 +414,18 @@ test.describe(
         initialSettings: {
           'Comfy.UseNewMenu': 'Top',
           'Comfy.Workflow.WorkflowTabsPosition': 'Topbar',
-          'Comfy.Canvas.LeftMouseClickBehavior': 'select'
-        }
+          'Comfy.Canvas.LeftMouseClickBehavior': 'select',
+        },
       })
 
       for (const { renderer, tag, mountedNodesAfterUndo } of [
         { renderer: 'LiteGraph', tag: [], mountedNodesAfterUndo: 0 },
-        { renderer: 'Vue', tag: ['@vue-nodes'], mountedNodesAfterUndo: 3 }
+        { renderer: 'Vue', tag: ['@vue-nodes'], mountedNodesAfterUndo: 3 },
       ]) {
         test(
           `box-selected linked nodes undo their delete, then their move (${renderer})`,
           {
-            tag
+            tag,
           },
           async ({ comfyPage }) => {
             await comfyPage.workflow.loadWorkflow('default')
@@ -435,7 +435,7 @@ test.describe(
               .filter({ visible: true })
             const initial = await comfyPage.nodeOps.getNodeLinkSnapshot()
             expect(initial.links).toEqual(
-              expect.arrayContaining(['3:0->8:0', '8:0->9:0'])
+              expect.arrayContaining(['3:0->8:0', '8:0->9:0']),
             )
 
             const moved =
@@ -445,14 +445,14 @@ test.describe(
                   .poll(async () =>
                     (await comfyPage.nodeOps.getSelectedNodeIds())
                       .map(String)
-                      .sort()
+                      .sort(),
                   )
                   .toEqual(ids)
                 await (
                   await comfyPage.nodeOps.getNodeRefById('3')
                 ).dragBy({
                   x: 91,
-                  y: 67
+                  y: 67,
                 })
                 await expect
                   .poll(() => comfyPage.workflow.getUndoQueueSize())
@@ -462,7 +462,7 @@ test.describe(
                   const before = initial.nodes.find((node) => node.id === id)!
                   const after = snapshot.nodes.find((node) => node.id === id)!
                   return after.position.map(
-                    (value, axis) => value - before.position[axis]
+                    (value, axis) => value - before.position[axis],
                   )
                 }
                 const [dx, dy] = delta('3')
@@ -470,9 +470,9 @@ test.describe(
                 expect(dy).not.toBe(0)
                 expect(ids.map(delta)).toEqual(ids.map(() => [dx, dy]))
                 expect(
-                  snapshot.nodes.filter((node) => !ids.includes(node.id))
+                  snapshot.nodes.filter((node) => !ids.includes(node.id)),
                 ).toEqual(
-                  initial.nodes.filter((node) => !ids.includes(node.id))
+                  initial.nodes.filter((node) => !ids.includes(node.id)),
                 )
                 expect(snapshot.links).toEqual(initial.links)
                 return snapshot
@@ -485,13 +485,13 @@ test.describe(
                 .poll(async () =>
                   (await comfyPage.nodeOps.getNodeLinkSnapshot()).nodes
                     .map((node) => node.id)
-                    .sort()
+                    .sort(),
                 )
                 .toEqual(
                   initial.nodes
                     .map((node) => node.id)
                     .filter((id) => !ids.includes(id))
-                    .sort()
+                    .sort(),
                 )
               await expect(mountedSelectedNodes).toHaveCount(0)
             })
@@ -502,7 +502,7 @@ test.describe(
                 .poll(() => comfyPage.nodeOps.getNodeLinkSnapshot())
                 .toEqual(moved)
               await expect(mountedSelectedNodes).toHaveCount(
-                mountedNodesAfterUndo
+                mountedNodesAfterUndo,
               )
             })
 
@@ -512,7 +512,7 @@ test.describe(
                 .poll(() => comfyPage.nodeOps.getNodeLinkSnapshot())
                 .toEqual(initial)
             })
-          }
+          },
         )
       }
     })
@@ -521,12 +521,12 @@ test.describe(
       test.use({
         initialSettings: {
           'Comfy.UseNewMenu': 'Top',
-          'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
-        }
+          'Comfy.Workflow.WorkflowTabsPosition': 'Topbar',
+        },
       })
 
       test('undo remains scoped to the edited workflow after switching tabs', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('default')
         await comfyPage.workflow.setupWorkflowsDirectory({})
@@ -558,7 +558,7 @@ test.describe(
         const tabBName = 'Undo Tab B'
         const tabsAfterNew = await comfyPage.menu.topbar.getTabNames()
         expect(
-          tabsAfterNew.filter((name) => !tabsBeforeNew.includes(name))
+          tabsAfterNew.filter((name) => !tabsBeforeNew.includes(name)),
         ).toEqual([tabBName])
         const tabB = comfyPage.menu.topbar.getWorkflowTab(tabBName)
         await expect(tabB).toBeVisible()
@@ -590,5 +590,5 @@ test.describe(
         })
       })
     })
-  }
+  },
 )

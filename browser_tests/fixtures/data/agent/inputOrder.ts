@@ -1,7 +1,6 @@
-import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 
 export const workflowId = 'ac09c341-fc48-4860-9dc4-294950cb8705'
 export const threadId = 'c7f41995-964b-4ba9-9bfb-fdc972ad12bc'
@@ -20,7 +19,7 @@ const target: ComfyNodeDef = {
       width: ['INT', { default: 640 }],
       height: ['INT', { default: 480 }],
       length: ['INT', { default: 24 }],
-      ref_image_size: ['COMBO', { options: ['match', 'max'] }]
+      ref_image_size: ['COMBO', { options: ['match', 'max'] }],
     },
     optional: {
       ref_images: [
@@ -30,14 +29,14 @@ const target: ComfyNodeDef = {
             input: { required: { ref_image: ['IMAGE', {}] } },
             prefix: 'ref_image_',
             min: 0,
-            max: 4
-          }
-        }
-      ]
-    }
+            max: 4,
+          },
+        },
+      ],
+    },
   },
   output: [],
-  output_name: []
+  output_name: [],
 }
 
 const source: ComfyNodeDef = {
@@ -52,25 +51,25 @@ const source: ComfyNodeDef = {
       width: ['INT', { default: 640 }],
       height: ['INT', { default: 480 }],
       length: ['INT', { default: 24 }],
-      prompt: ['STRING', { multiline: true }]
-    }
+      prompt: ['STRING', { multiline: true }],
+    },
   },
   output: ['INT', 'INT', 'INT', 'STRING', 'IMAGE', 'IMAGE'],
-  output_name: ['width', 'height', 'length', 'prompt', 'image_a', 'image_b']
+  output_name: ['width', 'height', 'length', 'prompt', 'image_a', 'image_b'],
 }
 
 export const objectInfo = {
   [source.name]: source,
-  [target.name]: target
+  [target.name]: target,
 }
 
 export const catalog: WidgetCatalog = {
   types: {
     ReferenceSources: { widget_order: ['width', 'height', 'length', 'prompt'] },
     AutogrowInputOrder: {
-      widget_order: ['prompt', 'width', 'height', 'length', 'ref_image_size']
-    }
-  }
+      widget_order: ['prompt', 'width', 'height', 'length', 'ref_image_size'],
+    },
+  },
 }
 
 interface SourceValues extends Size2D {
@@ -95,7 +94,7 @@ const HOST_SOURCE_VALUES: SourceValues = {
   width: 832,
   height: 448,
   length: 37,
-  prompt: 'Keep the reference framing'
+  prompt: 'Keep the reference framing',
 }
 
 const HOST_REF_IMAGE_SIZE = 'max'
@@ -103,14 +102,14 @@ const HOST_REF_IMAGE_SIZE = 'max'
 const HOST_ORIGIN_SLOT = {
   [WIDTH_LINK]: SOURCE_SLOT.width,
   [HEIGHT_LINK]: SOURCE_SLOT.height,
-  [LENGTH_LINK]: SOURCE_SLOT.length
+  [LENGTH_LINK]: SOURCE_SLOT.length,
 } as const satisfies Record<DimensionLinkId, number>
 
 const STALE_SOURCE_VALUES: SourceValues = {
   width: 512,
   height: 512,
   length: 1,
-  prompt: 'Stale local framing'
+  prompt: 'Stale local framing',
 }
 
 const STALE_REF_IMAGE_SIZE = 'match'
@@ -118,13 +117,13 @@ const STALE_REF_IMAGE_SIZE = 'match'
 const STALE_ORIGIN_SLOT = {
   [WIDTH_LINK]: SOURCE_SLOT.height,
   [HEIGHT_LINK]: SOURCE_SLOT.length,
-  [LENGTH_LINK]: SOURCE_SLOT.width
+  [LENGTH_LINK]: SOURCE_SLOT.width,
 } as const satisfies Record<DimensionLinkId, number>
 
 function buildSeed(
   values: SourceValues,
   originSlot: Record<DimensionLinkId, number>,
-  refImageSize: string
+  refImageSize: string,
 ): WorkflowJSON {
   const dimensionLinksFrom = (slot: number) =>
     DIMENSION_LINK_IDS.filter((id) => originSlot[id] === slot)
@@ -143,29 +142,29 @@ function buildSeed(
           {
             name: 'width',
             type: 'INT',
-            links: dimensionLinksFrom(SOURCE_SLOT.width)
+            links: dimensionLinksFrom(SOURCE_SLOT.width),
           },
           {
             name: 'height',
             type: 'INT',
-            links: dimensionLinksFrom(SOURCE_SLOT.height)
+            links: dimensionLinksFrom(SOURCE_SLOT.height),
           },
           {
             name: 'length',
             type: 'INT',
-            links: dimensionLinksFrom(SOURCE_SLOT.length)
+            links: dimensionLinksFrom(SOURCE_SLOT.length),
           },
           { name: 'prompt', type: 'STRING', links: [279] },
           { name: 'image_a', type: 'IMAGE', links: [278] },
-          { name: 'image_b', type: 'IMAGE', links: [282] }
+          { name: 'image_b', type: 'IMAGE', links: [282] },
         ],
         properties: {},
         widgets_values: [
           values.width,
           values.height,
           values.length,
-          values.prompt
-        ]
+          values.prompt,
+        ],
       },
       {
         id: TARGET_NODE,
@@ -183,26 +182,26 @@ function buildSeed(
             name: 'prompt',
             type: 'STRING',
             widget: { name: 'prompt' },
-            link: 279
+            link: 279,
           },
           {
             name: 'width',
             type: 'INT',
             widget: { name: 'width' },
-            link: WIDTH_LINK
+            link: WIDTH_LINK,
           },
           {
             name: 'height',
             type: 'INT',
             widget: { name: 'height' },
-            link: HEIGHT_LINK
+            link: HEIGHT_LINK,
           },
           {
             name: 'length',
             type: 'INT',
             widget: { name: 'length' },
-            link: LENGTH_LINK
-          }
+            link: LENGTH_LINK,
+          },
         ],
         outputs: [],
         properties: {},
@@ -211,9 +210,9 @@ function buildSeed(
           640,
           480,
           24,
-          refImageSize
-        ]
-      }
+          refImageSize,
+        ],
+      },
     ],
     links: [
       [WIDTH_LINK, SOURCE_NODE, originSlot[WIDTH_LINK], TARGET_NODE, 4, 'INT'],
@@ -223,7 +222,7 @@ function buildSeed(
         originSlot[HEIGHT_LINK],
         TARGET_NODE,
         5,
-        'INT'
+        'INT',
       ],
       [
         LENGTH_LINK,
@@ -231,35 +230,35 @@ function buildSeed(
         originSlot[LENGTH_LINK],
         TARGET_NODE,
         6,
-        'INT'
+        'INT',
       ],
       [279, SOURCE_NODE, 3, TARGET_NODE, 3, 'STRING'],
       [278, SOURCE_NODE, 4, TARGET_NODE, 0, 'IMAGE'],
-      [282, SOURCE_NODE, 5, TARGET_NODE, 1, 'IMAGE']
+      [282, SOURCE_NODE, 5, TARGET_NODE, 1, 'IMAGE'],
     ],
     groups: [],
     config: {},
     extra: {},
-    version: 0.4
+    version: 0.4,
   }
 }
 
 export const seed = buildSeed(
   HOST_SOURCE_VALUES,
   HOST_ORIGIN_SLOT,
-  HOST_REF_IMAGE_SIZE
+  HOST_REF_IMAGE_SIZE,
 )
 
 export const staleCanvasSeed = buildSeed(
   STALE_SOURCE_VALUES,
   STALE_ORIGIN_SLOT,
-  STALE_REF_IMAGE_SIZE
+  STALE_REF_IMAGE_SIZE,
 )
 
 function expectedPrompt(
   values: SourceValues,
   originSlot: Record<DimensionLinkId, number>,
-  refImageSize: string
+  refImageSize: string,
 ) {
   return {
     [sourceNodeId]: { ...values },
@@ -270,21 +269,21 @@ function expectedPrompt(
       prompt: [sourceNodeId, 3],
       'ref_images.ref_image_0': [sourceNodeId, 4],
       'ref_images.ref_image_1': [sourceNodeId, 5],
-      ref_image_size: refImageSize
-    }
+      ref_image_size: refImageSize,
+    },
   }
 }
 
 export const staleCanvasPrompt = expectedPrompt(
   STALE_SOURCE_VALUES,
   STALE_ORIGIN_SLOT,
-  STALE_REF_IMAGE_SIZE
+  STALE_REF_IMAGE_SIZE,
 )
 
 export const hostPrompt = expectedPrompt(
   HOST_SOURCE_VALUES,
   HOST_ORIGIN_SLOT,
-  HOST_REF_IMAGE_SIZE
+  HOST_REF_IMAGE_SIZE,
 )
 
 export const hostVisibleValues = {
@@ -292,5 +291,5 @@ export const hostVisibleValues = {
   height: String(HOST_SOURCE_VALUES.height),
   length: String(HOST_SOURCE_VALUES.length),
   prompt: HOST_SOURCE_VALUES.prompt,
-  refImageSize: HOST_REF_IMAGE_SIZE
+  refImageSize: HOST_REF_IMAGE_SIZE,
 }

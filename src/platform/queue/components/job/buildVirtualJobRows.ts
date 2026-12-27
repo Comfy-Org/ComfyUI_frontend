@@ -1,6 +1,6 @@
 import type {
   JobGroup,
-  JobListItem
+  JobListItem,
 } from '@/platform/queue/presentation/queueDisplay'
 
 export type VirtualJobRow =
@@ -16,7 +16,7 @@ export type VirtualJobRow =
     }
 
 export function buildVirtualJobRows(
-  displayedJobGroups: JobGroup[]
+  displayedJobGroups: JobGroup[],
 ): VirtualJobRow[] {
   const rows: VirtualJobRow[] = []
 
@@ -24,14 +24,14 @@ export function buildVirtualJobRows(
     rows.push({
       key: `header-${group.key}`,
       type: 'header',
-      label: group.label
+      label: group.label,
     })
 
     group.items.forEach((job) => {
       rows.push({
         key: `job-${job.id}`,
         type: 'job',
-        job
+        job,
       })
     })
   })

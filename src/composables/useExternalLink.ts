@@ -1,9 +1,9 @@
 import { computed } from 'vue'
 
+import { i18n } from '@/i18n'
 import { isDesktop } from '@/platform/distribution/types'
 import { productLink } from '@/platform/links/productLink'
 import { electronAPI } from '@/utils/envUtil'
-import { i18n } from '@/i18n'
 
 /** Builds docs.comfy.org URLs with locale, platform and the product's UTM parameters. */
 export function useExternalLink() {
@@ -28,12 +28,12 @@ export function useExternalLink() {
       campaign: string
       includeLocale?: boolean
       platform?: boolean
-    }
+    },
   ): string => {
     const {
       campaign,
       includeLocale = false,
-      platform: includePlatform = false
+      platform: includePlatform = false,
     } = options
 
     let docsPath = includeLocale && isChinese.value ? '/zh' : ''
@@ -54,16 +54,16 @@ export function useExternalLink() {
     githubFrontend: 'https://github.com/Comfy-Org/ComfyUI_frontend',
     githubElectron: 'https://github.com/Comfy-Org/electron',
     forum: 'https://forum.comfy.org/',
-    status: 'https://status.comfy.org/'
+    status: 'https://status.comfy.org/',
   }
 
   const docsPaths = {
-    partnerNodesPricing: '/tutorials/partner-nodes/pricing'
+    partnerNodesPricing: '/tutorials/partner-nodes/pricing',
   }
 
   return {
     buildDocsUrl,
     staticUrls,
-    docsPaths
+    docsPaths,
   }
 }

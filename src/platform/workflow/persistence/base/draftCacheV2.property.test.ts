@@ -5,7 +5,7 @@ import {
   createEmptyIndex,
   removeEntry,
   touchOrder,
-  upsertEntry
+  upsertEntry,
 } from './draftCacheV2'
 
 const arbPath = fc
@@ -15,7 +15,7 @@ const arbPath = fc
 const arbMeta = fc.record({
   name: fc.string({ minLength: 1, maxLength: 10 }),
   isTemporary: fc.boolean(),
-  updatedAt: fc.nat()
+  updatedAt: fc.nat(),
 })
 
 describe('draftCacheV2 properties', () => {
@@ -24,7 +24,7 @@ describe('draftCacheV2 properties', () => {
       fc.property(
         fc.array(fc.tuple(arbPath, arbMeta), {
           minLength: 1,
-          maxLength: 50
+          maxLength: 50,
         }),
         fc.integer({ min: 1, max: 10 }),
         (operations, limit) => {
@@ -33,8 +33,8 @@ describe('draftCacheV2 properties', () => {
             index = upsertEntry(index, path, meta, limit).index
           }
           expect(index.order.length).toBeLessThanOrEqual(limit)
-        }
-      )
+        },
+      ),
     )
   })
 
@@ -43,7 +43,7 @@ describe('draftCacheV2 properties', () => {
       fc.property(
         fc.array(fc.tuple(arbPath, arbMeta), {
           minLength: 1,
-          maxLength: 30
+          maxLength: 30,
         }),
         (operations) => {
           let index = createEmptyIndex()
@@ -53,8 +53,8 @@ describe('draftCacheV2 properties', () => {
           const orderSet = new Set(index.order)
           const entriesSet = new Set(Object.keys(index.entries))
           expect(orderSet).toEqual(entriesSet)
-        }
-      )
+        },
+      ),
     )
   })
 
@@ -63,7 +63,7 @@ describe('draftCacheV2 properties', () => {
       fc.property(
         fc.array(fc.tuple(arbPath, arbMeta), {
           minLength: 1,
-          maxLength: 30
+          maxLength: 30,
         }),
         (operations) => {
           let index = createEmptyIndex()
@@ -71,8 +71,8 @@ describe('draftCacheV2 properties', () => {
             index = upsertEntry(index, path, meta).index
           }
           expect(new Set(index.order).size).toBe(index.order.length)
-        }
-      )
+        },
+      ),
     )
   })
 
@@ -84,7 +84,7 @@ describe('draftCacheV2 properties', () => {
         index = upsertEntry(index, path, meta2).index
         const count = index.order.length
         expect(count).toBe(1)
-      })
+      }),
     )
   })
 
@@ -96,7 +96,7 @@ describe('draftCacheV2 properties', () => {
         index = removeEntry(index, path).index
         expect(index.order).toHaveLength(0)
         expect(Object.keys(index.entries)).toHaveLength(0)
-      })
+      }),
     )
   })
 
@@ -105,14 +105,14 @@ describe('draftCacheV2 properties', () => {
       fc.property(
         fc.array(fc.string({ minLength: 1, maxLength: 8 }), {
           minLength: 1,
-          maxLength: 10
+          maxLength: 10,
         }),
         fc.string({ minLength: 1, maxLength: 8 }),
         (order, key) => {
           const result = touchOrder(order, key)
           expect(result[result.length - 1]).toBe(key)
-        }
-      )
+        },
+      ),
     )
   })
 
@@ -121,7 +121,7 @@ describe('draftCacheV2 properties', () => {
       fc.property(
         fc.array(fc.tuple(arbPath, arbMeta), {
           minLength: 1,
-          maxLength: 20
+          maxLength: 20,
         }),
         (operations) => {
           let index = createEmptyIndex()
@@ -132,8 +132,8 @@ describe('draftCacheV2 properties', () => {
           }
           const lastEntry = index.entries[index.order[index.order.length - 1]]
           expect(lastEntry.path).toBe(lastPath)
-        }
-      )
+        },
+      ),
     )
   })
 
@@ -142,7 +142,7 @@ describe('draftCacheV2 properties', () => {
       fc.property(
         fc.array(fc.tuple(arbPath, arbMeta), {
           minLength: 1,
-          maxLength: 50
+          maxLength: 50,
         }),
         fc.integer({ min: 1, max: 10 }),
         (operations, limit) => {
@@ -153,7 +153,7 @@ describe('draftCacheV2 properties', () => {
               index,
               path,
               meta,
-              limit
+              limit,
             )
 
             // Current key must never be evicted
@@ -171,18 +171,18 @@ describe('draftCacheV2 properties', () => {
               // Non-evicted keys preserve their relative order
               const remaining = orderBefore.filter((k) => !evictedSet.has(k))
               const newOrderWithoutCurrent = newIndex.order.filter(
-                (k) => k !== currentKey
+                (k) => k !== currentKey,
               )
               const remainingWithoutCurrent = remaining.filter(
-                (k) => k !== currentKey
+                (k) => k !== currentKey,
               )
               expect(newOrderWithoutCurrent).toEqual(remainingWithoutCurrent)
             }
 
             index = newIndex
           }
-        }
-      )
+        },
+      ),
     )
   })
 })

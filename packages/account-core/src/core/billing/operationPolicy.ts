@@ -7,7 +7,7 @@ import { isBlockedOnCustomerPhase } from './operationState'
 import type {
   BillingAuthenticationState,
   EmbeddedChallenge,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from './operationState'
 
 export const OPERATION_POLL_TIMING = {
@@ -17,7 +17,7 @@ export const OPERATION_POLL_TIMING = {
   /** An operation parked on the customer is checked on a slow, flat cadence. */
   parkedMs: 30_000,
   /** Fast backoff for an actionless blocked wait: 20 turns of the 3 s PI status cache. */
-  actionDiscoveryMs: 60_000
+  actionDiscoveryMs: 60_000,
 } as const
 
 export const OPERATION_POLL_BUDGET = {
@@ -25,7 +25,7 @@ export const OPERATION_POLL_BUDGET = {
   /** A subscription may take minutes to discover that it needs the customer. */
   subscriptionDiscoveryMs: 5 * 60_000,
   /** Once the customer is involved, a bank challenge can idle for hours. */
-  customerActionMs: 23 * 60 * 60_000
+  customerActionMs: 23 * 60 * 60_000,
 } as const
 
 /**
@@ -63,17 +63,17 @@ export function customerCanActHere(hold: CustomerActionHold): boolean {
  * `legacyOperationActionHold` names the rows where the two surfaces differ.
  */
 export function pendingOperationActionHold(
-  state: PendingBillingOperation
+  state: PendingBillingOperation,
 ): CustomerActionHold {
   return state.presentation === 'hosted'
     ? {
         authenticationState: state.authenticationState,
-        offersHostedPage: state.actionUrl !== undefined
+        offersHostedPage: state.actionUrl !== undefined,
       }
     : {
         authenticationState: state.authenticationState,
         offersHostedPage: false,
-        challenge: state.challenge?.status
+        challenge: state.challenge?.status,
       }
 }
 
@@ -113,7 +113,7 @@ export function isParkedOnCustomer(state: PendingBillingOperation): boolean {
  * billing permission, a tab without embedded checkout).
  */
 export function isWaitingOnCustomerWithoutAction(
-  state: PendingBillingOperation
+  state: PendingBillingOperation,
 ): boolean {
   return !customerCanAct(state) && isWaitingOnCustomer(state)
 }
@@ -126,7 +126,7 @@ export function isWaitingOnCustomerWithoutAction(
 export function nextPollDelayMs(
   state: PendingBillingOperation,
   previousDelayMs: number | undefined,
-  waitedWithoutActionMs = 0
+  waitedWithoutActionMs = 0,
 ): number {
   if (state.challenge?.status !== 'failed' && isParkedOnCustomer(state)) {
     return OPERATION_POLL_TIMING.parkedMs
@@ -145,7 +145,7 @@ export function backoffDelayMs(previousDelayMs: number | undefined): number {
   return Math.min(
     (previousDelayMs ?? OPERATION_POLL_TIMING.initialMs) *
       OPERATION_POLL_TIMING.multiplier,
-    OPERATION_POLL_TIMING.maxMs
+    OPERATION_POLL_TIMING.maxMs,
   )
 }
 
@@ -160,7 +160,7 @@ export function pollBudgetMs(state: PendingBillingOperation): number {
 
 export function hasExhaustedPollBudget(
   state: PendingBillingOperation,
-  now: number
+  now: number,
 ): boolean {
   return now - state.observedAt > pollBudgetMs(state)
 }

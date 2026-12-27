@@ -1,26 +1,26 @@
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { storeToRefs } from 'pinia'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAccountUI } from '@/platform/account/composables/useAccountUI'
+import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
+import { useTeamPlan } from '@/platform/billing/composables/useTeamPlan'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import type { ServerFact } from '@/platform/serverFacts/serverFact'
 import { narrowServerFact } from '@/platform/serverFacts/serverFact'
 import type { WorkspaceRole } from '@/platform/workspace/api/workspaceApi'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
-import { useTeamPlan } from '@/platform/billing/composables/useTeamPlan'
-import { useAccountUI } from '@/platform/account/composables/useAccountUI'
 import type {
   WorkspacePendingInvite,
-  WorkspaceMember
+  WorkspaceMember,
 } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 
 type ActiveView = 'active' | 'pending'
 type SortField = 'inviteDate' | 'expiryDate'
@@ -42,7 +42,7 @@ type MembersPanelPermissions = Omit<
 export function sortMembers(
   members: WorkspaceMember[],
   currentUserEmail: string | null,
-  originalOwnerId: string | null = null
+  originalOwnerId: string | null = null,
 ): WorkspaceMember[] {
   return [...members].sort((a, b) => {
     const aIsOriginalOwner = a.id === originalOwnerId
@@ -63,21 +63,21 @@ export function sortMembers(
 
 export function filterBySearch<T extends { email: string; name?: string }>(
   items: T[],
-  query: string
+  query: string,
 ): T[] {
   if (!query) return items
   const q = query.toLowerCase()
   return items.filter(
     (item) =>
       item.email.toLowerCase().includes(q) ||
-      ('name' in item && item.name?.toLowerCase().includes(q))
+      ('name' in item && item.name?.toLowerCase().includes(q)),
   )
 }
 
 export function sortPendingInvites(
   invites: WorkspacePendingInvite[],
   sortField: SortField,
-  sortDirection: SortDirection
+  sortDirection: SortDirection,
 ): WorkspacePendingInvite[] {
   return [...invites].sort((a, b) => {
     const aDate = getInviteDate(a, sortField)
@@ -91,7 +91,7 @@ export function sortPendingInvites(
 
 function getInviteDate(
   invite: WorkspacePendingInvite,
-  field: SortField
+  field: SortField,
 ): Date | undefined {
   return invite[field]
 }
@@ -107,7 +107,7 @@ export function useMembersPanel() {
     showChangeMemberRoleDialog,
     showWorkspaceAdminDialog,
     showSetMemberCreditLimitDialog,
-    showInviteMemberDialog
+    showInviteMemberDialog,
   } = useWorkspaceDialogs()
   const workspaceStore = useTeamWorkspaceStore()
   const {
@@ -117,16 +117,16 @@ export function useMembersPanel() {
     membersLoaded,
     pendingInvites,
     pendingInvitesLoaded,
-    originalOwnerId
+    originalOwnerId,
   } = storeToRefs(workspaceStore)
   const totalMembers = computed(
-    () => activeWorkspace.value?.totalMembers ?? members.value.length
+    () => activeWorkspace.value?.totalMembers ?? members.value.length,
   )
   const { resendInvite } = workspaceStore
   const {
     permissions: workspacePermissions,
     uiConfig: workspaceUiConfig,
-    isWorkspaceMenuInHeader
+    isWorkspaceMenuInHeader,
   } = useAccountUI()
   const { hasTeamPlan, isOnTeamPlan, hasMemberSeats, isPlanLoading } =
     useTeamPlan()
@@ -145,7 +145,7 @@ export function useMembersPanel() {
       canViewPendingInvites: canManage,
       canInviteMembers: canInviteMembers.value,
       canManageInvites: canManage,
-      canManageMembers: canManage
+      canManageMembers: canManage,
     }
   })
 
@@ -154,7 +154,7 @@ export function useMembersPanel() {
   const showMinimalMemberLayout = computed(
     () =>
       !membersLoaded.value ||
-      (isInPersonalWorkspace.value && members.value.length === 1)
+      (isInPersonalWorkspace.value && members.value.length === 1),
   )
 
   const uiConfig = computed(() => {
@@ -168,7 +168,7 @@ export function useMembersPanel() {
         showCreditsColumn: false,
         membersGridCols: 'grid-cols-1',
         pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
-        headerGridCols: 'grid-cols-1'
+        headerGridCols: 'grid-cols-1',
       }
     }
 
@@ -185,7 +185,7 @@ export function useMembersPanel() {
         pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
         headerGridCols: workspaceUiConfig.value.showCreditsColumn
           ? workspaceUiConfig.value.headerGridCols
-          : 'grid-cols-[50%_40%_10%]'
+          : 'grid-cols-[50%_40%_10%]',
       }
     }
 
@@ -197,23 +197,23 @@ export function useMembersPanel() {
       showRoleColumn: true,
       membersGridCols: 'grid-cols-[1fr_auto]',
       pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
-      headerGridCols: 'grid-cols-[1fr_auto]'
+      headerGridCols: 'grid-cols-[1fr_auto]',
     }
   })
 
   const showSearch = computed(
-    () => uiConfig.value.showSearch && hasMultipleMembers.value
+    () => uiConfig.value.showSearch && hasMultipleMembers.value,
   )
 
   const hasTabContent = computed(
-    () => hasMultipleMembers.value || pendingInvites.value.length > 0
+    () => hasMultipleMembers.value || pendingInvites.value.length > 0,
   )
 
   const showViewTabs = computed(() =>
     narrowServerFact(
       permissions.value.canViewPendingInvites,
-      hasTabContent.value
-    )
+      hasTabContent.value,
+    ),
   )
 
   const showInviteButton = computed(() => canInviteMembers.value)
@@ -229,7 +229,7 @@ export function useMembersPanel() {
     email: userEmail.value ?? '',
     role: 'owner' as const,
     joinDate: new Date(0),
-    isOriginalOwner: true
+    isOriginalOwner: true,
   }))
 
   const searchQuery = ref('')
@@ -247,8 +247,8 @@ export function useMembersPanel() {
           memberId: member.id,
           memberName: member.name,
           creditsUsed: member.creditsUsedThisMonth,
-          currentLimit: member.monthlyCreditLimit
-        })
+          currentLimit: member.monthlyCreditLimit,
+        }),
     }
 
     if (isCurrentUser(member) || isOriginalOwner(member)) {
@@ -266,16 +266,16 @@ export function useMembersPanel() {
                   {
                     value: 'owner',
                     label: t('workspaceSwitcher.roleOwner'),
-                    command: () => handleChangeRole(member, 'owner')
+                    command: () => handleChangeRole(member, 'owner'),
                   },
                   {
                     value: 'member',
                     label: t('workspaceSwitcher.roleMember'),
-                    command: () => handleChangeRole(member, 'member')
-                  }
-                ]
-              }
-            }
+                    command: () => handleChangeRole(member, 'member'),
+                  },
+                ],
+              },
+            },
           ]
         : []),
       ...(canSetWorkspaceAdmin(member)
@@ -284,8 +284,8 @@ export function useMembersPanel() {
               label: member.workspaceAdmin
                 ? t('workspacePanel.members.actions.removeWorkspaceAdmin')
                 : t('workspacePanel.members.actions.makeWorkspaceAdmin'),
-              command: () => handleSetWorkspaceAdmin(member)
-            }
+              command: () => handleSetWorkspaceAdmin(member),
+            },
           ]
         : []),
       ...(flags.memberCreditLimitsEnabled && member.role === 'member'
@@ -295,10 +295,10 @@ export function useMembersPanel() {
         ? [
             {
               label: t('workspacePanel.members.actions.removeMember'),
-              command: () => handleRemoveMember(member)
-            }
+              command: () => handleRemoveMember(member),
+            },
           ]
-        : [])
+        : []),
     ]
   }
 
@@ -326,7 +326,7 @@ export function useMembersPanel() {
   // unrelated re-render (e.g. typing in the search box) doesn't rebuild every
   // row's menu and churn MemberListItem's props.
   const memberMenus = computed(
-    () => new Map(filteredMembers.value.map((m) => [m.id, memberMenuItems(m)]))
+    () => new Map(filteredMembers.value.map((m) => [m.id, memberMenuItems(m)])),
   )
 
   const filteredPendingInvites = computed(() => {
@@ -365,14 +365,14 @@ export function useMembersPanel() {
 
   function handleChangeRole(
     member: WorkspaceMember,
-    targetRole: WorkspaceRole
+    targetRole: WorkspaceRole,
   ) {
     if (!permissions.value.canManageMembers) return
     if (member.role === targetRole) return
     void showChangeMemberRoleDialog({
       memberId: member.id,
-      memberName: member.name,
-      targetRole
+      memberName: member.name.trim() || member.email,
+      targetRole,
     })
   }
 
@@ -381,14 +381,14 @@ export function useMembersPanel() {
     void showWorkspaceAdminDialog({
       memberId: member.id,
       memberName: member.name,
-      grant: !member.workspaceAdmin
+      grant: !member.workspaceAdmin,
     })
   }
 
   function showTeamPlans() {
     void subscriptionDialog.show({
       planMode: 'team',
-      reason: 'team_members_panel'
+      reason: 'team_members_panel',
     })
   }
 
@@ -432,6 +432,6 @@ export function useMembersPanel() {
     handleRevokeInvite,
     handleRemoveMember,
     handleChangeRole,
-    handleSetWorkspaceAdmin
+    handleSetWorkspaceAdmin,
   }
 }

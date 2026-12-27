@@ -1,11 +1,10 @@
-import { describe, expect, it } from 'vitest'
-
 import type { PointTuple as CurvePoint } from '@comfyorg/shared-frontend-utils/geometry'
+import { describe, expect, it } from 'vitest'
 
 import {
   createLinearInterpolator,
   createMonotoneInterpolator,
-  curvesToLUT
+  curvesToLUT,
 } from './curveUtils'
 
 describe('createMonotoneInterpolator', () => {
@@ -24,7 +23,7 @@ describe('createMonotoneInterpolator', () => {
     const points: CurvePoint[] = [
       [0, 0],
       [0.5, 0.8],
-      [1, 1]
+      [1, 1],
     ]
     const interpolate = createMonotoneInterpolator(points)
     expect(interpolate(0)).toBeCloseTo(0, 5)
@@ -35,7 +34,7 @@ describe('createMonotoneInterpolator', () => {
   it('clamps to endpoint values outside range', () => {
     const points: CurvePoint[] = [
       [0.2, 0.3],
-      [0.8, 0.9]
+      [0.8, 0.9],
     ]
     const interpolate = createMonotoneInterpolator(points)
     expect(interpolate(0)).toBe(0.3)
@@ -48,7 +47,7 @@ describe('createMonotoneInterpolator', () => {
       [0.25, 0.2],
       [0.5, 0.5],
       [0.75, 0.8],
-      [1, 1]
+      [1, 1],
     ]
     const interpolate = createMonotoneInterpolator(points)
 
@@ -64,7 +63,7 @@ describe('createMonotoneInterpolator', () => {
     const points: CurvePoint[] = [
       [1, 1],
       [0, 0],
-      [0.5, 0.5]
+      [0.5, 0.5],
     ]
     const interpolate = createMonotoneInterpolator(points)
     expect(interpolate(0)).toBeCloseTo(0, 5)
@@ -89,7 +88,7 @@ describe('createLinearInterpolator', () => {
     const points: CurvePoint[] = [
       [0, 0],
       [0.5, 0.8],
-      [1, 1]
+      [1, 1],
     ]
     const interpolate = createLinearInterpolator(points)
     expect(interpolate(0)).toBe(0)
@@ -100,7 +99,7 @@ describe('createLinearInterpolator', () => {
   it('linearly interpolates between points', () => {
     const points: CurvePoint[] = [
       [0, 0],
-      [1, 1]
+      [1, 1],
     ]
     const interpolate = createLinearInterpolator(points)
     expect(interpolate(0.25)).toBeCloseTo(0.25, 10)
@@ -111,7 +110,7 @@ describe('createLinearInterpolator', () => {
   it('clamps to endpoint values outside range', () => {
     const points: CurvePoint[] = [
       [0.2, 0.3],
-      [0.8, 0.9]
+      [0.8, 0.9],
     ]
     const interpolate = createLinearInterpolator(points)
     expect(interpolate(0)).toBe(0.3)
@@ -122,7 +121,7 @@ describe('createLinearInterpolator', () => {
     const points: CurvePoint[] = [
       [1, 1],
       [0, 0],
-      [0.5, 0.5]
+      [0.5, 0.5],
     ]
     const interpolate = createLinearInterpolator(points)
     expect(interpolate(0)).toBe(0)
@@ -135,7 +134,7 @@ describe('curvesToLUT', () => {
   it('returns a 256-entry Uint8Array', () => {
     const lut = curvesToLUT([
       [0, 0],
-      [1, 1]
+      [1, 1],
     ])
     expect(lut).toBeInstanceOf(Uint8Array)
     expect(lut.length).toBe(256)
@@ -144,7 +143,7 @@ describe('curvesToLUT', () => {
   it('produces identity LUT for diagonal curve', () => {
     const lut = curvesToLUT([
       [0, 0],
-      [1, 1]
+      [1, 1],
     ])
     for (let i = 0; i < 256; i++) {
       expect(lut[i]).toBeCloseTo(i, 0)
@@ -155,7 +154,7 @@ describe('curvesToLUT', () => {
     const lut = curvesToLUT([
       [0, 0],
       [0.5, 1.5],
-      [1, 1]
+      [1, 1],
     ])
     for (let i = 0; i < 256; i++) {
       expect(lut[i]).toBeGreaterThanOrEqual(0)

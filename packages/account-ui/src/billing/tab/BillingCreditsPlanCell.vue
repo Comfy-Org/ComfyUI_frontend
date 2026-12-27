@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex flex-1 flex-col gap-2 border-r border-border px-5 py-4',
-        classes?.root
+        classes?.root,
       )
     "
   >
@@ -63,19 +63,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { PlanCreditsState } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
+import BillingInfoTip from './BillingInfoTip.vue'
 import {
   centsToCredits,
   formatWholeCredits,
   planDateLine,
   planUsedPercent,
-  splitPlanOfPool
+  splitPlanOfPool,
 } from './creditsCardCopy'
-import BillingInfoTip from './BillingInfoTip.vue'
 import type { CreditsCardCopy } from './creditsCardCopy'
 
 const { plan, copy, locale, classes } = defineProps<{
@@ -86,16 +85,16 @@ const { plan, copy, locale, classes } = defineProps<{
 }>()
 
 const remaining = computed(() =>
-  formatWholeCredits(centsToCredits(plan.planCents), locale)
+  formatWholeCredits(centsToCredits(plan.planCents), locale),
 )
 
 const planOfPool = computed(() =>
   plan.planPoolCredits
     ? splitPlanOfPool(
         copy.planOfPool,
-        formatWholeCredits(plan.planPoolCredits, locale)
+        formatWholeCredits(plan.planPoolCredits, locale),
       )
-    : null
+    : null,
 )
 
 const usedPercent = computed(() => planUsedPercent(plan))

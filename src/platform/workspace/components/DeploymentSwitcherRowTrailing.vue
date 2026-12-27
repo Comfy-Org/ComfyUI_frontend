@@ -56,6 +56,6 @@ const emit = defineEmits<{
 }>()
 
 const indicatorClass = computed(() =>
-  cn('flex', (editLabel || openLabel) && 'group-data-highlighted:hidden')
+  cn('flex', (editLabel || openLabel) && 'group-data-highlighted:hidden'),
 )
 </script>

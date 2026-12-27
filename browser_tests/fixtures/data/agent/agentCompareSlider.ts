@@ -1,6 +1,6 @@
 import type {
   AgentMessage,
-  AgentThreadListResponse
+  AgentThreadListResponse,
 } from '@comfyorg/ingest-types'
 
 export const COMPARE_THREAD_ID = '7a1c2f64-0d0b-4c53-9a2e-2f4d9a0b6c11'
@@ -33,17 +33,17 @@ export const compareMessages: AgentMessage[] = [
                 node_id: '9',
                 filename: 'upscaled.png',
                 subfolder: '',
-                type: 'output'
+                type: 'output',
               },
               align: 'exact',
               job_id: 'job-1',
-              job_started_at: '2026-12-04T10:00:00Z'
-            }
-          ]
-        }
-      ]
-    }
-  }
+              job_started_at: '2026-12-04T10:00:00Z',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]
 
 export const compareThreads: AgentThreadListResponse = {
@@ -57,8 +57,8 @@ export const compareThreads: AgentThreadListResponse = {
       status: 'active',
       title: 'Upscale',
       updated_at: '2026-12-04T10:00:00Z',
-      workflow_id: ''
-    }
+      workflow_id: '',
+    },
   ],
-  pagination: { has_more: false, limit: 100, offset: 0, total: 1 }
+  pagination: { has_more: false, limit: 100, offset: 0, total: 1 },
 }

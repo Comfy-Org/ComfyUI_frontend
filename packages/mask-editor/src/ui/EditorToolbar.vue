@@ -159,25 +159,25 @@ const imageMenuItems: MenuItem[] = [
     key: 'rotate-left',
     label: t('maskEditor.rotateLeft'),
     icon: 'icon-[lucide--rotate-ccw]',
-    command: onRotateLeft
+    command: onRotateLeft,
   },
   {
     key: 'rotate-right',
     label: t('maskEditor.rotateRight'),
     icon: 'icon-[lucide--rotate-cw]',
-    command: onRotateRight
+    command: onRotateRight,
   },
   {
     key: 'mirror-horizontal',
     label: t('maskEditor.mirrorHorizontal'),
     icon: 'icon-[lucide--flip-horizontal]',
-    command: onMirrorHorizontal
+    command: onMirrorHorizontal,
   },
   {
     key: 'mirror-vertical',
     label: t('maskEditor.mirrorVertical'),
     icon: 'icon-[lucide--flip-vertical]',
-    command: onMirrorVertical
-  }
+    command: onMirrorVertical,
+  },
 ]
 </script>

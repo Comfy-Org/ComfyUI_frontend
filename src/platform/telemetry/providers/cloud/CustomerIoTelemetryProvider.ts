@@ -1,13 +1,5 @@
-import type { AnalyticsBrowser } from '@customerio/cdp-analytics-browser'
-import { omit, withTimeout } from 'es-toolkit'
-import { watch } from 'vue'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { i18n } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
-
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import type {
   AuthMetadata,
@@ -18,8 +10,15 @@ import type {
   TelemetryEventProperties,
   TelemetryProvider,
   TemplateLibraryMetadata,
-  TemplateMetadata
+  TemplateMetadata,
 } from '@comfyorg/telemetry/types'
+import type { AnalyticsBrowser } from '@customerio/cdp-analytics-browser'
+import { omit, withTimeout } from 'es-toolkit'
+import { watch } from 'vue'
+
+import { i18n } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
 
 export const EVENT_SOURCE = 'web-sdk'
 
@@ -58,7 +57,7 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
     const {
       write_key: writeKey,
       site_id: siteId,
-      user_id: userIdOverride
+      user_id: userIdOverride,
     } = window.__CONFIG__?.customer_io ?? {}
     this.sessionIdentity = userIdOverride
       ? { userId: userIdOverride, locale: i18n.global.locale.value }
@@ -79,13 +78,13 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
               anonymousInApp: false,
               _env: undefined,
               _logging: undefined,
-              colorScheme: 'system'
-            })
+              colorScheme: 'system',
+            }),
           )
           .catch((error) => {
             reportError(error, {
               surface: 'platform',
-              errorType: 'customerio_in_app_plugin_registration_failure'
+              errorType: 'customerio_in_app_plugin_registration_failure',
             })
           })
 
@@ -96,7 +95,7 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
           const identity = {
             userId: userIdOverride || user.id,
             email: currentUser.userEmail.value || undefined,
-            locale: i18n.global.locale.value
+            locale: i18n.global.locale.value,
           }
           this.sessionIdentity = identity
           return this.enqueueOperation(() => this.identify(identity))
@@ -106,7 +105,7 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
           void this.enqueueOperation(() => {
             const identity = {
               userId: userIdOverride,
-              locale: i18n.global.locale.value
+              locale: i18n.global.locale.value,
             }
             this.sessionIdentity = identity
             return this.identify(identity)
@@ -140,7 +139,7 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
   }
 
   private enqueueOperation(
-    operation: () => Promise<void> | void
+    operation: () => Promise<void> | void,
   ): Promise<void> {
     this.operationQueue = this.operationQueue.then(operation).catch((error) => {
       console.error('Failed to process Customer.io operation:', error)
@@ -184,7 +183,7 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
           identity.userId,
           identity.email
             ? { email: identity.email, locale: identity.locale }
-            : { locale: identity.locale }
+            : { locale: identity.locale },
         )
       }, SDK_OPERATION_TIMEOUT_MS)
     } catch (error) {
@@ -196,7 +195,7 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
   private async send(
     event: string,
     properties: Record<string, unknown>,
-    identity?: CustomerIoIdentity
+    identity?: CustomerIoIdentity,
   ): Promise<void> {
     const analytics = this.analytics
     if (!analytics) return
@@ -213,7 +212,7 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
   private track(
     event: string,
     metadata?: TelemetryEventProperties,
-    identity?: CustomerIoIdentity
+    identity?: CustomerIoIdentity,
   ): void {
     if (!this.isEnabled) return
     const properties = { ...metadata, event_source: EVENT_SOURCE }
@@ -263,25 +262,25 @@ export class CustomerIoTelemetryProvider implements TelemetryProvider {
       ? {
           userId: metadata.user_id,
           email: metadata.email || undefined,
-          locale: i18n.global.locale.value
+          locale: i18n.global.locale.value,
         }
       : undefined
     this.track(
       TelemetryEvents.USER_AUTH_COMPLETED,
       omit(metadata, ['email', 'share_id']),
-      identity
+      identity,
     )
   }
 
   trackSubscription(
     event: 'modal_opened' | 'subscribe_clicked',
-    metadata?: SubscriptionMetadata
+    metadata?: SubscriptionMetadata,
   ): void {
     this.track(
       event === 'modal_opened'
         ? TelemetryEvents.SUBSCRIPTION_REQUIRED_MODAL_OPENED
         : TelemetryEvents.SUBSCRIBE_NOW_BUTTON_CLICKED,
-      metadata
+      metadata,
     )
   }
 

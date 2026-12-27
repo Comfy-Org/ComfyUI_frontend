@@ -1,20 +1,19 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { PopoverContentEmits, PopoverContentProps } from 'reka-ui'
 import {
   PopoverContent,
   injectPopoverRootContext,
   useForwardPropsEmits,
-  PopoverPortal
+  PopoverPortal,
 } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { computed } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import { usePopoverViewportDismiss } from './usePopoverViewportDismiss'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
 const {
@@ -36,7 +35,7 @@ const delegatedProps = computed(() => ({
   align,
   sideOffset,
   collisionPadding,
-  ...restProps
+  ...restProps,
 }))
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
@@ -45,9 +44,9 @@ const rootContext = injectPopoverRootContext()
 usePopoverViewportDismiss(
   computed({
     get: () => dismissOnViewportChange && rootContext.open.value,
-    set: (open) => rootContext.onOpenChange(open)
+    set: (open) => rootContext.onOpenChange(open),
   }),
-  rootContext.triggerElement
+  rootContext.triggerElement,
 )
 </script>
 
@@ -65,7 +64,7 @@ usePopoverViewportDismiss(
           'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
           'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2',
           'data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
-          className
+          className,
         )
       "
     >

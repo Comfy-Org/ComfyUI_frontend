@@ -6,7 +6,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import type { ContextMenu } from '@/lib/litegraph/src/ContextMenu'
@@ -23,14 +23,14 @@ describe('ContextMenu sanitisation', () => {
 
   it('filters menu styles without changing the default DOMPurify instance', () => {
     menu = new LiteGraph.ContextMenu([{ content: styledContent }], {
-      event: new MouseEvent('contextmenu')
+      event: new MouseEvent('contextmenu'),
     })
 
     expect(menu.root.querySelector('span')?.getAttribute('style')).toBe(
-      'color: red'
+      'color: red',
     )
     expect(DOMPurify.sanitize(styledContent, { ALLOWED_ATTR: ['style'] })).toBe(
-      styledContent
+      styledContent,
     )
   })
 })
@@ -47,14 +47,14 @@ describe('ContextMenu separators', () => {
     const callback = vi.fn()
     menu = new LiteGraph.ContextMenu(['First', null, 'Second'], {
       event: new MouseEvent('contextmenu'),
-      callback
+      callback,
     })
     const separator = menu.root.querySelector<HTMLElement>(
-      '.litemenu-entry.separator'
+      '.litemenu-entry.separator',
     )!
 
     expect(() =>
-      separator.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      separator.dispatchEvent(new MouseEvent('click', { bubbles: true })),
     ).not.toThrow()
     expect(callback).not.toHaveBeenCalled()
     expect(menu.root.isConnected).toBe(true)
@@ -65,7 +65,7 @@ describe('LiteGraph.ContextMenu called without new', () => {
   it('opens a menu when a wrapper calls the original as a function', () => {
     const menu: unknown = Reflect.apply(LiteGraph.ContextMenu, {}, [
       ['First'],
-      { event: new MouseEvent('contextmenu') }
+      { event: new MouseEvent('contextmenu') },
     ])
     assert(menu instanceof LiteGraph.ContextMenu)
     onTestFinished(() => menu.close())

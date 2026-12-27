@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { findCoveredButtonPoints } from '@e2e/fixtures/utils/hitTestSweep'
 
@@ -16,7 +16,7 @@ for (const palette of ['dark', 'classic']) {
       })
 
       test('every enabled KSampler widget button receives clicks across its width', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const node = await comfyPage.nodeOps.getNodeRefById(3)
         await node.centerOnNode()
@@ -28,6 +28,6 @@ for (const palette of ['dark', 'classic']) {
 
         expect(await findCoveredButtonPoints(buttons)).toEqual([])
       })
-    }
+    },
   )
 }

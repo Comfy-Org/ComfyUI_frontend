@@ -1,8 +1,9 @@
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
+
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 
 import LocalRunButtonWrapper from './LocalRunButtonWrapper.vue'
 
@@ -10,7 +11,7 @@ type PartnerNode = { nodeName: string; displayName: string }
 
 const gateState = vi.hoisted(() => ({
   gate: { value: 'none' },
-  partnerNodes: { value: [] as PartnerNode[] }
+  partnerNodes: { value: [] as PartnerNode[] },
 }))
 
 vi.mock<unknown>(
@@ -22,10 +23,10 @@ vi.mock<unknown>(
     return {
       usePartnerNodesRunGate: () => ({
         gate: gateState.gate,
-        partnerNodes: gateState.partnerNodes
-      })
+        partnerNodes: gateState.partnerNodes,
+      }),
     }
-  }
+  },
 )
 
 vi.mock(import('@/services/dialogService'))
@@ -36,9 +37,9 @@ vi.mock<unknown>(
   () => ({
     default: {
       name: 'ComfyQueueButton',
-      template: '<button data-testid="queue-button" />'
-    }
-  })
+      template: '<button data-testid="queue-button" />',
+    },
+  }),
 )
 
 const i18n = createI18n({
@@ -49,16 +50,16 @@ const i18n = createI18n({
       actionbar: {
         partnerRunGate: {
           signInToRun: 'Sign in to run',
-          signInCaption: 'Partner nodes require an account'
-        }
-      }
-    }
-  }
+          signInCaption: 'Partner nodes require an account',
+        },
+      },
+    },
+  },
 })
 
 function renderWrapper() {
   return render(LocalRunButtonWrapper, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -72,7 +73,7 @@ describe('LocalRunButtonWrapper', () => {
     renderWrapper()
     expect(screen.getByTestId('queue-button')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('partner-sign-in-to-run-button')
+      screen.queryByTestId('partner-sign-in-to-run-button'),
     ).not.toBeInTheDocument()
   })
 
@@ -81,7 +82,7 @@ describe('LocalRunButtonWrapper', () => {
     renderWrapper()
     expect(screen.queryByTestId('queue-button')).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Sign in to run' })
+      screen.getByRole('button', { name: 'Sign in to run' }),
     ).toBeInTheDocument()
   })
 
@@ -90,7 +91,7 @@ describe('LocalRunButtonWrapper', () => {
     renderWrapper()
 
     expect(
-      screen.getByRole('button', { name: 'Sign in to run' })
+      screen.getByRole('button', { name: 'Sign in to run' }),
     ).toHaveAttribute('aria-describedby', 'partner-run-gate-caption')
   })
 
@@ -113,17 +114,17 @@ describe('LocalRunButtonWrapper', () => {
     gateState.gate.value = 'sign-in'
     gateState.partnerNodes.value = [
       { nodeName: 'PartnerA', displayName: 'Partner A' },
-      { nodeName: 'PartnerB', displayName: 'Partner B' }
+      { nodeName: 'PartnerB', displayName: 'Partner B' },
     ]
     renderWrapper()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Sign in to run' })
+      screen.getByRole('button', { name: 'Sign in to run' }),
     )
 
     expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([
       'Partner A',
-      'Partner B'
+      'Partner B',
     ])
   })
 })

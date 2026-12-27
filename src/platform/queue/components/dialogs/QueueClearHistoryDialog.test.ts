@@ -23,7 +23,7 @@ it('keeps history confirmation open after a failed clear and allows retry', asyn
 
   expect(closeDialog).not.toHaveBeenCalled()
   expect(useToast().error).toHaveBeenCalledWith(
-    i18n.global.t('queue.failedToClearJobs')
+    i18n.global.t('queue.failedToClearJobs'),
   )
   expect(screen.getByRole('button', { name: 'Clear' })).toBeEnabled()
 

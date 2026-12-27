@@ -15,11 +15,11 @@ function readHandleType(object: THREE.Object3D): string | null {
 function toScreenPx(
   ndcX: number,
   ndcY: number,
-  canvas: CanvasSize
+  canvas: CanvasSize,
 ): THREE.Vector2 {
   return new THREE.Vector2(
     (ndcX + 1) * 0.5 * canvas.clientWidth,
-    (1 - (ndcY + 1) * 0.5) * canvas.clientHeight
+    (1 - (ndcY + 1) * 0.5) * canvas.clientHeight,
   )
 }
 
@@ -28,7 +28,7 @@ export function pickHandleAtPointer(
   pointerNdc: THREE.Vector2,
   camera: THREE.Camera,
   targets: THREE.Object3D[],
-  canvas: CanvasSize
+  canvas: CanvasSize,
 ): string | null {
   if (targets.length === 0) return null
 

@@ -1,20 +1,20 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   captureCanvasRegion,
   clampCanvasRect,
-  usePainterHistory
+  usePainterHistory,
 } from './usePainterHistory'
 
 function painterScope(nodeId: number): WidgetHistoryScope {
   return {
     rootGraphId: 'root',
-    widgetId: widgetId('root', toNodeId(nodeId), 'mask')
+    widgetId: widgetId('root', toNodeId(nodeId), 'mask'),
   }
 }
 
@@ -48,7 +48,7 @@ function createPixelCanvas() {
           ? {
               width: source.width,
               height: source.height,
-              pixels: canvasPixels.get(source)
+              pixels: canvasPixels.get(source),
             }
           : bitmapPixels.get(source)
       if (!data?.pixels) throw new Error('Unexpected pixel fixture')
@@ -60,20 +60,20 @@ function createPixelCanvas() {
         for (let col = 0; col < w; col++)
           pixels[at(dx + col, dy + row)] =
             data.pixels[(sy + row) * data.width + sx + col] ?? 0
-    }
+    },
   })
   vi.spyOn<
     { getContext(kind: '2d'): CanvasRenderingContext2D | null },
     'getContext'
   >(canvas, 'getContext').mockImplementation((kind: string) =>
-    kind === '2d' ? context : null
+    kind === '2d' ? context : null,
   )
   vi.spyOn(canvas, 'toBlob').mockImplementation((done) => {
     const png = new Blob(['png'])
     encoded.set(png, {
       width: canvas.width,
       height: canvas.height,
-      pixels: [...pixels]
+      pixels: [...pixels],
     })
     done(png)
   })
@@ -86,7 +86,7 @@ function decodePixelBitmap(png: Blob): ImageBitmap {
   const bitmap: ImageBitmap = {
     width: data.width,
     height: data.height,
-    close: vi.fn()
+    close: vi.fn(),
   }
   bitmapPixels.set(bitmap, data)
   return bitmap
@@ -94,7 +94,7 @@ function decodePixelBitmap(png: Blob): ImageBitmap {
 
 beforeEach(() => {
   vi.spyOn(document, 'createElement').mockImplementation((tag, options) =>
-    tag === 'canvas' ? createPixelCanvas().canvas : createElement(tag, options)
+    tag === 'canvas' ? createPixelCanvas().canvas : createElement(tag, options),
   )
 })
 
@@ -104,11 +104,11 @@ beforeEach(() => {
   encoded.clear()
   idleTasks.length = 0
   vi.stubGlobal('requestIdleCallback', (task: () => void) =>
-    idleTasks.push(task)
+    idleTasks.push(task),
   )
   vi.stubGlobal(
     'createImageBitmap',
-    vi.fn(async (png: Blob) => decodePixelBitmap(png))
+    vi.fn(async (png: Blob) => decodePixelBitmap(png)),
   )
 })
 
@@ -122,7 +122,7 @@ function setup(
     budgetBytes?: number
     compressMinPixels?: number
     canRestore?: () => boolean
-  } = {}
+  } = {},
 ) {
   const { canvas, pixels, context } = createPixelCanvas()
   canvas.width = 4
@@ -133,11 +133,11 @@ function setup(
     scope: () => target,
     context: () => context,
     onRestore,
-    ...options
+    ...options,
   })
   const stroke = (x: number, y: number, value: number) => {
     history.record(() =>
-      captureCanvasRegion(canvas, { x, y, width: 1, height: 1 })
+      captureCanvasRegion(canvas, { x, y, width: 1, height: 1 }),
     )
     pixels[y * 4 + x] = value
   }
@@ -150,18 +150,18 @@ describe(clampCanvasRect, () => {
     {
       case: 'inside the canvas',
       rect: { x: 1.4, y: 1.6, width: 1, height: 1 },
-      expected: { x: 1, y: 1, width: 2, height: 2 }
+      expected: { x: 1, y: 1, width: 2, height: 2 },
     },
     {
       case: 'past the edges',
       rect: { x: -2, y: -2, width: 10, height: 10 },
-      expected: { x: 0, y: 0, width: 4, height: 4 }
+      expected: { x: 0, y: 0, width: 4, height: 4 },
     },
     {
       case: 'outside the canvas',
       rect: { x: 5, y: 5, width: 2, height: 2 },
-      expected: null
-    }
+      expected: null,
+    },
   ])('clamps a rect $case', ({ rect, expected }) => {
     expect(clampCanvasRect(rect, { width: 4, height: 4 })).toEqual(expected)
   })

@@ -1,7 +1,7 @@
 import type {
   ISerialisedGraph,
   ISerialisedNode,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@/lib/litegraph/src/litegraph'
 
 export const oldSchemaGraph: ISerialisedGraph = {
@@ -17,14 +17,14 @@ export const oldSchemaGraph: ISerialisedGraph = {
       bounding: [20, 20, 1, 3],
       color: '#6029aa',
       font_size: 14,
-      title: 'A group to test with'
-    }
+      title: 'A group to test with',
+    },
   ],
   nodes: [{ id: 1 } as Partial<ISerialisedNode> as ISerialisedNode],
-  links: []
+  links: [],
 }
 
-export const minimalSerialisableGraph: SerialisableGraph = {
+export const minimalSerializableGraph: SerialisableGraph = {
   id: 'd175890f-716a-4ece-ba33-1d17a513b7be',
   revision: 0,
   version: 1,
@@ -33,9 +33,9 @@ export const minimalSerialisableGraph: SerialisableGraph = {
     lastNodeId: 0,
     lastLinkId: 0,
     lastGroupId: 0,
-    lastRerouteId: 0
+    lastRerouteId: 0,
   },
   nodes: [],
   links: [],
-  groups: []
+  groups: [],
 }

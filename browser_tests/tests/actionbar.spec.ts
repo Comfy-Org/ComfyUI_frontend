@@ -1,11 +1,9 @@
-import type { Request } from '@playwright/test'
-import { expect, mergeTests } from '@playwright/test'
-
 import type { PromptResponse } from '@comfyorg/api-client/types'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Request } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
 
 const webSocketTest = mergeTests(test, webSocketFixture)
 
@@ -22,10 +20,10 @@ webSocketTest.describe(
         await comfyPage.workflow.loadWorkflow('default')
         await comfyPage.page.evaluate(() => {
           const sampler = window.app!.graph._nodes.find(
-            (node) => node.type === 'KSampler'
+            (node) => node.type === 'KSampler',
           )
           const control = sampler?.widgets?.find(
-            (widget) => widget.name === 'control_after_generate'
+            (widget) => widget.name === 'control_after_generate',
           )
           if (!control) throw new Error('seed control widget missing')
           control.value = 'fixed'
@@ -51,12 +49,12 @@ webSocketTest.describe(
           promptNumber++
           const promptResponse: PromptResponse = {
             prompt_id: String(promptNumber),
-            node_errors: {}
+            node_errors: {},
           }
           await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(promptResponse)
+            body: JSON.stringify(promptResponse),
           })
         })
 
@@ -64,7 +62,7 @@ webSocketTest.describe(
         const triggerChange = async (value: number) => {
           return await comfyPage.page.evaluate((value) => {
             const node = window.app!.graph._nodes.find(
-              (n) => n.type === 'EmptyLatentImage'
+              (n) => n.type === 'EmptyLatentImage',
             )
             node!.widgets![0].value = value
 
@@ -82,11 +80,11 @@ webSocketTest.describe(
               data: {
                 status: {
                   exec_info: {
-                    queue_remaining: queueSize
-                  }
-                }
-              }
-            })
+                    queue_remaining: queueSize,
+                  },
+                },
+              },
+            }),
           )
         }
 
@@ -107,20 +105,20 @@ webSocketTest.describe(
             {
               minRequests: 1,
               maxRequests: 2,
-              timeout: 2000
-            }
+              timeout: 2000,
+            },
           )
 
         expect(
           initialPromptRequests,
-          'only 1 prompt should have been queued even though there were multiple changes'
+          'only 1 prompt should have been queued even though there were multiple changes',
         ).toHaveLength(1)
         expect(
           getQueuedWidth(initialPromptRequests[0]),
-          'the first queued prompt should be the first change width'
+          'the first queued prompt should be the first change width',
         ).toBe(START)
         expect(promptNumber, 'the prompt endpoint should be called once').toBe(
-          1
+          1,
         )
 
         // Trigger a status update so auto-queue re-runs
@@ -133,23 +131,23 @@ webSocketTest.describe(
             {
               minRequests: 1,
               maxRequests: 2,
-              timeout: 2000
-            }
+              timeout: 2000,
+            },
           )
 
         // Ensure the queued width is the last queued value
         expect(
           deferredPromptRequests,
-          'the deferred changes should coalesce into one prompt'
+          'the deferred changes should coalesce into one prompt',
         ).toHaveLength(1)
         expect(
           getQueuedWidth(deferredPromptRequests[0]),
-          'last queued prompt width should be the last change'
+          'last queued prompt width should be the last change',
         ).toBe(END)
         expect(promptNumber, 'queued prompt count should be 2').toBe(2)
-      }
+      },
     )
-  }
+  },
 )
 
 test.describe('Actionbar', { tag: '@ui' }, () => {
@@ -159,13 +157,13 @@ test.describe('Actionbar', { tag: '@ui' }, () => {
 
       const promptResponse: PromptResponse = {
         prompt_id: 'run-on-change',
-        node_errors: {}
+        node_errors: {},
       }
       await comfyPage.page.route('**/api/prompt', async (route) => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(promptResponse)
+          body: JSON.stringify(promptResponse),
         })
       })
 
@@ -180,7 +178,7 @@ test.describe('Actionbar', { tag: '@ui' }, () => {
         await comfyPage.nodeOps.getNodeRefsByType('EmptyLatentImage')
       expect(
         latentNodes,
-        'the default workflow should contain an EmptyLatentImage node'
+        'the default workflow should contain an EmptyLatentImage node',
       ).toHaveLength(1)
       const widthWidget = await latentNodes[0].getWidgetByName('width')
       const { x, y } = await widthWidget.getPosition()
@@ -194,16 +192,16 @@ test.describe('Actionbar', { tag: '@ui' }, () => {
           {
             minRequests: 1,
             maxRequests: 1,
-            timeout: 3000
-          }
+            timeout: 3000,
+          },
         )
 
       expect(
         promptRequests,
-        'changing a widget should submit one prompt in change mode'
+        'changing a widget should submit one prompt in change mode',
       ).toHaveLength(1)
       expect(promptRequests[0].postDataJSON().prompt['5'].inputs.width).toBe(
-        128
+        128,
       )
     })
 
@@ -212,7 +210,7 @@ test.describe('Actionbar', { tag: '@ui' }, () => {
         await comfyPage.nodeOps.getNodeRefsByType('EmptyLatentImage')
       expect(
         latentNodes,
-        'the default workflow should contain an EmptyLatentImage node'
+        'the default workflow should contain an EmptyLatentImage node',
       ).toHaveLength(1)
       const latentNode = latentNodes[0]
       const originalPosition = await latentNode.getPosition()
@@ -223,7 +221,7 @@ test.describe('Actionbar', { tag: '@ui' }, () => {
           originalPosition,
           originalSize,
           1.2,
-          1.2
+          1.2,
         )
       }
       const promptRequests =
@@ -232,39 +230,39 @@ test.describe('Actionbar', { tag: '@ui' }, () => {
           {
             minRequests: 0,
             maxRequests: 1,
-            timeout: 3000
-          }
+            timeout: 3000,
+          },
         )
 
       expect(
         await latentNode.getSize(),
-        'the resize gesture should change the serialized node size'
+        'the resize gesture should change the serialized node size',
       ).not.toEqual(originalSize)
 
       expect(
         promptRequests,
-        'resizing a node should not submit a prompt in change mode'
+        'resizing a node should not submit a prompt in change mode',
       ).toHaveLength(0)
     })
   })
 
   test('Can dock actionbar into top menu', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     await comfyPage.page.dragAndDrop(
       '.actionbar .drag-handle',
       '.actionbar-container',
       {
         targetPosition: { x: 50, y: 20 },
-        force: true
-      }
+        force: true,
+      },
     )
     await expect.poll(() => comfyPage.actionbar.isDocked()).toBe(true)
 
     await comfyMouse.dragElementBy(comfyPage.actionbar.dragHandle, {
       x: -100,
-      y: 100
+      y: 100,
     })
     await expect.poll(() => comfyPage.actionbar.isDocked()).toBe(false)
   })

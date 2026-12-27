@@ -1,14 +1,13 @@
-import type { Locator, WebSocketRoute } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyPageFixture,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import { webSocketFixture } from '@e2e/fixtures/ws'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import type { Locator, WebSocketRoute } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -16,7 +15,7 @@ const KSAMPLER_NODE = '3'
 
 async function runOnBackgroundTab(
   comfyPage: ComfyPage,
-  ws: WebSocketRoute
+  ws: WebSocketRoute,
 ): Promise<{ exec: ExecutionHelper; jobId: string; backgroundTab: Locator }> {
   const topbar = comfyPage.menu.topbar
 
@@ -33,7 +32,7 @@ async function runOnBackgroundTab(
   const backgroundTab = topbar.getTab(0)
   exec.executionStart(jobId)
   await expect(
-    backgroundTab.getByRole('img', { name: 'Running' })
+    backgroundTab.getByRole('img', { name: 'Running' }),
   ).toBeVisible()
 
   return { exec, jobId, backgroundTab }
@@ -42,32 +41,32 @@ async function runOnBackgroundTab(
 test.describe('Workflow tab status indicator', () => {
   test('replaces the running indicator with completed when the job finishes', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId, backgroundTab } = await runOnBackgroundTab(
       comfyPage,
-      ws
+      ws,
     )
 
     exec.executionSuccess(jobId)
 
     await expect(
-      backgroundTab.getByRole('img', { name: 'Completed' })
+      backgroundTab.getByRole('img', { name: 'Completed' }),
     ).toBeVisible()
     await expect(
-      backgroundTab.getByRole('img', { name: 'Running' })
+      backgroundTab.getByRole('img', { name: 'Running' }),
     ).toHaveCount(0)
   })
 
   test('shows failed when the background job errors', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId, backgroundTab } = await runOnBackgroundTab(
       comfyPage,
-      ws
+      ws,
     )
 
     exec.executionError(jobId, KSAMPLER_NODE, 'boom')
@@ -76,18 +75,18 @@ test.describe('Workflow tab status indicator', () => {
     await expect(errorDialog).toBeHidden()
 
     await expect(
-      backgroundTab.getByRole('img', { name: 'Failed' })
+      backgroundTab.getByRole('img', { name: 'Failed' }),
     ).toBeVisible()
   })
 
   test('drops the indicator on user interrupt rather than showing an error', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId, backgroundTab } = await runOnBackgroundTab(
       comfyPage,
-      ws
+      ws,
     )
 
     exec.executionInterrupted(jobId, KSAMPLER_NODE)
@@ -97,23 +96,23 @@ test.describe('Workflow tab status indicator', () => {
 
   test('clears the indicator once the tab is activated', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     const { exec, jobId, backgroundTab } = await runOnBackgroundTab(
       comfyPage,
-      ws
+      ws,
     )
 
     exec.executionSuccess(jobId)
     await expect(
-      backgroundTab.getByRole('img', { name: 'Completed' })
+      backgroundTab.getByRole('img', { name: 'Completed' }),
     ).toBeVisible()
 
     const currentTab = comfyPage.menu.topbar.getActiveTab()
 
     await expect(
-      backgroundTab.getByRole('img', { name: 'Completed' })
+      backgroundTab.getByRole('img', { name: 'Completed' }),
     ).toBeVisible()
     await backgroundTab.click()
     await expect(backgroundTab.getByRole('img')).toHaveCount(0)
@@ -125,22 +124,22 @@ test.describe('Workflow tab status indicator', () => {
 
   test('keeps the manually scrolled position after a background status change', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     await comfyPage.page.setViewportSize({ width: 800, height: 720 })
     const ws = await getWebSocket()
     const { exec, jobId, backgroundTab } = await runOnBackgroundTab(
       comfyPage,
-      ws
+      ws,
     )
     const topbar = comfyPage.menu.topbar
     await topbar.openBlankWorkflows(9)
     await topbar.tabs.evaluateAll((tabs) =>
       Promise.all(
         tabs.flatMap((tab) =>
-          tab.getAnimations().map((animation) => animation.finished)
-        )
-      )
+          tab.getAnimations().map((animation) => animation.finished),
+        ),
+      ),
     )
     await comfyPage.nextFrame()
     await topbar.tabStrip.evaluate((strip) => {
@@ -152,7 +151,7 @@ test.describe('Workflow tab status indicator', () => {
     exec.executionSuccess(jobId)
 
     await expect(
-      backgroundTab.getByRole('img', { name: 'Completed' })
+      backgroundTab.getByRole('img', { name: 'Completed' }),
     ).toBeVisible()
     await expect(backgroundTab).toBeInViewport({ ratio: 1 })
     await expect(topbar.getActiveTab()).not.toBeInViewport({ ratio: 1 })

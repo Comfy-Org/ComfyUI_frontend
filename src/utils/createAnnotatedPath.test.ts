@@ -1,9 +1,9 @@
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { describe, expect, it } from 'vitest'
 
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import {
   createAnnotatedPath,
-  parseAnnotatedPath
+  parseAnnotatedPath,
 } from '@/utils/createAnnotatedPath'
 
 const resultItemCases = [
@@ -12,45 +12,45 @@ const resultItemCases = [
     item: {
       filename: 'input.png',
       subfolder: 'nested',
-      type: 'input'
+      type: 'input',
     },
-    expected: 'nested/input.png'
+    expected: 'nested/input.png',
   },
   {
     name: 'temp',
     item: {
       filename: 'preview.png',
       subfolder: 'nested',
-      type: 'temp'
+      type: 'temp',
     },
-    expected: 'nested/preview.png [temp]'
+    expected: 'nested/preview.png [temp]',
   },
   {
     name: 'output',
     item: {
       filename: 'result.png',
       subfolder: 'nested',
-      type: 'output'
+      type: 'output',
     },
-    expected: 'nested/result.png [output]'
+    expected: 'nested/result.png [output]',
   },
   {
     name: 'missing type',
     item: {
       filename: 'untyped.png',
-      subfolder: 'nested'
+      subfolder: 'nested',
     },
-    expected: 'nested/untyped.png'
+    expected: 'nested/untyped.png',
   },
   {
     name: 'existing annotation',
     item: {
       filename: 'preview.png [temp]',
       subfolder: 'nested',
-      type: 'output'
+      type: 'output',
     },
-    expected: 'nested/preview.png [temp]'
-  }
+    expected: 'nested/preview.png [temp]',
+  },
 ] satisfies { name: string; item: ResultItem; expected: string }[]
 
 const stringCases = [
@@ -58,26 +58,26 @@ const stringCases = [
     name: 'input root',
     filename: 'input.png',
     options: { rootFolder: 'input', subfolder: 'nested' },
-    expected: 'nested/input.png'
+    expected: 'nested/input.png',
   },
   {
     name: 'temp root',
     filename: 'preview.png',
     options: { rootFolder: 'temp', subfolder: 'nested' },
-    expected: 'nested/preview.png [temp]'
+    expected: 'nested/preview.png [temp]',
   },
   {
     name: 'output root',
     filename: 'result.png',
     options: { rootFolder: 'output', subfolder: 'nested' },
-    expected: 'nested/result.png [output]'
+    expected: 'nested/result.png [output]',
   },
   {
     name: 'existing annotation',
     filename: 'preview.png [temp]',
     options: { rootFolder: 'output' },
-    expected: 'preview.png [temp]'
-  }
+    expected: 'preview.png [temp]',
+  },
 ] as const
 
 describe('createAnnotatedPath', () => {
@@ -85,21 +85,21 @@ describe('createAnnotatedPath', () => {
     'formats $name ResultItem paths from their own type',
     ({ item, expected }) => {
       expect(createAnnotatedPath(item)).toBe(expected)
-    }
+    },
   )
 
   it.for(stringCases)(
     'formats string paths for $name',
     ({ filename, options, expected }) => {
       expect(createAnnotatedPath(filename, options)).toBe(expected)
-    }
+    },
   )
 
   it('ignores caller options for the ResultItem form', () => {
     const item: ResultItem = {
       filename: 'result.png',
       subfolder: 'asset',
-      type: 'output'
+      type: 'output',
     }
     const callerOptions = { rootFolder: 'output' as const, subfolder: 'x' }
 
@@ -113,14 +113,14 @@ describe('parseAnnotatedPath', () => {
   it('separates a temp annotation from its filepath', () => {
     expect(parseAnnotatedPath('nested/preview.png [temp]')).toEqual({
       filepath: 'nested/preview.png',
-      rootFolder: 'temp'
+      rootFolder: 'temp',
     })
   })
 
   it('uses the fallback root for an unannotated filepath', () => {
     expect(parseAnnotatedPath('nested/preview.png', 'output')).toEqual({
       filepath: 'nested/preview.png',
-      rootFolder: 'output'
+      rootFolder: 'output',
     })
   })
 })

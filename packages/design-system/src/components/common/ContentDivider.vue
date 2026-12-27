@@ -3,7 +3,7 @@
     class="content-divider bg-border"
     :class="{
       'content-divider--horizontal': orientation === 'horizontal',
-      'content-divider--vertical': orientation === 'vertical'
+      'content-divider--vertical': orientation === 'vertical',
     }"
   />
 </template>

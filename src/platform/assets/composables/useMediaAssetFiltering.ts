@@ -1,48 +1,53 @@
-import { refDebounced } from '@vueuse/core'
-import Fuse from 'fuse.js'
-import { storeToRefs } from 'pinia'
-import { computed, ref, toValue } from 'vue'
-import type { MaybeRef } from 'vue'
-
 import { filterMediaAssets, sortMediaAssets } from '@comfyorg/assets-core/media'
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { refDebounced } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { computed, ref, toValue } from 'vue'
+import type { MaybeRef, MaybeRefOrGetter, Ref } from 'vue'
 
 import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAssetFilterStore'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 
-export function useMediaAssetFiltering(assets: MaybeRef<readonly AssetItem[]>) {
+interface FilteringOptions {
+  sortBy?: Ref<MediaAssetSortOption>
+  isServerQueried?: MaybeRefOrGetter<boolean>
+}
+
+export function useMediaAssetFiltering(
+  assets: MaybeRef<readonly AssetItem[]>,
+  {
+    sortBy = ref<MediaAssetSortOption>('newest'),
+    isServerQueried = false,
+  }: FilteringOptions = {},
+) {
   const searchQuery = ref('')
   const debouncedSearchQuery = refDebounced(searchQuery, 50)
-  const sortBy = ref<MediaAssetSortOption>('newest')
   const { mediaTypeFilters, dateFilter } = storeToRefs(
-    useMediaAssetFilterStore()
+    useMediaAssetFilterStore(),
   )
-  const fuse = computed(
-    () =>
-      new Fuse(toValue(assets), {
-        keys: ['display_name', 'name'],
-        threshold: 0.4,
-        includeScore: true
-      })
+  const search = computed(() =>
+    createTermSearch(toValue(assets), (asset) => [
+      asset.display_name ?? '',
+      asset.name,
+    ]),
   )
-  const searchFiltered = computed(() =>
-    debouncedSearchQuery.value.trim()
-      ? fuse.value
-          .search(debouncedSearchQuery.value)
-          .map((result) => result.item)
-      : toValue(assets)
-  )
-  const filteredAssets = computed(() =>
-    sortMediaAssets(
-      filterMediaAssets(
-        searchFiltered.value,
-        mediaTypeFilters.value,
-        dateFilter.value,
-        Date.now()
-      ),
-      sortBy.value
+  const searchFiltered = computed(() => {
+    if (toValue(isServerQueried) || !debouncedSearchQuery.value.trim())
+      return toValue(assets)
+    return search.value(debouncedSearchQuery.value)
+  })
+  const filteredAssets = computed(() => {
+    const filtered = filterMediaAssets(
+      searchFiltered.value,
+      mediaTypeFilters.value,
+      dateFilter.value,
+      Date.now(),
     )
-  )
+    return toValue(isServerQueried)
+      ? filtered
+      : sortMediaAssets(filtered, sortBy.value)
+  })
 
   return { searchQuery, sortBy, mediaTypeFilters, dateFilter, filteredAssets }
 }

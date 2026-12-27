@@ -1,6 +1,6 @@
 import {
   createPolygonEdgesGeometry,
-  polygonMeshFromTriangles
+  polygonMeshFromTriangles,
 } from '@comfyorg/quad-wireframe-three'
 import * as THREE from 'three'
 
@@ -45,7 +45,7 @@ export class QuadWireframeManager {
     for (const child of outlined) {
       const overlay = new QuadWireframeOverlay(
         this.edgesFor(child.geometry),
-        this.material
+        this.material,
       )
       overlay.renderOrder = 1
       child.add(overlay)
@@ -74,7 +74,7 @@ export class QuadWireframeManager {
     let edges = this.cache.get(geometry)
     if (!edges) {
       edges = createPolygonEdgesGeometry(
-        polygonMeshFromTriangles(geometry, faceSizesFor(geometry))
+        polygonMeshFromTriangles(geometry, faceSizesFor(geometry)),
       )
       this.cache.set(geometry, edges)
     }

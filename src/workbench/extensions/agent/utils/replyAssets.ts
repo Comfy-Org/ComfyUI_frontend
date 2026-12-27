@@ -1,12 +1,12 @@
+import { isMediaRoute } from '@comfyorg/api-client/mediaRoute'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { Token } from 'marked'
 
-import { isMediaRoute } from '@comfyorg/api-client/mediaRoute'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
-import { isLoopbackHost } from '@/utils/loopbackHost'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { MediaType } from '@/utils/formatUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 
 type ReplyAssetKind = Extract<MediaType, 'image' | 'video' | 'audio' | '3D'>
 
@@ -28,7 +28,7 @@ export type ReplyVisualAsset = ReplyAsset & {
 export type ReplyAudioAsset = ReplyAsset & { kind: 'audio' }
 
 export function isReplyVisualAsset(
-  asset: ReplyAsset
+  asset: ReplyAsset,
 ): asset is ReplyVisualAsset {
   return asset.kind !== 'audio'
 }
@@ -68,7 +68,7 @@ export function resolveAgentAssetUrl(href: string): string {
   if (!isMediaRoute(`${url.pathname}${url.search}`)) return href
   const rehomed = parseUrl(
     api.apiURL(`${url.pathname}${url.search}`),
-    window.location.origin
+    window.location.origin,
   )
   if (!rehomed) return href
   rehomed.hash = url.hash
@@ -119,7 +119,7 @@ function readSrcsetUrl(value: string, position: number): [string, number] {
 
 function readSrcsetDescriptor(
   value: string,
-  position: number
+  position: number,
 ): [string, number] {
   const start = position
   let inParens = false
@@ -135,12 +135,12 @@ function readSrcsetDescriptor(
 function resolveSrcset(value: string): string {
   const candidates = srcsetCandidates(value).map((candidate) => ({
     ...candidate,
-    target: resolveAgentAssetUrl(candidate.url)
+    target: resolveAgentAssetUrl(candidate.url),
   }))
   if (candidates.every(({ url, target }) => target === url)) return value
   return candidates
     .map(({ target, descriptor }) =>
-      descriptor ? `${target} ${descriptor}` : target
+      descriptor ? `${target} ${descriptor}` : target,
     )
     .join(', ')
 }
@@ -155,7 +155,7 @@ export function rewriteAgentAssetHtml(html: string): string {
   template.innerHTML = html
   let rewritten = false
   for (const element of template.content.querySelectorAll(
-    REWRITABLE_ATTRS.map((name) => `[${name}]`).join(', ')
+    REWRITABLE_ATTRS.map((name) => `[${name}]`).join(', '),
   )) {
     for (const name of REWRITABLE_ATTRS) {
       const value = element.getAttribute(name)
@@ -172,7 +172,7 @@ export function rewriteAgentAssetHtml(html: string): string {
 
 export function classifyAssetUrl(
   href: string,
-  baseUrl = window.location.origin
+  baseUrl = window.location.origin,
 ): ReplyAsset | null {
   let url: URL
   try {
@@ -194,7 +194,7 @@ export function classifyAssetUrl(
     url: resolved,
     filename,
     kind,
-    ...replyAssetViewLocation(resolved, baseUrl)
+    ...replyAssetViewLocation(resolved, baseUrl),
   }
 }
 
@@ -207,7 +207,7 @@ function isOwnViewRoute(url: URL, baseUrl: string): boolean {
 
 export function replyAssetViewLocation(
   href: string,
-  baseUrl = window.location.origin
+  baseUrl = window.location.origin,
 ): Pick<ReplyAsset, 'subfolder' | 'type'> {
   const url = parseUrl(href, baseUrl)
   if (!url || !isOwnViewRoute(url, baseUrl)) return {}
@@ -257,7 +257,7 @@ function isAssetToken(token: InlineToken): boolean {
 function splitTextLines(
   text: string,
   append: (token: InlineToken, raw: string) => void,
-  flush: (breakAfter: string) => void
+  flush: (breakAfter: string) => void,
 ): void {
   const parts = text.split(/(\r?\n)/)
   for (let i = 0; i < parts.length; i += 2) {
@@ -276,7 +276,7 @@ function flushInlineLine(
   lines: InlineLine[],
   tokens: InlineToken[],
   raw: string,
-  breakAfter: string
+  breakAfter: string,
 ): void {
   if (tokens.some((token) => !isWhitespaceToken(token))) {
     lines.push({ tokens, raw, breakAfter })
@@ -350,7 +350,7 @@ function parseLeadingLabel(tokens: InlineToken[]): string | null {
 
 function classifyInlineAsset(
   token: InlineToken,
-  fallbackLabel?: string
+  fallbackLabel?: string,
 ): ReplyAsset | null {
   const asset = token.href ? classifyAssetUrl(token.href) : null
   if (!asset) return null
@@ -440,7 +440,7 @@ function flushProseLines(acc: ParagraphAccumulator, suffix = ''): void {
   if (!acc.proseLines.length) return
   acc.parts.push({
     type: 'prose',
-    raw: `${joinProseLines(acc.proseLines).replace(/^[ \t]+/, '')}${suffix}`
+    raw: `${joinProseLines(acc.proseLines).replace(/^[ \t]+/, '')}${suffix}`,
   })
   acc.proseLines = []
 }
@@ -497,7 +497,7 @@ export function splitReplyParagraph(token: Token): ReplyTokenPart[] | null {
     proseLines: [],
     runLines: [],
     runScan: { assets: [], previewSingleImage: false },
-    sawAssets: false
+    sawAssets: false,
   }
   for (const line of lines) {
     const scan = scanLine(line.tokens)
@@ -558,6 +558,6 @@ export function replyAssetResultItem(asset: ReplyAsset): AugmentedResultItem {
     mediaType: asset.kind === 'image' ? 'images' : asset.kind,
     mediaTypeIsResolved: true,
     url: asset.url,
-    filenameIsDisplayName: isCloud || view === null
+    filenameIsDisplayName: isCloud || view === null,
   }
 }
