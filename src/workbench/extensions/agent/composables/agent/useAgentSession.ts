@@ -335,6 +335,7 @@ interface HydrationBuffer {
    */
   pending: boolean
   loadOwnerGeneration?: number
+  loadOrigin?: HydrationBuffer
   retirement?: ReturnType<typeof setTimeout>
   mailboxRetirement?: ReturnType<typeof setTimeout>
 }
@@ -1375,8 +1376,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       hydrationBuffers.get(threadId) ?? hydrationMailboxes.get(threadId)
     clearHydrationTimers(superseded)
     hydrationMailboxes.delete(threadId)
-    const carriedOwner = superseded?.pending
-      ? superseded.loadOwnerGeneration
+    const carriedOrigin = superseded?.pending
+      ? superseded.loadOrigin
       : undefined
     const buffer: HydrationBuffer = {
       threadId,
@@ -1385,8 +1386,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
       // into whatever is active by then.
       events: superseded?.events.splice(0) ?? [],
       pending: true,
-      loadOwnerGeneration: forThreadLoad ? ownedGeneration : carriedOwner,
+      loadOwnerGeneration: forThreadLoad
+        ? ownedGeneration
+        : carriedOrigin?.loadOwnerGeneration,
     }
+    buffer.loadOrigin = forThreadLoad ? buffer : carriedOrigin
     hydrationBuffers.set(threadId, buffer)
     buffer.retirement = setTimeout(
       () => retireHydrationCapture(buffer),
@@ -3135,6 +3139,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const activeBuffer = hydrationBuffers.get(threadId)
     return (
       activeBuffer?.pending === true &&
+      activeBuffer.loadOrigin?.pending === true &&
       activeBuffer.loadOwnerGeneration === ownedGeneration
     )
   }

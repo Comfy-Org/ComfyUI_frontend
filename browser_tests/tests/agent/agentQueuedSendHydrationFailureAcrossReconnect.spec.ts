@@ -118,8 +118,12 @@ async function serveTranscript(
   })
 }
 
+function threadIdOf(route: Route): string {
+  return new URL(route.request().url()).pathname.split('/').at(-2)!
+}
+
 function transcriptRows(route: Route, done: boolean): AgentMessage[] {
-  const threadId = new URL(route.request().url()).pathname.split('/').at(-2)!
+  const threadId = threadIdOf(route)
   return [
     {
       id: 'user-1',
@@ -1805,6 +1809,82 @@ test.describe(
           .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
         await expect(queue).toHaveCount(0)
       })
+    })
+
+    test('a follow-up released by an older remount read waits for the reconnect confirmation still reading, then runs in the selected chat with Stop', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      getAgentSocket,
+      nextAgentSocket,
+      page,
+    }) => {
+      // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#pullrequestreview-4363104566
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
+      const parked: Route[] = []
+      turn.parked = parked
+      await agentPanel.close()
+      await agentPanel.open()
+      await expect.poll(() => parked.length, { timeout: 30_000 }).toBe(1)
+      const reconnected = nextAgentSocket()
+      await (await getAgentSocket()).close()
+      await reconnected
+      await expect.poll(() => parked.length, { timeout: 30_000 }).toBe(2)
+      const [remountRead, confirmingRead] = parked
+      let confirmationSettled = false
+      const confirmationEnded = page
+        .waitForEvent('requestfailed', {
+          predicate: (request) => request === confirmingRead.request(),
+          timeout: 30_000,
+        })
+        .then(() => {
+          confirmationSettled = true
+        })
+
+      turn.done = true
+      await remountRead.fulfill(jsonRoute(transcriptRows(remountRead, true)))
+      await expect(agentPanel.conversation).toContainText(
+        'Portrait workflow ready.',
+      )
+      await nextFrames(page)
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+      expect(confirmationSettled).toBe(false)
+
+      turn.parked = null
+      await confirmationEnded
+      await expect
+        .poll(() => postedContents(postedMessages), { timeout: 15_000 })
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+      await expect(agentPanel.stopButton).toBeVisible()
+      const reply = 'Adding the upscaler now.'
+      pushAgentEvent(await getAgentSocket(), {
+        type: 'agent_message_delta',
+        data: {
+          delta: reply,
+          message_id: `${TURN_ID}-2`,
+          thread_id: threadIdOf(remountRead),
+        },
+      })
+      await expect(agentPanel.conversation).toContainText(reply)
+      await expect(agentPanel.stopButton).toBeVisible()
+      pushAgentEvent(await getAgentSocket(), doneFrameFor(`${TURN_ID}-2`))
+      await expect(agentPanel.stopButton).toBeHidden()
+      expect(postedContents(postedMessages)).toEqual([
+        RUNNING_PROMPT,
+        QUEUED_PROMPT,
+      ])
     })
   },
 )
