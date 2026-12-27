@@ -1678,7 +1678,7 @@ export class ComfyApp implements IComfyApp {
           )
         }
 
-        useSubgraphService().loadSubgraphs(graphData, graph)
+        useSubgraphService().loadSubgraphs(graphData, graph, 'register-only')
 
         await useExtensionService().invokeExtensionsAsync(
           'beforeConfigureGraph',
