@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { DocResetFrame } from '@comfyorg/ingest-types'
+import type { AgentMessage, DocResetFrame } from '@comfyorg/ingest-types'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -25,6 +25,12 @@ import {
   agentSubgraphNodeDefs,
   agentSubgraphWorkflowWithSource,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import {
+  agentThreadPage,
+  agentThreadSummary,
+} from '@e2e/fixtures/data/agent/agentThreadList'
+import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Locator, Page } from '@playwright/test'
@@ -33,6 +39,7 @@ import { expect } from '@playwright/test'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 
 type ViewWindow = Window & {
   __stuckView?: LGraphCanvas
@@ -57,11 +64,20 @@ function rootNodeIds(page: Page) {
   )
 }
 
+interface TurnIds {
+  threadId: string
+  messageId: string
+}
+
+const BOUND_TURN: TurnIds = { threadId: THREAD_ID, messageId: MESSAGE_ID }
+
 async function openBoundWorkflow(
   page: Page,
   agentFlagEnabled: boolean,
   socket: AgentFollowerHostSocket,
   seed: WorkflowJSON = subgraphWorkflow,
+  ids: TurnIds = BOUND_TURN,
+  routeHistory?: (page: Page) => Promise<void>,
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
   await bootAgentApp(page, agentFlagEnabled, {
@@ -70,10 +86,11 @@ async function openBoundWorkflow(
     objectInfo: agentSubgraphNodeDefs,
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, {
-        message_id: MESSAGE_ID,
-        thread_id: THREAD_ID,
+        message_id: ids.messageId,
+        thread_id: ids.threadId,
         workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
       })
+      await routeHistory?.(page)
       await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
     },
   })
@@ -172,7 +189,13 @@ async function runTwoBackgroundDetachCycles(
  * A successful agent delete reported while a view inside the definition still
  * refuses it. The turn has not finished yet.
  */
-async function holdRefusedDelete(page: Page, agentFlagEnabled: boolean) {
+async function holdRefusedDelete(
+  page: Page,
+  agentFlagEnabled: boolean,
+  ids: TurnIds = BOUND_TURN,
+  routeHistory?: (page: Page) => Promise<void>,
+  beforeToolCall?: () => Promise<void>,
+) {
   const host = agentSubgraphHostDoc()
   const socket = new AgentFollowerHostSocket(
     page,
@@ -192,7 +215,14 @@ async function holdRefusedDelete(page: Page, agentFlagEnabled: boolean) {
     name: new RegExp(`^${enMessages.agent.worked}(?: for .+)?$`),
   })
 
-  await openBoundWorkflow(page, agentFlagEnabled, socket)
+  await openBoundWorkflow(
+    page,
+    agentFlagEnabled,
+    socket,
+    subgraphWorkflow,
+    ids,
+    routeHistory,
+  )
   await expect(hostNode).toBeVisible()
   await openStuckView(page)
 
@@ -205,6 +235,7 @@ async function holdRefusedDelete(page: Page, agentFlagEnabled: boolean) {
   socket.send(deletion)
   await expect.poll(() => leaveAttempts(page)).toBe(2)
   await expect(hostNode).toBeVisible()
+  await beforeToolCall?.()
 
   socket.send({
     type: 'agent_tool_call',
@@ -215,14 +246,14 @@ async function holdRefusedDelete(page: Page, agentFlagEnabled: boolean) {
       duration_ms: 90,
       workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
       op_ids: opIds,
-      thread_id: THREAD_ID,
-      message_id: MESSAGE_ID,
+      thread_id: ids.threadId,
+      message_id: ids.messageId,
     },
   })
   const finishTurn = async () => {
     socket.send({
       type: 'agent_message_done',
-      data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
+      data: { thread_id: ids.threadId, message_id: ids.messageId, usage: null },
     })
     await socket.waitForDelivery()
   }
@@ -573,6 +604,262 @@ test.describe(
       await test.step('the answer arrives and the agent title stays', async () => {
         expect(socket.sendDeferredResults()).toBe(1)
         await expect(sourceTitle).toHaveText('Agent Title')
+      })
+    })
+  },
+)
+
+// The server's turn id differs from the message id the send returned, and
+// the user row has its own id, so the reopened row is keyed differently from
+// the live turn that recorded the verdict.
+const PRUNED_TURN: TurnIds = {
+  threadId: '26118636-0000-4000-8000-000000000002',
+  messageId: '26118636-0000-4000-8000-00000000a001',
+}
+const PRUNED_SERVER_TURN_ID = '26118636-0000-4000-8000-00000000b002'
+const PRUNED_USER_ROW_ID = '26118636-0000-4000-8000-00000000c003'
+const PRUNED_CHAT_TITLE = 'Delete the subgraph'
+
+function prunedTurnHistory(): AgentMessage[] {
+  const base = {
+    thread_id: PRUNED_TURN.threadId,
+    turn_id: PRUNED_SERVER_TURN_ID,
+    status: 'complete',
+    workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+  } as const
+  return [
+    {
+      ...base,
+      id: PRUNED_USER_ROW_ID,
+      seq: 1,
+      role: 'user',
+      content: { text: PRUNED_CHAT_TITLE },
+    },
+    {
+      ...base,
+      id: PRUNED_TURN.messageId,
+      seq: 2,
+      role: 'assistant',
+      content: {
+        text: 'Deleted the subgraph.',
+        tool_calls: [
+          {
+            id: 'call-delete-host',
+            tool_call_id: 'call-delete-host',
+            tool_name: 'delete_node',
+            status: 'success',
+          },
+        ],
+      },
+    },
+  ]
+}
+
+/** Serves the finished turn from the server once `served` is set. */
+function serverHistoryRoute() {
+  const state = { served: false }
+  const route = async (page: Page) => {
+    await page.route('**/api/agent/threads?*', (r) =>
+      r.fulfill(
+        jsonRoute(
+          agentThreadPage(
+            state.served
+              ? [
+                  agentThreadSummary(PRUNED_TURN.threadId, PRUNED_CHAT_TITLE, {
+                    message_count: 2,
+                    workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+                  }),
+                ]
+              : [],
+          ),
+        ),
+      ),
+    )
+    await page.route(
+      `**/api/agent/threads/${PRUNED_TURN.threadId}/messages`,
+      async (r) => {
+        if (r.request().method() !== 'GET' || !state.served) return r.fallback()
+        await r.fulfill(jsonRoute(prunedTurnHistory()))
+      },
+    )
+  }
+  return { state, route }
+}
+
+function knownChatHasLocalTurns(page: Page, threadId: string) {
+  return page.evaluate((id) => {
+    const stores =
+      document.getElementById('vue-app')?.__vue_app__?.config.globalProperties
+        .$pinia._s
+    const conversation = stores?.get('agentConversation')
+    if (!conversation) throw new Error('Missing agent conversation store')
+    return conversation.recallKnownChat(id)?.hasLocalTurns ?? null
+  }, threadId)
+}
+
+function accountResets(page: Page) {
+  return page.evaluate(
+    () =>
+      (window as Window & { __accountResets?: number }).__accountResets ?? 0,
+  )
+}
+
+function countAccountResets(page: Page) {
+  return page.evaluate(() => {
+    const stores =
+      document.getElementById('vue-app')?.__vue_app__?.config.globalProperties
+        .$pinia._s
+    const conversation = stores?.get('agentConversation')
+    if (!conversation) throw new Error('Missing agent conversation store')
+    const win = window as Window & { __accountResets?: number }
+    win.__accountResets = 0
+    conversation.$onAction(({ name }: { name: string }) => {
+      if (name === 'resetForAccountChange')
+        win.__accountResets = (win.__accountResets ?? 0) + 1
+    })
+  })
+}
+
+async function switchAccount(page: Page) {
+  await page.route('**/api/agent/identity', (route) =>
+    route.fulfill(
+      jsonRoute({ workspace_id: 'ws-personal', user_id: 'account-b' }),
+    ),
+  )
+  await page.evaluate(
+    (session) => {
+      const stores =
+        document.getElementById('vue-app')?.__vue_app__?.config.globalProperties
+          .$pinia._s
+      const auth = stores?.get('auth')
+      const web = stores?.get('cloudWebSession')
+      if (!auth || !web) throw new Error('Missing Cloud auth stores')
+      localStorage.setItem(
+        'Comfy.AgentPanel.onboarded.account-b.ws-personal',
+        'true',
+      )
+      auth.currentUser = null
+      web.state = { phase: 'signed_out' }
+      web.state = { phase: 'signed_in', session }
+    },
+    {
+      ...WEB_SESSION,
+      user: { ...WEB_SESSION.user, id: 'account-b' },
+    },
+  )
+}
+
+/**
+ * The turn finishes while a view still refuses its delete, then the user
+ * starts a new chat. Reading the left chat back from the server replaces its
+ * local turn before the canvas has answered.
+ */
+async function pruneHeldTurn(
+  page: Page,
+  agentFlagEnabled: boolean,
+  leaveBy: 'new-chat' | 'other-tab',
+  beforeToolCall?: () => Promise<void>,
+) {
+  const history = serverHistoryRoute()
+  const held = await holdRefusedDelete(
+    page,
+    agentFlagEnabled,
+    PRUNED_TURN,
+    history.route,
+    beforeToolCall,
+  )
+  const agentPanel = new AgentPanel(page)
+  await held.finishTurn()
+  await expect(held.notConfirmed).toBeVisible()
+
+  history.state.served = true
+  const warmed = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response
+        .url()
+        .includes(`/api/agent/threads/${PRUNED_TURN.threadId}/messages`),
+  )
+  if (leaveBy === 'new-chat') await agentPanel.newChatButton.click()
+  else {
+    const topbar = new Topbar(page)
+    await topbar.newWorkflowButton.click()
+    await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+  }
+  await warmed
+  await expect
+    .poll(() => knownChatHasLocalTurns(page, PRUNED_TURN.threadId))
+    .toBe(false)
+  await expect(held.notConfirmed).toHaveCount(0)
+  if (leaveBy === 'new-chat') await expect(held.hostNode).toBeVisible()
+  return { ...held, agentPanel }
+}
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5064725177
+test.describe(
+  'Agent canvas verdict that lands after server history replaced the turn',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    test('a deletion confirmed after the turn was replaced reads as worked on reopening', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const held = await pruneHeldTurn(page, agentFlagEnabled, 'other-tab')
+      const topbar = new Topbar(page)
+
+      await test.step('back on the workflow, the refusing view closes and the deletion lands', async () => {
+        const attempts = await leaveAttempts(page)
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect.poll(() => leaveAttempts(page)).toBeGreaterThan(attempts)
+        await closeStuckView(page)
+        await expect(held.hostNode).toBeHidden()
+        await expect(held.nodes.nodes).toHaveCount(0)
+      })
+
+      await test.step('reopening the chat from history shows the deletion as worked', async () => {
+        await held.agentPanel.newChatButton.click()
+        await expect(held.worked).toHaveCount(0)
+        await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
+        await expect(held.worked).toBeVisible({ timeout: 10_000 })
+        await expect(held.notConfirmed).toHaveCount(0)
+      })
+    })
+
+    test('a deletion the canvas never took stays not confirmed on reopening, until the account changes', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      // Installed once the app is up: the canvas wait's timer starts with
+      // the tool call, and a fake clock during boot stalls the fixture.
+      const held = await pruneHeldTurn(page, agentFlagEnabled, 'new-chat', () =>
+        page.clock.install(),
+      )
+
+      await test.step('the canvas wait goes stale while the view still refuses', async () => {
+        await page.clock.fastForward(STALE_AFTER_MS + 1)
+        await expect(held.hostNode).toBeVisible()
+      })
+
+      await test.step('reopening the chat shows the deletion as not confirmed', async () => {
+        await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
+        await expect(held.notConfirmed).toBeVisible({ timeout: 10_000 })
+      })
+
+      // The chat is left first: an account change while it is open already
+      // discards it with the open conversation.
+      await test.step('after an account change the chat shows only the server copy', async () => {
+        await held.agentPanel.newChatButton.click()
+        await expect(held.notConfirmed).toHaveCount(0)
+        await countAccountResets(page)
+        await switchAccount(page)
+        await expect.poll(() => accountResets(page)).toBeGreaterThan(0)
+        await expect(held.notConfirmed).toHaveCount(0)
+        await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
+        await expect(held.worked).toBeVisible({ timeout: 10_000 })
+        await expect(held.notConfirmed).toHaveCount(0)
       })
     })
   },
