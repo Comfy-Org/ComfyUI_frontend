@@ -2209,7 +2209,8 @@ export class LiveGraphApplier {
     )
     this.registerDefinitions(graph, doc)
     this.applyDefinitionNames(graph, doc, changes.definitionNames, context)
-    if (!context.rollback && changes.definitionInputRemovals) {
+    if (!context.rollback && changes.definitionInputRemovals?.size) {
+      const docLinks = readSubgraphInteriorLinks(doc)
       for (const [id, before] of changes.definitionInputRemovals) {
         const subgraph = graph.rootGraph.subgraphs.get(id)
         if (!subgraph || !before || subgraph.inputs.length !== before.length)
@@ -2223,6 +2224,10 @@ export class LiveGraphApplier {
           removed &&
           removed.name === last.name &&
           removed.type === last.type &&
+          // A declaration-only change is a demotion and keeps the input; a
+          // peer removal also deletes the input's interior links.
+          last.linkIds.length > 0 &&
+          last.linkIds.every((link) => !docLinks.get(id)?.has(String(link))) &&
           appendedBoundaryInputs(before, subgraph.inputs.slice(0, -1))
             .length === 1
         )
