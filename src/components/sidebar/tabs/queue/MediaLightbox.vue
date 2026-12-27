@@ -39,14 +39,15 @@
       <div class="flex max-h-full max-w-full items-center justify-center">
         <template v-if="activeItem">
           <KeepAlive :max="RETAINED_VIDEO_COUNT" include="ResultVideo">
-            <ComfyImage
-              v-if="isImageResult(activeItem)"
-              :key="resultItemUrl(activeItem)"
-              :src="resultItemUrl(activeItem)"
-              :contain="false"
-              :alt="activeItem.filename"
-              class="size-auto max-h-[90vh] max-w-[90vw] object-contain"
-            />
+            <slot v-if="isImageResult(activeItem)" name="image">
+              <ComfyImage
+                :key="resultItemUrl(activeItem)"
+                :src="resultItemUrl(activeItem)"
+                :contain="false"
+                :alt="activeItem.filename"
+                class="size-auto max-h-[90vh] max-w-[90vw] object-contain"
+              />
+            </slot>
             <ResultVideo
               v-else-if="isVideoResult(activeItem)"
               :key="resultItemUrl(activeItem)"

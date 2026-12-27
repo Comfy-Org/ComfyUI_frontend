@@ -1094,72 +1094,162 @@ test.describe('JPEG XL filmstrip fallback', () => {
     await expect(thumbnail).toHaveJSProperty('naturalWidth', 1)
   })
 
-  test('falls back to the representative original JXL in Inspect, not its nominated thumbnail', async ({
-    assetApi: _,
-    comfyPage,
-    page,
-  }) => {
-    await comfyPage.featureFlags.setServerFlagsPersistent({
-      assets: true,
-      asset_management: true,
-    })
-    // Synthetic 3x2 RGB (40,50,60), encoded losslessly by pillow-jxl-plugin 1.3.8.
-    const encoded =
-      '/woIwAEAE4gCALwAtZ8gAAAVKqOMG7yc6/nyQ4fFtI3rDG21bWEJY7O9MEhIOIGNiw43R+7iARmpJAE='
-    const nativeWidth = await page.evaluate(async (data) => {
-      const image = new Image()
-      image.src = `data:image/jxl;base64,${data}`
-      return image.decode().then(
-        () => image.naturalWidth,
-        () => 0,
-      )
-    }, encoded)
-    const originalUrl = `/api/assets/${fileId}/content?disposition=inline`
-    const originals: string[] = []
-    await page.route(`**${originalUrl}`, (route) => {
-      originals.push(
-        new URL(route.request().url()).pathname +
-          new URL(route.request().url()).search,
-      )
-      return route.fulfill({
-        contentType: 'image/jxl',
-        body: Buffer.from(encoded, 'base64'),
-      })
-    })
-    await page.route(`**${thumbnailUrl}`, (route) =>
-      route.fulfill({ contentType: 'image/png', body: transparentPng }),
-    )
-    await page.route('**/api/view?**', (route) => {
-      const url = new URL(route.request().url())
-      if (url.searchParams.get('prefer_original') !== 'jxl')
-        return route.fallback()
-      return route.fulfill({ status: 422 })
-    })
+  const inspectCases = [false, true].flatMap((management) =>
+    [false, true].flatMap((lineage) =>
+      [false, true].flatMap((conversion) =>
+        [false, true].map((original) => ({
+          management,
+          lineage,
+          conversion,
+          original,
+          viewer: management
+            ? '[data-testid=asset-details-viewer]'
+            : '[role=dialog][aria-label=Gallery]',
+          expected: conversion
+            ? ('conversion' as const)
+            : original
+              ? ('original' as const)
+              : ('failed' as const),
+          originalRequests: conversion ? 0 : 1,
+          flags: {
+            assets: true,
+            asset_management: management,
+            lineage_panel_enabled: lineage,
+          },
+        })),
+      ),
+    ),
+  )
 
-    const tab = comfyPage.menu.assetsTab
-    await tab.open()
-    await tab.getAssetCardByName('Fallback').dblclick()
-    const viewer = page.getByTestId('asset-details-viewer')
-    await expect.poll(() => originals).toEqual([originalUrl])
-    await expect
-      .poll(() =>
-        viewer.evaluate((element) => {
-          const image = element.querySelector('img')
-          return {
-            src: image?.getAttribute('src') ?? null,
-            width:
-              image?.naturalWidth ||
-              (element.textContent.includes('Image failed to load') ? 0 : -1),
-          }
-        }),
+  for (const scenario of inspectCases) {
+    test(`Inspect model management=${scenario.management} lineage=${scenario.lineage} conversion=${scenario.conversion} original=${scenario.original}`, async ({
+      assetApi: _,
+      comfyPage,
+      page,
+    }) => {
+      await comfyPage.featureFlags.setServerFlagsPersistent(scenario.flags)
+      const originalUrl = `/api/assets/${fileId}/content?disposition=inline`
+      const conversionUrl =
+        '/api/view?filename=Fallback.JXL&type=output&subfolder=nested&preview=webp&prefer_original=jxl'
+      const originals: string[] = []
+      await page.route(`**${originalUrl}`, (route) => {
+        originals.push(route.request().url())
+        return route.fulfill({
+          status: scenario.original ? 200 : 422,
+          contentType: 'image/png',
+          body: scenario.original ? transparentPng : Buffer.alloc(0),
+        })
+      })
+      await page.route(`**${thumbnailUrl}`, (route) =>
+        route.fulfill({ contentType: 'image/png', body: transparentPng }),
       )
-      .toEqual(
-        new Map<number, { src: string | null; width: number }>([
-          [0, { src: null, width: 0 }],
-          [3, { src: originalUrl, width: 3 }],
-        ]).get(nativeWidth),
+      await page.route('**/api/view?**', (route) => {
+        const url = new URL(route.request().url())
+        if (url.searchParams.get('prefer_original') !== 'jxl')
+          return route.fallback()
+        return route.fulfill({
+          status: scenario.conversion ? 200 : 422,
+          contentType: 'image/png',
+          body: scenario.conversion ? transparentPng : Buffer.alloc(0),
+        })
+      })
+      const tab = comfyPage.menu.assetsTab
+      await tab.open()
+      await tab.getAssetCardByName('Fallback').dblclick()
+      const viewer = page.locator(scenario.viewer)
+      const expected = {
+        conversion: { src: conversionUrl, width: 1 },
+        original: { src: originalUrl, width: 1 },
+        failed: { src: null, width: 0 },
+      }[scenario.expected]
+      await expect
+        .poll(() =>
+          viewer.evaluate((element) => {
+            const image = element.querySelector('img')
+            return {
+              src: image?.getAttribute('src') ?? null,
+              width:
+                image?.naturalWidth ||
+                (element.textContent.includes('Image failed to load') ? 0 : -1),
+            }
+          }),
+        )
+        .toEqual(expected)
+      expect(originals).toHaveLength(scenario.originalRequests)
+    })
+  }
+
+  for (const management of [false, true]) {
+    const viewerSelector = management
+      ? '[data-testid=asset-details-viewer]'
+      : '[role=dialog][aria-label=Gallery]'
+
+    test(`falls back to the representative original JXL in Inspect (management=${management})`, async ({
+      assetApi: _,
+      comfyPage,
+      page,
+    }) => {
+      await comfyPage.featureFlags.setServerFlagsPersistent({
+        assets: true,
+        asset_management: management,
+      })
+      const synthetic3x2JxlBase64 =
+        '/woIwAEAE4gCALwAtZ8gAAAVKqOMG7yc6/nyQ4fFtI3rDG21bWEJY7O9MEhIOIGNiw43R+7iARmpJAE='
+      const nativeWidth = await page.evaluate(async (data) => {
+        const image = new Image()
+        image.src = `data:image/jxl;base64,${data}`
+        return image.decode().then(
+          () => image.naturalWidth,
+          () => 0,
+        )
+      }, synthetic3x2JxlBase64)
+      const originalUrl = `/api/assets/${fileId}/content?disposition=inline`
+      const originals: string[] = []
+      await page.route(`**${originalUrl}`, (route) => {
+        originals.push(
+          new URL(route.request().url()).pathname +
+            new URL(route.request().url()).search,
+        )
+        return route.fulfill({
+          contentType: 'image/jxl',
+          body: Buffer.from(synthetic3x2JxlBase64, 'base64'),
+        })
+      })
+      await page.route(`**${thumbnailUrl}`, (route) =>
+        route.fulfill({ contentType: 'image/png', body: transparentPng }),
       )
-  })
+      await page.route('**/api/view?**', (route) => {
+        const url = new URL(route.request().url())
+        if (url.searchParams.get('prefer_original') !== 'jxl')
+          return route.fallback()
+        return route.fulfill({ status: 422 })
+      })
+
+      const tab = comfyPage.menu.assetsTab
+      await tab.open()
+      await tab.getAssetCardByName('Fallback').dblclick()
+      const viewer = page.locator(viewerSelector)
+      await expect.poll(() => originals).toEqual([originalUrl])
+      await expect
+        .poll(() =>
+          viewer.evaluate((element) => {
+            const image = element.querySelector('img')
+            return {
+              src: image?.getAttribute('src') ?? null,
+              width:
+                image?.naturalWidth ||
+                (element.textContent.includes('Image failed to load') ? 0 : -1),
+            }
+          }),
+        )
+        .toEqual(
+          new Map<number, { src: string | null; width: number }>([
+            [0, { src: null, width: 0 }],
+            [3, { src: originalUrl, width: 3 }],
+          ]).get(nativeWidth),
+        )
+    })
+  }
 })
 
 test.describe('JPEG XL distinct thumbnail and preview', () => {

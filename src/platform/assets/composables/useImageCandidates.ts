@@ -24,7 +24,6 @@ export function useImageCandidates(
     [identity, signature],
     ([id], [previousId]) => {
       generation.value++
-      // Retain failures only for the same asset's still-present candidates.
       failed.value =
         id === previousId
           ? new Set(

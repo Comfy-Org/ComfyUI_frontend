@@ -159,7 +159,7 @@ const assetsGridStub = {
 
 const mediaLightboxStub = {
   props: ['allGalleryItems', 'activeIndex'],
-  template: `<div data-testid="lightbox-url" :data-display-name="String(allGalleryItems[activeIndex]?.filenameIsDisplayName)">{{ allGalleryItems[activeIndex]?.url }}</div>`,
+  template: `<div data-testid="lightbox-url" :data-display-name="String(allGalleryItems[activeIndex]?.filenameIsDisplayName)">{{ allGalleryItems[activeIndex]?.url }}</div><slot name="image" />`,
 }
 
 const assetDetailsModalStub = {
@@ -1053,6 +1053,31 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
   })
 
+  const jxlRouteCases = [false, true].flatMap((management) =>
+    [false, true].map((lineage) => ({
+      management,
+      lineage,
+      keys: [
+        'assets',
+        ...(management ? ['asset_management'] : []),
+        ...(lineage ? ['lineage_panel_enabled'] : []),
+      ],
+      expectedDetails: management ? 'photo.JXL' : '',
+      legacyImage: !management,
+    })),
+  )
+  it.for(jxlRouteCases)(
+    'routes local JXL under requested flags management=$management lineage=$lineage',
+    async ({ keys, expectedDetails, legacyImage }) => {
+      enableFlags(...keys)
+      await openFirstAsset('photo.JXL')
+      expect(screen.getByTestId('details-modal-asset').textContent).toBe(
+        expectedDetails,
+      )
+      expect(!!screen.queryByTestId('asset-legacy-image')).toBe(legacyImage)
+    },
+  )
+
   it('asks the server for the selected order and pages through it from the modal', async () => {
     enableFlags('assets', 'asset_management')
     const oldest = { ...folderAsset, id: 'oldest', name: 'oldest.png' }
@@ -1541,15 +1566,34 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(deleteAssets).toHaveBeenCalledOnce()
   })
 
-  it('keeps the lightbox when asset management and lineage are off', async () => {
-    distribution.isCloud = true
-    enableFlags('assets')
-
-    await openFirstAsset('photo.png')
-
-    expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
-    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
-  })
+  const cloudRouteCases = [false, true].flatMap((management) =>
+    [false, true].map((lineage) => ({
+      management,
+      lineage,
+      keys: [
+        'assets',
+        ...(management ? ['asset_management'] : []),
+        ...(lineage ? ['lineage_panel_enabled'] : []),
+      ],
+      expectedDetails: management || lineage ? 'photo.png' : '',
+      expectedLegacy: !(management || lineage),
+    })),
+  )
+  it.for(cloudRouteCases)(
+    'preserves Cloud PNG routing with management=$management lineage=$lineage',
+    async ({ keys, expectedDetails, expectedLegacy }) => {
+      distribution.isCloud = true
+      enableFlags(...keys)
+      await openFirstAsset('photo.png')
+      expect(screen.getByTestId('details-modal-asset').textContent).toBe(
+        expectedDetails,
+      )
+      expect(!!screen.getByTestId('lightbox-url').textContent).toBe(
+        expectedLegacy,
+      )
+      expect(screen.queryByTestId('asset-legacy-image')).toBeNull()
+    },
+  )
 
   describe('with only lineage on', () => {
     beforeEach(() => {
