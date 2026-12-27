@@ -2648,11 +2648,12 @@ describe('BillingTab', () => {
         within(plan).getByRole('button', { name: 'Manage' }),
       )
 
+      const correlationId = expect.any(String)
       expect(vi.mocked(openPlatformBillingHandoff).mock.calls).toEqual([
-        [undefined],
-        [undefined],
-        [undefined],
-        ['plans'],
+        [{ target: 'auto_top_up', correlationId }, undefined],
+        [{ target: 'open_billing', correlationId }, undefined],
+        [{ target: 'open_billing', correlationId }, undefined],
+        [{ target: 'plans', correlationId }, 'plans'],
       ])
     })
 

@@ -22,7 +22,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import type { TurnOrigin, WorkflowTurnContext } from './useAgentSession'
 
 type WorkflowContextResolver = {
-  cloudIdFor(workflow: ComfyWorkflow): string | undefined
+  ownCloudIdFor(workflow: ComfyWorkflow): string | undefined
   cloudIdAmbiguous(workflow: ComfyWorkflow): boolean
   boundOrOpenWorkflowFor(workflowId: string): ComfyWorkflow | null
 }
@@ -69,7 +69,7 @@ export function useAgentWorkflowContext({
   const workflowStore = useWorkflowStore()
   const bindingStore = useAgentWorkflowTabBindingStore()
   const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
-  const { cloudIdFor, cloudIdAmbiguous, boundOrOpenWorkflowFor } = resolver
+  const { ownCloudIdFor, cloudIdAmbiguous, boundOrOpenWorkflowFor } = resolver
 
   const detached = computed(() => selectedTarget.value === null)
 
@@ -89,7 +89,7 @@ export function useAgentWorkflowContext({
     if (origin === undefined && detached.value) return undefined
     const target = originWorkflow(origin)
     if (!target) return undefined
-    const id = cloudIdFor(target)
+    const id = ownCloudIdFor(target)
     const pinned = {
       tabPath: target.path,
       tabInstanceId: target.instanceId,
@@ -169,7 +169,7 @@ export function useAgentWorkflowContext({
     if (origin === undefined && detached.value) return undefined
     const target = originWorkflow(origin)
     if (!target) return undefined
-    const documentId = cloudIdFor(target)
+    const documentId = ownCloudIdFor(target)
     if (canvasMissedDocumentFrames(documentId)) {
       if (target.activeState) reportWithheldDraft(documentId)
       return undefined
@@ -209,7 +209,8 @@ export function useAgentWorkflowContext({
   }
 
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
-    return bindingStore.workflowIdForGraph(rootGraph) ?? null
+    const id = bindingStore.workflowIdForGraph(rootGraph)
+    return id === undefined || bindingStore.followsSaveAs(id) ? null : id
   }
 
   function tabAt(

@@ -383,6 +383,7 @@ export class DocChangeCollector {
     const after = definition && definitionKeys(definition)
     for (const key of before.nodes)
       if (!after?.nodes.has(key)) addKeyed(this.interiorDeletes, id, key)
+    if (after) this.collectReplacementAdditions(id, before, after)
     for (const [key, link] of before.links) {
       if (after?.links.has(key)) continue
       addKeyed(this.interiorLinkDeletes, id, key)
@@ -391,6 +392,21 @@ export class DocChangeCollector {
       records.set(key, link)
       this.interiorLinkDeleteRecords.set(id, records)
     }
+  }
+
+  /**
+   * A replacement is a fresh mint with no order stamps, so the keys it adds
+   * are reported from the diff rather than by the stamp scan.
+   */
+  private collectReplacementAdditions(
+    id: string,
+    before: InteriorKeys,
+    after: InteriorKeys,
+  ): void {
+    for (const key of after.nodes)
+      if (!before.nodes.has(key)) addKeyed(this.interiorAdds, id, key)
+    for (const key of after.links.keys())
+      if (!before.links.has(key)) addKeyed(this.interiorLinkAdds, id, key)
   }
 
   private collectInteriorKeys(
