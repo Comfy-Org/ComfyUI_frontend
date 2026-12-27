@@ -2079,6 +2079,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const interior = interiorConnectRoute(graph, link, entry.target)
     if (typeof interior === 'string') {
       reportUnrepresentableInterior(graph, 'connect', link.id, interior)
+      // A wire into the definition's own input or output node has no wire
+      // op, so no peer or reopened tab will ever see it. Say so on the tab
+      // instead of leaving the canvas silently ahead of the document.
+      if (interior === 'subgraph_io_endpoint')
+        deps.onUnboundLocalIntent?.('dropped')
       return
     }
     schedule({ ...entry, interior })
