@@ -5854,6 +5854,24 @@ function liveNodeOf(
 }
 
 /**
+ * The deletion stamp of each removed root node, attributed to the deletion
+ * that ended the node rather than a later redundant one.
+ */
+function readRootRemovalEntries(doc: Y.Doc): Map<string, InteriorNodeStamp> {
+  const stamps = doc.getMap<unknown>('__stamps')
+  const history = new DocHistory(doc)
+  const rootNodes = nodesMap(doc)
+  const entries = new Map<string, InteriorNodeStamp>()
+  for (const id of removedKeys(rootNodes)) {
+    const key = JSON.stringify(['node', id])
+    const last = stamps._map.get(key)?.id
+    const by = history.presenceEndingWrite(rootNodes, id, [key], last) ?? last
+    entries.set(id, { stamp: stamps.get(key), key, by })
+  }
+  return entries
+}
+
+/**
  * The latest removal of each node id outside definition `definitionId`: a
  * root deletion or another definition's interior deletion, whichever stamp is
  * later. A stamp written through an instance that is gone or replaced counts
@@ -5865,19 +5883,11 @@ function removedOutside(
   removed: ReadonlyMap<string, RemovedInteriors>,
   definitionId: string,
 ): Map<string, Removal> {
-  const stamps = doc.getMap<unknown>('__stamps')
   const latest = new Map<string, InteriorNodeStamp>()
   const offer = (id: string, entry: InteriorNodeStamp | undefined) => {
     if (entry) latest.set(id, laterStampEntry(latest.get(id), entry))
   }
-  const history = new DocHistory(doc)
-  const rootNodes = nodesMap(doc)
-  for (const id of removedKeys(rootNodes)) {
-    const key = JSON.stringify(['node', id])
-    const last = stamps._map.get(key)?.id
-    const by = history.presenceEndingWrite(rootNodes, id, [key], last) ?? last
-    offer(id, { stamp: stamps.get(key), key, by })
-  }
+  for (const [id, entry] of readRootRemovalEntries(doc)) offer(id, entry)
   const { byDefinition, unattributed } = readInteriorNodeStampEntries(doc)
   const own = removed.get(definitionId)?.nodes
   for (const [id, interiors] of removed)

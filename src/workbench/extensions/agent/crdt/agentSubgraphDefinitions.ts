@@ -522,8 +522,6 @@ export function readInteriorNodeStampEntries(
 /** The `__applied` record `applyOps` writes last in each op's transaction. */
 const APPLIED_ROOT = '__applied'
 
-type StoreItem = Y.Item & { left: StoreItem | null }
-
 /**
  * Where each applied op ends in the document history, per Yjs client.
  * `applyOps` applies each op in its own transaction and records its `op_id`
@@ -561,9 +559,9 @@ export class DocHistory {
     key: string,
   ): Generator<{ client: number; clock: number }> {
     for (
-      let item = map._map.get(key) as StoreItem | undefined;
+      let item: Y.Item | null | undefined = map._map.get(key);
       item;
-      item = item.left ?? undefined
+      item = item.left
     ) {
       if (item.parentSub !== key) continue
       for (let offset = item.length - 1; offset >= 0; offset -= 1)
@@ -598,28 +596,76 @@ export class DocHistory {
     keys: readonly string[],
     last: Y.ID | undefined,
   ): Y.ID | undefined {
+    const added = this.latestEntryEnd(nodes, id, last)
+    if (!added) return undefined
+    return this.pickEnding(added, this.deletionWritesAfter(added, keys))
+  }
+
+  /** The last clock of node `id`'s deleted entry, when `last`'s client wrote it. */
+  private latestEntryEnd(
+    nodes: unknown,
+    id: string,
+    last: Y.ID | undefined,
+  ): Y.ID | undefined {
     if (!last || !(nodes instanceof Y.Map)) return undefined
     const entry = nodes._map.get(id)
     if (!entry?.deleted || entry.id.client !== last.client) return undefined
-    const client = last.client
-    const ends = this.ends.get(client)
-    if (!ends) return undefined
-    const added = entry.id.clock + entry.length - 1
-    const addedBy = this.opOf(client, added)
+    if (!this.ends.has(last.client)) return undefined
+    return Y.createID(last.client, entry.id.clock + entry.length - 1)
+  }
+
+  /** The earliest write per op of `added`'s client to `keys` after `added`. */
+  private deletionWritesAfter(
+    added: Y.ID,
+    keys: readonly string[],
+  ): Map<number, number> {
     const stamps = this.doc.getMap<unknown>('__stamps')
     const later = new Map<number, number>()
     for (const key of keys)
-      for (const write of this.writes(stamps, key)) {
-        if (write.client !== client || write.clock <= added) continue
-        const op = this.opOf(client, write.clock)
-        if (op === undefined) continue
-        later.set(op, Math.min(later.get(op) ?? write.clock, write.clock))
+      for (const { client, clock } of this.writes(stamps, key)) {
+        const op =
+          client === added.client && clock > added.clock
+            ? this.opOf(client, clock)
+            : undefined
+        if (op !== undefined)
+          later.set(op, Math.min(later.get(op) ?? clock, clock))
       }
-    if (addedBy === 0 && later.has(0) && this.mintedBefore(client, ends[0]))
-      return later.size === 1 ? Y.createID(client, later.get(0)!) : undefined
+    return later
+  }
+
+  /** The deletion among `later` that ended the entry written at `added`. */
+  private pickEnding(
+    added: Y.ID,
+    later: Map<number, number>,
+  ): Y.ID | undefined {
+    const addedBy = this.opOf(added.client, added.clock)
+    if (this.mintOrFirstOp(added.client, addedBy, later)) {
+      const first = later.get(0)
+      return later.size === 1 && first !== undefined
+        ? Y.createID(added.client, first)
+        : undefined
+    }
     later.delete(addedBy ?? -1)
     if (later.size === 0) return undefined
-    return Y.createID(client, Math.min(...later.values()))
+    return Y.createID(added.client, Math.min(...later.values()))
+  }
+
+  /**
+   * Whether the entry may be the mint's or the first op's: the first op
+   * wrote it or deleted it, on a client that minted the document before it.
+   */
+  private mintOrFirstOp(
+    client: number,
+    addedBy: number | undefined,
+    later: Map<number, number>,
+  ): boolean {
+    const firstEnd = this.ends.get(client)?.[0]
+    return (
+      addedBy === 0 &&
+      later.has(0) &&
+      firstEnd !== undefined &&
+      this.mintedBefore(client, firstEnd)
+    )
   }
 }
 
