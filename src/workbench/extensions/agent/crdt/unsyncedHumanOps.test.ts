@@ -40,6 +40,21 @@ describe('unsyncedHumanOps', () => {
     }
   })
 
+  it('allows export at the first deadline when neither edit settles', async () => {
+    vi.useFakeTimers()
+    try {
+      const page = await loadPage()
+      page.recordUnsyncedHumanOps('r', [], ['a'])
+      vi.advanceTimersByTime(page.PENDING_EXPORT_WAIT_MS - 1_000)
+      page.recordUnsyncedHumanOps('r', [], ['a', 'a'])
+      expect(page.hasPendingHumanOps('a')).toBe(true)
+      vi.advanceTimersByTime(1_000)
+      expect(page.hasPendingHumanOps('a')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('does not let an older batch expire protection for newer overlapping edits', async () => {
     vi.useFakeTimers()
     try {

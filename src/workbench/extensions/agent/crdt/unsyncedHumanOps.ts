@@ -105,11 +105,11 @@ export function releaseUnsyncedHumanOpsRecorder(recorder: string): void {
   writeStored([...unsyncedNow()])
 }
 
-/** Whether `workflowId` has a live batch admitted within the export wait limit. */
+/** Whether `workflowId` is still within the oldest pending batch’s export wait limit. */
 export function hasPendingHumanOps(workflowId: string): boolean {
   const times = pendingAdmittedAt.get(workflowId)
   if (times === undefined || times.length === 0) return false
-  return Date.now() - times[times.length - 1] < PENDING_EXPORT_WAIT_MS
+  return Date.now() - times[0] < PENDING_EXPORT_WAIT_MS
 }
 
 /** Whether `workflowId`'s canvas holds edits the shared document may lack. */

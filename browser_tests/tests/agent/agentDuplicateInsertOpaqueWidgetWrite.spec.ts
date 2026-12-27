@@ -718,6 +718,51 @@ test.describe(
       expect(prompts).toEqual([])
     })
 
+    test('a second pending edit does not restart the offline export deadline', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      test.info().annotations.push({
+        type: 'issue',
+        description:
+          'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#discussion_r5068589619',
+      })
+      await page.clock.install()
+      const { vueNodes, copyBNodeId, outboundFrames, socket } =
+        await driveThroughDuplicateInsert(page, getAgentSocket)
+      const seed = vueNodes
+        .getNodeLocator(copyBNodeId)
+        .getByRole('spinbutton', { name: 'seed', exact: true })
+      await seed.fill(String(EDITED_SEED_VALUE))
+      await seed.blur()
+      await expect
+        .poll(() =>
+          outboundFrames.some(
+            (frame) =>
+              frame.includes('"op":"set_widget"') &&
+              frame.includes(String(EDITED_SEED_VALUE)),
+          ),
+        )
+        .toBe(true)
+      await socket.close()
+      await page.clock.fastForward(20_000)
+      const nextSeed = String(EDITED_SEED_VALUE + 1)
+      await seed.fill(nextSeed)
+      await seed.blur()
+      await expect(seed).toHaveValue(nextSeed)
+      const topbar = new Topbar(page)
+      await topbar.triggerTopbarCommand(['File', 'Export'])
+      await expect(
+        toast.withText(enMessages.workflowService.pendingAgentExport),
+      ).toBeVisible()
+      await expect(topbar.getSaveDialog()).toBeHidden()
+      // Neither edit settled. Only the first has reached its 30-second limit.
+      await page.clock.fastForward(11_000)
+      await topbar.triggerTopbarCommand(['File', 'Export'])
+      await expect(topbar.getSaveDialog()).toBeVisible()
+    })
+
     test('two insert_workflow calls with different op ids leave two copies of the template clear of each other', async ({
       page,
       getAgentSocket,
