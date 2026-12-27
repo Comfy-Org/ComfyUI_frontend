@@ -1,3 +1,4 @@
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { THREAD_ID } from '@e2e/fixtures/agentConversationFixture'
 import {
@@ -8,11 +9,6 @@ import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-// Source: FRONT-5476 https://linear.app/comfyorg/issue/FRONT-5476
-// Starting a new chat and then returning to the earlier one from history must
-// show that chat's own workflow tab, never the unavailable notice, and the
-// next send must go to that chat's workflow. Compare the draft-tab case in
-// agentHistoryFocusesDraftTab.spec.ts (#19873).
 const CONVERSATION_CASE = 'agent-rec-three-sequential-adds'
 
 type Step = (
@@ -41,11 +37,23 @@ type FillChat = (
 const leaveEmpty: FillChat = async () => {}
 const sendInNewChat: FillChat = async (harness, postedCount) => {
   const { panel } = harness
-  await panel.getByRole('textbox').fill('Second chat request')
+  const prompt = 'Second chat request'
+  await panel.getByRole('textbox').fill(prompt)
+  const accepted = panel.page().waitForResponse((response) => {
+    const request = response.request()
+    return (
+      request.method() === 'POST' &&
+      /\/api\/agent\/threads\/[^/]+\/messages$/.test(
+        new URL(response.url()).pathname,
+      ) &&
+      zAgentPostMessageRequest.parse(request.postDataJSON()).content === prompt
+    )
+  })
   await panel.getByRole('button', { name: enMessages.agent.send }).click()
-  await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-    'Second chat request',
-  ])
+  await expect(panel.getByTestId('user-message-bubble')).toHaveText([prompt])
+  const response = await accepted
+  expect(response.status()).toBe(202)
+  expect(await response.finished()).toBeNull()
   await expect.poll(postedCount).toBe(2)
   await expect(panel.getByTestId('pending-send-spinner')).toHaveCount(0)
   const answer = 'Second chat reply'
