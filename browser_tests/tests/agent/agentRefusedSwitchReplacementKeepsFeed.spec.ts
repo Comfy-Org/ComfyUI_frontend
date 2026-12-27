@@ -29,6 +29,7 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { setNodeTitle } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -528,6 +529,66 @@ test.describe(
   () => {
     // FRONT-5426 https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077#discussion_r5058747716
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077#discussion_r5059551246
+    test('Switch replacements survive reconnect, a local rename and reopen', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, hostSocket } = await openFollower(page, agentFlagEnabled)
+      await new Topbar(page).saveWorkflowAs('sequence-feed')
+      hostSocket.send(host.apply([connect(31, 3, 0)]))
+      await waitForApplied(page, hostSocket)
+      expect(await switchFeeds(page)).toEqual([1, 2])
+      hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      expect(await switchFeeds(page)).toEqual([3, 4])
+      const count = hostSocket.subscribeCount()
+      await hostSocket.disconnect()
+      await expect
+        .poll(() => hostSocket.subscribeCount(), { timeout: 30_000 })
+        .toBeGreaterThan(count)
+      await waitForApplied(page, hostSocket)
+      expect(await switchFeeds(page)).toEqual([3, 4])
+      const tab = page
+        .getByTestId('workflow-tab')
+        .filter({ hasText: 'sequence-feed' })
+      const dirty = tab.getByTestId('workflow-dirty-indicator')
+      await expect(tab).toBeVisible()
+      const nodes = new VueNodeHelpers(page)
+      await nodes.renameNode('3', 'Local marker')
+      await expect(nodes.getNodeLocator('3')).toContainText('Local marker')
+      await expect(dirty).toBeVisible()
+      const warning = "The Agent hasn't confirmed your edit"
+      await expect
+        .poll(() => tab.ariaSnapshot(), { timeout: 30_000 })
+        .toContain(warning)
+      hostSocket.releaseHeldClientOps()
+      await waitForApplied(page, hostSocket)
+      await expect.poll(() => tab.ariaSnapshot()).not.toContain(warning)
+      expect(
+        host.projection().nodes.find((n) => Number(n.id) === 3)?.title,
+      ).toBe('Local marker')
+      const { saved, reopened } = await saveAndReopen(page, agentFlagEnabled)
+      await expect(dirty).toHaveCount(0)
+      expect(savedFeeds(saved)).toEqual([3, 4])
+      expect(saved.links).toHaveLength(2)
+      expect(
+        saved.nodes
+          .filter((n) => n.title === 'Local marker')
+          .map((n) => Number(n.id)),
+      ).toEqual([3])
+      await expect(
+        new VueNodeHelpers(reopened).getNodeLocator('3'),
+      ).toContainText('Local marker')
+      await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])
+      await expect(
+        reopened.locator(
+          '[data-node-id="9"] .lg-slot--input.lg-slot--connected',
+        ),
+      ).toHaveCount(2)
+    })
+
     test('next turn receives both Switch replacements without a third frame', async ({
       page,
       agentFlagEnabled,
