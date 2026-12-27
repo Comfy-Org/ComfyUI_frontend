@@ -309,6 +309,26 @@ test.describe(
             hostSteps: 1,
           })
         })
+
+        await test.step('one edit after reattachment updates the host once', async () => {
+          const before = hostSocket.humanOpOutcomes().length
+          const reopenedSteps = 23
+          await steps.fill(String(reopenedSteps))
+          await steps.blur()
+          await expect
+            .poll(() => documentShape(host))
+            .toEqual({
+              ...once,
+              hostValues: [
+                AGENT_SUBGRAPH_INITIAL_TEXT,
+                AGENT_SUBGRAPH_INITIAL_SEED,
+                reopenedSteps,
+              ],
+            })
+          await expect(steps).toHaveValue(String(reopenedSteps))
+          await expect(seed).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
+          expect(hostSocket.humanOpOutcomes()).toHaveLength(before + 1)
+        })
       })
     }
   },

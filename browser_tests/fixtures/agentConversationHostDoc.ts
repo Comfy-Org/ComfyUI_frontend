@@ -262,7 +262,7 @@ export class HostDoc {
    * boundary link (appended to the link order) and backing slot, the host's
    * input, and optionally the
    * host's value array, in one frame. This is the document shape of
-   * comfy-multi-player's `promoted.repair.plan` write (ADR-OPS-WIDGET-0041),
+   * comfy-multi-player's `promoted.repair.plan` write (Comfy-Org/comfy-multi-player#315),
    * which the pinned library does not apply yet, so the fixture writes it.
    */
   appendPromotedInput(promotion: {
