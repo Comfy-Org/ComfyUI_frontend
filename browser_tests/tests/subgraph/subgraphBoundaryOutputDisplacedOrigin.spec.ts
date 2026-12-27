@@ -255,6 +255,7 @@ test.describe(
       await comfyPage.keyboard.redo()
       await expectConsumers(false)
 
+      await using _ = comfyPage.workflow.cleanupPersistedWorkflow(SAVED_NAME)
       const saved = await comfyPage.workflow.saveWorkflow(SAVED_NAME)
       await expectSavedBoundaryOrigin(comfyPage, saved)
       await comfyPage.workflow.reloadAndOpenPersistedWorkflow(SAVED_NAME)
