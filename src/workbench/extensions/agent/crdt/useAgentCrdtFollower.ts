@@ -2044,7 +2044,11 @@ function startAgentCrdtFollower(
     if (bound === null) return
     const repairWasHeld = projection.hasRecordedRepair(bound)
     const outcome = projection.reconcileLinks(bound, pendingLinkInputs(bound))
-    if (outcome.applied || repairWasHeld) {
+    if (
+      outcome.applied ||
+      repairWasHeld ||
+      projection.hasRecordedRepair(bound)
+    ) {
       const stale =
         (outcome.applied && outcome.failureCount > 0) ||
         projection.hasFailedRepair(bound) ||

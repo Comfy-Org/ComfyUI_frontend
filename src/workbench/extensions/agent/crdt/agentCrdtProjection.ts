@@ -521,7 +521,7 @@ export class AgentCrdtProjection {
     if (!hasReadableSchema(doc)) return { applied: false, nodes: EMPTY_DELTA }
 
     const docLinks = linksMap(doc)
-    const links = withoutOwnedInputs(
+    const candidates = withoutOwnedInputs(
       doc,
       [...docLinks.keys()].filter(
         (key) =>
@@ -530,6 +530,12 @@ export class AgentCrdtProjection {
       ),
       ownsInput,
     )
+    // A live endpoint whose id was reused by another node type is not the
+    // node the document link names: never wire it, and keep the link unresolved.
+    const reused = [...candidates].filter(
+      (key) => !this.applier.documentLinkEndpointTypesMatch(doc, key),
+    )
+    const links = new Set([...candidates].filter((k) => !reused.includes(k)))
     // Evidence of an earlier failure on this graph outlives a repair that
     // skips its link; only an attempt that succeeds, or hasFailedRepair, ends it.
     const carried = [
@@ -537,8 +543,9 @@ export class AgentCrdtProjection {
         ? target.failedRepair.links
         : []),
     ].filter((key) => !links.has(key))
+    const held = [...carried, ...reused]
     target.failedRepair =
-      carried.length > 0 ? { graph, links: new Set(carried) } : null
+      held.length > 0 ? { graph, links: new Set(held) } : null
     if (links.size === 0) return { applied: false, nodes: EMPTY_DELTA }
     const { outcome } = this.project(
       workflowId,
@@ -557,7 +564,7 @@ export class AgentCrdtProjection {
     if (unresolved.length > 0)
       target.failedRepair = {
         graph,
-        links: new Set([...carried, ...unresolved]),
+        links: new Set([...held, ...unresolved]),
       }
     return outcome
   }

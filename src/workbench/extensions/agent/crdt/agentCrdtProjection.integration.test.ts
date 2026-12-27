@@ -41,6 +41,24 @@ class TestSource extends LGraphNode {
   }
 }
 
+/** Another class with TestNote's input: a reused id must not take its link. */
+class TestReader extends LGraphNode {
+  static override title = 'Test Reader'
+  constructor() {
+    super('Test Reader')
+    this.addInput('image', 'IMAGE')
+  }
+}
+
+/** Another class with TestSource's output: a reused id must not feed its link. */
+class TestEmitter extends LGraphNode {
+  static override title = 'Test Emitter'
+  constructor() {
+    super('Test Emitter')
+    this.addOutput('image', 'IMAGE')
+  }
+}
+
 class TestNote extends LGraphNode {
   static override title = 'Note'
   constructor() {
@@ -460,6 +478,84 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
   })
 
+  // A document link names nodes by id and type. When the live id is reused by
+  // another class, the live node is not the one the link names, in either
+  // direction: the repair must not wire it, and the canvas stays out of sync.
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931
+  function reuseId<T extends LGraphNode>(
+    graph: LGraph,
+    replaced: LGraphNode,
+    type: string,
+    NodeClass: new () => T,
+  ): T {
+    const reused = createRegisteredNode(type, NodeClass)
+    graph.remove(replaced)
+    reused.id = replaced.id
+    graph.add(reused)
+    expect(graph.getNodeById(replaced.id)).toBe(reused)
+    return reused
+  }
+
+  it('does not replay a retained link into a reused target id of another type', () => {
+    const { graph, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const reader = reuseId(graph, note, 'TestReader', TestReader)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+
+    expect(graph.links.size).toBe(0)
+    expect(reader.getInputLink(0)).toBeNull()
+    expect(projection.hasRecordedRepair(WORKFLOW_ID)).toBe(true)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+  })
+
+  it('does not replay a retained link from a reused origin id of another type', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const emitter = reuseId(graph, source, 'TestEmitter', TestEmitter)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+
+    expect(graph.links.size).toBe(0)
+    expect(note.getInputLink(0)).toBeNull()
+    expect(emitter.outputs[0].links ?? []).toEqual([])
+    expect(projection.hasRecordedRepair(WORKFLOW_ID)).toBe(true)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+  })
+
+  it('still replays a retained link into a same-type node that reuses the id', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)?.id
+    const reopened = reuseId(graph, note, 'TestNote', TestNote)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: true,
+      failureCount: 0,
+    })
+    expect(reopened.getInputLink(0)).toMatchObject({
+      id: linkId,
+      origin_id: source.id,
+    })
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+  })
+
   it('does not reapply matching links or an unreadable document', () => {
     const { graph, note } = buildLiveGraph()
     const { host, hostEdit, projection, destroy } = bindAndCatchUp(
@@ -487,6 +583,8 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
   LiteGraph.registerNodeType('TestNote', TestNote)
+  LiteGraph.registerNodeType('TestReader', TestReader)
+  LiteGraph.registerNodeType('TestEmitter', TestEmitter)
 })
 
 describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {

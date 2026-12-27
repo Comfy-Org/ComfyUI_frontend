@@ -1733,6 +1733,22 @@ export class LiveGraphApplier {
   }
 
   /**
+   * False when a live endpoint of this document link has a different node
+   * type than the document node with the same id: the id was reused, so the
+   * live node is not the one the document link names.
+   */
+  documentLinkEndpointTypesMatch(doc: Y.Doc, key: string): boolean {
+    const graph = this.deps.getGraph()
+    const link = readDocLink(doc, key)
+    if (!graph || !link) return true
+    return [link.origin, link.target].every((id) => {
+      const live = graph.getNodeById(toNodeId(id))
+      const docType = nodesMap(doc).get(id)?.get('type')
+      return !live || typeof docType !== 'string' || live.type === docType
+    })
+  }
+
+  /**
    * True when the live input this document link targets holds another link
    * the document neither carries nor ever deleted: a live-only connection,
    * such as a local connect not yet echoed. An occupant the document deleted
