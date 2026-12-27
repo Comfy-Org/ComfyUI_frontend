@@ -261,6 +261,33 @@ test.describe(
           await agentPanel.composer.fill(text)
           await agentPanel.sendButton.click()
         }
+        // The shared mock records a turn as accepted inside its route handler,
+        // before the 202 reaches the page, so completing the turn at that point
+        // races its registration. Only the session's hold on frames that
+        // arrive while a send is in flight keeps that done frame alive; with
+        // that hold removed the turn stays running and the next queued send
+        // never goes out. Hold every later 202 so the window is always open,
+        // and complete a turn only after the panel has consumed its accept and
+        // rendered a frame addressed to that turn id.
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26128#discussion_r5067659906
+        expect(acceptedTurns).toHaveLength(1)
+        const heldAccepts: Array<() => void> = []
+        await page.route('**/api/agent/threads/*/messages', async (route) => {
+          const request = route.request()
+          if (request.method() !== 'POST') return route.fallback()
+          postedMessages.push(request.postData() ?? '')
+          const accepted: AgentTurnAccepted = {
+            ...acceptedTurns[0],
+            message_id: `${acceptedTurns[0].message_id}-${postedMessages.length}`,
+          }
+          acceptedTurns.push(accepted)
+          await new Promise<void>((release) => heldAccepts.push(release))
+          return route.fulfill({
+            status: 202,
+            contentType: 'application/json',
+            body: JSON.stringify(accepted),
+          })
+        })
         const sent = [RUNNING_PROMPT]
         const delivered = async (text: string) => {
           sent.push(text)
@@ -268,8 +295,18 @@ test.describe(
           await expect(
             agentPanel.userMessageBubbles.filter({ hasText: text }),
           ).toHaveCount(1)
-          await expect.poll(() => acceptedTurns.length).toBe(sent.length)
+          await expect(agentPanel.sendingSpinner).toBeVisible()
+          await expect.poll(() => heldAccepts.length).toBe(1)
           const { message_id, thread_id } = acceptedTurns[sent.length - 1]
+          heldAccepts.shift()?.()
+          await expect(agentPanel.sendingSpinner).toBeHidden()
+          const progress = `Working on: ${text}`
+          pushAgentEvent(await getAgentSocket(), {
+            type: 'agent_message_delta',
+            data: { delta: progress, message_id, thread_id },
+          })
+          await expect(agentPanel.root.getByText(progress)).toBeVisible()
+          await expect(agentPanel.stopButton).toBeVisible()
           pushAgentEvent(await getAgentSocket(), {
             type: 'agent_message_done',
             data: { message_id, thread_id },
