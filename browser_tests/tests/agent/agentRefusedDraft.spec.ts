@@ -89,9 +89,16 @@ test.describe(
   { tag: ['@cloud', '@ui'] },
   () => {
     test.use({ agentConsentWebSession: true })
+    // Each retry window runs every pending timer, including canvas animation frames.
+    test.slow()
 
     test.describe('interrupted balance refresh without reload', () => {
-      test.beforeEach(async ({ refusal, page, comfyPage }) => {
+      test('only retries manually', async ({
+        refusal,
+        page,
+        comfyPage,
+        agentPanel,
+      }) => {
         const menu = comfyPage.currentUserPopover
         const endpoint = '**/api/billing/balance'
         let release!: () => void
@@ -138,9 +145,6 @@ test.describe(
         await menu.close()
         await refusal.expectStopped()
         await page.unroute(endpoint, refresh)
-      })
-
-      test('only retries manually', async ({ refusal, agentPanel }) => {
         await refusal.retry()
         await expect(agentPanel.retryPendingButton).toHaveCount(0)
       })
@@ -185,9 +189,15 @@ test.describe(
         const request = page.waitForRequest(endpoint)
         try {
           await menu.open()
-          await request
+          const oldRequest = await request
           await menu.close()
           await refusal.expectStopped()
+          // A is still held. Wait for B's refresh before trusting the displayed zero.
+          const nextBalance = page.waitForResponse(
+            (response) =>
+              response.request() !== oldRequest &&
+              new URL(response.url()).pathname === '/api/billing/balance',
+          )
           await accountSwitch.signInInAnotherTab('B')
           await expect(agentPanel.consentDialog).toBeVisible()
           await agentPanel.consentAcceptButton.click()
@@ -196,6 +206,7 @@ test.describe(
           await expect(
             menu.root.getByText('account-b@test.comfy.org'),
           ).toBeVisible()
+          expect((await nextBalance).status()).toBe(200)
           await expect(menu.root.getByTestId('credits-balance')).toHaveText('0')
           await expectPrivate()
         } finally {
