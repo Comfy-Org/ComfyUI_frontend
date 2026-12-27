@@ -219,11 +219,13 @@ async function holdRefusedDelete(page: Page, agentFlagEnabled: boolean) {
       message_id: MESSAGE_ID,
     },
   })
-  const finishTurn = () =>
+  const finishTurn = async () => {
     socket.send({
       type: 'agent_message_done',
       data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
     })
+    await socket.waitForDelivery()
+  }
   return { nodes, hostNode, notConfirmed, worked, finishTurn }
 }
 
@@ -233,7 +235,7 @@ async function holdRefusedDelete(page: Page, agentFlagEnabled: boolean) {
  */
 async function holdUnconfirmedDelete(page: Page, agentFlagEnabled: boolean) {
   const held = await holdRefusedDelete(page, agentFlagEnabled)
-  held.finishTurn()
+  await held.finishTurn()
   await expect(held.notConfirmed).toBeVisible()
   return held
 }
@@ -330,10 +332,13 @@ test.describe(
       const held = await holdRefusedDelete(page, agentFlagEnabled)
       const topbar = new Topbar(page)
 
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5064725173
+      // The page must have handled the end of the turn before the user goes
+      // back, or this repeats the foreground case.
       await test.step('the turn finishes while another workflow is open', async () => {
         await topbar.newWorkflowButton.click()
         await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
-        held.finishTurn()
+        await held.finishTurn()
       })
 
       await test.step('returning shows the deletion still waiting for the canvas', async () => {
@@ -343,6 +348,7 @@ test.describe(
         await expect.poll(() => leaveAttempts(page)).toBeGreaterThan(attempts)
         await expect(held.hostNode).toBeVisible()
         await expect(held.notConfirmed).toBeVisible()
+        await expect(new AgentPanel(page).stopButton).toHaveCount(0)
       })
 
       await test.step('closing the refusing view confirms the deletion', async () => {

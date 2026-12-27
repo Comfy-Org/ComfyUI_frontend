@@ -7340,6 +7340,123 @@ describe('a canvas confirmation held across leaving the conversation', () => {
     expect(toolOutcome(store, 'call-set_widget')).toEqual(unrelatedBefore)
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5064725177
+  // Server history carries no canvas verdict, so rebuilding the conversation
+  // from it must not drop a verdict the parked wait already settled.
+  it('keeps the confirmation when the conversation is rebuilt from history again', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+    expect(canvasConfirmed(store)).toBe(true)
+    reopen(store)
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('shows the confirmation when the operation landed while another conversation was open', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+    store.reset()
+    reopen(store)
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('keeps a not-confirmed verdict when the conversation is rebuilt from history', () => {
+    const store = useAgentConversationStore()
+    store.setCanvasSyncGate(() => 'awaiting')
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.ingest(
+      toolCall('t1', 'add_node', 'success', {
+        workflow_id: workflowId,
+        op_ids: ['op-add'],
+      }),
+    )
+    store.ingest(toolCall('t1', 'set_widget', 'success'))
+    store.ingest(done('t1'))
+
+    store.reset()
+    const assistant = historyRow(2, 'assistant', 't1', 'Done', 't1')
+    assistant.content = {
+      text: 'Done',
+      tool_calls: [
+        {
+          id: 'audit-add',
+          tool_call_id: 'call-add_node',
+          tool_name: 'add_node',
+          status: 'success',
+        },
+        {
+          id: 'audit-widget',
+          tool_call_id: 'call-set_widget',
+          tool_name: 'set_widget',
+          status: 'success',
+        },
+      ],
+    }
+    store.setThreadId('th')
+    store.hydrate([historyRow(1, 'user', 't1', 'Edit it'), assistant])
+
+    expect(toolOutcome(store, 'call-set_widget')).toEqual({
+      state: 'done',
+      canvasConfirmed: false,
+    })
+    expect(toolOutcome(store, 'call-add_node')).toEqual({
+      state: 'done',
+      canvasConfirmed: undefined,
+    })
+  })
+
+  it('does not carry the confirmation into another conversation with the same turn and call ids', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+    store.reset()
+    reopen(store, 'other')
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  it.for([
+    {
+      leave: 'deleting the conversation',
+      discard: (store: ReturnType<typeof useAgentConversationStore>) => {
+        store.dropTurnsForThread('th')
+      },
+    },
+    {
+      leave: 'changing account',
+      discard: (store: ReturnType<typeof useAgentConversationStore>) => {
+        store.resetForAccountChange()
+      },
+    },
+  ])('forgets a settled confirmation after $leave', ({ discard }) => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+    store.reset()
+    discard(store)
+    reopen(store)
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
   it.for([
     {
       leave: 'deleting the conversation',
