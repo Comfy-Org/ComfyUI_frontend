@@ -193,6 +193,11 @@ interface BackgroundTurn {
   pendingAskIds: readonly string[]
 }
 
+export interface InterruptedTurn {
+  readonly threadId: string
+  readonly turnId: TurnId
+}
+
 interface ActiveTurnSlot {
   origin: 'local' | 'snapshot' | 'background'
   turnId: TurnId
@@ -726,6 +731,43 @@ export const useAgentConversationStore = defineStore(
       }
     >()
     const activeTurnId = computed(() => activeSlot.value?.turnId ?? null)
+
+    const interruptedTurns = shallowReactive(new Map<string, InterruptedTurn>())
+
+    function rememberInterruptedTurns(): void {
+      for (const turn of liveTurns()) {
+        if (interruptedTurns.has(turn.threadId)) continue
+        interruptedTurns.set(turn.threadId, {
+          threadId: turn.threadId,
+          turnId: turn.messageId,
+        })
+      }
+    }
+
+    function interruptedTurnFor(
+      threadId: string | null,
+    ): InterruptedTurn | undefined {
+      return threadId === null ? undefined : interruptedTurns.get(threadId)
+    }
+
+    watch(
+      activeSlot,
+      (slot) => {
+        if (slot?.threadId != null) forgetInterruptedTurn(slot.threadId)
+      },
+      { flush: 'sync' },
+    )
+
+    function forgetInterruptedTurn(
+      threadId: string,
+      match: { turnId?: TurnId; record?: InterruptedTurn } = {},
+    ): void {
+      const held = interruptedTurns.get(threadId)
+      if (held === undefined) return
+      if (match.turnId !== undefined && held.turnId !== match.turnId) return
+      if (match.record !== undefined && held !== match.record) return
+      interruptedTurns.delete(threadId)
+    }
 
     function setTurnTabResolver(resolve: () => TurnTab): void {
       resolveTurnTab = resolve
@@ -1550,7 +1592,11 @@ export const useAgentConversationStore = defineStore(
     }
 
     function isOriginBusy(origin: PendingSendOrigin): boolean {
-      return hasSendingForOrigin(origin) || hasLiveTurnForOrigin(origin)
+      return (
+        hasSendingForOrigin(origin) ||
+        hasLiveTurnForOrigin(origin) ||
+        (origin.kind === 'thread' && interruptedTurns.has(origin.threadId))
+      )
     }
 
     function resolvePendingSendTab(
@@ -2941,6 +2987,7 @@ export const useAgentConversationStore = defineStore(
 
     function resetForAccountChange(): void {
       disposeParkedCanvasTransports()
+      interruptedTurns.clear()
       tabBlankChatIds.clear()
       blankChatTabs.clear()
       reset({ discardCurrentThread: true })
@@ -4117,6 +4164,9 @@ export const useAgentConversationStore = defineStore(
       messages,
       entries,
       activeTurnId,
+      interruptedTurnFor,
+      rememberInterruptedTurns,
+      forgetInterruptedTurn,
       activeMessageId,
       activeTurnTabPath,
       turnTabs,

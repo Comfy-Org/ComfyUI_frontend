@@ -647,6 +647,7 @@ const {
   entries,
   editableTurnId,
   isStreaming,
+  isTurnUnconfirmed,
   status,
   notices,
   threadId,
@@ -705,6 +706,14 @@ const {
   onAskResolved: forgetApproval,
   refreshCredentialDuringTurns: !isCloud,
   workspaceId: () => workspaceStore.activeWorkspaceId ?? null,
+  accountScope: () =>
+    workspaceStore.isSwitching
+      ? null
+      : JSON.stringify([
+          authStore.userId ?? null,
+          workspaceStore.activeWorkspaceId ?? null,
+          workspaceStore.workspaceTransitionGeneration,
+        ]),
   workflow: {
     initialize: agentPanelStore.initializeTargetTracking,
     current: targetWorkflowTurnContext,
@@ -1619,7 +1628,11 @@ const { handleComposerSend, retryPendingSend: onRetryPendingSend } =
     },
     submitDraft,
     ensureRetryAllowed,
-    isBusy: () => isHydrating.value || isStreaming.value || isSending.value,
+    isBusy: () =>
+      isHydrating.value ||
+      isStreaming.value ||
+      isSending.value ||
+      isTurnUnconfirmed.value,
     currentChatReady,
     selectedTargetPath: () => selectedTarget.value?.path,
     savingReferenceFor,
@@ -1679,7 +1692,12 @@ function nodeAskTargetMismatch(ask: AgentNodeAsk): boolean {
 }
 
 function isChatBusyForNodeAsk(): boolean {
-  return isStreaming.value || isSending.value || status.value === 'thinking'
+  return (
+    isStreaming.value ||
+    isSending.value ||
+    status.value === 'thinking' ||
+    isTurnUnconfirmed.value
+  )
 }
 
 function needsNodeAskFollow(workflow: ComfyWorkflow | null): boolean {
@@ -2231,7 +2249,7 @@ watch(
       :answering-ask-ids="answeringAskIds"
       :user-name="userName"
       :streaming="isStreaming"
-      :submitting="isSending || status === 'thinking'"
+      :submitting="isSending || status === 'thinking' || isTurnUnconfirmed"
       :can-attach="true"
       :can-open-assets="!isBuilderMode"
       :is-maximized="agentPanelStore.isMaximized"
