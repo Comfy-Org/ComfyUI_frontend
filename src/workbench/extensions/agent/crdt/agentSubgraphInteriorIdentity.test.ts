@@ -9,7 +9,14 @@ import type {
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest'
 import * as Y from 'yjs'
 
 import {
@@ -177,6 +184,29 @@ function apply(state: State, payload: GraphOperation, version: number) {
   expect(applyOps(state.hostDoc, [op], CATALOG).outcomes).toEqual([
     { op_id: op.op_id, outcome: 'applied' },
   ])
+}
+
+/** A peer prompt addition; peer additions keep their ids on load. */
+function promptAdd(
+  id: number,
+  value: number,
+  pos: [number, number],
+): GraphOperation {
+  return {
+    op: 'add_node',
+    path: ['1'],
+    node_id: id,
+    class_type: 'prompt',
+    pos,
+    node: {
+      id,
+      type: 'prompt',
+      pos,
+      inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+      outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+      widgets_values: [value],
+    },
+  }
 }
 
 function values(state: State): number[] {
@@ -492,6 +522,98 @@ describe('subgraph interior identity on reopen', () => {
     expect(values(state)).toEqual([1, 2, 6, 9])
     expect(feeder()).toBe(toNodeId(62))
   })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#pullrequestreview-6512879066
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5059230612
+  // The mayHideRemoval half: naming a held deletion before the frame must not
+  // pair the definition on plain evidence, or a same-content peer replacement
+  // of a deleted renumbered seed is absorbed into that stale seed.
+  it.for([
+    { variant: 'unstamped', stamped: [] },
+    { variant: 'with a stamped seed', stamped: ['8'] },
+  ])(
+    'builds a peer replacement of a deleted renumbered seed while a restored deletion is held, then rebuilds the refused deletion ($variant)',
+    ({ stamped }) => {
+      const state = start()
+      apply(state, promptAdd(60, 6, [600, 600]), 1)
+      reopen(state)
+      expect(values(state)).toEqual([1, 2, 6])
+      const seed = byValue(state, 1)
+      const sibling = byValue(state, 2)
+      // This tab deletes prompt 6; the host never receives it.
+      state.subgraph.remove(byValue(state, 6))
+      stamp(state, ...stamped)
+
+      // A fresh tab restores the follower document and the unjudged deletion.
+      const follower = new FollowerDoc()
+      follower.applyRemoteUpdate(Y.encodeStateAsUpdate(state.hostDoc))
+      const projection = new AgentCrdtProjection(() => state.graph)
+      projection.bind('workflow', follower)
+      const actor = 'human:anonymous:tab'
+      const deletes: Op[] = [
+        {
+          op: 'delete_node',
+          path: ['1'],
+          node_id: 60,
+          removed_links: [],
+          op_id: 'restored-delete',
+          actor,
+          base_version: 2,
+          stamp: [2, actor],
+        },
+      ]
+      projection.holdRestoredDeletes(deletes, 'workflow')
+      let seq = 1
+      const send = () => {
+        const update = Y.encodeStateAsUpdate(
+          state.hostDoc,
+          follower.stateVector(),
+        )
+        follower.applyRemoteUpdate(update)
+        seq += 1
+        expect(
+          projection.applyFrame({ workflowId: 'workflow', seq, update }),
+        ).toMatchObject({ applied: true })
+      }
+
+      // A peer deletes the renumbered seed and adds a same-content prompt in
+      // its place, delivered as one frame while the deletion is held.
+      apply(
+        state,
+        { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+        2,
+      )
+      apply(state, promptAdd(51, 1, [100, 100]), 3)
+      send()
+      const replacement = state.subgraph.getNodeById(toNodeId(51))
+      assert.exists(replacement, 'peer replacement built')
+      expect(replacement).not.toBe(seed)
+      // The held deletion stays off the canvas.
+      expect(state.subgraph.getNodeById(toNodeId(60))).toBeNull()
+
+      // A later peer edit reaches the replacement, not the stale seed.
+      setDocValue(state, '51', 55)
+      send()
+      expect(replacement.widgets?.[0]?.value).toBe(55)
+      expect(seed.widgets?.[0]?.value).toBe(1)
+      expect(sibling.widgets?.[0]?.value).toBe(2)
+
+      // The host refuses the resent batch: the hold lifts at its result and
+      // the deleted prompt is built again once the document reaches it.
+      projection.liftRestoredDeletes('workflow', deletes, seq + 1)
+      projection.rebuildLiftedDeletes('workflow', seq)
+      expect(state.subgraph.getNodeById(toNodeId(60))).toBeNull()
+      projection.rebuildLiftedDeletes('workflow', seq + 1)
+      const rebuilt = state.subgraph.getNodeById(toNodeId(60))
+      expect(rebuilt?.widgets?.[0]?.value).toBe(6)
+      // Rebuilding does not duplicate the replacement or revive the seed's
+      // edits onto it.
+      expect(
+        state.subgraph.nodes.filter((n) => n.widgets?.[0]?.value === 55),
+      ).toEqual([replacement])
+      expect(replacement.widgets?.[0]?.value).toBe(55)
+    },
+  )
 
   it('pairs a restored seed and builds a new stamped node delivered together', () => {
     const state = start()
