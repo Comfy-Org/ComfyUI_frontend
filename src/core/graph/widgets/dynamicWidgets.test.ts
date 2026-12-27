@@ -1484,13 +1484,6 @@ describe('Sibling autogrow groups across a save and restore', () => {
 
 const STARTLOOP_LIKE_NODE_TYPE = 'test/StartLoopLike'
 
-/**
- * Shaped after the core `StartLoop` node (#20609): a dynamic combo (`mode`
- * with simple | For options, each declaring `num_iterations`) followed by an
- * ordinary optional advanced widget (`cache_iterations`). #20609 reports that
- * on frontend 1.52.7 the trailing advanced widget silently reverted to its
- * schema default on every form of load.
- */
 const startLoopLikeNodeDef: ComfyNodeDefV1 = {
   name: STARTLOOP_LIKE_NODE_TYPE,
   display_name: 'Start Loop Like',
@@ -1570,7 +1563,6 @@ describe('Dynamic combo round-trip with widgets declared after the combo (#20609
   test('keeps a trailing advanced widget across a save/load round-trip in simple mode', () => {
     const graph = new LGraph()
     const node = addStartLoopLikeNode(graph)
-    // 3 is non-default: a rebuild-at-default implementation must fail this.
     setValue(node, 'mode.num_iterations', 3)
     setValue(node, 'cache_iterations', true)
 
@@ -1585,8 +1577,6 @@ describe('Dynamic combo round-trip with widgets declared after the combo (#20609
     const graph = new LGraph()
     const node = addStartLoopLikeNode(graph)
     setValue(node, 'cache_iterations', true)
-    // Force the load to rebuild the simple option's children: leave the
-    // simple option selected after visiting For.
     setValue(node, 'mode', 'For')
     setValue(node, 'mode', 'simple')
     setValue(node, 'mode.num_iterations', 3)
