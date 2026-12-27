@@ -179,7 +179,6 @@ interface AfterEdit {
     page: Page,
   ) => Promise<void>
   hostValues: unknown[]
-  declaredAdded: number
   cfgControls: number
 }
 
@@ -193,7 +192,6 @@ const AFTER_EDIT: Record<'duplicate' | 'second promotion', AfterEdit> = {
       await nextFrame(page)
     },
     hostValues: EDITED_VALUES,
-    declaredAdded: 1,
     cfgControls: 0,
   },
   'second promotion': {
@@ -217,9 +215,74 @@ const AFTER_EDIT: Record<'duplicate' | 'second promotion', AfterEdit> = {
         .toBe(AGENT_CFG)
     },
     hostValues: [...EDITED_VALUES, AGENT_CFG],
-    declaredAdded: 2,
     cfgControls: 1,
   },
+}
+
+async function finishDelivery(
+  later: string,
+  after: AfterEdit,
+  host: HostDoc,
+  hostSocket: AgentFollowerHostSocket,
+  steps: Locator,
+  cfg: Locator,
+) {
+  const moved = later === 'duplicate'
+  const base = EDITED_VALUES.slice(0, -1)
+  const restored = 27
+  if (moved) {
+    hostSocket.send(host.removeTrailingPromotion(PROMOTION))
+    await expect(steps).toHaveCount(0)
+    hostSocket.send(
+      host.appendPromotedInput({
+        ...PROMOTION,
+        input: CFG_INPUT,
+        linkId: STEPS_LINK_ID + 1,
+        hostValues: [...base, AGENT_CFG],
+      }),
+    )
+    await expect(cfg).toHaveValue(String(AGENT_CFG))
+    hostSocket.send(
+      host.appendPromotedInput({
+        ...PROMOTION,
+        linkId: STEPS_LINK_ID + 2,
+        hostValues: [...base, AGENT_CFG, restored],
+      }),
+    )
+    await expect(steps).toHaveValue(String(restored))
+    await expect(cfg).toHaveValue(String(AGENT_CFG))
+  }
+  return moved
+    ? {
+        steps: restored,
+        values: [...base, AGENT_CFG, restored],
+        names: ['cfg', 'steps'],
+      }
+    : { steps: EDITED_STEPS, values: after.hostValues, names: ['steps', 'cfg'] }
+}
+
+async function verifyReopenedLinks(page: Page, names: string[]) {
+  const exported = await page.evaluate(
+    (id) =>
+      window
+        .app!.graph.serialize()
+        .definitions?.subgraphs?.find((s) => s.id === id),
+    definition.id,
+  )
+  expect(exported?.inputs?.slice(-2).map((i) => i.name)).toEqual(names)
+  const boundary = exported?.links?.filter(
+    (l) => l.origin_id === -10 && l.origin_slot >= definition.inputs.length,
+  )
+  expect(boundary).toHaveLength(2)
+  for (const link of boundary ?? []) {
+    const input = exported?.inputs?.[link.origin_slot]
+    expect(input?.linkIds).toEqual([link.id])
+    expect(
+      exported?.nodes?.find((n) => n.id === link.target_id)?.inputs?.[
+        link.target_slot
+      ]?.name,
+    ).toBe(input?.name)
+  }
 }
 
 async function attach(
@@ -457,7 +520,7 @@ test.describe(
     // not restore the Agent's value or add a second control; a genuine second
     // promotion adds its own control and keeps the edit.
     for (const [later, after] of Object.entries(AFTER_EDIT)) {
-      test(`${later} after an edit keeps one edited steps control across reopening`, async ({
+      test(`${later} after an edit preserves widget identity across reopening`, async ({
         page,
         agentFlagEnabled,
       }) => {
@@ -522,11 +585,20 @@ test.describe(
           expect(documentShape(host).hostValues).toEqual(after.hostValues)
         })
 
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126
+        const final = await finishDelivery(
+          later,
+          after,
+          host,
+          hostSocket,
+          steps,
+          cfg,
+        )
         const once = {
           stepsDeclarations: 1,
-          declared: definition.inputs.length + after.declaredAdded,
+          declared: definition.inputs.length + 2,
           intBoundaryLinks: 2,
-          hostValues: after.hostValues,
+          hostValues: final.values,
         }
         const savedName = `Live definition ${later}`
         await new Topbar(page).saveWorkflowAs(savedName)
@@ -538,9 +610,10 @@ test.describe(
 
         await reopenAndReattach(page, hostSocket, saved, savedName)
         await expect(steps).toHaveCount(1)
-        await expect(steps).toHaveValue(String(EDITED_STEPS))
+        await expect(steps).toHaveValue(String(final.steps))
         await expect(seed).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
-        await expect(cfg).toHaveCount(after.cfgControls)
+        await expect(cfg).toHaveValue(String(AGENT_CFG))
+        await verifyReopenedLinks(page, final.names)
         expect(documentShape(host)).toEqual(once)
         expect(await liveShape(page)).toEqual({
           stepsInputs: 1,

@@ -154,6 +154,8 @@ export interface FrameChanges {
    * index are new to the document.
    */
   definitionInputAppends?: ReadonlyMap<string, number>
+  /** Previous declarations when the peer removed the trailing input. */
+  definitionInputRemovals?: BoundaryDeclarations
 
   /** Interior node ids each definition's document `nodes` map deleted. */
   interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
@@ -2207,6 +2209,28 @@ export class LiveGraphApplier {
     )
     this.registerDefinitions(graph, doc)
     this.applyDefinitionNames(graph, doc, changes.definitionNames, context)
+    if (!context.rollback && changes.definitionInputRemovals) {
+      for (const [id, before] of changes.definitionInputRemovals) {
+        const subgraph = graph.rootGraph.subgraphs.get(id)
+        if (!subgraph || !before || subgraph.inputs.length !== before.length)
+          continue
+        // Canvas loading groups widgets after sockets. Match the retained
+        // prefix in either order, then verify the exact trailing control.
+        const last = subgraph.inputs.at(-1)
+        const removed = before.at(-1)
+        if (
+          last &&
+          removed &&
+          removed.name === last.name &&
+          removed.type === last.type &&
+          appendedBoundaryInputs(before, subgraph.inputs.slice(0, -1))
+            .length === 1
+        )
+          this.try(context, () => {
+            subgraph.removeInput(last)
+          })
+      }
+    }
     this.applyDefinitionInputAdditions(graph, doc, changes, context, mode)
   }
 

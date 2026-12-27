@@ -341,6 +341,62 @@ export class HostDoc {
     )
   }
 
+  removeTrailingPromotion({
+    definitionId,
+    hostId,
+    backingNodeId,
+    linkId,
+  }: {
+    definitionId: string
+    hostId: number
+    backingNodeId: number
+    linkId: number
+  }): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const def = this.doc.getMap<Y.Map<unknown>>('definitions').get(definitionId)
+    const links = def?.get('links')
+    const order = def?.get('link_order')
+    const inputs = def?.get('inputs')
+    const nodes = def?.get('nodes')
+    const slots =
+      nodes instanceof Y.Map
+        ? nodes.get(String(backingNodeId))?.get('inputs')
+        : undefined
+    const host = nodesMap(this.doc).get(String(hostId))
+    const outer = host?.get('inputs')
+    const values = host?.get(OPAQUE_WIDGETS_KEY)
+    if (
+      !def ||
+      !host ||
+      !(links instanceof Y.Map) ||
+      !Array.isArray(inputs) ||
+      inputs.at(-1)?.linkIds?.[0] !== linkId ||
+      !(slots instanceof Y.Array) ||
+      slots.get(slots.length - 1)?.get('link') !== linkId ||
+      !(outer instanceof Y.Array) ||
+      !Array.isArray(values)
+    )
+      throw new Error('Expected the last promotion on both nodes')
+    this.doc.transact(() => {
+      def.set('inputs', inputs.slice(0, -1))
+      links.delete(String(linkId))
+      if (Array.isArray(order))
+        def.set(
+          'link_order',
+          order.filter((id) => String(id) !== String(linkId)),
+        )
+      slots.delete(slots.length - 1)
+      outer.delete(outer.length - 1)
+      host.set(OPAQUE_WIDGETS_KEY, values.slice(0, -1))
+    })
+    this.seq++
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   /**
    * A writer frame that adds an interior node to an already-live definition
    * and promotes one of its widget inputs in the same transaction: the

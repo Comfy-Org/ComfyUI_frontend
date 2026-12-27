@@ -128,6 +128,7 @@ export class DocChangeCollector {
       interiorDefinitions: new Set(this.interiorDefinitions),
       definitionNames: new Set(this.definitionNames),
       definitionInputAppends: this.definitionInputAppends(),
+      definitionInputRemovals: this.definitionInputRemovals(),
       interiorDeletes: new Map(
         [...this.interiorDeletes].map(([definitionId, nodeIds]) => [
           definitionId,
@@ -279,6 +280,21 @@ export class DocChangeCollector {
         appends.set(id, before.length)
     }
     return appends
+  }
+
+  private definitionInputRemovals(): BoundaryDeclarations {
+    const removed = new Map()
+    for (const [id, before] of this.inputBaselines) {
+      const now = this.knownBoundaries.get(id)
+      if (
+        before &&
+        now &&
+        before.length === now.length + 1 &&
+        isEqual(before.slice(0, -1), now)
+      )
+        removed.set(id, before)
+    }
+    return removed
   }
 
   private collectDefinitionEvent(
