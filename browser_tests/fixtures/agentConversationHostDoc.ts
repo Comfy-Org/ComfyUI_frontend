@@ -682,6 +682,17 @@ export class HostDoc {
     )
   }
 
+  /** Delivers an earlier frame's update bytes again at the next seq. */
+  redeliver(frame: HostFrame): HostFrame {
+    const { update_b64, actor, op_ids } = frame.data as DocUpdateData
+    this.seq += 1
+    return this.updateFrame(
+      fromBase64(update_b64),
+      actor ?? HOST_ACTOR,
+      op_ids ?? [],
+    )
+  }
+
   /** Runs `steps` as one host step: a single `doc_update` at the next seq. */
   coalesce<T>(steps: () => T): { value: T; update: HostFrame } {
     const before = Y.encodeStateVector(this.doc)

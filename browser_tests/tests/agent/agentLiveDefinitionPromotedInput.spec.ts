@@ -1,6 +1,7 @@
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
@@ -45,6 +46,12 @@ const STEPS_INPUT = {
 const STEPS_LINK_ID = definition.state.lastLinkId + 1
 const AGENT_STEPS = 31
 const EDITED_STEPS = 12
+const CFG_INPUT = {
+  id: 'f5168163-0000-4000-8000-0000000000ab',
+  name: 'cfg',
+  type: 'FLOAT',
+}
+const AGENT_CFG = 6.5
 const PROMOTED_VALUES = [
   AGENT_SUBGRAPH_INITIAL_TEXT,
   AGENT_SUBGRAPH_INITIAL_SEED,
@@ -158,6 +165,63 @@ const ARRIVALS: Record<'complete' | 'incremental', Arrival> = {
   },
 }
 
+const EDITED_VALUES = [
+  AGENT_SUBGRAPH_INITIAL_TEXT,
+  AGENT_SUBGRAPH_INITIAL_SEED,
+  EDITED_STEPS,
+]
+
+interface AfterEdit {
+  deliver: (
+    host: HostDoc,
+    hostSocket: AgentFollowerHostSocket,
+    promotion: HostFrame,
+    page: Page,
+  ) => Promise<void>
+  hostValues: unknown[]
+  declaredAdded: number
+  cfgControls: number
+}
+
+// duplicate: the steps promotion arrives again, at its own seq and re-sequenced.
+// second promotion: the Agent genuinely promotes cfg as well.
+const AFTER_EDIT: Record<'duplicate' | 'second promotion', AfterEdit> = {
+  duplicate: {
+    deliver: async (host, hostSocket, promotion, page) => {
+      hostSocket.send(promotion)
+      hostSocket.send(host.redeliver(promotion))
+      await nextFrame(page)
+    },
+    hostValues: EDITED_VALUES,
+    declaredAdded: 1,
+    cfgControls: 0,
+  },
+  'second promotion': {
+    deliver: async (host, hostSocket, _promotion, page) => {
+      hostSocket.send(
+        host.appendPromotedInput({
+          ...PROMOTION,
+          input: CFG_INPUT,
+          linkId: STEPS_LINK_ID + 1,
+          hostValues: [...EDITED_VALUES, AGENT_CFG],
+        }),
+      )
+      await expect
+        .poll(async () =>
+          Number(
+            await page
+              .getByRole('spinbutton', { name: 'cfg', exact: true })
+              .inputValue(),
+          ),
+        )
+        .toBe(AGENT_CFG)
+    },
+    hostValues: [...EDITED_VALUES, AGENT_CFG],
+    declaredAdded: 2,
+    cfgControls: 1,
+  },
+}
+
 async function attach(
   page: Page,
   hostSocket: AgentFollowerHostSocket,
@@ -176,6 +240,38 @@ async function attach(
     data: { message_id: ids.message, thread_id: ids.thread },
   })
   await panel.expectTurnSettled()
+}
+
+type SavedWorkflow = Awaited<ReturnType<typeof mockSavedWorkflowPersistence>>
+
+/** Reloads, reopens the saved tab and binds a new Agent turn to it. */
+async function reopenAndReattach(
+  page: Page,
+  hostSocket: AgentFollowerHostSocket,
+  saved: SavedWorkflow,
+  savedName: string,
+) {
+  const topbar = new Topbar(page)
+  const previousGets = saved.servedContentGets()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(topbar.getWorkflowTab(savedName)).toBeVisible({
+    timeout: 30_000,
+  })
+  await topbar.getWorkflowTab(savedName).click()
+  await expect.poll(saved.servedContentGets).toBeGreaterThan(previousGets)
+  await mockAgentTurnApi(page, {
+    message_id: REOPENED_MESSAGE_ID,
+    thread_id: REOPENED_THREAD_ID,
+    workflow_id: WORKFLOW_ID,
+  })
+  const panel = new AgentPanel(page)
+  await panel.open()
+  await panel.newChatButton.click()
+  await expect(panel.composer).toBeEditable()
+  await attach(page, hostSocket, 'Check the reopened workflow', {
+    message: REOPENED_MESSAGE_ID,
+    thread: REOPENED_THREAD_ID,
+  })
 }
 
 /** Loads the seed workflow and binds the Agent follower to it. */
@@ -324,28 +420,7 @@ test.describe(
         })
 
         await test.step('reopen and reattach change nothing', async () => {
-          const previousGets = saved.servedContentGets()
-          await page.reload({ waitUntil: 'domcontentloaded' })
-          await expect(topbar.getWorkflowTab(savedName)).toBeVisible({
-            timeout: 30_000,
-          })
-          await topbar.getWorkflowTab(savedName).click()
-          await expect
-            .poll(saved.servedContentGets)
-            .toBeGreaterThan(previousGets)
-          await mockAgentTurnApi(page, {
-            message_id: REOPENED_MESSAGE_ID,
-            thread_id: REOPENED_THREAD_ID,
-            workflow_id: WORKFLOW_ID,
-          })
-          const panel = new AgentPanel(page)
-          await panel.open()
-          await panel.newChatButton.click()
-          await expect(panel.composer).toBeEditable()
-          await attach(page, hostSocket, 'Check the reopened workflow', {
-            message: REOPENED_MESSAGE_ID,
-            thread: REOPENED_THREAD_ID,
-          })
+          await reopenAndReattach(page, hostSocket, saved, savedName)
           await expect(steps).toHaveValue(String(EDITED_STEPS))
           await expect(seed).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
           expect(documentShape(host)).toEqual(once)
@@ -374,6 +449,103 @@ test.describe(
           await expect(steps).toHaveValue(String(reopenedSteps))
           await expect(seed).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
           expect(hostSocket.humanOpOutcomes()).toHaveLength(before + 1)
+        })
+      })
+    }
+
+    // A promotion delivered again after the person edits the control must
+    // not restore the Agent's value or add a second control; a genuine second
+    // promotion adds its own control and keeps the edit.
+    for (const [later, after] of Object.entries(AFTER_EDIT)) {
+      test(`${later} after an edit keeps one edited steps control across reopening`, async ({
+        page,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120_000)
+        const host = new HostDoc(WORKFLOW_ID, subgraphWorkflow, catalog)
+        const hostSocket = new AgentFollowerHostSocket(
+          page,
+          WORKFLOW_ID,
+          host,
+          'apply',
+        )
+        await hostSocket.install()
+        await page.setViewportSize({ width: 1920, height: 1280 })
+        await bootAgentApp(page, agentFlagEnabled, {
+          settings: { 'Comfy.VueNodes.Enabled': true },
+          objectInfo: agentSubgraphNodeDefs,
+          beforeNavigate: async (page) => {
+            await mockAgentTurnApi(page, {
+              message_id: MESSAGE_ID,
+              thread_id: THREAD_ID,
+              workflow_id: WORKFLOW_ID,
+            })
+          },
+        })
+        const saved = await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
+        await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, saved)
+        await loadSeedIntoActiveTab(page, subgraphWorkflow)
+        await attach(page, hostSocket, 'Expose the sampler steps', {
+          message: MESSAGE_ID,
+          thread: THREAD_ID,
+        })
+
+        const steps = page.getByRole('spinbutton', {
+          name: 'steps',
+          exact: true,
+        })
+        const seed = page.getByRole('spinbutton', {
+          name: 'seed',
+          exact: true,
+        })
+        const cfg = page.getByRole('spinbutton', { name: 'cfg', exact: true })
+
+        const promotion = host.appendPromotedInput({
+          ...PROMOTION,
+          hostValues: PROMOTED_VALUES,
+        })
+        hostSocket.send(promotion)
+        await expect(steps).toHaveValue(String(AGENT_STEPS))
+
+        await steps.fill(String(EDITED_STEPS))
+        await steps.blur()
+        await expect
+          .poll(() => documentShape(host).hostValues)
+          .toEqual(EDITED_VALUES)
+
+        await test.step(`the ${later} arrives before reconnecting`, async () => {
+          await after.deliver(host, hostSocket, promotion, page)
+          await expect(cfg).toHaveCount(after.cfgControls)
+          await expect(steps).toHaveCount(1)
+          await expect(steps).toHaveValue(String(EDITED_STEPS))
+          await expect(seed).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
+          expect(documentShape(host).hostValues).toEqual(after.hostValues)
+        })
+
+        const once = {
+          stepsDeclarations: 1,
+          declared: definition.inputs.length + after.declaredAdded,
+          intBoundaryLinks: 2,
+          hostValues: after.hostValues,
+        }
+        const savedName = `Live definition ${later}`
+        await new Topbar(page).saveWorkflowAs(savedName)
+        const content = saved.savedContent()
+        expect(content).toBeDefined()
+        expect(promotionShape(JSON.parse(content!) as WorkflowShape)).toEqual(
+          once,
+        )
+
+        await reopenAndReattach(page, hostSocket, saved, savedName)
+        await expect(steps).toHaveCount(1)
+        await expect(steps).toHaveValue(String(EDITED_STEPS))
+        await expect(seed).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
+        await expect(cfg).toHaveCount(after.cfgControls)
+        expect(documentShape(host)).toEqual(once)
+        expect(await liveShape(page)).toEqual({
+          stepsInputs: 1,
+          stepsLinks: 1,
+          hostSteps: 1,
         })
       })
     }
