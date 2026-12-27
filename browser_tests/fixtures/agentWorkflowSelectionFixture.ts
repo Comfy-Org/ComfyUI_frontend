@@ -1,16 +1,26 @@
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type { WorkflowSidebarFileResponse } from '@comfyorg/ingest-types'
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 type WorkflowSelection = {
+  expectCopyKeepsChat: (copy: {
+    name: string
+    copyId: string
+    prompt: string
+    followUp: string
+  }) => Promise<void>
   savedPaths: string[]
   savedWorkflowId: (name: string) => string | undefined
   addListedWorkflow: (workflow: CloudWorkflowEntry) => void
@@ -57,20 +67,42 @@ function moveSavedWorkflow(
 export const workflowSelectionTest = base.extend<{
   nodeDefinitions: Record<string, ComfyNodeDef> | undefined
   workflowSelectionFeatures: Partial<RemoteConfig> | undefined
+  workflowSelectionSettings: Record<string, unknown> | undefined
   workflowSelection: WorkflowSelection
 }>({
   nodeDefinitions: [undefined, { option: true }],
   workflowSelectionFeatures: [undefined, { option: true }],
+  workflowSelectionSettings: [undefined, { option: true }],
   workflowSelection: async (
-    { page, nodeDefinitions, workflowSelectionFeatures },
+    {
+      page,
+      nodeDefinitions,
+      workflowSelectionFeatures,
+      workflowSelectionSettings,
+    },
     use,
   ) => {
     if (nodeDefinitions)
       await page.route('**/api/object_info', (route) =>
         route.fulfill(jsonRoute(nodeDefinitions)),
       )
+    // Tab restore keys open tabs by the socket's client id, so a spec that
+    // turns it on needs a socket that reports one.
+    if (workflowSelectionSettings?.['Comfy.Workflow.Persist'] === true)
+      await page.routeWebSocket(/\/ws(?:\?|$)/, (socket) => {
+        socket.send(
+          JSON.stringify({
+            type: 'status',
+            data: {
+              sid: 'workflow-selection',
+              status: { exec_info: { queue_remaining: 0 } },
+            },
+          }),
+        )
+      })
     await bootAgentApp(page, true, {
       features: workflowSelectionFeatures,
+      settings: workflowSelectionSettings,
       objectInfo: nodeDefinitions ? 'server' : undefined,
     })
     const workflows: CloudWorkflowEntry[] = []
@@ -252,6 +284,29 @@ export const workflowSelectionTest = base.extend<{
       return route.fulfill({ status: 204 })
     })
     await use({
+      expectCopyKeepsChat: async ({ name, copyId, prompt, followUp }) => {
+        const panel = new AgentPanel(page)
+        const topbar = new Topbar(page)
+        await topbar.getWorkflowTab(name).click()
+        await expect(topbar.getActiveTab()).toHaveText(name)
+        await panel.expectUserMessages([prompt])
+        await panel.close()
+        await panel.open()
+        await panel.expectUserMessages([prompt])
+        const posted = page.waitForRequest(
+          (request) =>
+            request.method() === 'POST' &&
+            /\/api\/agent\/threads\/[^/]+\/messages$/.test(
+              new URL(request.url()).pathname,
+            ),
+        )
+        await panel.sendMessage(followUp)
+        const body = zAgentPostMessageRequest.parse(
+          (await posted).postDataJSON(),
+        )
+        expect(body.content).toBe(followUp)
+        expect(body.workflow_id).toBe(copyId)
+      },
       savedPaths,
       savedWorkflowId: (name) =>
         workflows.find((entry) => entry.name === name)?.id,

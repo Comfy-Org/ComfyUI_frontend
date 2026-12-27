@@ -502,19 +502,34 @@ test(
 )
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5064006564
-const openers = [
-  { via: 'tab', pick: (tab: Locator, _chip: Locator) => tab },
-  { via: 'chip', pick: (_tab: Locator, chip: Locator) => chip },
+const openers: {
+  via: string
+  open: (tab: Locator, chip: Locator, panel: AgentPanel) => Promise<void>
+}[] = [
+  { via: 'tab', open: (tab) => tab.click() },
+  { via: 'chip', open: (_tab, chip) => chip.click() },
+  {
+    via: 'history',
+    open: async (_tab, _chip, panel) => {
+      await panel.root
+        .getByRole('button', { name: enMessages.agent.showChatHistory })
+        .click()
+      await panel.root
+        .getByRole('region', { name: enMessages.agent.historyRecent })
+        .getByRole('button', { name: PROMPT, exact: true })
+        .click()
+    },
+  },
 ]
 
-for (const { via, pick } of openers) {
+for (const { via, open } of openers) {
   test(
     `keeps the Save As copy chat after opening the copy by its ${via}`,
     { tag: ['@cloud', '@agent'] },
     async ({ page, draft }) => {
       const { panel, topbar, chip, other, copyId, threadId } = draft
       const copyTab = topbar.getWorkflowTab(COPY)
-      await pick(copyTab, chip).click()
+      await open(copyTab, chip, panel)
       await expect(topbar.getActiveTab()).toHaveText(COPY)
 
       await topbar.getWorkflowTab(other).click()
