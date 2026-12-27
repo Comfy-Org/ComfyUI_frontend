@@ -206,6 +206,8 @@ interface ParkedCanvasWait {
   transport: AgentEventTransport
   /** Held tool calls whose outcome has not been copied yet. */
   callIds: Set<string>
+  /** Calls copied as not confirmed that a late operation can still confirm. */
+  unconfirmedCallIds: Set<string>
 }
 
 export interface InterruptedTurn {
@@ -922,42 +924,64 @@ export const useAgentConversationStore = defineStore(
       parked: ParkedCanvasWait,
       snapshot: AssistantMessage,
     ): void {
-      // Each held call's outcome is copied once, in the emit that settled
-      // it; a later emit never rewrites a call that settled earlier.
-      const settling = new Set(
-        toolPartsOf(snapshot.parts)
-          .filter(
-            (part) => part.state === 'done' && parked.callIds.has(part.callId),
-          )
-          .map((part) => part.callId),
-      )
-      for (const callId of settling) parked.callIds.delete(callId)
+      const settling = settledParkedCalls(parked, snapshot)
       if (settling.size > 0) {
         rememberParkedVerdicts(parked, snapshot, settling)
-        const local = knownChats
-          .get(parked.threadId)
-          ?.localTurns.find((turn) => turn.turnId === parked.turnId)
-        if (local)
-          local.message = withSettledCanvasParts(
-            local.message,
-            snapshot,
-            settling,
-          )
-        if (threadId.value === parked.threadId) {
-          const ids = new Set([snapshot.id, parked.turnId])
-          const hydratedId = hydratedTurnIds.get(parked.turnId)
-          if (hydratedId !== undefined) ids.add(hydratedId)
-          const index = messages.value.findIndex((m) => ids.has(m.id))
-          if (index >= 0)
-            messages.value[index] = withSettledCanvasParts(
-              messages.value[index],
-              snapshot,
-              settling,
-            )
-        }
+        copyParkedVerdicts(parked, snapshot, settling)
       }
-      if (!parked.transport.hasPendingCanvasSync())
+      if (!parked.transport.awaitsCanvasConfirmation())
         parkedCanvasWaits.delete(parked.transport)
+    }
+
+    /**
+     * Calls whose outcome this emit settles: a held call the first time it is
+     * done, or a timed-out call whose operation then landed.
+     */
+    function settledParkedCalls(
+      parked: ParkedCanvasWait,
+      snapshot: AssistantMessage,
+    ): Set<string> {
+      const settling = new Set<string>()
+      for (const part of toolPartsOf(snapshot.parts)) {
+        if (part.state !== 'done') continue
+        const { callId, canvasConfirmed } = part
+        if (parked.callIds.delete(callId)) {
+          settling.add(callId)
+          if (canvasConfirmed === false) parked.unconfirmedCallIds.add(callId)
+        } else if (
+          canvasConfirmed === true &&
+          parked.unconfirmedCallIds.delete(callId)
+        )
+          settling.add(callId)
+      }
+      return settling
+    }
+
+    function copyParkedVerdicts(
+      parked: ParkedCanvasWait,
+      snapshot: AssistantMessage,
+      settling: ReadonlySet<string>,
+    ): void {
+      const local = knownChats
+        .get(parked.threadId)
+        ?.localTurns.find((turn) => turn.turnId === parked.turnId)
+      if (local)
+        local.message = withSettledCanvasParts(
+          local.message,
+          snapshot,
+          settling,
+        )
+      if (threadId.value !== parked.threadId) return
+      const ids = new Set([snapshot.id, parked.turnId])
+      const hydratedId = hydratedTurnIds.get(parked.turnId)
+      if (hydratedId !== undefined) ids.add(hydratedId)
+      const index = messages.value.findIndex((m) => ids.has(m.id))
+      if (index >= 0)
+        messages.value[index] = withSettledCanvasParts(
+          messages.value[index],
+          snapshot,
+          settling,
+        )
     }
 
     function rememberParkedVerdicts(
@@ -1027,6 +1051,8 @@ export const useAgentConversationStore = defineStore(
       transport: AgentEventTransport,
     ): boolean {
       if (!transport.hasPendingCanvasSync()) return false
+      for (const other of parkedCanvasWaits.keys())
+        if (!other.awaitsCanvasConfirmation()) parkedCanvasWaits.delete(other)
       for (const [other, parked] of parkedCanvasWaits) {
         if (
           other === transport ||
@@ -1042,6 +1068,7 @@ export const useAgentConversationStore = defineStore(
         turnId: owner.messageId,
         transport,
         callIds: new Set(transport.heldCanvasCallIds()),
+        unconfirmedCallIds: new Set(),
       })
       transport.releaseUncorrelatedCanvasSync()
       return parkedCanvasWaits.has(transport)
@@ -2451,7 +2478,7 @@ export const useAgentConversationStore = defineStore(
       }
       for (const transport of parkedCanvasWaits.keys()) {
         transport.notifyCanvasCaughtUp(evidence)
-        if (!transport.hasPendingCanvasSync())
+        if (!transport.awaitsCanvasConfirmation())
           parkedCanvasWaits.delete(transport)
       }
       for (const entry of backgroundTurns.values())

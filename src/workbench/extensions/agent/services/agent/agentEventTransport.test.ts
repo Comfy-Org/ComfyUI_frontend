@@ -15,7 +15,10 @@ import {
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import type { AgentChatEvent, CanvasSyncEvidence } from './agentEventTransport'
-import { createAgentEventTransport } from './agentEventTransport'
+import {
+  createAgentEventTransport,
+  LATE_CANVAS_CONFIRMATION_MS,
+} from './agentEventTransport'
 import type {
   AssistantMessage,
   TextPart,
@@ -2669,6 +2672,83 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
     expect(toolParts(message)[0].ok).toBeUndefined()
     expect(emit).toHaveBeenCalledTimes(callsAfterDispose)
+  })
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066221694
+  describe('an operation that lands after the canvas wait timed out', () => {
+    const correlation = { workflow_id: WORKFLOW_ID, op_ids: ['op-add'] }
+
+    function timedOut() {
+      const message = createAssistantMessage(T)
+      const emit = vi.fn<(m: AssistantMessage) => void>()
+      const transport = createAgentEventTransport(
+        message,
+        emit,
+        () => 'awaiting',
+      )
+      transport.ingest(
+        toolCall('add_node', 'success', 'write', undefined, correlation),
+      )
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(toolParts(message)[0]).toMatchObject({
+        state: 'done',
+        canvasConfirmed: false,
+      })
+      return { message, emit, transport }
+    }
+
+    it('confirms the call when its operation lands', () => {
+      const { message, emit, transport } = timedOut()
+      expect(transport.awaitsCanvasConfirmation()).toBe(true)
+
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence(WORKFLOW_ID, ['op-add']),
+      )
+
+      expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: true })
+      expect(toolParts(emit.mock.calls.at(-1)![0])[0]).toMatchObject({
+        canvasConfirmed: true,
+      })
+      expect(transport.awaitsCanvasConfirmation()).toBe(false)
+    })
+
+    it('stays not confirmed on a different operation', () => {
+      const { message, transport } = timedOut()
+
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence(WORKFLOW_ID, ['op-other']),
+      )
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence('other-workflow', ['op-add']),
+      )
+
+      expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: false })
+    })
+
+    it('stops waiting once the late window has passed', () => {
+      const { message, transport } = timedOut()
+
+      vi.advanceTimersByTime(LATE_CANVAS_CONFIRMATION_MS)
+      expect(transport.awaitsCanvasConfirmation()).toBe(false)
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence(WORKFLOW_ID, ['op-add']),
+      )
+
+      expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: false })
+    })
+
+    it('stops waiting when disposed', () => {
+      const { message, emit, transport } = timedOut()
+
+      transport.dispose()
+      const callsAfterDispose = emit.mock.calls.length
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence(WORKFLOW_ID, ['op-add']),
+      )
+
+      expect(transport.awaitsCanvasConfirmation()).toBe(false)
+      expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: false })
+      expect(emit).toHaveBeenCalledTimes(callsAfterDispose)
+    })
   })
 })
 

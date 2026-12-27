@@ -118,6 +118,8 @@ export interface CanvasSyncEvidence {
 
 const MAX_OBSERVED_CANVAS_WORKFLOWS = 8
 const MAX_OBSERVED_CANVAS_OPS_PER_WORKFLOW = 512
+/** How long a correlated call that timed out can still be confirmed. */
+export const LATE_CANVAS_CONFIRMATION_MS = 10 * 60_000
 
 interface PendingCanvasSync {
   timer: ReturnType<typeof setTimeout>
@@ -127,6 +129,11 @@ interface PendingCanvasSync {
 interface CanvasCorrelation {
   workflowId: string
   opIds: ReadonlySet<string>
+}
+
+interface LateCanvasConfirmation {
+  correlation: CanvasCorrelation
+  expiresAt: number
 }
 
 export interface TurnWaitEpisodeSeed {
@@ -151,6 +158,11 @@ export interface AgentEventTransport {
   releaseUncorrelatedCanvasSync: () => void
   /** Call ids of the tool-call parts still held pending canvas catch-up. */
   heldCanvasCallIds: () => string[]
+  /**
+   * Whether a held part, or a correlated part that timed out within
+   * `LATE_CANVAS_CONFIRMATION_MS`, can still be settled by canvas catch-up.
+   */
+  awaitsCanvasConfirmation: () => boolean
   /**
    * Tears the transport down for a reason other than natural completion
    * (abort, drop, reset, hydrate). Flushes any tool-call parts held pending
@@ -235,6 +247,7 @@ export function createAgentEventTransport(
   let settled = false
   let lastTabTargetKey: string | undefined
   const pendingCanvasSync = new Map<ToolPart, PendingCanvasSync>()
+  const lateCanvasConfirmations = new Map<ToolPart, LateCanvasConfirmation>()
   const observedCanvasOps = new Map<string, Set<string>>()
   const canvasSyncOutcomeAtStart =
     initialCanvasSyncOutcomeCount ?? getCanvasSyncOutcomeCount()
@@ -244,6 +257,7 @@ export function createAgentEventTransport(
     const pending = pendingCanvasSync.get(part)
     if (pending !== undefined) clearTimeout(pending.timer)
     pendingCanvasSync.delete(part)
+    lateCanvasConfirmations.delete(part)
   }
 
   function observedCanvasOutcome(
@@ -324,12 +338,36 @@ export function createAgentEventTransport(
         changed = true
       }
     }
+    if (evidence !== undefined && confirmLateCanvasSync()) changed = true
     if (!changed) return
     emit(snapshotMessage(message))
   }
 
+  function pruneLateCanvasConfirmations(): void {
+    const now = Date.now()
+    for (const [part, late] of lateCanvasConfirmations)
+      if (late.expiresAt <= now) lateCanvasConfirmations.delete(part)
+  }
+
+  function confirmLateCanvasSync(): boolean {
+    pruneLateCanvasConfirmations()
+    let changed = false
+    for (const [part, late] of lateCanvasConfirmations) {
+      if (!correlationObserved(late.correlation)) continue
+      lateCanvasConfirmations.delete(part)
+      part.canvasConfirmed = true
+      changed = true
+    }
+    return changed
+  }
+
   function hasPendingCanvasSync(): boolean {
     return pendingCanvasSync.size > 0
+  }
+
+  function awaitsCanvasConfirmation(): boolean {
+    pruneLateCanvasConfirmations()
+    return pendingCanvasSync.size > 0 || lateCanvasConfirmations.size > 0
   }
 
   function heldCanvasCallIds(): string[] {
@@ -360,6 +398,7 @@ export function createAgentEventTransport(
 
   function dispose(): void {
     settled = true
+    lateCanvasConfirmations.clear()
     const toolDraftRemoved = dropToolDrafts()
     if (hasPendingCanvasSync()) flushPendingCanvasSync()
     else if (toolDraftRemoved) emit(snapshotMessage(message))
@@ -439,14 +478,26 @@ export function createAgentEventTransport(
       })
       return true
     }
+    holdForCanvasSync(part, correlation)
+    return true
+  }
+
+  function holdForCanvasSync(
+    part: ToolPart,
+    correlation: CanvasCorrelation | undefined,
+  ): void {
     pendingCanvasSync.set(part, {
       correlation,
       timer: setTimeout(() => {
         settlePendingCanvasSync(part, { canvasConfirmed: false })
+        if (correlation !== undefined)
+          lateCanvasConfirmations.set(part, {
+            correlation,
+            expiresAt: Date.now() + LATE_CANVAS_CONFIRMATION_MS,
+          })
         emit(snapshotMessage(message))
       }, STALE_AFTER_MS),
     })
-    return true
   }
 
   function isCompletedToolReplay(data: AgentToolCallEvent['data']): boolean {
@@ -899,6 +950,7 @@ export function createAgentEventTransport(
     notifyCanvasCaughtUp,
     releaseUncorrelatedCanvasSync,
     heldCanvasCallIds,
+    awaitsCanvasConfirmation,
     hasPendingCanvasSync,
     dispose,
     retireAskPart,

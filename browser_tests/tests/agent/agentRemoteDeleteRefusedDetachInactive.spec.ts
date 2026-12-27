@@ -894,6 +894,57 @@ test.describe(
       })
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066221694
+    test('a deletion that lands after the canvas wait went stale reads as worked, also on reopening', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const held = await pruneHeldTurn(
+        page,
+        agentFlagEnabled,
+        'other-tab',
+        () => page.clock.install(),
+      )
+      const topbar = new Topbar(page)
+
+      await test.step('back on the workflow, the reopened chat waits on the refusing view', async () => {
+        const attempts = await leaveAttempts(page)
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect.poll(() => leaveAttempts(page)).toBeGreaterThan(attempts)
+        await held.agentPanel.newChatButton.click()
+        await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
+        await expect(held.worked).toBeVisible({ timeout: 10_000 })
+      })
+
+      await test.step('the wait goes stale while the view still refuses', async () => {
+        await page.clock.fastForward(STALE_AFTER_MS + 1)
+        await expect(held.notConfirmed).toBeVisible()
+        await expect(held.hostNode).toBeVisible()
+      })
+
+      await test.step('closing the view lands the deletion and clears the warning', async () => {
+        await closeStuckView(page)
+        await expect(held.hostNode).toBeHidden()
+        await expect(held.nodes.nodes).toHaveCount(0)
+        await expect(held.worked).toBeVisible()
+        await expect(held.notConfirmed).toHaveCount(0)
+      })
+
+      await test.step('reopening the chat from history keeps the canvas confirmation', async () => {
+        await held.agentPanel.newChatButton.click()
+        await expect(held.worked).toHaveCount(0)
+        await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
+        await expect(held.worked).toBeVisible({ timeout: 10_000 })
+        await expect(held.notConfirmed).toHaveCount(0)
+        await held.worked.click()
+        await expect(
+          page.getByTitle(enMessages.agent.canvasConfirmed, { exact: true }),
+        ).toBeVisible()
+      })
+    })
+
     test('a deletion the canvas never took stays not confirmed on reopening, until the account changes', async ({
       page,
       agentFlagEnabled,

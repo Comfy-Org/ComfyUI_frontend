@@ -5,6 +5,7 @@ import { nextTick, watch } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type {
   AgentMessages,
   TurnId,
@@ -18,6 +19,7 @@ import type {
   AgentChatEvent,
   CanvasSyncEvidence,
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
+import { LATE_CANVAS_CONFIRMATION_MS } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { askIdOf } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
@@ -7480,5 +7482,87 @@ describe('a canvas confirmation held across leaving the conversation', () => {
     store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
 
     expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066221694
+  describe('when the operation lands after the wait timed out', () => {
+    function timedOutAfterReopen(
+      store: ReturnType<typeof useAgentConversationStore>,
+    ): void {
+      heldTurn(store)
+      store.reset()
+      reopen(store)
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(canvasConfirmed(store)).toBe(false)
+    }
+
+    it('confirms the call and keeps it on reopening', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      expect(canvasConfirmed(store)).toBe(true)
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(true)
+    })
+
+    it('confirms the call when it landed while another conversation was open', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.reset()
+      store.setThreadId('other')
+      store.hydrate([])
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      store.reset()
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(true)
+    })
+
+    it('keeps the warning when a different operation lands', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(false)
+    })
+
+    it('keeps the warning when the operation lands after the late window', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      vi.advanceTimersByTime(LATE_CANVAS_CONFIRMATION_MS)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(false)
+    })
+
+    it('does not confirm another conversation with the same turn and call ids', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.reset()
+      reopen(store, 'other')
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+      expect(canvasConfirmed(store)).toBeUndefined()
+    })
+
+    it('stops waiting after an account change', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.reset()
+      store.resetForAccountChange()
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBeUndefined()
+    })
   })
 })
