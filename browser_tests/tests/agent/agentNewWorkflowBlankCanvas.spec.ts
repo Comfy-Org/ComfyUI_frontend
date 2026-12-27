@@ -244,7 +244,6 @@ function addNode(
   ])
 }
 
-/** The active tab's workflow path and whether it is still temporary. */
 function activeIdentity(page: Page) {
   return page.evaluate(() => {
     const store = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -256,10 +255,6 @@ function activeIdentity(page: Page) {
   })
 }
 
-/**
- * Fails the followed workflow's first save when asked, then holds the next
- * acknowledgement until `release` is called, so it lands after the tab closes.
- */
 async function holdOriginalSave(page: Page, failFirst: boolean) {
   let attempts = 0
   let release!: () => void
@@ -288,10 +283,6 @@ async function holdOriginalSave(page: Page, failFirst: boolean) {
 
 const BLANK = { nodes: [], definitions: [], savedDefinitions: [] }
 
-/**
- * Whether the app has taken the closed workflow's late save: the workflow at
- * `path` is persisted and unmodified and the store is idle.
- */
 function closedSaveSettled(page: Page, path: string) {
   return page.evaluate((path) => {
     const store = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -566,7 +557,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
     const lateSaves = [
       {
         label: 'retried',
@@ -641,8 +631,6 @@ test.describe(
         await test.step('the late acknowledgement leaves the blank tab clear', async () => {
           save.release()
           await expect.poll(() => bodies.has(originalPath)).toBe(true)
-          // Assert only after the app has taken the acknowledgement; until
-          // then the blank tab is trivially clear.
           await expect
             .poll(() => closedSaveSettled(page, originalPath), {
               message: 'the closed workflow takes the late save',
@@ -659,8 +647,6 @@ test.describe(
           await expect.poll(() => topbar.getTabNames()).toEqual([blankName])
         })
 
-        // The checks above pass as soon as they start, so a prior graph that
-        // reaches the blank tab later is caught by what the user saves.
         const savedBlank = {
           path: 'workflows/blank1617-0.json',
           temporary: false,
