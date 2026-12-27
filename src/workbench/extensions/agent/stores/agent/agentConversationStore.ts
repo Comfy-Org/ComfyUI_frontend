@@ -2369,7 +2369,16 @@ export const useAgentConversationStore = defineStore(
         unreconciled.transport.hasPendingCanvasSync()
       )
         return
-      settledActiveTransports.delete(unreconciled.transport)
+      const { transport, turn, messageId } = unreconciled
+      settledActiveTransports.delete(transport)
+      // Reconcile history now. A late operation may update only its tool
+      // verdict, never republish the pre-recovery transcript.
+      if (parkCanvasWait(turn, transport)) {
+        const parked = parkedCanvasWaits.get(transport)
+        const message = messages.value.find((row) => row.id === messageId)
+        if (parked && message)
+          rememberParkedVerdicts(parked, message, parked.unconfirmedCallIds)
+      }
       unreconciled.announced = true
       void snapshotTurnSettled.trigger(unreconciled.turn)
     }

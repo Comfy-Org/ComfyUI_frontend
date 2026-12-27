@@ -1,4 +1,5 @@
 import { agentConsentTelemetryTest as telemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
+import { savedChatTest } from '@e2e/tests/agent/agentActivationConsentFixture'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
@@ -76,7 +77,11 @@ test.describe(
       await expect(agentPanel.userMessageBubbles).toHaveText([
         'Build a product photo workflow',
       ])
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5065034224
       await page.keyboard.press('Escape')
+      await expect(
+        agentPanel.root.getByText(enMessages.agent.consent.skippedSend),
+      ).toBeVisible()
 
       await expect(dialog).toHaveCount(0)
       expect(postedMessages).toHaveLength(0)
@@ -94,7 +99,52 @@ test.describe(
     })
 
     // FRONT-4420: https://linear.app/comfyorg/issue/FRONT-4420
-    test('withdraws a held send when consent is skipped and posts once after a later accept', async ({
+    // https://linear.app/comfyorg/issue/FRONT-5473
+    test('FRONT-5473 forgets Skip when the draft is discarded', async ({
+      agentPanel,
+      comfyPage,
+      postedMessages,
+    }) => {
+      const { topbar } = comfyPage.menu
+      const dialog = comfyPage.page.getByRole('dialog', {
+        name: enMessages.agent.consent.title,
+      })
+      const notice = agentPanel.root.getByRole('status').filter({
+        hasText: enMessages.agent.consent.skippedSend,
+      })
+      await agentPanel.composer.fill('Build a product photo workflow')
+      await agentPanel.sendButton.click()
+      await dialog
+        .getByRole('button', { name: enMessages.agent.consent.reject })
+        .click()
+      await expect(notice).toBeVisible()
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5066234252
+      await agentPanel.composer.click()
+      await comfyPage.page.keyboard.press('ControlOrMeta+a')
+      await comfyPage.page.keyboard.press('Backspace')
+      await expect(agentPanel.composer).toHaveText('')
+      await expect(agentPanel.userMessageBubbles).toHaveCount(0)
+      expect(postedMessages).toHaveLength(0)
+      await expect(agentPanel.sendButton).toBeDisabled()
+      await expect.soft(notice).toHaveCount(0)
+      await agentPanel.composer.fill('Explain the selected node')
+      await expect.soft(notice).toHaveCount(0)
+      await topbar.newWorkflowButton.click()
+      await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
+      await comfyPage.newTabStart.dismiss()
+      await expect(notice).toHaveCount(0)
+      await topbar.getTab(0).click()
+      await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
+      await expect(agentPanel.composer).toHaveText('Explain the selected node')
+      await expect(notice).toHaveCount(0)
+      await agentPanel.sendButton.click()
+      await expect(dialog).toBeVisible()
+      expect(postedMessages).toHaveLength(0)
+    })
+
+    // https://linear.app/comfyorg/issue/FRONT-5473
+    test('FRONT-5473 explains a skipped send and posts once after consent', async ({
+      acceptedTurns,
       agentPanel,
       comfyPage,
       postedMessages,
@@ -117,10 +167,19 @@ test.describe(
         'Build a product photo workflow',
       )
       await expect(agentPanel.sendingSpinner).toHaveCount(0)
+      await expect(agentPanel.sendButton).toBeEnabled()
+      const notice = agentPanel.root.getByRole('status').filter({
+        hasText:
+          'The Agent needs your OK before it can reply. Send again to choose.',
+      })
+      await expect.soft(notice).toBeVisible()
+      expect(acceptedTurns).toHaveLength(0)
       expect(postedMessages).toHaveLength(0)
 
       await agentPanel.sendButton.click()
       await expect(dialog).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      expect(acceptedTurns).toHaveLength(0)
       await dialog
         .getByRole('button', { name: enMessages.agent.consent.accept })
         .click()
@@ -131,6 +190,7 @@ test.describe(
       ])
       await expect(agentPanel.composer).toHaveText('')
       expect(postedMessages).toHaveLength(1)
+      await expect.poll(() => acceptedTurns.length).toBe(1)
     })
   },
 )
@@ -394,3 +454,48 @@ test.describe(
     })
   },
 )
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121
+savedChatTest.describe('Saved chat consent', { tag: ['@cloud', '@ui'] }, () => {
+  savedChatTest.use({
+    agentConsentAccepted: false,
+    initialLocalStorage: {
+      'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
+        'true',
+      'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+    },
+  })
+  savedChatTest(
+    'FRONT-5473 keeps Skip out of another saved draft',
+    async ({ agentPanel, comfyPage, postedMessages }) => {
+      const { page } = comfyPage
+      const dialog = page.getByRole('dialog', {
+        name: enMessages.agent.consent.title,
+      })
+      const notice = agentPanel.root
+        .getByRole('status')
+        .filter({ hasText: enMessages.agent.consent.skippedSend })
+      await agentPanel.openChatFromHistory('Saved chat')
+      await agentPanel.expectUserMessages(['Build a duck'])
+      await agentPanel.composer.fill('Saved draft')
+      await agentPanel.newChatButton.click()
+      await expect(agentPanel.composer).toHaveText('')
+      await agentPanel.composer.fill('Another request')
+      await agentPanel.sendButton.click()
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(agentPanel.composer).toHaveText('Another request')
+      await expect(notice).toBeVisible()
+      await agentPanel.sendButton.click()
+      await dialog
+        .getByRole('button', { name: enMessages.agent.consent.reject })
+        .click()
+      await expect(notice).toBeVisible()
+      await agentPanel.openChatFromHistory('Saved chat')
+      await expect(agentPanel.composer).toHaveText('Saved draft')
+      await expect(notice).toHaveCount(0)
+      expect(postedMessages).toHaveLength(0)
+    },
+  )
+})

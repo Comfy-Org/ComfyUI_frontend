@@ -77,6 +77,7 @@ import {
   agentBoundWorkflowActiveKey,
   agentBoundWorkflowIdKey,
 } from './components/agent/agentBoundWorkflowId'
+import AgentConsentSkippedNotice from './components/agent/AgentConsentSkippedNotice.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
 import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
@@ -394,6 +395,7 @@ const {
   cloudWorkflowListingForSend,
   forgetCloudWorkflowId,
   cloudIdFor,
+  ownCloudIdFor,
   authoritativeCloudIdFor,
   nonStaleBoundCloudIdFor,
   persistedCloudIdFor,
@@ -555,7 +557,7 @@ const selectedTargetTab = computed<ActiveTab | null>(() => {
 
 const editableWorkflowId = computed(() => {
   const target = selectedTarget.value
-  return target ? cloudIdFor(target) : undefined
+  return target ? ownCloudIdFor(target) : undefined
 })
 
 const workflowNavigation = useAgentWorkflowNavigation({
@@ -1553,6 +1555,8 @@ function onCopyMarkdown(id: string): void {
 }
 
 const {
+  consentSkipped,
+  queuedConsentSkipped,
   ensureSendAllowed,
   ensureRetryAllowed,
   sendWithFundsRecheck,
@@ -1770,7 +1774,18 @@ function onDeleteHistory(id: string): void {
   void deleteChat(id)
 }
 
+watch(
+  chatDrafts.draftKey,
+  () => {
+    consentSkipped.value = false
+    queuedConsentSkipped.value = false
+  },
+  { flush: 'sync' },
+)
+
 function resetComposerForChatSwitch(): void {
+  consentSkipped.value = false
+  queuedConsentSkipped.value = false
   dropProvisionalTitleUnlessPending()
   const canceled = composerStore.cancelGateHold()
   if (canceled !== null)
@@ -2346,6 +2361,10 @@ watch(
         />
       </template>
       <template #composerNotice>
+        <AgentConsentSkippedNotice
+          :visible="consentSkipped"
+          :queued="queuedConsentSkipped"
+        />
         <AgentErrorReportUnavailableNotice
           :visible="composerStore.errorReportMissing"
         />

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
@@ -56,7 +56,7 @@ describe('ActivityTrace', () => {
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5065566959
   describe('canvas confirmation', () => {
-    const confirmedTitle = 'Confirmed on your canvas'
+    const confirmed = 'Confirmed on your canvas'
 
     function deletion(outcome: Partial<ToolPart> = {}): ToolPart {
       return {
@@ -72,7 +72,10 @@ describe('ActivityTrace', () => {
 
     it('marks a single confirmed call as confirmed on the canvas', () => {
       renderTrace([deletion()])
-      expect(screen.getByTitle(confirmedTitle)).toBeTruthy()
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066221704
+      const item = screen.getByRole('listitem')
+      expect(within(item).getByText(confirmed)).toBeTruthy()
+      expect(screen.queryByTitle(confirmed)).toBeNull()
     })
 
     it.for([
@@ -81,7 +84,7 @@ describe('ActivityTrace', () => {
       { name: 'failed', outcome: { ok: false } },
     ])('makes no confirmation claim for a call $name', ({ outcome }) => {
       renderTrace([deletion(outcome)])
-      expect(screen.queryByTitle(confirmedTitle)).toBeNull()
+      expect(screen.queryByText(confirmed)).toBeNull()
     })
 
     it('makes no confirmation claim for a group mixing a confirmed and an unknown call', () => {
@@ -90,7 +93,7 @@ describe('ActivityTrace', () => {
         deletion({ callId: 'delete-2', canvasConfirmed: undefined }),
       ])
       expect(screen.getByText('×2')).toBeTruthy()
-      expect(screen.queryByTitle(confirmedTitle)).toBeNull()
+      expect(screen.queryByText(confirmed)).toBeNull()
     })
   })
 

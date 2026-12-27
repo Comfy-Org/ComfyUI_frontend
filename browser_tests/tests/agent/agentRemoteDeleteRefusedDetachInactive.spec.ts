@@ -216,6 +216,13 @@ async function runTwoBackgroundDetachCycles(
   })
 }
 
+/** The visible "confirmed on your canvas" line in the expanded trace. */
+function canvasConfirmation(page: Page) {
+  return page
+    .getByTestId('agent-activity-trace')
+    .getByText(enMessages.agent.canvasConfirmed, { exact: true })
+}
+
 /**
  * A successful agent delete reported while a view inside the definition still
  * refuses it. The turn has not finished yet.
@@ -226,6 +233,7 @@ async function holdRefusedDelete(
   ids: TurnIds = BOUND_TURN,
   routeHistory?: (page: Page) => Promise<void>,
   beforeToolCall?: () => Promise<void>,
+  wrongOperation = false,
 ) {
   const host = agentSubgraphHostDoc()
   const socket = new AgentFollowerHostSocket(
@@ -276,7 +284,7 @@ async function holdRefusedDelete(
       status: 'success',
       duration_ms: 90,
       workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
-      op_ids: opIds,
+      op_ids: wrongOperation ? ['11111111111111111111111111111111'] : opIds,
       thread_id: ids.threadId,
       message_id: ids.messageId,
     },
@@ -529,6 +537,57 @@ test.describe(
       await expect(held.nodes.nodes).toHaveCount(1)
       await expect(held.notConfirmed).toBeVisible()
       await expect(held.worked).toHaveCount(0)
+    })
+
+    // Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084
+    test('returning with the refusing view still open, then closing it, replays the deletion', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const host = agentSubgraphHostDoc()
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+        'hold',
+      )
+      await socket.install()
+      const nodes = new VueNodeHelpers(page)
+      const hostNode = nodes.getNodeLocator(HOST_ID)
+      const topbar = new Topbar(page)
+
+      await test.step('a view inside the definition refuses the agent delete', async () => {
+        await openBoundWorkflow(page, agentFlagEnabled, socket)
+        await expect(hostNode).toBeVisible()
+        await openStuckView(page)
+        socket.send(host.apply([deleteNode(AGENT_SUBGRAPH_HOST_ID)]))
+        await expect.poll(() => leaveAttempts(page)).toBe(2)
+        await expect(hostNode).toBeVisible()
+      })
+
+      await test.step('switching away and back retries while the view still refuses', async () => {
+        await topbar.newWorkflowButton.click()
+        await expect(topbar.tabs).toHaveCount(2)
+        await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        const attemptsBefore = await leaveAttempts(page)
+        const subscribesBefore = socket.subscribeCount()
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect
+          .poll(() => socket.subscribeCount())
+          .toBeGreaterThan(subscribesBefore)
+        await expect
+          .poll(() => leaveAttempts(page))
+          .toBeGreaterThan(attemptsBefore)
+        await expect(hostNode).toBeVisible()
+      })
+
+      await test.step('closing the view replays the deletion', async () => {
+        await closeStuckView(page)
+        await expect(hostNode).toBeHidden()
+        await expect(nodes.nodes).toHaveCount(0)
+      })
     })
 
     test('two background detaches keep a node pasted while a replacement waits', async ({
@@ -953,6 +1012,71 @@ test.describe(
   'Agent canvas verdict that lands after server history replaced the turn',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5067169992
+    for (const operation of [
+      { name: 'matching', wrong: false, verdict: 'worked', confirmations: 1 },
+      { name: 'wrong', wrong: true, verdict: 'notConfirmed', confirmations: 0 },
+    ] as const) {
+      test(`missed socket event, late delete with ${operation.name} operation`, async ({
+        page,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120_000)
+        const history = serverHistoryRoute()
+        const held = await holdRefusedDelete(
+          page,
+          agentFlagEnabled,
+          PRUNED_TURN,
+          history.route,
+          () => page.clock.install(),
+          operation.wrong,
+        )
+        const panel = new AgentPanel(page)
+        await held.socket.waitForDelivery()
+        const count = held.socket.connectionCount()
+        await held.socket.disconnect()
+        await expect
+          .poll(() => held.socket.connectionCount(), { timeout: 15000 })
+          .toBeGreaterThan(count)
+        history.state.served = true
+        await held.finishTurn()
+        await expect(held.notConfirmed).toBeVisible()
+        await page.clock.fastForward(STALE_AFTER_MS + 1)
+        const recovered = panel.root.getByText('Deleted the subgraph.', {
+          exact: true,
+        })
+        await expect(recovered).toBeVisible()
+        await expect(held.hostNode).toBeVisible()
+        await closeStuckView(page)
+        await expect(held.hostNode).toBeHidden()
+        const verdict = held[operation.verdict]
+        await expect(verdict).toBeVisible()
+        await expect(recovered).toBeVisible()
+        await panel.newChatButton.click()
+        await expect(recovered).toHaveCount(0)
+        await panel.openChatFromHistory(PRUNED_CHAT_TITLE)
+        await expect(recovered).toBeVisible()
+        await expect(verdict).toBeVisible()
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066221704
+        // Keyboard only: the confirmation must be visible text in the trace,
+        // not a hover tooltip.
+        await verdict.press('Enter')
+        const trace = page.getByTestId('agent-activity-trace')
+        await expect(trace).toBeVisible()
+        await expect(
+          trace.getByRole('listitem').filter({
+            has: page.getByText(enMessages.agent.canvasConfirmed, {
+              exact: true,
+            }),
+          }),
+        ).toHaveCount(operation.confirmations)
+        await expect(
+          canvasConfirmation(page).filter({ visible: true }),
+        ).toHaveCount(operation.confirmations)
+        await expect(verdict).toBeVisible()
+      })
+    }
+
     test('a deletion confirmed after the turn was replaced reads as worked on reopening', async ({
       page,
       agentFlagEnabled,
@@ -996,9 +1120,7 @@ test.describe(
         await expect(held.worked).toHaveCount(0)
         await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
         await held.worked.click()
-        await expect(
-          page.getByTitle(enMessages.agent.canvasConfirmed, { exact: true }),
-        ).toBeVisible()
+        await expect(canvasConfirmation(page)).toBeVisible()
       })
     })
 
@@ -1036,7 +1158,7 @@ test.describe(
       const trace = page.getByTestId('agent-activity-trace')
       await expect(trace).toBeVisible()
       await expect(
-        trace.getByTitle(enMessages.agent.canvasConfirmed, { exact: true }),
+        canvasConfirmation(page).filter({ visible: true }),
       ).toHaveCount(0)
 
       await test.step('once the wait goes stale the same row reads not confirmed', async () => {
@@ -1095,9 +1217,7 @@ test.describe(
         await expect(held.worked).toBeVisible({ timeout: 10_000 })
         await expect(held.notConfirmed).toHaveCount(0)
         await held.worked.click()
-        await expect(
-          page.getByTitle(enMessages.agent.canvasConfirmed, { exact: true }),
-        ).toBeVisible()
+        await expect(canvasConfirmation(page)).toBeVisible()
       })
     })
 

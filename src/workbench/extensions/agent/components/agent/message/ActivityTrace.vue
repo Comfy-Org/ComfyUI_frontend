@@ -118,18 +118,18 @@ function toolLabelClass(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   )
 }
 
-function titleOf(
-  row: Extract<ActivityRow, { kind: 'tool' }>,
-): string | undefined {
-  // A grouped row can include calls for which history has no verdict.
-  if (
+/**
+ * Shown as visible text under the label, so keyboard, touch and screen-reader
+ * users get it without hovering. A grouped row can include calls for which
+ * history has no verdict, so only a single confirmed call qualifies.
+ */
+function isCanvasConfirmed(row: Extract<ActivityRow, { kind: 'tool' }>) {
+  return (
     row.count === 1 &&
     row.state === 'done' &&
     row.ok === true &&
     row.canvasConfirmed === true
   )
-    return t('agent.canvasConfirmed')
-  return row.download ? labelOf(row) : undefined
 }
 
 function rowSignature(row: ActivityRow): string {
@@ -187,9 +187,18 @@ function rowSignature(row: ActivityRow): string {
           >
         </div>
         <template v-else>
-          <span :class="toolLabelClass(row)" :title="titleOf(row)">{{
-            labelOf(row)
-          }}</span>
+          <div class="flex min-w-0 flex-col">
+            <span
+              :class="toolLabelClass(row)"
+              :title="row.download ? labelOf(row) : undefined"
+              >{{ labelOf(row) }}</span
+            >
+            <span
+              v-if="isCanvasConfirmed(row)"
+              class="text-xs text-muted-foreground"
+              >{{ t('agent.canvasConfirmed') }}</span
+            >
+          </div>
           <span
             v-if="row.count > 1"
             class="mt-0.5 shrink-0 text-xs text-muted-foreground"
