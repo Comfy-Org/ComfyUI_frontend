@@ -258,6 +258,14 @@ function hostWithRestoredSink(id: number): HostDoc {
   return host
 }
 
+/** Applies each batch of `frames` as its own host frame, in order. */
+function applyFrames(
+  host: HostDoc,
+  frames: readonly Parameters<HostDoc['apply']>[0][],
+): void {
+  for (const ops of frames) host.apply(ops)
+}
+
 function feedSink(host: HostDoc, sinkId: number, linkId: number): HostFrame {
   return host.apply([
     {
@@ -781,10 +789,17 @@ test.describe(
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064601144
-    for (const { arm, readdedId, layout } of [
+    const rootRemoval = {
+      op: 'delete_node' as const,
+      node_id: 50,
+      removed_links: [],
+    }
+    for (const { arm, readdedId, alone, withAddition, layout } of [
       {
         arm: 'an undo restores the deleted sink',
         readdedId: LOWER_ID,
+        alone: [[rootRemoval]],
+        withAddition: [],
         layout: (fed: boolean) => [
           { pos: round(UPPER_POS), stale: false, fed: false },
           { pos: round(LOWER_POS), stale: true, fed },
@@ -793,6 +808,19 @@ test.describe(
       {
         arm: 'a peer adds a sink under a deleted root id at its position',
         readdedId: 50,
+        alone: [[rootRemoval]],
+        withAddition: [],
+        layout: (fed: boolean) => [
+          { pos: round(UPPER_POS), stale: false, fed: false },
+          { pos: round(LOWER_POS), stale: false, fed },
+          { pos: round(LOWER_POS), stale: true, fed: false },
+        ],
+      },
+      {
+        arm: 'a peer adds a sink at its position in the batch that deletes the root id',
+        readdedId: 50,
+        alone: [],
+        withAddition: [rootRemoval],
         layout: (fed: boolean) => [
           { pos: round(UPPER_POS), stale: false, fed: false },
           { pos: round(LOWER_POS), stale: false, fed },
@@ -826,7 +854,7 @@ test.describe(
             node: rootSink,
           },
         ])
-        doc.apply([{ op: 'delete_node', node_id: 50, removed_links: [] }])
+        applyFrames(doc, alone)
         doc.apply([
           {
             op: 'delete_node',
@@ -847,7 +875,7 @@ test.describe(
         const readded = addSink(LOWER_ID)
         Object.assign(readded, { node_id: readdedId })
         Object.assign(readded.node, { id: readdedId })
-        doc.apply([readded])
+        doc.apply([...withAddition, readded])
         const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
         const sinks = (page: Page) =>
           page.evaluate((renumberedId) => {
@@ -880,6 +908,138 @@ test.describe(
           await fresh.close()
         }
       })
+
+    test('a renumbered sink stays one sink when the other subgraph that held its id last deleted it through a second instance', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const RENUMBERED_ID = 15
+      const PROMPT_ID = 10
+      const SINK_ID = 50
+      const otherId = '7c1a5e2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c'
+      const instance = (workflow: typeof seed, id: number) =>
+        ({
+          ...structuredClone(workflow.nodes[0]),
+          id,
+          type: otherId,
+          pos: [40, id * 40],
+          inputs: [],
+          outputs: [],
+          widgets_values: [],
+        }) as unknown as (typeof workflow.nodes)[number]
+      const withOther = (workflow: typeof seed, instances: number[]) => {
+        const other = structuredClone(workflow.definitions.subgraphs[0])
+        Object.assign(other, {
+          id: otherId,
+          name: 'Other Subgraph',
+          inputs: [],
+          outputs: [],
+          widgets: [],
+          nodes: [],
+          links: [],
+          state: { ...other.state, lastNodeId: 0, lastLinkId: 0 },
+        })
+        workflow.definitions.subgraphs.push(other)
+        for (const id of instances) workflow.nodes.push(instance(workflow, id))
+        workflow.last_node_id = 61
+        return workflow
+      }
+      const saved = withOther(structuredClone(seed), [60, 61])
+      const definition = saved.definitions.subgraphs[0]
+      const promptLinks = removeInterior(definition, PROMPT_ID)
+      definition.nodes.find((n) => n.id === LOWER_ID)!.id = RENUMBERED_ID
+      definition.state.lastNodeId = RENUMBERED_ID
+      const minted = withOther(structuredClone(seed), [60])
+      minted.definitions.subgraphs[0].nodes =
+        minted.definitions.subgraphs[0].nodes.filter((n) => n.id !== LOWER_ID)
+      const doc = agentSubgraphHostDocFor(minted)
+      const otherSink = (path: string) => {
+        const add = addSink(LOWER_ID)
+        Object.assign(add, { path: [path], node_id: SINK_ID })
+        Object.assign(add.node, { id: SINK_ID, pos: [100, 100] })
+        Object.assign(add, { pos: [100, 100] })
+        return add
+      }
+      const removeOther = (path: string) => ({
+        op: 'delete_node' as const,
+        path: [path],
+        node_id: SINK_ID,
+        removed_links: [],
+      })
+      const addInstance = (id: number) => {
+        const node = instance(minted, id)
+        return {
+          op: 'add_node' as const,
+          node_id: id,
+          class_type: otherId,
+          pos: [node.pos[0], node.pos[1]],
+          node,
+        }
+      }
+      const removeInstance = (id: number) => ({
+        op: 'delete_node' as const,
+        node_id: id,
+        removed_links: [],
+      })
+      const added = addSink(LOWER_ID)
+      Object.assign(added, { node_id: SINK_ID })
+      Object.assign(added.node, { id: SINK_ID })
+      const frames = [
+        [otherSink('60')],
+        [removeInstance(60)],
+        [addInstance(61)],
+        [removeOther('61')],
+        [otherSink('61')],
+        [removeInstance(61)],
+        [addInstance(60)],
+        [
+          {
+            op: 'delete_node' as const,
+            path: [HOST_ID],
+            node_id: PROMPT_ID,
+            removed_links: promptLinks,
+          },
+        ],
+        [added],
+        [removeOther('60')],
+        [addInstance(61)],
+      ]
+      applyFrames(doc, frames)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      const sinks = (page: Page) =>
+        page.evaluate((renumberedId) => {
+          const graph = window.app!.canvas.graph!
+          return graph.nodes
+            .filter((n) => n.type === 'AgentLatentSink')
+            .map((n) => ({
+              pos: [Math.round(n.pos[0]), Math.round(n.pos[1])],
+              stale: String(n.id) === String(renumberedId),
+              fed: n.inputs[0]?.link != null,
+            }))
+            .sort(
+              (a, b) =>
+                a.pos[1] - b.pos[1] || Number(a.stale) - Number(b.stale),
+            )
+        }, RENUMBERED_ID)
+      const layout = (fed: boolean) => [
+        { pos: round(UPPER_POS), stale: false, fed: false },
+        { pos: round(LOWER_POS), stale: true, fed },
+      ]
+      const expectSinks = (value: unknown) =>
+        Promise.all(
+          fresh.tabs.map(({ page }) =>
+            expect.poll(() => sinks(page), { timeout: 15_000 }).toEqual(value),
+          ),
+        )
+      try {
+        await expectSinks(layout(false))
+        fresh.broadcast(feedSink(doc, SINK_ID, 40))
+        await expectSinks(layout(true))
+      } finally {
+        await fresh.close()
+      }
+    })
 
     for (const mode of [
       'one stamp removed',

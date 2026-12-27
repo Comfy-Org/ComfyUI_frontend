@@ -215,9 +215,14 @@ function stamp(state: State, ...nodeIds: string[]) {
     )
 }
 
-function apply(state: State, payload: GraphOperation, version: number) {
+function apply(
+  state: State,
+  payload: GraphOperation,
+  version: number,
+  opId = `op-${version}`,
+) {
   const op: Op = {
-    op_id: `op-${version}`,
+    op_id: opId,
     actor: 'agent:peer',
     base_version: version,
     stamp: [version, 'agent:peer'],
@@ -595,6 +600,30 @@ describe('subgraph interior identity on reopen', () => {
         3,
       )
       apply(state, interiorSink(50, [...stale.pos]), 4)
+      reopen(state)
+      const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+      expect(sinks).toHaveLength(2)
+      expect(sinks).toContain(stale)
+    },
+  )
+
+  it.for([
+    { label: 'a seed', stamped: [] },
+    { label: 'a stamped peer sink', stamped: ['8'] },
+  ])(
+    'builds a sink added in the same batch as the deletion of its root id at the position of $label',
+    ({ stamped }) => {
+      const state = start(['prompt', 'sink'])
+      const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
+      stamp(state, ...stamped)
+      apply(state, rootNode(50), 1)
+      apply(
+        state,
+        { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+        2,
+      )
+      apply(state, { op: 'delete_node', node_id: 50, removed_links: [] }, 3)
+      apply(state, interiorSink(50, [...stale.pos]), 3, 'op-3-add')
       reopen(state)
       const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
       expect(sinks).toHaveLength(2)

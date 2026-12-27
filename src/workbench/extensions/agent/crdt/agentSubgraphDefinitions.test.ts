@@ -2,6 +2,7 @@ import {
   applyOps,
   mint,
   NODE_INCARNATION_KEY,
+  nodesMap,
   OPAQUE_WIDGETS_KEY,
   WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
@@ -25,6 +26,7 @@ import {
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
   readBoundaryDeclarations,
+  readInteriorNodeStamps,
   readSubgraphInteriorTypes,
   resolveBoundaryInput,
 } from './agentSubgraphDefinitions'
@@ -1142,6 +1144,34 @@ describe('interior node reads', () => {
     )
     expect(doc.getMap<unknown>('links').has('8')).toBe(false)
   })
+})
+
+describe('readInteriorNodeStamps', () => {
+  it.for([
+    { label: 'the latest first', order: ['60', '61'] },
+    { label: 'the latest last', order: ['61', '60'] },
+  ])(
+    'keeps the latest stamp across instance paths visited with $label',
+    ({ order: [first, second] }) => {
+      const doc = new Y.Doc()
+      const instance = (id: string) => {
+        const node = new Y.Map<unknown>()
+        nodesMap(doc).set(id, node)
+        node.set('type', 'definition-e')
+      }
+      instance('60')
+      instance('61')
+      const stamps = doc.getMap<unknown>('__stamps')
+      const key = (path: string) => JSON.stringify(['node', [path], '50'])
+      stamps.set(key(first), [0, 'peer', 'old'])
+      stamps.set(key(second), [0, 'peer', 'old'])
+      stamps.set(key('60'), [40, 'peer', 'op-60'])
+      stamps.set(key('61'), [20, 'peer', 'op-61'])
+      expect(
+        readInteriorNodeStamps(doc).get('definition-e')?.get('50'),
+      ).toEqual([40, 'peer', 'op-60'])
+    },
+  )
 })
 
 describe('resolveBoundaryInput', () => {

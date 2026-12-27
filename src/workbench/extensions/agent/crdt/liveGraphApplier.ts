@@ -4889,7 +4889,14 @@ interface DocInterior {
   widgets?: Record<string, unknown> | readonly unknown[]
   fixedValues?: boolean
   addedAt?: StampKey
+  addedBy?: Y.ID
   readded?: boolean
+}
+
+/** A deletion's stamp and, when known, the document item that recorded it. */
+interface Removal {
+  stamp?: StampKey
+  by?: Y.ID
 }
 
 function toDocInterior(node: ISerialisedNode): DocInterior {
@@ -4910,9 +4917,8 @@ function readDocInteriors(
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
     const widgets = record ? recordWidgets(record) : undefined
-    const order = stamps?.get(
-      JSON.stringify(['interior_node_order', definitionId, id]),
-    )
+    const orderKey = JSON.stringify(['interior_node_order', definitionId, id])
+    const order = stamps?.get(orderKey)
     return {
       id,
       type,
@@ -4921,6 +4927,7 @@ function readDocInteriors(
       widgets,
       fixedValues: fixed.has(id) && Array.isArray(widgets),
       addedAt: stampKeyOf(order),
+      addedBy: stamps?._map.get(orderKey)?.id,
       readded: readded?.has(id) === true,
     }
   })
@@ -5128,7 +5135,7 @@ class InteriorPairing {
     liveNodes: readonly LGraphNode[],
     evidenceOf?: (node: LGraphNode) => ReadonlySet<string>,
     removed?: ReadonlySet<string>,
-    removedElsewhere?: ReadonlyMap<string, StampKey | undefined>,
+    removedElsewhere?: ReadonlyMap<string, Removal>,
   ) {
     const graph = liveNodes[0]?.graph
     const takenElsewhere = graph
@@ -5338,16 +5345,22 @@ class InteriorPairing {
   }
 }
 
+/**
+ * Whether `interior` was added before `removal`. Ops of one batch share a
+ * counter, so an equal counter is decided by the order the document recorded
+ * them in, when one writer recorded both.
+ */
 function existedBeforeRemoval(
   interior: DocInterior,
-  removal: StampKey | undefined,
+  removal: Removal | undefined,
 ): boolean {
   if (!interior.stamped || interior.readded) return true
-  return (
-    removal !== undefined &&
-    interior.addedAt !== undefined &&
-    interior.addedAt[0] <= removal[0]
-  )
+  const added = interior.addedAt?.[0]
+  const removed = removal?.stamp?.[0]
+  if (added === undefined || removed === undefined) return false
+  if (added !== removed) return added < removed
+  const [a, b] = [interior.addedBy, removal?.by]
+  return !(a && b && a.client === b.client && a.clock > b.clock)
 }
 
 function hasEvidence(
@@ -5587,7 +5600,7 @@ interface RecoveredPairingInput {
    * Node ids the document recorded deleting outside this definition: root
    * nodes and other definitions' interiors.
    */
-  removedElsewhere?: ReadonlyMap<string, StampKey | undefined>
+  removedElsewhere?: ReadonlyMap<string, Removal>
   /** The interiors whose document links a live node holds. */
   evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
 }
@@ -5841,17 +5854,24 @@ function removedOutside(
   doc: Y.Doc,
   removed: ReadonlyMap<string, RemovedInteriors>,
   definitionId: string,
-): Map<string, StampKey | undefined> {
+): Map<string, Removal> {
   const stamps = doc.getMap<unknown>('__stamps')
-  const ids = new Map<string, StampKey | undefined>()
-  for (const id of removedKeys(nodesMap(doc)))
-    ids.set(id, stampKeyOf(stamps.get(JSON.stringify(['node', id]))))
+  const ids = new Map<string, Removal>()
+  for (const id of removedKeys(nodesMap(doc))) {
+    const key = JSON.stringify(['node', id])
+    ids.set(id, {
+      stamp: stampKeyOf(stamps.get(key)),
+      by: stamps._map.get(key)?.id,
+    })
+  }
   const interiorStamps = readInteriorNodeStamps(doc)
   for (const [id, interiors] of removed)
     if (id !== definitionId)
       for (const node of interiors.nodes)
         if (!ids.has(node))
-          ids.set(node, stampKeyOf(interiorStamps.get(id)?.get(node)))
+          ids.set(node, {
+            stamp: stampKeyOf(interiorStamps.get(id)?.get(node)),
+          })
   return ids
 }
 
