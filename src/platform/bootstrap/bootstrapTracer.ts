@@ -237,10 +237,13 @@ function customScriptBucket(count: number) {
 }
 
 export class BootstrapTracer {
-  private _customLoad?: Pick<
-    BootstrapCompleteMetadata,
-    'custom_load_mode' | 'custom_script_count_bucket'
-  >
+  private _customLoad?: {
+    metadata: Pick<
+      BootstrapCompleteMetadata,
+      'custom_load_mode' | 'custom_script_count_bucket'
+    >
+    signal: AbortSignal
+  }
   private _spans = new Map<BootstrapPhase, PerfSpan>()
   private _timings: BootstrapPhaseTiming[] = []
   private _completed = false
@@ -257,8 +260,11 @@ export class BootstrapTracer {
   ): void {
     if (signal.aborted) return
     this._customLoad = {
-      custom_load_mode: mode,
-      custom_script_count_bucket: customScriptBucket(count),
+      metadata: {
+        custom_load_mode: mode,
+        custom_script_count_bucket: customScriptBucket(count),
+      },
+      signal,
     }
   }
 
@@ -477,7 +483,9 @@ export class BootstrapTracer {
         hidden_ms: hiddenMs,
         visible_ms: totalMs - hiddenMs,
         phases: Object.fromEntries(rows.map((r) => [r.name, r.durationMs])),
-        ...this._customLoad,
+        ...(!this._customLoad?.signal.aborted
+          ? this._customLoad?.metadata
+          : undefined),
         ...(pending?.length ? { pending } : {}),
         ...failure,
       }

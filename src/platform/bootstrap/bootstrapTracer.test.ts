@@ -684,6 +684,24 @@ describe('bootstrapTracer', () => {
     )
   })
 
+  it('drops an accepted selection when its editor is later superseded', () => {
+    const telemetry = sharedUseTelemetry()
+    assert.exists(telemetry)
+    const tracer = new BootstrapTracer()
+    const staleEditor = new AbortController()
+
+    tracer.recordCustomLoad('deadline', 21, staleEditor.signal)
+    staleEditor.abort()
+    tracer.complete()
+
+    expect(telemetry.trackBootstrapComplete).toHaveBeenCalledWith(
+      expect.not.objectContaining({
+        custom_load_mode: expect.anything(),
+        custom_script_count_bucket: expect.anything(),
+      }),
+    )
+  })
+
   it('still reports the terminal row after a watchdog row', async () => {
     const telemetry = sharedUseTelemetry()
     assert.exists(telemetry, 'Expected telemetry mock')
