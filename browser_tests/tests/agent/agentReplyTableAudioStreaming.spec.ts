@@ -411,6 +411,19 @@ test.describe('Expanded table draft replacement', { tag: '@cloud' }, () => {
     await page.keyboard.press('Escape')
     await expect(expand).toBeFocused()
     const reopened = await startLastTake('tone6')
+    async function expectReopenedPlayback() {
+      const time = () =>
+        reopened.evaluate((el: HTMLAudioElement) =>
+          el.isConnected &&
+          !el.paused &&
+          new URL(el.currentSrc).searchParams.get('filename') === 'tone6.wav'
+            ? el.currentTime
+            : 0,
+        )
+      const baseline = await time()
+      await expect.poll(time).toBeGreaterThan(baseline)
+    }
+    await expectReopenedPlayback()
     replaceRows('tone7', 'tone6')
     await expect(
       dialog.getByRole('button', { name: 'Play tone7.wav' }),
@@ -419,6 +432,7 @@ test.describe('Expanded table draft replacement', { tag: '@cloud' }, () => {
       dialog.getByRole('button', { name: 'Pause tone6.wav' }),
     ).toBeFocused()
     expect(await playing()).toBe(1)
+    await expectReopenedPlayback()
     await expectStopped(removed)
     await page.keyboard.press('Escape')
     await expect(expand).toBeFocused()
