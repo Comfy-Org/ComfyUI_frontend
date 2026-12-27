@@ -191,6 +191,42 @@ async function installOfflineMocks(context: BrowserContext) {
   )
 }
 
+/**
+ * Every browser context a test opens gets the same egress policy: the origin
+ * guard, then either nothing more (live origins), the offline mocks plus the
+ * live Cloud mutation policy, or the offline mocks plus local feature mocks.
+ * Returns the callback that marks the test as ended for live Cloud routing.
+ */
+async function installContextPolicy(
+  context: BrowserContext,
+  networkPolicy: NetworkPolicy,
+  liveCloudBillingConfig: LiveCloudBillingConfig | undefined,
+  liveNetworkOrigins: string[],
+): Promise<() => void> {
+  await installNetworkGuards(context, networkPolicy)
+  if (liveNetworkOrigins.length > 0) return () => {}
+  await installOfflineMocks(context)
+  if (liveCloudBillingConfig) {
+    return installLiveCloudBillingRouting(
+      context,
+      networkPolicy,
+      liveCloudBillingConfig,
+    )
+  }
+  await context.route(
+    'https://{cloud,stagingcloud,testcloud}.comfy.org/api/features',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            headers: { 'access-control-allow-origin': '*' },
+            json: {},
+          })
+        : route.fallback(),
+  )
+  await mockDeploymentRolloutRefusal(context)
+  return () => {}
+}
+
 export const networkIsolationFixture = base.extend<{
   liveCloudBillingConfig: LiveCloudBillingConfig | undefined
   liveNetworkOrigins: string[]
@@ -288,9 +324,16 @@ export const networkIsolationFixture = base.extend<{
     restore()
   },
   newIsolatedContext: async (
-    { browser, networkPolicy, baseURL, liveCloudBillingConfig },
+    {
+      browser,
+      networkPolicy,
+      baseURL,
+      liveCloudBillingConfig,
+      liveNetworkOrigins,
+    },
     use,
   ) => {
+    const endRouting: (() => void)[] = []
     await use(async () => {
       const context = await browser.newContext({ serviceWorkers: 'block' })
       try {
@@ -301,14 +344,21 @@ export const networkIsolationFixture = base.extend<{
           baseURL,
           liveCloudBillingConfig,
         )
-        await installNetworkGuards(context, networkPolicy)
-        await installOfflineMocks(context)
+        endRouting.push(
+          await installContextPolicy(
+            context,
+            networkPolicy,
+            liveCloudBillingConfig,
+            liveNetworkOrigins,
+          ),
+        )
         return context
       } catch (error) {
         await context.close()
         throw error
       }
     })
+    for (const end of endRouting) end()
   },
   context: async (
     {
@@ -335,38 +385,15 @@ export const networkIsolationFixture = base.extend<{
       baseURL,
       liveCloudBillingConfig,
     )
-    await installNetworkGuards(context, networkPolicy)
-    if (liveNetworkOrigins.length > 0) {
-      await use(context)
-      await dropRoutesInFlight(context, networkPolicy, testInfo)
-      restore()
-      return
-    }
-    await installOfflineMocks(context)
-
-    let endLiveCloudBillingRouting: (() => void) | undefined
-    if (liveCloudBillingConfig) {
-      endLiveCloudBillingRouting = await installLiveCloudBillingRouting(
-        context,
-        networkPolicy,
-        liveCloudBillingConfig,
-      )
-    } else {
-      await context.route(
-        'https://{cloud,stagingcloud,testcloud}.comfy.org/api/features',
-        (route) =>
-          route.request().method() === 'GET'
-            ? route.fulfill({
-                headers: { 'access-control-allow-origin': '*' },
-                json: {},
-              })
-            : route.fallback(),
-      )
-      await mockDeploymentRolloutRefusal(context)
-    }
+    const endRouting = await installContextPolicy(
+      context,
+      networkPolicy,
+      liveCloudBillingConfig,
+      liveNetworkOrigins,
+    )
     await use(context)
     await dropRoutesInFlight(context, networkPolicy, testInfo)
-    endLiveCloudBillingRouting?.()
+    endRouting()
     restore()
   },
   toast: async ({ page }, use) => {
