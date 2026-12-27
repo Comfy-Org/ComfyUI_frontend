@@ -62,6 +62,7 @@ import {
   LGraphNode,
   LiteGraph,
   RenderShape,
+  Subgraph,
   SubgraphNode,
   createBounds,
   inputAsSerializable,
@@ -73,7 +74,6 @@ import type {
   IContextMenuValue,
   INodeInputSlot,
   LGraph,
-  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import {
   NODE_CREATION_GRAPH_FACTORY,
@@ -549,7 +549,7 @@ export const useLitegraphService = () => {
 
   function registerSubgraphNodeDef(
     nodeDefV1: ComfyNodeDefV1,
-    subgraph: Subgraph,
+    subgraph: Pick<Subgraph, 'id' | 'rootGraph'>,
     instanceData: ExportedSubgraphInstance,
   ) {
     const subgraphId = subgraph.id
@@ -720,11 +720,13 @@ export const useLitegraphService = () => {
     node.comfyClass = nodeDefV1.name
 
     node.nodeData = nodeDef
-    subgraphNodeRegistrations.set(subgraph, {
-      nodeDef,
-      instanceData: structuredClone(instanceData),
-      generated: node,
-    })
+    if (subgraph instanceof Subgraph) {
+      subgraphNodeRegistrations.set(subgraph, {
+        nodeDef,
+        instanceData: structuredClone(instanceData),
+        generated: node,
+      })
+    }
     LiteGraph.registerNodeType(subgraph.id, node)
     node.category = nodeDef.category
     node.skip_list = true
