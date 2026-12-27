@@ -124,11 +124,35 @@ async function dropRoutesInFlight(
   await blockAllRequests(context, pages, blockAndRecord(networkPolicy))
 }
 
+async function installNetworkGuards(
+  context: BrowserContext,
+  { origins, unexpected }: NetworkPolicy,
+) {
+  await context.route('**/*', async (route) => {
+    const url = new URL(route.request().url())
+    if (origins.has(url.origin)) {
+      await route.fallback()
+      return
+    }
+    unexpected.add(getBlockedRequestViolation(url, route.request().method()))
+    await route.abort('blockedbyclient')
+  })
+  await context.routeWebSocket(
+    (url) => !origins.has(url.origin.replace(/^ws/, 'http')),
+    async (socket) => {
+      const url = new URL(socket.url())
+      unexpected.add(`WebSocket ${url.origin}${url.pathname}`)
+      await socket.close()
+    },
+  )
+}
+
 export const networkIsolationFixture = base.extend<{
   liveCloudBillingConfig: LiveCloudBillingConfig | undefined
   liveNetworkOrigins: string[]
   billingNewUx: boolean
   networkPolicy: NetworkPolicy
+  newIsolatedContext: () => Promise<BrowserContext>
   toast: ToastHelper
 }>({
   serviceWorkers: 'block',
@@ -219,6 +243,28 @@ export const networkIsolationFixture = base.extend<{
     await use(request)
     restore()
   },
+  newIsolatedContext: async (
+    { browser, networkPolicy, baseURL, liveCloudBillingConfig },
+    use,
+  ) => {
+    await use(async () => {
+      const context = await browser.newContext({ serviceWorkers: 'block' })
+      try {
+        guardApiRequests(
+          context.request,
+          networkPolicy.origins,
+          networkPolicy.unexpected,
+          baseURL,
+          liveCloudBillingConfig,
+        )
+        await installNetworkGuards(context, networkPolicy)
+        return context
+      } catch (error) {
+        await context.close()
+        throw error
+      }
+    })
+  },
   context: async (
     {
       context,
@@ -244,23 +290,7 @@ export const networkIsolationFixture = base.extend<{
       baseURL,
       liveCloudBillingConfig,
     )
-    await context.route('**/*', async (route) => {
-      const url = new URL(route.request().url())
-      if (origins.has(url.origin)) {
-        await route.fallback()
-        return
-      }
-      unexpected.add(getBlockedRequestViolation(url, route.request().method()))
-      await route.abort('blockedbyclient')
-    })
-    await context.routeWebSocket(
-      (url) => !origins.has(url.origin.replace(/^ws/, 'http')),
-      async (socket) => {
-        const url = new URL(socket.url())
-        unexpected.add(`WebSocket ${url.origin}${url.pathname}`)
-        await socket.close()
-      },
-    )
+    await installNetworkGuards(context, networkPolicy)
     if (liveNetworkOrigins.length > 0) {
       await use(context)
       await dropRoutesInFlight(context, networkPolicy, testInfo)

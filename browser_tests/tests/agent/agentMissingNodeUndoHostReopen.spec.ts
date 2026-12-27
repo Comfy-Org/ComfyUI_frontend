@@ -19,7 +19,7 @@ import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSa
 import { turn, widget } from '@e2e/fixtures/helpers/miniMaxTurn'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
-import type { Browser, Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 type SavedFile = ReturnType<typeof zComfyWorkflow.parse>
@@ -59,12 +59,12 @@ async function openAttached(
  * gets the node back from the host document, then exports what it shows.
  */
 async function exportFromOtherTab(
-  browser: Browser,
+  newIsolatedContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   host: HostDoc,
   label: string,
 ): Promise<SavedFile> {
-  const context = await browser.newContext()
+  const context = await newIsolatedContext()
   try {
     const page = await context.newPage()
     const seed = workflow('named')
@@ -90,7 +90,7 @@ test(
       description: 'https://linear.app/comfyorg/issue/FRONT-5304',
     },
   },
-  async ({ page, browser, agentFlagEnabled }) => {
+  async ({ page, newIsolatedContext, agentFlagEnabled }) => {
     test.setTimeout(180_000)
     const seed = workflow('named')
     const host = new HostDoc(workflowId, structuredClone(seed), catalog)
@@ -122,11 +122,21 @@ test(
       catalog,
     )
     const imported = missingValues(
-      await exportFromOtherTab(browser, agentFlagEnabled, fresh, 'fresh'),
+      await exportFromOtherTab(
+        newIsolatedContext,
+        agentFlagEnabled,
+        fresh,
+        'fresh',
+      ),
     )
     expect(imported).toEqual([{ a: 17, b: 42 }])
     const restored = missingValues(
-      await exportFromOtherTab(browser, agentFlagEnabled, host, 'attached'),
+      await exportFromOtherTab(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        'attached',
+      ),
     )
     expect(restored).toEqual(imported)
   },
