@@ -81,11 +81,16 @@ import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { createToastId } from '@/types/toastId'
 import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
 import { getAllNonIoNodesInSubgraph } from '@/utils/graphTraversalUtil'
-import { hasPendingHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
+import {
+  PENDING_EXPORT_WAIT_MS,
+  hasPendingHumanOps,
+} from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
+const pendingExportToastId = createToastId()
 const moveSelectedNodesVersionAdded = '1.22.2'
 let onboardingReplayInProgress: Promise<void> | undefined
 
@@ -120,14 +125,19 @@ export function useCoreCommands(): ComfyCommand[] {
     const workflow = workflowStore.activeWorkflow
     if (!workflow) return false
     const bindings = useAgentWorkflowTabBindingStore()
-    const id = bindings.workflowIdFor(workflow.path)
+    const id = bindings.documentWorkflowIdFor(workflow.path)
     if (
       !id ||
       !hasPendingHumanOps(id) ||
       !bindings.matchesWorkflow(id, workflow)
-    )
+    ) {
+      toast.dismiss(pendingExportToastId)
       return false
-    toast.warning(t('workflowService.pendingAgentExport'))
+    }
+    toast.warning(t('workflowService.pendingAgentExport'), {
+      id: pendingExportToastId,
+      duration: PENDING_EXPORT_WAIT_MS,
+    })
     return true
   }
 

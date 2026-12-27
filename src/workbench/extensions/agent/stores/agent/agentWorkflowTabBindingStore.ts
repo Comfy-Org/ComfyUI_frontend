@@ -765,6 +765,16 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         : undefined
     }
 
+    /** The workflow id whose edits live in `tabPath`'s document, not merely its chat. */
+    function documentWorkflowIdFor(tabPath: string): string | undefined {
+      const chatId = workflowIdFor(tabPath)
+      if (chatId !== undefined)
+        return followsSaveAs(chatId) ? undefined : chatId
+      return Object.keys(tabByWorkflow.value).find(
+        (id) => followsSaveAs(id) && tabPathFor(id, 'document') === tabPath,
+      )
+    }
+
     function workflowIdForGraph(rootGraph: LGraph): string | undefined {
       const exactOwners = workflows.openWorkflows.filter(
         (tab) => tab.graph === rootGraph,
@@ -793,6 +803,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       matchesWorkflow,
       tabPathFor,
       workflowIdFor,
+      documentWorkflowIdFor,
       workflowIdForGraph,
     }
   },

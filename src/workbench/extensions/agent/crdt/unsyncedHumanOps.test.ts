@@ -23,6 +23,23 @@ describe('unsyncedHumanOps', () => {
     expect(page.hasPendingHumanOps('a')).toBe(false)
   })
 
+  it('stops holding exports once a batch has been pending past the wait limit', async () => {
+    vi.useFakeTimers()
+    try {
+      const page = await loadPage()
+      page.recordUnsyncedHumanOps('r', [], ['a'])
+      vi.advanceTimersByTime(page.PENDING_EXPORT_WAIT_MS - 1)
+      expect(page.hasPendingHumanOps('a')).toBe(true)
+      vi.advanceTimersByTime(1)
+      expect(page.hasPendingHumanOps('a')).toBe(false)
+      page.recordUnsyncedHumanOps('r', [], [])
+      page.recordUnsyncedHumanOps('r', [], ['a'])
+      expect(page.hasPendingHumanOps('a')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('carries unsynced workflows across reloads until a page subscribes to them', async () => {
     const before = await loadPage()
     before.recordUnsyncedHumanOps('tab-1', ['wf-a'])

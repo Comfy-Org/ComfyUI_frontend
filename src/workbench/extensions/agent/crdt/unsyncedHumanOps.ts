@@ -5,6 +5,10 @@ const STORAGE_KEY = 'Comfy.Agent.UnsyncedHumanOps'
 let unsyncedAtLoad: Set<string> | null = null
 const unsyncedByRecorder = new Map<string, ReadonlySet<string>>()
 const pendingByRecorder = new Map<string, ReadonlySet<string>>()
+const pendingSince = new Map<string, number>()
+
+/** How long a pending batch holds an export before it is let through. */
+export const PENDING_EXPORT_WAIT_MS = 30_000
 
 function readStored(): string[] {
   try {
@@ -56,6 +60,13 @@ export function recordUnsyncedHumanOps(
   setRecorderWorkflows(unsyncedByRecorder, recorder, workflowIds)
   if (pendingWorkflowIds !== undefined)
     setRecorderWorkflows(pendingByRecorder, recorder, pendingWorkflowIds)
+  const live = new Set(
+    [...pendingByRecorder.values()].flatMap((ids) => [...ids]),
+  )
+  for (const id of pendingSince.keys())
+    if (!live.has(id)) pendingSince.delete(id)
+  for (const id of live)
+    if (!pendingSince.has(id)) pendingSince.set(id, Date.now())
   writeStored([...unsyncedNow()])
 }
 
@@ -71,7 +82,11 @@ export function releaseUnsyncedHumanOpsRecorder(recorder: string): void {
   writeStored([...unsyncedNow()])
 }
 
+/** Whether `workflowId` has a live batch younger than the export wait limit. */
 export function hasPendingHumanOps(workflowId: string): boolean {
+  const since = pendingSince.get(workflowId)
+  if (since !== undefined && Date.now() - since >= PENDING_EXPORT_WAIT_MS)
+    return false
   for (const ids of pendingByRecorder.values()) {
     if (ids.has(workflowId)) return true
   }

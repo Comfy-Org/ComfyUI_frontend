@@ -602,7 +602,6 @@ test.describe(
         getWebSocket,
         toast,
       }) => {
-        test.setTimeout(300_000)
         const prompts = await capturePromptSubmissions(page)
         const files: string[] = []
         page.on('download', (file) => files.push(file.suggestedFilename()))
@@ -625,7 +624,6 @@ test.describe(
         getWebSocket,
         toast,
       }) => {
-        test.setTimeout(300_000)
         const prompts = await capturePromptSubmissions(page)
         const files: string[] = []
         page.on('download', (file) => files.push(file.suggestedFilename()))
@@ -656,7 +654,6 @@ test.describe(
       getAgentSocket,
       getWebSocket,
     }) => {
-      test.setTimeout(300_000)
       test.info().annotations.push({
         type: 'issue',
         description: 'https://linear.app/comfyorg/issue/FRONT-5440',
@@ -688,7 +685,6 @@ test.describe(
       getWebSocket,
       toast,
     }) => {
-      test.setTimeout(300_000)
       test.info().annotations.push({
         type: 'issue',
         description: 'https://linear.app/comfyorg/issue/FRONT-5440',
