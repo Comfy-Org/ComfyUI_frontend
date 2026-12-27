@@ -37,6 +37,7 @@
     <div class="relative min-h-0 flex-1">
       <JobAssetsList
         v-model:selected-job-ids="selectedHeldJobIds"
+        :menu-open="jobMenuProps.open"
         :displayed-job-groups="displayedJobGroups"
         :held-job-actions="flags.workspaceBudgetsHardCapsEnabled"
         :reserve-selection-bar-space="isSelectionBarShown"
