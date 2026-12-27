@@ -5,6 +5,7 @@
 // Found while reviewing
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5054344307
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import fixture from '@e2e/assets/subgraphs/subgraph-boundary-output-displaced-primitive.json' with { type: 'json' }
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
@@ -21,6 +22,7 @@ const SEED_TARGET_ID = '1'
 const REPLACEMENT_ID = '2'
 const OUTPUT_NAME = 'seed_out'
 const RESET_LABEL = 'connect to widget input'
+const SAVED_NAME = 'shared-reroute-displaced-primitive'
 /** Empty pixels clear of nodes and the minimap. */
 const EMPTY_CANVAS = { x: 600, y: 650 }
 const SECOND_EMPTY_CANVAS = { x: 750, y: 650 }
@@ -95,6 +97,47 @@ async function expectVisibleLabel(comfyPage: ComfyPage, label: string) {
   await comfyPage.nextFrame()
 }
 
+/** The surviving primitive's value as drawn in Nodes 2.0. */
+async function expectVisibleValue(comfyPage: ComfyPage, value: number) {
+  await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', true)
+  await expect(
+    comfyPage.vueNodes.getNodeLocator(DISPLACED_ID).getByRole('spinbutton'),
+  ).toHaveAttribute('aria-valuenow', String(value))
+  await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', false)
+  await comfyPage.nextFrame()
+}
+
+/** The saved `seed_out` boundary keeps the live link from the replacement. */
+async function expectSavedBoundaryOrigin(
+  comfyPage: ComfyPage,
+  workflow: ComfyWorkflowJSON,
+) {
+  const linkId = await comfyPage.page.evaluate(() => {
+    const graph = window.app!.canvas.graph! as unknown as {
+      outputs: { linkIds: number[] }[]
+    }
+    return graph.outputs.at(0)?.linkIds.at(0) ?? null
+  })
+  expect(linkId).not.toBeNull()
+  expect(workflow).toMatchObject({
+    definitions: {
+      subgraphs: [
+        {
+          outputs: [{ name: OUTPUT_NAME, linkIds: [linkId] }],
+          links: expect.arrayContaining([
+            expect.objectContaining({
+              id: linkId,
+              origin_id: Number(REPLACEMENT_ID),
+              origin_slot: 0,
+              target_id: -20,
+            }),
+          ]),
+        },
+      ],
+    },
+  })
+}
+
 test.describe(
   'Subgraph boundary output replaced by a pointer drag',
   { tag: ['@subgraph'] },
@@ -126,9 +169,11 @@ test.describe(
         .toEqual([`${HOST_ID}:${REPLACEMENT_ID}`, 0])
     })
 
-    test('preserves the shared reroute and value until the last consumer disconnects', async ({
+    test('preserves the shared reroute, saved endpoint and value through redo, save and reopen until the last consumer disconnects', async ({
       comfyPage,
     }) => {
+      test.slow()
+      await comfyPage.workflow.setupWorkflowsDirectory({})
       const graph = fixture.definitions.subgraphs[0]
       const workflow = {
         ...fixture,
@@ -209,13 +254,18 @@ test.describe(
       await comfyPage.canvas.click({ position: SECOND_EMPTY_CANVAS })
       await comfyPage.keyboard.redo()
       await expectConsumers(false)
-      await comfyPage.page.reload()
-      await comfyPage.page.waitForFunction(
-        () => window.app && window.app.extensionManager,
-      )
-      await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
+
+      const saved = await comfyPage.workflow.saveWorkflow(SAVED_NAME)
+      await expectSavedBoundaryOrigin(comfyPage, saved)
+      await comfyPage.workflow.reloadAndOpenPersistedWorkflow(SAVED_NAME)
+      // Reopening the saved file starts at the root graph.
+      await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(false)
+      const reopenedHost = await comfyPage.nodeOps.getNodeRefById(HOST_ID)
+      await reopenedHost.navigateIntoSubgraph()
       await expectConsumers(false)
       await expectVisibleLabel(comfyPage, 'INT')
+      await expectVisibleValue(comfyPage, 111)
+
       const target = await comfyPage.nodeOps.getNodeRefById(SEED_TARGET_ID)
       await comfyPage.canvasOps.dragAndDrop(
         await (await target.getInput(0)).getPosition(),
@@ -223,6 +273,8 @@ test.describe(
       )
       await expectShape(comfyPage, DISPLACED)
       await expectVisibleLabel(comfyPage, RESET_LABEL)
+      const resaved = await comfyPage.workflow.saveActiveWorkflow(SAVED_NAME)
+      await expectSavedBoundaryOrigin(comfyPage, resaved)
     })
 
     test('resets the displaced primitive through undo, redo and reload, and passes the new origin through', async ({
