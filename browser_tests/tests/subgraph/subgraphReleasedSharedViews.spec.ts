@@ -2,11 +2,6 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
 
-// Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/26016:
-// two canvases view the same subgraph definition, and the first canvas's
-// move to root fails once while that definition is released. Without the
-// retry, undo restores an instance whose definition is never saved, so the
-// reopened workflow cannot be entered from either view.
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 
 type ViewsWindow = Window & {
@@ -139,7 +134,6 @@ test.describe(
       await comfyPage.workflow.setupWorkflowsDirectory({})
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5060315445
     for (const [operation, expectedCount] of [
       ['unpack', 5],
       ['delete', 2],

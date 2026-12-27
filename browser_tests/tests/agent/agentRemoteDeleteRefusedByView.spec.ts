@@ -34,12 +34,6 @@ import { expect } from '@playwright/test'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5060651557
-// The agent deletes the only instance of a subgraph while a second view is
-// inside its definition and cannot leave. The graph refuses the removal, so
-// the node stays. Closing that view must replay the deletion rather than
-// leave the canvas holding a node the document has deleted.
-
 type ViewWindow = Window & {
   __stuckView?: LGraphCanvas
   __leaveAttempts?: number
@@ -179,10 +173,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061155886
-    // The refused frame also renamed another node. The user renames it again
-    // while the deletion waits; the replay must not put the agent's title
-    // back over a rename the host has not answered yet.
     test('replaying the deletion keeps a rename the host has not answered', async ({
       page,
       agentFlagEnabled,
@@ -249,10 +239,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061155880
-    // The document deletes a nested host, the only instance of its
-    // definition, from the outer definition. A view inside that definition
-    // refuses the removal, so the host stays until that view closes.
     test('a refused nested host deletion is replayed when the view closes', async ({
       page,
       agentFlagEnabled,
@@ -303,11 +289,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061456041
-    // A new document lineage no longer holds the subgraph host, and a view
-    // inside its definition refuses the removal. The user pastes a node the
-    // host has not answered yet. Closing the view must remove only the host:
-    // the paste is not something the replacement set out to remove.
     test('replaying a refused replacement keeps a node added since', async ({
       page,
       agentFlagEnabled,

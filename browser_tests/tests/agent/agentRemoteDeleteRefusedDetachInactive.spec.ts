@@ -172,7 +172,6 @@ test.describe(
   'Agent delete refused by a view, with a detach while the workflow is inactive',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061155888
     test('closing the refusing view after two background detaches replays the deletion', async ({
       page,
       agentFlagEnabled,
@@ -210,7 +209,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061155891
     test('the delete tool call settles as confirmed once the replayed deletion lands', async ({
       page,
       agentFlagEnabled,
@@ -275,7 +273,6 @@ test.describe(
       await expect(notConfirmed).toHaveCount(0)
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061456041
     test('two background detaches keep a node pasted while a replacement waits', async ({
       page,
       agentFlagEnabled,
@@ -360,7 +357,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061155886
     test('two background detaches keep a rename the host has not answered', async ({
       page,
       agentFlagEnabled,
@@ -436,7 +432,6 @@ test.describe(
   'Agent title after the document takes a pending rename',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061456046
     test('a later agent rename lands before the host answers the rename', async ({
       page,
       agentFlagEnabled,
