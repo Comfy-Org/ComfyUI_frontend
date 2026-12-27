@@ -7010,3 +7010,111 @@ describe('useAgentConversationStore', () => {
     })
   })
 })
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084: leaving a
+// conversation used to settle a tool call still waiting for its canvas
+// operation as unconfirmed, so the warning stayed after the operation landed.
+describe('a canvas confirmation held across leaving the conversation', () => {
+  const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
+
+  function heldTurn(store: ReturnType<typeof useAgentConversationStore>): void {
+    store.setCanvasSyncGate(() => 'awaiting')
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.ingest(
+      toolCall('t1', 'add_node', 'success', {
+        workflow_id: workflowId,
+        op_ids: ['op-add'],
+      }),
+    )
+    store.ingest(done('t1'))
+  }
+
+  function reopen(
+    store: ReturnType<typeof useAgentConversationStore>,
+    targetThreadId = 'th',
+  ): void {
+    const assistant = historyRow(2, 'assistant', 't1', 'Added it', 't1')
+    assistant.thread_id = targetThreadId
+    assistant.content = {
+      text: 'Added it',
+      tool_calls: [
+        {
+          id: 'audit-add',
+          tool_call_id: 'call-add_node',
+          tool_name: 'add_node',
+          status: 'success',
+        },
+      ],
+    }
+    const user = historyRow(1, 'user', 't1', 'Add a node')
+    user.thread_id = targetThreadId
+    store.setThreadId(targetThreadId)
+    store.hydrate([user, assistant])
+  }
+
+  const canvasConfirmed = (
+    store: ReturnType<typeof useAgentConversationStore>,
+  ) => {
+    const part = store.messages[0]?.parts.find((p) => p.type === 'tool')
+    return part?.type === 'tool' ? part.canvasConfirmed : 'missing'
+  }
+
+  it('confirms the operation when it lands after the conversation is reopened', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('does not confirm it on a different operation', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  it('does not touch a different conversation showing a turn with the same id', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store, 'other')
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  it.for([
+    {
+      leave: 'deleting the conversation',
+      discard: (store: ReturnType<typeof useAgentConversationStore>) => {
+        store.dropTurnsForThread('th')
+      },
+    },
+    {
+      leave: 'changing account',
+      discard: (store: ReturnType<typeof useAgentConversationStore>) => {
+        store.resetForAccountChange()
+      },
+    },
+  ])('stops waiting after $leave', ({ discard }) => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    discard(store)
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+})

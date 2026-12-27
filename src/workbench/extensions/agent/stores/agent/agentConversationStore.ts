@@ -473,6 +473,40 @@ function preserveToolOutcomes(
   })
 }
 
+/**
+ * Copies only the settled canvas outcome of `source`'s tool calls onto the
+ * matching calls in `target`, leaving every other part as the conversation
+ * now shows it.
+ */
+function withSettledCanvasParts(
+  target: AssistantMessage,
+  source: AssistantMessage,
+): AssistantMessage {
+  const settled = new Map(
+    toolPartsOf(source.parts)
+      .filter((part) => part.state === 'done')
+      .map((part) => [part.callId, part]),
+  )
+  const parts = target.parts.map((part) => {
+    if (part.type !== 'tool') return part
+    const outcome = settled.get(part.callId)
+    if (
+      outcome === undefined ||
+      (part.state === 'done' &&
+        part.canvasConfirmed === outcome.canvasConfirmed)
+    )
+      return part
+    return {
+      ...part,
+      state: 'done' as const,
+      canvasConfirmed: outcome.canvasConfirmed,
+    }
+  })
+  return parts.some((part, index) => part !== target.parts[index])
+    ? { ...target, parts }
+    : target
+}
+
 function toolPartsOf(parts: AssistantMessage['parts']): ToolPart[] {
   return parts.filter((part): part is ToolPart => part.type === 'tool')
 }
@@ -631,7 +665,19 @@ export const useAgentConversationStore = defineStore(
     // entry while A is still holding a part, stranding A the same way. Each
     // entry prunes itself out the first time notifyCanvasCaughtUp() finds it
     // has nothing left pending.
-    const settledActiveTransports = new Set<AgentEventTransport>()
+    const settledActiveTransports = new Map<
+      AgentEventTransport,
+      LiveTurn | null
+    >()
+    // Settled turns whose conversation the panel left (a tab switch, a
+    // reopened thread) while a tool call still waited for one exact canvas
+    // operation. Keyed by turn so only that conversation's copy of that turn
+    // is updated when the operation lands; deleting the thread or changing
+    // account disposes them instead.
+    const parkedCanvasTransports = new Map<
+      TurnId,
+      { threadId: string; transport: AgentEventTransport }
+    >()
     const backgroundTurns = shallowReactive(new Map<string, BackgroundTurn>())
     const activeBlankChatId = ref<string>(nextBlankChatId())
     const pendingSends = shallowReactive(new Map<string, PendingSend>())
@@ -766,6 +812,11 @@ export const useAgentConversationStore = defineStore(
     }
 
     function publishMessage(turnId: TurnId, message: AssistantMessage): void {
+      const parked = parkedCanvasTransports.get(turnId)
+      if (parked !== undefined && activeSlot.value?.turnId !== turnId) {
+        publishParkedCanvasSync(turnId, parked, message)
+        return
+      }
       rememberReportedCharge(turnId, message)
       replaceActive(message)
       const entry = backgroundTurns.get(turnId)
@@ -775,6 +826,36 @@ export const useAgentConversationStore = defineStore(
       if (unreconciled !== undefined)
         announceReconcilableSnapshotTurn(unreconciled)
       if (entry) refreshBackgroundAskIds(entry)
+    }
+
+    function publishParkedCanvasSync(
+      turnId: TurnId,
+      parked: { threadId: string; transport: AgentEventTransport },
+      snapshot: AssistantMessage,
+    ): void {
+      const local = knownChats
+        .get(parked.threadId)
+        ?.localTurns.find((turn) => turn.turnId === turnId)
+      if (local) local.message = withSettledCanvasParts(local.message, snapshot)
+      if (threadId.value === parked.threadId) {
+        const index = messages.value.findIndex((m) => m.id === snapshot.id)
+        if (index >= 0)
+          messages.value[index] = withSettledCanvasParts(
+            messages.value[index],
+            snapshot,
+          )
+      }
+      if (!parked.transport.hasPendingCanvasSync())
+        parkedCanvasTransports.delete(turnId)
+    }
+
+    function disposeParkedCanvasTransports(targetThreadId?: string): void {
+      for (const [turnId, parked] of parkedCanvasTransports) {
+        if (targetThreadId !== undefined && parked.threadId !== targetThreadId)
+          continue
+        parkedCanvasTransports.delete(turnId)
+        parked.transport.dispose()
+      }
     }
 
     function recordApprovalShown(
@@ -936,7 +1017,7 @@ export const useAgentConversationStore = defineStore(
           return parts === message.parts ? message : { ...message, parts }
         })
         activeSlot.value?.transport.retireAskPart(askId, resolution)
-        for (const settledTransport of settledActiveTransports)
+        for (const settledTransport of settledActiveTransports.keys())
           settledTransport.retireAskPart(askId, resolution)
       }
       for (const entry of backgroundTurns.values())
@@ -2031,7 +2112,12 @@ export const useAgentConversationStore = defineStore(
       if (slot) syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
       const restoredFromSnapshot = recordUnreconciledSnapshotTurn()
       if (activeTransport.hasPendingCanvasSync())
-        settledActiveTransports.add(activeTransport)
+        settledActiveTransports.set(
+          activeTransport,
+          slot?.threadId
+            ? { threadId: slot.threadId, messageId: slot.turnId }
+            : null,
+        )
       clearActive()
       if (restoredFromSnapshot)
         announceReconcilableSnapshotTurn(restoredFromSnapshot)
@@ -2165,10 +2251,15 @@ export const useAgentConversationStore = defineStore(
     function notifyCanvasCaughtUp(evidence?: CanvasSyncEvidence): void {
       if (evidence !== undefined) recordPendingSendCanvasEvidence(evidence)
       activeSlot.value?.transport.notifyCanvasCaughtUp(evidence)
-      for (const settledTransport of settledActiveTransports) {
+      for (const settledTransport of settledActiveTransports.keys()) {
         settledTransport.notifyCanvasCaughtUp(evidence)
         if (!settledTransport.hasPendingCanvasSync())
           settledActiveTransports.delete(settledTransport)
+      }
+      for (const [turnId, parked] of parkedCanvasTransports) {
+        parked.transport.notifyCanvasCaughtUp(evidence)
+        if (!parked.transport.hasPendingCanvasSync())
+          parkedCanvasTransports.delete(turnId)
       }
       for (const entry of backgroundTurns.values())
         entry.transport.notifyCanvasCaughtUp(evidence)
@@ -2571,6 +2662,7 @@ export const useAgentConversationStore = defineStore(
         turnWaitProgress.delete(activeId)
       }
       dropBackgroundTurnsForThread(targetThreadId)
+      disposeParkedCanvasTransports(targetThreadId)
       const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
       discardAskState(targetThreadId)
       return removedPendingSendIds
@@ -2790,12 +2882,31 @@ export const useAgentConversationStore = defineStore(
     // disposing them first, an orphaned STALE_AFTER_MS timer can fire later
     // and write a stale snapshot back over transcript content hydrate() has
     // since replaced under the same turn id.
-    function disposeActiveAndSettledTransports(): void {
+    //
+    // Leaving a conversation without discarding it keeps a settled turn's
+    // correlated canvas wait reachable instead: the operation it names can
+    // still land after the panel comes back, and settling it as unconfirmed
+    // on the way out is what left the warning showing (FE #26084).
+    function disposeActiveAndSettledTransports({
+      keepCanvasWaits = false,
+    }: { keepCanvasWaits?: boolean } = {}): void {
       if (activeSlot.value)
         rememberWaitEpisode(activeSlot.value.turnId, activeSlot.value.transport)
       activeSlot.value?.transport.dispose()
-      for (const settledTransport of settledActiveTransports)
+      for (const [settledTransport, owner] of settledActiveTransports) {
+        if (keepCanvasWaits && owner !== null) {
+          settledTransport.releaseUncorrelatedCanvasSync()
+          if (settledTransport.hasPendingCanvasSync()) {
+            parkedCanvasTransports.get(owner.messageId)?.transport.dispose()
+            parkedCanvasTransports.set(owner.messageId, {
+              threadId: owner.threadId,
+              transport: settledTransport,
+            })
+            continue
+          }
+        }
         settledTransport.dispose()
+      }
       settledActiveTransports.clear()
     }
 
@@ -2829,6 +2940,7 @@ export const useAgentConversationStore = defineStore(
     }
 
     function resetForAccountChange(): void {
+      disposeParkedCanvasTransports()
       tabBlankChatIds.clear()
       blankChatTabs.clear()
       reset({ discardCurrentThread: true })
@@ -2842,9 +2954,13 @@ export const useAgentConversationStore = defineStore(
       const { discardCurrentThread = false, blankChatId } =
         typeof options === 'string' ? { blankChatId: options } : options
       unreconciledSnapshotTurns.clear()
-      disposeActiveAndSettledTransports()
-      if (discardCurrentThread && threadId.value !== null)
+      disposeActiveAndSettledTransports({
+        keepCanvasWaits: !discardCurrentThread,
+      })
+      if (discardCurrentThread && threadId.value !== null) {
+        disposeParkedCanvasTransports(threadId.value)
         discardAskState(threadId.value)
+      }
       discardDetachedAskState()
       messages.value = []
       userTexts.value = new Map()
@@ -2989,7 +3105,7 @@ export const useAgentConversationStore = defineStore(
       if (replacedSlot) rememberDepartedActiveTurn('no-live-turn', 'hydrate')
       unreconciledSnapshotTurns.clear()
       displayedTurnServerIds.clear()
-      disposeActiveAndSettledTransports()
+      disposeActiveAndSettledTransports({ keepCanvasWaits: true })
       clearActive()
       const transcript = normalizeAgentTranscript(history)
       reapplyRetiredAsks(transcript)

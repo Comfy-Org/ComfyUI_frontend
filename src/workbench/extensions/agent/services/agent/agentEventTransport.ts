@@ -142,6 +142,14 @@ export interface AgentEventTransport {
   retireAskPart: (askId: string, resolution: AskUserResolution) => void
   waitEpisodeSeed: () => TurnWaitEpisodeSeed
   /**
+   * Settles every held part that names no workflow and op ids as not
+   * confirmed, keeping only parts that can be matched to one exact operation.
+   * Used when the panel leaves a conversation without discarding it, so a
+   * later canvas catch-up can still confirm the matching operation but no
+   * unrelated canvas activity can settle it.
+   */
+  releaseUncorrelatedCanvasSync: () => void
+  /**
    * Tears the transport down for a reason other than natural completion
    * (abort, drop, reset, hydrate). Flushes any tool-call parts held pending
    * canvas catch-up to `done` and cancels their `STALE_AFTER_MS` timers, so
@@ -320,6 +328,16 @@ export function createAgentEventTransport(
 
   function hasPendingCanvasSync(): boolean {
     return pendingCanvasSync.size > 0
+  }
+
+  function releaseUncorrelatedCanvasSync(): void {
+    let changed = false
+    for (const [part, pending] of pendingCanvasSync) {
+      if (pending.correlation !== undefined) continue
+      settlePendingCanvasSync(part, { canvasConfirmed: false })
+      changed = true
+    }
+    if (changed) emit(snapshotMessage(message))
   }
 
   function settleUnresolvedToolParts(): void {
@@ -873,6 +891,7 @@ export function createAgentEventTransport(
     ingest,
     settle,
     notifyCanvasCaughtUp,
+    releaseUncorrelatedCanvasSync,
     hasPendingCanvasSync,
     dispose,
     retireAskPart,
