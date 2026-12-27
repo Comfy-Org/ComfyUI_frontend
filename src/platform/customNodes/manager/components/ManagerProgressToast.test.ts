@@ -681,6 +681,33 @@ it('does not close a later batch when the restart timer fires after a manual clo
   expect(store.taskLogs).toHaveLength(1)
 })
 
+it('leaves the restart-completed state when a new batch starts while the retained toast is visible', async () => {
+  const store = useComfyManagerStore()
+  store.taskLogs = [
+    { taskId: 'success', taskName: 'Installing pack', logs: [] },
+  ]
+  store.succeededTasksIds = ['success']
+  store.failedTasksIds = ['failed']
+  renderToast()
+
+  const finishRestart = await applyChangesAndRestart()
+  finishRestart()
+  expect(
+    screen.getByText(en.manager.restartCompleted, { selector: 'span' }),
+  ).toBeVisible()
+
+  store.taskLogs = [
+    { taskId: 'success', taskName: 'Installing pack', logs: [] },
+    { taskId: 'later', taskName: 'Installing another pack', logs: [] },
+  ]
+  await nextTick()
+
+  expect(
+    screen.queryByText(en.manager.restartCompleted, { selector: 'span' }),
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Expand' })).toBeVisible()
+})
+
 it('closes after the restart when every task succeeded', async () => {
   const store = useComfyManagerStore()
   store.taskLogs = [

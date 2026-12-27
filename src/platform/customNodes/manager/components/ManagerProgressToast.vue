@@ -166,6 +166,18 @@ whenever(
 )
 whenever(() => !isExpanded.value, resetUserScrolling)
 
+// A task added after a restart starts a new batch: leave the restart-completed
+// state so its Apply Changes/completion copy does not apply to the new tasks.
+// failedCountAtRestart is kept so the retained failure snapshot still shows.
+whenever(
+  () => comfyManagerStore.taskLogs.length,
+  (length, previous) => {
+    if (previous !== undefined && length > previous) {
+      isRestartCompleted.value = false
+    }
+  },
+)
+
 function closeToast() {
   toastSession++
   comfyManagerStore.resetTaskState()
