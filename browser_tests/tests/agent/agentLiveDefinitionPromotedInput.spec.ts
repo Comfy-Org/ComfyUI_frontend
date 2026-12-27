@@ -189,6 +189,7 @@ const AFTER_EDIT: Record<'duplicate' | 'second promotion', AfterEdit> = {
     deliver: async (host, hostSocket, promotion, page) => {
       hostSocket.send(promotion)
       hostSocket.send(host.redeliver(promotion))
+      await hostSocket.waitForDelivery()
       await nextFrame(page)
     },
     hostValues: EDITED_VALUES,
