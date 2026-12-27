@@ -158,6 +158,8 @@ export interface AgentEventTransport {
   releaseUncorrelatedCanvasSync: () => void
   /** Call ids of the tool-call parts still held pending canvas catch-up. */
   heldCanvasCallIds: () => string[]
+  /** Call ids of timed-out parts still inside their late confirmation window. */
+  lateCanvasCallIds: () => string[]
   /**
    * Whether a held part, or a correlated part that timed out within
    * `LATE_CANVAS_CONFIRMATION_MS`, can still be settled by canvas catch-up.
@@ -372,6 +374,11 @@ export function createAgentEventTransport(
 
   function heldCanvasCallIds(): string[] {
     return [...pendingCanvasSync.keys()].map((part) => part.callId)
+  }
+
+  function lateCanvasCallIds(): string[] {
+    pruneLateCanvasConfirmations()
+    return [...lateCanvasConfirmations.keys()].map((part) => part.callId)
   }
 
   function releaseUncorrelatedCanvasSync(): void {
@@ -950,6 +957,7 @@ export function createAgentEventTransport(
     notifyCanvasCaughtUp,
     releaseUncorrelatedCanvasSync,
     heldCanvasCallIds,
+    lateCanvasCallIds,
     awaitsCanvasConfirmation,
     hasPendingCanvasSync,
     dispose,

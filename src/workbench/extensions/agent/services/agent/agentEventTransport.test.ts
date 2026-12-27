@@ -2736,6 +2736,17 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
       expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: false })
     })
 
+    it('names the timed-out call while its late window is open', () => {
+      const { message, transport } = timedOut()
+      const callId = toolParts(message)[0].callId
+
+      expect(transport.heldCanvasCallIds()).toEqual([])
+      expect(transport.lateCanvasCallIds()).toEqual([callId])
+      vi.advanceTimersByTime(LATE_CANVAS_CONFIRMATION_MS)
+
+      expect(transport.lateCanvasCallIds()).toEqual([])
+    })
+
     it('stops waiting when disposed', () => {
       const { message, emit, transport } = timedOut()
 

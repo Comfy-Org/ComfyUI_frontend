@@ -51,6 +51,8 @@ type ViewWindow = Window & {
   __leaveAttempts?: number
 }
 
+// Mirrors LATE_CANVAS_CONFIRMATION_MS in agentEventTransport.ts.
+const LATE_CANVAS_CONFIRMATION_MS = 10 * 60_000
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const SOURCE_ID = String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)
 const THREAD_ID = '26084888-0000-4000-8000-000000000002'
@@ -152,6 +154,31 @@ function closeStuckView(page: Page) {
     view.canvas.remove()
     delete win.__stuckView
   })
+}
+
+/** An unrelated host edit: an unlinked root node the agent did not touch. */
+function addUnrelatedSource(held: {
+  socket: AgentFollowerHostSocket
+  host: ReturnType<typeof agentSubgraphHostDoc>
+}) {
+  held.socket.send(
+    held.host.apply([
+      {
+        op: 'add_node',
+        node_id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+        class_type: 'AgentClipSource',
+        pos: [40, 300],
+        node: {
+          id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+          type: 'AgentClipSource',
+          pos: [40, 300],
+          size: [180, 80],
+          inputs: [],
+          outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+        },
+      },
+    ]),
+  )
 }
 
 const leaveAttempts = (page: Page) =>
@@ -261,7 +288,7 @@ async function holdRefusedDelete(
     })
     await socket.waitForDelivery()
   }
-  return { nodes, hostNode, notConfirmed, worked, finishTurn }
+  return { nodes, hostNode, notConfirmed, worked, finishTurn, socket, host }
 }
 
 /**
@@ -273,6 +300,56 @@ async function holdUnconfirmedDelete(page: Page, agentFlagEnabled: boolean) {
   await held.finishTurn()
   await expect(held.notConfirmed).toBeVisible()
   return held
+}
+
+/**
+ * A finished turn's delete is refused by a view while its canvas wait goes
+ * stale in the foreground, then an unrelated host edit lands first.
+ */
+async function staleDeleteAfterUnrelatedUpdate(
+  page: Page,
+  agentFlagEnabled: boolean,
+) {
+  // Installed once the app is up: a fake clock during boot stalls the
+  // fixture, and the canvas wait's timer starts with the tool call.
+  const held = await holdRefusedDelete(
+    page,
+    agentFlagEnabled,
+    BOUND_TURN,
+    undefined,
+    () => page.clock.install(),
+  )
+  const source = held.nodes.getNodeLocator(SOURCE_ID)
+
+  await test.step('the turn finishes and the wait goes stale in the foreground', async () => {
+    await held.finishTurn()
+    await page.clock.fastForward(STALE_AFTER_MS + 1)
+    await expect(held.notConfirmed).toBeVisible()
+    await expect(held.hostNode).toBeVisible()
+  })
+
+  await test.step('an unrelated update from the host lands first', async () => {
+    addUnrelatedSource(held)
+    await expect(source).toBeVisible()
+    await expect(held.hostNode).toBeVisible()
+    await expect(held.notConfirmed).toBeVisible()
+  })
+
+  return { ...held, source }
+}
+
+async function expectDeletionLandsAsWorked(
+  page: Page,
+  held: Awaited<ReturnType<typeof staleDeleteAfterUnrelatedUpdate>>,
+) {
+  await test.step('closing the view lands the deletion and clears the warning', async () => {
+    await closeStuckView(page)
+    await expect(held.hostNode).toBeHidden()
+    await expect(held.source).toBeVisible()
+    await expect(held.nodes.nodes).toHaveCount(1)
+    await expect(held.worked).toBeVisible({ timeout: 10_000 })
+    await expect(held.notConfirmed).toHaveCount(0)
+  })
 }
 
 test.describe(
@@ -393,6 +470,65 @@ test.describe(
         await expect(held.worked).toBeVisible({ timeout: 10_000 })
         await expect(held.notConfirmed).toHaveCount(0)
       })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066672938
+    test('a deletion after an unrelated update, once the wait went stale, reads as worked', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const held = await staleDeleteAfterUnrelatedUpdate(page, agentFlagEnabled)
+
+      await expectDeletionLandsAsWorked(page, held)
+    })
+
+    test('a deletion after an unrelated update and a tab switch, once the wait went stale, reads as worked', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const held = await staleDeleteAfterUnrelatedUpdate(page, agentFlagEnabled)
+      const topbar = new Topbar(page)
+
+      await test.step('open another workflow and return', async () => {
+        await topbar.newWorkflowButton.click()
+        await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        const attempts = await leaveAttempts(page)
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect.poll(() => leaveAttempts(page)).toBeGreaterThan(attempts)
+        await expect(held.hostNode).toBeVisible()
+        await expect(held.notConfirmed).toBeVisible()
+      })
+
+      await expectDeletionLandsAsWorked(page, held)
+    })
+
+    test('a deletion after the late confirmation window stays not confirmed', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const held = await holdRefusedDelete(
+        page,
+        agentFlagEnabled,
+        BOUND_TURN,
+        undefined,
+        () => page.clock.install(),
+      )
+
+      await held.finishTurn()
+      await page.clock.fastForward(STALE_AFTER_MS + 1)
+      addUnrelatedSource(held)
+      await expect(held.nodes.getNodeLocator(SOURCE_ID)).toBeVisible()
+      await page.clock.fastForward(LATE_CANVAS_CONFIRMATION_MS)
+
+      await closeStuckView(page)
+      await expect(held.hostNode).toBeHidden()
+      await expect(held.nodes.nodes).toHaveCount(1)
+      await expect(held.notConfirmed).toBeVisible()
+      await expect(held.worked).toHaveCount(0)
     })
 
     test('two background detaches keep a node pasted while a replacement waits', async ({

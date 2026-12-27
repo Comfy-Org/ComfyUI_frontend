@@ -7565,4 +7565,99 @@ describe('a canvas confirmation held across leaving the conversation', () => {
       expect(canvasConfirmed(store)).toBeUndefined()
     })
   })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066672938
+  describe('when the wait timed out while the conversation stayed open', () => {
+    const liveConfirmed = (
+      store: ReturnType<typeof useAgentConversationStore>,
+    ) => {
+      for (const message of store.messages)
+        for (const part of message.parts)
+          if (part.type === 'tool') return part.canvasConfirmed
+      return 'missing'
+    }
+
+    function timedOutInForeground(
+      store: ReturnType<typeof useAgentConversationStore>,
+    ): void {
+      heldTurn(store)
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(liveConfirmed(store)).toBe(false)
+    }
+
+    it('confirms the call when the operation lands after an unrelated update', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      expect(liveConfirmed(store)).toBe(false)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+      expect(liveConfirmed(store)).toBe(true)
+    })
+
+    it('confirms the call when the operation lands after leaving, and keeps it on reopening', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      store.reset()
+      store.setThreadId('other')
+      store.hydrate([])
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      store.reset()
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(true)
+    })
+
+    it('confirms the call when the conversation is left before any other update', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.reset()
+      reopen(store)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      expect(canvasConfirmed(store)).toBe(true)
+      store.reset()
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(true)
+    })
+
+    it('keeps the warning when only a different operation lands before leaving', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      store.reset()
+      reopen(store)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other-2']))
+
+      expect(liveConfirmed(store)).not.toBe(true)
+    })
+
+    it('keeps the warning when the operation lands after the late window', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      vi.advanceTimersByTime(LATE_CANVAS_CONFIRMATION_MS)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+      expect(liveConfirmed(store)).toBe(false)
+    })
+
+    it('stops waiting after an account change', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      store.resetForAccountChange()
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBeUndefined()
+    })
+  })
 })

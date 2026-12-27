@@ -1050,7 +1050,7 @@ export const useAgentConversationStore = defineStore(
       owner: LiveTurn,
       transport: AgentEventTransport,
     ): boolean {
-      if (!transport.hasPendingCanvasSync()) return false
+      if (!transport.awaitsCanvasConfirmation()) return false
       for (const other of parkedCanvasWaits.keys())
         if (!other.awaitsCanvasConfirmation()) parkedCanvasWaits.delete(other)
       for (const [other, parked] of parkedCanvasWaits) {
@@ -1068,7 +1068,7 @@ export const useAgentConversationStore = defineStore(
         turnId: owner.messageId,
         transport,
         callIds: new Set(transport.heldCanvasCallIds()),
-        unconfirmedCallIds: new Set(),
+        unconfirmedCallIds: new Set(transport.lateCanvasCallIds()),
       })
       transport.releaseUncorrelatedCanvasSync()
       return parkedCanvasWaits.has(transport)
@@ -2331,7 +2331,7 @@ export const useAgentConversationStore = defineStore(
       activeTransport.settle()
       if (slot) syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
       const restoredFromSnapshot = recordUnreconciledSnapshotTurn()
-      if (activeTransport.hasPendingCanvasSync())
+      if (activeTransport.awaitsCanvasConfirmation())
         settledActiveTransports.set(
           activeTransport,
           slot?.threadId
@@ -2473,7 +2473,7 @@ export const useAgentConversationStore = defineStore(
       activeSlot.value?.transport.notifyCanvasCaughtUp(evidence)
       for (const settledTransport of settledActiveTransports.keys()) {
         settledTransport.notifyCanvasCaughtUp(evidence)
-        if (!settledTransport.hasPendingCanvasSync())
+        if (!settledTransport.awaitsCanvasConfirmation())
           settledActiveTransports.delete(settledTransport)
       }
       for (const transport of parkedCanvasWaits.keys()) {
