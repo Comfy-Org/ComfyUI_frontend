@@ -7,6 +7,7 @@ import {
   bootAgentApp,
   mockAgentTurnApi
 } from '@e2e/fixtures/agentPanelFixture'
+import { swappedSeeds } from '@e2e/fixtures/data/agent/agentResolvedProxyPlan'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
@@ -216,6 +217,122 @@ test.describe(
           await expect.soft(text).toHaveValue(migratedHostEditedText)
           expect.soft(documentText(host)).toBe(migratedHostEditedText)
         })
+      })
+    }
+  }
+)
+
+test.describe(
+  'swapped promoted seeds',
+  { tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'] },
+  () => {
+    for (const crossed of [false, true]) {
+      test(`verify backing nodes (crossed links: ${crossed})`, async ({
+        page,
+        agentFlagEnabled
+      }) => {
+        test.setTimeout(120000)
+        const { graph, write } = swappedSeeds(crossed)
+        const host = new HostDoc(WORKFLOW_ID, graph, migratedHostCatalog)
+        const hostSocket = new AgentFollowerHostSocket(
+          page,
+          WORKFLOW_ID,
+          host,
+          'apply'
+        )
+        await hostSocket.install()
+        const drift: string[] = []
+        const inbound: string[] = []
+        page.on('console', (message) => {
+          if (DRIFT.test(message.text())) drift.push(message.text())
+          if (INBOUND_MISMATCH.test(message.text()))
+            inbound.push(message.text())
+        })
+        await bootAgentApp(page, agentFlagEnabled, {
+          objectInfo: migratedHostNodeDefs,
+          beforeNavigate: async (page) => {
+            await mockAgentTurnApi(page, {
+              message_id: MESSAGE_ID,
+              thread_id: THREAD_ID,
+              workflow_id: WORKFLOW_ID
+            })
+          }
+        })
+        const saved = await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
+        await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, saved)
+        await loadSeedIntoActiveTab(page, graph)
+        await promptAndAttach(
+          page,
+          hostSocket,
+          'Add an image edit step',
+          MESSAGE_ID,
+          THREAD_ID
+        )
+
+        const { update, outcomes } = host.applyWire([write])
+        expect(outcomes.map((o) => o.outcome)).toEqual(['applied'])
+        hostSocket.send(update!)
+        await expect(
+          page.getByRole('textbox', { name: 'prompt', exact: true })
+        ).toHaveValue(migratedHostAgentText)
+        const seeds = page.getByRole('spinbutton', {
+          name: 'noise_seed',
+          exact: true
+        })
+        await expect(seeds).toHaveCount(2)
+        const promptSeeds = () =>
+          page.evaluate(async () => {
+            const { output } = await window.app!.graphToPrompt()
+            return Object.fromEntries(
+              Object.entries(output)
+                .filter(([, n]) => n.class_type === 'RandomNoise')
+                .map(([id, n]) => [id, n.inputs.noise_seed])
+            )
+          })
+        const expected = crossed
+          ? { '62:25': 777001, '62:125': 424242 }
+          : { '62:25': 424242, '62:125': 777001 }
+        await expect(seeds.first()).toHaveValue('515151')
+        await expect(seeds.last()).toHaveValue('424242')
+        await seeds.first().fill('777001')
+        await seeds.first().blur()
+        await nextFrame(page)
+        const savedName = 'Reordered seeds'
+        const topbar = new Topbar(page)
+        await topbar.saveWorkflowAs(savedName)
+        expect.soft(await promptSeeds()).toEqual(expected)
+        expect
+          .soft(savedHostValues(saved.savedContent())?.slice(-2))
+          .toEqual([777001, 424242])
+        const previousGets = saved.servedContentGets()
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await expect(topbar.getWorkflowTab(savedName)).toBeVisible({
+          timeout: 30_000
+        })
+        await topbar.getWorkflowTab(savedName).click()
+        await expect.poll(saved.servedContentGets).toBeGreaterThan(previousGets)
+        await mockAgentTurnApi(page, {
+          message_id: REOPENED_MESSAGE_ID,
+          thread_id: REOPENED_THREAD_ID,
+          workflow_id: WORKFLOW_ID
+        })
+        const panel = new AgentPanel(page)
+        await panel.open()
+        await panel.newChatButton.click()
+        await expect(panel.composer).toBeEditable()
+        await promptAndAttach(
+          page,
+          hostSocket,
+          'Check the reopened workflow',
+          REOPENED_MESSAGE_ID,
+          REOPENED_THREAD_ID
+        )
+
+        expect.soft(await promptSeeds()).toEqual(expected)
+        await expect.soft(seeds.first()).toHaveValue('777001')
+        await expect.soft(seeds.last()).toHaveValue('424242')
+        expect.soft(drift).toEqual([])
+        expect.soft(inbound).toEqual([])
       })
     }
   }
