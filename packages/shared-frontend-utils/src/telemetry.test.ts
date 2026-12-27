@@ -123,6 +123,61 @@ describe('redactInviteToken', () => {
     expect(redactInviteToken(url)).toBe(expected)
   })
 
+  it.for([
+    {
+      name: 'one encoded letter',
+      url: 'https://a.example/?%69nvite=abc&x=1',
+      expected: 'https://a.example/?%69nvite=[redacted]&x=1',
+    },
+    {
+      name: 'every letter encoded in mixed case hex',
+      url: 'https://a.example/?x=1&%69%6e%76%69%74%65=abc&%69%6E%76%69%74%65=abc',
+      expected:
+        'https://a.example/?x=1&%69%6e%76%69%74%65=[redacted]&%69%6E%76%69%74%65=[redacted]',
+    },
+    {
+      name: 'an encoded letter in a path encoded once',
+      url: 'https://a.example/login?previousFullPath=%2F%3F%2569nvite%3Dabc%26x%3D1',
+      expected:
+        'https://a.example/login?previousFullPath=%2F%3F%2569nvite%3D[redacted]%26x%3D1',
+    },
+    {
+      name: 'an encoded letter in a path encoded twice',
+      url: 'https://a.example/login?previousFullPath=%252F%253Finv%252569te%253Dabc%2526x%253D1',
+      expected:
+        'https://a.example/login?previousFullPath=%252F%253Finv%252569te%253D[redacted]%2526x%253D1',
+    },
+  ])('hides a token whose parameter name has $name', ({ url, expected }) => {
+    expect(redactInviteToken(url)).toBe(expected)
+  })
+
+  it.for([
+    { name: 'a capital letter', search: '?Invite=abc' },
+    { name: 'an encoded capital letter', search: '?%49nvite=abc' },
+    { name: 'an encoded prefix', search: '?%72e%69nvite=abc' },
+    { name: 'a malformed escape', search: '?%6nvite=abc&%zz=%' },
+  ])('keeps a parameter whose name has $name', ({ search }) => {
+    expect(redactInviteToken(search)).toBe(search)
+  })
+
+  it.for([
+    { run: 'nested delimiters', text: '%3F'.repeat(60_000) },
+    { run: 'escape prefixes', text: `?${'%25'.repeat(60_000)}` },
+    { run: 'one deep escape', text: `?%${'25'.repeat(60_000)}` },
+    { run: 'name starts', text: '?%69nvit'.repeat(30_000) },
+    {
+      run: 'near-miss token ends',
+      text: `%3Finvite%3D${'%252'.repeat(60_000)}`,
+    },
+  ])('scans a long run of $run in linear time', ({ text }) => {
+    vi.useRealTimers()
+
+    const started = performance.now()
+    redactInviteToken(text)
+
+    expect(performance.now() - started).toBeLessThan(250)
+  })
+
   it('hides an encoded token between nested and outer neighbours', () => {
     expect(
       redactInviteToken(
