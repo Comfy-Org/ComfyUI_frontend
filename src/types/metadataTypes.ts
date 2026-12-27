@@ -1,14 +1,14 @@
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
-} from '@/platform/workflow/validation/schemas/workflowSchema'
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
 
 /**
  * Tag names used in ComfyUI metadata
  */
 export enum ComfyMetadataTags {
   PROMPT = 'PROMPT',
-  WORKFLOW = 'WORKFLOW'
+  WORKFLOW = 'WORKFLOW',
 }
 
 /**
@@ -47,12 +47,12 @@ export type TextRange = {
 export enum ASCII {
   GLTF = 0x46546c67,
   JSON = 0x4e4f534a,
-  OPEN_BRACE = 0x7b
+  OPEN_BRACE = 0x7b,
 }
 
 export enum GltfSizeBytes {
   HEADER = 12,
-  CHUNK_HEADER = 8
+  CHUNK_HEADER = 8,
 }
 
 export type GltfHeader = {

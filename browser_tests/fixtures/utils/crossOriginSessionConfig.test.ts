@@ -1,12 +1,11 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   allowedOrigins,
   mappedOrigins,
   missingSessionEnv,
   parseCrossOriginSessionEnv,
-  refusedComfyEgress
+  refusedComfyEgress,
 } from '@e2e/fixtures/utils/crossOriginSessionConfig'
+import { describe, expect, it } from 'vitest'
 
 describe('parseCrossOriginSessionEnv', () => {
   it('accepts an empty environment so the suite can be listed', () => {
@@ -15,7 +14,7 @@ describe('parseCrossOriginSessionEnv', () => {
 
   it('treats empty strings as unset', () => {
     expect(parseCrossOriginSessionEnv({ SESSION_E2E_CLOUD_URL: '' })).toEqual(
-      {}
+      {},
     )
   })
 
@@ -23,29 +22,29 @@ describe('parseCrossOriginSessionEnv', () => {
     [
       'a production Cloud origin',
       'SESSION_E2E_CLOUD_URL',
-      'https://cloud.comfy.org'
+      'https://cloud.comfy.org',
     ],
     [
       'production billing-web',
       'SESSION_E2E_BILLING_URL',
-      'https://billing.comfy.org'
+      'https://billing.comfy.org',
     ],
     [
       'a host outside comfy.org',
       'SESSION_E2E_WEBSITE_URL',
-      'https://example.com'
+      'https://example.com',
     ],
     ['plain http', 'SESSION_E2E_WEBSITE_URL', 'http://www.comfy.org'],
     [
       'an origin with a path',
       'SESSION_E2E_CLOUD_URL',
-      'https://testcloud.comfy.org/cloud'
+      'https://testcloud.comfy.org/cloud',
     ],
     [
       'a remote upstream',
       'SESSION_E2E_WEBSITE_UPSTREAM',
-      'https://www.comfy.org'
-    ]
+      'https://www.comfy.org',
+    ],
   ])('rejects %s', ([, key, value]) => {
     expect(() => parseCrossOriginSessionEnv({ [key]: value })).toThrow(key)
   })
@@ -57,12 +56,12 @@ describe('session env helpers', () => {
     SESSION_E2E_WEBSITE_URL: 'https://www.comfy.org/',
     SESSION_E2E_WEBSITE_UPSTREAM: 'http://localhost:4321/',
     SESSION_E2E_BILLING_URL: 'https://testbilling.comfy.org',
-    SESSION_E2E_EXTRA_ORIGINS: 'https://challenges.cloudflare.com'
+    SESSION_E2E_EXTRA_ORIGINS: 'https://challenges.cloudflare.com',
   })
 
   it('maps only sites that have a local upstream', () => {
     expect([...mappedOrigins(env)]).toEqual([
-      ['https://www.comfy.org', 'http://localhost:4321']
+      ['https://www.comfy.org', 'http://localhost:4321'],
     ])
   })
 
@@ -73,7 +72,7 @@ describe('session env helpers', () => {
       'https://securetoken.googleapis.com',
       'https://testbilling.comfy.org',
       'https://testcloud.comfy.org',
-      'https://www.comfy.org'
+      'https://www.comfy.org',
     ])
   })
 
@@ -85,7 +84,7 @@ describe('session env helpers', () => {
     ['https://testapi.comfy.org/', 'Unlisted comfy.org'],
     ['https://testcloud.comfy.org/api/auth/session', undefined],
     ['https://www.comfy.org/pricing', undefined],
-    ['https://example.com/', undefined]
+    ['https://example.com/', undefined],
   ] as const)('refuses %s as %s', ([url, reason]) => {
     expect(refusedComfyEgress(new URL(url), allowedOrigins(env))).toBe(reason)
   })
@@ -94,14 +93,14 @@ describe('session env helpers', () => {
     expect(
       refusedComfyEgress(
         new URL('https://cloud.comfy.org/'),
-        new Set(['https://cloud.comfy.org'])
-      )
+        new Set(['https://cloud.comfy.org']),
+      ),
     ).toBe('Production')
   })
 
   it('names the variables a test still needs', () => {
     expect(
-      missingSessionEnv(env, ['SESSION_E2E_CLOUD_URL', 'SESSION_E2E_EMAIL'])
+      missingSessionEnv(env, ['SESSION_E2E_CLOUD_URL', 'SESSION_E2E_EMAIL']),
     ).toEqual(['SESSION_E2E_EMAIL'])
   })
 })

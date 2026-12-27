@@ -1,32 +1,34 @@
-import type { Locator, Page } from '@playwright/test'
-
-import type { WorkspaceStore } from '@e2e/types/globals'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Locator, Page } from '@playwright/test'
 
 export class Topbar {
   private readonly menuTrigger: Locator
   readonly newWorkflowButton: Locator
   readonly workflowTabs: Locator
+  readonly tabBarDivider: Locator
   readonly tabStrip: Locator
   readonly tabs: Locator
   readonly integratedTabBarActions: Locator
   readonly workflowPopover: Locator
   public readonly menuRoot: Locator
   readonly workflowOverflowButton: Locator
+  readonly overwriteDialog: Locator
 
   constructor(public readonly page: Page) {
     this.menuRoot = page.locator('.comfy-command-menu')
     this.menuTrigger = page.getByTestId('comfy-menu-button')
     this.newWorkflowButton = page.locator('.new-blank-workflow-button')
     this.workflowTabs = page.getByTestId(TestIds.topbar.workflowTabs)
+    this.tabBarDivider = page.getByTestId(TestIds.topbar.tabBarDivider)
     this.tabStrip = this.workflowTabs.getByTestId(
-      TestIds.topbar.workflowTabStrip
+      TestIds.topbar.workflowTabStrip,
     )
     this.tabs = this.workflowTabs.getByTestId(TestIds.topbar.workflowTab)
     this.integratedTabBarActions = this.workflowTabs.getByTestId(
-      TestIds.topbar.integratedTabBarActions
+      TestIds.topbar.integratedTabBarActions,
     )
     this.workflowPopover = page
       .locator('.workflow-popover-fade')
@@ -34,8 +36,11 @@ export class Topbar {
     this.workflowOverflowButton = this.workflowTabs.getByRole('button', {
       name: 'More workflows',
       exact: true,
-      includeHidden: true
+      includeHidden: true,
     })
+    this.overwriteDialog = page
+      .getByRole('dialog')
+      .filter({ hasText: 'Overwrite' })
   }
 
   async openBlankWorkflows(count: number) {
@@ -99,7 +104,7 @@ export class Topbar {
 
   getWorkflowTab(tabName: string): Locator {
     return this.tabs.filter({
-      has: this.page.getByText(tabName, { exact: true })
+      has: this.page.getByText(tabName, { exact: true }),
     })
   }
 
@@ -125,7 +130,7 @@ export class Topbar {
 
   getActiveTab(): Locator {
     return this.tabs.filter({
-      has: this.page.getByRole('tab', { selected: true })
+      has: this.page.getByRole('tab', { selected: true }),
     })
   }
 
@@ -151,9 +156,22 @@ export class Topbar {
     return this._saveWorkflow(workflowName, 'Export')
   }
 
+  exportWorkflowApi(workflowName: string): Promise<void> {
+    return this._saveWorkflow(workflowName, 'Export (API)')
+  }
+
+  exportWorkflowImage(workflowName: string): Promise<void> {
+    return this._saveWorkflow(workflowName, 'Export (Workflow Image)')
+  }
+
   async _saveWorkflow(
     workflowName: string,
-    command: 'Save' | 'Save As' | 'Export'
+    command:
+      | 'Save'
+      | 'Save As'
+      | 'Export'
+      | 'Export (API)'
+      | 'Export (Workflow Image)',
   ) {
     await this.triggerTopbarCommand(['File', command])
     await this.getSaveDialog().fill(workflowName)
@@ -161,34 +179,50 @@ export class Topbar {
 
     await this.getSaveDialog().waitFor({ state: 'hidden' })
 
-    if (command === 'Export') return
+    if (
+      command === 'Export' ||
+      command === 'Export (API)' ||
+      command === 'Export (Workflow Image)'
+    )
+      return
 
-    const confirmationDialog = this.page
-      .getByRole('dialog')
-      .filter({ hasText: 'Overwrite' })
     await expect
-      .poll(async () => {
-        if (await confirmationDialog.isVisible()) return true
-        return this.page.evaluate(
-          (name) => {
-            const store = (window.app!.extensionManager as WorkspaceStore)
-              .workflow
-            const workflow = store.activeWorkflow
-            return (
-              workflow?.filename === name &&
-              workflow.isPersisted &&
-              !workflow.isModified &&
-              !store.isBusy
-            )
-          },
-          workflowName.replace(/\.json$/, '')
-        )
-      })
+      .poll(
+        async () =>
+          (await this.overwriteDialog.isVisible()) ||
+          this.isSavedAs(workflowName),
+      )
       .toBe(true)
   }
 
+  async saveWorkflowOverwriting(workflowName: string): Promise<void> {
+    await this.saveWorkflow(workflowName)
+    if (!(await this.overwriteDialog.isVisible())) return
+    await this.overwriteDialog
+      .getByRole('button', { name: 'Overwrite' })
+      .click()
+    await expect(this.overwriteDialog).toBeHidden()
+    await expect.poll(() => this.isSavedAs(workflowName)).toBe(true)
+  }
+
+  private isSavedAs(workflowName: string): Promise<boolean> {
+    return this.page.evaluate(
+      (name) => {
+        const store = (window.app!.extensionManager as WorkspaceStore).workflow
+        const workflow = store.activeWorkflow
+        return (
+          workflow?.filename === name &&
+          workflow.isPersisted &&
+          !workflow.isModified &&
+          !store.isBusy
+        )
+      },
+      workflowName.replace(/\.json$/, ''),
+    )
+  }
+
   async dismissWorkflowPopover() {
-    await this.page.mouse.move(0, 0)
+    await this.page.mouse.move(-1, -1)
     await expect(this.workflowPopover).toHaveCount(0)
   }
 
@@ -206,7 +240,7 @@ export class Topbar {
   async getWorkflowOverflowMenuVerticalGap() {
     const [triggerBox, menuBox] = await Promise.all([
       this.workflowOverflowButton.boundingBox(),
-      this.page.getByRole('menu').boundingBox()
+      this.page.getByRole('menu').boundingBox(),
     ])
     if (!triggerBox || !menuBox) throw new Error('Workflow menu is not visible')
     return menuBox.y - (triggerBox.y + triggerBox.height)
@@ -233,7 +267,7 @@ export class Topbar {
   async setVueNodesEnabled(enabled: boolean) {
     await this.openTopbarMenu()
     const nodes2Toggle = this.page.getByRole('menuitemcheckbox', {
-      name: 'Nodes 2.0'
+      name: 'Nodes 2.0',
     })
     await nodes2Toggle.waitFor({ state: 'visible' })
     if ((await nodes2Toggle.isChecked()) !== enabled) {
@@ -243,7 +277,7 @@ export class Topbar {
           window.app!.ui.settings.getSettingValue('Comfy.VueNodes.Enabled') ===
           wantEnabled,
         enabled,
-        { timeout: 5000 }
+        { timeout: 5000 },
       )
     }
     await this.closeTopbarMenu()
@@ -260,7 +294,7 @@ export class Topbar {
     }
 
     throw new Error(
-      `Could not reach the "${itemLabel}" menu item with the keyboard`
+      `Could not reach the "${itemLabel}" menu item with the keyboard`,
     )
   }
 
@@ -297,7 +331,7 @@ export class Topbar {
     return {
       submenu: themeSubmenu,
       darkTheme: this.getMenuItem('Dark (Default)', themeSubmenu),
-      lightTheme: this.getMenuItem('Light', themeSubmenu)
+      lightTheme: this.getMenuItem('Light', themeSubmenu),
     }
   }
 

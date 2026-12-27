@@ -1,16 +1,14 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
 
 // Mock useKeyModifier before importing the composable
 const mockShiftKey = ref(false)
 const mockCtrlKey = ref(false)
 const mockMetaKey = ref(false)
 
-vi.mock(import('@/platform/assets/composables/media/assetMappers'))
+vi.mock(import('@/platform/assets/adapters/outputAssetMappers'))
 
 vi.mock(import('@vueuse/core'), () => ({
   useKeyModifier: (key: string) => {
@@ -18,24 +16,23 @@ vi.mock(import('@vueuse/core'), () => ({
     if (key === 'Control') return mockCtrlKey
     if (key === 'Meta') return mockMetaKey
     return ref(false)
-  }
+  },
 }))
 
+import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
+
 import { useAssetSelection } from './useAssetSelection'
-import { useAssetSelectionStore } from './useAssetSelectionStore'
 
 function createMockAssets(count: number): AssetItem[] {
-  return Array.from(
-    { length: count },
-    (_, i): AssetItem =>
-      fromPartial({
-        id: `asset-${i}`,
-        name: `Asset ${i}`,
-        size: 1000,
-        created_at: new Date().toISOString(),
-        tags: ['output'],
-        preview_url: `http://example.com/asset-${i}.png`
-      })
+  return Array.from({ length: count }, (_, i): AssetItem =>
+    fromPartial({
+      id: `asset-${i}`,
+      name: `Asset ${i}`,
+      size: 1000,
+      created_at: new Date().toISOString(),
+      tags: ['output'],
+      preview_url: `http://example.com/asset-${i}.png`,
+    }),
   )
 }
 
@@ -52,7 +49,7 @@ describe('useAssetSelection', () => {
       const store = useAssetSelectionStore()
       const assets: AssetItem[] = [
         fromPartial({ id: 'a', name: 'a.png', tags: [] }),
-        fromPartial({ id: 'b', name: 'b.png', tags: [] })
+        fromPartial({ id: 'b', name: 'b.png', tags: [] }),
       ]
 
       store.setSelection(['a', 'b'])
@@ -86,7 +83,7 @@ describe('useAssetSelection', () => {
       const store = useAssetSelectionStore()
       const assets: AssetItem[] = [
         fromPartial({ id: 'a', name: 'a.png', tags: [] }),
-        fromPartial({ id: 'b', name: 'b.png', tags: [] })
+        fromPartial({ id: 'b', name: 'b.png', tags: [] }),
       ]
 
       store.setSelection(['a'])
@@ -104,7 +101,7 @@ describe('useAssetSelection', () => {
       const store = useAssetSelectionStore()
       const assets: AssetItem[] = [
         fromPartial({ id: 'a', name: 'a.png', tags: [] }),
-        fromPartial({ id: 'b', name: 'b.png', tags: [] })
+        fromPartial({ id: 'b', name: 'b.png', tags: [] }),
       ]
 
       store.setSelection(['a', 'b'])
@@ -316,7 +313,7 @@ describe('useAssetSelection', () => {
 
       expect(Array.from(store.selectedAssetIds).sort()).toEqual([
         'asset-1',
-        'asset-3'
+        'asset-3',
       ])
       expect(store.lastSelectedIndex).toBe(3)
       expect(store.lastSelectedAssetId).toBe('asset-3')

@@ -1,3 +1,4 @@
+import { resolveStripePublishableKey } from '@comfyorg/account-core/firebase'
 /**
  * This origin's Stripe publishable key: the Cloud app's own `/api/features`
  * value once account-core's shared fetch resolves, this deployment's
@@ -23,8 +24,6 @@
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { resolveStripePublishableKey } from '@comfyorg/account-core/firebase'
-
 import { CLOUD_BASE_URL, STRIPE_PUBLISHABLE_KEY } from '@/config/env'
 
 const CONFIG_FETCH_TIMEOUT_MS = 4000
@@ -38,7 +37,7 @@ function ensureStarted(): void {
   started = true
   resolution = resolveStripePublishableKey({
     cloudBaseUrl: CLOUD_BASE_URL,
-    timeoutMs: CONFIG_FETCH_TIMEOUT_MS
+    timeoutMs: CONFIG_FETCH_TIMEOUT_MS,
   }).then((serverKey) => {
     // account-core keeps its memo once the document has either field, so a
     // retry here reuses that resolved fetch rather than firing a new one; it

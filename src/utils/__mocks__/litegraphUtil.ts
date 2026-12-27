@@ -1,9 +1,6 @@
 import { vi } from 'vitest'
 
-import type {
-  createNode as realCreateNode,
-  resolveNode as realResolveNode
-} from '../litegraphUtil'
+import type { resolveNode as realResolveNode } from '@/utils/litegraphUtil'
 
 export {
   addToComboValues,
@@ -24,8 +21,7 @@ export {
   mapLiveWidgetsById,
   migrateWidgetsValues,
   resolveComboValues,
-  resolveNodeWidget
-} from '../litegraphUtil'
+  resolveNodeWidget,
+} from '@/utils/litegraphUtil'
 
-export const createNode = vi.fn<typeof realCreateNode>(async () => null)
 export const resolveNode = vi.fn<typeof realResolveNode>(() => undefined)

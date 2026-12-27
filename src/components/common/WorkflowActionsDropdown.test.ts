@@ -1,15 +1,14 @@
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@/platform/telemetry'
-
-import { KeybindingImpl } from '@/platform/keybindings/keybinding'
-import { useKeybindingStore } from '@/platform/keybindings/keybindingStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useAppModeStore } from '@/stores/appModeStore'
-import { useCommandStore } from '@/stores/commandStore'
 
 import WorkflowActionsDropdown from './WorkflowActionsDropdown.vue'
 
@@ -18,17 +17,16 @@ beforeEach(() => {
   useKeybindingStore().addDefaultKeybinding(
     new KeybindingImpl({
       commandId: 'Comfy.ToggleLinear',
-      combo: { key: 'l', ctrl: true }
-    })
+      combo: { key: 'l', ctrl: true },
+    }),
   )
 })
 
 const spies = vi.hoisted(() => ({
   action: vi.fn(),
-  markAsSeen: vi.fn()
 }))
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock<unknown>(import('@/composables/useWorkflowActionsMenu'), async () => {
   const { ref } = await import('vue')
@@ -36,23 +34,13 @@ vi.mock<unknown>(import('@/composables/useWorkflowActionsMenu'), async () => {
     useWorkflowActionsMenu: () => ({
       menuItems: ref([
         {
-          id: 'test-action',
+          id: 'test-action-id',
           label: 'Test action',
           badge: 'NEW',
-          command: spies.action
-        }
-      ])
-    })
-  }
-})
-
-vi.mock<unknown>(import('@/composables/useNewMenuItemIndicator'), async () => {
-  const { ref } = await import('vue')
-  return {
-    useNewMenuItemIndicator: () => ({
-      hasUnseenItems: ref(true),
-      markAsSeen: spies.markAsSeen
-    })
+          command: spies.action,
+        },
+      ]),
+    }),
   }
 })
 
@@ -68,10 +56,10 @@ const i18n = createI18n({
         enterNodeGraph: 'Enter node graph',
         enterAppMode: 'Enter app mode',
         workflowActions: 'Workflow actions',
-        activeModeWorkflowActions: '{mode} mode, workflow actions'
-      }
-    }
-  }
+        activeModeWorkflowActions: '{mode} mode, workflow actions',
+      },
+    },
+  },
 })
 
 function renderDropdown() {
@@ -80,8 +68,7 @@ function renderDropdown() {
     props: { source: 'test' },
     global: {
       plugins: [i18n],
-      directives: { tooltip: {} }
-    }
+    },
   })
   return { ...result, user }
 }
@@ -110,7 +97,7 @@ describe('WorkflowActionsDropdown', () => {
     // getByRole with a string name requires an exact accessible-name match,
     // so this also proves the name has no "mode, workflow actions" suffix.
     expect(
-      screen.getByRole('button', { name: 'Enter app mode' })
+      screen.getByRole('button', { name: 'Enter app mode' }),
     ).toBeInTheDocument()
   })
 
@@ -122,7 +109,7 @@ describe('WorkflowActionsDropdown', () => {
     const active = screen.getByRole('button', { name: /workflow actions/ })
     expect(active).toHaveAttribute('aria-label', 'App mode, workflow actions')
     expect(
-      screen.getByRole('button', { name: 'Enter node graph' })
+      screen.getByRole('button', { name: 'Enter node graph' }),
     ).toBeInTheDocument()
   })
 
@@ -135,7 +122,7 @@ describe('WorkflowActionsDropdown', () => {
     const active = screen.getByRole('button', { name: /workflow actions/ })
     expect(active).toHaveAttribute('aria-label', 'App mode, workflow actions')
     expect(
-      screen.getByRole('button', { name: 'Enter node graph' })
+      screen.getByRole('button', { name: 'Enter node graph' }),
     ).toBeInTheDocument()
   })
 
@@ -146,7 +133,7 @@ describe('WorkflowActionsDropdown', () => {
     expect(active).toHaveAttribute('aria-haspopup', 'menu')
     expect(active).toHaveAttribute('aria-expanded', 'false')
     expect(
-      screen.getByRole('button', { name: 'Enter app mode' })
+      screen.getByRole('button', { name: 'Enter app mode' }),
     ).not.toHaveAttribute('aria-haspopup')
   })
 
@@ -158,15 +145,14 @@ describe('WorkflowActionsDropdown', () => {
     expect(useCommandStore().execute).toHaveBeenCalledWith(
       'Comfy.ToggleLinear',
       {
-        metadata: { source: 'test' }
-      }
+        metadata: { source: 'test' },
+      },
     )
     // The switch must not also open the menu as a side effect.
     expect(
-      screen.getByRole('button', { name: /workflow actions/ })
+      screen.getByRole('button', { name: /workflow actions/ }),
     ).toHaveAttribute('aria-expanded', 'false')
     expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
-    expect(spies.markAsSeen).not.toHaveBeenCalled()
   })
 
   it('opens the menu instead of toggling the mode when the active segment is clicked', async () => {
@@ -177,10 +163,9 @@ describe('WorkflowActionsDropdown', () => {
 
     expect(useCommandStore().execute).not.toHaveBeenCalled()
     expect(active).toHaveAttribute('aria-expanded', 'true')
-    expect(spies.markAsSeen).toHaveBeenCalled()
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'test',
-      element_group: 'workflow_actions'
+      element_group: 'workflow_actions',
     })
   })
 
@@ -192,6 +177,17 @@ describe('WorkflowActionsDropdown', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Test action' }))
 
     expect(spies.action).toHaveBeenCalledOnce()
+    expect(vi.mocked(useTelemetry()?.trackUiButtonClicked)?.mock.calls).toEqual(
+      [
+        [{ button_id: 'test', element_group: 'workflow_actions' }],
+        [
+          {
+            button_id: 'workflow_actions_test_action_id_clicked',
+            element_group: 'workflow_actions',
+          },
+        ],
+      ],
+    )
   })
 
   it('closes the menu when the open trigger is clicked again', async () => {
@@ -214,12 +210,12 @@ describe('WorkflowActionsDropdown', () => {
     expect(useCommandStore().execute).toHaveBeenCalledWith(
       'Comfy.ToggleLinear',
       {
-        metadata: { source: 'test' }
-      }
+        metadata: { source: 'test' },
+      },
     )
     // The keydown must not reach the trigger and open the menu.
     expect(
-      screen.getByRole('button', { name: /workflow actions/ })
+      screen.getByRole('button', { name: /workflow actions/ }),
     ).toHaveAttribute('aria-expanded', 'false')
     expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
   })
@@ -269,7 +265,7 @@ describe('WorkflowActionsDropdown', () => {
     screen.getByRole('group', { name: 'Workflow actions' }).focus()
 
     expect(
-      screen.getByRole('button', { name: /workflow actions/ })
+      screen.getByRole('button', { name: /workflow actions/ }),
     ).toHaveFocus()
   })
 
@@ -286,7 +282,7 @@ describe('WorkflowActionsDropdown', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: /workflow actions/ })
+      screen.getByRole('button', { name: /workflow actions/ }),
     ).toHaveFocus()
   })
 })

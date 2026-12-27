@@ -1,6 +1,6 @@
 import { onTestFinished, vi } from 'vitest'
 
-import type { useErrorHandling as realUseErrorHandling } from '../useErrorHandling'
+import type { useErrorHandling as realUseErrorHandling } from '@/composables/useErrorHandling'
 
 const defaults: ReturnType<typeof realUseErrorHandling> = {
   wrapWithErrorHandling: (action) => action,
@@ -8,7 +8,7 @@ const defaults: ReturnType<typeof realUseErrorHandling> = {
     (action) =>
     async (...args) =>
       action(...args),
-  toastErrorHandler: vi.fn()
+  toastErrorHandler: vi.fn(),
 }
 
 const errorHandling = { ...defaults }

@@ -17,11 +17,11 @@ describe('savedImageUrls', () => {
     expect(
       savedImageUrls([
         { filename: 'a.png', subfolder: 'sub', type: 'temp' },
-        { filename: 'b.png', type: 'output' }
-      ])
+        { filename: 'b.png', type: 'output' },
+      ]),
     ).toEqual([
       '/api/view?filename=a.png&subfolder=sub&type=temp',
-      '/api/view?filename=b.png&type=output'
+      '/api/view?filename=b.png&type=output',
     ])
   })
 
@@ -30,14 +30,14 @@ describe('savedImageUrls', () => {
     vi.spyOn(app, 'getRandParam').mockReturnValue('&rand=0.5')
 
     expect(savedImageUrls([{ filename: 'a.png', type: 'temp' }])).toEqual([
-      '/api/view?filename=a.png&type=temp&preview=webp&rand=0.5'
+      '/api/view?filename=a.png&type=temp&preview=webp&rand=0.5',
     ])
   })
 
   it.for([
     { name: 'nothing saved', saved: undefined },
     { name: 'a non-array value', saved: { filename: 'a.png' } },
-    { name: 'an item that is not a result item', saved: [{ filename: 1 }] }
+    { name: 'an item that is not a result item', saved: [{ filename: 1 }] },
   ])('returns no URLs for $name', ({ saved }) => {
     expect(savedImageUrls(saved)).toEqual([])
   })

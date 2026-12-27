@@ -1,11 +1,14 @@
 import { assert, expect, it, onTestFinished, vi } from 'vitest'
 
-import { createAgentRestClient } from '../../services/agent/agentRestClient'
+import { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+
 import { useAttachment } from './useAttachment'
-import type { ComposerAttachment } from '../../types/composerAttachment'
+
+vi.mock(import('@/platform/auth/agentAuth'))
 
 it('keeps a 4 MiB upload alive past 60 seconds and aborts it at 94 seconds', async () => {
-  vi.useFakeTimers()
+  vi.useFakeTimers({ shouldAdvanceTime: false })
   onTestFinished(() => {
     vi.useRealTimers()
   })
@@ -14,7 +17,7 @@ it('keeps a 4 MiB upload alive past 60 seconds and aborts it at 94 seconds', asy
     signal = init?.signal
     return new Promise<Response>((_resolve, reject) => {
       signal?.addEventListener('abort', () => reject(signal?.reason), {
-        once: true
+        once: true,
       })
     })
   })
@@ -26,6 +29,7 @@ it('keeps a 4 MiB upload alive past 60 seconds and aborts it at 94 seconds', asy
       const result = await client.uploadImage(file, file.name, uploadSignal)
       return { ref: result.name ?? file.name }
     },
+    staged: () => [...chips.values()],
     stage: (chip) => {
       chips.set(chip.id, chip)
       return true
@@ -36,7 +40,7 @@ it('keeps a 4 MiB upload alive past 60 seconds and aborts it at 94 seconds', asy
       Object.assign(chip, patch)
     },
     remove: (id) => chips.delete(id),
-    onError
+    onError,
   })
   const file = new File(['image'], 'slow.png', { type: 'image/png' })
   Object.defineProperty(file, 'size', { value: 4 * 1024 * 1024 })
@@ -46,7 +50,7 @@ it('keeps a 4 MiB upload alive past 60 seconds and aborts it at 94 seconds', asy
   assert.exists(signal)
   expect(signal.aborted).toBe(false)
   expect([...chips.values()]).toMatchObject([
-    { name: 'slow.png', uploading: true }
+    { name: 'slow.png', uploading: true },
   ])
   expect(onError).not.toHaveBeenCalled()
 

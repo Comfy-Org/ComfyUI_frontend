@@ -66,7 +66,7 @@
 import type {
   PaymentCopyKey,
   PaymentProjection,
-  PaymentStep
+  PaymentStep,
 } from '@comfyorg/account-core/billing'
 
 /** The customer-facing actions the approved copy names. */
@@ -82,19 +82,19 @@ const STEP_ACTIONS: Readonly<
   verifying: ['continue_verification'],
   declined: ['retry'],
   processing_error: ['retry'],
-  canceled: ['retry']
+  canceled: ['retry'],
 }
 
 const ACTION_COPY_KEY: Readonly<Record<PaymentAction, PaymentCopyKey>> = {
   retry: 'billing.action.retry',
   replace_payment_method: 'billing.action.replace_payment_method',
   contact_support: 'billing.action.contact_support',
-  continue_verification: 'billing.action.continue_verification'
+  continue_verification: 'billing.action.continue_verification',
 }
 
 /** The server's recovery action outranks the step's default offer. */
 function paymentActions(
-  projection: PaymentProjection
+  projection: PaymentProjection,
 ): readonly PaymentAction[] {
   switch (projection.recoveryAction) {
     case 'contact_support':
@@ -114,6 +114,10 @@ const DEFAULT_SUPPORT_URL = 'mailto:support@comfy.org'
 </script>
 
 <script setup lang="ts">
+import {
+  createPaymentCopy,
+  paymentCopyKeys,
+} from '@comfyorg/account-core/billing'
 /**
  * The eight payment states as one unstyled section: header, body, the coded
  * reason, the safety line only the projection may unlock, and the actions
@@ -124,11 +128,6 @@ const DEFAULT_SUPPORT_URL = 'mailto:support@comfy.org'
  * except the contact-support link, which leads to `supportUrl`.
  */
 import { computed, useId } from 'vue'
-
-import {
-  createPaymentCopy,
-  paymentCopyKeys
-} from '@comfyorg/account-core/billing'
 
 const {
   projection,
@@ -141,7 +140,7 @@ const {
   reasonClass,
   safetyClass,
   actionsClass,
-  actionClass
+  actionClass,
 } = defineProps<{
   projection: PaymentProjection
   /** Host-localized text by approved key; the safety line is not overridable. */
@@ -170,7 +169,7 @@ const keys = computed(() => paymentCopyKeys(projection))
 const actions = computed(() => paymentActions(projection))
 
 function activate(
-  action: Exclude<PaymentAction, 'contact_support'> | 'cancel'
+  action: Exclude<PaymentAction, 'contact_support'> | 'cancel',
 ) {
   if (disabled) return
   if (action === 'retry' || action === 'replace_payment_method') emit('retry')

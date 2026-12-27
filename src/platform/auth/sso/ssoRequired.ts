@@ -1,26 +1,26 @@
+import {
+  isAccountOutsideOrganizationRefusal,
+  isSsoRequiredRefusal,
+  ssoRequiredOrganizationId,
+} from '@comfyorg/account-core/sso'
+import type { SsoRequiredTrigger } from '@comfyorg/account-core/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { omitBy } from 'es-toolkit'
 
-import {
-  isSsoRequiredRefusal,
-  ssoRequiredOrganizationId
-} from '@comfyorg/account-core/sso'
-
-import { SELF_STYLED_PANEL_CONTENT_CLASS } from '@/components/ui/dialog/dialog.variants'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
-import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
+import type { SsoRequiredContext } from '@/platform/auth/sso/ssoRequiredContext'
+import {
+  ACCOUNT_OUTSIDE_ORGANIZATION_DIALOG_KEY,
+  SSO_REQUIRED_DIALOG_KEY,
+} from '@/platform/auth/sso/ssoRequiredDialogKey'
 import { presentInline } from '@/platform/auth/sso/ssoRequiredInline'
-import { reportError } from '@/platform/telemetry/reportError'
-import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  abandonSsoFlow,
+  trackSsoRequiredShown,
+} from '@/platform/auth/sso/ssoTelemetry'
 import { useDialogStore } from '@/stores/dialogStore'
-
-export interface SsoRequiredContext {
-  readonly email?: string
-  /** Where SSO sends the person back; the current page when absent. */
-  readonly returnTo?: string
-  /** The organization the refusal names; its SSO, not the email's. */
-  readonly organizationId?: string
-}
 
 /**
  * Shows the one SSO-required screen. False while `sso_enabled` is off, so the
@@ -29,52 +29,89 @@ export interface SsoRequiredContext {
  * never erases the email the sign-in page passed. A refusal always answers the
  * organization, so one that names none clears an earlier one.
  */
-export function presentSsoRequired(context: SsoRequiredContext = {}): boolean {
+export function presentSsoRequired(
+  trigger: SsoRequiredTrigger,
+  context: SsoRequiredContext = {},
+): boolean {
   if (!useFeatureFlags().flags.ssoEnabled) return false
   const dialogStore = useDialogStore()
   const known = {
     ...omitBy(context, (value) => value === undefined),
     ...('organizationId' in context && {
-      organizationId: context.organizationId
-    })
+      organizationId: context.organizationId,
+    }),
   }
-  if (presentInline(known)) return true
+  if (presentInline(known, trigger)) return true
   void import('@/platform/auth/sso/SsoRequiredDialogContent.vue')
     .then(({ default: component }) => {
       if (dialogStore.isDialogOpen(SSO_REQUIRED_DIALOG_KEY)) {
         dialogStore.updateDialog({
           key: SSO_REQUIRED_DIALOG_KEY,
-          contentProps: known
+          contentProps: known,
         })
         return
       }
+      trackSsoRequiredShown('cloud_app', trigger, 'notice')
       dialogStore.showDialog({
         key: SSO_REQUIRED_DIALOG_KEY,
         component,
         props: known,
         dialogComponentProps: {
-          renderer: 'reka',
           headless: true,
-          contentClass: SELF_STYLED_PANEL_CONTENT_CLASS
-        }
+          onClose: abandonSsoFlow,
+        },
       })
     })
     .catch((error: unknown) => {
       reportError(error, {
         surface: 'auth',
-        errorType: 'failure_loading_sso_required_dialog'
+        errorType: 'failure_loading_sso_required_dialog',
       })
       useToast().error(t('auth.sso.required.title'), {
-        description: t('auth.sso.required.body')
+        description: t('auth.sso.required.body'),
       })
     })
   return true
 }
 
+function presentAccountOutsideOrganization(): boolean {
+  if (!useFeatureFlags().flags.ssoEnabled) return false
+  const dialogStore = useDialogStore()
+  if (dialogStore.isDialogOpen(ACCOUNT_OUTSIDE_ORGANIZATION_DIALOG_KEY)) {
+    return true
+  }
+  void import('@/platform/auth/sso/SsoAccountOutsideOrganizationDialogContent.vue')
+    .then(({ default: component }) => {
+      dialogStore.showDialog({
+        key: ACCOUNT_OUTSIDE_ORGANIZATION_DIALOG_KEY,
+        component,
+        dialogComponentProps: {
+          headless: true,
+        },
+      })
+    })
+    .catch((error: unknown) => {
+      reportError(error, {
+        surface: 'auth',
+        errorType: 'failure_loading_sso_outside_organization_dialog',
+      })
+      useToast().error(t('auth.sso.outsideOrganization.title'), {
+        description: t('auth.sso.outsideOrganization.body'),
+      })
+    })
+  return true
+}
+
+/** A Cloud API request whose credential the organization refused. */
 export function presentForRefusal(status: number, body: unknown): boolean {
+  if (isAccountOutsideOrganizationRefusal(status, body)) {
+    return presentAccountOutsideOrganization()
+  }
   return (
     isSsoRequiredRefusal(status, body) &&
-    presentSsoRequired({ organizationId: ssoRequiredOrganizationId(body) })
+    presentSsoRequired('api_key', {
+      organizationId: ssoRequiredOrganizationId(body),
+    })
   )
 }
 

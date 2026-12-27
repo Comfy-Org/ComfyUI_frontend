@@ -13,12 +13,12 @@ const { t } = useI18n()
 
 const { remaining } = useCountdown(CLOSE_AFTER_SECONDS, {
   immediate: closesItself,
-  onComplete: () => emit('close')
+  onComplete: () => emit('close'),
 })
 </script>
 
 <template>
-  <p class="m-0 text-center text-sm text-muted-foreground">
+  <p class="m-0 text-sm text-muted-foreground">
     {{
       closesItself
         ? t('checkout.fullPage.ending.closingIn', { seconds: remaining })

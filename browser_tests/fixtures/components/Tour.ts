@@ -6,7 +6,7 @@ export type CoachTour = 'appMode'
 
 /** Accessible name of each tour's in-app replay (help) button. */
 const TOUR_REPLAY_BUTTONS: Record<CoachTour, string> = {
-  appMode: 'Take a tour of App Mode'
+  appMode: 'Take a tour of App Mode',
 }
 
 /** Coach-mark overlay (src/platform/onboarding/TourOverlay.vue). */
@@ -23,11 +23,11 @@ export class OnboardingCoachmarks {
   constructor(public readonly page: Page) {
     this.landing = page.getByTestId('coach-landing')
     this.landingStartButton = this.landing.getByRole('button', {
-      name: 'Start tutorial'
+      name: 'Start tutorial',
     })
     this.landingSkipButton = this.landing.getByRole('button', {
       name: 'Skip',
-      exact: true
+      exact: true,
     })
     this.spotlight = page.getByTestId('coach-spotlight')
     this.card = page.getByRole('dialog').filter({ hasText: /Step \d+ of \d+/ })
@@ -57,7 +57,7 @@ export class OnboardingCoachmarks {
   private async clearSeen() {
     await this.page.evaluate(
       async (key) => window.app!.extensionManager.setting.set(key, []),
-      TOUR_SEEN_SETTING
+      TOUR_SEEN_SETTING,
     )
   }
 
@@ -69,10 +69,10 @@ export class OnboardingCoachmarks {
   async seen(tour: CoachTour): Promise<boolean> {
     const seen = await this.page.evaluate(
       async (key) =>
-        (await window.app!.extensionManager.setting.get(key)) as
-          | string[]
-          | undefined,
-      TOUR_SEEN_SETTING
+        await window.app!.extensionManager.setting.get<string[] | undefined>(
+          key,
+        ),
+      TOUR_SEEN_SETTING,
     )
     return !!seen?.includes(tour)
   }

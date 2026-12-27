@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
 
 /**
  * The graph/app view-mode toggle and its workflow actions dropdown.
@@ -21,14 +20,14 @@ export class WorkflowActionsDropdown {
 
   constructor(page: Page) {
     this.viewModeToggle = page.getByTestId(
-      TestIds.workflowActions.viewModeToggle
+      TestIds.workflowActions.viewModeToggle,
     )
     this.trigger = this.triggerIn(this.viewModeToggle)
     this.enterAppModeSegment = this.viewModeToggle.getByRole('button', {
-      name: 'Enter app mode'
+      name: 'Enter app mode',
     })
     this.enterGraphSegment = this.viewModeToggle.getByRole('button', {
-      name: 'Enter node graph'
+      name: 'Enter node graph',
     })
     this.menu = page.getByRole('menu', { name: 'Workflow actions' })
   }

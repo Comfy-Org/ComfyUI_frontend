@@ -1,7 +1,7 @@
 import type {
   WorkspacePendingInvite,
-  WorkspaceMember
-} from '../../platform/workspace/stores/teamWorkspaceStore'
+  WorkspaceMember,
+} from '@/platform/workspace/stores/teamWorkspaceStore'
 
 /**
  * Storybook mock for `useTeamWorkspaceStore`.
@@ -18,7 +18,7 @@ export function useTeamWorkspaceStore() {
       id: `inv-${email}`,
       email,
       inviteDate: new Date(0),
-      expiryDate: new Date(0)
-    })
+      expiryDate: new Date(0),
+    }),
   }
 }

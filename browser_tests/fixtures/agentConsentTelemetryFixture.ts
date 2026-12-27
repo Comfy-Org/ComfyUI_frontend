@@ -1,11 +1,10 @@
-import { mergeTests } from '@playwright/test'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import { agentConsentTest } from '@e2e/fixtures/agentConsentFixture'
 import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
 import type { CapturedTelemetryEvent } from '@e2e/fixtures/hostTelemetryFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { mergeTests } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 /**
  * Reads the consent surface's telemetry from inside a real browser.
@@ -34,7 +33,8 @@ const test = mergeTests(agentConsentTest, hostTelemetryFixture)
 export const agentConsentTelemetryTest = test.extend<{
   consentTelemetry: CapturedTelemetryEvent[]
 }>({
-  consentTelemetry: async ({ hostTelemetry }, use) => use(hostTelemetry),
+  consentTelemetry: async ({ hostTelemetryWithoutBuildStamp }, use) =>
+    use(hostTelemetryWithoutBuildStamp),
   page: async ({ page }, use) => {
     // Layered over the fixture's own `/api/features`, which the later route
     // wins. Keep the authenticated allowlist grant from the base fixture: that
@@ -47,16 +47,16 @@ export const agentConsentTelemetryTest = test.extend<{
       posthog_config: {
         advanced_disable_flags: true,
         bootstrap: {
-          featureFlags: { 'agent-in-app-experience': true }
-        }
-      }
+          featureFlags: { 'agent-in-app-experience': true },
+        },
+      },
     }
     await page.route('**/api/features', (route) =>
-      route.fulfill(jsonRoute(features))
+      route.fulfill(jsonRoute(features)),
     )
     await page.route('**://t.comfy.org/**', (route) =>
-      route.fulfill(jsonRoute({ status: 1 }))
+      route.fulfill(jsonRoute({ status: 1 })),
     )
     await use(page)
-  }
+  },
 })

@@ -12,7 +12,7 @@ function scenarioEntries(id: string) {
 describe('registerLabel', () => {
   it('names the contested cell in words a tester can act on', () => {
     expect(registerLabel(['widget', '7', 'seed'])).toBe(
-      'widget "seed" on node 7'
+      'widget "seed" on node 7',
     )
     expect(registerLabel(['input', '7', 2])).toBe('input slot 2 on node 7')
   })
@@ -29,7 +29,7 @@ describe('nodeLifecycle', () => {
     expect(rows.map((row) => [row.entry.kind, row.incarnation])).toEqual([
       ['delete_node', 1],
       ['set_widget', 1],
-      ['add_node', 2]
+      ['add_node', 2],
     ])
   })
 
@@ -45,7 +45,7 @@ describe('nodeLifecycle', () => {
         stamp: [1, 'human:u:t', 'a'],
         nodeId: 'A',
         verdict: { kind: 'no-op', because: 'delete-wins' },
-        explanation: ''
+        explanation: '',
       },
       {
         index: 1,
@@ -57,8 +57,8 @@ describe('nodeLifecycle', () => {
         stamp: [2, 'human:u:t', 'b'],
         nodeId: 'A',
         verdict: { kind: 'applied' },
-        explanation: ''
-      }
+        explanation: '',
+      },
     ])
 
     expect(rows.map((row) => row.incarnation)).toEqual([1, 1])
@@ -76,8 +76,8 @@ describe('nodeLifecycle', () => {
         stamp: [1, 'human:u:t', 'a'],
         nodeId: null,
         verdict: { kind: 'applied' },
-        explanation: ''
-      }
+        explanation: '',
+      },
     ])
 
     expect(rows).toEqual([])

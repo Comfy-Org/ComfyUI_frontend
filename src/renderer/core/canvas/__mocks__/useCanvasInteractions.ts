@@ -1,7 +1,7 @@
 import { onTestFinished, vi } from 'vitest'
 import { computed } from 'vue'
 
-import type { useCanvasInteractions as realUseCanvasInteractions } from '../useCanvasInteractions'
+import type { useCanvasInteractions as realUseCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 
 const shouldHandleNodePointerEvents = computed(() => true)
 
@@ -11,7 +11,7 @@ const canvasInteractions: ReturnType<typeof realUseCanvasInteractions> = {
   handlePointerMove: vi.fn(),
   handlePointerUp: vi.fn(),
   forwardEventToCanvas: vi.fn(),
-  shouldHandleNodePointerEvents
+  shouldHandleNodePointerEvents,
 }
 
 export const useCanvasInteractions = vi.fn(() => {

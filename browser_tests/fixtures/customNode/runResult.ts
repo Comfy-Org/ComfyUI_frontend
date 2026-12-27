@@ -58,7 +58,7 @@ export function describeRunOutcome(result: RunResult): string {
 // without naming them, so it cannot distinguish the two.
 function executedNodesFrom(
   events: PromptEvent[],
-  graphNodeIds?: string[]
+  graphNodeIds?: string[],
 ): string[] {
   const inGraph = (node: string) =>
     graphNodeIds === undefined || graphNodeIds.includes(node)
@@ -78,7 +78,7 @@ function executedNodesFrom(
 
 function outputsFrom(
   events: PromptEvent[],
-  graphNodeIds?: string[]
+  graphNodeIds?: string[],
 ): Record<string, unknown> {
   const outputs: Record<string, unknown> = {}
   for (const event of events) {
@@ -104,7 +104,7 @@ export function classifyRun(input: {
     expectedNodeIds,
     proofOutputNodeByExpectedNode = {},
     graphNodeIds,
-    timedOut = false
+    timedOut = false,
   } = input
   const executedNodes = executedNodesFrom(events, graphNodeIds)
   const outputsByNode = outputsFrom(events, graphNodeIds)
@@ -113,7 +113,7 @@ export function classifyRun(input: {
 
   const failure = events.find(
     (
-      event
+      event,
     ): event is Extract<
       PromptEvent,
       { type: 'execution_error' | 'execution_interrupted' }
@@ -122,14 +122,14 @@ export function classifyRun(input: {
         event.type === 'execution_interrupted') &&
       (graphNodeIds === undefined ||
         event.error?.nodeId === undefined ||
-        graphNodeIds.includes(event.error.nodeId))
+        graphNodeIds.includes(event.error.nodeId)),
   )
   if (failure)
     return {
       outcome: 'EXECUTION_ERROR',
       executedNodes,
       outputsByNode,
-      error: failure.error
+      error: failure.error,
     }
 
   if (!events.some((event) => event.type === 'execution_success'))
@@ -147,6 +147,6 @@ export function classifyRun(input: {
   return {
     outcome: ranEveryExpected ? 'PASS' : 'PARTIAL',
     executedNodes,
-    outputsByNode
+    outputsByNode,
   }
 }

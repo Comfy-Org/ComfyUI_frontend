@@ -1,29 +1,26 @@
-import { expect } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type {
-  AgentThreadListResponse,
-  WorkflowListResponse
-} from '@comfyorg/ingest-types'
-import type { UserDataFullInfo } from '@/platform/remote/comfyui/types'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
-import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
-import type {
-  AgentRunModePreference,
-  AgentTurnAccepted
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import {
-  agentTest as test,
-  bootAgentApp
-} from '@e2e/fixtures/agentPanelFixture'
+import type { WorkflowListResponse } from '@comfyorg/ingest-types'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import {
+  agentTest as test,
+  bootAgentApp,
+} from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
+import type {
+  AgentRunModePreference,
+  AgentTurnAccepted,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 /**
  * Regression: the follower's widget write used to skip the
@@ -71,22 +68,22 @@ const nodeDef: ComfyNodeDef = {
                       min: 0,
                       max: 100,
                       step: 1,
-                      display: 'slider'
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        }
-      ]
-    }
+                      display: 'slider',
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
   },
-  input_order: { required: ['mode'] }
+  input_order: { required: ['mode'] },
 }
 
 const catalog: WidgetCatalog = {
-  types: { [NODE_TYPE]: { widget_order: ['mode'] } }
+  types: { [NODE_TYPE]: { widget_order: ['mode'] } },
 }
 
 const seed: WorkflowJSON = {
@@ -102,58 +99,48 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
       properties: {},
-      widgets_values: ['creative']
-    }
+      widgets_values: ['creative'],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
-
-const SOCKET_SID = '9c8b7a6f-5e4d-4c3b-8a1f-0d9e8c7b6a5f'
 
 test.describe(
   'Agent set_widget on a dynamic-combo widget',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test('applies positional overflow after rejecting an unknown dotted widget', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
 
       await page.route('**/api/object_info', (route) =>
-        route.fulfill(jsonRoute({ [NODE_TYPE]: nodeDef }))
+        route.fulfill(jsonRoute({ [NODE_TYPE]: nodeDef })),
       )
 
       const host = new HostDoc(WORKFLOW_ID, seed, catalog)
-      const hostSocket = new AgentFollowerHostSocket(
-        page,
-        WORKFLOW_ID,
-        host,
-        SOCKET_SID
-      )
+      const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
       await hostSocket.install()
 
-      const threadList: AgentThreadListResponse = {
-        pagination: { has_more: false, limit: 100, offset: 0, total: 0 },
-        threads: []
-      }
-      await page.route('**/api/agent/threads', (route) =>
-        route.fulfill(jsonRoute(threadList))
+      const threadList = emptyAgentThreadList()
+      await page.route('**/api/agent/threads?*', (route) =>
+        route.fulfill(jsonRoute(threadList)),
       )
       const runModePreference: AgentRunModePreference = {
         mode: 'ask_approval',
-        credit_limit: null
+        credit_limit: null,
       }
       await page.route('**/api/agent/run-mode', (route) =>
-        route.fulfill(jsonRoute(runModePreference))
+        route.fulfill(jsonRoute(runModePreference)),
       )
       const turnAccepted: AgentTurnAccepted = {
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       }
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() !== 'POST')
@@ -161,7 +148,7 @@ test.describe(
         return route.fulfill({
           status: 202,
           contentType: 'application/json',
-          body: JSON.stringify(turnAccepted)
+          body: JSON.stringify(turnAccepted),
         })
       })
 
@@ -169,15 +156,15 @@ test.describe(
         objectInfo: 'server',
         settings: {
           'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
-        }
+          'Comfy.Graph.CanvasInfo': false,
+        },
       })
 
       let savedName: string | undefined
       await page.route('**/api/userdata/*', (route) => {
         const request = route.request()
         const path = decodeURIComponent(
-          new URL(request.url()).pathname.split('/userdata/')[1]
+          new URL(request.url()).pathname.split('/userdata/')[1],
         )
         if (request.method() !== 'POST' || !path.startsWith('workflows/'))
           return route.fallback()
@@ -185,7 +172,7 @@ test.describe(
         const saved: UserDataFullInfo = {
           path,
           modified: Date.now(),
-          size: request.postDataBuffer()?.length ?? 0
+          size: request.postDataBuffer()?.length ?? 0,
         }
         return route.fulfill(jsonRoute(saved))
       })
@@ -201,15 +188,15 @@ test.describe(
                     created_at: '2026-09-01T00:00:00Z',
                     updated_at: '2026-09-01T00:00:00Z',
                     created_by: 'test-user-e2e',
-                    latest_version: 1
-                  }
+                    latest_version: 1,
+                  },
                 ],
           pagination: {
             has_more: false,
             limit: 100,
             offset: 0,
-            total: savedName === undefined ? 0 : 1
-          }
+            total: savedName === undefined ? 0 : 1,
+          },
         }
         return route.fulfill(jsonRoute(workflows))
       })
@@ -220,19 +207,16 @@ test.describe(
 
       await test.step('open the agent panel and target the workflow', async () => {
         await agentPanel.open()
-        await agentPanel.selectWorkflow()
       })
 
       await test.step('send a turn so the session binds the workflow', async () => {
-        const composer = panel.getByRole('textbox', {
-          name: /^Describe ideas/
-        })
+        const composer = agentPanel.composer
         await composer.fill('hello')
         await panel.getByRole('button', { name: enMessages.agent.send }).click()
         await expect(panel.getByText('hello').first()).toBeVisible()
         hostSocket.send({
           type: 'agent_message_done',
-          data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+          data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
         })
         await hostSocket.waitForSubscribe()
       })
@@ -244,11 +228,11 @@ test.describe(
           op: 'set_widget',
           node_id: NODE_ID,
           widget: 'mode.skin_detail',
-          value: 90
+          value: 90,
         }
         const ops = mintWireOps([operation], {
           actor: 'agent:test:turn',
-          baseVersion: 1
+          baseVersion: 1,
         })
 
         const rejected = host.applyWire(ops)
@@ -256,8 +240,8 @@ test.describe(
         expect(rejected.outcomes).toEqual([
           expect.objectContaining({
             outcome: 'rejected',
-            reason: expect.objectContaining({ code: 'unknown_widget' })
-          })
+            reason: expect.objectContaining({ code: 'unknown_widget' }),
+          }),
         ])
         expect(rejected.update).toBeNull()
         expect(host.projection().nodes[0].widgets_values).toEqual(['creative'])
@@ -270,17 +254,12 @@ test.describe(
               op: 'set_widget',
               node_id: NODE_ID,
               widget: 'mode',
-              value: 'faithful'
-            }
-          ])
+              value: 'faithful',
+            },
+          ]),
         )
       })
 
-      // The document now authoritatively records mode: "faithful" (matching
-      // an agent tool call that reports success), so the canvas should grow
-      // the `mode.skin_detail` widget the "faithful" option declares in the
-      // node's real Python schema — exactly what a human clicking the same
-      // dropdown gets.
       const skinDetailField = vueNodes
         .getNodeLocator(String(NODE_ID))
         .getByRole('spinbutton', { name: 'mode.skin_detail' })
@@ -289,9 +268,9 @@ test.describe(
       await expect(skinDetailField).toHaveValue('90')
       await expect(
         vueNodes.getNodeLocator(String(NODE_ID)).getByText('faithful', {
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
     })
-  }
+  },
 )

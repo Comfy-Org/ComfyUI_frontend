@@ -1,7 +1,7 @@
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { MenuItem } from '@/components/ui/menu/types'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
 
 /**
@@ -9,12 +9,12 @@ import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
  * @param expandNode - The function to expand a node.
  */
 export function useTreeFolderOperations<T>(
-  expandNode: (node: RenderedTreeExplorerNode<T>) => void
+  expandNode: (node: RenderedTreeExplorerNode<T>) => void,
 ) {
   const { t } = useI18n()
   const newFolderNode = shallowRef<RenderedTreeExplorerNode<T> | null>(null)
   const addFolderTargetNode = shallowRef<RenderedTreeExplorerNode<T> | null>(
-    null
+    null,
   )
 
   // Generate a unique temporary key for the new folder
@@ -46,26 +46,26 @@ export function useTreeFolderOperations<T>(
       label: '',
       leaf: false,
       children: [],
-      icon: 'pi pi-folder',
+      icon: 'icon-[lucide--folder]',
       type: 'folder',
       totalLeaves: 0,
       badgeText: '',
-      isEditingLabel: true
+      isEditingLabel: true,
     }
     addFolderTargetNode.value = targetNode
   }
 
   // Generate the "Add Folder" menu item
   const getAddFolderMenuItem = (
-    targetNode: RenderedTreeExplorerNode<T> | null
+    targetNode: RenderedTreeExplorerNode<T> | null,
   ): MenuItem => {
     return {
       label: t('g.newFolder'),
-      icon: 'pi pi-folder-plus',
+      icon: 'icon-[lucide--folder-plus]',
       command: () => {
         if (targetNode) addFolderCommand(targetNode)
       },
-      visible: !!targetNode && !targetNode.leaf && !!targetNode.handleAddFolder
+      visible: !!targetNode && !targetNode.leaf && !!targetNode.handleAddFolder,
     }
   }
 
@@ -73,6 +73,6 @@ export function useTreeFolderOperations<T>(
     newFolderNode,
     addFolderCommand,
     getAddFolderMenuItem,
-    handleFolderCreation
+    handleFolderCreation,
   }
 }

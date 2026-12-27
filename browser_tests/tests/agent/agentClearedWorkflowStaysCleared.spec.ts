@@ -1,15 +1,17 @@
-import { expect } from '@playwright/test'
+import { agentConversationTest } from '@e2e/fixtures/agentConversationFixture'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
+import { expect, mergeTests } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+const test = mergeTests(agentConversationTest, hostTelemetryFixture)
+test.use({ crdtDebugEnabled: true })
 
 const CASE = 'agent-rec-clear-workflow'
 
 async function enableCrdtDebugPanel(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    localStorage.setItem('Comfy.Agent.CrdtDebug.enabled', 'true')
     localStorage.setItem('Comfy.Agent.CrdtDevPanel.open', 'true')
   })
 }
@@ -21,7 +23,7 @@ async function appliedFrameCount(page: Page): Promise<number> {
     .nth(1)
   const applied = Number.parseInt(
     (await outcomesCell.innerText()).split('/')[1] ?? '',
-    10
+    10,
   )
   return Number.isNaN(applied) ? -1 : applied
 }
@@ -48,8 +50,8 @@ const MARKER_ADD: RecordedGraphOperation = {
     inputs: [{ link: null, name: 'clip', type: 'CLIP' }],
     outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [] }],
     properties: {},
-    widgets_values: [null]
-  }
+    widgets_values: [null],
+  },
 }
 
 // The recorded turn adds one node and then clears the workflow, so a canvas
@@ -93,7 +95,7 @@ async function recordMountedNodes(page: Page): Promise<void> {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['data-node-id']
+      attributeFilter: ['data-node-id'],
     })
     window.__mountedNodeObserver = observer
   })
@@ -114,7 +116,7 @@ async function mountedNodeIds(page: Page): Promise<string[]> {
     // an empty set.
     if (!mounted)
       throw new Error(
-        'window.__mountedNodeIds is absent: recordMountedNodes() never ran, or a navigation wiped it'
+        'window.__mountedNodeIds is absent: recordMountedNodes() never ran, or a navigation wiped it',
       )
     return [...mounted].sort()
   })
@@ -129,13 +131,18 @@ test.describe(
     // absent to removed without a render in between and the positive control
     // below would be asserting a node the app was never given time to mount.
     // Replaying the recorded gaps puts a rendered checkpoint between them.
-    test.use({ conversationCase: CASE, replayTiming: 'recorded' })
+    test.use({
+      conversationCase: CASE,
+      replayTiming: 'recorded',
+      telemetryEnabled: true,
+    })
 
     test.beforeEach(async ({ page }) => enableCrdtDebugPanel(page))
 
     test('leaves the canvas empty of the node the same turn put on it', async ({
       agentConversation,
-      page
+      hostTelemetryWithoutBuildStamp,
+      page,
     }) => {
       test.setTimeout(90_000)
       const added = agentConversation.addedNodeIds()
@@ -143,6 +150,17 @@ test.describe(
 
       await recordMountedNodes(page)
       await agentConversation.runTurns()
+
+      await expect
+        .poll(() =>
+          hostTelemetryWithoutBuildStamp.find(
+            ({ event, properties }) =>
+              event === 'app:agent_graph_projection' &&
+              typeof properties.removed_count === 'number' &&
+              properties.removed_count > 0,
+          ),
+        )
+        .toBeTruthy()
 
       // Boot loads a canvas of its own, so this is a containment check, not an
       // equality one: the recorded ids the agent mints are what matter. Polled
@@ -155,13 +173,13 @@ test.describe(
       await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
       for (const id of added)
         await expect(agentConversation.vueNodes.getNodeLocator(id)).toHaveCount(
-          0
+          0,
         )
     })
 
     test('is still empty after the user leaves the tab and comes back', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const added = agentConversation.addedNodeIds()
@@ -207,7 +225,7 @@ test.describe(
         .toBeGreaterThanOrEqual(appliedFrames + 1)
       for (const id of added)
         await expect(agentConversation.vueNodes.getNodeLocator(id)).toHaveCount(
-          0
+          0,
         )
       await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
 
@@ -219,14 +237,14 @@ test.describe(
       // catch-up, so its arrival on screen proves the catch-up has landed.
       agentConversation.pushHostOps([MARKER_ADD])
       await expect(
-        agentConversation.vueNodes.getNodeLocator(String(MARKER_NODE_ID))
+        agentConversation.vueNodes.getNodeLocator(String(MARKER_NODE_ID)),
       ).toBeVisible()
 
       for (const id of added)
         await expect(agentConversation.vueNodes.getNodeLocator(id)).toHaveCount(
-          0
+          0,
         )
       await expect(agentConversation.vueNodes.nodes).toHaveCount(1)
     })
-  }
+  },
 )

@@ -280,8 +280,8 @@ const toastId = toast.warning('Model missing', {
     onClick: () => {
       startDownload()
       toast.dismiss(toastId)
-    }
-  }
+    },
+  },
 })
 ```
 
@@ -363,9 +363,9 @@ app.registerExtension({
     {
       label: 'Test Badge',
       url: 'https://example.com',
-      icon: 'pi pi-box'
-    }
-  ]
+      icon: 'icon-[lucide--box]',
+    },
+  ],
 })
 ```
 
@@ -386,9 +386,9 @@ app.registerExtension({
       type: 'custom',
       render: (el) => {
         el.innerHTML = '<div>Custom tab</div>'
-      }
-    }
-  ]
+      },
+    },
+  ],
 })
 ```
 
@@ -407,7 +407,7 @@ app.ui.settings.addSetting({
   id: 'TestSetting',
   name: 'Test Setting',
   type: 'text',
-  defaultValue: 'Hello, world!'
+  defaultValue: 'Hello, world!',
 })
 
 // Get the value of a setting
@@ -428,9 +428,9 @@ app.registerExtension({
       id: 'TestSetting',
       name: 'Test Setting',
       type: 'text',
-      defaultValue: 'Hello, world!'
-    }
-  ]
+      defaultValue: 'Hello, world!',
+    },
+  ],
 })
 
 // Get the value of a setting
@@ -457,15 +457,15 @@ app.registerExtension({
       id: 'TestCommand',
       function: () => {
         alert('TestCommand')
-      }
-    }
+      },
+    },
   ],
   keybindings: [
     {
       combo: { key: 'k' },
-      commandId: 'TestCommand'
-    }
-  ]
+      commandId: 'TestCommand',
+    },
+  ],
 })
 ```
 
@@ -485,15 +485,15 @@ app.registerExtension({
       label: 'foo',
       function: () => {
         alert(1)
-      }
-    }
+      },
+    },
   ],
   menuCommands: [
     {
       path: ['ext', 'ext2'],
-      commands: ['foo-id']
-    }
-  ]
+      commands: ['foo-id'],
+    },
+  ],
 })
 ```
 
@@ -511,7 +511,7 @@ app.extensionManager.toast.add({
   severity: 'info',
   summary: 'Loaded!',
   detail: 'Extension loaded!',
-  life: 3000
+  life: 3000,
 })
 ```
 
@@ -531,17 +531,17 @@ Extensions now can call the following API to register a sidebar tab.
 ```js
 app.extensionManager.registerSidebarTab({
   id: 'search',
-  icon: 'pi pi-search',
+  icon: 'icon-[lucide--search]',
   title: 'search',
   tooltip: 'search',
   type: 'custom',
   render: (el) => {
     el.innerHTML = '<div>Custom search tab</div>'
-  }
+  },
 })
 ```
 
-The list of supported icons can be found here: <https://primevue.org/icons/#list>
+Icon classes render only for [Lucide](https://lucide.dev/icons/) icons the frontend already uses, because Tailwind generates `icon-[lucide--*]` classes only for icons found in the frontend's source. PrimeIcons (`pi pi-*`) still work but are being phased out.
 
 We will support custom icons later.
 
@@ -561,15 +561,15 @@ app.registerExtension({
     {
       id: 'test.selection.command',
       label: 'Test Command',
-      icon: 'pi pi-star',
+      icon: 'icon-[lucide--star]',
       function: () => {
         // Command logic here
-      }
-    }
+      },
+    },
   ],
   // Return an array of command IDs to show in the selection toolbox
   // when an item is selected
-  getSelectionToolboxCommands: (selectedItem) => ['test.selection.command']
+  getSelectionToolboxCommands: (selectedItem) => ['test.selection.command'],
 })
 ```
 

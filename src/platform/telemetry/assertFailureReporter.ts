@@ -1,4 +1,4 @@
-import { reportError } from './reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 const MAX_REPORTS_PER_SESSION = 20
 const REPORTABLE_OCCURRENCE_COUNTS = new Set([1, 10, 100, 1000])
@@ -13,7 +13,7 @@ const occurrenceCounts = new Map<string, number>()
  */
 export function reportAssertFailure(
   message: string,
-  context?: Record<string, unknown>
+  context?: Record<string, unknown>,
 ): void {
   const previousCount = occurrenceCounts.get(message)
   if (
@@ -31,6 +31,6 @@ export function reportAssertFailure(
     surface: 'platform',
     errorType: 'invariant_assert',
     context: { ...context, occurrenceCount },
-    logToConsole: false
+    logToConsole: false,
   })
 }

@@ -1,11 +1,10 @@
-import type { Page } from '@playwright/test'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import type { Page } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 /** One fake document host reached through an independently routed socket per page. */
 export class AgentSharedHostFixture {
@@ -15,19 +14,18 @@ export class AgentSharedHostFixture {
   constructor(
     private readonly workflowId: string,
     seed: WorkflowJSON,
-    catalog: WidgetCatalog
+    catalog: WidgetCatalog,
   ) {
     this.host = new HostDoc(workflowId, seed, catalog)
   }
 
-  async attach(page: Page, socketSid: string): Promise<void> {
+  async attach(page: Page): Promise<void> {
     const socket = new AgentFollowerHostSocket(
       page,
       this.workflowId,
       this.host,
-      socketSid,
       'apply',
-      (frame) => this.broadcast(frame)
+      (frame) => this.broadcast(frame),
     )
     this.sockets.push(socket)
     await socket.install()

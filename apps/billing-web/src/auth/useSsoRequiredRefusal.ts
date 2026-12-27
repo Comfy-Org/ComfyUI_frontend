@@ -12,6 +12,10 @@ import type { Ref } from 'vue'
 import { CLOUD_BASE_URL } from '@/config/env'
 import { resolveBillingWebIdentity } from '@/config/firebase'
 import { readBillingWebSsoEnabled } from '@/config/ssoEnabled'
+import {
+  reportSsoContinueClicked,
+  reportSsoRequiredShown,
+} from '@/telemetry/ssoTelemetry'
 
 interface SsoRequiredRefusal {
   readonly code: Readonly<Ref<SessionErrorCode | undefined>>
@@ -41,12 +45,12 @@ export function useSsoRequiredRefusal(refusal: SsoRequiredRefusal) {
       if (code !== 'SSO_REQUIRED') return
       const [flag, identity] = await Promise.all([
         readBillingWebSsoEnabled(),
-        resolveBillingWebIdentity()
+        resolveBillingWebIdentity(),
       ])
       enabled.value = flag
       email.value = identity?.currentUser()?.email ?? undefined
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const destination = computed(() => {
@@ -54,7 +58,7 @@ export function useSsoRequiredRefusal(refusal: SsoRequiredRefusal) {
     const back = {
       returnTo: refusal.returnTo.value,
       origin: CLOUD_BASE_URL,
-      appOrigin: window.location.origin
+      appOrigin: window.location.origin,
     }
     const organizationId = refusal.organizationId.value
     if (organizationId)
@@ -64,12 +68,18 @@ export function useSsoRequiredRefusal(refusal: SsoRequiredRefusal) {
       : undefined
   })
 
+  const offered = computed(() => destination.value !== undefined)
+  watch(offered, (shown) => {
+    if (shown) reportSsoRequiredShown()
+  })
+
   const leaving = ref(false)
   const signOutFailed = ref(false)
 
   async function continueWithSso(): Promise<void> {
     const target = destination.value
     if (target === undefined || leaving.value) return
+    reportSsoContinueClicked()
     leaving.value = true
     signOutFailed.value = false
     if (!(await signOutOfFirebase())) {
@@ -81,10 +91,10 @@ export function useSsoRequiredRefusal(refusal: SsoRequiredRefusal) {
   }
 
   return {
-    offered: computed(() => destination.value !== undefined),
+    offered,
     email,
     leaving,
     signOutFailed,
-    continueWithSso
+    continueWithSso,
   }
 }

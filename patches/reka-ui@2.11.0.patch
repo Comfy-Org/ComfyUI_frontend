@@ -1,0 +1,104 @@
+diff --git a/dist/Menu/MenuContentImpl.cjs b/dist/Menu/MenuContentImpl.cjs
+index 6ec122a8b1decaeca1353032dca6225fd4e89e17..b6a6ec18e25fb65179a85c82d83674c4a49594a4 100644
+--- a/dist/Menu/MenuContentImpl.cjs
++++ b/dist/Menu/MenuContentImpl.cjs
+@@ -196,7 +196,7 @@ var MenuContentImpl_vue_vue_type_script_setup_true_lang_default = /* @__PURE__ *
+ 			const isKeyDownInside = target.closest("[data-reka-menu-content]") === event.currentTarget;
+ 			const isKeyDownInTextField = ["input", "textarea"].includes(target.tagName.toLowerCase());
+ 			const isModifierKey = event.ctrlKey || event.altKey || event.metaKey;
+-			const isCharacterKey = event.key.length === 1;
++			const isCharacterKey = event.key?.length === 1;
+ 			const el = require_shared_useArrowNavigation.useArrowNavigation(event, require_shared_getActiveElement.getActiveElement(), contentElement.value, {
+ 				loop: loop.value,
+ 				arrowKeyOptions: "vertical",
+diff --git a/dist/Menu/MenuContentImpl.js b/dist/Menu/MenuContentImpl.js
+index e638e127ef184af44412dd882a3afbf87b089166..a3d0dae967687572609e72c9f66be860aa87e16c 100644
+--- a/dist/Menu/MenuContentImpl.js
++++ b/dist/Menu/MenuContentImpl.js
+@@ -195,7 +195,7 @@ var MenuContentImpl_vue_vue_type_script_setup_true_lang_default = /* @__PURE__ *
+ 			const isKeyDownInside = target.closest("[data-reka-menu-content]") === event.currentTarget;
+ 			const isKeyDownInTextField = ["input", "textarea"].includes(target.tagName.toLowerCase());
+ 			const isModifierKey = event.ctrlKey || event.altKey || event.metaKey;
+-			const isCharacterKey = event.key.length === 1;
++			const isCharacterKey = event.key?.length === 1;
+ 			const el = useArrowNavigation(event, getActiveElement(), contentElement.value, {
+ 				loop: loop.value,
+ 				arrowKeyOptions: "vertical",
+diff --git a/dist/Select/SelectContentImpl.cjs b/dist/Select/SelectContentImpl.cjs
+index f72824ba3b835e7a32b11ada307569c721b56983..54b7e0448e8f32bd704ac1ccb3758d2fc4d8d312 100644
+--- a/dist/Select/SelectContentImpl.cjs
++++ b/dist/Select/SelectContentImpl.cjs
+@@ -201,7 +201,7 @@ var SelectContentImpl_vue_vue_type_script_setup_true_lang_default = /* @__PURE__
+ 				if (search.value === "") return;
+ 				event.preventDefault();
+ 			}
+-			if (!isModifierKey && event.key.length === 1) handleTypeaheadSearch(event.key, getItems());
++			if (!isModifierKey && event.key?.length === 1) handleTypeaheadSearch(event.key, getItems());
+ 			if ([
+ 				"ArrowUp",
+ 				"ArrowDown",
+diff --git a/dist/Select/SelectContentImpl.js b/dist/Select/SelectContentImpl.js
+index 0f4d27f2dcc742d4a6d3bde0ab60ebe98c2e6006..03e04198a0f5301b8a4fa7db6591047cbe89c3db 100644
+--- a/dist/Select/SelectContentImpl.js
++++ b/dist/Select/SelectContentImpl.js
+@@ -200,7 +200,7 @@ var SelectContentImpl_vue_vue_type_script_setup_true_lang_default = /* @__PURE__
+ 				if (search.value === "") return;
+ 				event.preventDefault();
+ 			}
+-			if (!isModifierKey && event.key.length === 1) handleTypeaheadSearch(event.key, getItems());
++			if (!isModifierKey && event.key?.length === 1) handleTypeaheadSearch(event.key, getItems());
+ 			if ([
+ 				"ArrowUp",
+ 				"ArrowDown",
+diff --git a/dist/Select/SelectTrigger.cjs b/dist/Select/SelectTrigger.cjs
+index 705e43ff7850a3ad82eab25448b959fa29207abe..e0027e7a854bfe9317ceb2f9fbbde6245a722073 100644
+--- a/dist/Select/SelectTrigger.cjs
++++ b/dist/Select/SelectTrigger.cjs
+@@ -122,7 +122,7 @@ var SelectTrigger_vue_vue_type_script_setup_true_lang_default = /* @__PURE__ */
+ 			if (event.defaultPrevented) return;
+ 			const isTypingAhead = search.value !== "";
+ 			const isModifierKey = event.ctrlKey || event.altKey || event.metaKey;
+-			if (!isModifierKey && event.key.length === 1) handleTypeaheadSearch(event.key, getItems());
++			if (!isModifierKey && event.key?.length === 1) handleTypeaheadSearch(event.key, getItems());
+ 			if (isTypingAhead && event.key === " ") return;
+ 			if (require_Select_utils.OPEN_KEYS.includes(event.key)) {
+ 				handleOpen();
+diff --git a/dist/Select/SelectTrigger.js b/dist/Select/SelectTrigger.js
+index 283fc9953b4ead4172ad277555a462b6ec8d0e29..432ad50239004263f779cc28c2e576f03b43e990 100644
+--- a/dist/Select/SelectTrigger.js
++++ b/dist/Select/SelectTrigger.js
+@@ -121,7 +121,7 @@ var SelectTrigger_vue_vue_type_script_setup_true_lang_default = /* @__PURE__ */
+ 			if (event.defaultPrevented) return;
+ 			const isTypingAhead = search.value !== "";
+ 			const isModifierKey = event.ctrlKey || event.altKey || event.metaKey;
+-			if (!isModifierKey && event.key.length === 1) handleTypeaheadSearch(event.key, getItems());
++			if (!isModifierKey && event.key?.length === 1) handleTypeaheadSearch(event.key, getItems());
+ 			if (isTypingAhead && event.key === " ") return;
+ 			if (OPEN_KEYS.includes(event.key)) {
+ 				handleOpen();
+diff --git a/dist/utils/registry.cjs b/dist/utils/registry.cjs
+index 5aa999d2184c001155ad03956cbdbe0dff66a395..2d340719373f21c5cb073139932109bfaa41018a 100644
+--- a/dist/utils/registry.cjs
++++ b/dist/utils/registry.cjs
+@@ -105,7 +105,7 @@ function recalculateIntersectingHandles({ target, x, y }) {
+ 		const margin = isCoarsePointer ? hitAreaMargins.coarse : hitAreaMargins.fine;
+ 		const eventIntersects = x >= left - margin && x <= right + margin && y >= top - margin && y <= bottom + margin;
+ 		if (eventIntersects) {
+-			if (targetElement !== null && dragHandleElement !== targetElement && !dragHandleElement.contains(targetElement) && !targetElement.contains(dragHandleElement) && require_utils_stackingOrder.compare(targetElement, dragHandleElement) > 0) {
++			if (targetElement !== null && dragHandleElement !== targetElement && !dragHandleElement.contains(targetElement) && !targetElement.contains(dragHandleElement) && targetElement.isConnected && dragHandleElement.isConnected && require_utils_stackingOrder.compare(targetElement, dragHandleElement) > 0) {
+ 				let currentElement = targetElement;
+ 				let didIntersect = false;
+ 				while (currentElement) {
+diff --git a/dist/utils/registry.js b/dist/utils/registry.js
+index 80c4596563d487164313b71e33e22ae4986f22f8..6093dc918d5076d57aa73d943e5aded41bda638d 100644
+--- a/dist/utils/registry.js
++++ b/dist/utils/registry.js
+@@ -105,7 +105,7 @@ function recalculateIntersectingHandles({ target, x, y }) {
+ 		const margin = isCoarsePointer ? hitAreaMargins.coarse : hitAreaMargins.fine;
+ 		const eventIntersects = x >= left - margin && x <= right + margin && y >= top - margin && y <= bottom + margin;
+ 		if (eventIntersects) {
+-			if (targetElement !== null && dragHandleElement !== targetElement && !dragHandleElement.contains(targetElement) && !targetElement.contains(dragHandleElement) && compare(targetElement, dragHandleElement) > 0) {
++			if (targetElement !== null && dragHandleElement !== targetElement && !dragHandleElement.contains(targetElement) && !targetElement.contains(dragHandleElement) && targetElement.isConnected && dragHandleElement.isConnected && compare(targetElement, dragHandleElement) > 0) {
+ 				let currentElement = targetElement;
+ 				let didIntersect = false;
+ 				while (currentElement) {

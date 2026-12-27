@@ -8,7 +8,7 @@ function step(overrides: Partial<SpotlightStep> = {}): SpotlightStep {
     kind: 'spotlight',
     name: 'step',
     placement: 'center',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -18,7 +18,7 @@ describe('CoachStep', () => {
       kind: 'landing',
       name: 'landing',
       // @ts-expect-error a landing renders no spotlight, so it has no target
-      coachId: COACH_IDS.inputsList
+      coachId: COACH_IDS.inputsList,
     }
 
     expect(landing.kind).toBe('landing')

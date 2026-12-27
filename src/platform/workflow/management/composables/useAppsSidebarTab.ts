@@ -10,6 +10,6 @@ export const useAppsSidebarTab = (): SidebarTabExtension => {
     title: 'linearMode.appModeToolbar.apps',
     tooltip: 'linearMode.appModeToolbar.apps',
     component: markRaw(AppsSidebarTab),
-    type: 'vue'
+    type: 'vue',
   }
 }

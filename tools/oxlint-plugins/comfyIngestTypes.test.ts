@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 // Run Oxlint's Node entrypoint directly; the .bin shim is a .cmd file on Windows
@@ -40,7 +41,7 @@ function lint(targets: string[]): Finding[] {
     stdout = execFileSync(
       process.execPath,
       [oxlintEntry, '--format=json', '--config', repoConfig, ...targets],
-      { cwd: path.resolve('.'), encoding: 'utf8' }
+      { cwd: path.resolve('.'), encoding: 'utf8' },
     )
   } catch (err) {
     // Non-zero exit is expected: the rule reports at error severity.
@@ -65,7 +66,7 @@ function lint(targets: string[]): Finding[] {
   // turn every "reports ..." case below into a silent pass of the negatives.
   if (diagnostics === undefined) {
     throw new Error(
-      `Could not read Oxlint's JSON report (${failure ?? 'exit 0'}). stdout: ${stdout.slice(0, 400)}`
+      `Could not read Oxlint's JSON report (${failure ?? 'exit 0'}). stdout: ${stdout.slice(0, 400)}`,
     )
   }
 
@@ -74,7 +75,7 @@ function lint(targets: string[]): Finding[] {
     .map((diagnostic) => ({
       file: diagnostic.filename ?? '',
       severity: diagnostic.severity ?? '',
-      name: /^'([^']+)'/.exec(diagnostic.message ?? '')?.[1] ?? ''
+      name: /^'([^']+)'/.exec(diagnostic.message ?? '')?.[1] ?? '',
     }))
 }
 
@@ -233,7 +234,7 @@ describe('comfy/no-duplicate-ingest-type', () => {
       tsProbeDir,
       vueProbeDir,
       browserTestProbeDir,
-      path.resolve('packages/ingest-types/src/types.gen.ts')
+      path.resolve('packages/ingest-types/src/types.gen.ts'),
     ])
   })
 
@@ -258,13 +259,13 @@ describe('comfy/no-duplicate-ingest-type', () => {
   it.for([
     [
       'an Agent API type derived from its generated export',
-      'AgentTurnAccepted'
+      'AgentTurnAccepted',
     ],
     ['an additive intersection', 'Member'],
     ['a projection that re-adds nothing', 'PendingInvite'],
     ['presence relaxed via Partial<Pick<...>>', 'SubscribeRequest'],
     ['an interface extending the generated export', 'PreviewSubscribeRequest'],
-    ['a union of the generated export with null', 'ListMembersResponse']
+    ['a union of the generated export with null', 'ListMembersResponse'],
   ])('accepts %s', ([, name]) => {
     expect(reported('accepted.ts')).not.toContain(name)
   })
@@ -274,12 +275,12 @@ describe('comfy/no-duplicate-ingest-type', () => {
     ['an interface that omits a key then re-declares it', 'SubscribeRequest'],
     [
       'an interface that redeclares instead of extending',
-      'ListMembersResponse'
+      'ListMembersResponse',
     ],
     ['an alias deriving from a generated export of another name', 'Member'],
     ['omitted keys hidden behind a same-file alias', 'PendingInvite'],
     ['a re-declared key written as a string literal', 'BillingStatusResponse'],
-    ['drift inside one arm of a union', 'AcceptInviteResponse']
+    ['drift inside one arm of a union', 'AcceptInviteResponse'],
   ])('reports %s', ([, name]) => {
     expect(reported('reported.ts')).toContain(name)
   })
@@ -296,7 +297,7 @@ describe('comfy/no-duplicate-ingest-type', () => {
     'reports unimported generated Agent type %s',
     (name) => {
       expect(reported('unimported.ts')).toContain(name)
-    }
+    },
   )
 
   it('covers .vue single-file components, not just .ts', () => {

@@ -1,10 +1,8 @@
-import { expect } from '@playwright/test'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
-
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { AgentNonValueWidgetRig } from '@e2e/fixtures/agentNonValueWidgetRig'
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
+import { expect } from '@playwright/test'
 
 /**
  * The sibling `agentProgressTextWidgetNotMinted` spec covers the ephemeral
@@ -27,7 +25,6 @@ const NODE_ID = 711
 const WORKFLOW_ID = 'e7a4c6d2-0000-4000-8000-000000000080'
 const MESSAGE_ID = 'e7a4c6d2-0000-4000-8000-000000000081'
 const THREAD_ID = 'e7a4c6d2-0000-4000-8000-000000000082'
-const SOCKET_SID = 'e7a4c6d2-0000-4000-8000-000000000083'
 
 const PREVIEW_WIDGET = '$$node-text-preview'
 const SEED_VALUE = 777777
@@ -46,12 +43,12 @@ const nodeDef: ComfyNodeDef = {
   input: {
     required: {
       seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
-      steps: ['INT', { default: STEPS_VALUE, min: 1, max: 10000 }]
-    }
+      steps: ['INT', { default: STEPS_VALUE, min: 1, max: 10000 }],
+    },
   },
   output: ['LATENT'],
   output_is_list: [false],
-  output_name: ['LATENT']
+  output_name: ['LATENT'],
 }
 
 /**
@@ -59,7 +56,7 @@ const nodeDef: ComfyNodeDef = {
  * `$$node-text-preview` is a widget the applier has no entry for.
  */
 const catalog: WidgetCatalog = {
-  types: { [NODE_TYPE]: { widget_order: ['seed', 'steps'] } }
+  types: { [NODE_TYPE]: { widget_order: ['seed', 'steps'] } },
 }
 
 const seed: WorkflowJSON = {
@@ -75,14 +72,14 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
       properties: {},
-      widgets_values: [SEED_VALUE, STEPS_VALUE]
-    }
+      widgets_values: [SEED_VALUE, STEPS_VALUE],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 const rigConfig = {
@@ -91,10 +88,9 @@ const rigConfig = {
   nodeDefs: { [NODE_TYPE]: nodeDef },
   samplerNodeId: NODE_ID,
   seed,
-  socketSid: SOCKET_SID,
   threadId: THREAD_ID,
   visibleNodeId: NODE_ID,
-  workflowId: WORKFLOW_ID
+  workflowId: WORKFLOW_ID,
 }
 
 test.describe(
@@ -103,7 +99,7 @@ test.describe(
   () => {
     test('an ephemeral widget that leaves serialize undefined mints nothing and never tells the user an edit was rejected', async ({
       page,
-      toast
+      toast,
     }) => {
       test.setTimeout(60_000)
       const rig = await AgentNonValueWidgetRig.boot(page, rigConfig)
@@ -151,17 +147,17 @@ test.describe(
       await test.step('the document carries the hand edit and no preview text', async () => {
         expect(
           host.projection().nodes.find((node) => node.id === NODE_ID)
-            ?.widgets_values
+            ?.widgets_values,
         ).toEqual([EDITED_SEED_VALUE, STEPS_VALUE])
       })
 
       await test.step('no rejection toast, hand edit still on screen', async () => {
         const rejectionToast = toast.toastErrors.filter({
-          hasText: 'Widget edit was rejected and was not saved'
+          hasText: 'Widget edit was rejected and was not saved',
         })
         await expect(rejectionToast).toHaveCount(0)
         await expect(rig.seedField()).toHaveValue(String(EDITED_SEED_VALUE))
       })
     })
-  }
+  },
 )

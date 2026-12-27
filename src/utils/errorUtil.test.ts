@@ -1,6 +1,8 @@
+import {
+  getErrorMessage,
+  toError,
+} from '@comfyorg/shared-frontend-utils/errorUtil'
 import { describe, expect, it } from 'vitest'
-
-import { getErrorMessage, toError } from './errorUtil'
 
 describe('toError', () => {
   it('returns the same Error instance when given an Error', () => {

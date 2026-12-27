@@ -1,13 +1,13 @@
 import {
   ComfyPage,
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 test('normalizes the setup API base used by ComfyPage requests', async ({
   comfyPage,
   page,
-  request
+  request,
 }) => {
   const setupApiUrl = process.env.PLAYWRIGHT_SETUP_API_URL
   const observedUrls: string[] = []
@@ -19,7 +19,7 @@ test('normalizes the setup API base used by ComfyPage requests', async ({
         observedUrls.push(args[0])
         return await target.post(...args)
       }
-    }
+    },
   })
 
   process.env.PLAYWRIGHT_SETUP_API_URL = `${comfyPage.apiUrl}/`
@@ -32,6 +32,6 @@ test('normalizes the setup API base used by ComfyPage requests', async ({
   }
 
   expect(observedUrls).toEqual([
-    `${comfyPage.apiUrl}/api/devtools/set_settings`
+    `${comfyPage.apiUrl}/api/devtools/set_settings`,
   ])
 })

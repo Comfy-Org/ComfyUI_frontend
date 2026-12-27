@@ -12,8 +12,10 @@ import {
   formatCreditsFromUsd,
   formatUsd,
   formatUsdFromCents,
+  isSubCreditCharge,
+  microUsdToCredits,
   usdToCents,
-  usdToCredits
+  usdToCredits,
 } from './creditsUtil'
 
 describe('comfyCredits helpers', () => {
@@ -37,17 +39,46 @@ describe('comfyCredits helpers', () => {
     [1850, 3904],
     [3750, 7913],
     [7350, 15509],
-    [14650, 30912]
+    [14650, 30912],
   ] as const)(
     'rounds the exact half-credit tie at %s cents up to %s credits',
     ([cents, expected]) => {
       expect(centsToCredits(cents)).toBe(expected)
-    }
+    },
   )
 
   test('converts USD to credits and back', () => {
     expect(usdToCredits(1)).toBe(211) // 1 USD = 211 credits
     expect(creditsToUsd(211)).toBe(1) // 211 credits = 1 USD
+  })
+
+  test('converts micro-USD to fractional credits without rounding', () => {
+    expect(microUsdToCredits(6038)).toBeCloseTo(1.274)
+  })
+
+  test.for([
+    [0, false],
+    [0.21, true],
+    [0.7, true],
+    [1, false],
+    [1.4, false],
+  ] as const)(
+    'classifies a charge of %s credits as sub-credit: %s',
+    ([credits, expected]) => {
+      expect(isSubCreditCharge(credits)).toBe(expected)
+    },
+  )
+
+  test('keeps whole-credit rounding for balances', () => {
+    expect(usdToCredits(0.2 / CREDITS_PER_USD)).toBe(0)
+    expect(usdToCredits(1.4 / CREDITS_PER_USD)).toBe(1)
+    expect(
+      formatCreditsFromUsd({
+        usd: 0.2 / CREDITS_PER_USD,
+        locale: 'en-US',
+        numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
+      }),
+    ).toBe('0')
   })
 
   test('formats credits and USD values using en-US locale', () => {
@@ -63,16 +94,16 @@ describe('comfyCredits helpers', () => {
       formatCredits({
         value: 1.5,
         locale: 'en-US',
-        numberOptions: { maximumFractionDigits: 0 }
-      })
+        numberOptions: { maximumFractionDigits: 0 },
+      }),
     ).toBe('2')
 
     expect(
       formatUsd({
         value: 3.456,
         locale: 'en-US',
-        numberOptions: { maximumFractionDigits: 1 }
-      })
+        numberOptions: { maximumFractionDigits: 1 },
+      }),
     ).toBe('3.5')
   })
 

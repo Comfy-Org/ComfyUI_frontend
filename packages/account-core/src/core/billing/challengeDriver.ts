@@ -4,7 +4,7 @@
  * host side: the core sees only `handleNextAction`, so no provider SDK is
  * imported here and a test can hand in a plain function.
  */
-import type { BillingOperationLifecycle } from './operationLifecycle.js'
+import type { BillingOperationLifecycle } from './operationLifecycle'
 
 export interface EmbeddedChallengePort {
   /** Stripe's `handleNextAction` shape: resolve the challenge for one client secret. */
@@ -23,7 +23,7 @@ export interface EmbeddedChallengePort {
 const UNMOVED_INTENT_STATUSES: ReadonlySet<string> = new Set([
   'requires_payment_method',
   'requires_action',
-  'canceled'
+  'canceled',
 ])
 
 export type EmbeddedChallengeOutcome =
@@ -40,7 +40,7 @@ type ChallengeLifecycle = Pick<
 export async function driveEmbeddedChallenge(
   lifecycle: ChallengeLifecycle,
   operationId: string,
-  port: EmbeddedChallengePort
+  port: EmbeddedChallengePort,
 ): Promise<EmbeddedChallengeOutcome> {
   const state = lifecycle.get(operationId)
   if (
@@ -59,7 +59,7 @@ export async function driveEmbeddedChallenge(
 
 async function settle(
   port: EmbeddedChallengePort,
-  clientSecret: string
+  clientSecret: string,
 ): Promise<'completed' | 'failed'> {
   try {
     const result = await port.handleNextAction(clientSecret)

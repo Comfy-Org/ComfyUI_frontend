@@ -70,11 +70,11 @@ const COMFY_HUB_TAG_FREQUENCIES = [
   { tag: 'Text Generation', count: 1 },
   { tag: 'Turbo', count: 1 },
   { tag: 'Video Extension', count: 1 },
-  { tag: 'Voice Isolation', count: 1 }
+  { tag: 'Voice Isolation', count: 1 },
 ] as const
 
 export const COMFY_HUB_TAG_OPTIONS = orderBy(
   COMFY_HUB_TAG_FREQUENCIES,
   ['count', 'tag'],
-  ['desc', 'asc']
+  ['desc', 'asc'],
 ).map(({ tag }) => tag)

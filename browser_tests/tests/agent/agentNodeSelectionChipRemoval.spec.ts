@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent node selection chip removal',
@@ -11,7 +10,7 @@ test.describe(
 
     test('clears the canvas highlight when its reference chip is removed from the composer', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       test.setTimeout(30_000)
 
@@ -19,7 +18,7 @@ test.describe(
         await comfyPage.nodeOps.clearGraph()
         const node = await comfyPage.nodeOps.addNode('KSampler', undefined, {
           x: 400,
-          y: 300
+          y: 300,
         })
         await comfyPage.nextFrame()
         return node
@@ -30,17 +29,17 @@ test.describe(
       await comfyPage.canvasOps.waitForViewToSettle()
       const unselectedCanvas = await comfyPage.canvas.screenshot({
         mask: [panel],
-        animations: 'disabled'
+        animations: 'disabled',
       })
 
       await test.step('Select the node into the composer', async () => {
         const [{ x, y }, { width, height }] = await Promise.all([
           node.getPosition(),
-          node.getSize()
+          node.getSize(),
         ])
         await comfyPage.canvasOps.mouseClickAt({
           x: x + width / 2,
-          y: y + height / 2
+          y: y + height / 2,
         })
 
         await expect(panel.getByTestId('node-reference-chip')).toBeVisible()
@@ -50,7 +49,7 @@ test.describe(
       })
 
       const removeButton = panel.getByRole('button', {
-        name: `Remove KSampler #${node.id} reference`
+        name: `Remove KSampler #${node.id} reference`,
       })
 
       await test.step('Remove the reference and clear its highlight', async () => {
@@ -65,12 +64,12 @@ test.describe(
           .poll(async () => {
             const canvas = await comfyPage.canvas.screenshot({
               mask: [panel],
-              animations: 'disabled'
+              animations: 'disabled',
             })
             return canvas.equals(unselectedCanvas)
           })
           .toBe(true)
       })
     })
-  }
+  },
 )

@@ -1,28 +1,29 @@
+import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ModelWithUrl } from '@/platform/missingModel/missingModelDownload'
-import type { TemplateModelMetadataBatchResult } from '@/platform/workflow/templates/utils/templateModelMetadata'
 import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
+import type { TemplateModelMetadataBatchResult } from '@/platform/workflow/templates/utils/templateModelMetadata'
 import type { TemplateModelRequirementDetail } from '@/platform/workflow/templates/utils/templateModelRequirements'
-import type { ModelFile } from '@/platform/workflow/validation/schemas/workflowSchema'
+import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
+
 import {
   deriveTemplateModelSetup,
   isModelDownloadCandidate,
   isModelRowComplete,
-  remainingModelDownloadTotal
+  remainingModelDownloadTotal,
 } from './templateModelSetup'
 
 function model(
   name: string,
   directory = 'checkpoints',
-  url = `https://example.com/${directory}/${name}`
+  url = `https://example.com/${directory}/${name}`,
 ): ModelFile {
   return { name, directory, url }
 }
 
 function requirement(
   model: ModelFile,
-  usedBy: readonly string[] = []
+  usedBy: readonly string[] = [],
 ): TemplateModelRequirementDetail {
   return { model, usedBy }
 }
@@ -30,12 +31,12 @@ function requirement(
 function resolvedMetadata(
   model: ModelFile,
   fileSize: number | null,
-  gatedRepoUrl: string | null = null
+  gatedRepoUrl: string | null = null,
 ) {
   return {
     model,
     fileSize,
-    gatedRepoUrl
+    gatedRepoUrl,
   }
 }
 
@@ -53,7 +54,7 @@ describe('deriveTemplateModelSetup', () => {
       requirement(inventoryUnknown, ['Unknown Loader']),
       requirement(metadataFailed, ['Failed Loader']),
       requirement(downloadable, ['Download Loader']),
-      requirement(unavailable, ['Unsupported Loader'])
+      requirement(unavailable, ['Unsupported Loader']),
     ]
     const availability: ResolvedTemplateModelAvailability[] = [
       { model: unavailable, status: 'missing' },
@@ -61,7 +62,7 @@ describe('deriveTemplateModelSetup', () => {
       { model: installed, status: 'installed' },
       { model: downloadable, status: 'missing' },
       { model: metadataFailed, status: 'missing' },
-      { model: manual, status: 'missing' }
+      { model: manual, status: 'missing' },
     ]
     const manualHref = 'https://metadata-resolver.example/gated-model'
     const paddedManualHref = `  ${manualHref}  `
@@ -73,33 +74,33 @@ describe('deriveTemplateModelSetup', () => {
         {
           model: metadataFailed,
           fileSize: null,
-          gatedRepoUrl: null
+          gatedRepoUrl: null,
         },
         resolvedMetadata(downloadable, 50),
         resolvedMetadata(installed, 20),
-        resolvedMetadata(inventoryUnknown, 30, manualHref)
-      ]
+        resolvedMetadata(inventoryUnknown, 30, manualHref),
+      ],
     }
     const isDownloadable = vi.fn((candidate: ModelWithUrl) =>
-      [metadataFailed.name, downloadable.name].includes(candidate.name)
+      [metadataFailed.name, downloadable.name].includes(candidate.name),
     )
 
     const result = deriveTemplateModelSetup(
       requirements,
       availability,
       metadata,
-      { isDownloadable }
+      { isDownloadable },
     )
 
     expect(
-      result.rows.map(({ model, status }) => [model.name, status])
+      result.rows.map(({ model, status }) => [model.name, status]),
     ).toEqual([
       [manual.name, 'manual'],
       [installed.name, 'installed'],
       [inventoryUnknown.name, 'unknown'],
       [metadataFailed.name, 'downloadable'],
       [downloadable.name, 'downloadable'],
-      [unavailable.name, 'unavailable']
+      [unavailable.name, 'unavailable'],
     ])
     expect(result.rows[0]).toMatchObject({
       model: manual,
@@ -107,10 +108,36 @@ describe('deriveTemplateModelSetup', () => {
       fileSize: 10,
       modelDirectory: 'checkpoints',
       status: 'manual',
-      href: manualHref
+      href: manualHref,
     })
     expect(result.rows[2]).not.toHaveProperty('href')
     expect(result.rows[5]).toMatchObject({ fileSize: null })
+  })
+
+  it('keeps a replaced model as satisfied by the file that will be used', () => {
+    const replaced = model('flux1-dev.safetensors', 'diffusion_models')
+
+    const { rows, declarationTotal } = deriveTemplateModelSetup(
+      [requirement(replaced, ['UNETLoader'])],
+      [
+        {
+          model: replaced,
+          status: 'replaced',
+          replacement: 'FLUX/flux1-dev.safetensors',
+        },
+      ],
+      { status: 'completed', entries: [resolvedMetadata(replaced, 40)] },
+      { isDownloadable: () => true },
+    )
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        status: 'replaced',
+        replacement: 'FLUX/flux1-dev.safetensors',
+      }),
+    ])
+    expect(isModelRowComplete(rows[0], () => ({ status: 'idle' }))).toBe(true)
+    expect(declarationTotal).toEqual({ bytes: 40, isComplete: true })
   })
 
   it.for<{
@@ -120,8 +147,8 @@ describe('deriveTemplateModelSetup', () => {
     { label: 'an aborted metadata batch', metadata: { status: 'aborted' } },
     {
       label: 'a completed batch missing the matching identity',
-      metadata: { status: 'completed', entries: [] }
-    }
+      metadata: { status: 'completed', entries: [] },
+    },
   ])('keeps missing models unknown for $label', ({ metadata }) => {
     const missing = model('incomplete.safetensors')
     const isDownloadable = vi.fn(() => true)
@@ -130,7 +157,7 @@ describe('deriveTemplateModelSetup', () => {
       [requirement(missing)],
       [{ model: missing, status: 'missing' }],
       metadata,
-      { isDownloadable }
+      { isDownloadable },
     )
 
     expect(result.rows).toEqual([
@@ -139,8 +166,8 @@ describe('deriveTemplateModelSetup', () => {
         usedBy: [],
         fileSize: null,
         modelDirectory: 'checkpoints',
-        status: 'unknown'
-      }
+        status: 'unknown',
+      },
     ])
     expect(isDownloadable).not.toHaveBeenCalled()
     expect(result.declarationTotal).toEqual({ bytes: 0, isComplete: false })
@@ -163,7 +190,7 @@ describe('deriveTemplateModelSetup', () => {
       requirement(unknownSize),
       requirement(zeroBytes),
       requirement(manual),
-      requirement(unavailable)
+      requirement(unavailable),
     ]
     const availability: ResolvedTemplateModelAvailability[] = [
       { model: installed, status: 'installed' },
@@ -172,7 +199,7 @@ describe('deriveTemplateModelSetup', () => {
       { model: unknownSize, status: 'missing' },
       { model: zeroBytes, status: 'missing' },
       { model: manual, status: 'missing' },
-      { model: unavailable, status: 'missing' }
+      { model: unavailable, status: 'missing' },
     ]
     const metadata: TemplateModelMetadataBatchResult = {
       status: 'completed',
@@ -185,36 +212,36 @@ describe('deriveTemplateModelSetup', () => {
         resolvedMetadata(
           manual,
           50,
-          'https://metadata-resolver.example/manual'
+          'https://metadata-resolver.example/manual',
         ),
-        resolvedMetadata(unavailable, 70)
-      ]
+        resolvedMetadata(unavailable, 70),
+      ],
     }
     const downloadableUrls = new Set([
       checkpoint.url,
       lora.url,
       unknownSize.url,
-      zeroBytes.url
+      zeroBytes.url,
     ])
 
     const result = deriveTemplateModelSetup(
       requirements,
       availability,
       metadata,
-      { isDownloadable: (candidate) => downloadableUrls.has(candidate.url) }
+      { isDownloadable: (candidate) => downloadableUrls.has(candidate.url) },
     )
 
     expect(result.rows.map((row) => row.usedBy)).toEqual(
-      requirements.map((detail) => detail.usedBy)
+      requirements.map((detail) => detail.usedBy),
     )
     expect(result.rows[0]).toMatchObject({
       status: 'installed',
-      fileSize: 100
+      fileSize: 100,
     })
     expect(result.rows).toHaveLength(requirements.length)
     expect(result.declarationTotal).toEqual({
       bytes: 720,
-      isComplete: false
+      isComplete: false,
     })
   })
 
@@ -226,14 +253,14 @@ describe('deriveTemplateModelSetup', () => {
       [{ model: empty, status: 'missing' }],
       {
         status: 'completed',
-        entries: [resolvedMetadata(empty, 0)]
+        entries: [resolvedMetadata(empty, 0)],
       },
-      { isDownloadable: () => true }
+      { isDownloadable: () => true },
     )
 
     expect(result.rows[0]).toMatchObject({
       status: 'downloadable',
-      fileSize: 0
+      fileSize: 0,
     })
     expect(result.declarationTotal).toEqual({ bytes: 0, isComplete: true })
   })
@@ -246,9 +273,9 @@ describe('deriveTemplateModelSetup', () => {
       [{ model: negative, status: 'missing' }],
       {
         status: 'completed',
-        entries: [resolvedMetadata(negative, -1)]
+        entries: [resolvedMetadata(negative, -1)],
       },
-      { isDownloadable: () => true }
+      { isDownloadable: () => true },
     )
 
     expect(result.rows[0]).toMatchObject({ fileSize: null })
@@ -263,14 +290,14 @@ describe('deriveTemplateModelSetup', () => {
       model('vae.safetensors', 'vae'),
       model('lora.safetensors', 'loras'),
       model('custom.safetensors', ' Custom_API_models '),
-      model('untyped.safetensors', '')
+      model('untyped.safetensors', ''),
     ]
 
     const result = deriveTemplateModelSetup(
       models.map((model) => requirement(model)),
       models.map((model) => ({ model, status: 'installed' })),
       { status: 'aborted' },
-      { isDownloadable: () => false }
+      { isDownloadable: () => false },
     )
 
     expect(result.rows.map((row) => row.modelDirectory)).toEqual([
@@ -280,13 +307,13 @@ describe('deriveTemplateModelSetup', () => {
       'vae',
       'loras',
       'Custom_API_models',
-      ''
+      '',
     ])
   })
 })
 
 describe('remainingModelDownloadTotal', () => {
-  const idle = () => ({ status: 'idle' })
+  const idle = { stateFor: () => ({ status: 'idle' }), canResume: () => true }
 
   function rowsFor(...sizes: [ModelFile, number | null][]) {
     return deriveTemplateModelSetup(
@@ -294,9 +321,9 @@ describe('remainingModelDownloadTotal', () => {
       sizes.map(([m]) => ({ model: m, status: 'missing' })),
       {
         status: 'completed',
-        entries: sizes.map(([m, size]) => resolvedMetadata(m, size))
+        entries: sizes.map(([m, size]) => resolvedMetadata(m, size)),
       },
-      { isDownloadable: () => true }
+      { isDownloadable: () => true },
     ).rows
   }
 
@@ -307,7 +334,7 @@ describe('remainingModelDownloadTotal', () => {
     // Must match the group header, which dedupes by identity.
     expect(remainingModelDownloadTotal(rows, idle)).toEqual({
       bytes: 1024,
-      isComplete: true
+      isComplete: true,
     })
   })
 
@@ -317,7 +344,7 @@ describe('remainingModelDownloadTotal', () => {
     const rows = rowsFor([known, 2048], [unknown, null])
 
     expect(remainingModelDownloadTotal(rows, idle)).toMatchObject({
-      isComplete: false
+      isComplete: false,
     })
   })
 
@@ -325,14 +352,130 @@ describe('remainingModelDownloadTotal', () => {
     const starting = model('a.safetensors')
     const running = model('b.safetensors')
     const rows = rowsFor([starting, 1024], [running, 4096])
-    const stateFor = (m: ModelWithUrl) =>
-      m.name === running.name ? { status: 'downloading' } : { status: 'idle' }
+    const downloads = {
+      stateFor: (m: ModelWithUrl) =>
+        m.name === running.name
+          ? { status: 'downloading' }
+          : { status: 'idle' },
+      canResume: () => true,
+    }
 
-    expect(remainingModelDownloadTotal(rows, stateFor)).toEqual({
+    expect(remainingModelDownloadTotal(rows, downloads)).toEqual({
       bytes: 1024,
-      isComplete: true
+      isComplete: true,
     })
-    expect(isModelDownloadCandidate(rows[1], stateFor)).toBe(false)
-    expect(isModelRowComplete(rows[1], stateFor)).toBe(false)
+    expect(isModelDownloadCandidate(rows[1], downloads)).toBe(false)
+    expect(isModelRowComplete(rows[1], downloads.stateFor)).toBe(false)
+  })
+
+  describe('a paused download', () => {
+    const paused = model('paused.safetensors')
+    const pausedAt = (receivedBytes: number) => (m: ModelWithUrl) =>
+      m.name === paused.name
+        ? { status: 'downloading', activity: 'paused', receivedBytes }
+        : { status: 'idle' }
+
+    it('counts only what is left of it', () => {
+      const idleModel = model('idle.safetensors')
+      const rows = rowsFor([idleModel, 1024], [paused, 4096])
+
+      expect(
+        remainingModelDownloadTotal(rows, {
+          stateFor: pausedAt(3072),
+          canResume: () => true,
+        }),
+      ).toEqual({ bytes: 2048, isComplete: true })
+    })
+
+    it('does not let its excess bytes reduce another model', () => {
+      const idleModel = model('idle.safetensors')
+      const rows = rowsFor([idleModel, 4096], [paused, 1024])
+
+      expect(
+        remainingModelDownloadTotal(rows, {
+          stateFor: pausedAt(2048),
+          canResume: () => true,
+        }),
+      ).toEqual({ bytes: 4096, isComplete: false })
+    })
+
+    it('measures what is left by the host size when the host knows it', () => {
+      const unsized = model('unsized.safetensors')
+      const rows = rowsFor([paused, 4096], [unsized, null])
+      const stateFor = (m: ModelWithUrl) => ({
+        status: 'downloading',
+        activity: 'paused',
+        receivedBytes: 1024,
+        totalBytes: m.name === paused.name ? 2048 : 3072,
+      })
+
+      expect(
+        remainingModelDownloadTotal(rows, { stateFor, canResume: () => true }),
+      ).toEqual({ bytes: 3072, isComplete: true })
+    })
+
+    it.for([
+      {
+        name: 'an unknown host total',
+        state: { receivedBytes: 1024, totalBytes: 0 },
+        bytes: 3072,
+      },
+      {
+        name: 'a host total below what arrived',
+        state: { receivedBytes: 1024, totalBytes: 512 },
+        bytes: 3072,
+      },
+      {
+        name: 'only a fraction',
+        state: { receivedBytes: null, fraction: 0.25 },
+        bytes: 3072,
+      },
+      {
+        name: 'a fraction that leaves part of a byte',
+        state: { receivedBytes: null, fraction: 0.1 },
+        bytes: 3687,
+      },
+    ])('falls back to the declared size given $name', ({ state, bytes }) => {
+      const rows = rowsFor([paused, 4096])
+
+      expect(
+        remainingModelDownloadTotal(rows, {
+          stateFor: () => ({
+            status: 'downloading',
+            activity: 'paused',
+            ...state,
+          }),
+          canResume: () => true,
+        }),
+      ).toEqual({ bytes, isComplete: true })
+    })
+
+    it('reports an unknown size when more arrived than the declared size', () => {
+      const rows = rowsFor([paused, 4096])
+
+      expect(
+        remainingModelDownloadTotal(rows, {
+          stateFor: pausedAt(8192),
+          canResume: () => true,
+        }),
+      ).toMatchObject({ isComplete: false })
+    })
+
+    it.for([
+      { canResume: true, candidate: true },
+      { canResume: false, candidate: false },
+    ])(
+      'is a candidate only when it can be resumed ($canResume)',
+      ({ canResume, candidate }) => {
+        const rows = rowsFor([paused, 4096])
+
+        expect(
+          isModelDownloadCandidate(rows[0], {
+            stateFor: pausedAt(0),
+            canResume: () => canResume,
+          }),
+        ).toBe(candidate)
+      },
+    )
   })
 })

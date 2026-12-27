@@ -1,11 +1,12 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('../pr/openPr'), () => ({ openPr: vi.fn() }))
 vi.mock(import('../recorder/runner'), () => ({
-  findProjectRoot: vi.fn()
+  findProjectRoot: vi.fn(),
 }))
 
 import { openPr } from '../pr/openPr'
@@ -36,7 +37,7 @@ describe('runPr', () => {
     await runPr(file, 'desc')
 
     expect(openPr).toHaveBeenCalledWith(
-      expect.objectContaining({ testFilePath: file, testName: 'foo' })
+      expect.objectContaining({ testFilePath: file, testName: 'foo' }),
     )
     expect(exitSpy).not.toHaveBeenCalled()
   })

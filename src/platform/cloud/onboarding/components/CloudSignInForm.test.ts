@@ -1,4 +1,3 @@
-import { useAuthStore } from '@/stores/authStore'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,32 +5,38 @@ import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import CloudSignInForm from '@/platform/cloud/onboarding/components/CloudSignInForm.vue'
 
 const LOGIN_COPY = enMessages.auth.login
 
-function renderForm(
-  authError?: string,
-  messages: Record<string, object | string> = {}
-) {
-  const router = createRouter({
+function makeRouter() {
+  return createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/cloud/login', component: { template: '<div />' } },
       {
         path: '/cloud/forgot-password',
         name: 'cloud-forgot-password',
-        component: { template: '<div />' }
-      }
-    ]
+        component: { template: '<div />' },
+      },
+    ],
   })
+}
+
+function renderForm(
+  authError?: string,
+  messages: Record<string, object | string> = {},
+  router = makeRouter(),
+) {
   return render(CloudSignInForm, {
     props: { authError },
     global: {
       plugins: [
         router,
-        createI18n({ legacy: false, locale: 'en', messages: { en: messages } })
-      ]
-    }
+        createI18n({ legacy: false, locale: 'en', messages: { en: messages } }),
+      ],
+    },
   })
 }
 
@@ -54,7 +59,7 @@ describe('CloudSignInForm', () => {
     renderForm('The password you entered is incorrect.')
 
     expect(
-      screen.getByText('The password you entered is incorrect.')
+      screen.getByText('The password you entered is incorrect.'),
     ).toBeInTheDocument()
   })
 
@@ -62,8 +67,24 @@ describe('CloudSignInForm', () => {
     renderForm()
 
     expect(
-      screen.queryByText('The password you entered is incorrect.')
+      screen.queryByText('The password you entered is incorrect.'),
     ).not.toBeInTheDocument()
+  })
+
+  it('keeps the account switch and return path when opening password recovery', async () => {
+    const router = makeRouter()
+    const query = { switchAccount: 'true', previousFullPath: '%2Fworkspace' }
+    await router.push({ path: '/cloud/login', query })
+    renderForm(undefined, enMessages, router)
+
+    await userEvent.click(
+      screen.getByRole('link', { name: LOGIN_COPY.forgotPassword }),
+    )
+
+    expect(router.currentRoute.value).toMatchObject({
+      name: 'cloud-forgot-password',
+      query,
+    })
   })
 })
 
@@ -88,7 +109,7 @@ describe('CloudSignInForm password manager support', () => {
     renderRealForm()
 
     await user.click(
-      screen.getByRole('button', { name: enMessages.auth.showPassword })
+      screen.getByRole('button', { name: enMessages.auth.showPassword }),
     )
 
     expect(passwordField()).toHaveAttribute('type', 'text')
@@ -99,7 +120,7 @@ describe('CloudSignInForm password manager support', () => {
 
     expect(screen.getByLabelText(LOGIN_COPY.emailLabel)).toBe(emailField())
     expect(screen.getByLabelText(LOGIN_COPY.passwordLabel)).toBe(
-      passwordField()
+      passwordField(),
     )
   })
 })
@@ -146,7 +167,7 @@ describe('CloudSignInForm submit gating', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(enMessages.validation.invalidEmail)
+        screen.getByText(enMessages.validation.invalidEmail),
       ).toBeInTheDocument()
     })
   })
@@ -175,11 +196,11 @@ describe('CloudSignInForm submit gating', () => {
     await waitFor(() => {
       expect(
         emitted().submit,
-        'a handler wired only to the button click would never fire for the Enter key most people submit with'
+        'a handler wired only to the button click would never fire for the Enter key most people submit with',
       ).toBeTruthy()
     })
     expect(emitted().submit[0]).toEqual([
-      { email: 'user@example.com', password: 'Password1!' }
+      { email: 'user@example.com', password: 'Password1!' },
     ])
   })
 })

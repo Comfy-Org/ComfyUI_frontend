@@ -1,9 +1,9 @@
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-
-import type { operations } from '@/types/comfyRegistryTypes'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
+
+import type { operations } from '@/types/comfyRegistryTypes'
 
 const LOCAL_AUTH_BOOT_TIMEOUT = 45_000
 type CreateCustomerResponse =
@@ -25,20 +25,20 @@ export const localSignedOutFixture = base.extend<{ comfyPage: ComfyPage }>({
 
     const comfyPage = new ComfyPage(page, request)
     const userId = await comfyPage.setupUser(
-      `playwright-signed-out-${testInfo.parallelIndex}`
+      `playwright-signed-out-${testInfo.parallelIndex}`,
     )
     await comfyPage.setupSettings({ userId })
 
     await mockWorkspace(page, workspace('personal', 'owner'), [])
     await mockBilling(page)
     await page.route('https://{api,stagingapi}.comfy.org/releases**', (route) =>
-      route.fulfill({ json: [] })
+      route.fulfill({ json: [] }),
     )
     await page.route('**/customers', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       return route.fulfill({
         status: 201,
-        json: { id: 'test-user-e2e' } satisfies CreateCustomerResponse
+        json: { id: 'test-user-e2e' } satisfies CreateCustomerResponse,
       })
     })
 
@@ -54,5 +54,5 @@ export const localSignedOutFixture = base.extend<{ comfyPage: ComfyPage }>({
     await comfyPage.waitForAppReady()
 
     await use(comfyPage)
-  }
+  },
 })

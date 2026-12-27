@@ -8,12 +8,12 @@ type Cancel = z.infer<typeof zCancelSubscriptionResponse2>
 const CANCEL_VARIANTS = [
   {
     variant: 'scheduled',
-    body: { billing_op_id: 'op-1', cancel_at: '2024-07-15T12:00:00.000Z' }
+    body: { billing_op_id: 'op-1', cancel_at: '2024-07-15T12:00:00.000Z' },
   },
   {
     variant: 'accepted',
-    body: { billing_op_id: 'op-1', status: 'pending' }
-  }
+    body: { billing_op_id: 'op-1', status: 'pending' },
+  },
 ] as const satisfies readonly { variant: string; body: CancelBody }[]
 
 // Compile-time pins: a regen that moves these fails the package typecheck.
@@ -28,13 +28,13 @@ describe('cancel subscription contract', () => {
       const parsed = zCancelSubscriptionResponse2.safeParse(body)
 
       expect(parsed.success && parsed.data.billing_op_id).toBe('op-1')
-    }
+    },
   )
 
   it('rejects a scheduled cancellation dated by an unreadable timestamp', () => {
     const parsed = zCancelSubscriptionResponse2.safeParse({
       billing_op_id: 'op-1',
-      cancel_at: 'not-a-date'
+      cancel_at: 'not-a-date',
     })
 
     expect(parsed.success).toBe(false)

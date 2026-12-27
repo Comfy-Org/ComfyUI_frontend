@@ -1,6 +1,6 @@
-import type { Locator, Page } from '@playwright/test'
-
+import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import type { Locator, Page } from '@playwright/test'
 
 export async function expectDomTextGeometry(texts: Locator[]) {
   const geometry = await Promise.all(
@@ -12,10 +12,10 @@ export async function expectDomTextGeometry(texts: Locator[]) {
         const rowBounds = element.parentElement!.getBoundingClientRect()
         return {
           text: textBounds.toJSON(),
-          row: rowBounds.toJSON()
+          row: rowBounds.toJSON(),
         }
-      })
-    )
+      }),
+    ),
   )
   expectTextSeparated(geometry.map(({ text }) => text))
   for (const { text, row } of geometry) {
@@ -27,9 +27,7 @@ export async function expectDomTextGeometry(texts: Locator[]) {
   }
 }
 
-function expectTextSeparated(
-  draws: Array<{ left: number; right: number; top: number; bottom: number }>
-) {
+function expectTextSeparated(draws: Array<RectEdges>) {
   expect(
     draws.some((draw, index) =>
       draws
@@ -39,10 +37,10 @@ function expectTextSeparated(
             draw.left < other.right &&
             draw.right > other.left &&
             draw.top < other.bottom &&
-            draw.bottom > other.top
-        )
+            draw.bottom > other.top,
+        ),
     ),
-    'rendered label bounds must not overlap'
+    'rendered label bounds must not overlap',
   ).toBe(false)
 }
 
@@ -50,21 +48,19 @@ export async function captureCanvasTextGeometry(
   page: Page,
   expected: string[],
   forceOverlap = false,
-  nodeId?: string
+  nodeId?: string,
 ) {
   const captures = await page.evaluate(
     async ({ labels, forceOverlap, nodeId }) => {
       const context = window.app!.canvas.canvas.getContext('2d')!
       const original = context.fillText
       let firstOrigin: DOMPoint | undefined
-      const draws: Array<{
-        text: string
-        left: number
-        right: number
-        top: number
-        bottom: number
-        boundary?: { left: number; right: number }
-      }> = []
+      const draws: Array<
+        RectEdges & {
+          text: string
+          boundary?: { left: number; right: number }
+        }
+      > = []
       const node = nodeId
         ? window.app!.graph.nodes.find(({ id }) => String(id) === nodeId)
         : undefined
@@ -81,20 +77,20 @@ export async function captureCanvasTextGeometry(
           const corners = [
             [
               x - metrics.actualBoundingBoxLeft,
-              y - metrics.actualBoundingBoxAscent
+              y - metrics.actualBoundingBoxAscent,
             ],
             [
               x + metrics.actualBoundingBoxRight,
-              y - metrics.actualBoundingBoxAscent
+              y - metrics.actualBoundingBoxAscent,
             ],
             [
               x - metrics.actualBoundingBoxLeft,
-              y + metrics.actualBoundingBoxDescent
+              y + metrics.actualBoundingBoxDescent,
             ],
             [
               x + metrics.actualBoundingBoxRight,
-              y + metrics.actualBoundingBoxDescent
-            ]
+              y + metrics.actualBoundingBoxDescent,
+            ],
           ].map(([x, y]) => transform.transformPoint({ x, y }))
           draws.push({
             text,
@@ -105,9 +101,9 @@ export async function captureCanvasTextGeometry(
             boundary: node
               ? {
                   left: transform.transformPoint({ x: 0, y }).x,
-                  right: transform.transformPoint({ x: node.size[0], y }).x
+                  right: transform.transformPoint({ x: node.size[0], y }).x,
                 }
-              : undefined
+              : undefined,
           })
         }
         if (maxWidth === undefined) original.call(this, text, x, y)
@@ -116,10 +112,10 @@ export async function captureCanvasTextGeometry(
       try {
         window.app!.graph.setDirtyCanvas(true, true)
         await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => resolve())
+          requestAnimationFrame(() => resolve()),
         )
         await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => resolve())
+          requestAnimationFrame(() => resolve()),
         )
       } finally {
         context.fillText = original
@@ -127,7 +123,7 @@ export async function captureCanvasTextGeometry(
       }
       return draws
     },
-    { labels: expected, forceOverlap, nodeId }
+    { labels: expected, forceOverlap, nodeId },
   )
 
   const draws = expected.flatMap((label) => {
@@ -137,7 +133,7 @@ export async function captureCanvasTextGeometry(
   for (const label of expected) {
     expect(
       draws.some(({ text }) => text === label),
-      `${label} was drawn`
+      `${label} was drawn`,
     ).toBe(true)
   }
   expectTextSeparated(draws)

@@ -1,4 +1,4 @@
-import type { AccountUser } from './sessionContracts.js'
+import type { AccountUser } from './sessionContracts'
 
 /**
  * The identity boundary. An internal port, not a host adapter: real hosts
@@ -17,17 +17,17 @@ export interface IdentityPort<TUser extends AccountUser = AccountUser> {
  * re-exports the minter as `createTestIdentity` so a suite can brand a fake.
  */
 export const identityBrand: unique symbol = Symbol(
-  '@comfyorg/account-core identity'
+  '@comfyorg/account-core identity',
 )
 
 export interface AccountIdentity<
-  TUser extends AccountUser = AccountUser
+  TUser extends AccountUser = AccountUser,
 > extends IdentityPort<TUser> {
   readonly [identityBrand]: true
 }
 
 export function brandIdentity<TUser extends AccountUser>(
-  port: IdentityPort<TUser>
+  port: IdentityPort<TUser>,
 ): AccountIdentity<TUser> {
   return { ...port, [identityBrand]: true }
 }

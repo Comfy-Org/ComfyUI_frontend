@@ -8,7 +8,7 @@ import { authErrorMessage } from '@comfyorg/account-core/firebaseAuthError'
 import type { AuthErrorCopy } from '@comfyorg/account-core/firebaseAuthError'
 import type {
   SessionErrorCode,
-  SessionFailure
+  SessionFailure,
 } from '@comfyorg/account-core/session'
 import type { User, UserCredential } from 'firebase/auth'
 import { computed, ref, watch } from 'vue'
@@ -17,21 +17,24 @@ import type { Ref } from 'vue'
 import type {
   SignInEvent,
   SignInProvider,
-  SignInState
+  SignInState,
 } from '@/auth/signInState'
 import { signInTransition } from '@/auth/signInState'
-import en from '@/locales/en/main.json' with { type: 'json' }
 import { resolveBillingWebIdentity } from '@/config/firebase'
 import { boundWorkspaceId } from '@/entry/workspaceBinding'
+import en from '@/locales/en/main.json' with { type: 'json' }
 import {
   billingWebSessionClient,
-  useBillingWebSession
+  useBillingWebSession,
 } from '@/session/billingWebSession'
 
 const AUTH_ERROR_COPY: AuthErrorCopy = en.auth.errors
 
 /** Why the workspace session was refused, as far as the sign-in page acts on it. */
 export type SessionRefusal = Pick<SessionFailure, 'code' | 'organizationId'>
+
+/** Whether this origin can offer sign-in: still asking, able to, or refused its configuration. */
+type IdentityStatus = 'resolving' | 'ready' | 'unavailable'
 
 export type SessionEstablishment =
   | { readonly status: 'ok' }
@@ -63,32 +66,32 @@ export function sessionClientPort(): SignInPort {
     establish: async (requestedUser) => {
       const result = await billingWebSessionClient().ensureFresh(
         requestedUser,
-        { workspaceId: boundWorkspaceId() }
+        { workspaceId: boundWorkspaceId() },
       )
       return result?.status === 'ok'
         ? { status: 'ok' }
         : { status: 'error', code: result?.code ?? 'NOT_AUTHENTICATED' }
-    }
+    },
   }
 }
 
 export function useSignInController(
   onSignedIn: () => void,
-  port: SignInPort = sessionClientPort()
+  port: SignInPort = sessionClientPort(),
 ) {
   const { user } = port
   const state = ref<SignInState>({ step: 'idle' })
-  // Resolved asynchronously so it can't block first paint. A failed fetch no
-  // longer sticks in account-core's cache, so calling this again (from
-  // `retryAvailability`) genuinely re-fetches instead of replaying `undefined`.
   const identity = ref<FirebaseIdentity>()
+  const identityResolving = ref(true)
   async function loadIdentity(): Promise<void> {
+    identityResolving.value = true
     identity.value = await port.loadIdentity()
+    identityResolving.value = false
   }
   void loadIdentity()
 
   const busy = computed(
-    () => state.value.step === 'pending' || state.value.step === 'minting'
+    () => state.value.step === 'pending' || state.value.step === 'minting',
   )
   /**
    * A returning visitor leaves without ever seeing the form: the
@@ -104,7 +107,7 @@ export function useSignInController(
   const errorMessage = computed(() =>
     state.value.step === 'error'
       ? authErrorMessage(state.value.classification, AUTH_ERROR_COPY)
-      : ''
+      : '',
   )
 
   function dispatch(event: SignInEvent): SignInState {
@@ -125,13 +128,13 @@ export function useSignInController(
   async function mint(requestedUser?: User): Promise<void> {
     const held = await port.establish(requestedUser)
     dispatch(
-      held.status === 'ok' ? { type: 'mintSucceeded' } : { type: 'mintFailed' }
+      held.status === 'ok' ? { type: 'mintSucceeded' } : { type: 'mintFailed' },
     )
   }
 
   async function completeSignIn(
     provider: SignInProvider,
-    authenticate: (identity: FirebaseIdentity) => Promise<UserCredential>
+    authenticate: (identity: FirebaseIdentity) => Promise<UserCredential>,
   ): Promise<void> {
     if (!identity.value || busy.value) return
     dispatch({ type: 'signInStarted', provider })
@@ -150,7 +153,7 @@ export function useSignInController(
     return completeSignIn(provider, (identity) =>
       provider === 'google'
         ? identity.signInWithGoogle()
-        : identity.signInWithGitHub()
+        : identity.signInWithGitHub(),
     )
   }
 
@@ -159,7 +162,7 @@ export function useSignInController(
     password: string
   }): Promise<void> {
     return completeSignIn('email', (identity) =>
-      identity.signInWithEmail(credentials.email, credentials.password)
+      identity.signInWithEmail(credentials.email, credentials.password),
     )
   }
 
@@ -186,7 +189,7 @@ export function useSignInController(
       // already holds the raw current user.
       if (wasIdle && restoring.step === 'minting') void mint()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -198,10 +201,13 @@ export function useSignInController(
     sessionFailureCode: computed(() => port.failure.value?.code),
     /** The organization an `SSO_REQUIRED` refusal names, when it names one. */
     ssoOrganizationId: computed(() => port.failure.value?.organizationId),
-    available: computed(() => identity.value !== undefined),
+    identityStatus: computed<IdentityStatus>(() => {
+      if (identity.value) return 'ready'
+      return identityResolving.value ? 'resolving' : 'unavailable'
+    }),
     signInWith,
     submitEmail,
     retryMint,
-    retryAvailability
+    retryAvailability,
   }
 }

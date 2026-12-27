@@ -3,30 +3,36 @@
     class="max-h-192"
     :type="chartType"
     :data="chartData"
-    :label="`${widget.name || $t('g.chart')} - ${chartType} ${$t('g.chartLowercase')}`"
+    :label="`${widgetName(widgetId) || $t('g.chart')} - ${chartType} ${$t('g.chartLowercase')}`"
   />
 </template>
 
 <script setup lang="ts">
+import Chart from '@comfyorg/design-system/chart/Chart'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { ChartData } from 'chart.js'
 import { computed } from 'vue'
 
-import Chart from '@/components/ui/chart/Chart.vue'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import {
+  widgetName,
+  widgetOptions,
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 import type { ChartWidgetOptions } from './WidgetChart.types'
 
 const value = defineModel<Partial<ChartData> | null>({ required: true })
 
-const { widget } = defineProps<{
-  widget: SimplifiedWidget<Partial<ChartData> | null, ChartWidgetOptions>
+const { widgetId } = defineProps<{
+  widgetId: WidgetId
 }>()
 
-const chartType = computed(() => widget.options?.type ?? 'line')
+const options = computed<ChartWidgetOptions>(() => widgetOptions(widgetId))
+
+const chartType = computed(() => options.value.type ?? 'line')
 
 const chartData = computed<ChartData>(() => ({
   ...value.value,
   labels: value.value?.labels ?? [],
-  datasets: value.value?.datasets ?? []
+  datasets: value.value?.datasets ?? [],
 }))
 </script>

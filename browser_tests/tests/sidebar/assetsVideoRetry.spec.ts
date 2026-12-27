@@ -1,14 +1,11 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   createRouteMockJob,
-  jobsRouteFixture
+  jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
-
-const test = mergeTests(comfyPageFixture, jobsRouteFixture)
+import { expect, mergeTests } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const videoJob = createRouteMockJob({
   id: 'video-job',
@@ -17,8 +14,8 @@ const videoJob = createRouteMockJob({
     subfolder: '',
     type: 'output',
     nodeId: '1',
-    mediaType: 'video'
-  }
+    mediaType: 'video',
+  },
 })
 
 async function mockInputFiles(page: Page) {
@@ -32,21 +29,17 @@ async function mockInputFiles(page: Page) {
   })
 }
 
-test.beforeEach(async ({ jobsRoutes, page }) => {
-  await jobsRoutes.mockJobsQueue([])
-  await jobsRoutes.mockJobsHistory([videoJob])
-  await mockInputFiles(page)
-  await mockViewFiles(page, {})
-})
-
-test(
-  'retries a gallery video after a failed load',
-  { tag: '@ui' },
-  async ({ comfyPage }) => {
-    let mediaRequests = 0
-    await comfyPage.page.route(
-      /\/api\/view\?.*filename=clip\.mp4/,
-      async (route) => {
+const videoRetryFixture = jobsRouteFixture.extend<{
+  mediaRequests: () => number
+}>({
+  mediaRequests: [
+    async ({ jobsRoutes, page }, use) => {
+      await jobsRoutes.mockJobsQueue([])
+      await jobsRoutes.mockJobsHistory([videoJob])
+      await mockInputFiles(page)
+      await mockViewFiles(page, {})
+      let mediaRequests = 0
+      await page.route(/\/api\/view\?.*filename=clip\.mp4/, async (route) => {
         if (route.request().resourceType() !== 'media') {
           await route.fallback()
           return
@@ -61,19 +54,27 @@ test(
         await route.fulfill({
           status: 200,
           contentType: 'video/mp4',
-          body: Buffer.alloc(0)
+          body: Buffer.alloc(0),
         })
-      }
-    )
+      })
+      await use(() => mediaRequests)
+    },
+    { auto: true },
+  ],
+})
 
+const test = mergeTests(comfyPageFixture, videoRetryFixture)
+
+test(
+  'retries a gallery video after a failed load',
+  { tag: '@ui' },
+  async ({ comfyPage, mediaRequests }) => {
     const tab = comfyPage.menu.assetsTab
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
     await comfyPage.menu.assetsTab.open()
 
     await expect(tab.getAssetCardByName('clip')).toBeVisible()
     await expect
-      .poll(() => mediaRequests, { timeout: 5_000 })
+      .poll(mediaRequests, { timeout: 5_000 })
       .toBeGreaterThanOrEqual(2)
-  }
+  },
 )

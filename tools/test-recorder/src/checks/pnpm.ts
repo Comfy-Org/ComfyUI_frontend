@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process'
-import { readEngines, satisfies } from './engines'
+
 import { fail, info, pass, warn } from '../ui/logger'
+import { readEngines, satisfies } from './engines'
 import type { CheckResult } from './types'
 
 const enableSteps = [
@@ -8,7 +9,7 @@ const enableSteps = [
   '',
   '  corepack enable',
   '',
-  'Then re-run this command.'
+  'Then re-run this command.',
 ]
 
 export async function checkPnpm(): Promise<CheckResult> {
@@ -28,14 +29,14 @@ export async function checkPnpm(): Promise<CheckResult> {
     const instructions = [
       `pnpm ${version} is older than this repo requires (${required}).`,
       '',
-      ...enableSteps
+      ...enableSteps,
     ]
     info(instructions)
     return {
       name: 'pnpm',
       ok: false,
       version,
-      installInstructions: instructions
+      installInstructions: instructions,
     }
   }
 

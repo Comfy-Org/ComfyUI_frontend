@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
-import { createI18n } from 'vue-i18n'
 import { describe, expect, it } from 'vitest'
+import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
@@ -11,11 +11,11 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: enMessages },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function renderFooter(
-  props: Partial<InstanceType<typeof UploadModelFooter>['$props']> = {}
+  props: Partial<InstanceType<typeof UploadModelFooter>['$props']> = {},
 ) {
   render(UploadModelFooter, {
     props: {
@@ -25,14 +25,14 @@ function renderFooter(
       canFetchMetadata: true,
       canUploadModel: true,
       uploadStatus: 'success',
-      ...props
+      ...props,
     },
     global: {
       plugins: [i18n],
       stubs: {
-        VideoHelpDialog: true
-      }
-    }
+        VideoHelpDialog: true,
+      },
+    },
   })
 }
 
@@ -47,7 +47,7 @@ describe('UploadModelFooter', () => {
     renderFooter({ canImportAnother: false })
 
     expect(
-      screen.getByRole('button', { name: 'Import Another' })
+      screen.getByRole('button', { name: 'Import Another' }),
     ).toBeDisabled()
   })
 

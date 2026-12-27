@@ -20,7 +20,7 @@ function createMockGL(): MockGL {
       return null
     }),
     pixelStorei: vi.fn(),
-    isContextLost: vi.fn(() => false)
+    isContextLost: vi.fn(() => false),
   }
 }
 
@@ -40,7 +40,7 @@ describe('acquireSharedGL', () => {
           getContextCalls++
           return mockGL as unknown as WebGL2RenderingContext
         }
-      }
+      },
     )
     loseContext = vi.fn()
     mockGL = createMockGL()
@@ -120,7 +120,7 @@ describe('acquireSharedGL', () => {
 
   it('loses the context and returns null when EXT_color_buffer_float is missing', () => {
     mockGL.getExtension = vi.fn((name: string) =>
-      name === 'WEBGL_lose_context' ? { loseContext } : null
+      name === 'WEBGL_lose_context' ? { loseContext } : null,
     )
     expect(acquireSharedGL()).toBeNull()
     expect(loseContext).toHaveBeenCalledTimes(1)

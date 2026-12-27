@@ -1,11 +1,11 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
   test('Ctrl+Z undoes and Ctrl+Shift+Z redoes the last graph change', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const initialNodeCount = await comfyPage.nodeOps.getNodeCount()
 
@@ -36,7 +36,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
   })
 
   test('A second Ctrl+Shift+Z past the end of the history changes nothing', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Every node's position, not just the dragged one: a redo that re-applies
     // its delta to the wrong node would leave the dragged node correct and be
@@ -46,15 +46,15 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
         Object.fromEntries(
           window.app!.graph.nodes.map((node) => [
             String(node.id),
-            [...node.pos]
-          ])
-        )
+            [...node.pos],
+          ]),
+        ),
       )
 
     const before = await positions()
     expect(
       Object.keys(before).length,
-      'Default graph should have nodes'
+      'Default graph should have nodes',
     ).toBeGreaterThan(0)
 
     const node = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
@@ -75,7 +75,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
     await comfyPage.page.keyboard.press('ControlOrMeta+Shift+z')
     await comfyPage.nextFrame()
     expect(await positions(), 'Redo past the end must be a no-op').toEqual(
-      moved
+      moved,
     )
 
     // And it must not have pushed an entry of its own. If it had, one undo
@@ -94,7 +94,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
   })
 
   test('Ctrl+, opens and Escape closes settings dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const settingsDialog = comfyPage.page.getByTestId('settings-dialog')
 
@@ -115,7 +115,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
   test('Delete key removes selected nodes', async ({ comfyPage }) => {
     const initialNodeCount = await comfyPage.nodeOps.getNodeCount()
     expect(initialNodeCount, 'Default graph should have nodes').toBeGreaterThan(
-      0
+      0,
     )
 
     await comfyPage.nodeOps.selectNodes(['KSampler'])
@@ -132,7 +132,7 @@ test.describe('Keyboard shortcut actions', { tag: '@keyboard' }, () => {
 
     const totalNodes = await comfyPage.nodeOps.getNodeCount()
     const selectedNodes = await comfyPage.page.evaluate(
-      () => Object.keys(window.app!.canvas.selected_nodes).length
+      () => Object.keys(window.app!.canvas.selected_nodes).length,
     )
 
     expect(selectedNodes).toBe(totalNodes)

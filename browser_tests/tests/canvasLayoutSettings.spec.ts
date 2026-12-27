@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Size } from '@e2e/fixtures/types'
@@ -8,12 +8,12 @@ import type { Size } from '@e2e/fixtures/types'
 const expectedGroupSize = (
   nodeBounds: Size,
   padding: number,
-  titleHeight: number
+  titleHeight: number,
 ): Size => ({
   width: nodeBounds.width + padding * 2,
   // Group height adds one title row above the contained node bounds (which
   // themselves already include the node's own title), independent of padding.
-  height: nodeBounds.height + padding * 2 + titleHeight
+  height: nodeBounds.height + padding * 2 + titleHeight,
 })
 
 test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
@@ -27,14 +27,14 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
     const createNode = async (comfyPage: ComfyPage) => {
       const note = await comfyPage.nodeOps.addNode('Note', undefined, {
         x: 0,
-        y: 0
+        y: 0,
       })
       await note.centerOnNode()
       return note
     }
 
     test('shift+drag rounds final node position to multiples of grid size', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.SnapToGrid.GridSize', 100)
       const note = await createNode(comfyPage)
@@ -60,7 +60,7 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
     })
 
     test('drag without shift bypasses snap regardless of grid size', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.SnapToGrid.GridSize', 100)
       const note = await createNode(comfyPage)
@@ -81,11 +81,11 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
 
     const groupAroundAllNodesWithPadding = async (
       comfyPage: ComfyPage,
-      padding: number
+      padding: number,
     ): Promise<Size> => {
       await comfyPage.settings.setSetting(
         'Comfy.GroupSelectedNodes.Padding',
-        padding
+        padding,
       )
       await comfyPage.command.executeCommand('Comfy.Canvas.SelectAll')
       await comfyPage.command.executeCommand('Comfy.Graph.GroupSelectedNodes')
@@ -96,7 +96,7 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
     }
 
     test('padding=0 makes the group exactly enclose the selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const ksampler = (
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
@@ -110,7 +110,7 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
     })
 
     test('padding=50 grows the group by 100 around the selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const ksampler = (
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
@@ -143,7 +143,7 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
     }
 
     test('combo widget popup is scaled when setting is enabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('LiteGraph.ContextMenu.Scaling', true)
 
@@ -153,16 +153,16 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
       await expect(menu).toBeVisible()
       await expect(menu).toHaveCSS(
         'transform',
-        `matrix(${ZOOM_SCALE}, 0, 0, ${ZOOM_SCALE}, 0, 0)`
+        `matrix(${ZOOM_SCALE}, 0, 0, ${ZOOM_SCALE}, 0, 0)`,
       )
     })
 
     test('combo widget popup is not scaled when setting is disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'LiteGraph.ContextMenu.Scaling',
-        false
+        false,
       )
 
       await openComboMenu(comfyPage)

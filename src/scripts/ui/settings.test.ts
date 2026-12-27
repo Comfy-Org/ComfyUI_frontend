@@ -1,9 +1,7 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ComfyApp } from '@/scripts/app'
 
 import { ComfySettingsDialog } from './settings'
 
@@ -30,22 +28,22 @@ describe('saving a setting that fails to persist', () => {
       caller: 'the accessor setter',
       save: (_: ComfySettingsDialog, accessor: { value: number }) => {
         accessor.value = 0.1
-      }
+      },
     },
     {
       caller: 'setSettingValue',
       save: (dialog: ComfySettingsDialog) => {
         dialog.setSettingValue('Comfy.EditAttention.Delta', 0.1)
-      }
-    }
+      },
+    },
   ])('shows an alert toast when saving via $caller', async ({ save }) => {
     vi.mocked(useSettingStore().set).mockRejectedValue(new Error('offline'))
-    const dialog = new ComfySettingsDialog(fromPartial<ComfyApp>({}))
+    const dialog = new ComfySettingsDialog()
     const accessor = dialog.addSetting({
       id: 'Comfy.EditAttention.Delta',
       name: 'Delta',
       type: 'slider',
-      defaultValue: 0.05
+      defaultValue: 0.05,
     })
 
     save(dialog, accessor)
@@ -54,8 +52,8 @@ describe('saving a setting that fails to persist', () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'warning',
-          title: 'Error saving setting Comfy.EditAttention.Delta: offline'
-        })
+          title: 'Error saving setting Comfy.EditAttention.Delta: offline',
+        }),
       )
     })
   })

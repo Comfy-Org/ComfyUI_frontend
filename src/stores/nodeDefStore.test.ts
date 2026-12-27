@@ -1,16 +1,18 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import axios from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
-import { useNodeDefStore, useNodeFrequencyStore } from '@/stores/nodeDefStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { NodeDefFilter } from '@/stores/nodeDefStore'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 describe('useNodeDefStore', () => {
   let store: ReturnType<typeof useNodeDefStore>
@@ -20,7 +22,7 @@ describe('useNodeDefStore', () => {
   })
 
   const createMockNodeDef = (
-    overrides: Partial<ComfyNodeDef> = {}
+    overrides: Partial<ComfyNodeDef> = {},
   ): ComfyNodeDef => ({
     name: 'TestNode',
     display_name: 'Test Node',
@@ -34,7 +36,72 @@ describe('useNodeDefStore', () => {
     output_node: false,
     deprecated: false,
     experimental: false,
-    ...overrides
+    ...overrides,
+  })
+
+  describe('runtime node definitions', () => {
+    it.for([
+      {
+        representation: 'plain',
+        definition: (definition: ComfyNodeDef) => definition,
+      },
+      {
+        representation: 'implementation',
+        definition: (definition: ComfyNodeDef) =>
+          new ComfyNodeDefImpl(definition),
+      },
+    ])(
+      'uses the subgraph definition instead of a colliding catalog entry ($representation)',
+      ({ definition }) => {
+        const subgraph = createTestSubgraph()
+        const ownedDefinition = createMockNodeDef({
+          name: subgraph.id,
+          display_name: 'Owned definition',
+          input: { required: { owned: ['STRING', {}] } },
+        })
+        class OwnedSubgraphNode extends SubgraphNode {
+          static override nodeData = definition(ownedDefinition)
+        }
+        const node = new OwnedSubgraphNode(subgraph.rootGraph, subgraph, {
+          id: -1,
+          type: subgraph.id,
+          pos: [0, 0],
+          size: [100, 100],
+          inputs: [],
+          outputs: [],
+          flags: {},
+          mode: 0,
+          order: 0,
+        })
+        store.updateNodeDefs([
+          createMockNodeDef({
+            name: subgraph.id,
+            display_name: 'Other workflow definition',
+            input: { required: { other: ['INT', {}] } },
+          }),
+        ])
+
+        expect(store.fromLGraphNode(node)).toMatchObject({
+          display_name: 'Owned definition',
+          inputs: { owned: { name: 'owned', type: 'STRING' } },
+        })
+      },
+    )
+
+    it('resolves ordinary nodes through their catalog definition name', () => {
+      class OrdinaryNode extends LGraphNode {
+        static override nodeData = { name: 'CanonicalNode' }
+      }
+      store.updateNodeDefs([
+        createMockNodeDef({ name: 'CanonicalNode', display_name: 'Catalog' }),
+        createMockNodeDef({ name: 'AliasNode', display_name: 'Alias' }),
+      ])
+      const node = new OrdinaryNode('Instance title', 'AliasNode')
+
+      expect(store.fromLGraphNode(node)).toBe(
+        store.getNodeDefByName('CanonicalNode'),
+      )
+    })
   })
 
   describe('filter registry', () => {
@@ -42,7 +109,7 @@ describe('useNodeDefStore', () => {
       const filter: NodeDefFilter = {
         id: 'test.filter',
         name: 'Test Filter',
-        predicate: () => true
+        predicate: () => true,
       }
 
       store.registerNodeDefFilter(filter)
@@ -53,7 +120,7 @@ describe('useNodeDefStore', () => {
       const filter: NodeDefFilter = {
         id: 'test.filter',
         name: 'Test Filter',
-        predicate: () => true
+        predicate: () => true,
       }
 
       store.registerNodeDefFilter(filter)
@@ -63,10 +130,10 @@ describe('useNodeDefStore', () => {
 
     it('should register core filters on initialization', () => {
       const deprecatedFilter = store.nodeDefFilters.find(
-        (f) => f.id === 'core.deprecated'
+        (f) => f.id === 'core.deprecated',
       )
       const experimentalFilter = store.nodeDefFilters.find(
-        (f) => f.id === 'core.experimental'
+        (f) => f.id === 'core.experimental',
       )
 
       expect(deprecatedFilter).toBeDefined()
@@ -83,11 +150,11 @@ describe('useNodeDefStore', () => {
     it('should apply single filter to visible nodes', () => {
       const normalNode = createMockNodeDef({
         name: 'normal',
-        deprecated: false
+        deprecated: false,
       })
       const deprecatedNode = createMockNodeDef({
         name: 'deprecated',
-        deprecated: true
+        deprecated: true,
       })
 
       store.updateNodeDefs([normalNode, deprecatedNode])
@@ -96,7 +163,7 @@ describe('useNodeDefStore', () => {
       store.registerNodeDefFilter({
         id: 'test.no-deprecated',
         name: 'Hide Deprecated',
-        predicate: (node) => !node.deprecated
+        predicate: (node) => !node.deprecated,
       })
 
       expect(store.visibleNodeDefs).toHaveLength(1)
@@ -107,22 +174,22 @@ describe('useNodeDefStore', () => {
       const node1 = createMockNodeDef({
         name: 'node1',
         deprecated: false,
-        experimental: false
+        experimental: false,
       })
       const node2 = createMockNodeDef({
         name: 'node2',
         deprecated: true,
-        experimental: false
+        experimental: false,
       })
       const node3 = createMockNodeDef({
         name: 'node3',
         deprecated: false,
-        experimental: true
+        experimental: true,
       })
       const node4 = createMockNodeDef({
         name: 'node4',
         deprecated: true,
-        experimental: true
+        experimental: true,
       })
 
       store.updateNodeDefs([node1, node2, node3, node4])
@@ -131,13 +198,13 @@ describe('useNodeDefStore', () => {
       store.registerNodeDefFilter({
         id: 'test.no-deprecated',
         name: 'Hide Deprecated',
-        predicate: (node) => !node.deprecated
+        predicate: (node) => !node.deprecated,
       })
 
       store.registerNodeDefFilter({
         id: 'test.no-experimental',
         name: 'Hide Experimental',
-        predicate: (node) => !node.experimental
+        predicate: (node) => !node.experimental,
       })
 
       // Only node1 should be visible (not deprecated AND not experimental)
@@ -149,7 +216,7 @@ describe('useNodeDefStore', () => {
       const nodes = [
         createMockNodeDef({ name: 'node1' }),
         createMockNodeDef({ name: 'node2' }),
-        createMockNodeDef({ name: 'node3' })
+        createMockNodeDef({ name: 'node3' }),
       ]
 
       store.updateNodeDefs(nodes)
@@ -159,14 +226,14 @@ describe('useNodeDefStore', () => {
     it('should update visibility when filter is removed', () => {
       const deprecatedNode = createMockNodeDef({
         name: 'deprecated',
-        deprecated: true
+        deprecated: true,
       })
       store.updateNodeDefs([deprecatedNode])
 
       const filter: NodeDefFilter = {
         id: 'test.no-deprecated',
         name: 'Hide Deprecated',
-        predicate: (node) => !node.deprecated
+        predicate: (node) => !node.deprecated,
       }
 
       // Add filter - node should be hidden
@@ -183,11 +250,11 @@ describe('useNodeDefStore', () => {
     it('should hide deprecated nodes by default', () => {
       const normalNode = createMockNodeDef({
         name: 'normal',
-        deprecated: false
+        deprecated: false,
       })
       const deprecatedNode = createMockNodeDef({
         name: 'deprecated',
-        deprecated: true
+        deprecated: true,
       })
 
       store.updateNodeDefs([normalNode, deprecatedNode])
@@ -199,11 +266,11 @@ describe('useNodeDefStore', () => {
     it('should show deprecated nodes when showDeprecated is true', () => {
       const normalNode = createMockNodeDef({
         name: 'normal',
-        deprecated: false
+        deprecated: false,
       })
       const deprecatedNode = createMockNodeDef({
         name: 'deprecated',
-        deprecated: true
+        deprecated: true,
       })
 
       store.updateNodeDefs([normalNode, deprecatedNode])
@@ -215,11 +282,11 @@ describe('useNodeDefStore', () => {
     it('should hide experimental nodes by default', () => {
       const normalNode = createMockNodeDef({
         name: 'normal',
-        experimental: false
+        experimental: false,
       })
       const experimentalNode = createMockNodeDef({
         name: 'experimental',
-        experimental: true
+        experimental: true,
       })
 
       store.updateNodeDefs([normalNode, experimentalNode])
@@ -231,11 +298,11 @@ describe('useNodeDefStore', () => {
     it('should show experimental nodes when showExperimental is true', () => {
       const normalNode = createMockNodeDef({
         name: 'normal',
-        experimental: false
+        experimental: false,
       })
       const experimentalNode = createMockNodeDef({
         name: 'experimental',
-        experimental: true
+        experimental: true,
       })
 
       store.updateNodeDefs([normalNode, experimentalNode])
@@ -248,12 +315,12 @@ describe('useNodeDefStore', () => {
       const normalNode = createMockNodeDef({
         name: 'normal',
         category: 'conditioning',
-        python_module: 'nodes'
+        python_module: 'nodes',
       })
       const subgraphNode = createMockNodeDef({
         name: 'MySubgraph',
         category: 'subgraph',
-        python_module: 'nodes'
+        python_module: 'nodes',
       })
 
       store.updateNodeDefs([normalNode, subgraphNode])
@@ -266,12 +333,12 @@ describe('useNodeDefStore', () => {
       const normalNode = createMockNodeDef({
         name: 'normal',
         category: 'conditioning',
-        python_module: 'custom_extension'
+        python_module: 'custom_extension',
       })
       const fakeSubgraphNode = createMockNodeDef({
         name: 'FakeSubgraph',
         category: 'subgraph',
-        python_module: 'custom_extension' // Different python_module
+        python_module: 'custom_extension', // Different python_module
       })
 
       store.updateNodeDefs([normalNode, fakeSubgraphNode])
@@ -279,7 +346,7 @@ describe('useNodeDefStore', () => {
       expect(store.visibleNodeDefs).toHaveLength(2)
       expect(store.visibleNodeDefs.map((n) => n.name)).toEqual([
         'normal',
-        'FakeSubgraph'
+        'FakeSubgraph',
       ])
     })
   })
@@ -301,11 +368,11 @@ describe('useNodeDefStore', () => {
       const normal = createMockNodeDef({ name: 'Normal' })
       const deprecated = createMockNodeDef({
         name: 'Deprecated',
-        deprecated: true
+        deprecated: true,
       })
       const experimental = createMockNodeDef({
         name: 'Experimental',
-        experimental: true
+        experimental: true,
       })
 
       store.updateNodeDefs([normal, deprecated, experimental])
@@ -318,11 +385,11 @@ describe('useNodeDefStore', () => {
     it('should include nodes filtered out of visibleNodeDefs', () => {
       const normal = createMockNodeDef({
         name: 'Normal',
-        deprecated: false
+        deprecated: false,
       })
       const deprecated = createMockNodeDef({
         name: 'Deprecated',
-        deprecated: true
+        deprecated: true,
       })
 
       store.updateNodeDefs([normal, deprecated])
@@ -350,7 +417,7 @@ describe('useNodeDefStore', () => {
         'text',
         'prompt',
         'current edited value',
-        () => undefined
+        () => undefined,
       )
       input.widget = { name: widget.name }
       subgraph.add(interior)
@@ -363,15 +430,15 @@ describe('useNodeDefStore', () => {
         createMockNodeDef({
           name: 'PromptNode',
           input: {
-            required: { prompt: ['STRING', { default: 'real default' }] }
-          }
-        })
+            required: { prompt: ['STRING', { default: 'real default' }] },
+          },
+        }),
       )
 
       expect(store.getInputSpecForWidget(host, 'prompt')).toMatchObject({
         name: 'prompt',
         type: 'STRING',
-        default: 'real default'
+        default: 'real default',
       })
     })
 
@@ -379,13 +446,69 @@ describe('useNodeDefStore', () => {
       const host = setupPromotedPrompt(
         createMockNodeDef({
           name: 'PromptNode',
-          input: { required: { prompt: ['STRING', {}] } }
-        })
+          input: { required: { prompt: ['STRING', {}] } },
+        }),
       )
 
       const spec = store.getInputSpecForWidget(host, 'prompt')
       expect(spec?.type).toBe('STRING')
       expect(spec?.default).toBeUndefined()
+    })
+  })
+
+  describe('dynamic combo input ownership', () => {
+    it('returns the live selector for a child owned by its selected option', () => {
+      store.updateNodeDefs([
+        createMockNodeDef({
+          input: {
+            required: {
+              mode: [
+                'COMFY_DYNAMICCOMBO_V3',
+                {
+                  options: [
+                    {
+                      key: 'scale',
+                      inputs: { required: { multiplier: ['FLOAT', {}] } },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        }),
+      ])
+      const node = new LGraphNode('TestNode', 'TestNode')
+      node.addWidget('combo', 'mode', 'scale', () => undefined, {
+        values: ['scale'],
+      })
+
+      expect(
+        store.getDynamicComboSelectionForInput(node, 'mode.multiplier'),
+      ).toEqual({ widget: 'mode', value: 'scale' })
+    })
+
+    it('does not claim a dynamic-group child with a dotted name', () => {
+      store.updateNodeDefs([
+        createMockNodeDef({
+          input: {
+            required: {
+              mode: [
+                'COMFY_DYNAMICGROUP_V3',
+                {
+                  min: 0,
+                  max: 2,
+                  template: { required: { multiplier: ['FLOAT', {}] } },
+                },
+              ],
+            },
+          },
+        }),
+      ])
+      const node = new LGraphNode('TestNode', 'TestNode')
+
+      expect(
+        store.getDynamicComboSelectionForInput(node, 'mode.0.multiplier'),
+      ).toBeUndefined()
     })
   })
 
@@ -401,12 +524,12 @@ describe('useNodeDefStore', () => {
           predicate: () => {
             filterCallCount++
             return true
-          }
+          },
         })
       }
 
       const nodes = Array.from({ length: 10 }, (_, i) =>
-        createMockNodeDef({ name: `node${i}` })
+        createMockNodeDef({ name: `node${i}` }),
       )
       store.updateNodeDefs(nodes)
 
@@ -422,15 +545,13 @@ describe('useNodeDefStore', () => {
     it('omits frequencies for unavailable node definitions', async () => {
       store.updateNodeDefs([createMockNodeDef()])
       vi.spyOn(axios, 'get').mockResolvedValueOnce({
-        data: { TestNode: 10, MissingNode: 9 }
+        data: { TestNode: 10, MissingNode: 9 },
       })
 
       const frequencyStore = useNodeFrequencyStore()
       await frequencyStore.loadNodeFrequencies()
 
-      expect(frequencyStore.topNodeDefs.map(({ name }) => name)).toEqual([
-        'TestNode'
-      ])
+      expect(store.topNodeDefs.map(({ name }) => name)).toEqual(['TestNode'])
     })
   })
 })

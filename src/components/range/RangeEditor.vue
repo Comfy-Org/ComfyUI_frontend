@@ -11,8 +11,8 @@
         preserveAspectRatio="none"
         :class="
           cn(
-            'block w-full rounded-sm bg-node-component-surface',
-            display === 'histogram' ? 'aspect-3/2' : 'h-8'
+            'block w-full rounded-sm bg-node',
+            display === 'histogram' ? 'aspect-3/2' : 'h-8',
           )
         "
       >
@@ -171,23 +171,22 @@
         hide-buttons
         class="w-16"
       />
+      <slot name="actions" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import type { ColorStop } from '@comfyorg/graph-model/interfaces'
+import type { RangeValue } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
+import { clamp } from 'es-toolkit'
 import { computed, toRef, useId, useTemplateRef } from 'vue'
 
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
-import { cn } from '@comfyorg/tailwind-utils'
-import { histogramToPath } from '@/utils/histogramUtil'
 import { useRangeEditor } from '@/composables/useRangeEditor'
-import type { ColorStop } from '@/lib/litegraph/src/interfaces'
-import type { RangeValue } from '@/lib/litegraph/src/types/widgets'
-
+import { histogramToPath } from '@/utils/histogramUtil'
 import { normalize } from '@/utils/mathUtil'
-
-import { clamp } from 'es-toolkit'
 
 import { gammaToPosition, positionToGamma } from './rangeUtils'
 
@@ -199,7 +198,7 @@ const {
   histogram,
   disabled = false,
   valueMin = 0,
-  valueMax = 1
+  valueMax = 1,
 } = defineProps<{
   display?: 'plain' | 'gradient' | 'histogram'
   gradientStops?: ColorStop[]
@@ -213,6 +212,10 @@ const {
 
 const modelValue = defineModel<RangeValue>({ required: true })
 
+const emit = defineEmits<{
+  editEnd: [mergeKey?: string]
+}>()
+
 const trackRef = useTemplateRef<HTMLDivElement>('trackRef')
 const gradientId = useId()
 
@@ -221,7 +224,8 @@ const { handleTrackPointerDown, startDrag } = useRangeEditor({
   modelValue,
   valueMin: toRef(() => valueMin),
   valueMax: toRef(() => valueMax),
-  showMidpoint: toRef(() => showMidpoint)
+  showMidpoint: toRef(() => showMidpoint),
+  onEditEnd: () => emit('editEnd'),
 })
 
 function onTrackPointerDown(e: PointerEvent) {
@@ -236,18 +240,18 @@ function formatValue(v: number): string {
 }
 
 const minNorm = computed(() =>
-  normalize(modelValue.value.min, valueMin, valueMax)
+  normalize(modelValue.value.min, valueMin, valueMax),
 )
 const maxNorm = computed(() =>
-  normalize(modelValue.value.max, valueMin, valueMax)
+  normalize(modelValue.value.max, valueMin, valueMax),
 )
 
 const computedStops = computed(
   () =>
     gradientStops ?? [
       { offset: 0, color: [0, 0, 0] as const },
-      { offset: 1, color: [255, 255, 255] as const }
-    ]
+      { offset: 1, color: [255, 255, 255] as const },
+    ],
 )
 
 const midpointPercent = computed(() => {
@@ -262,9 +266,10 @@ const minValue = computed({
   set: (min) => {
     modelValue.value = {
       ...modelValue.value,
-      min: Math.min(clamp(min, valueMin, valueMax), modelValue.value.max)
+      min: Math.min(clamp(min, valueMin, valueMax), modelValue.value.max),
     }
-  }
+    emit('editEnd', 'min')
+  },
 })
 
 const maxValue = computed({
@@ -272,9 +277,10 @@ const maxValue = computed({
   set: (max) => {
     modelValue.value = {
       ...modelValue.value,
-      max: Math.max(clamp(max, valueMin, valueMax), modelValue.value.min)
+      max: Math.max(clamp(max, valueMin, valueMax), modelValue.value.min),
     }
-  }
+    emit('editEnd', 'max')
+  },
 })
 
 const midpointValue = computed({
@@ -288,10 +294,11 @@ const midpointValue = computed({
         ? clamp(gammaToPosition(val), 0, 1)
         : clamp(val, 0, 1)
     modelValue.value = { ...modelValue.value, midpoint: position }
-  }
+    emit('editEnd', 'midpoint')
+  },
 })
 
 const histogramPath = computed(() =>
-  histogram ? histogramToPath(histogram) : ''
+  histogram ? histogramToPath(histogram) : '',
 )
 </script>

@@ -1,4 +1,5 @@
-import type { SsoDiscovery } from '@comfyorg/account-core/sso'
+import type { SsoDiscovery, SsoSignInVia } from '@comfyorg/account-core/sso'
+import { sendsToSso } from '@comfyorg/account-core/sso'
 
 export type SsoSignInState = {
   readonly phase:
@@ -12,7 +13,11 @@ export type SsoSignInState = {
 
 export type SsoSignInEvent =
   | { readonly type: 'submitted' }
-  | { readonly type: 'discovered'; readonly discovery: SsoDiscovery }
+  | {
+      readonly type: 'discovered'
+      readonly discovery: SsoDiscovery
+      readonly via: SsoSignInVia
+    }
   | { readonly type: 'restored' }
 
 export const isSsoBusy = (state: SsoSignInState): boolean =>
@@ -20,15 +25,17 @@ export const isSsoBusy = (state: SsoSignInState): boolean =>
 
 export function reduceSsoSignIn(
   state: SsoSignInState,
-  event: SsoSignInEvent
+  event: SsoSignInEvent,
 ): SsoSignInState {
   switch (event.type) {
     case 'submitted':
       return isSsoBusy(state) ? state : { phase: 'checking' }
     case 'discovered':
       if (state.phase !== 'checking') return state
+      if (sendsToSso(event.discovery, event.via))
+        return { phase: 'redirecting' }
       return event.discovery.kind === 'sso'
-        ? { phase: 'redirecting' }
+        ? { phase: 'idle' }
         : { phase: event.discovery.kind }
     case 'restored':
       return { phase: 'idle' }

@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import type { SessionErrorCode } from '@comfyorg/account-core/session'
+import SocialAuthButtons from '@comfyorg/account-ui/auth/SocialAuthButtons'
+import { buildReturnUrl } from '@comfyorg/billing-contract'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-
-import type { SessionErrorCode } from '@comfyorg/account-core/session'
-import { buildReturnUrl } from '@comfyorg/billing-contract'
-import SocialAuthButtons from '@comfyorg/account-ui/auth/SocialAuthButtons'
 
 import { safeReturnTo } from '@/auth/returnTo'
 import { useSignInController } from '@/auth/useSignInController'
@@ -32,11 +31,11 @@ const {
   errorMessage,
   sessionFailureCode,
   ssoOrganizationId,
-  available,
+  identityStatus,
   signInWith,
   submitEmail,
   retryMint,
-  retryAvailability
+  retryAvailability,
 } = useSignInController(() => {
   if (route.name !== 'sign-in') return
   void router.replace(safeReturnTo(route.query.returnTo))
@@ -61,10 +60,12 @@ async function showEmail(show: boolean): Promise<void> {
 const secureContext = window.isSecureContext ?? true
 
 const sessionFailed = computed(
-  () => state.value.step === 'signedIn' && state.value.mintFailed === true
+  () => state.value.step === 'signedIn' && state.value.mintFailed === true,
 )
 /** Signed in on the shared session, but refused this workspace: no sign-in to offer. */
-const sessionOnly = computed(() => sessionFailed.value && !available.value)
+const sessionOnly = computed(
+  () => sessionFailed.value && identityStatus.value !== 'ready',
+)
 
 const form = computed(() => {
   if (sessionOnly.value) return undefined
@@ -73,15 +74,15 @@ const form = computed(() => {
 
 const noticeKey = computed(() => {
   if (sessionOnly.value) return undefined
-  if (!available.value) return 'auth.signIn.unavailable'
+  if (identityStatus.value === 'unavailable') return 'auth.signIn.unavailable'
   return secureContext ? undefined : 'auth.signIn.insecureContextWarning'
 })
 const progressKey = computed(() =>
   state.value.step === 'pending' && state.value.provider !== 'email'
     ? 'auth.signIn.pending'
-    : 'auth.signIn.signingIn'
+    : 'auth.signIn.signingIn',
 )
-const blocked = computed(() => busy.value || !available.value)
+const blocked = computed(() => busy.value || identityStatus.value !== 'ready')
 /**
  * Only a workspace the server named as inaccessible gets its own copy: a
  * malformed or expired Firebase token is not about the workspace at all, and
@@ -93,7 +94,7 @@ const WORKSPACE_REFUSAL_COPY: Readonly<
 > = {
   ACCESS_DENIED: 'ACCESS_DENIED',
   SSO_REQUIRED: 'ACCESS_DENIED',
-  WORKSPACE_NOT_FOUND: 'WORKSPACE_NOT_FOUND'
+  WORKSPACE_NOT_FOUND: 'WORKSPACE_NOT_FOUND',
 }
 const refusalCopy = computed(() => {
   const code = sessionFailureCode.value
@@ -102,7 +103,7 @@ const refusalCopy = computed(() => {
 const sessionErrorMessage = computed(() =>
   refusalCopy.value
     ? coded('failure', refusalCopy.value)
-    : t('auth.signIn.sessionError')
+    : t('auth.signIn.sessionError'),
 )
 
 /**
@@ -116,14 +117,14 @@ const appReturnLink = computed(() => {
   const url = buildReturnUrl({
     target: arrival.returnTo,
     environment: BILLING_WEB_ENV,
-    workspace: undefined
+    workspace: undefined,
   })
   if (!url) return undefined
   return {
     href: url.href,
     label: t('hosted.returnTo', {
-      product: coded('product', arrival.product)
-    })
+      product: coded('product', arrival.product),
+    }),
   }
 })
 
@@ -132,30 +133,32 @@ const {
   email: ssoEmail,
   leaving: leavingForSso,
   signOutFailed,
-  continueWithSso
+  continueWithSso,
 } = useSsoRequiredRefusal({
   code: sessionFailureCode,
   organizationId: ssoOrganizationId,
-  returnTo: computed(() => new URL(route.fullPath, window.location.origin).href)
+  returnTo: computed(
+    () => new URL(route.fullPath, window.location.origin).href,
+  ),
 })
 
 const leavingPage = computed(() => leaving.value || leavingForSso.value)
 
 const linkButtonClass =
-  'cursor-pointer self-center border-none bg-transparent p-0 text-sm text-muted-foreground underline transition-colors hover:text-base-foreground disabled:cursor-not-allowed disabled:opacity-50'
-const alertClass = 'rounded-lg bg-base-background p-3 text-sm'
+  'cursor-pointer self-center border-none bg-transparent p-0 text-sm text-muted-foreground underline transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50'
+const alertClass = 'rounded-lg bg-background p-3 text-sm'
 </script>
 
 <template>
   <main
-    class="dark-theme fixed inset-0 overflow-auto bg-charcoal-950 px-4 py-6 font-inter sm:px-6 sm:py-10"
+    class="fixed inset-0 overflow-auto bg-charcoal-950 px-4 py-6 font-inter sm:px-6 sm:py-10"
   >
     <section
       v-if="!leavingPage"
-      class="mx-auto flex w-full max-w-md flex-col rounded-2xl border border-border-subtle bg-secondary-background p-8 shadow-2xl shadow-black/35"
+      class="mx-auto flex w-full max-w-md flex-col rounded-2xl border border-border/50 bg-secondary p-8 shadow-2xl shadow-black/35"
       :aria-busy="busy"
     >
-      <h1 class="m-0 text-2xl font-semibold text-base-foreground">
+      <h1 class="m-0 text-2xl font-semibold text-foreground">
         {{ t('auth.signIn.heading') }}
       </h1>
       <p class="mt-2 mb-0 text-sm text-muted-foreground">
@@ -165,7 +168,7 @@ const alertClass = 'rounded-lg bg-base-background p-3 text-sm'
       <div
         v-if="noticeKey"
         role="alert"
-        :class="cn(alertClass, 'mt-6 text-warning-background')"
+        :class="cn(alertClass, 'mt-6 text-warning')"
       >
         {{ t(noticeKey) }}
       </div>
@@ -185,7 +188,7 @@ const alertClass = 'rounded-lg bg-base-background p-3 text-sm'
             <SocialAuthButtons
               :google-label="t('auth.signIn.google')"
               :github-label="t('auth.signIn.github')"
-              button-class="flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border-default bg-base-background font-medium text-base-foreground transition-colors hover:bg-secondary-background-hover focus-visible:ring-2 focus-visible:ring-base-foreground focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+              button-class="flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border bg-background font-medium text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               :disabled="blocked"
               @google="signInWith('google')"
               @github="signInWith('github')"
@@ -228,7 +231,7 @@ const alertClass = 'rounded-lg bg-base-background p-3 text-sm'
         <div
           v-if="errorMessage"
           role="alert"
-          :class="cn(alertClass, 'text-destructive-background')"
+          :class="cn(alertClass, 'text-destructive')"
         >
           {{ errorMessage }}
         </div>

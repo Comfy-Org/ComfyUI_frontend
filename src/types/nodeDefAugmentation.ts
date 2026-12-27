@@ -5,7 +5,7 @@
  * types with frontend-specific properties. These augmentations are applied at
  * runtime and are not part of the backend API contract.
  */
-import type { ComboInputOptions, InputSpec } from '@/schemas/nodeDefSchema'
+import type { ComboInputOptions, InputSpec } from '@comfyorg/object-info-parser'
 
 /**
  * Frontend augmentation for image upload combo inputs.
@@ -26,7 +26,7 @@ interface ImageUploadComboOptions extends ComboInputOptions {
  * Narrows from base InputSpec to augmented type.
  */
 export function isImageUploadInput(
-  inputData: InputSpec
+  inputData: InputSpec,
 ): inputData is [string, ImageUploadComboOptions] {
   const options = inputData[1]
   return (

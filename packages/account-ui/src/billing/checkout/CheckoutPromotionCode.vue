@@ -4,7 +4,7 @@
       v-model="code"
       :aria-label="copy.promoCodePlaceholder"
       :disabled
-      class="h-10 min-w-0 flex-1 rounded-lg border border-interface-stroke bg-secondary-background px-3 text-base-foreground"
+      class="h-10 min-w-0 flex-1 rounded-lg border bg-secondary px-3 text-foreground"
       :placeholder="copy.promoCodePlaceholder"
       @input="invalidateEditedCode"
     />
@@ -28,7 +28,7 @@ import type { CheckoutCopy } from './checkoutCopy'
 const {
   appliedCode,
   disabled = false,
-  copy
+  copy,
 } = defineProps<{
   /** The code the current quote was priced with. */
   appliedCode: string | undefined
@@ -47,7 +47,7 @@ watch(
   () => appliedCode,
   (applied) => {
     code.value = applied ?? ''
-  }
+  },
 )
 
 function invalidateEditedCode() {

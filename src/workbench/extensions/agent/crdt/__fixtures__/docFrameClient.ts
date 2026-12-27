@@ -1,4 +1,4 @@
-import type { DocResetData } from '@comfyorg/ingest-types'
+import type { DocOpsResultData, DocResetData } from '@comfyorg/ingest-types'
 
 type ServerFrameType =
   | 'doc_update'
@@ -14,6 +14,7 @@ interface CommonWireData {
 
 interface DocUpdateWireData extends CommonWireData {
   seq?: unknown
+  lineage_seq?: unknown
   update_b64?: unknown
   actor?: unknown
   op_ids?: unknown
@@ -26,12 +27,6 @@ interface DocSubscribedWireData extends CommonWireData {
   message?: unknown
 }
 
-interface DocOpsResultWireData extends DocSubscribedWireData {
-  applied?: unknown
-  skipped?: unknown
-  failed?: unknown
-}
-
 interface AwarenessWireData extends CommonWireData {
   actor?: unknown
   state?: unknown
@@ -41,24 +36,31 @@ interface AwarenessWireData extends CommonWireData {
 function serverFrame<T extends ServerFrameType>(type: T, data: CommonWireData) {
   return {
     type,
-    data: { v: 1, workflow_id: 'wf-1', ...data }
+    data: { v: 1, workflow_id: 'wf-1', ...data },
   }
 }
 
 export function docUpdateFrame(data: DocUpdateWireData = {}) {
-  return serverFrame('doc_update', { seq: 1, update_b64: 'AQ==', ...data })
+  return serverFrame('doc_update', {
+    seq: 1,
+    lineage_seq: 1,
+    update_b64: 'AQ==',
+    ...data,
+  })
 }
 
 export function docSubscribedFrame(data: DocSubscribedWireData = {}) {
   return serverFrame('doc_subscribed', { ok: true, seq: 1, ...data })
 }
 
-export function docOpsResultFrame(data: DocOpsResultWireData = {}) {
+export function docOpsResultFrame(
+  data: Partial<Record<keyof DocOpsResultData, unknown>> = {},
+) {
   return serverFrame('doc_ops_result', { ok: true, ...data })
 }
 
 export function docResetFrame(
-  data: Partial<Record<keyof DocResetData, unknown>> = {}
+  data: Partial<Record<keyof DocResetData, unknown>> = {},
 ) {
   return serverFrame('doc_reset', {
     ...({
@@ -66,9 +68,9 @@ export function docResetFrame(
       workflow_id: 'wf-1',
       seq: 1,
       lineage_seq: 1,
-      actor: 'system:mint'
+      actor: 'system:mint',
     } satisfies DocResetData),
-    ...data
+    ...data,
   })
 }
 
@@ -77,6 +79,6 @@ export function awarenessFrame(data: AwarenessWireData = {}) {
     actor: 'human:user:tab-a',
     state: {},
     expires_at: 123,
-    ...data
+    ...data,
   })
 }

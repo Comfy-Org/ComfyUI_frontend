@@ -4,19 +4,27 @@ import { readFileSync } from 'node:fs'
 import {
   changedRanges,
   findingsInFiles,
-  isGatedPath
+  isGatedPath,
 } from './server-fact-gate-core'
 import { SERVER_FACT_CONFIG, lintServerFacts } from './server-fact-oxlint'
 
 function git(args: string[]): string {
   return execFileSync('git', args, {
     encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024
+    maxBuffer: 256 * 1024 * 1024,
   })
 }
 
+function stagedDiffArgs(): string[] {
+  try {
+    return ['--cached', git(['rev-parse', '--verify', 'MERGE_HEAD']).trim()]
+  } catch {
+    return ['--cached']
+  }
+}
+
 function diffArgs(argv: string[]): string[] {
-  if (argv.includes('--staged')) return ['--cached']
+  if (argv.includes('--staged')) return stagedDiffArgs()
   const baseIndex = argv.indexOf('--base')
   const base = baseIndex === -1 ? undefined : argv.at(baseIndex + 1)
   if (base === undefined) {
@@ -34,14 +42,14 @@ const diff = git([
   '--no-color',
   '--no-ext-diff',
   '--diff-filter=ACMR',
-  ...diffArgs(process.argv.slice(2))
+  ...diffArgs(process.argv.slice(2)),
 ])
 const rangesByFile = new Map(
-  [...changedRanges(diff)].filter(([file]) => isGatedPath(file))
+  [...changedRanges(diff)].filter(([file]) => isGatedPath(file)),
 )
 const lint = lintServerFacts([...rangesByFile.keys()], {
   cwd: process.cwd(),
-  config: SERVER_FACT_CONFIG
+  config: SERVER_FACT_CONFIG,
 })
 if (!lint.ok) {
   console.error(`server-facts: ${lint.detail}`)
@@ -49,7 +57,7 @@ if (!lint.ok) {
 }
 
 const findings = findingsInFiles(rangesByFile, lint.diagnostics, (file) =>
-  readFileSync(file, 'utf8')
+  readFileSync(file, 'utf8'),
 )
 
 for (const { filename, line, message } of findings) {
@@ -57,5 +65,5 @@ for (const { filename, line, message } of findings) {
 }
 if (findings.length > 0) process.exit(1)
 console.log(
-  `server-facts: no findings on changed lines in ${rangesByFile.size} file(s)`
+  `server-facts: no findings on changed lines in ${rangesByFile.size} file(s)`,
 )

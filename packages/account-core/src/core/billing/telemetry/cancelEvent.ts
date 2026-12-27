@@ -1,5 +1,5 @@
-import type { BillingFailed, BillingIntent } from './stages.js'
-import type { BillingCycle, SubscriptionCheckoutTier } from './vocabulary.js'
+import type { BillingFailed, BillingIntent } from './stages'
+import type { BillingCycle, SubscriptionCheckoutTier } from './vocabulary'
 
 type CancelAbandoned = {
   stage: 'abandoned'
@@ -14,7 +14,7 @@ type CancelAbandoned = {
  */
 export type CancelBillingEvent = {
   operation: 'cancel'
-  /** The plan being cancelled; absent when unknown. */
+  /** The plan being canceled; absent when unknown. */
   current_tier?: SubscriptionCheckoutTier
   cycle?: BillingCycle
 } & (BillingIntent | CancelAbandoned | BillingFailed)

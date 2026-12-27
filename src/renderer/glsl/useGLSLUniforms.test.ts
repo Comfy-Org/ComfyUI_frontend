@@ -4,30 +4,29 @@ import { describe, expect, it, vi } from 'vitest'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-
 import {
   extractUniformSources,
-  toNumber
+  toNumber,
 } from '@/renderer/glsl/useGLSLUniforms'
 
 const { createPromotedHostWidgetIdLookup } = vi.hoisted(() => ({
-  createPromotedHostWidgetIdLookup: vi.fn()
+  createPromotedHostWidgetIdLookup: vi.fn(),
 }))
 
 vi.mock(import('@/core/graph/subgraph/promotionUtils'), () => ({
-  createPromotedHostWidgetIdLookup
+  createPromotedHostWidgetIdLookup,
 }))
 
 function makeGlslNode(
   inputs: Array<{ name: string; link: number | null }>,
-  subgraph: Subgraph
+  subgraph: Subgraph,
 ): LGraphNode {
   const node = fromAny<LGraphNode, unknown>({ inputs })
   return Object.assign(node, {
     getInputLink: (slot: number) => {
       const id = node.inputs[slot]?.link
       return id == null ? null : subgraph.getLink(fromAny(id))
-    }
+    },
   })
 }
 
@@ -36,11 +35,11 @@ function createMockSubgraph(
   nodes: Record<
     number,
     { id: number; widgets: Array<{ name: string; value: unknown }> }
-  >
+  >,
 ) {
   return fromAny<Subgraph, unknown>({
     getLink: (id: number) => links[id] ?? null,
-    getNodeById: (id: number) => nodes[id] ?? null
+    getNodeById: (id: number) => nodes[id] ?? null,
   })
 }
 
@@ -49,28 +48,28 @@ describe('extractUniformSources', () => {
     const subgraph = createMockSubgraph(
       {
         1: { origin_id: 10, origin_slot: 1 },
-        2: { origin_id: 20, origin_slot: 0 }
+        2: { origin_id: 20, origin_slot: 0 },
       },
       {
         10: {
           id: 10,
           widgets: [
             { name: 'choice', value: 'Master' },
-            { name: 'index', value: 0 }
-          ]
+            { name: 'index', value: 0 },
+          ],
         },
         20: {
           id: 20,
-          widgets: [{ name: 'value', value: 42 }]
-        }
-      }
+          widgets: [{ name: 'value', value: 42 }],
+        },
+      },
     )
     const glslNode = makeGlslNode(
       [
         { name: 'ints.u_int0', link: 1 },
-        { name: 'ints.u_int1', link: 2 }
+        { name: 'ints.u_int1', link: 2 },
       ],
-      subgraph
+      subgraph,
     )
 
     const result = extractUniformSources(glslNode, subgraph)
@@ -82,11 +81,11 @@ describe('extractUniformSources', () => {
   it('skips source when origin_slot exceeds widget count', () => {
     const subgraph = createMockSubgraph(
       { 1: { origin_id: 10, origin_slot: 5 } },
-      { 10: { id: 10, widgets: [{ name: 'value', value: 3.14 }] } }
+      { 10: { id: 10, widgets: [{ name: 'value', value: 3.14 }] } },
     )
     const glslNode = makeGlslNode(
       [{ name: 'floats.u_float0', link: 1 }],
-      subgraph
+      subgraph,
     )
 
     const result = extractUniformSources(glslNode, subgraph)
@@ -99,13 +98,13 @@ describe('extractUniformSources', () => {
       name: 'index',
       get value() {
         return choiceWidget.value === 'Reds' ? 1 : 0
-      }
+      },
     }
     const choiceWidget = { name: 'choice', value: 'Master' }
 
     const subgraph = createMockSubgraph(
       { 1: { origin_id: 10, origin_slot: 1 } },
-      { 10: { id: 10, widgets: [choiceWidget, indexWidget] } }
+      { 10: { id: 10, widgets: [choiceWidget, indexWidget] } },
     )
     const glslNode = makeGlslNode([{ name: 'ints.u_int0', link: 1 }], subgraph)
 
@@ -120,11 +119,11 @@ describe('extractUniformSources', () => {
   it('leaves hostWidgetId undefined when no subgraphNode is given', () => {
     const subgraph = createMockSubgraph(
       { 1: { origin_id: 10, origin_slot: 0 } },
-      { 10: { id: 10, widgets: [{ name: 'curve', value: {} }] } }
+      { 10: { id: 10, widgets: [{ name: 'curve', value: {} }] } },
     )
     const glslNode = makeGlslNode(
       [{ name: 'curves.u_curve0', link: 1 }],
-      subgraph
+      subgraph,
     )
 
     const result = extractUniformSources(glslNode, subgraph)
@@ -137,16 +136,16 @@ describe('extractUniformSources', () => {
       (sourceNodeId: number, widgetName: string) =>
         sourceNodeId === 10 && widgetName === 'curve'
           ? 'graph:99:curve0'
-          : undefined
+          : undefined,
     )
 
     const subgraph = createMockSubgraph(
       { 1: { origin_id: 10, origin_slot: 0 } },
-      { 10: { id: 10, widgets: [{ name: 'curve', value: {} }] } }
+      { 10: { id: 10, widgets: [{ name: 'curve', value: {} }] } },
     )
     const glslNode = makeGlslNode(
       [{ name: 'curves.u_curve0', link: 1 }],
-      subgraph
+      subgraph,
     )
     const subgraphNode = fromAny<SubgraphNode, unknown>({ id: 99 })
 

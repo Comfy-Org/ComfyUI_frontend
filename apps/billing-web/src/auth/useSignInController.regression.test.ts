@@ -8,12 +8,12 @@ import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { useSignInController } from '@/auth/useSignInController'
 
 const sdk = vi.hoisted(() => ({
-  resolvedAuth: { currentUser: null } as { currentUser: unknown }
+  resolvedAuth: { currentUser: null } as { currentUser: unknown },
 }))
 
 vi.mock<unknown>(import('firebase/app'), () => ({
   getApps: () => [],
-  initializeApp: (_options: unknown, name: string) => ({ name })
+  initializeApp: (_options: unknown, name: string) => ({ name }),
 }))
 
 vi.mock<unknown>(import('firebase/auth'), () => ({
@@ -30,7 +30,7 @@ vi.mock<unknown>(import('firebase/auth'), () => ({
   initializeAuth: () => sdk.resolvedAuth,
   onAuthStateChanged: () => () => undefined,
   onIdTokenChanged: () => () => undefined,
-  signInWithPopup: async () => ({ user: { uid: 'uid-1' } })
+  signInWithPopup: async () => ({ user: { uid: 'uid-1' } }),
 }))
 
 vi.mock<unknown>(import('@/session/billingWebSession'), async () => {
@@ -39,11 +39,11 @@ vi.mock<unknown>(import('@/session/billingWebSession'), async () => {
     useBillingWebSession: () => ({
       user: ref(null),
       phase: computed(() => 'pending'),
-      session: computed(() => undefined)
+      session: computed(() => undefined),
     }),
     billingWebSessionClient: () => ({
-      ensureFresh: vi.fn(async () => ({ status: 'ok' as const }))
-    })
+      ensureFresh: vi.fn(async () => ({ status: 'ok' as const })),
+    }),
   }
 })
 
@@ -53,27 +53,26 @@ const VALID_FIREBASE_CONFIG = {
   apiKey: 'api-key',
   authDomain: 'cloud.firebaseapp.com',
   projectId: 'cloud',
-  appId: '1:1:web:1'
+  appId: '1:1:web:1',
 }
 
 describe('useSignInController identity availability, real account-core resolution', () => {
   it('reaches a fresh /api/features request on retryAvailability after a failed startup resolution', async () => {
     respondToFetch(FEATURES_URL, () =>
-      Response.json({ firebase_config: VALID_FIREBASE_CONFIG })
+      Response.json({ firebase_config: VALID_FIREBASE_CONFIG }),
     )
     respondToFetch(FEATURES_URL, () => new Response('not json'), { times: 1 })
 
     const controller = useSignInController(() => undefined)
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
-    // The startup fetch settling doesn't itself resolve `identity.value`:
-    // let the rest of its promise chain (parsing, cache write) drain too.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(controller.available.value).toBe(false)
+    await vi.waitFor(() =>
+      expect(controller.identityStatus.value).toBe('unavailable'),
+    )
+    expect(fetch).toHaveBeenCalledOnce()
 
     await controller.retryAvailability()
 
     expect(fetch).toHaveBeenCalledTimes(2)
-    expect(controller.available.value).toBe(true)
+    expect(controller.identityStatus.value).toBe('ready')
     await controller.signInWith('google')
     expect(controller.errorMessage.value).toBe('')
   })
