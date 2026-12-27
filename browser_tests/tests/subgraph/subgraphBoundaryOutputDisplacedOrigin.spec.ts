@@ -5,6 +5,7 @@
 // Found while reviewing
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5054344307
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import fixture from '@e2e/assets/subgraphs/subgraph-boundary-output-displaced-primitive.json' with { type: 'json' }
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
@@ -123,6 +124,105 @@ test.describe(
       await expect
         .poll(() => rootConsumerValue(comfyPage))
         .toEqual([`${HOST_ID}:${REPLACEMENT_ID}`, 0])
+    })
+
+    test('preserves the shared reroute and value until the last consumer disconnects', async ({
+      comfyPage,
+    }) => {
+      const graph = fixture.definitions.subgraphs[0]
+      const workflow = {
+        ...fixture,
+        definitions: {
+          subgraphs: [
+            {
+              ...graph,
+              state: { ...graph.state, lastRerouteId: 1 },
+              links: graph.links.map((link) => ({ ...link, parentId: 1 })),
+              reroutes: [{ id: 1, pos: [460, 210], linkIds: [60, 61] }],
+            },
+          ],
+        },
+      }
+      await comfyPage.workflowUploadInput.setInputFiles({
+        name: 'shared-reroute.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(workflow)),
+      })
+      await expect(comfyPage.workflowUploadInput).toHaveValue('')
+      await comfyPage.nextFrame()
+      const host = await comfyPage.nodeOps.getNodeRefById(HOST_ID)
+      await host.navigateIntoSubgraph()
+
+      async function expectConsumers(shared: boolean) {
+        await expectShape(
+          comfyPage,
+          shared
+            ? { ...BOUNDARY_ONLY, links: 2 }
+            : { ...BOUNDARY_ONLY, boundaryOrigin: REPLACEMENT_ID },
+        )
+        const { workflow, output } = await comfyPage.page.evaluate(() =>
+          window.app!.graphToPrompt(),
+        )
+        expect(output[`${HOST_ID}:${SEED_TARGET_ID}`]?.inputs['value']).toBe(
+          111,
+        )
+        expect(workflow).toMatchObject({
+          definitions: {
+            subgraphs: [
+              {
+                nodes: expect.arrayContaining([
+                  expect.objectContaining({
+                    id: Number(DISPLACED_ID),
+                    widgets_values: [111, 'fixed'],
+                  }),
+                ]),
+                reroutes: [{ id: 1, linkIds: shared ? [60, 61] : [60] }],
+                links: expect.arrayContaining([
+                  expect.objectContaining({
+                    id: 60,
+                    parentId: 1,
+                    target_id: Number(SEED_TARGET_ID),
+                  }),
+                  ...(shared
+                    ? [
+                        expect.objectContaining({
+                          id: 61,
+                          parentId: 1,
+                          target_id: -20,
+                        }),
+                      ]
+                    : []),
+                ]),
+              },
+            ],
+          },
+        })
+      }
+
+      await expectConsumers(true)
+      const replacement = await comfyPage.nodeOps.getNodeRefById(REPLACEMENT_ID)
+      await comfyPage.subgraph.connectToOutput(replacement, 0, OUTPUT_NAME)
+      await expectConsumers(false)
+      await comfyPage.canvas.click({ position: EMPTY_CANVAS })
+      await comfyPage.keyboard.undo()
+      await expectConsumers(true)
+      await comfyPage.canvas.click({ position: SECOND_EMPTY_CANVAS })
+      await comfyPage.keyboard.redo()
+      await expectConsumers(false)
+      await comfyPage.page.reload()
+      await comfyPage.page.waitForFunction(
+        () => window.app && window.app.extensionManager,
+      )
+      await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
+      await expectConsumers(false)
+      await expectVisibleLabel(comfyPage, 'INT')
+      const target = await comfyPage.nodeOps.getNodeRefById(SEED_TARGET_ID)
+      await comfyPage.canvasOps.dragAndDrop(
+        await (await target.getInput(0)).getPosition(),
+        EMPTY_CANVAS,
+      )
+      await expectShape(comfyPage, DISPLACED)
+      await expectVisibleLabel(comfyPage, RESET_LABEL)
     })
 
     test('resets the displaced primitive through undo, redo and reload, and passes the new origin through', async ({
