@@ -141,7 +141,6 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
 
   test.describe('expanded history tab', () => {
     test.use({ initialSettings: { 'Comfy.Queue.QPOV2': true } })
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26108#discussion_r5063197872
     for (const { name, open } of [
       {
         name: 'More',
@@ -170,7 +169,6 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
         await open(row('history-completed'))
         await expect(action).toBeVisible()
 
-        // Stay left of the menu and observe beyond the hover delay.
         const other = row('history-failed')
         const position = { x: 12, y: 12 }
         await other.hover({ position })
