@@ -3102,6 +3102,96 @@ test.describe(
       })
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26097
+    test('FE-5428 second saved feeder survives first replacement replay and two reloads', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      let sampler: string
+      let latest: string
+      let saved: WorkflowJSON
+      function feed({ page }: Tab) {
+        return page.evaluate((id) => {
+          const graph = window.app!.canvas.graph!
+          const link = graph.getNodeById(id)?.getInputLink(1)
+          return link ? String(link.origin_id) : null
+        }, toNodeId(sampler))
+      }
+      try {
+        await deliverPeerLink(b, a, 900)
+        sampler = await a.page.evaluate(
+          (ids) =>
+            String(
+              window.app!.canvas.graph!.nodes.find(
+                (n) => n.type === 'KSampler' && !ids.includes(String(n.id)),
+              )!.id,
+            ),
+          a.seedIds,
+        )
+        const original = await feed(a)
+        assert(original)
+        latest = await humanAdd(b.page, 'CLIPTextEncode', [100, 1200])
+        await expect
+          .poll(async () => {
+            drain(b)
+            return a.page.evaluate(
+              (id) => !!window.app!.canvas.graph!.getNodeById(id),
+              toNodeId(latest),
+            )
+          })
+          .toBe(true)
+        expect(new Set([original, INTERIOR_ID, latest]).size).toBe(3)
+        await humanConnect(a.page, INTERIOR_ID, sampler, 1)
+        await expect
+          .poll(() => a.socket.heldClientOps().length)
+          .toBeGreaterThan(0)
+        const first = a.socket.heldClientOps()
+        expect(await feed(a)).toBe(INTERIOR_ID)
+        const initial = await savedCanvas(a.page)
+        await a.page.evaluate(
+          (id) => window.app!.canvas.graph!.getNodeById(id)!.disconnectInput(1),
+          toNodeId(sampler),
+        )
+        expect(await feed(a)).toBeNull()
+        await humanConnect(a.page, latest, sampler, 1)
+        expect(await feed(a)).toBe(latest)
+        saved = await savedCanvas(a.page)
+        expect(saved).not.toEqual(initial)
+        expect(await feed(b)).toBe(original)
+        expect(documentShape(host).links).toEqual([
+          'new CLIPTextEncode:0->new KSampler:1',
+        ])
+        // Only the first replacement reaches the host. The second is recovered
+        // from the saved canvas, not delivered by the live socket.
+        const { update, result } = host.applyWire(first)
+        assert(update)
+        sendToAll(tabs, update)
+        a.socket.send(result)
+        await expect.poll(() => feed(b)).toBe(INTERIOR_ID)
+        await redraw(a.page)
+        expect.soft(await feed(a)).toBe(latest)
+      } finally {
+        await close()
+      }
+      async function reopen(reload: number) {
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        try {
+          await Promise.all(fresh.tabs.map(({ page }) => redraw(page)))
+          const feeds = await Promise.all(fresh.tabs.map(feed))
+          expect.soft(feeds, `reload ${reload}`).toEqual([latest, latest])
+          saved = await savedCanvas(fresh.tabs[0].page)
+        } finally {
+          await fresh.close()
+        }
+      }
+      await reopen(1)
+      await reopen(2)
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057813163
     test('FE-5428 keeps a replacement link saved before the document received it when the saved canvas is reopened', async ({
       browser,
