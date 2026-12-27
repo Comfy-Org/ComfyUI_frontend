@@ -1,9 +1,9 @@
+import type { OwningGraphId } from './graphScopeId'
 import type { ISlotType } from './interfaces'
 import type { LinkId } from './linkId'
 import type { NodeId } from './nodeId'
 import { UNASSIGNED_NODE_ID } from './nodeId'
 import type { RerouteId } from './rerouteId'
-import type { OwningGraphId } from './graphScopeId'
 
 export interface LinkTopology {
   readonly id: LinkId

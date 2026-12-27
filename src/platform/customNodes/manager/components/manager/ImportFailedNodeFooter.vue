@@ -9,9 +9,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import type { ConflictDetectionResult } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
@@ -26,7 +26,7 @@ const formatErrorText = computed(() => {
 
   conflictedPackages.forEach((pkg) => {
     const importFailedConflict = pkg.conflicts.find(
-      (conflict) => conflict.type === 'import_failed'
+      (conflict) => conflict.type === 'import_failed',
     )
 
     if (importFailedConflict?.required_value) {

@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { provide, ref, toRefs } from 'vue'
 
@@ -26,25 +26,25 @@ const meta: Meta<StoryArgs> = {
         component: [
           'Multi-line text input with optional label.',
           'Captures wheel, pointer, and context menu events to prevent canvas interference.',
-          'Shows a copy-to-clipboard button on hover.'
-        ].join(' ')
-      }
-    }
+          'Shows a copy-to-clipboard button on hover.',
+        ].join(' '),
+      },
+    },
   },
   argTypes: {
     readOnly: { control: 'boolean' },
-    disabled: { control: 'boolean' }
+    disabled: { control: 'boolean' },
   },
   args: {
     readOnly: false,
-    disabled: false
+    disabled: false,
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-80 h-40"><story /></div>'
-    })
-  ]
+      template: '<div class="w-80 h-40"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -63,14 +63,14 @@ export const Default: Story = {
         label: 'Prompt',
         options: {
           read_only: readOnly.value,
-          disabled: disabled.value
-        }
+          disabled: disabled.value,
+        },
       }))
       return { value, widgetId }
     },
     template:
-      '<WidgetTextarea :widget-id="widgetId" v-model="value" placeholder="Enter prompt..." />'
-  })
+      '<WidgetTextarea :widget-id="widgetId" v-model="value" placeholder="Enter prompt..." />',
+  }),
 }
 
 export const Disabled: Story = {
@@ -85,12 +85,12 @@ export const Disabled: Story = {
         type: 'STRING',
         value: '',
         label: 'Locked Field',
-        options: { disabled: disabled.value }
+        options: { disabled: disabled.value },
       }))
       return { value, widgetId }
     },
-    template: '<WidgetTextarea :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetTextarea :widget-id="widgetId" v-model="value" />',
+  }),
 }
 
 export const HiddenLabel: Story = {
@@ -104,12 +104,12 @@ export const HiddenLabel: Story = {
         type: 'STRING',
         value: '',
         label: 'Notes',
-        options: {}
+        options: {},
       }))
       return { value, widgetId }
     },
-    template: '<WidgetTextarea :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetTextarea :widget-id="widgetId" v-model="value" />',
+  }),
 }
 
 export const WithPlaceholder: Story = {
@@ -122,11 +122,11 @@ export const WithPlaceholder: Story = {
         type: 'STRING',
         value: '',
         label: 'Negative Prompt',
-        options: {}
+        options: {},
       }))
       return { value, widgetId }
     },
     template:
-      '<WidgetTextarea :widget-id="widgetId" v-model="value" placeholder="Describe what to avoid..." />'
-  })
+      '<WidgetTextarea :widget-id="widgetId" v-model="value" placeholder="Describe what to avoid..." />',
+  }),
 }

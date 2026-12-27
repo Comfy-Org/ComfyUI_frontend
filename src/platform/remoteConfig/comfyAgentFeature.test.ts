@@ -9,7 +9,7 @@ vi.mock(import('@/scripts/api'))
 function serve(agent: unknown): void {
   vi.mocked(api.getServerFeature).mockImplementation(
     <T>(name: string, fallback?: T): T | undefined =>
-      name === 'agent' ? (agent as T) : fallback
+      name === 'agent' ? (agent as T) : fallback,
   )
 }
 
@@ -19,7 +19,7 @@ describe('readComfyAgentFeature', () => {
     { label: 'null', agent: null },
     { label: 'no state', agent: {} },
     { label: 'unknown state', agent: { state: 'stopped' } },
-    { label: 'non-string state', agent: { state: 1 } }
+    { label: 'non-string state', agent: { state: 1 } },
   ])('ignores a feature without a known state: $label', ({ agent }) => {
     serve(agent)
 

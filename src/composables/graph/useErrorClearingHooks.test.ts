@@ -1,53 +1,75 @@
+import {
+  LGraphEventMode,
+  NodeSlotType,
+} from '@comfyorg/graph-model/globalEnums'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
+import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import {
-  LGraphEventMode,
-  NodeSlotType
-} from '@comfyorg/graph-model/globalEnums'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   createMissingMediaCandidate,
   createPromotedMediaRuntime,
   createPromotedMissingMediaCandidate,
-  deferMediaVerification
+  deferMediaVerification,
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import * as missingMediaScan from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import * as missingModelScan from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { app } from '@/scripts/app'
-import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { seedRequiredInputMissingNodeError } from '@/utils/__tests__/executionErrorTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(
   import('@/platform/workflowErrors/missingModel/releaseModelOptions'),
   () => ({
     cloudReleaseModelOptions: vi.fn(),
-    releaseModelOptions: vi.fn()
-  })
+    releaseModelOptions: vi.fn(),
+  }),
 )
+
+function rootIdOf(graph: LGraph): RootGraphId {
+  return toRootGraphId(graph.rootGraph.id)
+}
 
 function stubAppRootGraph(graph: LGraph | undefined) {
   vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
+}
+
+function showWorkflowOwning(graph: LGraph, captureCanvasState: () => void) {
+  const workflow = fromPartial<LoadedComfyWorkflow>({
+    path: 'workflows/owning.json',
+    graph,
+    changeTracker: { captureCanvasState },
+  })
+  const workflowStore = useWorkflowStore()
+  Object.assign(workflowStore, { openWorkflows: [workflow] })
+  workflowStore.activeWorkflow = workflow
 }
 
 function createNestedSubgraphRuntime() {
@@ -59,13 +81,13 @@ function createNestedSubgraphRuntime() {
 
   const innerSubgraphNode = createTestSubgraphNode(innerSubgraph, {
     parentGraph: outerSubgraph,
-    id: 77
+    id: 77,
   })
   outerSubgraph.add(innerSubgraphNode)
 
   const outerSubgraphNode = createTestSubgraphNode(outerSubgraph, {
     parentGraph: rootGraph,
-    id: 65
+    id: 65,
   })
   rootGraph.add(outerSubgraphNode)
 
@@ -75,7 +97,7 @@ function createNestedSubgraphRuntime() {
     innerSubgraph,
     leafNode,
     innerSubgraphNode,
-    outerSubgraphNode
+    outerSubgraphNode,
   }
 }
 
@@ -85,13 +107,13 @@ function createSelfReferencingSubgraphRuntime() {
 
   const innerSelfReference = createTestSubgraphNode(cyclicSubgraph, {
     parentGraph: cyclicSubgraph,
-    id: 101
+    id: 101,
   })
   cyclicSubgraph.add(innerSelfReference)
 
   const hostNode = createTestSubgraphNode(cyclicSubgraph, {
     parentGraph: rootGraph,
-    id: 102
+    id: 102,
   })
 
   return { rootGraph, cyclicSubgraph, innerSelfReference, hostNode }
@@ -100,7 +122,7 @@ function createSelfReferencingSubgraphRuntime() {
 function setNodeMode(
   graph: LGraph,
   node: LGraphNode,
-  newMode: LGraphEventMode
+  newMode: LGraphEventMode,
 ): void {
   const oldMode = node.mode
   node.mode = newMode
@@ -109,7 +131,7 @@ function setNodeMode(
     nodeId: node.id,
     property: 'mode',
     oldValue: oldMode,
-    newValue: newMode
+    newValue: newMode,
   })
 }
 
@@ -117,18 +139,17 @@ async function startPendingPromotedMediaVerification() {
   const {
     rootGraph,
     hosts: [outerHost],
-    sourceNodes: [leafNode]
+    sourceNodes: [leafNode],
   } = createPromotedMediaRuntime({ depth: 2, hostValue: 'pending.png' })
   outerHost.mode = LGraphEventMode.BYPASS
-  stubAppRootGraph(rootGraph)
 
   const pendingCandidate = {
     ...createPromotedMissingMediaCandidate(outerHost),
-    isMissing: undefined
+    isMissing: undefined,
   }
   vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([])
   vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockImplementation(
-    (_rootGraph, node) => (node === outerHost ? [pendingCandidate] : [])
+    (_rootGraph, node) => (node === outerHost ? [pendingCandidate] : []),
   )
   const { verifySpy, resolveVerification } = deferMediaVerification()
 
@@ -141,7 +162,7 @@ async function startPendingPromotedMediaVerification() {
     outerHost,
     leafNode,
     pendingCandidate,
-    resolveVerification
+    resolveVerification,
   }
 }
 
@@ -164,16 +185,16 @@ describe('Connection error clearing via onConnectionsChange', () => {
     installErrorClearingHooks(graph)
 
     const store = useExecutionErrorStore()
-    stubAppRootGraph(graph)
     seedRequiredInputMissingNodeError(
       store,
+      rootIdOf(graph),
       createNodeExecutionId([node.id]),
-      'clip'
+      'clip',
     )
 
     node.onConnectionsChange!(NodeSlotType.INPUT, 0, true, null, node.inputs[0])
 
-    expect(store.lastNodeErrors).toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).toBeNull()
   })
 
   it('does not clear errors on disconnection', () => {
@@ -183,8 +204,9 @@ describe('Connection error clearing via onConnectionsChange', () => {
     const store = useExecutionErrorStore()
     seedRequiredInputMissingNodeError(
       store,
+      rootIdOf(graph),
       createNodeExecutionId([node.id]),
-      'clip'
+      'clip',
     )
 
     node.onConnectionsChange!(
@@ -192,10 +214,10 @@ describe('Connection error clearing via onConnectionsChange', () => {
       0,
       false,
       null,
-      node.inputs[0]
+      node.inputs[0],
     )
 
-    expect(store.lastNodeErrors).not.toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).not.toBeNull()
   })
 
   it('does not clear errors on OUTPUT connection', () => {
@@ -206,8 +228,9 @@ describe('Connection error clearing via onConnectionsChange', () => {
     const store = useExecutionErrorStore()
     seedRequiredInputMissingNodeError(
       store,
+      rootIdOf(graph),
       createNodeExecutionId([node.id]),
-      'clip'
+      'clip',
     )
 
     node.onConnectionsChange!(
@@ -215,10 +238,10 @@ describe('Connection error clearing via onConnectionsChange', () => {
       0,
       true,
       null,
-      node.outputs[0]
+      node.outputs[0],
     )
 
-    expect(store.lastNodeErrors).not.toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).not.toBeNull()
   })
 
   it('clears errors for pure input slots without widget property', () => {
@@ -229,16 +252,16 @@ describe('Connection error clearing via onConnectionsChange', () => {
     installErrorClearingHooks(graph)
 
     const store = useExecutionErrorStore()
-    stubAppRootGraph(graph)
     seedRequiredInputMissingNodeError(
       store,
+      rootIdOf(graph),
       createNodeExecutionId([node.id]),
-      'model'
+      'model',
     )
 
     node.onConnectionsChange!(NodeSlotType.INPUT, 0, true, null, node.inputs[0])
 
-    expect(store.lastNodeErrors).toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).toBeNull()
   })
 })
 
@@ -252,31 +275,30 @@ describe('Widget change error clearing via onWidgetChanged', () => {
     const node = new LGraphNode('test')
     node.addWidget('number', 'steps', 20, () => undefined, {
       min: 1,
-      max: 100
+      max: 100,
     })
     graph.add(node)
     installErrorClearingHooks(graph)
 
     const store = useExecutionErrorStore()
-    stubAppRootGraph(graph)
-    store.recordNodeErrors({
+    store.recordNodeErrors(rootIdOf(graph), {
       [String(node.id)]: {
         errors: [
           {
             type: 'value_bigger_than_max',
             message: 'Too big',
             details: '',
-            extra_info: { input_name: 'steps' }
-          }
+            extra_info: { input_name: 'steps' },
+          },
         ],
         dependent_outputs: [],
-        class_type: 'TestNode'
-      }
+        class_type: 'TestNode',
+      },
     })
 
     node.onWidgetChanged!.call(node, 'steps', 50, 20, node.widgets![0])
 
-    expect(store.lastNodeErrors).toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).toBeNull()
   })
 
   it('retains error when widget value is still out of range', () => {
@@ -284,60 +306,65 @@ describe('Widget change error clearing via onWidgetChanged', () => {
     const node = new LGraphNode('test')
     node.addWidget('number', 'steps', 20, () => undefined, {
       min: 1,
-      max: 100
+      max: 100,
     })
     graph.add(node)
     installErrorClearingHooks(graph)
 
     const store = useExecutionErrorStore()
-    stubAppRootGraph(graph)
-    store.recordNodeErrors({
+    store.recordNodeErrors(rootIdOf(graph), {
       [String(node.id)]: {
         errors: [
           {
             type: 'value_bigger_than_max',
             message: 'Too big',
             details: '',
-            extra_info: { input_name: 'steps' }
-          }
+            extra_info: { input_name: 'steps' },
+          },
         ],
         dependent_outputs: [],
-        class_type: 'TestNode'
-      }
+        class_type: 'TestNode',
+      },
     })
 
     node.onWidgetChanged!.call(node, 'steps', 150, 20, node.widgets![0])
 
-    expect(store.lastNodeErrors).not.toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).not.toBeNull()
   })
 
-  it('does not clear errors when rootGraph is unavailable', () => {
+  it('clears only the edited root graph errors when another root graph records the same node', () => {
     const graph = new LGraph()
     const node = new LGraphNode('test')
-    node.addWidget('number', 'steps', 20, () => undefined, {})
+    node.addWidget('number', 'steps', 20, () => undefined, {
+      min: 1,
+      max: 100,
+    })
     graph.add(node)
+    const otherGraph = new LGraph()
     installErrorClearingHooks(graph)
 
     const store = useExecutionErrorStore()
-    stubAppRootGraph(undefined)
-    store.recordNodeErrors({
+    const outOfRangeSteps = {
       [String(node.id)]: {
         errors: [
           {
             type: 'value_bigger_than_max',
             message: 'Too big',
             details: '',
-            extra_info: { input_name: 'steps' }
-          }
+            extra_info: { input_name: 'steps' },
+          },
         ],
         dependent_outputs: [],
-        class_type: 'TestNode'
-      }
-    })
+        class_type: 'TestNode',
+      },
+    }
+    store.recordNodeErrors(rootIdOf(graph), outOfRangeSteps)
+    store.recordNodeErrors(rootIdOf(otherGraph), outOfRangeSteps)
 
     node.onWidgetChanged!.call(node, 'steps', 50, 20, node.widgets![0])
 
-    expect(store.lastNodeErrors).not.toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(otherGraph))).toEqual(outOfRangeSteps)
   })
 
   it('clears missing media when an upload emits onWidgetChanged', () => {
@@ -348,28 +375,28 @@ describe('Widget change error clearing via onWidgetChanged', () => {
       'image',
       'missing.png',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     graph.add(node)
     installErrorClearingHooks(graph)
 
     const store = useExecutionErrorStore()
     const mediaStore = useMissingMediaStore()
-    stubAppRootGraph(graph)
     seedRequiredInputMissingNodeError(
       store,
+      rootIdOf(graph),
       createNodeExecutionId([node.id]),
-      'image'
+      'image',
     )
-    mediaStore.setMissingMedia([
+    mediaStore.setMissingMedia(rootIdOf(graph), [
       {
         nodeId: String(node.id),
         nodeType: 'LoadImage',
         widgetName: 'image',
         mediaType: 'image',
         name: 'missing.png',
-        isMissing: true
-      } satisfies MissingMediaCandidate
+        isMissing: true,
+      } satisfies MissingMediaCandidate,
     ])
 
     node.onWidgetChanged!.call(
@@ -377,11 +404,11 @@ describe('Widget change error clearing via onWidgetChanged', () => {
       'image',
       'uploaded.png',
       'missing.png',
-      widget
+      widget,
     )
 
-    expect(store.lastNodeErrors).toBeNull()
-    expect(mediaStore.missingMediaCandidates).toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).toBeNull()
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(graph))).toBeNull()
   })
 })
 
@@ -408,11 +435,11 @@ describe('installErrorClearingHooks lifecycle', () => {
 
     // Verify the hooks actually work
     const store = useExecutionErrorStore()
-    stubAppRootGraph(graph)
     seedRequiredInputMissingNodeError(
       store,
+      rootIdOf(graph),
       createNodeExecutionId([lateNode.id]),
-      'value'
+      'value',
     )
 
     lateNode.onConnectionsChange!(
@@ -420,10 +447,10 @@ describe('installErrorClearingHooks lifecycle', () => {
       0,
       true,
       null,
-      lateNode.inputs[0]
+      lateNode.inputs[0],
     )
 
-    expect(store.lastNodeErrors).toBeNull()
+    expect(store.nodeErrorsFor(rootIdOf(graph))).toBeNull()
   })
 
   it('stops hooking added nodes after cleanup, leaving onNodeAdded alone', () => {
@@ -497,7 +524,7 @@ describe('installErrorClearingHooks lifecycle', () => {
     expect(() => rootGraph.add(hostNode)).not.toThrow()
     expect(hostNode.onConnectionsChange).not.toBe(originalHostCallback)
     expect(innerSelfReference.onConnectionsChange).not.toBe(
-      originalInnerCallback
+      originalInnerCallback,
     )
 
     cleanup()
@@ -512,17 +539,17 @@ describe('installErrorClearingHooks lifecycle', () => {
     const second = createTestSubgraph({ rootGraph })
     const back = createTestSubgraphNode(first, {
       parentGraph: second,
-      id: 30
+      id: 30,
     })
     second.add(back)
     const middle = createTestSubgraphNode(second, {
       parentGraph: first,
-      id: 20
+      id: 20,
     })
     first.add(middle)
     const host = createTestSubgraphNode(first, {
       parentGraph: rootGraph,
-      id: 10
+      id: 10,
     })
     rootGraph.add(host)
     const nodes = [host, middle, back]
@@ -531,7 +558,7 @@ describe('installErrorClearingHooks lifecycle', () => {
     const cleanup = installErrorClearingHooks(rootGraph)
 
     expect(
-      nodes.map((node, index) => node.onConnectionsChange === originals[index])
+      nodes.map((node, index) => node.onConnectionsChange === originals[index]),
     ).toEqual([false, false, false])
 
     cleanup()
@@ -552,7 +579,7 @@ describe('installErrorClearingHooks lifecycle', () => {
     expect(() => rootGraph.remove(hostNode)).not.toThrow()
     expect(hostNode.onConnectionsChange).toBe(originalOnConnectionsChange)
     expect(innerSelfReference.onConnectionsChange).toBe(
-      originalInnerOnConnectionsChange
+      originalInnerOnConnectionsChange,
     )
 
     cleanup()
@@ -560,15 +587,14 @@ describe('installErrorClearingHooks lifecycle', () => {
 
   it('scans added-node missing models after widget values are restored', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     installErrorClearingHooks(graph)
 
     const node = new LGraphNode(
       'CheckpointLoaderSimple',
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     const widget = node.addWidget('combo', 'ckpt_name', '', () => undefined, {
-      values: []
+      values: [],
     })
 
     graph.add(node)
@@ -576,14 +602,13 @@ describe('installErrorClearingHooks lifecycle', () => {
 
     await Promise.resolve()
 
-    expect(useMissingModelStore().missingModelCandidates).toEqual([
-      expect.objectContaining({ name: 'fake_model.safetensors' })
-    ])
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toEqual([expect.objectContaining({ name: 'fake_model.safetensors' })])
   })
 
   it('scans added-node missing models before the deferred media scan', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const modelScan = vi
       .spyOn(missingModelScan, 'scanNodeModelCandidates')
       .mockImplementation((_rootGraph, node) => [
@@ -594,8 +619,8 @@ describe('installErrorClearingHooks lifecycle', () => {
           isAssetSupported: false,
           name: 'fake_model.safetensors',
           directory: 'checkpoints',
-          isMissing: true
-        } satisfies MissingModelCandidate
+          isMissing: true,
+        } satisfies MissingModelCandidate,
       ])
     const mediaScan = vi
       .spyOn(missingMediaScan, 'scanNodeMediaCandidates')
@@ -604,36 +629,35 @@ describe('installErrorClearingHooks lifecycle', () => {
 
     const node = new LGraphNode(
       'CheckpointLoaderSimple',
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     graph.add(node)
 
     await Promise.resolve()
 
     expect(modelScan).toHaveBeenCalledOnce()
-    expect(useMissingModelStore().missingModelCandidates).toEqual([
-      expect.objectContaining({ name: 'fake_model.safetensors' })
-    ])
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toEqual([expect.objectContaining({ name: 'fake_model.safetensors' })])
     expect(mediaScan).not.toHaveBeenCalled()
 
     await Promise.resolve()
 
     expect(mediaScan).toHaveBeenCalledTimes(1)
     expect(modelScan.mock.invocationCallOrder[0]).toBeLessThan(
-      mediaScan.mock.invocationCallOrder[0]
+      mediaScan.mock.invocationCallOrder[0],
     )
   })
 
   it('does not surface added-node missing media when upload state is marked between deferred scans', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([])
     const mediaScan = vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates')
     installErrorClearingHooks(graph)
 
     const node = new LGraphNode('LoadVideo', 'LoadVideo')
     node.addWidget('combo', 'file', 'uploading.mp4', () => undefined, {
-      values: []
+      values: [],
     })
 
     graph.add(node)
@@ -641,29 +665,30 @@ describe('installErrorClearingHooks lifecycle', () => {
     node.isUploading = true
     await Promise.resolve()
 
-    expect(useMissingMediaStore().missingMediaCandidates).toBeNull()
+    expect(
+      useMissingMediaStore().missingMediaCandidatesFor(rootIdOf(graph)),
+    ).toBeNull()
     expect(mediaScan).toHaveBeenCalledOnce()
   })
 
   it('keeps an added-node scan pending until async verification settles', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const candidate: MissingModelCandidate = {
       nodeId: '1',
       nodeType: 'CheckpointLoaderSimple',
       widgetName: 'ckpt_name',
       name: 'pending.safetensors',
       isAssetSupported: true,
-      isMissing: undefined
+      isMissing: undefined,
     }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
-      candidate
+      candidate,
     ])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
     let resolveVerification: () => void = () => undefined
     vi.spyOn(
       missingModelScan,
-      'verifyAssetSupportedCandidates'
+      'verifyAssetSupportedCandidates',
     ).mockImplementation(async () => {
       await new Promise<void>((resolve) => {
         resolveVerification = resolve
@@ -679,7 +704,7 @@ describe('installErrorClearingHooks lifecycle', () => {
       'ckpt_name',
       'pending.safetensors',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     graph.add(node)
 
@@ -689,42 +714,45 @@ describe('installErrorClearingHooks lifecycle', () => {
 
     await vi.waitFor(() =>
       expect(
-        missingModelScan.verifyAssetSupportedCandidates
-      ).toHaveBeenCalledOnce()
+        missingModelScan.verifyAssetSupportedCandidates,
+      ).toHaveBeenCalledOnce(),
     )
     expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(true)
 
     resolveVerification()
     await vi.waitFor(() =>
-      expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(false)
+      expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(
+        false,
+      ),
     )
-    expect(useMissingModelStore().missingModelCandidates).toEqual([candidate])
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toEqual([candidate])
   })
 
   it('waits for started verification when a later scan stage fails', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const candidate: MissingModelCandidate = {
       nodeId: '1',
       nodeType: 'CheckpointLoaderSimple',
       widgetName: 'ckpt_name',
       name: 'pending.safetensors',
       isAssetSupported: true,
-      isMissing: undefined
+      isMissing: undefined,
     }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
-      candidate
+      candidate,
     ])
     const scanError = new Error('Malformed media widget')
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockImplementation(
       () => {
         throw scanError
-      }
+      },
     )
     let resolveVerification: () => void = () => undefined
     vi.spyOn(
       missingModelScan,
-      'verifyAssetSupportedCandidates'
+      'verifyAssetSupportedCandidates',
     ).mockImplementation(async () => {
       await new Promise<void>((resolve) => {
         resolveVerification = resolve
@@ -740,29 +768,30 @@ describe('installErrorClearingHooks lifecycle', () => {
 
     await vi.waitFor(() =>
       expect(
-        missingModelScan.verifyAssetSupportedCandidates
-      ).toHaveBeenCalledOnce()
+        missingModelScan.verifyAssetSupportedCandidates,
+      ).toHaveBeenCalledOnce(),
     )
     await Promise.resolve()
     expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(true)
     expect(console.warn).not.toHaveBeenCalledWith(
       '[useErrorClearingHooks] added-node scan failed:',
-      scanError
+      scanError,
     )
 
     resolveVerification()
     await vi.waitFor(() =>
-      expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(false)
+      expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(
+        false,
+      ),
     )
     expect(console.warn).toHaveBeenCalledWith(
       '[useErrorClearingHooks] added-node scan failed:',
-      scanError
+      scanError,
     )
   })
 
   it('releases a pending added-node scan when hooks are disposed', () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const cleanup = installErrorClearingHooks(graph)
     const node = new LGraphNode('test')
     graph.add(node)
@@ -778,23 +807,22 @@ describe('installErrorClearingHooks lifecycle', () => {
 
   it('continues async verification after hooks are disposed', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const candidate: MissingModelCandidate = {
       nodeId: '1',
       nodeType: 'CheckpointLoaderSimple',
       widgetName: 'ckpt_name',
       name: 'pending.safetensors',
       isAssetSupported: true,
-      isMissing: undefined
+      isMissing: undefined,
     }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
-      candidate
+      candidate,
     ])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
     let resolveVerification: () => void = () => undefined
     vi.spyOn(
       missingModelScan,
-      'verifyAssetSupportedCandidates'
+      'verifyAssetSupportedCandidates',
     ).mockImplementation(async () => {
       await new Promise<void>((resolve) => {
         resolveVerification = resolve
@@ -809,14 +837,14 @@ describe('installErrorClearingHooks lifecycle', () => {
       'ckpt_name',
       'pending.safetensors',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     graph.add(node)
 
     await vi.waitFor(() =>
       expect(
-        missingModelScan.verifyAssetSupportedCandidates
-      ).toHaveBeenCalledOnce()
+        missingModelScan.verifyAssetSupportedCandidates,
+      ).toHaveBeenCalledOnce(),
     )
     cleanup()
     resolveVerification()
@@ -825,19 +853,56 @@ describe('installErrorClearingHooks lifecycle', () => {
     expect(
       useExecutionErrorStore().hasPendingAddedNodeErrorScan(
         graph,
-        createNodeExecutionId([node.id])
-      )
+        createNodeExecutionId([node.id]),
+      ),
     ).toBe(false)
-    expect(useMissingModelStore().missingModelCandidates).toEqual([candidate])
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toEqual([candidate])
   })
 
-  it('does not scan a disposed workflow after the root graph changes', async () => {
+  it('aborts pending verification when its root graph is released after the hooks are disposed', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('CheckpointLoaderSimple')
+    node.id = toNodeId(1)
+    vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
+      {
+        nodeId: '1',
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'pending.safetensors',
+        isAssetSupported: true,
+        isMissing: undefined,
+      },
+    ])
+    vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+    let settleVerification: () => void = () => undefined
+    const verificationSettled = new Promise<void>((resolve) => {
+      settleVerification = resolve
+    })
+    const verifySpy = vi
+      .spyOn(missingModelScan, 'verifyAssetSupportedCandidates')
+      .mockImplementation((_candidates, signal) => {
+        signal?.addEventListener('abort', () => settleVerification(), {
+          once: true,
+        })
+        return verificationSettled
+      })
+    const cleanup = installErrorClearingHooks(graph)
+    graph.add(node)
+    await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
+
+    cleanup()
+    expect(verifySpy.mock.calls[0][1]?.aborted).toBe(false)
+    releaseRootGraph(rootIdOf(graph))
+
+    expect(verifySpy.mock.calls[0][1]?.aborted).toBe(true)
+    await verificationSettled
+  })
+
+  it('does not scan a disposed workflow after its root graph is released', async () => {
     const graphA = new LGraph()
     const graphB = new LGraph()
-    let currentRoot = graphA
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockImplementation(
-      () => currentRoot
-    )
     const modelScan = vi.spyOn(missingModelScan, 'scanNodeModelCandidates')
     const cleanup = installErrorClearingHooks(graphA)
     const nodeA = new LGraphNode('CheckpointLoaderSimple')
@@ -845,29 +910,32 @@ describe('installErrorClearingHooks lifecycle', () => {
     const nodeB = new LGraphNode('CheckpointLoaderSimple')
     nodeB.id = toNodeId(1)
     graphB.add(nodeB)
+    const releasedRootGraphId = rootIdOf(graphA)
 
     graphA.add(nodeA)
     cleanup()
-    currentRoot = graphB
+    releaseRootGraph(releasedRootGraphId)
+    graphA.clear()
     await Promise.resolve()
 
     expect(modelScan).not.toHaveBeenCalled()
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    const modelStore = useMissingModelStore()
+    expect(modelStore.missingModelCandidatesFor(releasedRootGraphId)).toBeNull()
+    expect(modelStore.missingModelCandidatesFor(rootIdOf(graphB))).toBeNull()
   })
 
   it('does not surface verification from replaced nodes in the same root graph', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const candidate: MissingModelCandidate = {
       nodeId: '1',
       nodeType: 'CheckpointLoaderSimple',
       widgetName: 'ckpt_name',
       name: 'same.safetensors',
       isAssetSupported: true,
-      isMissing: undefined
+      isMissing: undefined,
     }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
-      candidate
+      candidate,
     ])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
     let resolveVerification: () => void = () => undefined
@@ -887,7 +955,7 @@ describe('installErrorClearingHooks lifecycle', () => {
       'ckpt_name',
       'same.safetensors',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     graph.add(oldNode)
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
@@ -901,18 +969,19 @@ describe('installErrorClearingHooks lifecycle', () => {
       'ckpt_name',
       'same.safetensors',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     graph.add(replacement)
     resolveVerification()
 
     await vi.waitFor(() => expect(candidate.isMissing).toBe(true))
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toBeNull()
   })
 
   it('does not surface a model value changed during verification', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const node = new LGraphNode('CheckpointLoaderSimple')
     node.id = toNodeId(1)
     const widget = node.addWidget(
@@ -920,7 +989,7 @@ describe('installErrorClearingHooks lifecycle', () => {
       'ckpt_name',
       'old.safetensors',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     const candidate: MissingModelCandidate = {
       nodeId: '1',
@@ -928,10 +997,10 @@ describe('installErrorClearingHooks lifecycle', () => {
       widgetName: 'ckpt_name',
       name: 'old.safetensors',
       isAssetSupported: true,
-      isMissing: undefined
+      isMissing: undefined,
     }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
-      candidate
+      candidate,
     ])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
     let resolveVerification: () => void = () => undefined
@@ -951,12 +1020,13 @@ describe('installErrorClearingHooks lifecycle', () => {
     resolveVerification()
 
     await vi.waitFor(() => expect(candidate.isMissing).toBe(true))
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toBeNull()
   })
 
   it('cancels an added-node model scan when its node is removed', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const node = new LGraphNode('CheckpointLoaderSimple')
     node.id = toNodeId(1)
     const candidate: MissingModelCandidate = {
@@ -965,10 +1035,10 @@ describe('installErrorClearingHooks lifecycle', () => {
       widgetName: 'ckpt_name',
       name: 'pending.safetensors',
       isAssetSupported: true,
-      isMissing: undefined
+      isMissing: undefined,
     }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
-      candidate
+      candidate,
     ])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
     let resolveVerification: () => void = () => undefined
@@ -993,20 +1063,21 @@ describe('installErrorClearingHooks lifecycle', () => {
     expect(verifySpy.mock.calls[0][1]?.aborted).toBe(true)
     resolveVerification()
     await Promise.resolve()
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toBeNull()
   })
 
   it('cancels an added-node media scan when its node is removed', async () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const node = new LGraphNode('LoadImage')
     node.id = toNodeId(1)
     const candidate = createMissingMediaCandidate([node.id], {
-      isMissing: undefined
+      isMissing: undefined,
     })
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([
-      candidate
+      candidate,
     ])
     const { verifySpy, resolveVerification } = deferMediaVerification()
     installErrorClearingHooks(graph)
@@ -1024,12 +1095,13 @@ describe('installErrorClearingHooks lifecycle', () => {
 
     resolveVerification()
     await vi.waitFor(() => expect(candidate.isMissing).toBe(true))
-    expect(useMissingMediaStore().missingMediaCandidates).toBeNull()
+    expect(
+      useMissingMediaStore().missingMediaCandidatesFor(rootIdOf(graph)),
+    ).toBeNull()
   })
 
   it('does not schedule scans through a retained disposed callback', () => {
     const graph = new LGraph()
-    stubAppRootGraph(graph)
     const cleanup = installErrorClearingHooks(graph)
     const disposedOnNodeAdded = graph.onNodeAdded
     cleanup()
@@ -1042,8 +1114,8 @@ describe('installErrorClearingHooks lifecycle', () => {
     expect(
       useExecutionErrorStore().hasPendingAddedNodeErrorScan(
         graph,
-        createNodeExecutionId([node.id])
-      )
+        createNodeExecutionId([node.id]),
+      ),
     ).toBe(false)
   })
 })
@@ -1058,24 +1130,23 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     const node = new LGraphNode('CheckpointLoaderSimple')
     graph.add(node)
 
-    stubAppRootGraph(graph)
     installErrorClearingHooks(graph)
 
     const modelStore = useMissingModelStore()
-    modelStore.setMissingModels([
+    modelStore.setMissingModels(rootIdOf(graph), [
       {
         nodeId: String(node.id),
         nodeType: 'CheckpointLoaderSimple',
         widgetName: 'ckpt_name',
         isAssetSupported: false,
         name: 'model.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
 
     graph.remove(node)
 
-    expect(modelStore.missingModelCandidates).toBeNull()
+    expect(modelStore.missingModelCandidatesFor(rootIdOf(graph))).toBeNull()
   })
 
   it('clears the resolved missing-node prompt error after deleting its last node', () => {
@@ -1083,28 +1154,27 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     const node = new LGraphNode('MissingNode')
     graph.add(node)
 
-    stubAppRootGraph(graph)
     installErrorClearingHooks(graph)
 
     const nodesStore = useMissingNodesErrorStore()
-    nodesStore.setMissingNodeTypes([
+    nodesStore.setMissingNodeTypes(rootIdOf(graph), [
       {
         type: 'MissingNode',
         nodeId: String(node.id),
-        isReplaceable: false
-      }
+        isReplaceable: false,
+      },
     ])
     const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.recordPromptError({
+    executionErrorStore.recordPromptError(rootIdOf(graph), {
       type: 'missing_node_type',
       message: 'MissingNode is unavailable',
-      details: ''
+      details: '',
     })
 
     graph.remove(node)
 
-    expect(nodesStore.missingNodesError).toBeNull()
-    expect(executionErrorStore.lastPromptError).toBeNull()
+    expect(nodesStore.missingNodesErrorFor(rootIdOf(graph))).toBeNull()
+    expect(executionErrorStore.promptErrorFor(rootIdOf(graph))).toBeNull()
   })
 
   it('keeps the missing-node prompt while graph loading removes its node', () => {
@@ -1116,18 +1186,18 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     installErrorClearingHooks(graph)
 
     const nodesStore = useMissingNodesErrorStore()
-    nodesStore.setMissingNodeTypes([
+    nodesStore.setMissingNodeTypes(rootIdOf(graph), [
       {
         type: 'MissingNode',
         nodeId: String(node.id),
-        isReplaceable: false
-      }
+        isReplaceable: false,
+      },
     ])
     const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.recordPromptError({
+    executionErrorStore.recordPromptError(rootIdOf(graph), {
       type: 'missing_node_type',
       message: 'MissingNode is unavailable',
-      details: ''
+      details: '',
     })
 
     beginGraphLoad(graph)
@@ -1137,18 +1207,20 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
       endGraphLoad(graph)
     }
 
-    expect(nodesStore.missingNodesError).toBeNull()
-    expect(executionErrorStore.lastPromptError?.type).toBe('missing_node_type')
+    expect(nodesStore.missingNodesErrorFor(rootIdOf(graph))).toBeNull()
+    expect(executionErrorStore.promptErrorFor(rootIdOf(graph))?.type).toBe(
+      'missing_node_type',
+    )
   })
 
   it("keeps another workflow's saved missing nodes while a load mutes and bypasses nodes with their IDs", () => {
     const unresolved = [
       { type: 'MissingInFirstA', nodeId: '1', isReplaceable: false },
-      { type: 'MissingInFirstB', nodeId: '2', isReplaceable: false }
+      { type: 'MissingInFirstB', nodeId: '2', isReplaceable: false },
     ]
     const firstWorkflow = fromPartial<LoadedComfyWorkflow>({
       path: 'workflows/first.json',
-      pendingWarnings: { missingNodeTypes: unresolved }
+      pendingWarnings: { missingNodeTypes: unresolved },
     })
     useWorkflowStore().activeWorkflow = firstWorkflow
 
@@ -1157,7 +1229,6 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     muted.id = toNodeId(1)
     const bypassed = new LGraphNode('BypassedInSecond')
     bypassed.id = toNodeId(2)
-    stubAppRootGraph(secondGraph)
     installErrorClearingHooks(secondGraph)
 
     beginGraphLoad(secondGraph)
@@ -1166,8 +1237,8 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
         ...secondGraph.serialize(),
         nodes: [
           { ...muted.serialize(), mode: LGraphEventMode.NEVER },
-          { ...bypassed.serialize(), mode: LGraphEventMode.BYPASS }
-        ]
+          { ...bypassed.serialize(), mode: LGraphEventMode.BYPASS },
+        ],
       })
     } finally {
       endGraphLoad(secondGraph)
@@ -1185,18 +1256,18 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     installErrorClearingHooks(graph)
 
     const nodesStore = useMissingNodesErrorStore()
-    nodesStore.setMissingNodeTypes([
+    nodesStore.setMissingNodeTypes(rootIdOf(graph), [
       {
         type: 'MissingNode',
         nodeId: String(node.id),
-        isReplaceable: false
-      }
+        isReplaceable: false,
+      },
     ])
     const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.recordPromptError({
+    executionErrorStore.recordPromptError(rootIdOf(graph), {
       type: 'missing_node_type',
       message: 'MissingNode is unavailable',
-      details: ''
+      details: '',
     })
 
     beginGraphLoad(graph)
@@ -1205,11 +1276,13 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     } finally {
       endGraphLoad(graph)
     }
-    expect(executionErrorStore.lastPromptError?.type).toBe('missing_node_type')
+    expect(executionErrorStore.promptErrorFor(rootIdOf(graph))?.type).toBe(
+      'missing_node_type',
+    )
 
-    executionErrorStore.retireResolvedMissingNodePromptError()
+    executionErrorStore.retireResolvedMissingNodePromptError(rootIdOf(graph))
 
-    expect(executionErrorStore.lastPromptError).toBeNull()
+    expect(executionErrorStore.promptErrorFor(rootIdOf(graph))).toBeNull()
   })
 
   it('keeps a desynced missing-node prompt error after deleting an unrelated node', () => {
@@ -1217,19 +1290,20 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     const node = new LGraphNode('UnrelatedNode')
     graph.add(node)
 
-    stubAppRootGraph(graph)
     installErrorClearingHooks(graph)
 
     const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.recordPromptError({
+    executionErrorStore.recordPromptError(rootIdOf(graph), {
       type: 'missing_node_type',
       message: 'MissingNode is unavailable',
-      details: ''
+      details: '',
     })
 
     graph.remove(node)
 
-    expect(executionErrorStore.lastPromptError?.type).toBe('missing_node_type')
+    expect(executionErrorStore.promptErrorFor(rootIdOf(graph))?.type).toBe(
+      'missing_node_type',
+    )
   })
 
   it('keeps the missing-node prompt error while other missing nodes remain', () => {
@@ -1239,35 +1313,36 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     graph.add(deletedNode)
     graph.add(remainingNode)
 
-    stubAppRootGraph(graph)
     installErrorClearingHooks(graph)
 
     const nodesStore = useMissingNodesErrorStore()
-    nodesStore.setMissingNodeTypes([
+    nodesStore.setMissingNodeTypes(rootIdOf(graph), [
       {
         type: 'MissingNodeA',
         nodeId: String(deletedNode.id),
-        isReplaceable: false
+        isReplaceable: false,
       },
       {
         type: 'MissingNodeB',
         nodeId: String(remainingNode.id),
-        isReplaceable: false
-      }
+        isReplaceable: false,
+      },
     ])
     const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.recordPromptError({
+    executionErrorStore.recordPromptError(rootIdOf(graph), {
       type: 'missing_node_type',
       message: 'Node types are unavailable',
-      details: ''
+      details: '',
     })
 
     graph.remove(deletedNode)
 
-    expect(nodesStore.missingNodesError?.nodeTypes).toEqual([
-      expect.objectContaining({ type: 'MissingNodeB' })
-    ])
-    expect(executionErrorStore.lastPromptError?.type).toBe('missing_node_type')
+    expect(nodesStore.missingNodesErrorFor(rootIdOf(graph))?.nodeTypes).toEqual(
+      [expect.objectContaining({ type: 'MissingNodeB' })],
+    )
+    expect(executionErrorStore.promptErrorFor(rootIdOf(graph))?.type).toBe(
+      'missing_node_type',
+    )
   })
 
   it('removes missing model errors when the graph is cleared', () => {
@@ -1275,24 +1350,23 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     const node = new LGraphNode('CheckpointLoaderSimple')
     graph.add(node)
 
-    stubAppRootGraph(graph)
     installErrorClearingHooks(graph)
 
     const modelStore = useMissingModelStore()
-    modelStore.setMissingModels([
+    modelStore.setMissingModels(rootIdOf(graph), [
       {
         nodeId: String(node.id),
         nodeType: 'CheckpointLoaderSimple',
         widgetName: 'ckpt_name',
         isAssetSupported: false,
         name: 'model.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
 
     graph.clear()
 
-    expect(modelStore.missingModelCandidates).toBeNull()
+    expect(modelStore.missingModelCandidatesFor(rootIdOf(graph))).toBeNull()
   })
 
   it('removes subgraph interior node missing model error using parentId:nodeId', () => {
@@ -1304,25 +1378,24 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     const rootGraph = subgraphNode.graph as LGraph
     rootGraph.add(subgraphNode)
 
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(subgraph)
 
     const interiorExecId = `${subgraphNode.id}:${interiorNode.id}`
     const modelStore = useMissingModelStore()
-    modelStore.setMissingModels([
+    modelStore.setMissingModels(rootIdOf(rootGraph), [
       {
         nodeId: interiorExecId,
         nodeType: 'CheckpointLoaderSimple',
         widgetName: 'ckpt_name',
         isAssetSupported: false,
         name: 'model.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
 
     subgraph.remove(interiorNode)
 
-    expect(modelStore.missingModelCandidates).toBeNull()
+    expect(modelStore.missingModelCandidatesFor(rootIdOf(rootGraph))).toBeNull()
   })
 
   it('removes subgraph interior node missing media and missing node errors', () => {
@@ -1334,38 +1407,37 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     const rootGraph = subgraphNode.graph as LGraph
     rootGraph.add(subgraphNode)
 
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(subgraph)
 
     const interiorExecId = `${subgraphNode.id}:${interiorNode.id}`
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [
       {
         nodeId: interiorExecId,
         nodeType: 'LoadImage',
         widgetName: 'image',
         mediaType: 'image',
         name: 'cat.png',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
 
     const nodesStore = useMissingNodesErrorStore()
-    nodesStore.surfaceMissingNodes([
+    nodesStore.surfaceMissingNodes(rootIdOf(rootGraph), [
       {
         type: 'LoadImage',
         nodeId: interiorExecId,
         cnrId: undefined,
         isReplaceable: false,
-        replacement: undefined
-      }
+        replacement: undefined,
+      },
     ])
 
     subgraph.remove(interiorNode)
 
-    expect(mediaStore.missingMediaCandidates).toBeNull()
-    expect(nodesStore.missingNodesError).toBeNull()
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toBeNull()
+    expect(nodesStore.missingNodesErrorFor(rootIdOf(rootGraph))).toBeNull()
   })
 
   it('reconciles missing media once for a burst of removals', async () => {
@@ -1383,21 +1455,21 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     const rootGraph = subgraphNode.graph as LGraph
     rootGraph.add(subgraphNode)
 
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(subgraph)
 
     const mediaStore = useMissingMediaStore()
     mediaStore.setMissingMedia(
+      rootIdOf(rootGraph),
       survivingNodes.map((node) =>
         createMissingMediaCandidate([toNodeId(65), node.id], {
-          name: `cat-${node.id}.png`
-        })
-      )
+          name: `cat-${node.id}.png`,
+        }),
+      ),
     )
 
     const scopeSpy = vi.spyOn(
       missingMediaScan,
-      'isMissingMediaCandidateScopeActive'
+      'isMissingMediaCandidateScopeActive',
     )
 
     for (const node of removedNodes) subgraph.remove(node)
@@ -1414,13 +1486,14 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
       rootGraph,
       subgraph,
       hosts: [host],
-      sourceNodes
+      sourceNodes,
     } = createPromotedMediaRuntime()
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(subgraph)
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([createPromotedMissingMediaCandidate(host)])
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [
+      createPromotedMissingMediaCandidate(host),
+    ])
 
     expect(host.widgets).toHaveLength(1)
     subgraph.remove(sourceNodes[0])
@@ -1430,38 +1503,38 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     await Promise.resolve()
 
     expect(host.widgets).toHaveLength(0)
-    expect(mediaStore.missingMediaCandidates).toBeNull()
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toBeNull()
   })
 
   it('retires an absorbed promoted media error when its host is deleted', async () => {
     const {
       rootGraph,
       hosts: [host],
-      sourceNodes: [sourceNode]
+      sourceNodes: [sourceNode],
     } = createPromotedMediaRuntime()
     stubAppRootGraph(rootGraph)
     installErrorClearingHooks(rootGraph)
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([createPromotedMissingMediaCandidate(host)])
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [
+      createPromotedMissingMediaCandidate(host),
+    ])
     const errorStore = useExecutionErrorStore()
     const sourceExecutionId = createNodeExecutionId([host.id, sourceNode.id])
-    if (!sourceExecutionId) {
-      throw new Error('Expected a promoted source execution ID')
-    }
-    errorStore.recordNodeErrors({
+    assert.exists(sourceExecutionId, 'Expected a promoted source execution ID')
+    errorStore.recordNodeErrors(rootIdOf(rootGraph), {
       [sourceExecutionId]: nodeError([
         validationError('value_not_in_list', 'image', {
-          received_value: 'missing-host.png'
-        })
-      ])
+          received_value: 'missing-host.png',
+        }),
+      ]),
     })
 
     rootGraph.remove(host)
     await nextTick()
 
-    expect(mediaStore.missingMediaCandidates).toBeNull()
-    expect(errorStore.lastNodeErrors).toBeNull()
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toBeNull()
+    expect(errorStore.nodeErrorsFor(rootIdOf(rootGraph))).toBeNull()
   })
 
   it('keeps promoted missing media until the last fanout consumer is deleted', async () => {
@@ -1469,31 +1542,34 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
       rootGraph,
       subgraph,
       hosts: [host],
-      sourceNodes
+      sourceNodes,
     } = createPromotedMediaRuntime({ sourceIds: [42, 43, 44] })
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(subgraph)
 
     const candidate = createPromotedMissingMediaCandidate(host)
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([candidate])
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [candidate])
 
     subgraph.remove(sourceNodes[0])
     await Promise.resolve()
     expect(host.widgets).toHaveLength(1)
-    expect(mediaStore.missingMediaCandidates).toEqual([candidate])
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toEqual([
+      candidate,
+    ])
 
     subgraph.remove(sourceNodes[2])
     await Promise.resolve()
     expect(host.widgets).toHaveLength(1)
-    expect(mediaStore.missingMediaCandidates).toEqual([candidate])
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toEqual([
+      candidate,
+    ])
 
     subgraph.remove(sourceNodes[1])
     // Widget demotion is deferred by a microtask so a same-tick reconnect
     // (a rewire) can cancel it; this genuine removal completes once it runs.
     await Promise.resolve()
     expect(host.widgets).toHaveLength(0)
-    expect(mediaStore.missingMediaCandidates).toBeNull()
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toBeNull()
   })
 })
 
@@ -1510,10 +1586,9 @@ describe('realtime scan verifies pending cloud candidates', () => {
       'ckpt_name',
       'cloud_model.safetensors',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     graph.add(node)
-    stubAppRootGraph(graph)
 
     // Cloud mode returns candidates with isMissing: undefined until
     // verifyAssetSupportedCandidates resolves them against the assets store.
@@ -1524,8 +1599,8 @@ describe('realtime scan verifies pending cloud candidates', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: true,
         name: 'cloud_model.safetensors',
-        isMissing: undefined
-      }
+        isMissing: undefined,
+      },
     ])
     const verifySpy = vi
       .spyOn(missingModelScan, 'verifyAssetSupportedCandidates')
@@ -1543,7 +1618,7 @@ describe('realtime scan verifies pending cloud candidates', () => {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
-      newValue: LGraphEventMode.ALWAYS
+      newValue: LGraphEventMode.ALWAYS,
     })
 
     await vi.waitFor(() => {
@@ -1551,9 +1626,9 @@ describe('realtime scan verifies pending cloud candidates', () => {
     })
     await vi.waitFor(() => {
       const store = useMissingModelStore()
-      expect(store.missingModelCandidates).toHaveLength(1)
-      expect(store.missingModelCandidates![0].name).toBe(
-        'cloud_model.safetensors'
+      expect(store.missingModelCandidatesFor(rootIdOf(graph))).toHaveLength(1)
+      expect(store.missingModelCandidatesFor(rootIdOf(graph))![0].name).toBe(
+        'cloud_model.safetensors',
       )
     })
   })
@@ -1562,10 +1637,9 @@ describe('realtime scan verifies pending cloud candidates', () => {
     const graph = new LGraph()
     const node = new LGraphNode('LoadImage')
     node.addWidget('combo', 'image', 'cloud_image.png', () => undefined, {
-      values: []
+      values: [],
     })
     graph.add(node)
-    stubAppRootGraph(graph)
 
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([
@@ -1575,8 +1649,8 @@ describe('realtime scan verifies pending cloud candidates', () => {
         widgetName: 'image',
         mediaType: 'image',
         name: 'cloud_image.png',
-        isMissing: undefined
-      }
+        isMissing: undefined,
+      },
     ])
     const verifySpy = vi
       .spyOn(missingMediaScan, 'verifyMediaCandidates')
@@ -1592,7 +1666,7 @@ describe('realtime scan verifies pending cloud candidates', () => {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
-      newValue: LGraphEventMode.ALWAYS
+      newValue: LGraphEventMode.ALWAYS,
     })
 
     await vi.waitFor(() => {
@@ -1600,8 +1674,10 @@ describe('realtime scan verifies pending cloud candidates', () => {
     })
     await vi.waitFor(() => {
       const store = useMissingMediaStore()
-      expect(store.missingMediaCandidates).toHaveLength(1)
-      expect(store.missingMediaCandidates![0].name).toBe('cloud_image.png')
+      expect(store.missingMediaCandidatesFor(rootIdOf(graph))).toHaveLength(1)
+      expect(store.missingMediaCandidatesFor(rootIdOf(graph))![0].name).toBe(
+        'cloud_image.png',
+      )
     })
   })
 
@@ -1612,7 +1688,6 @@ describe('realtime scan verifies pending cloud candidates', () => {
     const node = new LGraphNode('CheckpointLoaderSimple')
     node.mode = LGraphEventMode.BYPASS
     graph.add(node)
-    stubAppRootGraph(graph)
     const scanSpy = vi
       .spyOn(missingModelScan, 'scanNodeModelCandidates')
       .mockReturnValue([])
@@ -1626,7 +1701,7 @@ describe('realtime scan verifies pending cloud candidates', () => {
       node,
       expect.any(Function),
       expect.any(Function),
-      releaseModelOptions
+      releaseModelOptions,
     )
   })
 
@@ -1634,7 +1709,6 @@ describe('realtime scan verifies pending cloud candidates', () => {
     const graph = new LGraph()
     const node = new LGraphNode('CheckpointLoaderSimple')
     graph.add(node)
-    stubAppRootGraph(graph)
 
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
       {
@@ -1643,12 +1717,12 @@ describe('realtime scan verifies pending cloud candidates', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: true,
         name: 'present.safetensors',
-        isMissing: undefined
-      }
+        isMissing: undefined,
+      },
     ])
     vi.spyOn(
       missingModelScan,
-      'verifyAssetSupportedCandidates'
+      'verifyAssetSupportedCandidates',
     ).mockImplementation(async (candidates) => {
       for (const c of candidates) c.isMissing = false
     })
@@ -1662,11 +1736,13 @@ describe('realtime scan verifies pending cloud candidates', () => {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
-      newValue: LGraphEventMode.ALWAYS
+      newValue: LGraphEventMode.ALWAYS,
     })
 
     await new Promise((r) => setTimeout(r, 0))
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toBeNull()
   })
 })
 
@@ -1679,7 +1755,6 @@ describe('realtime verification staleness guards', () => {
     const graph = new LGraph()
     const node = new LGraphNode('CheckpointLoaderSimple')
     graph.add(node)
-    stubAppRootGraph(graph)
 
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
       {
@@ -1688,8 +1763,8 @@ describe('realtime verification staleness guards', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: true,
         name: 'stale_model.safetensors',
-        isMissing: undefined
-      }
+        isMissing: undefined,
+      },
     ])
     let resolveVerify: (() => void) | undefined
     const verifyPromise = new Promise<void>((r) => (resolveVerify = r))
@@ -1710,7 +1785,7 @@ describe('realtime verification staleness guards', () => {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
-      newValue: LGraphEventMode.ALWAYS
+      newValue: LGraphEventMode.ALWAYS,
     })
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
 
@@ -1722,14 +1797,141 @@ describe('realtime verification staleness guards', () => {
     resolveVerify!()
     await new Promise((r) => setTimeout(r, 0))
 
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph)),
+    ).toBeNull()
+  })
+
+  it.for([
+    {
+      case: 'announces and saves a realtime replacement on a kept node',
+      immediate: false,
+      deleteNode: false,
+      announced: true,
+    },
+    {
+      case: 'announces and saves a replacement the realtime scan resolves at once',
+      immediate: true,
+      deleteNode: false,
+      announced: true,
+    },
+    {
+      case: 'neither announces nor saves a realtime replacement on a deleted node',
+      immediate: false,
+      deleteNode: true,
+      announced: false,
+    },
+  ])('$case', async ({ immediate, deleteNode, announced }) => {
+    const graph = new LGraph()
+    const node = new LGraphNode('UNETLoader')
+    graph.add(node)
+    const captureCanvasState = vi.fn()
+    showWorkflowOwning(graph, captureCanvasState)
+
+    const replacement = {
+      isMissing: false,
+      name: 'flux1-dev-bf16.safetensors',
+      rewrittenFrom: 'flux1-dev-fp8.safetensors',
+      replacedAutomatically: true,
+    }
+    vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
+      {
+        nodeId: String(node.id),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        isAssetSupported: false,
+        name: 'flux1-dev-fp8.safetensors',
+        isMissing: undefined,
+        ...(immediate ? replacement : {}),
+      },
+    ])
+    let resolveVerify: (() => void) | undefined
+    const verifyPromise = new Promise<void>((r) => (resolveVerify = r))
+    vi.spyOn(
+      missingModelScan,
+      'verifyAssetSupportedCandidates',
+    ).mockImplementation(async (candidates) => {
+      await verifyPromise
+      for (const c of candidates) Object.assign(c, replacement)
+    })
+    vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+
+    installErrorClearingHooks(graph)
+    node.mode = LGraphEventMode.ALWAYS
+    graph.onTrigger?.({
+      type: 'node:property:changed',
+      nodeId: node.id,
+      property: 'mode',
+      oldValue: LGraphEventMode.BYPASS,
+      newValue: LGraphEventMode.ALWAYS,
+    })
+    if (deleteNode) graph.remove(node)
+
+    resolveVerify!()
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(vi.mocked(useToast().info).mock.calls.length > 0).toBe(announced)
+    expect(captureCanvasState.mock.calls.length > 0).toBe(announced)
+  })
+
+  it('still surfaces missing models when saving a replacement throws', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('UNETLoader')
+    graph.add(node)
+    showWorkflowOwning(graph, () => {
+      throw new Error('extension serialize failed')
+    })
+    vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
+      {
+        nodeId: String(node.id),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        isAssetSupported: false,
+        name: 'flux1-dev-bf16.safetensors',
+        isMissing: false,
+        rewrittenFrom: 'flux1-dev-fp8.safetensors',
+        replacedAutomatically: true,
+      },
+      {
+        nodeId: String(node.id),
+        nodeType: 'UNETLoader',
+        widgetName: 'clip_name',
+        isAssetSupported: false,
+        name: 'absent.safetensors',
+        isMissing: true,
+      },
+    ])
+    vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+
+    installErrorClearingHooks(graph)
+    node.mode = LGraphEventMode.ALWAYS
+    graph.onTrigger?.({
+      type: 'node:property:changed',
+      nodeId: node.id,
+      property: 'mode',
+      oldValue: LGraphEventMode.BYPASS,
+      newValue: LGraphEventMode.ALWAYS,
+    })
+
+    expect(
+      useMissingModelStore()
+        .missingModelCandidatesFor(rootIdOf(graph))
+        ?.map((c) => c.name),
+    ).toEqual(['absent.safetensors'])
+    await vi.waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(
+        new Error('extension serialize failed'),
+        expect.objectContaining({
+          errorType: 'failure_capturing_rewritten_model_values',
+        }),
+      ),
+    )
   })
 
   it('skips adding verified media when node is deleted before verification resolved', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('LoadImage')
     graph.add(node)
-    stubAppRootGraph(graph)
 
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([
@@ -1739,8 +1941,8 @@ describe('realtime verification staleness guards', () => {
         widgetName: 'image',
         mediaType: 'image',
         name: 'deleted_image.png',
-        isMissing: undefined
-      }
+        isMissing: undefined,
+      },
     ])
     let resolveVerify: (() => void) | undefined
     const verifyPromise = new Promise<void>((r) => (resolveVerify = r))
@@ -1759,7 +1961,7 @@ describe('realtime verification staleness guards', () => {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
-      newValue: LGraphEventMode.ALWAYS
+      newValue: LGraphEventMode.ALWAYS,
     })
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
 
@@ -1769,23 +1971,25 @@ describe('realtime verification staleness guards', () => {
     resolveVerify!()
     await new Promise((r) => setTimeout(r, 0))
 
-    expect(useMissingMediaStore().missingMediaCandidates).toBeNull()
+    expect(
+      useMissingMediaStore().missingMediaCandidatesFor(rootIdOf(graph)),
+    ).toBeNull()
   })
 
   it('surfaces verified media while its promoted consumer remains active', async () => {
-    const { pendingCandidate, resolveVerification } =
+    const { rootGraph, pendingCandidate, resolveVerification } =
       await startPendingPromotedMediaVerification()
     resolveVerification()
 
     await vi.waitFor(() => {
-      expect(useMissingMediaStore().missingMediaCandidates).toEqual([
-        pendingCandidate
-      ])
+      expect(
+        useMissingMediaStore().missingMediaCandidatesFor(rootIdOf(rootGraph)),
+      ).toEqual([pendingCandidate])
     })
   })
 
   it('skips verified media whose host widget value changed while verification was pending', async () => {
-    const { outerHost, resolveVerification } =
+    const { rootGraph, outerHost, resolveVerification } =
       await startPendingPromotedMediaVerification()
     const hostWidget = outerHost.widgets[0]
 
@@ -1793,26 +1997,34 @@ describe('realtime verification staleness guards', () => {
     resolveVerification()
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    expect(useMissingMediaStore().missingMediaCandidates).toBeNull()
+    expect(
+      useMissingMediaStore().missingMediaCandidatesFor(rootIdOf(rootGraph)),
+    ).toBeNull()
   })
 
   it('skips verified media when its sole promoted consumer becomes bypassed', async () => {
-    const { leafNode, resolveVerification } =
+    const { rootGraph, leafNode, resolveVerification } =
       await startPendingPromotedMediaVerification()
 
     leafNode.mode = LGraphEventMode.BYPASS
     resolveVerification()
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    expect(useMissingMediaStore().missingMediaCandidates).toBeNull()
+    expect(
+      useMissingMediaStore().missingMediaCandidatesFor(rootIdOf(rootGraph)),
+    ).toBeNull()
   })
 
-  it('skips adding verified model when rootGraph switched before verification resolved', async () => {
-    // Workflow A has a pending candidate on node id=1. A is replaced
-    // by workflow B (fresh LGraph, potentially has a node with the
-    // same id). Late verification from A must not leak into B.
+  it('keeps late verification of one root graph out of another root graph', async () => {
     const graphA = new LGraph()
     const nodeA = new LGraphNode('CheckpointLoaderSimple')
+    nodeA.addWidget(
+      'combo',
+      'ckpt_name',
+      'stale_from_A.safetensors',
+      () => undefined,
+      { values: [] },
+    )
     graphA.add(nodeA)
     stubAppRootGraph(graphA)
 
@@ -1823,8 +2035,8 @@ describe('realtime verification staleness guards', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: true,
         name: 'stale_from_A.safetensors',
-        isMissing: undefined
-      }
+        isMissing: undefined,
+      },
     ])
     let resolveVerify: (() => void) | undefined
     const verifyPromise = new Promise<void>((r) => (resolveVerify = r))
@@ -1844,11 +2056,10 @@ describe('realtime verification staleness guards', () => {
       nodeId: nodeA.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
-      newValue: LGraphEventMode.ALWAYS
+      newValue: LGraphEventMode.ALWAYS,
     })
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
 
-    // Workflow swap: app.rootGraph now points at graphB.
     const graphB = new LGraph()
     const nodeB = new LGraphNode('CheckpointLoaderSimple')
     graphB.add(nodeB)
@@ -1857,9 +2068,11 @@ describe('realtime verification staleness guards', () => {
     resolveVerify!()
     await new Promise((r) => setTimeout(r, 0))
 
-    // A's verification finished but rootGraph is now B — the late
-    // result must not be added to the store.
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    const modelStore = useMissingModelStore()
+    expect(modelStore.missingModelCandidatesFor(rootIdOf(graphB))).toBeNull()
+    expect(modelStore.missingModelCandidatesFor(rootIdOf(graphA))).toEqual([
+      expect.objectContaining({ name: 'stale_from_A.safetensors' }),
+    ])
   })
 })
 
@@ -1882,7 +2095,6 @@ describe('scan skips interior of bypassed subgraph containers', () => {
     const rootGraph = subgraphNode.graph as LGraph
     rootGraph.add(subgraphNode)
 
-    stubAppRootGraph(rootGraph)
     // Any scanner output would surface the error if the ancestor guard
     // didn't short-circuit first — return a concrete missing candidate.
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
@@ -1892,8 +2104,8 @@ describe('scan skips interior of bypassed subgraph containers', () => {
         widgetName: 'ckpt_name',
         isAssetSupported: false,
         name: 'fake.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
 
@@ -1903,7 +2115,9 @@ describe('scan skips interior of bypassed subgraph containers', () => {
     subgraph.events.dispatch('node:added', { node: interiorNode })
     await new Promise((r) => setTimeout(r, 0))
 
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(rootGraph)),
+    ).toBeNull()
   })
 
   it('scans nested subgraph containers during parent subgraph replay scan', async () => {
@@ -1915,17 +2129,16 @@ describe('scan skips interior of bypassed subgraph containers', () => {
 
     const innerSubgraphNode = createTestSubgraphNode(innerSubgraph, {
       parentGraph: outerSubgraph,
-      id: 76
+      id: 76,
     })
     outerSubgraph.add(innerSubgraphNode)
 
     const outerSubgraphNode = createTestSubgraphNode(outerSubgraph, {
       parentGraph: rootGraph,
-      id: 205
+      id: 205,
     })
     rootGraph.add(outerSubgraphNode)
 
-    stubAppRootGraph(rootGraph)
     const modelScanSpy = vi
       .spyOn(missingModelScan, 'scanNodeModelCandidates')
       .mockReturnValue([])
@@ -1943,21 +2156,21 @@ describe('scan skips interior of bypassed subgraph containers', () => {
       outerSubgraphNode,
       expect.any(Function),
       expect.any(Function),
-      undefined
+      undefined,
     )
     expect(modelScanSpy).toHaveBeenCalledWith(
       rootGraph,
       leafNode,
       expect.any(Function),
       expect.any(Function),
-      undefined
+      undefined,
     )
     expect(modelScanSpy).toHaveBeenCalledWith(
       rootGraph,
       innerSubgraphNode,
       expect.any(Function),
       expect.any(Function),
-      undefined
+      undefined,
     )
     expect(mediaScanSpy).toHaveBeenCalledWith(rootGraph, outerSubgraphNode)
     expect(mediaScanSpy).toHaveBeenCalledWith(rootGraph, leafNode)
@@ -1967,11 +2180,10 @@ describe('scan skips interior of bypassed subgraph containers', () => {
   it('removes host-keyed promoted missing models when a source ancestor is bypassed', () => {
     const { rootGraph, outerSubgraph, innerSubgraphNode } =
       createNestedSubgraphRuntime()
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(outerSubgraph)
 
     const modelStore = useMissingModelStore()
-    modelStore.setMissingModels([
+    modelStore.setMissingModels(rootIdOf(rootGraph), [
       {
         nodeId: '65',
         sourceExecutionId: createNodeExecutionId([65, 77, 1]),
@@ -1979,8 +2191,8 @@ describe('scan skips interior of bypassed subgraph containers', () => {
         widgetName: 'outer_ckpt',
         isAssetSupported: false,
         name: 'fake.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
 
     innerSubgraphNode.mode = LGraphEventMode.BYPASS
@@ -1989,10 +2201,10 @@ describe('scan skips interior of bypassed subgraph containers', () => {
       nodeId: innerSubgraphNode.id,
       property: 'mode',
       oldValue: LGraphEventMode.ALWAYS,
-      newValue: LGraphEventMode.BYPASS
+      newValue: LGraphEventMode.BYPASS,
     })
 
-    expect(modelStore.missingModelCandidates).toBeNull()
+    expect(modelStore.missingModelCandidatesFor(rootIdOf(rootGraph))).toBeNull()
   })
 
   it('keeps only unaffected missing media after its sole promoted consumer is bypassed', () => {
@@ -2000,28 +2212,32 @@ describe('scan skips interior of bypassed subgraph containers', () => {
       rootGraph,
       hosts: [outerHost],
       sourceGraphs: [innerSubgraph],
-      sourceNodes: [leafNode]
+      sourceNodes: [leafNode],
     } = createPromotedMediaRuntime({ depth: 2 })
     const unaffectedNode = new LGraphNode('LoadImage', 'LoadImage')
     unaffectedNode.id = toNodeId(80)
     unaffectedNode.addWidget('combo', 'image', 'other.png', () => undefined, {
-      values: []
+      values: [],
     })
     rootGraph.add(unaffectedNode)
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(innerSubgraph)
 
     const mediaStore = useMissingMediaStore()
     const affectedCandidate = createPromotedMissingMediaCandidate(outerHost)
     const unaffectedCandidate = createMissingMediaCandidate(
       [unaffectedNode.id],
-      { name: 'other.png' }
+      { name: 'other.png' },
     )
-    mediaStore.setMissingMedia([affectedCandidate, unaffectedCandidate])
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [
+      affectedCandidate,
+      unaffectedCandidate,
+    ])
 
     setNodeMode(innerSubgraph, leafNode, LGraphEventMode.BYPASS)
 
-    expect(mediaStore.missingMediaCandidates).toEqual([unaffectedCandidate])
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toEqual([
+      unaffectedCandidate,
+    ])
   })
 
   it('keeps promoted missing media until the last fanout consumer is bypassed', () => {
@@ -2029,23 +2245,26 @@ describe('scan skips interior of bypassed subgraph containers', () => {
       rootGraph,
       subgraph,
       hosts: [host],
-      sourceNodes
+      sourceNodes,
     } = createPromotedMediaRuntime({ sourceIds: [42, 43, 44] })
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(subgraph)
 
     const candidate = createPromotedMissingMediaCandidate(host)
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([candidate])
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [candidate])
 
     setNodeMode(subgraph, sourceNodes[0], LGraphEventMode.BYPASS)
-    expect(mediaStore.missingMediaCandidates).toEqual([candidate])
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toEqual([
+      candidate,
+    ])
 
     setNodeMode(subgraph, sourceNodes[2], LGraphEventMode.BYPASS)
-    expect(mediaStore.missingMediaCandidates).toEqual([candidate])
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toEqual([
+      candidate,
+    ])
 
     setNodeMode(subgraph, sourceNodes[1], LGraphEventMode.BYPASS)
-    expect(mediaStore.missingMediaCandidates).toBeNull()
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toBeNull()
   })
 
   it('removes promoted missing media when an intermediate host is bypassed', () => {
@@ -2053,23 +2272,23 @@ describe('scan skips interior of bypassed subgraph containers', () => {
       rootGraph,
       subgraph: outerSubgraph,
       hosts: [outerHost],
-      intermediateHosts: [innerHost]
+      intermediateHosts: [innerHost],
     } = createPromotedMediaRuntime({ depth: 2 })
-    stubAppRootGraph(rootGraph)
     installErrorClearingHooks(outerSubgraph)
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([createPromotedMissingMediaCandidate(outerHost)])
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [
+      createPromotedMissingMediaCandidate(outerHost),
+    ])
 
     setNodeMode(outerSubgraph, innerHost, LGraphEventMode.BYPASS)
 
-    expect(mediaStore.missingMediaCandidates).toBeNull()
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toBeNull()
   })
 
   it('rescans ancestor hosts when a promoted source ancestor is un-bypassed', () => {
     const { rootGraph, outerSubgraph, innerSubgraphNode, outerSubgraphNode } =
       createNestedSubgraphRuntime()
-    stubAppRootGraph(rootGraph)
     const hostCandidate: MissingModelCandidate = {
       nodeId: '65',
       sourceExecutionId: createNodeExecutionId([65, 77, 1]),
@@ -2077,10 +2296,10 @@ describe('scan skips interior of bypassed subgraph containers', () => {
       widgetName: 'outer_ckpt',
       isAssetSupported: false,
       name: 'fake.safetensors',
-      isMissing: true
+      isMissing: true,
     }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockImplementation(
-      (_rootGraph, node) => (node === outerSubgraphNode ? [hostCandidate] : [])
+      (_rootGraph, node) => (node === outerSubgraphNode ? [hostCandidate] : []),
     )
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
     installErrorClearingHooks(outerSubgraph)
@@ -2088,9 +2307,9 @@ describe('scan skips interior of bypassed subgraph containers', () => {
     innerSubgraphNode.mode = LGraphEventMode.BYPASS
     setNodeMode(outerSubgraph, innerSubgraphNode, LGraphEventMode.ALWAYS)
 
-    expect(useMissingModelStore().missingModelCandidates).toEqual([
-      hostCandidate
-    ])
+    expect(
+      useMissingModelStore().missingModelCandidatesFor(rootIdOf(rootGraph)),
+    ).toEqual([hostCandidate])
   })
 })
 
@@ -2104,24 +2323,24 @@ describe('clearWidgetRelatedErrors parameter routing', () => {
     const node = new LGraphNode('test')
     const widget = node.addWidget('number', 'steps', 42, () => undefined, {
       min: 0,
-      max: 100
+      max: 100,
     })
     graph.add(node)
     installErrorClearingHooks(graph)
 
     const store = useExecutionErrorStore()
-    stubAppRootGraph(graph)
     const clearSpy = vi.spyOn(store, 'clearWidgetRelatedErrors')
 
     node.onWidgetChanged!.call(node, 'steps', 42, 0, widget)
 
-    expect(clearSpy).toHaveBeenCalledWith(
-      String(node.id),
-      'steps',
-      'steps',
-      42,
-      { min: 0, max: 100 }
-    )
+    expect(clearSpy).toHaveBeenCalledWith({
+      rootGraph: graph,
+      executionId: String(node.id),
+      errorInputName: 'steps',
+      widgetName: 'steps',
+      newValue: 42,
+      bounds: { min: 0, max: 100 },
+    })
 
     clearSpy.mockRestore()
   })
@@ -2141,18 +2360,17 @@ describe('clearWidgetRelatedErrors parameter routing', () => {
       'ckpt_name',
       'fake_model.safetensors',
       () => undefined,
-      { values: ['fake_model.safetensors', 'real_model.safetensors'] }
+      { values: ['fake_model.safetensors', 'real_model.safetensors'] },
     )
     input.widget = { name: widget.name }
 
     expect(
-      promoteValueWidgetViaSubgraphInput(host, interiorNode, widget).ok
+      promoteValueWidgetViaSubgraphInput(host, interiorNode, widget).ok,
     ).toBe(true)
     installErrorClearingHooks(graph)
 
-    stubAppRootGraph(graph)
     const missingModelStore = useMissingModelStore()
-    missingModelStore.setMissingModels([
+    missingModelStore.setMissingModels(rootIdOf(graph), [
       {
         nodeId: '2',
         nodeType: 'CheckpointLoaderSimple',
@@ -2160,8 +2378,8 @@ describe('clearWidgetRelatedErrors parameter routing', () => {
         isAssetSupported: false,
         name: 'fake_model.safetensors',
         directory: 'checkpoints',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
 
     const promotedWidget = host.widgets[0]
@@ -2170,9 +2388,9 @@ describe('clearWidgetRelatedErrors parameter routing', () => {
       promotedWidget.name,
       'real_model.safetensors',
       'fake_model.safetensors',
-      promotedWidget
+      promotedWidget,
     )
 
-    expect(missingModelStore.hasMissingModels).toBe(false)
+    expect(missingModelStore.hasMissingModels(rootIdOf(graph))).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 export function fullSelectionCanvas(
   docW: number,
-  docH: number
+  docH: number,
 ): HTMLCanvasElement | null {
   const c = document.createElement('canvas')
   c.width = docW

@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { expect } from '@playwright/test'
 
 test.describe('Agent debug log', { tag: ['@cloud', '@agent', '@ui'] }, () => {
   test.beforeEach(async ({ page }) => {
@@ -12,7 +11,7 @@ test.describe('Agent debug log', { tag: ['@cloud', '@agent', '@ui'] }, () => {
       localStorage.setItem('Comfy.Agent.CrdtDevPanel.open', 'true')
     })
     await bootAgentApp(page, true, {
-      features: { 'Comfy.Agent.CrdtDebug': true }
+      features: { 'Comfy.Agent.CrdtDebug': true },
     })
   })
 
@@ -21,8 +20,8 @@ test.describe('Agent debug log', { tag: ['@cloud', '@agent', '@ui'] }, () => {
     {
       annotation: {
         type: 'regression',
-        description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17519'
-      }
+        description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17519',
+      },
     },
     async ({ page }) => {
       await new AgentPanel(page).open()
@@ -34,6 +33,6 @@ test.describe('Agent debug log', { tag: ['@cloud', '@agent', '@ui'] }, () => {
 
       await filter.selectOption('')
       await expect(filter).toHaveValue('')
-    }
+    },
   )
 })

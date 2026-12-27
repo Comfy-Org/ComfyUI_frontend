@@ -1,74 +1,77 @@
+import type { ApplyOutcome, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ListAssetsResponse } from '@comfyorg/ingest-types'
+import type {
+  ComfyNodeDef,
+  ObjectInfoResponse,
+} from '@comfyorg/object-info-parser'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import type {
+  ClientDocFrame,
+  HumanOpsHost,
+} from '@e2e/fixtures/agentFollowerHostSocket'
+import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
+import {
+  AGENT_FRAME_HANDLED_EVENT,
+  announceHandledAgentFrames,
+} from '@e2e/fixtures/agentSocket'
+import { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import type {
+  AgentConversation,
+  AgentConversationTurn,
+  RecordedWsEvent,
+} from '@e2e/fixtures/data/agent/agentConversation'
+import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { ExpectedTurn } from '@e2e/fixtures/data/agent/agentConversationExpectations'
+import { RECORDED_EXPECTATIONS } from '@e2e/fixtures/data/agent/agentConversationExpectations'
+import {
+  agentHumanAddBlueprint,
+  agentNestedSubgraphDefinition,
+} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type {
+  SparseIoSubgraph,
+  TupleLinkSubgraph,
+} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { assertAgentReplayNodeContract } from '@e2e/fixtures/utils/agentReplayNodeContract'
+import { mockEmptyAgentThreadList } from '@e2e/fixtures/utils/agentThreadList'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
+import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { TabSwitchLens, WorkspaceStore } from '@e2e/types/globals'
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expect } from '@playwright/test'
-import type { ApplyOutcome, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ListAssetsResponse } from '@comfyorg/ingest-types'
 import { z } from 'zod'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type {
-  ComfyNodeDef,
-  ObjectInfoResponse
-} from '@comfyorg/object-info-parser'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  DOC_PROTOCOL_VERSION,
+  parseServerDocFrame,
+} from '@/workbench/extensions/agent/crdt/docFrameClient'
+import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 import type {
   AgentCancelAccepted,
   AgentMessages,
-  AgentWsEvent
+  AgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import {
-  DOC_PROTOCOL_VERSION,
-  parseServerDocFrame
-} from '@/workbench/extensions/agent/crdt/docFrameClient'
-import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 import type { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
-
-import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
-import { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import {
-  AGENT_FRAME_HANDLED_EVENT,
-  announceHandledAgentFrames
-} from '@e2e/fixtures/agentSocket'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
-import type {
-  ClientDocFrame,
-  HumanOpsHost
-} from '@e2e/fixtures/agentFollowerHostSocket'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import { TestIds } from '@e2e/fixtures/selectors'
-import type {
-  AgentConversation,
-  AgentConversationTurn,
-  RecordedWsEvent
-} from '@e2e/fixtures/data/agent/agentConversation'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
-import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
-import {
-  agentHumanAddBlueprint,
-  agentNestedSubgraphDefinition
-} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
-import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
-import type { ExpectedTurn } from '@e2e/fixtures/data/agent/agentConversationExpectations'
-import { RECORDED_EXPECTATIONS } from '@e2e/fixtures/data/agent/agentConversationExpectations'
-import { mockEmptyAgentThreadList } from '@e2e/fixtures/utils/agentThreadList'
-import type { TabSwitchLens, WorkspaceStore } from '@e2e/types/globals'
-
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
-import { assertAgentReplayNodeContract } from '@e2e/fixtures/utils/agentReplayNodeContract'
-import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
-import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
-import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 export const THREAD_ID = 'e9a2f3d1-7c44-4b2e-9a01-5f6d8c7b3a10'
 // One synthetic message id per turn; the recorded ids never reach the page.
@@ -123,11 +126,11 @@ export interface NodeLens {
 async function attachJson(
   testInfo: TestInfo,
   name: string,
-  value: unknown
+  value: unknown,
 ): Promise<void> {
   await testInfo.attach(name, {
     body: JSON.stringify(value, null, 2),
-    contentType: 'application/json'
+    contentType: 'application/json',
   })
 }
 
@@ -138,7 +141,7 @@ const zProjectedLink = z
     z.union([z.string(), z.number()]),
     z.number(),
     z.union([z.string(), z.number()]),
-    z.number()
+    z.number(),
   ])
   .rest(z.unknown())
 
@@ -153,11 +156,11 @@ const zProjectedNode = z
         z
           .object({
             name: z.string().optional(),
-            widget: z.unknown().optional()
+            widget: z.unknown().optional(),
           })
-          .passthrough()
+          .passthrough(),
       )
-      .optional()
+      .optional(),
   })
   .passthrough()
 
@@ -176,7 +179,7 @@ function collapse(text: string): string {
 async function withTimeout(
   promise: Promise<void>,
   ms: number,
-  message: string
+  message: string,
 ): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
@@ -253,7 +256,7 @@ export class AgentConversationHarness {
     readonly replayTiming: ReplayTiming,
     caseId: string,
     private readonly extraNodeDefs: Record<string, ComfyNodeDef> = {},
-    humanOpsHost: HumanOpsHost = 'hold'
+    humanOpsHost: HumanOpsHost = 'hold',
   ) {
     const { workflow } = conversation
     this.host = new HostDoc(workflow.id, workflow.seed, workflow.catalog)
@@ -261,20 +264,20 @@ export class AgentConversationHarness {
       page,
       workflow.id,
       this.host,
-      humanOpsHost
+      humanOpsHost,
     )
     this.seenIds = new Set(workflow.seed.nodes.map((node) => String(node.id)))
     const expectations = RECORDED_EXPECTATIONS[caseId]
     const recorded = expectations?.length ?? 0
     if (recorded !== conversation.turns.length)
       throw new Error(
-        `agentConversationExpectations.ts records ${recorded} turn(s) for ${caseId}; the recording has ${conversation.turns.length}`
+        `agentConversationExpectations.ts records ${recorded} turn(s) for ${caseId}; the recording has ${conversation.turns.length}`,
       )
     this.expectations = expectations ?? []
     this.panel = page.locator('#agent-panel-root')
     this.streams = this.panel.getByTestId('markdown-stream')
     this.composer = this.panel.getByRole('textbox', {
-      name: AGENT_COMPOSER_LABEL
+      name: AGENT_COMPOSER_LABEL,
     })
     this.summaries = this.panel.getByRole('button', { name: SUMMARY_LABEL })
     this.vueNodes = new VueNodeHelpers(page)
@@ -295,7 +298,7 @@ export class AgentConversationHarness {
     const panelBox = await this.panel.boundingBox()
     const visible = {
       right: panelBox ? Math.min(panelBox.x, viewport.width) : viewport.width,
-      bottom: viewport.height
+      bottom: viewport.height,
     }
     const seen = await Promise.all(
       ids.map(async (id) => {
@@ -307,7 +310,7 @@ export class AgentConversationHarness {
           box.x + box.width <= visible.right &&
           box.y + box.height <= visible.bottom
         return { id, inside }
-      })
+      }),
     )
     return seen
       .filter((node) => !node.inside)
@@ -320,37 +323,37 @@ export class AgentConversationHarness {
     vueNodes: boolean,
     bootAssets: ListAssetsResponse,
     telemetryEnabled: boolean,
-    crdtDebugEnabled: boolean
+    crdtDebugEnabled: boolean,
   ): Promise<void> {
     await this.mockAgentApi()
     await this.hostSocket.install()
     await announceHandledAgentFrames(this.page)
     const objectInfo = this.page.waitForResponse((response) =>
-      new URL(response.url()).pathname.endsWith('/api/object_info')
+      new URL(response.url()).pathname.endsWith('/api/object_info'),
     )
     await bootAgentApp(this.page, agentFlag, {
       vueNodes,
       features: {
         enable_telemetry: telemetryEnabled,
-        'Comfy.Agent.CrdtDebug': crdtDebugEnabled
+        'Comfy.Agent.CrdtDebug': crdtDebugEnabled,
       },
       settings: {
         'Comfy.Graph.CanvasInfo': false,
         'Comfy.NodeSearchBoxImpl': 'default',
-        'Comfy.NodeSearchBoxImpl.FollowCursor': true
+        'Comfy.NodeSearchBoxImpl.FollowCursor': true,
       },
       objectInfo: { ...agentReplayNodeDefs, ...this.extraNodeDefs },
-      assets: bootAssets
+      assets: bootAssets,
     })
     const definitions = (await (await objectInfo).json()) as ObjectInfoResponse
     for (const [type, definition] of Object.entries(definitions))
       this.displayNames.set(type, definition.display_name || definition.name)
     const unregistered = Object.keys(
-      this.conversation.workflow.catalog.types
+      this.conversation.workflow.catalog.types,
     ).filter((type) => !this.displayNames.has(type))
     if (unregistered.length > 0)
       throw new Error(
-        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/fixtures/data/agent/README.md, "Replaying")`
+        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/fixtures/data/agent/README.md, "Replaying")`,
       )
 
     await loadSeedIntoActiveTab(this.page, this.conversation.workflow.seed)
@@ -360,12 +363,12 @@ export class AgentConversationHarness {
   async persistSavedWorkflow(): Promise<void> {
     this.savedWorkflow = await mockSavedWorkflowPersistence(
       this.page,
-      this.conversation.workflow.id
+      this.conversation.workflow.id,
     )
     await mockAgentSavedWorkflowSidebarFile(
       this.page,
       this.conversation.workflow.id,
-      this.savedWorkflow
+      this.savedWorkflow,
     )
   }
 
@@ -381,11 +384,11 @@ export class AgentConversationHarness {
     const errors: string[] = []
     const workflow = await validateComfyWorkflow(
       JSON.parse(content) as unknown,
-      (error) => errors.push(error)
+      (error) => errors.push(error),
     )
     if (!workflow)
       throw new Error(
-        `the saved workflow is not schema-valid: ${errors.join('; ')}`
+        `the saved workflow is not schema-valid: ${errors.join('; ')}`,
       )
     return workflow
   }
@@ -395,7 +398,7 @@ export class AgentConversationHarness {
     if (!content?.includes(search))
       throw new Error(`the saved workflow does not contain "${search}"`)
     this.savedWorkflow?.corruptSavedContent(
-      content.replaceAll(search, replacement)
+      content.replaceAll(search, replacement),
     )
   }
 
@@ -432,14 +435,14 @@ export class AgentConversationHarness {
         receipt,
         attribute,
         cleanupType,
-        handledEvent: AGENT_FRAME_HANDLED_EVENT
-      }
+        handledEvent: AGENT_FRAME_HANDLED_EVENT,
+      },
     )
     try {
       await this.topbar.getTab(0).click()
       await expect(this.page.locator('html')).toHaveAttribute(
         attribute,
-        receipt
+        receipt,
       )
     } finally {
       await this.page.evaluate(
@@ -447,7 +450,7 @@ export class AgentConversationHarness {
           document.dispatchEvent(new CustomEvent(cleanupType))
           document.documentElement.removeAttribute(attribute)
         },
-        { attribute, cleanupType }
+        { attribute, cleanupType },
       )
     }
   }
@@ -467,7 +470,7 @@ export class AgentConversationHarness {
 
   private async waitForRecordedOffset(
     startedAt: number,
-    offset: number | undefined
+    offset: number | undefined,
   ): Promise<void> {
     if (this.replayTiming !== 'recorded' || offset === undefined) return
 
@@ -481,12 +484,12 @@ export class AgentConversationHarness {
 
   async replayResponse(
     turn = 0,
-    options: ReplayResponseOptions = {}
+    options: ReplayResponseOptions = {},
   ): Promise<void> {
     const startedAt = Date.now()
     const response = this.conversation.turns[turn].response
     const firstGraphOps = response.findIndex(
-      (entry) => entry.kind === 'graph_ops'
+      (entry) => entry.kind === 'graph_ops',
     )
     for (const [index, entry] of response.entries()) {
       await this.waitForRecordedOffset(startedAt, entry.at_ms)
@@ -500,7 +503,7 @@ export class AgentConversationHarness {
         else
           await this.sendHostFrame(
             this.host.apply(entry.ops),
-            options.waitForGraphOpsDelivery?.(entry.ops) === true
+            options.waitForGraphOpsDelivery?.(entry.ops) === true,
           )
         for (const id of Object.keys(this.host.graph().nodes))
           this.seenIds.add(id)
@@ -527,7 +530,7 @@ export class AgentConversationHarness {
     await this.hostSocket.waitForSubscribe()
     this.hostSocket.send(this.host.apply(ops))
     const addedNodeIds = ops.flatMap((op) =>
-      op.op === 'add_node' && op.node_id != null ? [String(op.node_id)] : []
+      op.op === 'add_node' && op.node_id != null ? [String(op.node_id)] : [],
     )
     await expect
       .poll(() =>
@@ -535,7 +538,7 @@ export class AgentConversationHarness {
           const graph = window.app!.graph
           const renderedIds = new Set(graph._nodes.map(({ id }) => String(id)))
           return ids.filter((id) => !renderedIds.has(id))
-        }, addedNodeIds)
+        }, addedNodeIds),
       )
       .toEqual([])
   }
@@ -543,7 +546,7 @@ export class AgentConversationHarness {
   private async panelCounts(): Promise<PanelCounts> {
     return {
       streams: await this.streams.count(),
-      summaries: await this.summaries.count()
+      summaries: await this.summaries.count(),
     }
   }
 
@@ -560,29 +563,29 @@ export class AgentConversationHarness {
   // through that request.
   private async stopTurn(turn: number): Promise<void> {
     const accepted = new Promise<void>((resolve) =>
-      this.cancelWaiters.set(turnId(turn), resolve)
+      this.cancelWaiters.set(turnId(turn), resolve),
     )
     await this.panel.getByRole('button', { name: STOP_LABEL }).click()
     await withTimeout(
       accepted,
       CANCEL_TIMEOUT,
-      'the panel never cancelled the stopped turn'
+      'the panel never cancelled the stopped turn',
     )
   }
 
   async waitForTurnComplete(): Promise<void> {
     await expect(
-      this.panel.getByRole('button', { name: SEND_LABEL })
+      this.panel.getByRole('button', { name: SEND_LABEL }),
     ).toBeVisible()
     await expect(
-      this.panel.getByRole('button', { name: STOP_LABEL })
+      this.panel.getByRole('button', { name: STOP_LABEL }),
     ).toHaveCount(0)
   }
 
   private recordWidgetOp(
     graph: ReturnType<HostDoc['graph']>,
     op: RecordedGraphOperation,
-    latest: Map<string, RecordedWidgetValue>
+    latest: Map<string, RecordedWidgetValue>,
   ): void {
     if (op.op !== 'set_widget' || typeof op.widget !== 'string') return
     const nodeId = String(op.node_id)
@@ -608,7 +611,7 @@ export class AgentConversationHarness {
 
   private async expectWidgetValuesReplayed(throughTurn: number): Promise<void> {
     for (const { nodeId, widget, value } of this.recordedWidgetValues(
-      throughTurn
+      throughTurn,
     )) {
       const field = this.vueNodes
         .getNodeLocator(nodeId)
@@ -633,8 +636,8 @@ export class AgentConversationHarness {
         fromNode: String(link.origin_id),
         fromSlot: link.origin_slot,
         toNode: String(link.target_id),
-        toSlot: link.target_slot
-      }))
+        toSlot: link.target_slot,
+      })),
     )
     return links.sort(byLinkKey)
   }
@@ -644,7 +647,7 @@ export class AgentConversationHarness {
   // as a user reads them once the turn's work summary is open.
   private async expectTurnRendered(
     turn: number,
-    before: PanelCounts
+    before: PanelCounts,
   ): Promise<void> {
     const expected = this.expectations[turn]
     const apiBase = new URL('/api', this.page.url()).href.replace(/\/+$/, '')
@@ -652,14 +655,14 @@ export class AgentConversationHarness {
     await expect
       .poll(async () =>
         collapse(
-          (await this.streams.allInnerTexts()).slice(before.streams).join(' ')
-        )
+          (await this.streams.allInnerTexts()).slice(before.streams).join(' '),
+        ),
       )
       .toBe(text)
 
     const rows = expected.groups.flat()
     await expect(this.summaries).toHaveCount(
-      before.summaries + (rows.length > 0 ? 1 : 0)
+      before.summaries + (rows.length > 0 ? 1 : 0),
     )
     if (rows.length === 0) return
     const summary = this.summaries.nth(before.summaries)
@@ -698,10 +701,10 @@ export class AgentConversationHarness {
               control instanceof HTMLTextAreaElement
                 ? control.value
                 : row.textContent.trim(),
-            invalid: row.querySelector('[aria-invalid="true"]') !== null
+            invalid: row.querySelector('[aria-invalid="true"]') !== null,
           }
         }),
-      TestIds.widgets.layoutFieldLabel
+      TestIds.widgets.layoutFieldLabel,
     )
   }
 
@@ -720,7 +723,7 @@ export class AgentConversationHarness {
   // Every other node, and every other caller, keeps the full contract check.
   async expectCanvasReplayed(
     throughTurn: number,
-    skipTitleCheckForNodeIds: ReadonlySet<string> = new Set()
+    skipTitleCheckForNodeIds: ReadonlySet<string> = new Set(),
   ): Promise<void> {
     const projected = this.host.projection()
     const nodes = projected.nodes.map((node) => zProjectedNode.parse(node))
@@ -741,11 +744,11 @@ export class AgentConversationHarness {
       const expectedTitle = assertAgentReplayNodeContract(
         node,
         this.displayNames.get(node.type),
-        materialized
+        materialized,
       )
       if (!skipTitleCheckForNodeIds.has(id))
         await expect(locator.getByTestId('node-title')).toHaveText(
-          expectedTitle
+          expectedTitle,
         )
     }
     await expect(this.page.getByTestId('node-title')).toHaveCount(nodes.length)
@@ -758,7 +761,7 @@ export class AgentConversationHarness {
         fromNode: String(fromNode),
         fromSlot,
         toNode: String(toNode),
-        toSlot
+        toSlot,
       }
     })
     const links = await this.page.evaluate(
@@ -776,26 +779,26 @@ export class AgentConversationHarness {
         targetInputNames: Object.fromEntries(
           nodes.map((node) => [
             String(node.id),
-            node.inputs?.map((input) => input.name) ?? []
-          ])
-        )
-      }
+            node.inputs?.map((input) => input.name) ?? [],
+          ]),
+        ),
+      },
     )
     links.sort(byLinkKey)
     await expect.poll(() => this.renderedLinks()).toEqual(links)
     for (const link of links) {
       await expect(
-        this.vueNodes.getOutputSlotRow(link.fromNode, link.fromSlot)
+        this.vueNodes.getOutputSlotRow(link.fromNode, link.fromSlot),
       ).toHaveClass(/lg-slot--connected/)
       const targetHasWidget = await this.page.evaluate(
         ({ nodeId, slot }) =>
           window.app?.graph.getNodeById(nodeId as NodeId)?.inputs[slot]
             ?.widget != null,
-        { nodeId: link.toNode, slot: link.toSlot }
+        { nodeId: link.toNode, slot: link.toSlot },
       )
       if (!targetHasWidget)
         await expect(
-          this.vueNodes.getInputSlotRow(link.toNode, link.toSlot)
+          this.vueNodes.getInputSlotRow(link.toNode, link.toSlot),
         ).toHaveClass(/lg-slot--connected/)
     }
   }
@@ -813,8 +816,8 @@ export class AgentConversationHarness {
           body: JSON.stringify({
             thread_id: THREAD_ID,
             message_id: turnId(this.postedTurns - 1),
-            workflow_id: this.conversation.workflow.id
-          })
+            workflow_id: this.conversation.workflow.id,
+          }),
         })
       }
       const history: AgentMessages = []
@@ -822,7 +825,7 @@ export class AgentConversationHarness {
     })
     await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
       const target = /\/threads\/([^/]+)\/messages\/([^/]+)\/cancel/.exec(
-        route.request().url()
+        route.request().url(),
       )
       const release =
         target === null || target[1] !== THREAD_ID
@@ -830,28 +833,28 @@ export class AgentConversationHarness {
           : this.cancelWaiters.get(target[2])
       if (release === undefined) return route.fulfill({ status: 404 })
       release()
-      const cancelled: AgentCancelAccepted = { status: 'cancelling' }
-      return route.fulfill(jsonRoute(cancelled))
+      const canceled: AgentCancelAccepted = { status: 'cancelling' }
+      return route.fulfill(jsonRoute(canceled))
     })
     await page.route('**/api/workflows**', (route) =>
       route.fulfill(
         jsonRoute({
           data: [],
-          pagination: { has_more: false, limit: 100, offset: 0, total: 0 }
-        })
-      )
+          pagination: { has_more: false, limit: 100, offset: 0, total: 0 },
+        }),
+      ),
     )
   }
 
   private stampTurn(event: RecordedWsEvent, turn: number): AgentWsEvent {
     const stamped = {
       type: event.type,
-      data: { ...event.data, message_id: turnId(turn), thread_id: THREAD_ID }
+      data: { ...event.data, message_id: turnId(turn), thread_id: THREAD_ID },
     }
     const parsed = parseAgentWsEvent(stamped)
     if (!parsed.success)
       throw new Error(
-        `recorded ${event.type} frame is not a valid agent event: ${parsed.error.message}`
+        `recorded ${event.type} frame is not a valid agent event: ${parsed.error.message}`,
       )
     return parsed.data
   }
@@ -868,14 +871,14 @@ export class AgentConversationHarness {
     seed.groups = []
     this.hostSocket.addWorkflow(
       workflowId,
-      new HostDoc(workflowId, seed, this.conversation.workflow.catalog)
+      new HostDoc(workflowId, seed, this.conversation.workflow.catalog),
     )
   }
 
   /** Opens an empty workflow whose first subscribe ack is held. */
   async activateEmptyWorkflowBeforeSubscribeAck(
     workflowId: string,
-    name: string
+    name: string,
   ): Promise<void> {
     this.addEmptyWorkflow(workflowId)
     await this.activateWorkflowBeforeSubscribeAck(workflowId, name)
@@ -884,18 +887,18 @@ export class AgentConversationHarness {
   /** Makes an open workflow's tab active and holds its subscribe ack. */
   async activateWorkflowBeforeSubscribeAck(
     workflowId: string,
-    name: string
+    name: string,
   ): Promise<void> {
     this.hostSocket.pauseSubscribes(workflowId)
     const subscribesSent = () =>
       this.clientDocFrames().filter(
         (frame) =>
-          frame.type === 'doc_subscribe' && frame.workflowId === workflowId
+          frame.type === 'doc_subscribe' && frame.workflowId === workflowId,
       ).length
     const sent = subscribesSent()
     this.hostSocket.send({
       type: 'agent_active_tab',
-      data: { workflow_id: workflowId, name }
+      data: { workflow_id: workflowId, name },
     })
     await expect(this.topbar.getActiveTab()).toContainText(name)
     await expect.poll(subscribesSent).toBeGreaterThanOrEqual(sent + 1)
@@ -906,7 +909,7 @@ export class AgentConversationHarness {
     const subscribes = this.subscribeCount(workflowId)
     this.hostSocket.send({
       type: 'agent_active_tab',
-      data: { workflow_id: workflowId, name }
+      data: { workflow_id: workflowId, name },
     })
     await expect(this.topbar.getActiveTab()).toContainText(name)
     await expect
@@ -919,13 +922,13 @@ export class AgentConversationHarness {
    * when it moves on before the first tab has opened.
    */
   announceEmptyWorkflows(
-    workflows: readonly { workflowId: string; name: string }[]
+    workflows: readonly { workflowId: string; name: string }[],
   ): void {
     for (const { workflowId } of workflows) this.addEmptyWorkflow(workflowId)
     for (const { workflowId, name } of workflows)
       this.hostSocket.send({
         type: 'agent_active_tab',
-        data: { workflow_id: workflowId, name }
+        data: { workflow_id: workflowId, name },
       })
   }
 
@@ -941,8 +944,8 @@ export class AgentConversationHarness {
         workflow_id: workflowId,
         seq: 1,
         lineage_seq: 1,
-        actor: 'system:test-reset'
-      }
+        actor: 'system:test-reset',
+      },
     })
   }
 
@@ -951,22 +954,23 @@ export class AgentConversationHarness {
     const { id, name } = this.conversation.workflow
     this.hostSocket.pauseSubscribes(id)
     const sent = this.clientDocFrames().filter(
-      (frame) => frame.type === 'doc_subscribe' && frame.workflowId === id
+      (frame) => frame.type === 'doc_subscribe' && frame.workflowId === id,
     ).length
     this.hostSocket.send({
       type: 'agent_active_tab',
-      data: { workflow_id: id, name }
+      data: { workflow_id: id, name },
     })
     await expect
       .poll(
         () =>
           this.clientDocFrames().filter(
-            (frame) => frame.type === 'doc_subscribe' && frame.workflowId === id
-          ).length
+            (frame) =>
+              frame.type === 'doc_subscribe' && frame.workflowId === id,
+          ).length,
       )
       .toBeGreaterThanOrEqual(sent + 1)
     await expect(
-      this.topbar.getTab(0).and(this.topbar.getActiveTab())
+      this.topbar.getTab(0).and(this.topbar.getActiveTab()),
     ).toBeVisible()
   }
 
@@ -1009,6 +1013,18 @@ export class AgentConversationHarness {
     return this.hostSocket.releaseHeldClientOps().length
   }
 
+  /** Sends held batches and a host write as one update; returns the ack sender. */
+  async releaseHeldHumanOpsBehindHostWrite(
+    operations: RecordedGraphOperation[],
+  ): Promise<() => void> {
+    const { update, results } =
+      this.hostSocket.judgeHeldClientOpsWith(operations)
+    await this.sendHostFrame(update, true)
+    return () => {
+      for (const result of results) this.hostSocket.send(result)
+    }
+  }
+
   // A host-side edit outside the recording, pushed as one `doc_update`. The
   // follower applies frames in order, so a rendered effect of this edit
   // proves every earlier frame (a catch-up included) has been applied too.
@@ -1032,8 +1048,8 @@ export class AgentConversationHarness {
       {
         op: 'delete_node',
         node_id: nodeId,
-        removed_links: removedLinkIds
-      }
+        removed_links: removedLinkIds,
+      },
     ])
   }
 
@@ -1044,7 +1060,7 @@ export class AgentConversationHarness {
 
   /** Holds `threadId`'s transcript reads until `release` is called. */
   async holdTranscript(
-    threadId: string
+    threadId: string,
   ): Promise<{ requested: Promise<void>; release: () => void }> {
     let release!: () => void
     let reached!: () => void
@@ -1057,7 +1073,7 @@ export class AgentConversationHarness {
         reached()
         await held
         return route.fallback()
-      }
+      },
     )
     return { requested, release }
   }
@@ -1066,7 +1082,7 @@ export class AgentConversationHarness {
   serveWorkflow(workflowId: string, seed: WorkflowJSON): void {
     this.hostSocket.addWorkflow(
       workflowId,
-      new HostDoc(workflowId, seed, this.conversation.workflow.catalog)
+      new HostDoc(workflowId, seed, this.conversation.workflow.catalog),
     )
   }
 
@@ -1092,7 +1108,7 @@ export class AgentConversationHarness {
 
   async humanAddNodeBaseVersion(
     workflowId: string,
-    nodeId: string
+    nodeId: string,
   ): Promise<number> {
     const find = () => {
       for (const frame of this.humanOpFrames()) {
@@ -1127,7 +1143,7 @@ export class AgentConversationHarness {
 
   private graphNodeIds(): Promise<string[]> {
     return this.page.evaluate(() =>
-      window.app!.graph.nodes.map((node) => String(node.id))
+      window.app!.graph.nodes.map((node) => String(node.id)),
     )
   }
 
@@ -1142,7 +1158,7 @@ export class AgentConversationHarness {
         window.app!.graph.add(node)
         return String(node.id)
       },
-      [type, position] as const
+      [type, position] as const,
     )
   }
 
@@ -1150,29 +1166,32 @@ export class AgentConversationHarness {
   // the blueprint's nodes and definitions pasted through `_deserializeItems`.
   addBlueprint(
     promoteText: boolean,
-    position: [number, number]
+    position: [number, number],
   ): Promise<string> {
     return this.page.evaluate(
       ([bp, pos]) => {
         const items: object = {
           nodes: bp.nodes,
-          subgraphs: bp.definitions?.subgraphs
+          subgraphs: bp.definitions?.subgraphs,
         }
         const results = window.app!.canvas._deserializeItems(items, {
-          position: [pos[0], pos[1]]
+          position: [pos[0], pos[1]],
         })
         const node = results?.nodes.values().next().value
         if (!node) throw new Error('the blueprint paste produced no node')
         return String(node.id)
       },
-      [agentHumanAddBlueprint(promoteText), position] as const
+      [agentHumanAddBlueprint(promoteText), position] as const,
     )
   }
 
-  pushNestedDefinition(): void {
-    this.hostSocket.send(
-      this.host.seedDefinition(agentNestedSubgraphDefinition())
-    )
+  pushNestedDefinition(
+    definition:
+      | ExportedSubgraph
+      | TupleLinkSubgraph
+      | SparseIoSubgraph = agentNestedSubgraphDefinition(),
+  ): void {
+    this.hostSocket.send(this.host.seedDefinition(definition))
   }
 
   // A frontend-only node added the way a person actually adds one: the node
@@ -1198,7 +1217,7 @@ export class AgentConversationHarness {
         ghostNodeId === null
           ? null
           : app.graph.nodes.find(
-              (node) => String(node.id) === String(ghostNodeId)
+              (node) => String(node.id) === String(ghostNodeId),
             )
       return Boolean(ghostNode?.flags.ghost)
     })
@@ -1207,7 +1226,7 @@ export class AgentConversationHarness {
     if (!canvasBounds) throw new Error('the graph canvas is not visible')
     await this.comfyPage.canvasOps.click({
       x: position.x - canvasBounds.x,
-      y: position.y - canvasBounds.y
+      y: position.y - canvasBounds.y,
     })
     const after = await this.graphNodeIds()
     const [added] = after.filter((id) => !before.has(id))
@@ -1228,7 +1247,7 @@ export class AgentConversationHarness {
         name: 'TabSwitchLens',
         afterLoadGraph() {
           lens.afterLoad.push(app.graph.nodes.map((node) => String(node.id)))
-        }
+        },
       })
       app.rootGraph.events.addEventListener('node:removed', (event) => {
         lens.removed.push(String(event.detail.node.id))
@@ -1245,9 +1264,9 @@ export class AgentConversationHarness {
         serialized: app.graph.serialize().nodes.map((node) => String(node.id)),
         activeState:
           store.workflow.activeWorkflow?.changeTracker.activeState.nodes.map(
-            (node) => String(node.id)
+            (node) => String(node.id),
           ) ?? [],
-        observer: window.__tabSwitchLens ?? null
+        observer: window.__tabSwitchLens ?? null,
       }
     })
   }
@@ -1261,16 +1280,16 @@ export class AgentConversationHarness {
     await attachJson(
       testInfo,
       `${phase}-client-doc-frames`,
-      this.clientDocFrames()
+      this.clientDocFrames(),
     )
     await attachJson(
       testInfo,
       `${phase}-human-op-outcomes`,
-      this.humanOpOutcomes()
+      this.humanOpOutcomes(),
     )
     await testInfo.attach(`${phase}.png`, {
       body: await this.page.screenshot(),
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
     return lens
   }
@@ -1288,20 +1307,20 @@ export class AgentConversationHarness {
   async waitForPendingFrames(
     nodeId: string,
     widget: string,
-    marker: string
+    marker: string,
   ): Promise<void> {
     this.pushHostOps([
-      { op: 'set_widget', node_id: Number(nodeId), widget, value: marker }
+      { op: 'set_widget', node_id: Number(nodeId), widget, value: marker },
     ])
     await expect(
-      this.vueNodes.getNodeLocator(nodeId).getByLabel(widget, { exact: true })
+      this.vueNodes.getNodeLocator(nodeId).getByLabel(widget, { exact: true }),
     ).toHaveValue(marker)
   }
 
   // A recorded tab switch parks the viewport at the origin, hiding node headers above the top edge.
   async fitCanvasToGraph(): Promise<void> {
     await this.page.evaluate(() =>
-      window.app!.extensionManager.command.execute('Comfy.Canvas.FitView')
+      window.app!.extensionManager.command.execute('Comfy.Canvas.FitView'),
     )
     await nextFrame(this.page)
   }
@@ -1309,7 +1328,7 @@ export class AgentConversationHarness {
   async switchAwayAndBack(
     nodeId: string,
     widget: string,
-    expectedValue?: string
+    expectedValue?: string,
   ): Promise<void> {
     const tabs = this.topbar.tabs
     await expect(tabs).toHaveCount(1)
@@ -1320,17 +1339,19 @@ export class AgentConversationHarness {
     const subscribes = this.subscribeCount()
     await this.topbar.getTab(0).click()
     await expect(
-      this.topbar.getTab(0).and(this.topbar.getActiveTab())
+      this.topbar.getTab(0).and(this.topbar.getActiveTab()),
     ).toBeVisible()
     await expect.poll(() => this.subscribeCount()).toBe(subscribes + 1)
     if (expectedValue !== undefined)
       await expect(
-        this.vueNodes.getNodeLocator(nodeId).getByLabel(widget, { exact: true })
+        this.vueNodes
+          .getNodeLocator(nodeId)
+          .getByLabel(widget, { exact: true }),
       ).toHaveValue(expectedValue)
     await this.waitForPendingFrames(
       nodeId,
       widget,
-      'tab return catch-up landed'
+      'tab return catch-up landed',
     )
   }
 
@@ -1359,7 +1380,7 @@ export class AgentConversationHarness {
     await this.page.evaluate(() => {
       for (const storage of [localStorage, sessionStorage]) {
         const workflowKeys = Object.keys(storage).filter((key) =>
-          key.startsWith('Comfy.Workflow.')
+          key.startsWith('Comfy.Workflow.'),
         )
         for (const key of workflowKeys) storage.removeItem(key)
       }
@@ -1368,7 +1389,7 @@ export class AgentConversationHarness {
     await this.page.waitForFunction(() => window.app?.extensionManager)
     await this.page.getByTestId(TestIds.app.loadingOverlay).waitFor({
       state: 'hidden',
-      timeout: PANEL_MOUNT_TIMEOUT
+      timeout: PANEL_MOUNT_TIMEOUT,
     })
     await settings.setSetting('Comfy.Workflow.Persist', persist)
     await settings.setSetting('Comfy.Window.UnloadConfirmation', confirm)
@@ -1410,7 +1431,7 @@ export class AgentConversationHarness {
       node_id: nodeId,
       widget,
       value,
-      old: value
+      old: value,
     } satisfies GraphOperation
     const frame = this.host.apply([operation])
     await this.sendHostFrame(frame, true)
@@ -1420,7 +1441,7 @@ export class AgentConversationHarness {
     const workflowId = this.conversation.workflow.id
     const dropped = await this.runWorkflowScopeAction({
       kind: 'drop',
-      workflowId
+      workflowId,
     })
     if (!dropped)
       throw new Error(`no bound tab path for workflow ${workflowId}`)
@@ -1442,12 +1463,12 @@ export class AgentConversationHarness {
 
   async isRecoveryGraphUnchanged(): Promise<boolean> {
     return await this.page.evaluate(
-      () => window.__agentRecoveryGraph === window.app?.rootGraph
+      () => window.__agentRecoveryGraph === window.app?.rootGraph,
     )
   }
 
   private async runWorkflowScopeAction(
-    action: WorkflowScopeAction
+    action: WorkflowScopeAction,
   ): Promise<DroppedWorkflowScope | undefined> {
     if (action.kind === 'drop')
       return await this.dropWorkflowScopeInPage(action)
@@ -1456,7 +1477,7 @@ export class AgentConversationHarness {
   }
 
   private async dropWorkflowScopeInPage(
-    action: Extract<WorkflowScopeAction, { kind: 'drop' }>
+    action: Extract<WorkflowScopeAction, { kind: 'drop' }>,
   ): Promise<DroppedWorkflowScope> {
     return await this.page.evaluate((workflowId) => {
       const isBinding = (value: unknown): value is WorkflowBindingActions =>
@@ -1493,7 +1514,7 @@ export class AgentConversationHarness {
   }
 
   private async restoreWorkflowScopeInPage(
-    action: Extract<WorkflowScopeAction, { kind: 'restore' }>
+    action: Extract<WorkflowScopeAction, { kind: 'restore' }>,
   ): Promise<void> {
     await this.page.evaluate((action) => {
       const isWorkflowLookup = (value: unknown): value is WorkflowLookup =>
@@ -1516,7 +1537,7 @@ export class AgentConversationHarness {
 
   private async sendHostFrame(
     frame: HostFrame,
-    waitForDelivery = false
+    waitForDelivery = false,
   ): Promise<void> {
     if (!waitForDelivery) {
       this.hostSocket.send(frame)
@@ -1556,29 +1577,29 @@ export class AgentConversationHarness {
         }
         document.addEventListener(handledEvent, recordReceipt)
         document.addEventListener(cleanupType, removeReceiptListener, {
-          once: true
+          once: true,
         })
       },
       {
         receipt,
         workflowId: parsedFrame.data.workflowId,
         seq: parsedFrame.data.seq,
-        handledEvent: AGENT_FRAME_HANDLED_EVENT
-      }
+        handledEvent: AGENT_FRAME_HANDLED_EVENT,
+      },
     )
     try {
       this.hostSocket.send(frame)
       await expect(this.page.locator('html')).toHaveAttribute(
         'data-agent-crdt-update-receipt',
-        receipt
+        receipt,
       )
     } finally {
       await this.page.evaluate((receipt) => {
         document.dispatchEvent(
-          new CustomEvent(`agent-crdt-update-cleanup-${receipt}`)
+          new CustomEvent(`agent-crdt-update-cleanup-${receipt}`),
         )
         document.documentElement.removeAttribute(
-          'data-agent-crdt-update-receipt'
+          'data-agent-crdt-update-receipt',
         )
       }, receipt)
     }
@@ -1592,7 +1613,7 @@ function defaultReplayTiming(): ReplayTiming {
   if (value === undefined || value === 'immediate') return 'immediate'
   if (value === 'recorded') return 'recorded'
   throw new Error(
-    `AGENT_REPLAY_TIMING must be immediate or recorded, got ${value}`
+    `AGENT_REPLAY_TIMING must be immediate or recorded, got ${value}`,
   )
 }
 
@@ -1631,7 +1652,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
   viewport: VIEWPORT,
   video: {
     mode: process.env.RECORD_VIDEO === 'true' ? 'on' : 'off',
-    size: VIEWPORT
+    size: VIEWPORT,
   },
   agentConversation: async (
     {
@@ -1645,22 +1666,22 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
       bootAssets,
       telemetryEnabled,
       crdtDebugEnabled,
-      seedPassthrough
+      seedPassthrough,
     },
     use,
-    testInfo
+    testInfo,
   ) => {
     if (conversationCase.length === 0)
       throw new Error('test.use({ conversationCase }) names the conversation')
     const vueNodes = testInfo.tags.includes(VUE_NODES_TAG)
     if (!vueNodes)
       throw new Error(
-        `a conversation replay is judged on Vue nodes; tag the test ${VUE_NODES_TAG}`
+        `a conversation replay is judged on Vue nodes; tag the test ${VUE_NODES_TAG}`,
       )
     const conversation = loadAgentConversation(conversationCase)
     conversation.workflow.seed = {
       ...conversation.workflow.seed,
-      ...seedPassthrough
+      ...seedPassthrough,
     }
     const harness = new AgentConversationHarness(
       page,
@@ -1669,15 +1690,15 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
       replayTiming,
       conversationCase,
       extraNodeDefs,
-      humanOpsHost
+      humanOpsHost,
     )
     await harness.boot(
       agentFlagEnabled,
       vueNodes,
       bootAssets,
       telemetryEnabled,
-      crdtDebugEnabled
+      crdtDebugEnabled,
     )
     await use(harness)
-  }
+  },
 })

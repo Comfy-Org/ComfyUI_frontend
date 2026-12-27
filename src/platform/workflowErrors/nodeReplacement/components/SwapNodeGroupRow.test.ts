@@ -1,12 +1,13 @@
-import { getActivePinia } from 'pinia'
-import { fromAny } from '@total-typescript/shoehorn'
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { SwapNodeGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import type { SwapNodeGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
+
 import SwapNodeGroupRow from './SwapNodeGroupRow.vue'
 
 const i18n = createI18n({
@@ -15,24 +16,24 @@ const i18n = createI18n({
   messages: {
     en: {
       g: {
-        nodesCount: '{count} node | {count} nodes'
+        nodesCount: '{count} node | {count} nodes',
       },
       rightSidePanel: {
         locateNode: 'Locate node on canvas',
         missingNodePacks: {
           collapse: 'Collapse',
-          expand: 'Expand'
-        }
+          expand: 'Expand',
+        },
       },
       nodeReplacement: {
         willBeReplacedBy: 'This node will be replaced by:',
         replaceNode: 'Replace Node',
-        unknownNode: 'Unknown'
-      }
-    }
+        unknownNode: 'Unknown',
+      },
+    },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function makeGroup(overrides: Partial<SwapNodeGroup> = {}): SwapNodeGroup {
@@ -41,9 +42,9 @@ function makeGroup(overrides: Partial<SwapNodeGroup> = {}): SwapNodeGroup {
     newNodeId: 'NewNodeType',
     nodeTypes: [
       { type: 'OldNodeType', nodeId: '1', isReplaceable: true },
-      { type: 'OldNodeType', nodeId: '2', isReplaceable: true }
+      { type: 'OldNodeType', nodeId: '2', isReplaceable: true },
     ],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -52,19 +53,19 @@ function renderRow(
     group: SwapNodeGroup
     'onLocate-node': (nodeId: string) => void
     onReplace: (group: SwapNodeGroup) => void
-  }> = {}
+  }> = {},
 ) {
   return render(SwapNodeGroupRow, {
     props: {
       group: makeGroup(),
-      ...props
+      ...props,
     },
     global: {
       plugins: [getActivePinia()!, i18n],
       stubs: {
-        TransitionCollapse: { template: '<div><slot /></div>' }
-      }
-    }
+        TransitionCollapse: { template: '<div><slot /></div>' },
+      },
+    },
   })
 }
 
@@ -89,7 +90,7 @@ describe('SwapNodeGroupRow', () => {
 
     it('shows "Unknown" when newNodeId is undefined', () => {
       const { container } = renderRow({
-        group: makeGroup({ newNodeId: undefined })
+        group: makeGroup({ newNodeId: undefined }),
       })
       expect(container.textContent).toContain('Unknown')
     })
@@ -97,7 +98,7 @@ describe('SwapNodeGroupRow', () => {
     it('renders "Replace Node" button', () => {
       renderRow()
       expect(
-        screen.getByRole('button', { name: /Replace Node/ })
+        screen.getByRole('button', { name: /Replace Node/ }),
       ).toBeInTheDocument()
     })
   })
@@ -106,7 +107,7 @@ describe('SwapNodeGroupRow', () => {
     it('starts collapsed — node list not visible', () => {
       renderRow()
       expect(
-        screen.queryByRole('button', { name: 'Locate node on canvas' })
+        screen.queryByRole('button', { name: 'Locate node on canvas' }),
       ).not.toBeInTheDocument()
     })
 
@@ -114,10 +115,10 @@ describe('SwapNodeGroupRow', () => {
       const user = userEvent.setup()
       renderRow()
       await user.click(
-        screen.getByRole('button', { name: 'Expand OldNodeType' })
+        screen.getByRole('button', { name: 'Expand OldNodeType' }),
       )
       expect(
-        screen.getAllByRole('button', { name: 'Locate node on canvas' })
+        screen.getAllByRole('button', { name: 'Locate node on canvas' }),
       ).toHaveLength(2)
     })
 
@@ -125,16 +126,16 @@ describe('SwapNodeGroupRow', () => {
       const user = userEvent.setup()
       renderRow()
       await user.click(
-        screen.getByRole('button', { name: 'Expand OldNodeType' })
+        screen.getByRole('button', { name: 'Expand OldNodeType' }),
       )
       expect(
-        screen.getAllByRole('button', { name: 'Locate node on canvas' })
+        screen.getAllByRole('button', { name: 'Locate node on canvas' }),
       ).toHaveLength(2)
       await user.click(
-        screen.getByRole('button', { name: 'Collapse OldNodeType' })
+        screen.getByRole('button', { name: 'Collapse OldNodeType' }),
       )
       expect(
-        screen.queryByRole('button', { name: 'Locate node on canvas' })
+        screen.queryByRole('button', { name: 'Locate node on canvas' }),
       ).not.toBeInTheDocument()
     })
 
@@ -142,14 +143,14 @@ describe('SwapNodeGroupRow', () => {
       const user = userEvent.setup()
       renderRow()
       const titleButton = screen.getByRole('button', {
-        name: 'Expand OldNodeType'
+        name: 'Expand OldNodeType',
       })
       expect(titleButton).toHaveAttribute('aria-expanded', 'false')
 
       await user.click(titleButton)
 
       const collapseButton = screen.getByRole('button', {
-        name: 'Collapse OldNodeType'
+        name: 'Collapse OldNodeType',
       })
       expect(collapseButton).toHaveAttribute('aria-expanded', 'true')
     })
@@ -168,19 +169,19 @@ describe('SwapNodeGroupRow', () => {
           nodeTypes: [
             { type: 'GroupedNodeType', nodeId: '10', isReplaceable: true },
             { type: 'GroupedNodeType', nodeId: '20', isReplaceable: true },
-            { type: 'GroupedNodeType', nodeId: '30', isReplaceable: true }
-          ]
-        })
+            { type: 'GroupedNodeType', nodeId: '30', isReplaceable: true },
+          ],
+        }),
       })
       expect(screen.queryByRole('list')).not.toBeInTheDocument()
 
       await expand()
 
       expect(
-        within(screen.getByRole('list')).getAllByRole('listitem')
+        within(screen.getByRole('list')).getAllByRole('listitem'),
       ).toHaveLength(3)
       expect(
-        within(screen.getByRole('list')).getAllByText('GroupedNodeType')
+        within(screen.getByRole('list')).getAllByText('GroupedNodeType'),
       ).toHaveLength(3)
     })
 
@@ -188,7 +189,7 @@ describe('SwapNodeGroupRow', () => {
       renderRow()
       await expand()
       expect(
-        screen.getAllByRole('button', { name: 'Locate node on canvas' })
+        screen.getAllByRole('button', { name: 'Locate node on canvas' }),
       ).toHaveLength(2)
     })
 
@@ -197,13 +198,13 @@ describe('SwapNodeGroupRow', () => {
         group: makeGroup({
           nodeTypes: fromAny<MissingNodeType[], unknown>([
             { type: 'NoIdNode', isReplaceable: true },
-            { type: 'OtherNoIdNode', isReplaceable: true }
-          ])
-        })
+            { type: 'OtherNoIdNode', isReplaceable: true },
+          ]),
+        }),
       })
       await expand()
       expect(
-        screen.queryByRole('button', { name: 'Locate node on canvas' })
+        screen.queryByRole('button', { name: 'Locate node on canvas' }),
       ).not.toBeInTheDocument()
     })
 
@@ -213,23 +214,23 @@ describe('SwapNodeGroupRow', () => {
           type: 'MixedNodeType',
           nodeTypes: fromAny<MissingNodeType[], unknown>([
             { type: 'MixedNodeType', nodeId: '10', isReplaceable: true },
-            { type: 'MixedNodeType', isReplaceable: true }
-          ])
-        })
+            { type: 'MixedNodeType', isReplaceable: true },
+          ]),
+        }),
       })
 
       await expand()
 
       expect(
-        within(screen.getByRole('list')).getAllByText('MixedNodeType')
+        within(screen.getByRole('list')).getAllByText('MixedNodeType'),
       ).toHaveLength(2)
       expect(
         within(screen.getByRole('list')).getAllByRole('button', {
-          name: 'MixedNodeType'
-        })
+          name: 'MixedNodeType',
+        }),
       ).toHaveLength(1)
       expect(
-        screen.getAllByRole('button', { name: 'Locate node on canvas' })
+        screen.getAllByRole('button', { name: 'Locate node on canvas' }),
       ).toHaveLength(1)
     })
   })
@@ -240,10 +241,10 @@ describe('SwapNodeGroupRow', () => {
       const user = userEvent.setup()
       renderRow({ 'onLocate-node': onLocateNode })
       await user.click(
-        screen.getByRole('button', { name: 'Expand OldNodeType' })
+        screen.getByRole('button', { name: 'Expand OldNodeType' }),
       )
       const locateBtns = screen.getAllByRole('button', {
-        name: 'Locate node on canvas'
+        name: 'Locate node on canvas',
       })
       await user.click(locateBtns[0])
       expect(onLocateNode).toHaveBeenCalledWith('1')
@@ -271,14 +272,14 @@ describe('SwapNodeGroupRow', () => {
         group: makeGroup({
           type: 'SingleNodeType',
           nodeTypes: [
-            { type: 'SingleNodeType', nodeId: '42', isReplaceable: true }
-          ]
+            { type: 'SingleNodeType', nodeId: '42', isReplaceable: true },
+          ],
         }),
-        'onLocate-node': onLocateNode
+        'onLocate-node': onLocateNode,
       })
 
       expect(
-        screen.queryByRole('button', { name: /^Expand / })
+        screen.queryByRole('button', { name: /^Expand / }),
       ).not.toBeInTheDocument()
       expect(screen.queryByLabelText('1 node')).not.toBeInTheDocument()
 
@@ -286,7 +287,7 @@ describe('SwapNodeGroupRow', () => {
       expect(onLocateNode).toHaveBeenCalledWith('42')
 
       await user.click(
-        screen.getByRole('button', { name: 'Locate node on canvas' })
+        screen.getByRole('button', { name: 'Locate node on canvas' }),
       )
       expect(onLocateNode).toHaveBeenCalledTimes(2)
       expect(onLocateNode).toHaveBeenLastCalledWith('42')
@@ -297,17 +298,17 @@ describe('SwapNodeGroupRow', () => {
         group: makeGroup({
           type: 'NoIdNode',
           nodeTypes: fromAny<MissingNodeType[], unknown>([
-            { type: 'NoIdNode', isReplaceable: true }
-          ])
-        })
+            { type: 'NoIdNode', isReplaceable: true },
+          ]),
+        }),
       })
 
       expect(screen.getByText('NoIdNode')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'NoIdNode' })
+        screen.queryByRole('button', { name: 'NoIdNode' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Locate node on canvas' })
+        screen.queryByRole('button', { name: 'Locate node on canvas' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -316,19 +317,19 @@ describe('SwapNodeGroupRow', () => {
     it('handles empty nodeTypes array', () => {
       renderRow({
         group: makeGroup({
-          nodeTypes: []
-        })
+          nodeTypes: [],
+        }),
       })
 
       expect(screen.getByText('OldNodeType')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'OldNodeType' })
+        screen.queryByRole('button', { name: 'OldNodeType' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /^Expand / })
+        screen.queryByRole('button', { name: /^Expand / }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Locate node on canvas' })
+        screen.queryByRole('button', { name: 'Locate node on canvas' }),
       ).not.toBeInTheDocument()
     })
 
@@ -338,24 +339,24 @@ describe('SwapNodeGroupRow', () => {
         group: makeGroup({
           nodeTypes: fromAny<MissingNodeType[], unknown>([
             'StringType',
-            'OtherStringType'
-          ])
-        })
+            'OtherStringType',
+          ]),
+        }),
       })
       await user.click(
-        screen.getByRole('button', { name: 'Expand OldNodeType' })
+        screen.getByRole('button', { name: 'Expand OldNodeType' }),
       )
 
       expect(screen.getByText('StringType')).toBeInTheDocument()
       expect(screen.getByText('OtherStringType')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'StringType' })
+        screen.queryByRole('button', { name: 'StringType' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'OtherStringType' })
+        screen.queryByRole('button', { name: 'OtherStringType' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Locate node on canvas' })
+        screen.queryByRole('button', { name: 'Locate node on canvas' }),
       ).not.toBeInTheDocument()
     })
   })

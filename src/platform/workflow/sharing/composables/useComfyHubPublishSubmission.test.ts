@@ -1,8 +1,8 @@
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
 
@@ -11,25 +11,25 @@ const mockRequestAssetUploadUrl = vi.hoisted(() => vi.fn())
 const mockUploadFileToPresignedUrl = vi.hoisted(() => vi.fn())
 const mockPublishWorkflow = vi.hoisted(() => vi.fn())
 const mockProfile = vi.hoisted((): { value: ComfyHubProfile | null } => ({
-  value: null
+  value: null,
 }))
 
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/composables/useComfyHubProfileGate'),
   () => ({
     useComfyHubProfileGate: () => ({
-      profile: mockProfile
-    })
-  })
+      profile: mockProfile,
+    }),
+  }),
 )
 
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/services/workflowShareService'),
   () => ({
     useWorkflowShareService: () => ({
-      getShareableAssets: mockGetShareableAssets
-    })
-  })
+      getShareableAssets: mockGetShareableAssets,
+    }),
+  }),
 )
 
 vi.mock<unknown>(
@@ -38,16 +38,16 @@ vi.mock<unknown>(
     useComfyHubService: () => ({
       requestAssetUploadUrl: mockRequestAssetUploadUrl,
       uploadFileToPresignedUrl: mockUploadFileToPresignedUrl,
-      publishWorkflow: mockPublishWorkflow
-    })
-  })
+      publishWorkflow: mockPublishWorkflow,
+    }),
+  }),
 )
 
 const { useComfyHubPublishSubmission } =
   await import('./useComfyHubPublishSubmission')
 
 function createFormData(
-  overrides: Partial<ComfyHubPublishFormData> = {}
+  overrides: Partial<ComfyHubPublishFormData> = {},
 ): ComfyHubPublishFormData {
   return {
     name: 'Demo workflow',
@@ -65,13 +65,13 @@ function createFormData(
     exampleImages: [],
     tutorialUrl: '',
     metadata: {},
-    ...overrides
+    ...overrides,
   }
 }
 
 beforeEach(() => {
   useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-    path: 'workflows/demo-workflow.json'
+    path: 'workflows/demo-workflow.json',
   })
 })
 
@@ -79,11 +79,11 @@ describe('useComfyHubPublishSubmission', () => {
   beforeEach(() => {
     mockProfile.value = {
       username: 'builder',
-      name: 'Builder'
+      name: 'Builder',
     }
     mockGetShareableAssets.mockResolvedValue([
       { id: 'asset-1' },
-      { id: 'asset-2' }
+      { id: 'asset-2' },
     ])
 
     let uploadIndex = 0
@@ -93,14 +93,14 @@ describe('useComfyHubPublishSubmission', () => {
         return {
           uploadUrl: `https://upload.example.com/${filename}`,
           publicUrl: `https://cdn.example.com/${filename}`,
-          token: `token-${uploadIndex}`
+          token: `token-${uploadIndex}`,
         }
-      }
+      },
     )
     mockUploadFileToPresignedUrl.mockResolvedValue(undefined)
     mockPublishWorkflow.mockResolvedValue({
       share_id: 'share-1',
-      workflow_id: 'workflow-1'
+      workflow_id: 'workflow-1',
     })
   })
 
@@ -114,43 +114,43 @@ describe('useComfyHubPublishSubmission', () => {
         thumbnailType: 'imageComparison',
         thumbnailFile: null,
         comparisonBeforeFile: beforeFile,
-        comparisonAfterFile: afterFile
-      })
+        comparisonAfterFile: afterFile,
+      }),
     )
 
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
-        thumbnailType: 'imageComparison'
-      })
+        thumbnailType: 'imageComparison',
+      }),
     )
   })
 
   it('uploads thumbnail and returns thumbnail token', async () => {
     const thumbnailFile = new File(['thumbnail'], 'thumb.png', {
-      type: 'image/png'
+      type: 'image/png',
     })
 
     const { submitToComfyHub } = useComfyHubPublishSubmission()
     await submitToComfyHub(
       createFormData({
         thumbnailType: 'image',
-        thumbnailFile
-      })
+        thumbnailFile,
+      }),
     )
 
     expect(mockRequestAssetUploadUrl).toHaveBeenCalledWith({
       filename: 'thumb.png',
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
     expect(mockUploadFileToPresignedUrl).toHaveBeenCalledWith({
       uploadUrl: 'https://upload.example.com/thumb.png',
       file: thumbnailFile,
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
-        thumbnailTokenOrUrl: 'token-1'
-      })
+        thumbnailTokenOrUrl: 'token-1',
+      }),
     )
   })
 
@@ -161,15 +161,15 @@ describe('useComfyHubPublishSubmission', () => {
         thumbnailType: 'image',
         thumbnailFile: null,
         thumbnailUrl: 'https://cdn.example.com/existing-thumb.png',
-        existingThumbnailType: 'image'
-      })
+        existingThumbnailType: 'image',
+      }),
     )
 
     expect(mockRequestAssetUploadUrl).not.toHaveBeenCalled()
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
-        thumbnailTokenOrUrl: 'https://cdn.example.com/existing-thumb.png'
-      })
+        thumbnailTokenOrUrl: 'https://cdn.example.com/existing-thumb.png',
+      }),
     )
   })
 
@@ -183,15 +183,15 @@ describe('useComfyHubPublishSubmission', () => {
         comparisonAfterFile: null,
         thumbnailUrl: 'https://cdn.example.com/before.png',
         comparisonAfterUrl: 'https://cdn.example.com/after.png',
-        existingThumbnailType: 'imageComparison'
-      })
+        existingThumbnailType: 'imageComparison',
+      }),
     )
 
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         thumbnailTokenOrUrl: 'https://cdn.example.com/before.png',
-        thumbnailComparisonTokenOrUrl: 'https://cdn.example.com/after.png'
-      })
+        thumbnailComparisonTokenOrUrl: 'https://cdn.example.com/after.png',
+      }),
     )
   })
 
@@ -202,21 +202,21 @@ describe('useComfyHubPublishSubmission', () => {
         thumbnailType: 'video',
         thumbnailFile: null,
         thumbnailUrl: 'https://cdn.example.com/existing-image.png',
-        existingThumbnailType: 'image'
-      })
+        existingThumbnailType: 'image',
+      }),
     )
 
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         thumbnailType: 'video',
-        thumbnailTokenOrUrl: undefined
-      })
+        thumbnailTokenOrUrl: undefined,
+      }),
     )
   })
 
   it('prefers a newly uploaded thumbnail file over the existing URL', async () => {
     const thumbnailFile = new File(['thumbnail'], 'new-thumb.png', {
-      type: 'image/png'
+      type: 'image/png',
     })
 
     const { submitToComfyHub } = useComfyHubPublishSubmission()
@@ -225,14 +225,14 @@ describe('useComfyHubPublishSubmission', () => {
         thumbnailType: 'image',
         thumbnailFile,
         thumbnailUrl: 'https://cdn.example.com/existing-thumb.png',
-        existingThumbnailType: 'image'
-      })
+        existingThumbnailType: 'image',
+      }),
     )
 
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
-        thumbnailTokenOrUrl: 'token-1'
-      })
+        thumbnailTokenOrUrl: 'token-1',
+      }),
     )
   })
 
@@ -247,14 +247,14 @@ describe('useComfyHubPublishSubmission', () => {
         comparisonAfterFile: afterFile,
         thumbnailUrl: 'https://cdn.example.com/before.png',
         comparisonAfterUrl: 'https://cdn.example.com/after.png',
-        existingThumbnailType: 'imageComparison'
-      })
+        existingThumbnailType: 'imageComparison',
+      }),
     )
 
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
-        thumbnailComparisonTokenOrUrl: 'token-1'
-      })
+        thumbnailComparisonTokenOrUrl: 'token-1',
+      }),
     )
   })
 
@@ -269,16 +269,16 @@ describe('useComfyHubPublishSubmission', () => {
         thumbnailFile: null,
         exampleImages: [
           { id: 'a', file: file1, url: 'blob:a' },
-          { id: 'b', file: file2, url: 'blob:b' }
-        ]
-      })
+          { id: 'b', file: file2, url: 'blob:b' },
+        ],
+      }),
     )
 
     expect(mockRequestAssetUploadUrl).toHaveBeenCalledTimes(2)
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
-        sampleImageTokensOrUrls: ['token-1', 'token-2']
-      })
+        sampleImageTokensOrUrls: ['token-1', 'token-2'],
+      }),
     )
   })
 
@@ -293,8 +293,8 @@ describe('useComfyHubPublishSubmission', () => {
         assetIds: ['asset-1', 'asset-2'],
         name: 'Demo workflow',
         description: 'A demo workflow',
-        tags: ['demo']
-      })
+        tags: ['demo'],
+      }),
     )
   })
 
@@ -303,7 +303,7 @@ describe('useComfyHubPublishSubmission', () => {
 
     const { submitToComfyHub } = useComfyHubPublishSubmission()
     await expect(submitToComfyHub(createFormData())).rejects.toThrow(
-      'ComfyHub profile is required before publishing'
+      'ComfyHub profile is required before publishing',
     )
   })
 })

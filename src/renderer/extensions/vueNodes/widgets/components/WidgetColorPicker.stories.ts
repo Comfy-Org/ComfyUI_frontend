@@ -1,13 +1,13 @@
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type { ColorFormat } from '@comfyorg/shared-frontend-utils/colorUtil'
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { ref, toRefs } from 'vue'
 
 import { useStoryWidget } from '@/storybook/mocks/useStoryWidget'
-import type { ColorFormat } from '@comfyorg/shared-frontend-utils/colorUtil'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetColorPicker from './WidgetColorPicker.vue'
 
@@ -25,19 +25,19 @@ const meta: Meta<StoryArgs> = {
   argTypes: {
     format: {
       control: 'select',
-      options: ['hex', 'rgb', 'hsb']
-    }
+      options: ['hex', 'rgb', 'hsv', 'hsb'],
+    },
   },
   args: {
-    format: 'hex'
+    format: 'hex',
   },
   decorators: [
     (story) => ({
       components: { story },
       template:
-        '<div class="grid grid-cols-[auto_1fr] gap-1 w-80"><story /></div>'
-    })
-  ]
+        '<div class="grid grid-cols-[auto_1fr] gap-1 w-80"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -53,12 +53,12 @@ export const Default: Story = {
         name: 'color',
         type: 'STRING',
         value: '',
-        options: { format: format.value }
+        options: { format: format.value },
       }))
       return { value, widgetId }
     },
-    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />',
+  }),
 }
 
 export const RGBFormat: Story = {
@@ -72,16 +72,16 @@ export const RGBFormat: Story = {
         name: 'color',
         type: 'STRING',
         value: '',
-        options: { format: format.value }
+        options: { format: format.value },
       }))
       return { value, widgetId }
     },
-    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />',
+  }),
 }
 
-export const HSBFormat: Story = {
-  args: { format: 'hsb' },
+export const HSVFormat: Story = {
+  args: { format: 'hsv' },
   render: (args) => ({
     components: { WidgetColorPicker },
     setup() {
@@ -91,12 +91,12 @@ export const HSBFormat: Story = {
         name: 'color',
         type: 'STRING',
         value: '',
-        options: { format: format.value }
+        options: { format: format.value },
       }))
       return { value, widgetId }
     },
-    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />',
+  }),
 }
 
 export const CustomColor: Story = {
@@ -109,12 +109,12 @@ export const CustomColor: Story = {
         name: 'accent_color',
         type: 'STRING',
         value: '',
-        options: { format: format.value }
+        options: { format: format.value },
       }))
       return { value, widgetId }
     },
-    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />',
+  }),
 }
 
 export const WithLabel: Story = {
@@ -127,10 +127,10 @@ export const WithLabel: Story = {
         type: 'STRING',
         value: '',
         label: 'Background Color',
-        options: { format: 'hex' }
+        options: { format: 'hex' },
       }))
       return { value, widgetId }
     },
-    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetColorPicker :widget-id="widgetId" v-model="value" />',
+  }),
 }

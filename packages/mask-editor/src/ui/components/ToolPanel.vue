@@ -12,7 +12,7 @@
         :class="
           cn(
             'maskEditor_toolPanelContainer',
-            currentTool === tool && 'maskEditor_toolPanelContainerSelected'
+            currentTool === tool && 'maskEditor_toolPanelContainerSelected',
           )
         "
         @click="onToolSelect(tool)"
@@ -82,7 +82,7 @@ const tooltips = computed((): Record<ToolName, string> => ({
   [Tools.PaintPen]: t('maskEditor.toolPaintPen'),
   [Tools.Eraser]: t('maskEditor.toolEraser'),
   [Tools.MaskBucket]: t('maskEditor.toolPaintBucket'),
-  [Tools.MaskColorFill]: t('maskEditor.toolColorSelect')
+  [Tools.MaskColorFill]: t('maskEditor.toolColorSelect'),
 }))
 
 function onToolSelect(tool: ToolName) {
@@ -106,7 +106,7 @@ watchEffect(
   () => {
     store.colorInput = colorInputRef.value ?? null
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 onBeforeUnmount(() => {

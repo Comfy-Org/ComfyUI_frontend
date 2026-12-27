@@ -5,7 +5,6 @@
     @pointermove.stop
     @pointerup.stop
   >
-    <!-- Image preview container -->
     <div
       ref="containerEl"
       class="relative min-h-0 flex-1 overflow-hidden rounded-[5px] bg-node"
@@ -19,7 +18,13 @@
           class="mb-2 icon-[lucide--image] size-12"
           data-testid="crop-empty-icon"
         />
-        <p class="text-sm">{{ $t('imageCrop.noInputImage') }}</p>
+        <p class="text-sm">
+          {{
+            isInputConnected
+              ? $t('imageCrop.runToSeeInputImage')
+              : $t('imageCrop.noInputImage')
+          }}
+        </p>
       </div>
 
       <template v-else>
@@ -47,7 +52,7 @@
           :class="
             cn(
               'absolute box-content cursor-move border border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]',
-              isDisabled && 'pointer-events-none opacity-60'
+              isDisabled && 'pointer-events-none opacity-60',
             )
           "
           :style="cropBoxStyle"
@@ -65,7 +70,7 @@
               cn(
                 'absolute',
                 handle.class,
-                isDisabled && 'pointer-events-none opacity-60'
+                isDisabled && 'pointer-events-none opacity-60',
               )
             "
             :style="handle.style"
@@ -129,32 +134,32 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef } from 'vue'
-
-import WidgetBoundingBox from '@/components/boundingbox/WidgetBoundingBox.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, nextTick, useTemplateRef } from 'vue'
+
+import WidgetBoundingBox from '@/components/boundingbox/WidgetBoundingBox.vue'
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
 import { ASPECT_RATIOS, useImageCrop } from '@/composables/useImageCrop'
 import {
   boundsExtractor,
-  useUpstreamValue
+  useUpstreamValue,
 } from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   widgetLinkedUpstream,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { widgetId, nodeId } = defineProps<{
   widgetId: WidgetId
@@ -162,14 +167,14 @@ const { widgetId, nodeId } = defineProps<{
 }>()
 
 const modelValue = defineModel<Bounds>({
-  default: () => ({ x: 0, y: 0, width: 512, height: 512 })
+  default: () => ({ x: 0, y: 0, width: 512, height: 512 }),
 })
 
 const isDisabled = computed(() => !!widgetOptions(widgetId).disabled)
 
 const upstreamValue = useUpstreamValue(
   () => widgetLinkedUpstream(widgetId),
-  boundsExtractor()
+  boundsExtractor(),
 )
 
 const effectiveBounds = computed({
@@ -179,7 +184,7 @@ const effectiveBounds = computed({
       : modelValue.value,
   set: (v) => {
     if (!isDisabled.value) modelValue.value = v
-  }
+  },
 })
 
 const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
@@ -187,7 +192,7 @@ const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
   read: () => modelValue.value,
   apply: (value) => {
     if (isBoundsObject(value)) modelValue.value = value
-  }
+  },
 })
 
 function commitAfterUpdate(mergeKey?: string) {
@@ -201,6 +206,7 @@ const ratioKeys = Object.keys(ASPECT_RATIOS)
 
 const {
   imageUrl,
+  isInputConnected,
   isLoading,
 
   selectedRatio,
@@ -216,12 +222,12 @@ const {
   handleDragEnd,
   handleResizeStart,
   handleResizeMove,
-  handleResizeEnd
+  handleResizeEnd,
 } = useImageCrop(nodeId, {
   widgetId: () => widgetId,
   imageEl,
   containerEl,
   modelValue: effectiveBounds,
-  onEditEnd: () => commitAfterUpdate()
+  onEditEnd: () => commitAfterUpdate(),
 })
 </script>

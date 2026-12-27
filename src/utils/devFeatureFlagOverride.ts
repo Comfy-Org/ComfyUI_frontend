@@ -17,7 +17,7 @@ const FF_PREFIX = 'ff:'
  *   localStorage.removeItem('ff:example_enabled')
  */
 export function getDevOverride<T>(
-  flagKey: string & { readonly valueType?: T }
+  flagKey: string & { readonly valueType?: T },
 ): T | undefined {
   if (!import.meta.env.DEV) return undefined
   return resolveOverrideWithRequirements(flagKey, readStoredOverride) as

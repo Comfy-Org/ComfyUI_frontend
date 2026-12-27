@@ -5,7 +5,7 @@ import {
   assistantPreview,
   messageParts,
   restoreMessages,
-  upsertMessage
+  upsertMessage,
 } from './chatTranscript'
 
 function message(text: string): TranscriptMessage {
@@ -17,7 +17,7 @@ describe('chat transcript', () => {
     expect(assistantPreview('private reasoning', { thinking: true })).toBe('')
     expect(assistantPreview('<think>private', { thinking: false })).toBe('')
     expect(assistantPreview('private</think>\nhello', { thinking: true })).toBe(
-      'hello'
+      'hello',
     )
     const messages = upsertMessage([message('hel')], message('hello'))
     expect(messages).toEqual([message('hello')])
@@ -30,14 +30,14 @@ describe('chat transcript', () => {
         start: 7,
         end: 25,
         items: [
-          { kind: 'image', filename: 'cat.png', subfolder: '', type: 'temp' }
-        ]
-      }
+          { kind: 'image', filename: 'cat.png', subfolder: '', type: 'temp' },
+        ],
+      },
     ]
     expect(messageParts(value)).toEqual([
       { key: 'text:0', text: 'Look 😀 ' },
       { key: 'media:7:25', items: value.replacements[0].items },
-      { key: 'text:25', text: ' done' }
+      { key: 'text:25', text: ' done' },
     ])
   })
 
@@ -46,10 +46,10 @@ describe('chat transcript', () => {
     { start: 3, end: 5 },
     { start: 5, end: 4 },
     { start: 4, end: 4 },
-    { start: 5, end: 10 }
+    { start: 5, end: 10 },
   ])('skips invalid media range $start–$end and keeps later media', (range) => {
     const items = [
-      { kind: 'image', filename: 'cat.png', subfolder: '', type: 'temp' }
+      { kind: 'image', filename: 'cat.png', subfolder: '', type: 'temp' },
     ] as const
     const media = [...items]
     expect(
@@ -58,15 +58,15 @@ describe('chat transcript', () => {
         replacements: [
           { start: 2, end: 4, items: media },
           { ...range, items: media },
-          { start: 6, end: 8, items: media }
-        ]
-      })
+          { start: 6, end: 8, items: media },
+        ],
+      }),
     ).toEqual([
       { key: 'text:0', text: 'ab' },
       { key: 'media:2:4', items: media },
       { key: 'text:4', text: 'ef' },
       { key: 'media:6:8', items: media },
-      { key: 'text:8', text: 'i' }
+      { key: 'text:8', text: 'i' },
     ])
   })
 
@@ -77,36 +77,36 @@ describe('chat transcript', () => {
         start: 0,
         end: 18,
         items: [
-          { kind: 'image', filename: 'cat.png', subfolder: '', type: 'temp' }
-        ]
-      }
+          { kind: 'image', filename: 'cat.png', subfolder: '', type: 'temp' },
+        ],
+      },
     ]
     const question = {
       message_id: 'question',
       kind: 'user' as const,
-      text: 'Show me a cat'
+      text: 'Show me a cat',
     }
     const history = [
       question,
-      { message_id: 'reply', kind: 'assistant' as const, text: current.text }
+      { message_id: 'reply', kind: 'assistant' as const, text: current.text },
     ]
     const unsaved = { ...message('unsaved'), message_id: 'unsaved' }
     expect(restoreMessages(history, [current, unsaved])).toEqual([
       { ...question, historical: true, replacements: [] },
-      { ...current, historical: true }
+      { ...current, historical: true },
     ])
     const [, restoredReply] = restoreMessages(history, [unsaved])
     expect(messageParts(restoredReply)).toEqual([
-      { key: 'text:0', text: '[Image]' }
+      { key: 'text:0', text: '[Image]' },
     ])
   })
 
   it('shows a placeholder for unfinished assistant media without changing user text', () => {
     expect(messageParts(message('before <image>unfinished'))).toEqual([
-      { key: 'text:0', text: 'before ⏳ Rendering image…' }
+      { key: 'text:0', text: 'before ⏳ Rendering image…' },
     ])
     expect(
-      messageParts({ ...message('<image>literal'), kind: 'user' })
+      messageParts({ ...message('<image>literal'), kind: 'user' }),
     ).toEqual([{ key: 'text:0', text: '<image>literal' }])
   })
 })

@@ -23,12 +23,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
 import { useAsyncState } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
 const { t, d } = useI18n()
@@ -43,8 +43,8 @@ const message = computed(() => {
     ? t('templateWorkflows.catalogNotice.cache', {
         date: d(new Date(origin.fetchedAt * 1000), {
           dateStyle: 'medium',
-          timeStyle: 'short'
-        })
+          timeStyle: 'short',
+        }),
       })
     : t('templateWorkflows.catalogNotice.cacheUndated')
 })
@@ -52,6 +52,6 @@ const message = computed(() => {
 const { isLoading: isRetrying, execute: retry } = useAsyncState(
   () => store.retryCatalog(),
   undefined,
-  { immediate: false }
+  { immediate: false },
 )
 </script>

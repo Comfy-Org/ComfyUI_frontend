@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util'
 
 import {
   COVERAGE_METADATA_FILE,
-  readCoverageMetadata
+  readCoverageMetadata,
 } from './coverage-metadata'
 
 const TARGET = 80
@@ -50,7 +50,7 @@ type MetricLabel = 'Unit' | 'E2E'
 
 const BASELINE_DESCRIPTION: Record<MetricLabel, string> = {
   Unit: 'last measured merge',
-  E2E: 'last whole merge'
+  E2E: 'last whole merge',
 }
 
 interface SlackBlock {
@@ -71,7 +71,7 @@ type Direction = 'up' | 'down' | 'mixed'
 const HEADLINE: Record<Direction, { icon: string; text: string }> = {
   up: { icon: '✅', text: 'Coverage improved!' },
   down: { icon: '🔻', text: 'Coverage decreased' },
-  mixed: { icon: '↔️', text: 'Coverage changed' }
+  mixed: { icon: '↔️', text: 'Coverage changed' },
 }
 
 export function parseLcovContent(content: string): CoverageData | null {
@@ -109,7 +109,7 @@ export function parseLcovContent(content: string): CoverageData | null {
   return {
     percentage: (coveredLines / totalLines) * 100,
     totalLines,
-    coveredLines
+    coveredLines,
   }
 }
 
@@ -137,12 +137,12 @@ function parseLcov(filePath: string): CoverageData | null {
  */
 function readE2eSnapshot(): CoverageSnapshot {
   const metadata = readCoverageMetadata(
-    join(E2E_COVERAGE_DIR, COVERAGE_METADATA_FILE)
+    join(E2E_COVERAGE_DIR, COVERAGE_METADATA_FILE),
   )
   if (metadata?.complete !== true) return { current: null, baseline: null }
 
   const baseline = readCoverageMetadata(
-    join(E2E_BASELINE_DIR, COVERAGE_METADATA_FILE)
+    join(E2E_BASELINE_DIR, COVERAGE_METADATA_FILE),
   )
   const baselineIsWhole = baseline?.complete === true
 
@@ -152,7 +152,7 @@ function readE2eSnapshot(): CoverageSnapshot {
       ? parseLcov(join(E2E_BASELINE_DIR, 'coverage.lcov'))
       : null,
     currentSha: metadata.sourceSha,
-    baselineSha: baselineIsWhole ? baseline.sourceSha : undefined
+    baselineSha: baselineIsWhole ? baseline.sourceSha : undefined,
   }
 }
 
@@ -161,7 +161,7 @@ function readUnitSnapshot(spanFrom: string, spanTo: string): CoverageSnapshot {
     current: parseLcov(join(UNIT_COVERAGE_DIR, 'lcov.info')),
     baseline: parseLcov(join(UNIT_BASELINE_DIR, 'lcov.info')),
     currentSha: spanTo || undefined,
-    baselineSha: spanFrom || undefined
+    baselineSha: spanFrom || undefined,
   }
 }
 
@@ -205,9 +205,9 @@ function buildMilestoneBlock(label: string, milestone: number): SlackBlock {
         text: [
           `🏆 *GOAL REACHED: ${label} coverage hit ${milestone}%!* 🏆`,
           `\`${progressBar(milestone)}\` ${milestone}% ✅`,
-          'The team did it! 🎊🥳🎉'
-        ].join('\n')
-      }
+          'The team did it! 🎊🥳🎉',
+        ].join('\n'),
+      },
     }
   }
 
@@ -219,9 +219,9 @@ function buildMilestoneBlock(label: string, milestone: number): SlackBlock {
       text: [
         `🎉🎉🎉 *MILESTONE: ${label} coverage hit ${milestone}%!*`,
         `\`${progressBar(milestone)}\` ${milestone}% → ${TARGET}% target`,
-        `${remaining} percentage point${remaining !== 1 ? 's' : ''} to go!`
-      ].join('\n')
-    }
+        `${remaining} percentage point${remaining !== 1 ? 's' : ''} to go!`,
+      ].join('\n'),
+    },
   }
 }
 
@@ -233,8 +233,8 @@ function parseOptions(argv: string[]): CliOptions {
       'pr-number': { type: 'string', default: '' },
       author: { type: 'string', default: '' },
       'unit-span-from': { type: 'string', default: '' },
-      'unit-span-to': { type: 'string', default: '' }
-    }
+      'unit-span-to': { type: 'string', default: '' },
+    },
   })
 
   return {
@@ -242,14 +242,14 @@ function parseOptions(argv: string[]): CliOptions {
     prNumber: values['pr-number'],
     author: values.author,
     unitSpanFrom: values['unit-span-from'],
-    unitSpanTo: values['unit-span-to']
+    unitSpanTo: values['unit-span-to'],
   }
 }
 
 function formatCoverageRow(
   label: string,
   current: CoverageData,
-  baseline: CoverageData
+  baseline: CoverageData,
 ): string {
   const delta = current.percentage - baseline.percentage
   return `*${label}:*  ${formatPct(baseline.percentage)} → ${formatPct(current.percentage)}  (${formatDelta(delta)})`
@@ -266,7 +266,7 @@ interface ReportedMetric {
 
 function reportable(
   label: MetricLabel,
-  { current, baseline, currentSha, baselineSha }: CoverageSnapshot
+  { current, baseline, currentSha, baselineSha }: CoverageSnapshot,
 ): ReportedMetric | null {
   if (current === null || baseline === null) return null
   const delta = current.percentage - baseline.percentage
@@ -300,7 +300,7 @@ function progressLine(label: string, data: CoverageData): string {
 
 function milestoneBlock(
   label: string,
-  { current, baseline }: CoverageSnapshot
+  { current, baseline }: CoverageSnapshot,
 ): SlackBlock | null {
   if (current === null || baseline === null) return null
   const milestone = crossedMilestone(baseline.percentage, current.percentage)
@@ -310,10 +310,10 @@ function milestoneBlock(
 export function buildPayload(
   unit: CoverageSnapshot,
   e2e: CoverageSnapshot,
-  context: ReportContext
+  context: ReportContext,
 ): SlackPayload | null {
   const reported = [reportable('Unit', unit), reportable('E2E', e2e)].filter(
-    (metric) => metric !== null
+    (metric) => metric !== null,
   )
 
   if (reported.length === 0) return null
@@ -322,12 +322,12 @@ export function buildPayload(
 
   const summaryLines: string[] = [
     `${icon} *${text}* — <${context.prUrl}|PR #${context.prNumber}> by <https://github.com/${context.author}|${context.author}>`,
-    ''
+    '',
   ]
 
   for (const metric of reported) {
     summaryLines.push(
-      formatCoverageRow(metric.label, metric.current, metric.baseline)
+      formatCoverageRow(metric.label, metric.current, metric.baseline),
     )
   }
 
@@ -344,9 +344,9 @@ export function buildPayload(
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: summaryLines.join('\n')
-      }
-    }
+        text: summaryLines.join('\n'),
+      },
+    },
   ]
 
   const unitMilestone = milestoneBlock('Unit test', unit)
@@ -364,7 +364,7 @@ function main() {
   const payload = buildPayload(
     readUnitSnapshot(options.unitSpanFrom, options.unitSpanTo),
     readE2eSnapshot(),
-    options
+    options,
   )
   if (payload === null) process.exit(0)
 

@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -17,17 +17,17 @@ const i18n = createI18n({
           fixed: 'Fixed Value',
           randomize: 'Randomize Value',
           increment: 'Increment Value',
-          decrement: 'Decrement Value'
-        }
-      }
-    }
-  }
+          decrement: 'Decrement Value',
+        },
+      },
+    },
+  },
 })
 
 function renderButton(props: { mode: ControlOptions }) {
   return render(ValueControlButton, {
     global: { plugins: [i18n] },
-    props
+    props,
   })
 }
 
@@ -37,7 +37,7 @@ describe('ValueControlButton', () => {
       ['fixed', 'Fixed Value'],
       ['randomize', 'Randomize Value'],
       ['increment', 'Increment Value'],
-      ['decrement', 'Decrement Value']
+      ['decrement', 'Decrement Value'],
     ] as const)('sets aria-label from i18n for mode %s', ([mode, label]) => {
       renderButton({ mode })
       expect(screen.getByRole('button')).toHaveAccessibleName(label)
@@ -74,7 +74,7 @@ describe('ValueControlButton', () => {
       render(ValueControlButton, {
         global: { plugins: [i18n] },
         props: { mode: 'randomize' },
-        attrs: { onClick }
+        attrs: { onClick },
       })
       const user = userEvent.setup()
       await user.click(screen.getByRole('button'))

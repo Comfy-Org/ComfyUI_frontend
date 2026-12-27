@@ -1,13 +1,12 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
+import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { assetPath } from '@e2e/fixtures/utils/paths'
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
 test.use({ connectWebSocketToServer: false })
 
@@ -18,20 +17,20 @@ test(
     const response: UploadImageResponse = {
       name: 'reference.png',
       subfolder: '',
-      type: 'input'
+      type: 'input',
     }
     await page.route('**/api/upload/image', (route) =>
-      route.fulfill(jsonRoute(response))
+      route.fulfill(jsonRoute(response)),
     )
     await page.route('**/view?filename=reference.png&type=input*', (route) =>
-      route.fulfill({ path: assetPath('image32x32.webp') })
+      route.fulfill({ path: assetPath('image32x32.webp') }),
     )
 
     await new AgentPanel(page).open()
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
     const panel = page.locator('#agent-panel-root')
@@ -43,7 +42,7 @@ test(
     await expect(
       panel
         .getByTestId('composer-asset-section')
-        .getByRole('group', { name: 'image32x32.webp', exact: true })
+        .getByRole('group', { name: 'image32x32.webp', exact: true }),
     ).toBeVisible()
     await expect(panel.getByTestId('asset-reference-chip')).toHaveCount(0)
     await panel
@@ -58,7 +57,7 @@ test(
     await expect(image).toBeVisible()
     await image.evaluate((element: HTMLImageElement) => element.decode())
     expect(
-      await image.evaluate((element: HTMLImageElement) => element.naturalWidth)
+      await image.evaluate((element: HTMLImageElement) => element.naturalWidth),
     ).toBe(32)
     await image.click()
 
@@ -68,11 +67,11 @@ test(
     await enlarged.evaluate((element: HTMLImageElement) => element.decode())
     expect(
       await enlarged.evaluate(
-        (element: HTMLImageElement) => element.naturalWidth
-      )
+        (element: HTMLImageElement) => element.naturalWidth,
+      ),
     ).toBe(32)
     await dialog.screenshot({
-      path: 'test-results/uploaded-image-attachment-gallery.png'
+      path: 'test-results/uploaded-image-attachment-gallery.png',
     })
-  }
+  },
 )

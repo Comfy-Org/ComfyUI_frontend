@@ -1,19 +1,19 @@
-import { render, screen } from '@testing-library/vue'
+import type {
+  GizmoMode,
+  ModelConfig,
+} from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import GizmoMenuGroup from '@/extensions/core/load3d/components/menubar/GizmoMenuGroup.vue'
-import type {
-  GizmoMode,
-  ModelConfig
-} from '@comfyorg/viewport3d/load3d/interfaces'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function makeConfig(enabled: boolean): ModelConfig {
@@ -26,8 +26,8 @@ function makeConfig(enabled: boolean): ModelConfig {
       mode: 'translate',
       position: { x: 0, y: 0, z: 0 },
       rotation: { x: 0, y: 0, z: 0 },
-      scale: { x: 1, y: 1, z: 1 }
-    }
+      scale: { x: 1, y: 1, z: 1 },
+    },
   }
 }
 
@@ -42,7 +42,7 @@ type Props = {
 function renderGroup(props: Props) {
   const result = render(GizmoMenuGroup, {
     props,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -54,7 +54,7 @@ describe('GizmoMenuGroup', () => {
     const { user } = renderGroup({ config, onToggleGizmo })
 
     expect(
-      screen.queryByRole('button', { name: 'Rotate' })
+      screen.queryByRole('button', { name: 'Rotate' }),
     ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Gizmo' }))
@@ -81,23 +81,23 @@ describe('GizmoMenuGroup', () => {
     const { user } = renderGroup({ config, compact: true, onSetGizmoMode })
 
     expect(
-      screen.queryByRole('button', { name: 'Rotate' })
+      screen.queryByRole('button', { name: 'Rotate' }),
     ).not.toBeInTheDocument()
 
     await user.click(screen.getByTestId('gizmo-mode-menu'))
 
     expect(
-      screen.getByRole('button', { name: 'Translate', pressed: true })
+      screen.getByRole('button', { name: 'Translate', pressed: true }),
     ).toHaveClass('bg-muted')
 
     await user.click(
-      screen.getByRole('button', { name: 'Rotate', pressed: false })
+      screen.getByRole('button', { name: 'Rotate', pressed: false }),
     )
 
     expect(onSetGizmoMode).toHaveBeenCalledWith('rotate')
     expect(config.gizmo?.mode).toBe('rotate')
     expect(
-      screen.queryByRole('button', { name: 'Scale' })
+      screen.queryByRole('button', { name: 'Scale' }),
     ).not.toBeInTheDocument()
   })
 
@@ -112,7 +112,7 @@ describe('GizmoMenuGroup', () => {
   it('does not reopen the mode menu after the gizmo is disabled and re-enabled', async () => {
     const { user, rerender } = renderGroup({
       config: makeConfig(true),
-      compact: true
+      compact: true,
     })
 
     await user.click(screen.getByTestId('gizmo-mode-menu'))
@@ -122,7 +122,7 @@ describe('GizmoMenuGroup', () => {
     await rerender({ config: makeConfig(true), compact: true })
 
     expect(
-      screen.queryByRole('button', { name: 'Reset' })
+      screen.queryByRole('button', { name: 'Reset' }),
     ).not.toBeInTheDocument()
   })
 
@@ -132,7 +132,7 @@ describe('GizmoMenuGroup', () => {
     const { user } = renderGroup({
       config,
       compact: true,
-      onResetGizmoTransform
+      onResetGizmoTransform,
     })
 
     await user.click(screen.getByTestId('gizmo-mode-menu'))

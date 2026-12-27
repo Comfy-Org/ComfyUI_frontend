@@ -16,14 +16,14 @@ const meta: Meta<typeof AgentLowAllowanceNotice> = {
     remediation: 'addCredits',
     onAction: fn(),
     onDismiss: fn(),
-    onShown: fn()
+    onShown: fn(),
   },
   decorators: [
     () => ({
       template:
-        '<div class="agent-scope w-[388px] bg-background"><story /></div>'
-    })
-  ]
+        '<div class="agent-scope w-[388px] bg-background"><story /></div>',
+    }),
+  ],
 }
 
 export default meta

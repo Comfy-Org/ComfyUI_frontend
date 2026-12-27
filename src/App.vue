@@ -13,38 +13,38 @@
 </template>
 
 <script setup lang="ts">
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useEventListener } from '@vueuse/core'
 import { computed, markRaw, onMounted, provide, watch } from 'vue'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { useAgentExtensionNotices } from '@/composables/useAgentExtensionNotices'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import { createAskAgentPort } from '@/workbench/extensions/agent/composables/agent/createAskAgentPort'
 import config from '@/config'
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import SessionReconnecting from '@/platform/auth/session/components/SessionReconnecting.vue'
+import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import {
   reportPreloadError,
   reportPreloadErrorUnlessExtensionImport,
-  reportResourceLoadError
+  reportResourceLoadError,
 } from '@/platform/telemetry/assetLoadErrorReporting'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import '@/scripts/app'
+import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 import { useApp } from '@/scripts/appInstance'
 import { createExtensionDialogService } from '@/services/extensionDialogService'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { electronAPI } from '@/utils/envUtil'
 import {
   isAppChunkLoadFailure,
-  parsePreloadError
+  parsePreloadError,
 } from '@/utils/preloadErrorUtil'
-import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
-import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
+import { createAskAgentPort } from '@/workbench/extensions/agent/composables/agent/createAskAgentPort'
 
 provide(AskAgentPortKey, createAskAgentPort())
 const workspaceStore = useWorkspaceStore()
 useApp().extensionManager = Object.assign(workspaceStore, {
-  dialog: markRaw(createExtensionDialogService())
+  dialog: markRaw(createExtensionDialogService()),
 })
 
 const conflictDetection = useConflictDetection()
@@ -59,7 +59,7 @@ watch(
       document.getElementById('splash-loader')?.remove()
     }
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 const showContextMenu = (event: MouseEvent) => {
@@ -112,7 +112,7 @@ onMounted(() => {
           reportResourceLoadError(target.href, 'link')
         }
       },
-      true
+      true,
     )
   }
 

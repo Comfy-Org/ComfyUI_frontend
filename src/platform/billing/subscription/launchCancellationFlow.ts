@@ -1,15 +1,15 @@
 import type {
   RetentionFlowEventRequest,
-  RetentionFlowResponse
+  RetentionFlowResponse,
 } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 export interface CancellationFlowDialogOptions {
@@ -41,7 +41,7 @@ async function prepareRetentionFlow(): Promise<RetentionFlowResponse | null> {
       reportError(error, {
         surface: 'billing',
         errorType: 'failure_preparing_retention_flow',
-        level: 'warning'
+        level: 'warning',
       })
     }
     return null
@@ -52,12 +52,12 @@ type RetentionFlowEventOutcome = 'recorded' | 'expired' | 'failed'
 
 export async function recordRetentionFlowEvent(
   sessionId: string,
-  event: RetentionFlowEventRequest['event']
+  event: RetentionFlowEventRequest['event'],
 ): Promise<RetentionFlowEventOutcome> {
   try {
     await billingApi.recordRetentionFlowEvent({
       session_id: sessionId,
-      event
+      event,
     })
     return 'recorded'
   } catch (error) {
@@ -70,7 +70,7 @@ export async function recordRetentionFlowEvent(
     reportError(error, {
       surface: 'billing',
       errorType: 'failure_recording_retention_flow_event',
-      context: { event }
+      context: { event },
     })
     return 'failed'
   }
@@ -79,7 +79,7 @@ export async function recordRetentionFlowEvent(
 const pendingLaunches = new Map<string | null, Promise<void>>()
 
 export function launchCancellationFlow(
-  options: LaunchCancellationFlowOptions
+  options: LaunchCancellationFlowOptions,
 ): Promise<void> {
   const launchWorkspaceId =
     options.launchWorkspaceId === undefined
@@ -91,7 +91,7 @@ export function launchCancellationFlow(
   const done = showCancellationFlow(
     options.cancelAt,
     launchWorkspaceId,
-    options.showFlow
+    options.showFlow,
   ).finally(() => pendingLaunches.delete(launchWorkspaceId))
   pendingLaunches.set(launchWorkspaceId, done)
   return done
@@ -111,18 +111,18 @@ function reportFlowNotShown(error: unknown, workspaceStillCurrent: boolean) {
     surface: 'billing',
     errorType: 'error_showing_cancellation_flow',
     tags: { workspace_still_current: workspaceStillCurrent },
-    level: workspaceStillCurrent ? 'error' : 'warning'
+    level: workspaceStillCurrent ? 'error' : 'warning',
   })
   if (!workspaceStillCurrent) return
   useToast().error(t('subscription.cancelDialog.failed'), {
-    duration: 8000
+    duration: 8000,
   })
 }
 
 async function showCancellationFlow(
   cancelAt: string | undefined,
   launchWorkspaceId: string | null,
-  showFlow: LaunchCancellationFlowOptions['showFlow']
+  showFlow: LaunchCancellationFlowOptions['showFlow'],
 ): Promise<void> {
   const workspaceStore = useWorkspaceIdentity()
   const isScopeCurrent = launchWorkspaceId
@@ -141,7 +141,7 @@ async function showCancellationFlow(
         useRemoteConfigStore().config.cancellation_survey_id || undefined,
       flow,
       workspaceId: launchWorkspaceId,
-      isScopeCurrent
+      isScopeCurrent,
     })
   } catch (error) {
     reportFlowNotShown(error, isScopeCurrent())

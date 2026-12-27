@@ -8,14 +8,14 @@ const meta: Meta<typeof PasswordInput> = {
   tags: ['autodocs'],
   args: {
     hidePasswordLabel: 'Hide password',
-    showPasswordLabel: 'Show password'
+    showPasswordLabel: 'Show password',
   },
   render: (args) => ({
     components: { PasswordInput },
     setup: () => ({ args }),
     template:
-      '<PasswordInput v-bind="args" aria-label="Password" placeholder="Enter password" />'
-  })
+      '<PasswordInput v-bind="args" aria-label="Password" placeholder="Enter password" />',
+  }),
 }
 
 export default meta
@@ -28,8 +28,8 @@ export const Disabled: Story = {
     components: { PasswordInput },
     setup: () => ({ args }),
     template:
-      '<PasswordInput v-bind="args" aria-label="Password" placeholder="Enter password" disabled />'
-  })
+      '<PasswordInput v-bind="args" aria-label="Password" placeholder="Enter password" disabled />',
+  }),
 }
 
 export const Invalid: Story = {
@@ -37,6 +37,6 @@ export const Invalid: Story = {
     components: { PasswordInput },
     setup: () => ({ args }),
     template:
-      '<PasswordInput v-bind="args" aria-label="Password" placeholder="Enter password" aria-invalid="true" />'
-  })
+      '<PasswordInput v-bind="args" aria-label="Password" placeholder="Enter password" aria-invalid="true" />',
+  }),
 }

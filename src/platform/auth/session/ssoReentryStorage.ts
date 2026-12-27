@@ -1,10 +1,9 @@
-import { z } from 'zod'
-
 import type { WebSession } from '@comfyorg/account-core/webSession'
+import { z } from 'zod'
 
 import {
   safeLocalStorage,
-  safeSessionStorage
+  safeSessionStorage,
 } from '@/base/storage/safeStorage'
 
 const HINT_KEY = 'Comfy.WebSession.SsoHint'
@@ -12,7 +11,7 @@ const ATTEMPT_KEY = 'Comfy.WebSession.SsoReentryAt'
 const ATTEMPT_WINDOW_MS = 5 * 60_000
 const SSO_SIGN_IN_PROVIDERS: ReadonlySet<string> = new Set([
   'saml.workos',
-  'oidc.workos'
+  'oidc.workos',
 ])
 
 const zHint = z.object({ email: z.string().min(1) })

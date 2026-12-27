@@ -1,10 +1,11 @@
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+
 import type {
   LGraph,
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { useExecutionStore } from '@/stores/executionStore'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 type ProgressStates = Readonly<
   ReturnType<typeof useExecutionStore>['nodeLocationProgressStates']
@@ -16,7 +17,7 @@ export interface NodeProgressCanvasSync {
   sync: (
     states: ProgressStates,
     canvas: LGraphCanvas | null,
-    graph: LGraph | null
+    graph: LGraph | null,
   ) => void
 }
 
@@ -25,7 +26,7 @@ function progressValue(state: ProgressState | undefined) {
 }
 
 export function createNodeProgressCanvasSync(
-  nodeToLocator: (node: LGraphNode) => NodeLocatorId
+  nodeToLocator: (node: LGraphNode) => NodeLocatorId,
 ): NodeProgressCanvasSync {
   let activeCanvas: LGraphCanvas | null = null
   let activeGraph: LGraph | null = null
@@ -77,7 +78,7 @@ export function createNodeProgressCanvasSync(
     activeGraph?.events.removeEventListener('node:added', onNodeAdded)
     activeGraph?.events.removeEventListener(
       'node:before-removed',
-      onNodeRemoved
+      onNodeRemoved,
     )
   }
 
@@ -103,7 +104,7 @@ export function createNodeProgressCanvasSync(
   function sync(
     states: ProgressStates,
     canvas: LGraphCanvas | null,
-    graph: LGraph | null
+    graph: LGraph | null,
   ) {
     const previousStates = activeStates
     activeCanvas = canvas
@@ -117,7 +118,7 @@ export function createNodeProgressCanvasSync(
     let progressChanged = false
     const changedLocators = new Set([
       ...Object.keys(previousStates),
-      ...Object.keys(states)
+      ...Object.keys(states),
     ] as NodeLocatorId[])
     for (const locator of changedLocators) {
       const previousProgress = progressValue(previousStates[locator])

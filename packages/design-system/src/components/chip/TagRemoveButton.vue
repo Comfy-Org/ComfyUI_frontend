@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import { tagRemoveButtonVariants } from '@comfyorg/design-system/tag.variants'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 const { tooltip, class: className } = defineProps<{
   tooltip?: string

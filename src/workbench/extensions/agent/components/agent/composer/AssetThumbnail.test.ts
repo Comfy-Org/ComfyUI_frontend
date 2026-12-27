@@ -14,19 +14,19 @@ describe('asset poster loading', () => {
           name: 'My video',
           mediaKind: 'video',
           previewUrl: '/expired.png',
-          variant
+          variant,
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       const poster = screen.getByAltText(variant === 'tray' ? 'My video' : '')
       await fireEvent.error(poster)
       expect(screen.getByRole('img', { name: 'Video' })).toBeVisible()
       expect(
-        screen.queryByAltText(variant === 'tray' ? 'My video' : '')
+        screen.queryByAltText(variant === 'tray' ? 'My video' : ''),
       ).not.toBeInTheDocument()
       await rerender({ previewUrl: '/replacement.png' })
       const replacement = screen.getByAltText(
-        variant === 'tray' ? 'My video' : ''
+        variant === 'tray' ? 'My video' : '',
       )
       expect(replacement).toHaveAttribute('src', '/replacement.png')
       await fireEvent.error(poster)
@@ -37,9 +37,9 @@ describe('asset poster loading', () => {
       expect(screen.getByRole('img', { name: 'Video' })).toBeVisible()
       await rerender({ previewUrl: '/expired.png' })
       expect(
-        screen.getByAltText(variant === 'tray' ? 'My video' : '')
+        screen.getByAltText(variant === 'tray' ? 'My video' : ''),
       ).toHaveAttribute('src', '/expired.png')
-    }
+    },
   )
 })
 
@@ -47,7 +47,7 @@ describe('EXR without a stored preview', () => {
   it('shows its name on a plain tile in the tray', () => {
     render(AssetThumbnail, {
       props: { name: 'plate.EXR', mediaKind: 'image', variant: 'tray' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     expect(screen.getByText('plate.EXR')).toBeVisible()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -60,9 +60,9 @@ describe('EXR without a stored preview', () => {
         name: 'plate.exr',
         mediaKind: 'image',
         previewUrl,
-        variant: 'tray'
+        variant: 'tray',
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     expect(screen.getByAltText('plate.exr')).toHaveAttribute('src', previewUrl)
     expect(screen.queryByText('plate.exr')).not.toBeInTheDocument()
@@ -71,7 +71,7 @@ describe('EXR without a stored preview', () => {
   it('does not show a name tile for a refused HDR file', () => {
     render(AssetThumbnail, {
       props: { name: 'env.hdr', mediaKind: 'other', variant: 'tray' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     expect(screen.queryByText('env.hdr')).not.toBeInTheDocument()
   })

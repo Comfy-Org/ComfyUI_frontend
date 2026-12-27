@@ -1,21 +1,20 @@
 import type {
   AgentBuiltinSkillListResponse,
-  AgentSkillListResponse
+  AgentSkillListResponse,
 } from '@comfyorg/ingest-types'
+import {
+  agentTest as test,
+  bootAgentApp,
+} from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { Locator } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-import {
-  agentTest as test,
-  bootAgentApp
-} from '@e2e/fixtures/agentPanelFixture'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-
 const USER_SKILLS: AgentSkillListResponse = {
-  skills: []
+  skills: [],
 }
 
 const BUILTIN_SKILLS: AgentBuiltinSkillListResponse = {
@@ -28,26 +27,26 @@ const BUILTIN_SKILLS: AgentBuiltinSkillListResponse = {
     { name: 'reverse-prompt', description: 'Infer prompts from references.' },
     {
       name: 'shotlist-storyboard',
-      description: 'Turn a script into a visual shotlist.'
+      description: 'Turn a script into a visual shotlist.',
     },
     { name: 'sound-design', description: 'Generate sound effects and scores.' },
     {
       name: 'video-consistency',
-      description: 'Maintain visual coherence across video frames.'
-    }
-  ]
+      description: 'Maintain visual coherence across video frames.',
+    },
+  ],
 }
 
 async function scrollMenuList(
   submenu: Locator,
-  position: 'top' | 'middle' | 'bottom'
+  position: 'top' | 'middle' | 'bottom',
 ): Promise<{ scrollTop: number; maxScrollTop: number }> {
   return submenu.evaluate((menu, target) => {
     const candidates = [menu, ...menu.querySelectorAll<HTMLElement>('*')]
     const scroller = candidates.find(
       (el) =>
         el.scrollHeight > el.clientHeight &&
-        /auto|scroll/.test(getComputedStyle(el).overflowY)
+        /auto|scroll/.test(getComputedStyle(el).overflowY),
     )
     if (!scroller) {
       throw new Error('Expected a scrollable container inside Skills submenu')
@@ -71,7 +70,7 @@ async function measureBounds(locator: Locator) {
       bottom: Math.round(rect.bottom * 100) / 100,
       left: Math.round(rect.left * 100) / 100,
       width: Math.round(rect.width * 100) / 100,
-      height: Math.round(rect.height * 100) / 100
+      height: Math.round(rect.height * 100) / 100,
     }
   })
 }
@@ -82,22 +81,22 @@ test.describe(
     tag: ['@cloud', '@agent', '@ui'],
     annotation: {
       type: 'issue',
-      description: 'https://linear.app/comfyorg/issue/FRONT-4505'
-    }
+      description: 'https://linear.app/comfyorg/issue/FRONT-4505',
+    },
   },
   () => {
     test('keeps the Manage skills footer fixed while scrolling from top to bottom', async ({
-      page
+      page,
     }) => {
       await bootAgentApp(page, true, {
         beforeNavigate: async (bootPage) => {
           await bootPage.route('**/api/agent/skills', (route) =>
-            route.fulfill(jsonRoute(USER_SKILLS))
+            route.fulfill(jsonRoute(USER_SKILLS)),
           )
           await bootPage.route('**/api/agent/skills/builtin', (route) =>
-            route.fulfill(jsonRoute(BUILTIN_SKILLS))
+            route.fulfill(jsonRoute(BUILTIN_SKILLS)),
           )
-        }
+        },
       })
 
       const agentPanel = new AgentPanel(page)
@@ -112,14 +111,14 @@ test.describe(
 
       const submenu = page.getByRole('menu', {
         name: enMessages.agent.skills,
-        exact: true
+        exact: true,
       })
       await expect(submenu).toBeVisible()
       await expect(
         submenu.getByRole('menuitem', {
           name: 'batch-generation',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
 
       const footer = submenu.getByTestId('skills-submenu-footer')
@@ -148,10 +147,10 @@ test.describe(
 
       const lastSkill = submenu.getByRole('menuitem', {
         name: 'video-consistency',
-        exact: true
+        exact: true,
       })
       const lastSkillBounds = await measureBounds(lastSkill)
       expect(lastSkillBounds.bottom).toBeLessThanOrEqual(footerAtBottom.top)
     })
-  }
+  },
 )

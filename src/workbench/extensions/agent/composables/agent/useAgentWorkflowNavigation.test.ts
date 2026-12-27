@@ -7,13 +7,16 @@ import { i18n } from '@/i18n'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type {
   ComfyWorkflow,
-  LoadedComfyWorkflow
+  LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentOpenChatsStore } from '@/workbench/extensions/agent/stores/agent/agentOpenChatsStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -21,7 +24,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 
 import {
   useAgentWorkflowNavigation,
-  useAgentWorkflowOpenNotices
+  useAgentWorkflowOpenNotices,
 } from './useAgentWorkflowNavigation'
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -32,7 +35,7 @@ const UNAVAILABLE = 'This workflow target is no longer available.'
 
 function setup({
   threadId = 'thread-1',
-  bound = null
+  bound = null,
 }: { threadId?: string | null; bound?: string | null } = {}) {
   const workflows = useWorkflowStore()
   workflows.provideChangeTracker(ChangeTracker)
@@ -54,14 +57,17 @@ function setup({
     bindWorkflow: vi.fn((workflowId: string) => {
       state.bound = workflowId
     }),
-    reportWorkflowBound: vi.fn()
+    reportWorkflowBound: vi.fn(),
   }
   const byPath = (path: string | undefined) =>
     path === undefined ? null : (workflows.getWorkflowByPath(path) ?? null)
   const resolver = {
     cloudIdFor: (tab: ComfyWorkflow) => bindings.workflowIdFor(tab.path),
     storedWorkflowFor: vi.fn(
-      (_workflowId: string): ComfyWorkflow | null => null
+      (_workflowId: string): ComfyWorkflow | null => null,
+    ),
+    storedDocumentWorkflowFor: vi.fn(
+      (_workflowId: string): ComfyWorkflow | null => null,
     ),
     openWorkflowFor: (workflowId: string) => {
       const tab = byPath(bindings.tabPathFor(workflowId))
@@ -69,18 +75,18 @@ function setup({
     },
     boundOrOpenWorkflowFor: (workflowId: string) =>
       byPath(bindings.tabPathFor(workflowId)),
-    refreshCloudWorkflowIds: vi.fn(async () => undefined)
+    refreshCloudWorkflowIds: vi.fn(async () => undefined),
   }
   const selection = {
     restoreTarget: vi.fn(
       async (
-        workflowId: string | undefined
+        workflowId: string | undefined,
       ): Promise<{ ready: boolean; committedWorkflowId: string | null }> => ({
         ready: true,
-        committedWorkflowId: workflowId ?? null
-      })
+        committedWorkflowId: workflowId ?? null,
+      }),
     ),
-    adoptTarget: vi.fn()
+    adoptTarget: vi.fn(),
   }
   const surfaceError = vi.fn()
 
@@ -95,12 +101,12 @@ function setup({
           session,
           originWorkflow: () => undefined,
           canResumeHeldWorkflow: () => true,
-          surfaceError
+          surfaceError,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   assert.exists(navigation)
   return {
@@ -112,7 +118,7 @@ function setup({
     state,
     resolver,
     selection,
-    surfaceError
+    surfaceError,
   }
 }
 
@@ -126,7 +132,7 @@ function openTab(path: string): LoadedComfyWorkflow {
       .at(-1)
       ?.replace(/\.json$/, ''),
     isTemporary: false,
-    load: async () => tab
+    load: async () => tab,
   })
   workflows.attachWorkflow(tab)
   workflows.openWorkflowsInBackground({ right: [tab.path] })
@@ -150,7 +156,7 @@ describe('useAgentWorkflowNavigation', () => {
 
       const opened = navigation.enqueueActiveTab({
         workflow_id: 'wf-new',
-        name: 'Portrait study'
+        name: 'Portrait study',
       })
       await vi.advanceTimersByTimeAsync(0)
       expect(useWorkflowTabActivityStore().creatingTab).toBe(true)
@@ -164,7 +170,7 @@ describe('useAgentWorkflowNavigation', () => {
       expect(session.reportWorkflowBound).toHaveBeenCalledWith(
         'wf-new',
         null,
-        'active_tab'
+        'active_tab',
       )
       expect(useWorkflowTabActivityStore().creatingTab).toBe(false)
     })
@@ -175,11 +181,11 @@ describe('useAgentWorkflowNavigation', () => {
 
       const first = navigation.enqueueActiveTab({
         workflow_id: 'wf-first',
-        name: 'First'
+        name: 'First',
       })
       const second = navigation.enqueueActiveTab({
         workflow_id: 'wf-second',
-        name: 'Second'
+        name: 'Second',
       })
       await vi.runAllTimersAsync()
 
@@ -192,7 +198,7 @@ describe('useAgentWorkflowNavigation', () => {
 
     it('activates an already bound tab without creating another', async () => {
       const { navigation, workflows, bindings, session } = setup({
-        bound: 'wf-old'
+        bound: 'wf-old',
       })
       const tab = openTab('workflows/existing.json')
       bindings.bind('wf-existing', tab.path)
@@ -207,7 +213,7 @@ describe('useAgentWorkflowNavigation', () => {
       expect(session.reportWorkflowBound).toHaveBeenCalledWith(
         'wf-existing',
         'wf-old',
-        'active_tab'
+        'active_tab',
       )
     })
 
@@ -219,7 +225,7 @@ describe('useAgentWorkflowNavigation', () => {
       const opened = navigation.enqueueActiveTab({
         workflow_id: 'wf-other',
         name: 'Other',
-        thread_id: 'thread-2'
+        thread_id: 'thread-2',
       })
       await vi.runAllTimersAsync()
 
@@ -236,7 +242,7 @@ describe('useAgentWorkflowNavigation', () => {
 
       const opened = navigation.enqueueActiveTab({
         workflow_id: 'wf-new',
-        name: 'New'
+        name: 'New',
       })
       await vi.runAllTimersAsync()
 
@@ -250,12 +256,12 @@ describe('useAgentWorkflowNavigation', () => {
     it('closes the new tab and surfaces the error when showing it throws', async () => {
       const { navigation, service, session, surfaceError } = setup()
       vi.mocked(service.openWorkflow).mockRejectedValueOnce(
-        new Error('load failed')
+        new Error('load failed'),
       )
 
       const opened = navigation.enqueueActiveTab({
         workflow_id: 'wf-new',
-        name: 'New'
+        name: 'New',
       })
       await vi.runAllTimersAsync()
 
@@ -283,13 +289,39 @@ describe('useAgentWorkflowNavigation', () => {
     it('opens a stored workflow after refreshing and binds its tab', async () => {
       const { navigation, bindings, resolver, workflows } = setup()
       const stored = openTab('workflows/stored.json')
-      resolver.storedWorkflowFor.mockReturnValue(stored)
+      resolver.storedDocumentWorkflowFor.mockReturnValue(stored)
 
       await navigation.navigateToReferenceWorkflow('wf-stored')
 
       expect(resolver.refreshCloudWorkflowIds).toHaveBeenCalled()
       expect(workflows.syncWorkflows).toHaveBeenCalled()
       expect(bindings.tabPathFor('wf-stored')).toBe(stored.path)
+      expect(warnings()).toEqual([])
+    })
+
+    it('opens the original for a reference to its id without taking the chat off the Save As copy', async () => {
+      localStorage.setItem(
+        StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+        JSON.stringify({
+          'wf-portrait': {
+            tabPath: 'workflows/Portrait copy.json',
+            graphId: null,
+            confirmedAt: Date.now(),
+            followsSaveAs: true,
+          },
+        }),
+      )
+      const { navigation, bindings, resolver, service } = setup()
+      const original = openTab('workflows/Portrait.json')
+      resolver.storedDocumentWorkflowFor.mockReturnValue(original)
+
+      await navigation.navigateToReferenceWorkflow('wf-portrait')
+
+      expect(service.openWorkflow).toHaveBeenCalledWith(original)
+      expect(bindings.tabPathFor('wf-portrait')).toBe(
+        'workflows/Portrait copy.json',
+      )
+      expect(bindings.followsSaveAs('wf-portrait')).toBe(true)
       expect(warnings()).toEqual([])
     })
 
@@ -345,13 +377,13 @@ describe('useAgentWorkflowNavigation', () => {
 
       const ready = await navigation.restoreThreadWorkflow(
         'wf-restored',
-        () => true
+        () => true,
       )
 
       expect(ready).toBe(true)
       expect(selection.restoreTarget).toHaveBeenCalledWith(
         'wf-restored',
-        expect.any(Function)
+        expect.any(Function),
       )
       expect(session.bindWorkflow).toHaveBeenCalledWith('wf-restored')
       expect(adoptThreadTab).toHaveBeenCalledWith('thread-1', tab.instanceId)

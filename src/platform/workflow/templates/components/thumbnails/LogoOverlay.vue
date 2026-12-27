@@ -56,20 +56,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-
+import type { LogoInfo } from '@comfyorg/api-client/templateTypes'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import type { LogoInfo } from '@comfyorg/api-client/templateTypes'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
+
 import type { ProviderBadge } from '@/platform/workflow/templates/utils/templateDisplay'
 import { getProviderBadges } from '@/platform/workflow/templates/utils/templateDisplay'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   logos,
   getLogoUrl,
-  defaultPosition = 'top-2 left-2'
+  defaultPosition = 'top-2 left-2',
 } = defineProps<{
   logos: LogoInfo[]
   getLogoUrl: (provider: string) => string
@@ -86,7 +86,7 @@ function hasAllFailed(badges: ProviderBadge[]): boolean {
   return (
     badges.length > 0 &&
     badges.every(
-      (badge) => !badge.iconClass && failedLogos.value.has(badge.provider)
+      (badge) => !badge.iconClass && failedLogos.value.has(badge.provider),
     )
   )
 }
@@ -108,8 +108,8 @@ const validLogos = computed<ValidatedLogo[]>(() =>
       key: `${providerKey}-${logo.position ?? ''}`,
       badges: badges.visible,
       extraProviders: badges.extraProviders,
-      position: logo.position
+      position: logo.position,
     }
-  })
+  }),
 )
 </script>

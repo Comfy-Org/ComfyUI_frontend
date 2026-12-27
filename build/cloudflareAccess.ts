@@ -21,7 +21,7 @@ function keepsCredentialsOnTheWire(targetUrl: string): boolean {
  */
 export function cloudflareAccessHeaders(
   env: Record<string, string | undefined>,
-  targetUrl: string
+  targetUrl: string,
 ): Record<string, string> | undefined {
   const clientId = env[CLIENT_ID_VAR]
   const clientSecret = env[CLIENT_SECRET_VAR]
@@ -30,18 +30,18 @@ export function cloudflareAccessHeaders(
 
   if (!clientId || !clientSecret) {
     throw new Error(
-      `${CLIENT_ID_VAR} and ${CLIENT_SECRET_VAR} must be configured together.`
+      `${CLIENT_ID_VAR} and ${CLIENT_SECRET_VAR} must be configured together.`,
     )
   }
 
   if (!keepsCredentialsOnTheWire(targetUrl)) {
     throw new Error(
-      `${CLIENT_ID_VAR} must not be forwarded to a cleartext target; got ${targetUrl}`
+      `${CLIENT_ID_VAR} must not be forwarded to a cleartext target; got ${targetUrl}`,
     )
   }
 
   return {
     'CF-Access-Client-Id': clientId,
-    'CF-Access-Client-Secret': clientSecret
+    'CF-Access-Client-Secret': clientSecret,
   }
 }

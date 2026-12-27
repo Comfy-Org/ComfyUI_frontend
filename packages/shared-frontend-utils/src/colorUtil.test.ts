@@ -1,12 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type { ColorAdjustOptions } from '@comfyorg/shared-frontend-utils/colorUtil'
 import {
   adjustColor,
   hexToHsva,
   hexToInt,
   hexToRgb,
-  hsbToRgb,
+  hsvToRgb,
   hsvaToHex,
   intToHex,
   isTransparent,
@@ -16,8 +14,9 @@ import {
   readableTextColor,
   rgbToHex,
   textOnColor,
-  toHexFromFormat
+  toHexFromFormat,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { describe, expect, it, vi } from 'vitest'
 
 interface ColorTestCase {
   hex: string
@@ -33,7 +32,7 @@ interface ColorTestCase {
 type ColorFormat = 'hex' | 'rgb' | 'rgba' | 'hsl' | 'hsla'
 
 vi.mock<unknown>(import('es-toolkit/compat'), () => ({
-  memoize: <T extends (...args: unknown[]) => unknown>(fn: T) => fn
+  memoize: <T extends (...args: unknown[]) => unknown>(fn: T) => fn,
 }))
 
 const targetOpacity = 0.5
@@ -41,11 +40,11 @@ const targetLightness = 0.5
 
 const assertColorVariationsMatch = (
   variations: string[],
-  adjustment: ColorAdjustOptions
+  adjustment: ColorAdjustOptions,
 ) => {
   for (let i = 0; i < variations.length - 1; i++) {
     expect(adjustColor(variations[i], adjustment)).toBe(
-      adjustColor(variations[i + 1], adjustment)
+      adjustColor(variations[i + 1], adjustment),
     )
   }
 }
@@ -59,7 +58,7 @@ const colors: Record<string, ColorTestCase> = {
     hsla: 'hsla(192, 80.8%, 14.3%, 1)',
     lightExpected: 'hsla(192, 80.8%, 64.3%, 1)',
     transparentExpected: 'hsla(192, 80.8%, 14.3%, 0.5)',
-    lightTransparentExpected: 'hsla(192, 80.8%, 64.3%, 0.5)'
+    lightTransparentExpected: 'hsla(192, 80.8%, 64.3%, 0.5)',
   },
   blue: {
     hex: '#00008B',
@@ -69,8 +68,8 @@ const colors: Record<string, ColorTestCase> = {
     hsla: 'hsl(240,100%,27.3%,1)',
     lightExpected: 'hsla(240, 100%, 77.3%, 1)',
     transparentExpected: 'hsla(240, 100%, 27.3%, 0.5)',
-    lightTransparentExpected: 'hsla(240, 100%, 77.3%, 0.5)'
-  }
+    lightTransparentExpected: 'hsla(240, 100%, 77.3%, 0.5)',
+  },
 }
 
 const formats: ColorFormat[] = ['hex', 'rgb', 'rgba', 'hsl', 'hsla']
@@ -143,7 +142,7 @@ describe('colorUtil conversions', () => {
       [0x1000000, '#ffffff'],
       [Number.NaN, '#000000'],
       [Number.POSITIVE_INFINITY, '#000000'],
-      [Number.NEGATIVE_INFINITY, '#000000']
+      [Number.NEGATIVE_INFINITY, '#000000'],
     ] as const)('%s → %s', ([value, expected]) => {
       expect(intToHex(value)).toBe(expected)
     })
@@ -168,24 +167,24 @@ describe('colorUtil conversions', () => {
     })
   })
 
-  describe('hsbToRgb', () => {
-    it('converts HSB to primary RGB colors', () => {
-      expect(hsbToRgb({ h: 0, s: 100, b: 100 })).toEqual({ r: 255, g: 0, b: 0 })
-      expect(hsbToRgb({ h: 120, s: 100, b: 100 })).toEqual({
+  describe('hsvToRgb', () => {
+    it('converts HSV to primary RGB colors', () => {
+      expect(hsvToRgb({ h: 0, s: 100, v: 100 })).toEqual({ r: 255, g: 0, b: 0 })
+      expect(hsvToRgb({ h: 120, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 255,
-        b: 0
+        b: 0,
       })
-      expect(hsbToRgb({ h: 240, s: 100, b: 100 })).toEqual({
+      expect(hsvToRgb({ h: 240, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 0,
-        b: 255
+        b: 255,
       })
     })
 
-    it('handles non-100 brightness and clamps/normalizes input', () => {
-      const rgb = hsbToRgb({ h: 360, s: 150, b: 50 })
-      expect(rgbToHex(rgb)).toBe('#7f0000')
+    it('handles non-100 value and clamps/normalizes input', () => {
+      const rgb = hsvToRgb({ h: 360, s: 150, v: 50 })
+      expect(rgbToHex(rgb)).toBe('#800000')
     })
   })
 
@@ -194,6 +193,10 @@ describe('colorUtil conversions', () => {
       expect(hsvaToHex(hexToHsva('#ff0000'))).toBe('#ff0000')
       expect(hsvaToHex(hexToHsva('#00ff00'))).toBe('#00ff00')
       expect(hsvaToHex(hexToHsva('#0000ff'))).toBe('#0000ff')
+    })
+
+    it('round-trips hex -> hsva -> hex for mixed colors', () => {
+      expect(hsvaToHex(hexToHsva('#abcdef'))).toBe('#abcdef')
     })
 
     it('handles black (v=0)', () => {
@@ -246,12 +249,6 @@ describe('colorUtil conversions', () => {
       expect(hsva.a).toBe(53)
       expect(hsvaToHex(hsva)).toMatch(/^#ff0000/)
     })
-
-    // Note: a round-trip test for non-primary palette colors (e.g. #80c0ff)
-    // is intentionally NOT included here. The current conversion path drifts
-    // by 1 channel (hsbToRgb floors, rgbToHex rounds), so encoding that drift
-    // as a passing assertion would block fixing the underlying user-visible
-    // ColorPicker bug. Track the source-side fix separately.
   })
 
   describe('parseToRgb edge cases', () => {
@@ -259,7 +256,7 @@ describe('colorUtil conversions', () => {
       'returns black for unrecognized input %s',
       (input) => {
         expect(parseToRgb(input)).toEqual({ r: 0, g: 0, b: 0 })
-      }
+      },
     )
 
     it('parses 4-digit hex with alpha and ignores the alpha channel in RGB output', () => {
@@ -272,13 +269,12 @@ describe('colorUtil conversions', () => {
     })
   })
 
-  describe('hsbToRgb normalization', () => {
+  describe('hsvToRgb normalization', () => {
     it('normalizes negative hue', () => {
-      // h = -120 should map to h = 240 (blue) when s and b are both 100.
-      expect(hsbToRgb({ h: -120, s: 100, b: 100 })).toEqual({
+      expect(hsvToRgb({ h: -120, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 0,
-        b: 255
+        b: 255,
       })
     })
   })
@@ -303,19 +299,26 @@ describe('colorUtil conversions', () => {
   })
 
   describe('toHexFromFormat', () => {
-    it('treats an HSV object (with v field) the same as an HSB object', () => {
-      const hsbObject = { h: 120, s: 100, b: 100 }
-      const hsvObject = { h: 120, s: 100, v: 100 }
-
-      expect(toHexFromFormat(hsvObject, 'hsb')).toBe(
-        toHexFromFormat(hsbObject, 'hsb')
-      )
-      expect(toHexFromFormat(hsvObject, 'hsb')).toBe('#00ff00')
+    it.for([
+      [{ h: 210, s: 50, v: 80 }, 'hsv', '#6699cc'],
+      [{ h: 210, s: 50, v: 80 }, 'hsb', '#6699cc'],
+      [{ h: 210, s: 50, b: 80 }, 'hsb', '#6699cc'],
+      ['hsv(210, 50%, 80%)', 'hsv', '#6699cc'],
+      ['hsb(210, 50%, 80%)', 'hsb', '#6699cc'],
+      ['hsv(-120, 100%, 100%)', 'hsv', '#0000ff'],
+      ['hsb(-120, 100%, 100%)', 'hsb', '#0000ff'],
+      ['hsv(0, -50%, 100%)', 'hsv', '#ffffff'],
+      ['hsv(0, 100%, -50%)', 'hsv', '#000000'],
+    ] as const)('converts %j with format %s', ([color, format, expected]) => {
+      expect(toHexFromFormat(color, format)).toBe(expected)
     })
 
-    it('returns #000000 for unparseable hsb input', () => {
-      expect(toHexFromFormat({ h: 0 }, 'hsb')).toBe('#000000')
-    })
+    it.for(['hsv', 'hsb'] as const)(
+      'returns #000000 for unparseable %s input',
+      (format) => {
+        expect(toHexFromFormat({ h: 0 }, format)).toBe('#000000')
+      },
+    )
 
     it('prefixes a bare 6-digit hex with #', () => {
       expect(toHexFromFormat('abcdef', 'hex')).toBe('#abcdef')
@@ -347,7 +350,7 @@ describe('colorUtil conversions', () => {
 describe('colorUtil - adjustColor', () => {
   const runAdjustColorTests = (
     color: ColorTestCase,
-    format: ColorFormat
+    format: ColorFormat,
   ): void => {
     it('converts lightness', () => {
       const result = adjustColor(color[format], { lightness: targetLightness })
@@ -362,7 +365,7 @@ describe('colorUtil - adjustColor', () => {
     it('applies lightness and opacity jointly', () => {
       const result = adjustColor(color[format], {
         lightness: targetLightness,
-        opacity: targetOpacity
+        opacity: targetOpacity,
       })
       expect(result).toBe(color.lightTransparentExpected)
     })
@@ -381,13 +384,13 @@ describe('colorUtil - adjustColor', () => {
       'xyz(255, 255, 255)',
       'hsl(100, 50, 50%)',
       'hsl(100, 50%, 50)',
-      '#GGGGGG'
+      '#GGGGGG',
     ]
 
     invalidColors.forEach((color) => {
       const result = adjustColor(color, {
         lightness: targetLightness,
-        opacity: targetOpacity
+        opacity: targetOpacity,
       })
       expect(result).toBe(color)
     })
@@ -396,7 +399,7 @@ describe('colorUtil - adjustColor', () => {
   it('treats 5-char hex as valid color with alpha', () => {
     const result = adjustColor('#f008', {
       lightness: targetLightness,
-      opacity: targetOpacity
+      opacity: targetOpacity,
     })
     expect(result).not.toBe('#f008')
     expect(result).toMatch(/^hsla\(/)
@@ -413,22 +416,22 @@ describe('colorUtil - adjustColor', () => {
     { color: 0xff0000 },
     { color: { r: 255 } },
     { color: Object.create(null) },
-    { color: Symbol('color') }
+    { color: Symbol('color') },
   ])(
     'returns a non-string color $color unchanged instead of throwing',
     ({ color }) => {
       const result = adjustColor(color, {
-        opacity: targetOpacity
+        opacity: targetOpacity,
       })
       expect(result).toBe(color)
-    }
+    },
   )
 
   it('falls back to black when parsing a non-string color', () => {
     expect(parseToRgb(0xff0000 as unknown as string)).toEqual({
       r: 0,
       g: 0,
-      b: 0
+      b: 0,
     })
   })
 
@@ -438,7 +441,7 @@ describe('colorUtil - adjustColor', () => {
         'rgb(0, 0, 0)',
         'rgb(0,0,0)',
         'rgb(0, 0,0)',
-        'rgb(0,0, 0)'
+        'rgb(0,0, 0)',
       ]
       assertColorVariationsMatch(variations, { lightness: 0.5 })
     })
@@ -448,7 +451,7 @@ describe('colorUtil - adjustColor', () => {
         'hsl(0, 0%, 0%)',
         'hsl(0,0%,0%)',
         'hsl(0, 0%,0%)',
-        'hsl(0,0%, 0%)'
+        'hsl(0,0%, 0%)',
       ]
       assertColorVariationsMatch(variations, { lightness: 0.5 })
     })
@@ -457,7 +460,7 @@ describe('colorUtil - adjustColor', () => {
       const variations = [
         'rgba(0, 0, 0, 0.5)',
         'rgba(0, 0, 0, 0.50)',
-        'rgba(0, 0, 0, 0.500)'
+        'rgba(0, 0, 0, 0.500)',
       ]
       assertColorVariationsMatch(variations, { opacity: 0.5 })
     })
@@ -466,7 +469,7 @@ describe('colorUtil - adjustColor', () => {
       const variations = [
         'hsla(0, 0%, 0%, 0.5)',
         'hsla(0, 0%, 0%, 0.50)',
-        'hsla(0, 0%, 0%, 0.500)'
+        'hsla(0, 0%, 0%, 0.500)',
       ]
       assertColorVariationsMatch(variations, { opacity: 0.5 })
     })
@@ -475,19 +478,19 @@ describe('colorUtil - adjustColor', () => {
   describe('clamps values correctly', () => {
     it('clamps lightness to 0 and 100', () => {
       expect(adjustColor('hsl(0, 100%, 50%)', { lightness: -1 })).toBe(
-        'hsla(0, 100%, 0%, 1)'
+        'hsla(0, 100%, 0%, 1)',
       )
       expect(adjustColor('hsl(0, 100%, 50%)', { lightness: 1.5 })).toBe(
-        'hsla(0, 100%, 100%, 1)'
+        'hsla(0, 100%, 100%, 1)',
       )
     })
 
     it('clamps opacity to 0 and 1', () => {
       expect(adjustColor('rgba(0, 0, 0, 0.5)', { opacity: -0.5 })).toBe(
-        'hsla(0, 0%, 0%, 0)'
+        'hsla(0, 0%, 0%, 0)',
       )
       expect(adjustColor('rgba(0, 0, 0, 0.5)', { opacity: 1.5 })).toBe(
-        'hsla(0, 0%, 0%, 1)'
+        'hsla(0, 0%, 0%, 1)',
       )
     })
   })

@@ -3,27 +3,26 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-
-import {
-  checkCloudCompatibility,
-  readCloudMissingModels
-} from '@/platform/openOnCloud/cloudCompatibilityApi'
-import type { CloudCheckFailureReason } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { LGraphEventMode, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import {
+  checkCloudCompatibility,
+  readCloudMissingModels,
+} from '@/platform/openOnCloud/cloudCompatibilityApi'
+import type { CloudCheckFailureReason } from '@/platform/openOnCloud/cloudWorkflowCheck'
+import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { app } from '@/scripts/app'
 import type { ModelFolder } from '@/stores/modelStore'
 import { useModelStore } from '@/stores/modelStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -33,7 +32,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 function node(
   comfyClass: string,
   inputs: Record<string, string> = {},
-  mode: LGraphEventMode = LGraphEventMode.ALWAYS
+  mode: LGraphEventMode = LGraphEventMode.ALWAYS,
 ): LGraphNode {
   const graphNode = new LGraphNode(comfyClass)
   graphNode.comfyClass = comfyClass
@@ -61,8 +60,8 @@ function registerCheckpointLoader() {
       output_node: false,
       deprecated: false,
       experimental: false,
-      input: { required: { ckpt_name: ['COMBO', { options: [] }] } }
-    }
+      input: { required: { ckpt_name: ['COMBO', { options: [] }] } },
+    },
   ])
 }
 
@@ -79,13 +78,13 @@ function cloudAnswers(response: Response | Error) {
 describe(checkCloudCompatibility, () => {
   beforeEach(() => {
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: true
+      openOnCloudModelUploadEnabled: true,
     })
     stubFirebaseAuthHarness()
     rootGraph = createTestRootGraph()
     vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(rootGraph)
     vi.spyOn(useAuthStore(), 'getWorkspaceAuthContext').mockResolvedValue({
-      headers: null
+      headers: null,
     })
   })
 
@@ -94,41 +93,90 @@ describe(checkCloudCompatibility, () => {
     cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
-      kind: 'canOpen'
+      kind: 'canOpen',
     })
+  })
+
+  it('reports that an older response cannot resolve a missing model', async () => {
+    registerCheckpointLoader()
+    workflowHas(
+      node('CheckpointLoaderSimple', { ckpt_name: 'sdxl.safetensors' }),
+    )
+    cloudAnswers(
+      Response.json({
+        cloud: {
+          missing_node_types: [],
+          missing_models: [{ folder: 'checkpoints', name: 'sdxl.safetensors' }],
+        },
+      }),
+    )
+
+    await expect(checkCloudCompatibility()).resolves.toEqual({
+      kind: 'checkFailed',
+      reason: 'busy',
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        errorType: 'failure_checking_cloud_compatibility',
+      }),
+    )
+  })
+
+  it('keeps missing node packs actionable when model guidance is absent', async () => {
+    registerCheckpointLoader()
+    const model = { folder: 'checkpoints', name: 'sdxl.safetensors' }
+    workflowHas(
+      node('CheckpointLoaderSimple', { ckpt_name: model.name }),
+      node('ImpactWildcard'),
+    )
+    cloudAnswers(
+      Response.json({
+        cloud: {
+          missing_node_types: ['ImpactWildcard'],
+          missing_models: [model],
+        },
+      }),
+    )
+
+    await expect(checkCloudCompatibility()).resolves.toEqual({
+      kind: 'missing',
+      gaps: { nodePacks: ['ImpactWildcard'], models: [model] },
+    })
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it.for([
     {
       uploadsEnabled: true,
-      expected: { kind: 'checkFailed', reason: 'outdated' }
+      expected: { kind: 'checkFailed', reason: 'outdated' },
     },
-    { uploadsEnabled: false, expected: { kind: 'canOpen' } }
+    { uploadsEnabled: false, expected: { kind: 'canOpen' } },
   ])(
     'checks a workflow with models and no model verdict when uploads are $uploadsEnabled',
     async ({ uploadsEnabled, expected }) => {
       Object.assign(useFeatureFlags().flags, {
-        openOnCloudModelUploadEnabled: uploadsEnabled
+        openOnCloudModelUploadEnabled: uploadsEnabled,
       })
       registerCheckpointLoader()
       workflowHas(
-        node('CheckpointLoaderSimple', { ckpt_name: 'sdxl.safetensors' })
+        node('CheckpointLoaderSimple', { ckpt_name: 'sdxl.safetensors' }),
       )
       cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
 
       await expect(checkCloudCompatibility()).resolves.toEqual(expected)
       expect(requestBody().models).toEqual([
-        { folder: 'checkpoints', name: 'sdxl.safetensors' }
+        { folder: 'checkpoints', name: 'sdxl.safetensors' },
       ])
-    }
+    },
   )
 
   it.for([
     { label: 'no credential', headers: null },
     {
       label: 'an account credential',
-      headers: { Authorization: 'Bearer user' }
-    }
+      headers: { Authorization: 'Bearer user' },
+    },
   ] as const)(
     'keeps a signed-in workflow unchecked when workspace resolution returns $label',
     async ({ headers }) => {
@@ -136,18 +184,18 @@ describe(checkCloudCompatibility, () => {
       const authStore = useAuthStore()
       Object.assign(authStore, { isAuthenticated: true })
       vi.mocked(authStore.getWorkspaceAuthContext).mockResolvedValue({
-        headers
+        headers,
       })
 
       await expect(checkCloudCompatibility()).resolves.toEqual({
         kind: 'checkFailed',
-        reason: 'workspace'
+        reason: 'workspace',
       })
       expect(authStore.getWorkspaceAuthContext).toHaveBeenCalledWith({
-        requireWorkspace: true
+        requireWorkspace: true,
       })
       expect(fetch).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('reports a missing workspace credential while offline as unreachable', async () => {
@@ -155,13 +203,13 @@ describe(checkCloudCompatibility, () => {
     const authStore = useAuthStore()
     Object.assign(authStore, { isAuthenticated: true })
     vi.mocked(authStore.getWorkspaceAuthContext).mockResolvedValue({
-      headers: null
+      headers: null,
     })
     const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',
-      reason: 'unreachable'
+      reason: 'unreachable',
     })
     expect(fetch).not.toHaveBeenCalled()
     offline.mockRestore()
@@ -173,16 +221,16 @@ describe(checkCloudCompatibility, () => {
     Object.assign(authStore, { isAuthenticated: true })
     const refreshFailed = new Error('token refresh failed')
     vi.mocked(authStore.getWorkspaceAuthContext).mockRejectedValue(
-      refreshFailed
+      refreshFailed,
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',
-      reason: 'workspace'
+      reason: 'workspace',
     })
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       refreshFailed,
-      expect.anything()
+      expect.anything(),
     )
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -193,13 +241,13 @@ describe(checkCloudCompatibility, () => {
     Object.assign(authStore, { isAuthenticated: true })
     vi.mocked(authStore.getWorkspaceAuthContext).mockRejectedValue(
       Object.assign(new Error('offline'), {
-        code: 'auth/network-request-failed'
-      })
+        code: 'auth/network-request-failed',
+      }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',
-      reason: 'unreachable'
+      reason: 'unreachable',
     })
   })
 
@@ -220,13 +268,13 @@ describe(checkCloudCompatibility, () => {
     const checks = useCloudWorkflowCheckStore()
     const pending = checks.check()
     await vi.waitFor(() =>
-      expect(authStore.getWorkspaceAuthContext).toHaveBeenCalledOnce()
+      expect(authStore.getWorkspaceAuthContext).toHaveBeenCalledOnce(),
     )
 
     Object.assign(workspaces, { activeWorkspaceId: 'ws-next' })
     finishAuth({
       headers: { Authorization: 'Bearer next-workspace' },
-      workspaceId: 'ws-next'
+      workspaceId: 'ws-next',
     })
     await pending
 
@@ -237,25 +285,25 @@ describe(checkCloudCompatibility, () => {
 
   it('uses account authorization for an ordinary model workflow while uploads are off', async () => {
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: false
+      openOnCloudModelUploadEnabled: false,
     })
     registerCheckpointLoader()
     workflowHas(
-      node('CheckpointLoaderSimple', { ckpt_name: 'sdxl.safetensors' })
+      node('CheckpointLoaderSimple', { ckpt_name: 'sdxl.safetensors' }),
     )
     const authStore = useAuthStore()
     Object.assign(authStore, { isAuthenticated: true })
     vi.spyOn(authStore, 'getAuthHeader').mockResolvedValue({
-      Authorization: 'Bearer account'
+      Authorization: 'Bearer account',
     })
     cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
-      kind: 'canOpen'
+      kind: 'canOpen',
     })
     expect(authStore.getWorkspaceAuthContext).not.toHaveBeenCalled()
     expect(vi.mocked(fetch).mock.calls[0][1]?.headers).toMatchObject({
-      Authorization: 'Bearer account'
+      Authorization: 'Bearer account',
     })
   })
 
@@ -263,101 +311,102 @@ describe(checkCloudCompatibility, () => {
     workflowHas(node('KSampler'))
     vi.mocked(useAuthStore().getWorkspaceAuthContext).mockResolvedValue({
       headers: { Authorization: 'Bearer host-workspace' },
-      workspaceId: 'ws-host'
+      workspaceId: 'ws-host',
     })
     cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'canOpen',
-      workspaceId: 'ws-host'
+      workspaceId: 'ws-host',
     })
     expect(vi.mocked(fetch).mock.calls[0][1]?.headers).toMatchObject({
-      Authorization: 'Bearer host-workspace'
+      Authorization: 'Bearer host-workspace',
     })
   })
 
   it('keeps a recovered model in the selected workspace after upload rollback', async () => {
     const model = { folder: 'checkpoints', name: 'sdxl.safetensors' }
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: false
+      openOnCloudModelUploadEnabled: false,
     })
     const authStore = useAuthStore()
     Object.assign(authStore, { isAuthenticated: true })
     vi.mocked(authStore.getWorkspaceAuthContext).mockResolvedValue({
       headers: { Authorization: 'Bearer workspace' },
-      workspaceId: 'ws-recovered'
+      workspaceId: 'ws-recovered',
     })
     registerCheckpointLoader()
     workflowHas(node('CheckpointLoaderSimple', { ckpt_name: model.name }))
     cloudAnswers(
-      Response.json({ cloud: { missing_node_types: [], missing_models: [] } })
+      Response.json({ cloud: { missing_node_types: [], missing_models: [] } }),
     )
 
     await expect(
-      checkCloudCompatibility({ workspaceId: 'ws-recovered', models: [model] })
+      checkCloudCompatibility({ workspaceId: 'ws-recovered', models: [model] }),
     ).resolves.toEqual({
       kind: 'canOpen',
-      workspaceId: 'ws-recovered'
+      workspaceId: 'ws-recovered',
     })
     expect(vi.mocked(fetch).mock.calls[0][1]?.headers).toMatchObject({
-      Authorization: 'Bearer workspace'
+      Authorization: 'Bearer workspace',
     })
   })
 
   it('checks a previous upload by model in the signed-in workspace', async () => {
     const model = { folder: 'loras', name: 'model.safetensors' }
+    const missingModel = { ...model, requires_deployment: false }
     vi.mocked(useAuthStore().getWorkspaceAuthContext).mockResolvedValue({
       headers: { Authorization: 'Bearer workspace' },
-      workspaceId: 'ws-upload'
+      workspaceId: 'ws-upload',
     })
     cloudAnswers(
       Response.json({
         cloud: {
           missing_node_types: [],
-          missing_models: [model]
-        }
-      })
+          missing_models: [missingModel],
+        },
+      }),
     )
 
-    await expect(readCloudMissingModels([model], 'ws-upload')).resolves.toEqual(
-      [model]
-    )
+    await expect(
+      readCloudMissingModels([missingModel], 'ws-upload'),
+    ).resolves.toEqual([missingModel])
     expect(requestBody()).toEqual({ node_types: [], models: [model] })
     expect(vi.mocked(fetch).mock.calls[0][1]?.headers).toMatchObject({
-      Authorization: 'Bearer workspace'
+      Authorization: 'Bearer workspace',
     })
   })
 
   it.for([
     { label: 'an explicit empty model list', missing: [], expected: [] },
-    { label: 'no model verdict', missing: undefined, expected: null }
+    { label: 'no model verdict', missing: undefined, expected: null },
   ])(
     'reads $label when rechecking a previous upload',
     async ({ missing, expected }) => {
       vi.mocked(useAuthStore().getWorkspaceAuthContext).mockResolvedValue({
         headers: { Authorization: 'Bearer workspace' },
-        workspaceId: 'ws-upload'
+        workspaceId: 'ws-upload',
       })
       cloudAnswers(
         Response.json({
-          cloud: { missing_node_types: [], missing_models: missing }
-        })
+          cloud: { missing_node_types: [], missing_models: missing },
+        }),
       )
 
       await expect(
         readCloudMissingModels(
           [{ folder: 'loras', name: 'model.safetensors' }],
-          'ws-upload'
-        )
+          'ws-upload',
+        ),
       ).resolves.toEqual(expected)
-    }
+    },
   )
 
   it('can retry model confirmation after the workspace credential deadline', async () => {
     const model = { folder: 'loras', name: 'model.safetensors' }
     const context = {
       headers: { Authorization: 'Bearer workspace' },
-      workspaceId: 'ws-upload'
+      workspaceId: 'ws-upload',
     } as const
     let supplyCredentials!: (value: typeof context) => void
     const stalled = new Promise<typeof context>((resolve) => {
@@ -370,7 +419,7 @@ describe(checkCloudCompatibility, () => {
     const deadline = new AbortController()
     vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal)
     cloudAnswers(
-      Response.json({ cloud: { missing_node_types: [], missing_models: [] } })
+      Response.json({ cloud: { missing_node_types: [], missing_models: [] } }),
     )
 
     const pending = readCloudMissingModels([model], 'ws-upload')
@@ -382,7 +431,7 @@ describe(checkCloudCompatibility, () => {
     await stalled
     expect(fetch).not.toHaveBeenCalled()
     await expect(readCloudMissingModels([model], 'ws-upload')).resolves.toEqual(
-      []
+      [],
     )
     expect(fetch).toHaveBeenCalledOnce()
     expect(requestBody()).toEqual({ node_types: [], models: [model] })
@@ -390,14 +439,14 @@ describe(checkCloudCompatibility, () => {
 
   it('declines to confirm storage without an explicit matching workspace', async () => {
     vi.mocked(useAuthStore().getWorkspaceAuthContext).mockResolvedValue({
-      headers: { Authorization: 'Bearer account' }
+      headers: { Authorization: 'Bearer account' },
     })
 
     await expect(
       readCloudMissingModels(
         [{ folder: 'loras', name: 'model.safetensors' }],
-        'ws-upload'
-      )
+        'ws-upload',
+      ),
     ).resolves.toBeNull()
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -405,12 +454,12 @@ describe(checkCloudCompatibility, () => {
   it('lists the node packs Cloud is missing', async () => {
     workflowHas(node('ImpactWildcard'))
     cloudAnswers(
-      Response.json({ cloud: { missing_node_types: ['ImpactWildcard'] } })
+      Response.json({ cloud: { missing_node_types: ['ImpactWildcard'] } }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'missing',
-      gaps: { nodePacks: ['ImpactWildcard'], models: [] }
+      gaps: { nodePacks: ['ImpactWildcard'], models: [] },
     })
   })
 
@@ -418,10 +467,10 @@ describe(checkCloudCompatibility, () => {
     registerCheckpointLoader()
     workflowHas(
       node('CheckpointLoaderSimple', { ckpt_name: 'sdxl.safetensors' }),
-      node('KSampler')
+      node('KSampler'),
     )
     vi.mocked(useAuthStore().getWorkspaceAuthContext).mockResolvedValue({
-      headers: { Authorization: 'Bearer token' }
+      headers: { Authorization: 'Bearer token' },
     })
     cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
 
@@ -431,7 +480,7 @@ describe(checkCloudCompatibility, () => {
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer token' })
     expect(JSON.parse(String(init?.body))).toEqual({
       node_types: ['CheckpointLoaderSimple', 'KSampler'],
-      models: [{ folder: 'checkpoints', name: 'sdxl.safetensors' }]
+      models: [{ folder: 'checkpoints', name: 'sdxl.safetensors' }],
     })
   })
 
@@ -441,59 +490,69 @@ describe(checkCloudCompatibility, () => {
         directory: 'text_encoders',
         models: {
           '0/t5xxl_fp16.safetensors': { file_name: 't5xxl_fp16.safetensors' },
-          '0/clip_l.safetensors': { file_name: 'clip_l.safetensors' }
-        }
-      })
+          '0/clip_l.safetensors': { file_name: 'clip_l.safetensors' },
+        },
+      }),
     ])
     workflowHas(
       node('DualCLIPLoader', {
         clip_name1: 't5xxl_fp16.safetensors',
         clip_name2: 'clip_l.safetensors',
-        type: 'flux'
-      })
+        type: 'flux',
+      }),
     )
     cloudAnswers(
       Response.json({
         cloud: {
           missing_node_types: [],
           missing_models: [
-            { folder: 'text_encoders', name: 't5xxl_fp16.safetensors' }
-          ]
-        }
-      })
+            {
+              folder: 'text_encoders',
+              name: 't5xxl_fp16.safetensors',
+              requires_deployment: false,
+            },
+          ],
+        },
+      }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'missing',
       gaps: {
         nodePacks: [],
-        models: [{ folder: 'text_encoders', name: 't5xxl_fp16.safetensors' }]
-      }
+        models: [
+          {
+            folder: 'text_encoders',
+            name: 't5xxl_fp16.safetensors',
+            requires_deployment: false,
+          },
+        ],
+      },
     })
     expect(requestBody().models).toEqual([
       { folder: 'text_encoders', name: 't5xxl_fp16.safetensors' },
-      { folder: 'text_encoders', name: 'clip_l.safetensors' }
+      { folder: 'text_encoders', name: 'clip_l.safetensors' },
     ])
   })
 
   it('asks Cloud about the rest and names the input whose model is missing from the local library', async () => {
     vi.spyOn(useModelStore(), 'loadModels').mockResolvedValue([
-      fromPartial<ModelFolder>({ directory: 'text_encoders', models: {} })
+      fromPartial<ModelFolder>({ directory: 'text_encoders', models: {} }),
     ])
     workflowHas(
-      node('DualCLIPLoader', { clip_name1: 't5xxl_fp16.safetensors' })
+      node('DualCLIPLoader', { clip_name1: 't5xxl_fp16.safetensors' }),
     )
     cloudAnswers(
-      Response.json({ cloud: { missing_node_types: [], missing_models: [] } })
+      Response.json({ cloud: { missing_node_types: [], missing_models: [] } }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'canOpen',
-      uncheckedInputs: [{ nodeType: 'DualCLIPLoader', input: 'clip_name1' }]
+      uncheckedInputs: [{ nodeType: 'DualCLIPLoader', input: 'clip_name1' }],
     })
     expect(requestBody()).toEqual({
       node_types: ['DualCLIPLoader'],
-      models: []
+      models: [],
     })
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -502,59 +561,59 @@ describe(checkCloudCompatibility, () => {
     vi.spyOn(useModelStore(), 'loadModels').mockResolvedValue([
       fromPartial<ModelFolder>({
         directory: 'clip_vision',
-        models: { '0/model.safetensors': { file_name: 'model.safetensors' } }
+        models: { '0/model.safetensors': { file_name: 'model.safetensors' } },
       }),
       fromPartial<ModelFolder>({
         directory: 'text_encoders',
-        models: { '0/model.safetensors': { file_name: 'model.safetensors' } }
-      })
+        models: { '0/model.safetensors': { file_name: 'model.safetensors' } },
+      }),
     ])
     workflowHas(node('DualCLIPLoader', { clip_name1: 'model.safetensors' }))
     cloudAnswers(
-      Response.json({ cloud: { missing_node_types: [], missing_models: [] } })
+      Response.json({ cloud: { missing_node_types: [], missing_models: [] } }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'canOpen',
-      uncheckedInputs: [{ nodeType: 'DualCLIPLoader', input: 'clip_name1' }]
+      uncheckedInputs: [{ nodeType: 'DualCLIPLoader', input: 'clip_name1' }],
     })
   })
 
   it('asks Cloud about a loader whose folders share one directory, naming the models it could not place', async () => {
     const sharedDirectory = {
       '0/model.safetensors': { file_name: 'model.safetensors' },
-      '0/Wan2.2_VAE.pth': { file_name: 'Wan2.2_VAE.pth' }
+      '0/Wan2.2_VAE.pth': { file_name: 'Wan2.2_VAE.pth' },
     }
     vi.spyOn(useModelStore(), 'loadModels').mockResolvedValue([
       fromPartial<ModelFolder>({
         directory: 'splatkit_4danyone',
-        models: sharedDirectory
+        models: sharedDirectory,
       }),
       fromPartial<ModelFolder>({
         directory: 'splatkit_perceptual',
-        models: sharedDirectory
+        models: sharedDirectory,
       }),
       fromPartial<ModelFolder>({
         directory: 'splatkit_birefnet',
-        models: { '0/model.safetensors': { file_name: 'model.safetensors' } }
+        models: { '0/model.safetensors': { file_name: 'model.safetensors' } },
       }),
       fromPartial<ModelFolder>({
         directory: 'detection',
         models: {
-          '0/sam_3d_body.safetensors': { file_name: 'sam_3d_body.safetensors' }
-        }
-      })
+          '0/sam_3d_body.safetensors': { file_name: 'sam_3d_body.safetensors' },
+        },
+      }),
     ])
     workflowHas(
       node('SplatKit_4DAnyoneModelLoader', {
         checkpoint: 'model.safetensors',
         vae: 'Wan2.2_VAE.pth',
         birefnet: 'model.safetensors',
-        sam3d_body: 'sam_3d_body.safetensors'
-      })
+        sam3d_body: 'sam_3d_body.safetensors',
+      }),
     )
     cloudAnswers(
-      Response.json({ cloud: { missing_node_types: [], missing_models: [] } })
+      Response.json({ cloud: { missing_node_types: [], missing_models: [] } }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
@@ -562,12 +621,12 @@ describe(checkCloudCompatibility, () => {
       uncheckedInputs: [
         { nodeType: 'SplatKit_4DAnyoneModelLoader', input: 'checkpoint' },
         { nodeType: 'SplatKit_4DAnyoneModelLoader', input: 'vae' },
-        { nodeType: 'SplatKit_4DAnyoneModelLoader', input: 'birefnet' }
-      ]
+        { nodeType: 'SplatKit_4DAnyoneModelLoader', input: 'birefnet' },
+      ],
     })
     expect(requestBody()).toEqual({
       node_types: ['SplatKit_4DAnyoneModelLoader'],
-      models: [{ folder: 'detection', name: 'sam_3d_body.safetensors' }]
+      models: [{ folder: 'detection', name: 'sam_3d_body.safetensors' }],
     })
   })
 
@@ -578,7 +637,7 @@ describe(checkCloudCompatibility, () => {
     cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
-      kind: 'canOpen'
+      kind: 'canOpen',
     })
     expect(requestBody().models).toEqual([])
   })
@@ -605,7 +664,7 @@ describe(checkCloudCompatibility, () => {
       node('ImpactWildcard', {}, LGraphEventMode.BYPASS),
       node('ImpactSwitch', {}, LGraphEventMode.NEVER),
       reroute,
-      createTestSubgraphNode(subgraph)
+      createTestSubgraphNode(subgraph),
     )
     cloudAnswers(Response.json({ cloud: { missing_node_types: [] } }))
 
@@ -629,13 +688,13 @@ describe(checkCloudCompatibility, () => {
     const missing = new LGraphNode('ImpactCheckpointLoader')
     missing.last_serialization = fromPartial({
       type: 'ImpactCheckpointLoader',
-      widgets_values: ['sdxl.safetensors', 1]
+      widgets_values: ['sdxl.safetensors', 1],
     })
     workflowHas(missing)
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'unreadableModelLoader',
-      nodeType: 'ImpactCheckpointLoader'
+      nodeType: 'ImpactCheckpointLoader',
     })
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -647,19 +706,19 @@ describe(checkCloudCompatibility, () => {
       nodes: () => [
         Object.assign(node('Note'), { isVirtualNode: true }),
         node('KSampler', {}, LGraphEventMode.BYPASS),
-        node('SaveImage', {}, LGraphEventMode.NEVER)
-      ]
-    }
+        node('SaveImage', {}, LGraphEventMode.NEVER),
+      ],
+    },
   ])(
     'answers $name as an empty workflow without asking Cloud',
     async ({ nodes }) => {
       workflowHas(...nodes())
 
       await expect(checkCloudCompatibility()).resolves.toEqual({
-        kind: 'emptyWorkflow'
+        kind: 'emptyWorkflow',
       })
       expect(fetch).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('asks Cloud about the rest and names the input when a loader takes its model from another node', async () => {
@@ -667,25 +726,25 @@ describe(checkCloudCompatibility, () => {
     const selector = node('ModelNameSelector')
     selector.addOutput('ckpt_name', 'COMBO')
     const loader = node('CheckpointLoaderSimple', {
-      ckpt_name: 'stale.safetensors'
+      ckpt_name: 'stale.safetensors',
     })
     loader.addInput('ckpt_name', 'COMBO').widget = { name: 'ckpt_name' }
     workflowHas(selector, loader)
     selector.connect(0, loader, 0)
 
     cloudAnswers(
-      Response.json({ cloud: { missing_node_types: [], missing_models: [] } })
+      Response.json({ cloud: { missing_node_types: [], missing_models: [] } }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'canOpen',
       uncheckedInputs: [
-        { nodeType: 'CheckpointLoaderSimple', input: 'ckpt_name' }
-      ]
+        { nodeType: 'CheckpointLoaderSimple', input: 'ckpt_name' },
+      ],
     })
     expect(requestBody()).toEqual({
       node_types: ['ModelNameSelector', 'CheckpointLoaderSimple'],
-      models: []
+      models: [],
     })
   })
 
@@ -694,24 +753,24 @@ describe(checkCloudCompatibility, () => {
     selector.addOutput('combo', 'COMBO')
     const sampler = node('KSamplerSelect')
     sampler.addWidget('combo', 'sampler_name', 'euler', () => {}, {
-      values: ['euler', 'heun']
+      values: ['euler', 'heun'],
     })
     sampler.addInput('sampler_name', 'COMBO').widget = { name: 'sampler_name' }
     workflowHas(selector, sampler)
     selector.connect(0, sampler, 0)
     cloudAnswers(
       Response.json({
-        cloud: { missing_node_types: ['ConvertStringToComboNode'] }
-      })
+        cloud: { missing_node_types: ['ConvertStringToComboNode'] },
+      }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'missing',
-      gaps: { nodePacks: ['ConvertStringToComboNode'], models: [] }
+      gaps: { nodePacks: ['ConvertStringToComboNode'], models: [] },
     })
     expect(requestBody()).toEqual({
       node_types: ['ConvertStringToComboNode', 'KSamplerSelect'],
-      models: []
+      models: [],
     })
   })
 
@@ -719,19 +778,19 @@ describe(checkCloudCompatibility, () => {
     const selector = node('ConvertStringToComboNode')
     selector.addOutput('combo', 'COMBO')
     const loader = node('DualCLIPLoader', {
-      clip_name1: 'clip_l.safetensors'
+      clip_name1: 'clip_l.safetensors',
     })
     loader.addInput('clip_name1', 'COMBO').widget = { name: 'clip_name1' }
     workflowHas(selector, loader)
     selector.connect(0, loader, 0)
 
     cloudAnswers(
-      Response.json({ cloud: { missing_node_types: [], missing_models: [] } })
+      Response.json({ cloud: { missing_node_types: [], missing_models: [] } }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'canOpen',
-      uncheckedInputs: [{ nodeType: 'DualCLIPLoader', input: 'clip_name1' }]
+      uncheckedInputs: [{ nodeType: 'DualCLIPLoader', input: 'clip_name1' }],
     })
   })
 
@@ -740,27 +799,30 @@ describe(checkCloudCompatibility, () => {
     const selector = node('ModelNameSelector')
     selector.addOutput('ckpt_name', 'COMBO')
     const loader = node('CheckpointLoaderSimple', {
-      ckpt_name: 'stale.safetensors'
+      ckpt_name: 'stale.safetensors',
     })
     loader.addInput('ckpt_name', 'COMBO').widget = { name: 'ckpt_name' }
     workflowHas(selector, loader)
     selector.connect(0, loader, 0)
     cloudAnswers(
       Response.json({
-        cloud: { missing_node_types: ['ModelNameSelector'], missing_models: [] }
-      })
+        cloud: {
+          missing_node_types: ['ModelNameSelector'],
+          missing_models: [],
+        },
+      }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'missing',
-      gaps: { nodePacks: ['ModelNameSelector'], models: [] }
+      gaps: { nodePacks: ['ModelNameSelector'], models: [] },
     })
   })
 
   it('still asks Cloud when only non-model inputs are connected', async () => {
     registerCheckpointLoader()
     const loader = node('CheckpointLoaderSimple', {
-      ckpt_name: 'sdxl.safetensors'
+      ckpt_name: 'sdxl.safetensors',
     })
     loader.addOutput('MODEL', 'MODEL')
     const sampler = node('KSampler')
@@ -772,7 +834,7 @@ describe(checkCloudCompatibility, () => {
     await checkCloudCompatibility()
 
     expect(requestBody().models).toEqual([
-      { folder: 'checkpoints', name: 'sdxl.safetensors' }
+      { folder: 'checkpoints', name: 'sdxl.safetensors' },
     ])
   })
 
@@ -780,10 +842,10 @@ describe(checkCloudCompatibility, () => {
     registerCheckpointLoader()
     const subgraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'ckpt_name', type: 'COMBO' }]
+      inputs: [{ name: 'ckpt_name', type: 'COMBO' }],
     })
     const loader = node('CheckpointLoaderSimple', {
-      ckpt_name: 'interior.safetensors'
+      ckpt_name: 'interior.safetensors',
     })
     loader.addInput('ckpt_name', 'COMBO').widget = { name: 'ckpt_name' }
     subgraph.add(loader)
@@ -796,7 +858,7 @@ describe(checkCloudCompatibility, () => {
     await checkCloudCompatibility()
 
     expect(requestBody().models).toEqual([
-      { folder: 'checkpoints', name: 'host.safetensors' }
+      { folder: 'checkpoints', name: 'host.safetensors' },
     ])
   })
 
@@ -808,22 +870,22 @@ describe(checkCloudCompatibility, () => {
     {
       name: 'a network failure',
       response: () => new TypeError('offline'),
-      reason: 'unreachable'
+      reason: 'unreachable',
     },
     {
       name: 'a 503 while the node list loads',
       response: () => new Response(null, { status: 503 }),
-      reason: 'busy'
+      reason: 'busy',
     },
     {
       name: 'a 500 reading the models',
       response: () => new Response(null, { status: 500 }),
-      reason: 'busy'
+      reason: 'busy',
     },
     {
       name: 'a 429',
       response: () => new Response(null, { status: 429 }),
-      reason: 'busy'
+      reason: 'busy',
     },
     {
       name: 'a 400 for too many node types',
@@ -831,93 +893,93 @@ describe(checkCloudCompatibility, () => {
         Response.json(
           {
             code: 'INVALID_REQUEST',
-            message: 'at most 2000 distinct node types'
+            message: 'at most 2000 distinct node types',
           },
-          { status: 400 }
+          { status: 400 },
         ),
-      reason: 'tooBig'
+      reason: 'tooBig',
     },
     {
       name: 'a 413 for a body over the limit',
       response: () => new Response(null, { status: 413 }),
-      reason: 'tooBig'
+      reason: 'tooBig',
     },
     {
       name: 'a 400 for a workspace the credential does not match',
       response: () =>
         Response.json(
           { code: 'workspace_id_invalid', message: 'conflict' },
-          { status: 400 }
+          { status: 400 },
         ),
-      reason: 'workspace'
+      reason: 'workspace',
     },
     {
       name: 'a 403',
       response: () => new Response(null, { status: 403 }),
-      reason: 'workspace'
+      reason: 'workspace',
     },
     {
       name: 'a 408',
       response: () => new Response(null, { status: 408 }),
-      reason: 'busy'
+      reason: 'busy',
     },
     {
       name: 'a 404 that is not the switch-off answer',
       response: () => new Response('<html>Not Found</html>', { status: 404 }),
-      reason: 'busy'
+      reason: 'busy',
     },
     {
       name: 'a 400 that is not about size',
       response: () =>
         Response.json(
           { code: 'INVALID_REQUEST', message: 'node_types is required' },
-          { status: 400 }
+          { status: 400 },
         ),
-      reason: 'outdated'
+      reason: 'outdated',
     },
     {
       name: 'a 400 with no body',
       response: () => new Response(null, { status: 400 }),
-      reason: 'outdated'
+      reason: 'outdated',
     },
     {
       name: 'a 200 whose body is cut off',
       response: () =>
         new Response(
           new ReadableStream({
-            start: (controller) => controller.error(new TypeError('dropped'))
-          })
+            start: (controller) => controller.error(new TypeError('dropped')),
+          }),
         ),
-      reason: 'unreachable'
+      reason: 'unreachable',
     },
     {
       name: 'a 200 that is not JSON',
       response: () => new Response('<html>Portal</html>', { status: 200 }),
-      reason: 'outdated'
+      reason: 'outdated',
     },
     {
       name: 'an unexpected 4xx',
       response: () => new Response(null, { status: 422 }),
-      reason: 'outdated'
+      reason: 'outdated',
     },
     {
       name: 'a body outside the contract',
       response: () => Response.json({ cloud: { missing_node_types: 'none' } }),
-      reason: 'outdated'
-    }
+      reason: 'outdated',
+    },
   ])('reports $name as $reason', async ({ response, reason }) => {
     workflowHas(node('KSampler'))
     cloudAnswers(response())
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',
-      reason
+      reason,
     })
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       expect.objectContaining({
-        errorType: 'failure_checking_cloud_compatibility'
-      })
+        errorType: 'failure_checking_cloud_compatibility',
+      }),
     )
   })
 
@@ -926,13 +988,13 @@ describe(checkCloudCompatibility, () => {
     cloudAnswers(
       Response.json(
         { code: 'NOT_FOUND', message: 'Not found' },
-        { status: 404 }
-      )
+        { status: 404 },
+      ),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',
-      reason: 'switchedOff'
+      reason: 'switchedOff',
     })
     expect(reportError).toHaveBeenCalledOnce()
   })
@@ -945,15 +1007,15 @@ describe(checkCloudCompatibility, () => {
       (_input, init) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () =>
-            reject(init.signal?.reason)
+            reject(init.signal?.reason),
           )
           deadline.abort(new DOMException('Test deadline', 'TimeoutError'))
-        })
+        }),
     )
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',
-      reason: 'busy'
+      reason: 'busy',
     })
   })
 
@@ -964,7 +1026,7 @@ describe(checkCloudCompatibility, () => {
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',
-      reason: 'unreadable'
+      reason: 'unreadable',
     })
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -975,7 +1037,7 @@ describe(checkCloudCompatibility, () => {
     controller.abort()
 
     await expect(
-      checkCloudCompatibility(undefined, controller.signal)
+      checkCloudCompatibility(undefined, controller.signal),
     ).resolves.toBeNull()
     expect(reportError).not.toHaveBeenCalled()
   })

@@ -11,7 +11,7 @@
           :class="
             cn(
               isBookmarked ? 'pi pi-bookmark-fill' : 'pi pi-bookmark',
-              'size-3.5'
+              'size-3.5',
             )
           "
         />
@@ -21,13 +21,13 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
 import TreeExplorerTreeNode from '@/components/common/TreeExplorerTreeNode.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
 
 const { node } = defineProps<{
@@ -36,7 +36,7 @@ const { node } = defineProps<{
 
 const workflowBookmarkStore = useWorkflowBookmarkStore()
 const isBookmarked = computed(
-  () => node.data && workflowBookmarkStore.isBookmarked(node.data.path)
+  () => node.data && workflowBookmarkStore.isBookmarked(node.data.path),
 )
 
 const handleBookmarkClick = async () => {

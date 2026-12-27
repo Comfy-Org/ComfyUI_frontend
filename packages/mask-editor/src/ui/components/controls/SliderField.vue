@@ -60,7 +60,7 @@ const {
   suffix,
   helpText,
   slider,
-  testId
+  testId,
 } = defineProps<{
   label: string
   min: number

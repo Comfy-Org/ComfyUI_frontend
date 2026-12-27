@@ -13,7 +13,7 @@ function renderEditor(props: {
 }) {
   return render(RangeEditor, {
     props,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -31,7 +31,7 @@ describe('RangeEditor', () => {
     const highlight = screen.getByTestId('range-highlight')
     expect(highlight.getAttribute('x')).toBe('0.2')
     expect(
-      Number.parseFloat(highlight.getAttribute('width') ?? 'NaN')
+      Number.parseFloat(highlight.getAttribute('width') ?? 'NaN'),
     ).toBeCloseTo(0.6, 6)
   })
 
@@ -43,7 +43,7 @@ describe('RangeEditor', () => {
     renderEditor({
       modelValue: { min: 0.2, max: 0.8 },
       display: 'histogram',
-      histogram
+      histogram,
     })
 
     const left = screen.getByTestId('range-dim-left')
@@ -54,7 +54,7 @@ describe('RangeEditor', () => {
 
   it('hides midpoint handle by default', () => {
     renderEditor({
-      modelValue: { min: 0, max: 1, midpoint: 0.5 }
+      modelValue: { min: 0, max: 1, midpoint: 0.5 },
     })
 
     expect(screen.queryByTestId('handle-midpoint')).toBeNull()
@@ -63,7 +63,7 @@ describe('RangeEditor', () => {
   it('shows midpoint handle when showMidpoint is true', () => {
     renderEditor({
       modelValue: { min: 0, max: 1, midpoint: 0.5 },
-      showMidpoint: true
+      showMidpoint: true,
     })
 
     expect(screen.getByTestId('handle-midpoint')).toBeDefined()
@@ -75,8 +75,8 @@ describe('RangeEditor', () => {
       display: 'gradient',
       gradientStops: [
         { offset: 0, color: [0, 0, 0] as const },
-        { offset: 1, color: [255, 255, 255] as const }
-      ]
+        { offset: 1, color: [255, 255, 255] as const },
+      ],
     })
 
     expect(screen.getByTestId('gradient-bg')).toBeDefined()
@@ -91,7 +91,7 @@ describe('RangeEditor', () => {
     renderEditor({
       modelValue: { min: 0, max: 1 },
       display: 'histogram',
-      histogram
+      histogram,
     })
 
     expect(screen.getByTestId('histogram-path')).toBeDefined()
@@ -107,7 +107,7 @@ describe('RangeEditor', () => {
   it('renders midpoint input when showMidpoint is true', () => {
     renderEditor({
       modelValue: { min: 0, max: 1, midpoint: 0.5 },
-      showMidpoint: true
+      showMidpoint: true,
     })
 
     const inputs = screen.getAllByRole('textbox')
@@ -117,13 +117,13 @@ describe('RangeEditor', () => {
   it.for([
     { field: 'min', index: 0, typed: '0.3', showMidpoint: false },
     { field: 'max', index: 1, typed: '0.6', showMidpoint: false },
-    { field: 'midpoint', index: 1, typed: '0.4', showMidpoint: true }
+    { field: 'midpoint', index: 1, typed: '0.4', showMidpoint: true },
   ])(
     'reports the $field field as the edit when its input changes',
     async ({ field, index, typed, showMidpoint }) => {
       const { emitted } = renderEditor({
         modelValue: { min: 0.2, max: 0.8, midpoint: 0.5 },
-        showMidpoint
+        showMidpoint,
       })
       const user = userEvent.setup()
       const input = screen.getAllByRole('textbox')[index]
@@ -132,14 +132,14 @@ describe('RangeEditor', () => {
       await user.type(input, `${typed}{Enter}`)
 
       expect(emitted('editEnd')).toContainEqual([field])
-    }
+    },
   )
 
   it('normalizes handle positions with custom value range', () => {
     renderEditor({
       modelValue: { min: 64, max: 192 },
       valueMin: 0,
-      valueMax: 255
+      valueMax: 255,
     })
 
     const minHandle = screen.getByTestId('handle-min')

@@ -1,22 +1,22 @@
-import { getActivePinia } from 'pinia'
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type {
-  MissingModelGroup,
-  MissingModelViewModel
-} from '@/platform/workflowErrors/missingModel/types'
 import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type {
+  MissingModelGroup,
+  MissingModelViewModel,
+} from '@/platform/workflowErrors/missingModel/types'
 
 const mockDownloadModel = vi.mocked(downloadModel)
 
 vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
-  spy: true
+  spy: true,
 })
 
 vi.mock<unknown>(import('./MissingModelRow.vue'), () => ({
@@ -40,8 +40,8 @@ vi.mock<unknown>(import('./MissingModelRow.vue'), () => ({
       </div>
     `,
     props: ['model', 'directory', 'isAssetSupported', 'canCloudImport'],
-    emits: ['locate-model']
-  }
+    emits: ['locate-model'],
+  },
 }))
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
@@ -54,8 +54,8 @@ vi.mock(
         return mockIsCloud.value
       },
       isDesktop: false,
-      isNightly: false
-    }) as const
+      isNightly: false,
+    }) as const,
 )
 
 import MissingModelCard from './MissingModelCard.vue'
@@ -65,7 +65,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: enMessages },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function makeViewModel(
@@ -74,7 +74,7 @@ function makeViewModel(
   opts: {
     url?: string
     directory?: string
-  } = {}
+  } = {},
 ): MissingModelViewModel {
   return {
     name,
@@ -86,9 +86,9 @@ function makeViewModel(
       isAssetSupported: true,
       isMissing: true,
       url: opts.url,
-      directory: opts.directory
+      directory: opts.directory,
     },
-    referencingNodes: [{ nodeId, widgetName: 'ckpt_name' }]
+    referencingNodes: [{ nodeId, widgetName: 'ckpt_name' }],
   }
 }
 
@@ -98,7 +98,7 @@ function makeGroup(
     isAssetSupported?: boolean
     modelNames?: string[]
     withDownloadUrls?: boolean
-  } = {}
+  } = {},
 ): MissingModelGroup {
   const names = opts.modelNames ?? ['model.safetensors']
   const directory =
@@ -111,9 +111,9 @@ function makeGroup(
         url: opts.withDownloadUrls
           ? `https://huggingface.co/comfy/test/resolve/main/${n}`
           : undefined,
-        directory: directory ?? undefined
-      })
-    )
+        directory: directory ?? undefined,
+      }),
+    ),
   }
 }
 
@@ -123,18 +123,18 @@ function mountCard(
     onDeployment: boolean
   }> = {},
   onLocateModel?: (nodeId: string) => void,
-  initialGatedRepoUrls: Record<string, string> = {}
+  initialGatedRepoUrls: Record<string, string> = {},
 ) {
   useMissingModelStore().gatedRepoUrls = initialGatedRepoUrls
   return render(MissingModelCard, {
     props: {
       missingModelGroups: [makeGroup()],
       ...props,
-      ...(onLocateModel ? { onLocateModel } : {})
+      ...(onLocateModel ? { onLocateModel } : {}),
     },
     global: {
-      plugins: [getActivePinia()!, i18n]
-    }
+      plugins: [getActivePinia()!, i18n],
+    },
   })
 }
 
@@ -154,9 +154,9 @@ function useGatedHintSentinels() {
       missingModels: {
         ...enMessages.rightSidePanel.missingModels,
         gatedModelsHintLabel: 'GATED NOTE:',
-        gatedModelsHint: 'SINGULAR GATED MODEL | {count} PLURAL GATED MODELS'
-      }
-    }
+        gatedModelsHint: 'SINGULAR GATED MODEL | {count} PLURAL GATED MODELS',
+      },
+    },
   })
 }
 
@@ -171,7 +171,7 @@ describe('MissingModelCard', () => {
     it('passes the model directory to rows', () => {
       mockIsCloud.value = false
       mountCard({
-        missingModelGroups: [makeGroup({ directory: 'loras' })]
+        missingModelGroups: [makeGroup({ directory: 'loras' })],
       })
       expect(getRows()[0].getAttribute('data-directory')).toBe('loras')
     })
@@ -180,9 +180,9 @@ describe('MissingModelCard', () => {
       mountCard({
         missingModelGroups: [
           makeGroup({
-            modelNames: ['a.safetensors', 'b.safetensors', 'c.safetensors']
-          })
-        ]
+            modelNames: ['a.safetensors', 'b.safetensors', 'c.safetensors'],
+          }),
+        ],
       })
       expect(getRows()).toHaveLength(3)
     })
@@ -192,8 +192,8 @@ describe('MissingModelCard', () => {
       mountCard({
         missingModelGroups: [
           makeGroup({ directory: 'checkpoints' }),
-          makeGroup({ directory: 'loras' })
-        ]
+          makeGroup({ directory: 'loras' }),
+        ],
       })
       expect(getRows()).toHaveLength(2)
     })
@@ -205,15 +205,15 @@ describe('MissingModelCard', () => {
           makeGroup({ directory: 'loras', modelNames: ['lora.safetensors'] }),
           makeGroup({
             directory: 'checkpoints',
-            modelNames: ['checkpoint.safetensors']
-          })
-        ]
+            modelNames: ['checkpoint.safetensors'],
+          }),
+        ],
       })
 
       expect(
         getRowsIn('missing-model-importable-rows').map((row) =>
-          row.getAttribute('data-model-name')
-        )
+          row.getAttribute('data-model-name'),
+        ),
       ).toEqual(['checkpoint.safetensors', 'lora.safetensors'])
     })
 
@@ -222,41 +222,41 @@ describe('MissingModelCard', () => {
         missingModelGroups: [
           makeGroup({
             directory: 'checkpoints',
-            modelNames: ['importable.safetensors']
+            modelNames: ['importable.safetensors'],
           }),
           makeGroup({
             directory: null,
-            modelNames: ['unknown.safetensors']
+            modelNames: ['unknown.safetensors'],
           }),
           makeGroup({
             directory: 'loras',
             isAssetSupported: false,
-            modelNames: ['custom-node-model.safetensors']
-          })
-        ]
+            modelNames: ['custom-node-model.safetensors'],
+          }),
+        ],
       })
 
       expect(
         getRowsIn('missing-model-importable-rows').map((row) =>
-          row.getAttribute('data-model-name')
-        )
+          row.getAttribute('data-model-name'),
+        ),
       ).toEqual(['importable.safetensors'])
 
       const unsupportedSection = screen.getByTestId(
-        'missing-model-import-not-supported-section'
+        'missing-model-import-not-supported-section',
       )
       expect(
         within(unsupportedSection)
           .getAllByTestId('model-row')
-          .map((row) => row.getAttribute('data-model-name'))
+          .map((row) => row.getAttribute('data-model-name')),
       ).toEqual(['custom-node-model.safetensors', 'unknown.safetensors'])
       expect(
-        within(unsupportedSection).getByText('Import Not Supported')
+        within(unsupportedSection).getByText('Import Not Supported'),
       ).toBeInTheDocument()
       expect(
         within(unsupportedSection).getByText(
-          /Nodes that reference the models below do not support imported models/
-        )
+          /Nodes that reference the models below do not support imported models/,
+        ),
       ).toBeInTheDocument()
     })
 
@@ -266,23 +266,23 @@ describe('MissingModelCard', () => {
         missingModelGroups: [
           makeGroup({
             directory: 'checkpoints',
-            modelNames: ['importable.safetensors']
+            modelNames: ['importable.safetensors'],
           }),
           makeGroup({
             directory: 'loras',
             isAssetSupported: false,
-            modelNames: ['custom-node-model.safetensors']
-          })
-        ]
+            modelNames: ['custom-node-model.safetensors'],
+          }),
+        ],
       })
 
       const rows = getRowsIn('missing-model-importable-rows')
       expect(rows.map((row) => row.getAttribute('data-model-name'))).toEqual([
         'importable.safetensors',
-        'custom-node-model.safetensors'
+        'custom-node-model.safetensors',
       ])
       expect(
-        screen.queryByTestId('missing-model-import-not-supported-section')
+        screen.queryByTestId('missing-model-import-not-supported-section'),
       ).not.toBeInTheDocument()
     })
 
@@ -293,11 +293,11 @@ describe('MissingModelCard', () => {
 
     it('hides bulk actions in cloud', () => {
       mountCard({
-        missingModelGroups: [makeGroup({ withDownloadUrls: true })]
+        missingModelGroups: [makeGroup({ withDownloadUrls: true })],
       })
 
       expect(
-        screen.queryByTestId('missing-model-actions')
+        screen.queryByTestId('missing-model-actions'),
       ).not.toBeInTheDocument()
     })
 
@@ -312,7 +312,7 @@ describe('MissingModelCard', () => {
       await nextTick()
 
       expect(
-        screen.queryByTestId('missing-model-gated-hint')
+        screen.queryByTestId('missing-model-gated-hint'),
       ).not.toBeInTheDocument()
     })
   })
@@ -341,8 +341,8 @@ describe('MissingModelCard (OSS)', () => {
   it('shows directory name instead of "Import Not Supported" for unsupported groups', () => {
     mountCard({
       missingModelGroups: [
-        makeGroup({ directory: 'checkpoints', isAssetSupported: false })
-      ]
+        makeGroup({ directory: 'checkpoints', isAssetSupported: false }),
+      ],
     })
     expect(getRows()[0].getAttribute('data-directory')).toBe('checkpoints')
   })
@@ -350,24 +350,24 @@ describe('MissingModelCard (OSS)', () => {
   it('passes null directory for unknown category rows in OSS', () => {
     mountCard({
       missingModelGroups: [
-        makeGroup({ directory: null, isAssetSupported: false })
-      ]
+        makeGroup({ directory: null, isAssetSupported: false }),
+      ],
     })
     expect(getRows()[0].hasAttribute('data-directory')).toBe(false)
   })
 
   it('shows Download all above the model rows when one model is downloadable', () => {
     mountCard({
-      missingModelGroups: [makeGroup({ withDownloadUrls: true })]
+      missingModelGroups: [makeGroup({ withDownloadUrls: true })],
     })
 
     const actions = screen.getByTestId('missing-model-actions')
     expect(actions).toBeVisible()
     expect(actions.compareDocumentPosition(getRows()[0])).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
     expect(
-      within(actions).getByRole('button', { name: /Download all/ })
+      within(actions).getByRole('button', { name: /Download all/ }),
     ).toBeVisible()
   })
 
@@ -387,7 +387,7 @@ describe('MissingModelCard (OSS)', () => {
     await nextTick()
 
     expect(screen.getByRole('note')).toHaveTextContent(
-      'GATED NOTE: SINGULAR GATED MODEL'
+      'GATED NOTE: SINGULAR GATED MODEL',
     )
     expect(status).toHaveTextContent('GATED NOTE: SINGULAR GATED MODEL')
 
@@ -401,7 +401,7 @@ describe('MissingModelCard (OSS)', () => {
     await nextTick()
 
     expect(screen.getByRole('note')).toHaveTextContent(
-      'GATED NOTE: SINGULAR GATED MODEL'
+      'GATED NOTE: SINGULAR GATED MODEL',
     )
     expect(status).toHaveTextContent('GATED NOTE: SINGULAR GATED MODEL')
   })
@@ -413,14 +413,14 @@ describe('MissingModelCard (OSS)', () => {
     const gatedRepoUrls = Object.fromEntries(
       modelNames.map((name) => [
         `https://huggingface.co/comfy/test/resolve/main/${name}`,
-        'https://huggingface.co/comfy/test'
-      ])
+        'https://huggingface.co/comfy/test',
+      ]),
     )
 
     mountCard({ missingModelGroups: [group] }, undefined, gatedRepoUrls)
 
     expect(screen.getByRole('note')).toHaveTextContent(
-      'GATED NOTE: 2 PLURAL GATED MODELS'
+      'GATED NOTE: 2 PLURAL GATED MODELS',
     )
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
@@ -439,7 +439,7 @@ describe('MissingModelCard (OSS)', () => {
     expect(hint.id).not.toBe('')
     expect(screen.getByTestId('missing-model-download-all')).toHaveAttribute(
       'aria-describedby',
-      hint.id
+      hint.id,
     )
   })
 
@@ -448,7 +448,7 @@ describe('MissingModelCard (OSS)', () => {
     const url =
       'https://huggingface.co/comfy/test/resolve/main/model.safetensors'
     mountCard({
-      missingModelGroups: [group]
+      missingModelGroups: [group],
     })
 
     useMissingModelStore().gatedRepoUrls[url] = 'https://example.com/untrusted'
@@ -456,14 +456,14 @@ describe('MissingModelCard (OSS)', () => {
 
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
     expect(
-      screen.getByTestId('missing-model-download-all')
+      screen.getByTestId('missing-model-download-all'),
     ).not.toHaveAttribute('aria-describedby')
   })
 
   it('does not show gated guidance for a model that is not downloadable', async () => {
     const group = makeGroup({
       modelNames: ['model.bin'],
-      withDownloadUrls: true
+      withDownloadUrls: true,
     })
     const url = 'https://huggingface.co/comfy/test/resolve/main/model.bin'
     mountCard({ missingModelGroups: [group] })
@@ -473,7 +473,7 @@ describe('MissingModelCard (OSS)', () => {
     await nextTick()
 
     expect(
-      screen.queryByTestId('missing-model-gated-hint')
+      screen.queryByTestId('missing-model-gated-hint'),
     ).not.toBeInTheDocument()
   })
 
@@ -482,9 +482,9 @@ describe('MissingModelCard (OSS)', () => {
       missingModelGroups: [
         makeGroup({
           withDownloadUrls: true,
-          modelNames: ['first.safetensors', 'second.safetensors']
-        })
-      ]
+          modelNames: ['first.safetensors', 'second.safetensors'],
+        }),
+      ],
     })
 
     await userEvent.click(screen.getByTestId('missing-model-download-all'))
@@ -494,17 +494,17 @@ describe('MissingModelCard (OSS)', () => {
       {
         name: 'first.safetensors',
         url: 'https://huggingface.co/comfy/test/resolve/main/first.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      {}
+      {},
     )
     expect(mockDownloadModel).toHaveBeenCalledWith(
       {
         name: 'second.safetensors',
         url: 'https://huggingface.co/comfy/test/resolve/main/second.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      {}
+      {},
     )
   })
 
@@ -513,17 +513,17 @@ describe('MissingModelCard (OSS)', () => {
       known: 'every size',
       fileSizes: {
         'https://huggingface.co/comfy/test/resolve/main/first.safetensors': 2048,
-        'https://huggingface.co/comfy/test/resolve/main/second.safetensors': 2048
+        'https://huggingface.co/comfy/test/resolve/main/second.safetensors': 2048,
       },
-      label: /^Download all \(4 KB\)$/
+      label: /^Download all \(4 KB\)$/,
     },
     {
       known: 'one of two sizes',
       fileSizes: {
-        'https://huggingface.co/comfy/test/resolve/main/first.safetensors': 2048
+        'https://huggingface.co/comfy/test/resolve/main/first.safetensors': 2048,
       },
-      label: /^Download all$/
-    }
+      label: /^Download all$/,
+    },
   ])(
     'labels Download all as $label when $known is known',
     async ({ fileSizes, label }) => {
@@ -531,28 +531,28 @@ describe('MissingModelCard (OSS)', () => {
         missingModelGroups: [
           makeGroup({
             withDownloadUrls: true,
-            modelNames: ['first.safetensors', 'second.safetensors']
-          })
-        ]
+            modelNames: ['first.safetensors', 'second.safetensors'],
+          }),
+        ],
       })
 
       Object.assign(useMissingModelStore().fileSizes, fileSizes)
       await nextTick()
 
       expect(
-        screen.getByTestId('missing-model-download-all')
+        screen.getByTestId('missing-model-download-all'),
       ).toHaveTextContent(label, { normalizeWhitespace: true })
-    }
+    },
   )
 
   it('hides Download all when no model is downloadable', () => {
     mountCard()
 
     expect(
-      screen.queryByRole('button', { name: /Download all/ })
+      screen.queryByRole('button', { name: /Download all/ }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('missing-model-actions')
+      screen.queryByTestId('missing-model-actions'),
     ).not.toBeInTheDocument()
   })
 })

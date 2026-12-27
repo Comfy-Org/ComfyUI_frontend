@@ -7,7 +7,7 @@ import { setLocalBillingWebEnabled } from '@/platform/billing/localBillingWebEna
 import {
   usePlatformBillingLink,
   usePlatformHandoff,
-  usePlatformPlansLink
+  usePlatformPlansLink,
 } from './usePlatformHandoff'
 
 const distribution = vi.hoisted(() => ({ isCloud: false, isDesktop: false }))
@@ -18,7 +18,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return distribution.isDesktop
-  }
+  },
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -36,29 +36,29 @@ describe('usePlatformHandoff', () => {
       cloud: true,
       desktop: false,
       flag: true,
-      available: true
+      available: true,
     },
     {
       where: 'local web, flag off',
       cloud: false,
       desktop: false,
       flag: false,
-      available: true
+      available: true,
     },
     {
       where: 'local web, flag on',
       cloud: false,
       desktop: false,
       flag: true,
-      available: false
+      available: false,
     },
     {
       where: 'Desktop, flag on',
       cloud: false,
       desktop: true,
       flag: true,
-      available: true
-    }
+      available: true,
+    },
   ])(
     'is available $available on $where',
     ({ cloud, desktop, flag, available }) => {
@@ -68,7 +68,7 @@ describe('usePlatformHandoff', () => {
       const link = usePlatformHandoff('/profile/billing', { target: 'plans' })
 
       expect(link.available.value).toBe(available)
-    }
+    },
   )
 })
 
@@ -84,19 +84,19 @@ describe('usePlatformBillingLink', () => {
     outcome: 'pending',
     correlation_id: expect.any(String),
     target: 'auto_top_up',
-    action: 'manage'
+    action: 'manage',
   }
 
   function manageLink() {
     return usePlatformBillingLink('/profile/billing', {
       target: 'auto_top_up',
-      action: 'manage'
+      action: 'manage',
     })
   }
 
   it.for([
     { where: 'Cloud', cloud: true, flag: true },
-    { where: 'local web, flag off', cloud: false, flag: false }
+    { where: 'local web, flag off', cloud: false, flag: false },
   ])('is a plain Platform link on $where', ({ cloud, flag }) => {
     distribution.isCloud = cloud
     setLocalBillingWebEnabled(flag)
@@ -107,7 +107,7 @@ describe('usePlatformBillingLink', () => {
     expect(new URL(link.href.value ?? '').pathname).toBe('/profile/billing')
     expect(openPlatformBillingHandoff).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-      opened
+      opened,
     )
   })
 
@@ -118,9 +118,16 @@ describe('usePlatformBillingLink', () => {
     link.open()
 
     expect(link.href.value).toBeUndefined()
-    expect(openPlatformBillingHandoff).toHaveBeenCalledOnce()
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-      opened
+      opened,
+    )
+    const [[event]] = vi.mocked(useTelemetry()!.trackBillingEvent).mock.calls
+    expect(openPlatformBillingHandoff).toHaveBeenCalledExactlyOnceWith(
+      {
+        target: 'auto_top_up',
+        correlationId: 'correlation_id' in event && event.correlation_id,
+      },
+      undefined,
     )
   })
 
@@ -142,7 +149,7 @@ describe('usePlatformPlansLink', () => {
 
   it.for([
     { where: 'Cloud', cloud: true, flag: true },
-    { where: 'local web, flag off', cloud: false, flag: false }
+    { where: 'local web, flag off', cloud: false, flag: false },
   ])('is a plain link to the Plans page on $where', ({ cloud, flag }) => {
     distribution.isCloud = cloud
     setLocalBillingWebEnabled(flag)
@@ -151,7 +158,7 @@ describe('usePlatformPlansLink', () => {
     link.open()
 
     expect(new URL(link.href.value ?? '').pathname).toBe(
-      '/profile/billing/plans'
+      '/profile/billing/plans',
     )
     expect(link.button.value).toMatchObject({ as: 'a', target: '_blank' })
     expect(openPlatformBillingHandoff).not.toHaveBeenCalled()
@@ -165,12 +172,20 @@ describe('usePlatformPlansLink', () => {
 
     expect(link.href.value).toBeUndefined()
     expect(link.button.value).toEqual({ as: 'button' })
-    expect(openPlatformBillingHandoff).toHaveBeenCalledExactlyOnceWith('plans')
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         operation: 'platform_handoff',
-        target: 'plans'
-      })
+        target: 'plans',
+        correlation_id: expect.any(String),
+      }),
+    )
+    const [[event]] = vi.mocked(useTelemetry()!.trackBillingEvent).mock.calls
+    expect(openPlatformBillingHandoff).toHaveBeenCalledExactlyOnceWith(
+      {
+        target: 'plans',
+        correlationId: 'correlation_id' in event && event.correlation_id,
+      },
+      'plans',
     )
   })
 })

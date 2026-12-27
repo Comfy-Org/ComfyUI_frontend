@@ -10,8 +10,8 @@ const meta: Meta<typeof Checkbox> = {
   tags: ['autodocs'],
   argTypes: {
     disabled: { control: 'boolean' },
-    'onUpdate:modelValue': { action: 'update:modelValue' }
-  }
+    'onUpdate:modelValue': { action: 'update:modelValue' },
+  },
 }
 
 export default meta
@@ -30,7 +30,7 @@ function renderCheckbox(initialValue: CheckboxCheckedState) {
           <Checkbox v-model="checked" :disabled="args.disabled" />
           Show links
         </label>
-      `
+      `,
     }
   }
 
@@ -38,18 +38,18 @@ function renderCheckbox(initialValue: CheckboxCheckedState) {
 }
 
 export const Default: Story = {
-  render: renderCheckbox(false)
+  render: renderCheckbox(false),
 }
 
 export const Checked: Story = {
-  render: renderCheckbox(true)
+  render: renderCheckbox(true),
 }
 
 export const Indeterminate: Story = {
-  render: renderCheckbox('indeterminate')
+  render: renderCheckbox('indeterminate'),
 }
 
 export const Disabled: Story = {
   render: renderCheckbox(true),
-  args: { disabled: true }
+  args: { disabled: true },
 }

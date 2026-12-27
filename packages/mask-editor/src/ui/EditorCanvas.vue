@@ -33,7 +33,7 @@
         class="pointer-events-none absolute top-0 left-0 size-full"
         :class="{
           'z-20': store.activeLayer === 'rgb',
-          'z-40': store.activeLayer === 'mask'
+          'z-40': store.activeLayer === 'mask',
         }"
       />
       <div ref="canvasBackgroundRef" class="size-full" />
@@ -120,7 +120,7 @@ const handleDragStart = (event: DragEvent) => {
 const initUI = async (
   container: HTMLElement,
   maskCanvas: HTMLCanvasElement,
-  gpuCanvas: HTMLCanvasElement
+  gpuCanvas: HTMLCanvasElement,
 ) => {
   try {
     await nextTick()
@@ -129,7 +129,7 @@ const initUI = async (
     const image = await canvasManager.initializeImages(
       baseImage,
       maskImage,
-      paintImage
+      paintImage,
     )
     if (disposed) return
 

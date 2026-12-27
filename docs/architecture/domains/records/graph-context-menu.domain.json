@@ -10,7 +10,7 @@
   "publicEntryPoints": [
     "src/renderer/extensions/graphContextMenu/NodeContextMenu.vue",
     "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.ts",
-    "src/renderer/extensions/graphContextMenu/useGroupContextMenu.ts",
+    "src/renderer/extensions/graphContextMenu/useCanvasContextMenus.ts",
     "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.ts",
     "src/renderer/extensions/graphContextMenu/nodeMenu.ts"
   ],
@@ -32,7 +32,7 @@
         "src/renderer/extensions/graphContextMenu/useImageMenuOptions.test.ts",
         "src/renderer/extensions/graphContextMenu/useSelectionMenuOptions.test.ts",
         "src/renderer/extensions/graphContextMenu/contextMenuConverter.test.ts",
-        "src/renderer/extensions/graphContextMenu/useGroupContextMenu.test.ts",
+        "src/renderer/extensions/graphContextMenu/useCanvasContextMenus.test.ts",
         "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.test.ts"
       ]
     },
@@ -44,10 +44,10 @@
     }
   ],
   "adrs": [
-    "docs/adr/NODE-MENU-0001-action-identity-for-menu-assembly.md",
-    "docs/adr/NODE-MENU-0002-produce-core-actions-before-extension-mutations.md",
-    "docs/adr/NODE-MENU-0003-run-legacy-node-menu-callbacks-in-vue.md",
-    "docs/adr/NODE-MENU-0067-graph-context-menu-renderer-home.md"
+    "docs/adr/NODE-MENU-action-identity-for-menu-assembly.md",
+    "docs/adr/NODE-MENU-produce-core-actions-before-extension-mutations.md",
+    "docs/adr/NODE-MENU-run-legacy-node-menu-callbacks-in-vue.md",
+    "docs/adr/NODE-MENU-graph-context-menu-renderer-home.md"
   ],
   "compatibilityPromises": [
     "Extensions keep receiving IContextMenuValue items through getNodeMenuOptions, getCanvasMenuOptions, and getExtraMenuOptions.",

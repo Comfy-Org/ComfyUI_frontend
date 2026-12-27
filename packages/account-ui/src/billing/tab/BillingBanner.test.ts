@@ -2,18 +2,18 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
+import { billingBannerCopy } from './__fixtures__/bannerCopy'
 import BillingBanner from './BillingBanner.vue'
 import type { BillingBannerView } from './billingBannerView'
-import { billingBannerCopy } from './__fixtures__/bannerCopy'
 
 function renderBanner(
   view: BillingBannerView,
-  props: { classes?: { root?: string }; addCreditsVariant?: 'inverted' } = {}
+  props: { classes?: { root?: string }; addCreditsVariant?: 'inverted' } = {},
 ) {
   const onAction = vi.fn()
   const onDismiss = vi.fn()
   render(BillingBanner, {
-    props: { view, copy: billingBannerCopy, onAction, onDismiss, ...props }
+    props: { view, copy: billingBannerCopy, onAction, onDismiss, ...props },
   })
   return { onAction, onDismiss }
 }
@@ -22,7 +22,7 @@ function controls() {
   const status = screen.getByRole('status')
   return [
     ...within(status).queryAllByRole('button'),
-    ...within(status).queryAllByRole('link')
+    ...within(status).queryAllByRole('link'),
   ].map((control) => `${control.tagName}:${control.textContent.trim()}`)
 }
 
@@ -41,14 +41,14 @@ describe('BillingBanner', () => {
       view: { kind: 'paused', ...text, muted: false, action: 'updatePayment' },
       controls: ['BUTTON:Update payment'],
       icon: 'text-warning',
-      shell: ['rounded-xl', 'p-3']
+      shell: ['rounded-xl', 'p-3'],
     },
     {
       case: 'paused for a member',
       view: { kind: 'paused', ...text, muted: true, action: null },
       controls: [],
       icon: 'text-muted-foreground',
-      shell: ['rounded-xl', 'p-3']
+      shell: ['rounded-xl', 'p-3'],
     },
     {
       case: 'verify payment',
@@ -58,11 +58,11 @@ describe('BillingBanner', () => {
         muted: false,
         action: 'verifyPayment',
         href: 'https://pay.example/verify',
-        dismissKey: null
+        dismissKey: null,
       },
       controls: ['A:Complete verification'],
       icon: 'text-warning',
-      shell: ['rounded-xl', 'p-3']
+      shell: ['rounded-xl', 'p-3'],
     },
     {
       case: 'payment received',
@@ -72,11 +72,11 @@ describe('BillingBanner', () => {
         muted: true,
         action: null,
         href: null,
-        dismissKey: 'op-1:paymentReceived'
+        dismissKey: 'op-1:paymentReceived',
       },
       controls: ['BUTTON:Dismiss'],
       icon: 'text-muted-foreground',
-      shell: ['rounded-xl', 'p-3']
+      shell: ['rounded-xl', 'p-3'],
     },
     {
       case: 'a failed top-up',
@@ -84,11 +84,11 @@ describe('BillingBanner', () => {
         kind: 'topupCheckout',
         ...text,
         action: 'addCredits',
-        dismissKey: 'cs_1:failed'
+        dismissKey: 'cs_1:failed',
       },
       controls: ['BUTTON:Dismiss', 'BUTTON:Add credits'],
       icon: 'text-muted-foreground',
-      shell: ['rounded-xl', 'p-4']
+      shell: ['rounded-xl', 'p-4'],
     },
     {
       case: 'a parked payment',
@@ -96,18 +96,18 @@ describe('BillingBanner', () => {
         kind: 'parked',
         ...text,
         action: 'contactSupport',
-        href: 'https://comfy.org/contact/'
+        href: 'https://comfy.org/contact/',
       },
       controls: ['A:Contact support'],
       icon: 'text-warning',
-      shell: ['rounded-xl', 'p-4']
+      shell: ['rounded-xl', 'p-4'],
     },
     {
       case: 'a plan status',
       view: { kind: 'planStatus', ...text, action: null, href: null },
       controls: [],
       icon: 'text-muted-foreground',
-      shell: ['rounded-xl', 'p-4']
+      shell: ['rounded-xl', 'p-4'],
     },
     {
       case: 'auto top-up failed',
@@ -115,11 +115,11 @@ describe('BillingBanner', () => {
         kind: 'autoTopUp',
         ...text,
         action: 'updatePayment',
-        href: 'https://platform.test/profile/billing'
+        href: 'https://platform.test/profile/billing',
       },
       controls: ['A:Update payment'],
       icon: 'text-warning',
-      shell: ['rounded-xl', 'p-3']
+      shell: ['rounded-xl', 'p-3'],
     },
     {
       case: 'out of credits',
@@ -127,12 +127,12 @@ describe('BillingBanner', () => {
         kind: 'credit',
         ...text,
         action: 'addCredits',
-        dismissKey: 'outOfCredits'
+        dismissKey: 'outOfCredits',
       },
       controls: ['BUTTON:Dismiss', 'BUTTON:Add credits'],
       icon: 'text-warning',
-      shell: ['rounded-xl', 'p-3']
-    }
+      shell: ['rounded-xl', 'p-3'],
+    },
   ])('renders $case', ({ view, controls: expected, icon, shell }) => {
     renderBanner(view)
 
@@ -147,43 +147,43 @@ describe('BillingBanner', () => {
     {
       view: { kind: 'paused', ...text, muted: false, action: 'updatePayment' },
       role: 'button',
-      name: 'Update payment'
+      name: 'Update payment',
     },
     {
       view: {
         kind: 'topupCheckout',
         ...text,
         action: 'addCredits',
-        dismissKey: 'cs_1:failed'
+        dismissKey: 'cs_1:failed',
       },
       role: 'button',
-      name: 'Add credits'
+      name: 'Add credits',
     },
     {
       view: {
         kind: 'parked',
         ...text,
         action: 'contactSupport',
-        href: 'https://comfy.org/contact/'
+        href: 'https://comfy.org/contact/',
       },
       role: 'link',
-      name: 'Contact support'
+      name: 'Contact support',
     },
     {
       view: { kind: 'planStatus', ...text, action: 'resumePlan', href: null },
       role: 'button',
-      name: 'Resume plan'
+      name: 'Resume plan',
     },
     {
       view: {
         kind: 'planStatus',
         ...text,
         action: 'choosePlan',
-        href: 'https://platform.test/profile/billing/plans'
+        href: 'https://platform.test/profile/billing/plans',
       },
       role: 'link',
-      name: 'Choose a plan'
-    }
+      name: 'Choose a plan',
+    },
   ])(
     'emits the $view.kind $view.action action instead of performing it',
     async ({ view, role, name }) => {
@@ -194,15 +194,15 @@ describe('BillingBanner', () => {
       await userEvent.click(control)
 
       expect(onAction).toHaveBeenCalledWith(
-        'action' in view ? view.action : null
+        'action' in view ? view.action : null,
       )
-    }
+    },
   )
 
   it.for<{ view: BillingBannerView; row: string }>([
     {
       view: { kind: 'paused', ...text, muted: false, action: null },
-      row: 'sm:flex-row'
+      row: 'sm:flex-row',
     },
     {
       view: {
@@ -211,39 +211,39 @@ describe('BillingBanner', () => {
         muted: true,
         action: null,
         href: null,
-        dismissKey: null
+        dismissKey: null,
       },
-      row: 'sm:flex-row'
+      row: 'sm:flex-row',
     },
     {
       view: {
         kind: 'parked',
         ...text,
         action: 'contactSupport',
-        href: 'https://support.test'
+        href: 'https://support.test',
       },
-      row: 'sm:flex-row'
+      row: 'sm:flex-row',
     },
     {
       view: { kind: 'planStatus', ...text, action: null, href: null },
-      row: '@2xl:flex-row'
+      row: '@2xl:flex-row',
     },
     {
       view: {
         kind: 'topupCheckout',
         ...text,
         action: null,
-        dismissKey: 'cs_1:processing'
+        dismissKey: 'cs_1:processing',
       },
-      row: '@2xl:flex-row'
-    }
+      row: '@2xl:flex-row',
+    },
   ])(
     'lays out $view.kind in a row from the app breakpoint',
     ({ view, row }) => {
       renderBanner(view)
 
       expect(screen.getByRole('status').className).toContain(row)
-    }
+    },
   )
 
   it('links the action to the served url', () => {
@@ -251,11 +251,11 @@ describe('BillingBanner', () => {
       kind: 'autoTopUp',
       ...text,
       action: 'updatePayment',
-      href: 'https://platform.test/profile/billing'
+      href: 'https://platform.test/profile/billing',
     })
 
     expect(
-      screen.getByRole('link', { name: 'Update payment' }).getAttribute('href')
+      screen.getByRole('link', { name: 'Update payment' }).getAttribute('href'),
     ).toBe('https://platform.test/profile/billing')
   })
 
@@ -264,7 +264,7 @@ describe('BillingBanner', () => {
       kind: 'credit',
       ...text,
       action: null,
-      dismissKey: 'lowCredits'
+      dismissKey: 'lowCredits',
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
@@ -279,21 +279,21 @@ describe('BillingBanner', () => {
           kind: 'credit',
           ...text,
           action: 'addCredits',
-          dismissKey: 'outOfCredits'
+          dismissKey: 'outOfCredits',
         },
         copy: billingBannerCopy,
-        classes: { root: 'host-root' }
+        classes: { root: 'host-root' },
       },
       slots: {
-        action: `<template #action="{ label }"><a href="/credits">{{ label }}</a></template>`
-      }
+        action: `<template #action="{ label }"><a href="/credits">{{ label }}</a></template>`,
+      },
     })
 
     expect(
-      screen.getByRole('link', { name: 'Add credits' }).getAttribute('href')
+      screen.getByRole('link', { name: 'Add credits' }).getAttribute('href'),
     ).toBe('/credits')
     expect(screen.getByTestId('billing-banner-credit').className).toContain(
-      'host-root'
+      'host-root',
     )
   })
 })

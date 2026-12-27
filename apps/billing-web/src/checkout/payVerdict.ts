@@ -7,19 +7,21 @@ import type {
   PaymentReasonKey,
   SubscriptionCommandResult,
   TopupResult,
-  BillingServerCode
+  BillingServerCode,
 } from '@comfyorg/account-core/billing'
 import {
+  isPreviousOperationFailed,
   isPurchaseRefusal,
   matchesServerCode,
   projectPaymentStep,
-  unwrapServerCode
+  unwrapServerCode,
 } from '@comfyorg/account-core/billing'
 
+import { signupNeedsPaymentSupport } from '@/checkout/checkoutPage'
 import type {
   CheckoutPageEvent,
   InlineOutcome,
-  OperationOutcome
+  OperationOutcome,
 } from '@/checkout/checkoutPage'
 
 /** The server refused the quote the customer consented to; re-price before asking again. */
@@ -41,7 +43,13 @@ export type PayVerdict =
       readonly because: 'quote_expired' | 'reactivation_required'
     }
 
-export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
+type SignupPayVerdict =
+  | PayVerdict
+  | { readonly kind: 'needsSupport'; readonly operation: BillingOperationState }
+
+export function payVerdictOf(
+  result: SubscriptionCommandResult,
+): SignupPayVerdict {
   if (result.status === 'error') {
     if (
       'serverCode' in result &&
@@ -59,6 +67,8 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
   }
   const { operation } = result.value
   if (operation === undefined) return { kind: 'settled' }
+  if (signupNeedsPaymentSupport(operation))
+    return { kind: 'needsSupport', operation }
   if (
     operation.phase === 'timed_out' ||
     operation.phase === 'reconciliation_needed'
@@ -75,7 +85,10 @@ function refusalCodeOf(result: {
   readonly serverCode?: BillingServerCode
   readonly denial?: string
 }): string {
-  if (result.serverCode !== undefined && isPurchaseRefusal(result))
+  if (
+    result.serverCode !== undefined &&
+    (isPurchaseRefusal(result) || isPreviousOperationFailed(result))
+  )
     return unwrapServerCode(result.serverCode)
   if (result.code === 'ACCESS_DENIED' && result.denial === PAUSED_DENIAL)
     return PAUSED_CODE
@@ -89,7 +102,10 @@ export function refusalVerdict(result: {
   readonly details?: BillingFailure['details']
   readonly denial?: string
 }): PayVerdict {
-  if (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
+  if (
+    !isPreviousOperationFailed(result) &&
+    (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
+  )
     return { kind: 'outcome', outcome: { kind: 'reconciling' } }
   return {
     kind: 'outcome',
@@ -99,8 +115,8 @@ export function refusalVerdict(result: {
       ...(result.serverMessage === undefined
         ? {}
         : { serverMessage: result.serverMessage }),
-      ...(result.details === undefined ? {} : { details: result.details })
-    }
+      ...(result.details === undefined ? {} : { details: result.details }),
+    },
   }
 }
 
@@ -118,8 +134,8 @@ export function topupVerdictOf(result: TopupResult): PayVerdict {
         kind: 'outcome',
         outcome: operationOutcomeOf(result.operation) ?? {
           kind: 'processing_error',
-          operationId: result.operation.id
-        }
+          operationId: result.operation.id,
+        },
       }
     case 'unsettled':
       return { kind: 'outcome', outcome: { kind: 'reconciling' } }
@@ -130,7 +146,7 @@ export function topupVerdictOf(result: TopupResult): PayVerdict {
 
 /** The card an operation's own verdict earns, or none when its outcome is unknown. */
 export function operationOutcomeOf(
-  operation: BillingOperationState
+  operation: BillingOperationState,
 ): OperationOutcome | undefined {
   if (
     operation.phase === 'timed_out' ||
@@ -150,9 +166,15 @@ export function operationOutcomeOf(
   return {
     kind: 'declined',
     operationId,
+    ...(operation.kind === 'subscription' &&
+    operation.phase === 'failed' &&
+    operation.retryable &&
+    operation.recoveryAction === 'replace_payment_method'
+      ? { replacePaymentMethod: true as const }
+      : {}),
     ...(projection.reasonKey === undefined
       ? {}
-      : { reason: projection.reasonKey })
+      : { reason: projection.reasonKey }),
   }
 }
 
@@ -169,7 +191,7 @@ export function outcomeFor(operation: BillingOperationState) {
  */
 export function reconciledEvent(
   recovered: BillingResult<BillingOperationState | undefined>,
-  follows: BillingOperationKind
+  follows: BillingOperationKind,
 ): CheckoutPageEvent {
   if (recovered.status === 'error')
     return { type: 'recheckFailed', code: recovered.code }
@@ -178,7 +200,7 @@ export function reconciledEvent(
     type: 'reconciled',
     operation,
     follows,
-    ...(operation === undefined ? {} : outcomeFor(operation))
+    ...(operation === undefined ? {} : outcomeFor(operation)),
   }
 }
 
@@ -186,7 +208,7 @@ export function reconciledEvent(
 const NOT_COMPLETED_REASONS: ReadonlySet<PaymentReasonKey> = new Set([
   'authentication_failed',
   'authentication_required',
-  'payment_not_completed'
+  'payment_not_completed',
 ])
 
 /**
@@ -214,7 +236,7 @@ export function supportLinkFor(outcome: InlineOutcome): string {
       : undefined,
     'reason' in outcome && outcome.reason !== undefined
       ? `Decline code: ${outcome.reason}`
-      : undefined
+      : undefined,
   ].filter((fact) => fact !== undefined)
   return supportMail(facts)
 }
@@ -227,7 +249,7 @@ export function supportLinkWithCode(code: string | undefined): string {
 function supportMail(facts: readonly string[]): string {
   const query = new URLSearchParams({
     subject: 'Checkout payment',
-    ...(facts.length === 0 ? {} : { body: facts.join('\n') })
+    ...(facts.length === 0 ? {} : { body: facts.join('\n') }),
   })
   return `mailto:${SUPPORT_ADDRESS}?${query.toString().replaceAll('+', '%20')}`
 }

@@ -212,7 +212,7 @@ export const useExampleStore = defineStore('example', () => {
     itemCount,
     hasError,
     addItem,
-    fetchItems
+    fetchItems,
   }
 })
 ```
@@ -226,6 +226,7 @@ Stores in ComfyUI frequently use these patterns:
 ```typescript
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+
 import { api } from '@/scripts/api'
 
 export const useDataStore = defineStore('data', () => {
@@ -249,7 +250,7 @@ export const useDataStore = defineStore('data', () => {
     data,
     loading,
     error,
-    fetchData
+    fetchData,
   }
 })
 ```
@@ -259,6 +260,7 @@ export const useDataStore = defineStore('data', () => {
 ```typescript
 import { defineStore, storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
+
 import { useOtherStore } from './otherStore'
 
 export const useComposedStore = defineStore('composed', () => {
@@ -282,7 +284,7 @@ export const useComposedStore = defineStore('composed', () => {
   return {
     localState,
     derivedValue,
-    complexAction
+    complexAction,
   }
 })
 ```
@@ -314,7 +316,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
   return {
     theme,
     fontSize,
-    setTheme
+    setTheme,
   }
 })
 ```
@@ -337,8 +339,8 @@ import { useExampleStore } from '@/stores/exampleStore'
 // Mock API dependencies
 vi.mock(import('@/scripts/api'), () => ({
   api: {
-    getData: vi.fn()
-  }
+    getData: vi.fn(),
+  },
 }))
 
 describe('useExampleStore', () => {

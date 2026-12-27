@@ -2,21 +2,22 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
-import { sessionBillingScopeSource } from './billingScope'
-import type { BillingSession, BillingTransport } from './billingContracts'
-import {
-  CAPABILITY_REVISION_HEADER,
-  createCapabilitiesReader,
-  readCapabilityRevision
-} from './capabilities'
-import { createSessionBillingTransport } from './transport'
+
 import {
   authenticated,
   credential,
   fakeTransport,
-  httpOk
+  httpOk,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
+import type { BillingSession, BillingTransport } from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
+import {
+  CAPABILITY_REVISION_HEADER,
+  createCapabilitiesReader,
+  readCapabilityRevision,
+} from './capabilities'
+import { createSessionBillingTransport } from './transport'
 
 function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
   let snapshot = initial
@@ -26,7 +27,7 @@ function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
   }
   return {
     scopeSource: sessionBillingScopeSource(fake),
@@ -34,7 +35,7 @@ function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
     moveTo(next: SessionSnapshot) {
       snapshot = next
       for (const listener of Array.from(listeners)) listener(snapshot)
-    }
+    },
   }
 }
 
@@ -65,13 +66,13 @@ const CAPABILITIES = {
   can_set_hard_caps: false,
   can_upgrade: false,
   can_subscribe_self_serve: false,
-  can_top_up: true
+  can_top_up: true,
 }
 
 const ROLLOUT_DEFAULTS = {
   can_downgrade_to_personal: false,
   can_subscribe_self_serve: false,
-  can_top_up: true
+  can_top_up: true,
 }
 
 function capabilitiesBody(overrides: Record<string, unknown> = {}) {
@@ -81,7 +82,7 @@ function capabilitiesBody(overrides: Record<string, unknown> = {}) {
     resolved_for: { user_id: 'uid-1', workspace_id: 'ws-1' },
     revision: 42,
     rollout_defaults_applied: ROLLOUT_DEFAULTS,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -89,7 +90,7 @@ describe('createCapabilitiesReader', () => {
   it.for([
     { wire: { auto_top_up_enabled: true }, expected: true },
     { wire: { auto_top_up_enabled: false }, expected: false },
-    { wire: {}, expected: undefined }
+    { wire: {}, expected: undefined },
   ])(
     'preserves auto top-up state $expected without deriving it',
     async ({ wire, expected }) => {
@@ -101,14 +102,14 @@ describe('createCapabilitiesReader', () => {
 
       expect(result.status).toBe('ok')
       expect(reader.getSnapshot()?.autoTopUpEnabled).toBe(expected)
-    }
+    },
   )
 
   it.for([
     { wire: { billing_web_checkout_ui: 'full_page' }, expected: 'full_page' },
     { wire: { billing_web_checkout_ui: 'embedded' }, expected: 'embedded' },
     { wire: { billing_web_checkout_ui: 'sideways' }, expected: undefined },
-    { wire: {}, expected: undefined }
+    { wire: {}, expected: undefined },
   ])(
     'serves the checkout UI variant $expected as received',
     async ({ wire, expected }) => {
@@ -120,14 +121,14 @@ describe('createCapabilitiesReader', () => {
 
       expect(result.status).toBe('ok')
       expect(reader.getSnapshot()?.billingWebCheckoutUi).toBe(expected)
-    }
+    },
   )
 
   it.for([
     { wire: { billing_web_topup_hosted_methods: true }, expected: true },
     { wire: { billing_web_topup_hosted_methods: false }, expected: false },
     { wire: { billing_web_topup_hosted_methods: 'true' }, expected: undefined },
-    { wire: {}, expected: false }
+    { wire: {}, expected: false },
   ])(
     'serves the hosted-method decision $expected as received',
     async ({ wire, expected }) => {
@@ -137,7 +138,7 @@ describe('createCapabilitiesReader', () => {
 
       expect(await reader.read()).toMatchObject({ status: 'ok' })
       expect(reader.getSnapshot()?.billingWebTopupHostedMethods).toBe(expected)
-    }
+    },
   )
 
   it('decodes the server answer and reports the resolved scope', async () => {
@@ -153,7 +154,7 @@ describe('createCapabilitiesReader', () => {
     expect(result.value.scope).toEqual({
       userId: 'uid-1',
       workspaceId: 'ws-1',
-      role: 'owner'
+      role: 'owner',
     })
     expect(result.value.rolloutDefaultsApplied.can_top_up).toBe(true)
   })
@@ -161,7 +162,7 @@ describe('createCapabilitiesReader', () => {
   it.for([
     { served: true, expected: true },
     { served: false, expected: false },
-    { served: undefined, expected: undefined }
+    { served: undefined, expected: undefined },
   ])(
     'keeps payment_recovery_available $served instead of dropping it',
     async ({ served, expected }) => {
@@ -169,9 +170,9 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody(
-            served === undefined ? {} : { payment_recovery_available: served }
-          )
-        )
+            served === undefined ? {} : { payment_recovery_available: served },
+          ),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -179,21 +180,21 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.paymentRecoveryAvailable).toBe(expected)
-    }
+    },
   )
 
   it.for([
     { served: 'sales_managed', expected: 'sales_managed' },
     { served: 'self_serve', expected: 'self_serve' },
-    { served: undefined, expected: undefined }
+    { served: undefined, expected: undefined },
   ] as const)(
     'keeps plan_kind $served instead of dropping it',
     async ({ served, expected }) => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([
         httpOk(
-          capabilitiesBody(served === undefined ? {} : { plan_kind: served })
-        )
+          capabilitiesBody(served === undefined ? {} : { plan_kind: served }),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -201,27 +202,37 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.planKind).toBe(expected)
-    }
+    },
   )
 
   it.for([
     {
       served: {
         billing_notice_audience: 'team',
-        ending_notice_starts_at: '2026-11-12T00:00:00Z'
+        ending_notice_starts_at: '2026-11-12T00:00:00Z',
       },
       expected: {
         billingNoticeAudience: 'team',
-        endingNoticeStartsAt: '2026-11-12T00:00:00Z'
-      }
+        endingNoticeStartsAt: '2026-11-12T00:00:00Z',
+      },
+    },
+    {
+      served: {
+        billing_notice_audience: 'enterprise',
+        ending_notice_starts_at: '2026-11-12T00:00:00Z',
+      },
+      expected: {
+        billingNoticeAudience: undefined,
+        endingNoticeStartsAt: '2026-11-12T00:00:00Z',
+      },
     },
     {
       served: {},
       expected: {
         billingNoticeAudience: undefined,
-        endingNoticeStartsAt: undefined
-      }
-    }
+        endingNoticeStartsAt: undefined,
+      },
+    },
   ] as const)(
     'keeps the served billing notice facts $served instead of dropping them',
     async ({ served, expected }) => {
@@ -233,16 +244,16 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value).toMatchObject(expected)
-    }
+    },
   )
 
   it.for([
     {
       served: { state: 'frozen', reason: 'payment_past_due' },
-      expected: { state: 'frozen', reason: 'payment_past_due' }
+      expected: { state: 'frozen', reason: 'payment_past_due' },
     },
     { served: { state: 'ready' }, expected: { state: 'ready' } },
-    { served: undefined, expected: undefined }
+    { served: undefined, expected: undefined },
   ] as const)(
     'keeps auto_top_up_setup $served.state instead of dropping it',
     async ({ served, expected }) => {
@@ -250,9 +261,9 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody(
-            served === undefined ? {} : { auto_top_up_setup: served }
-          )
-        )
+            served === undefined ? {} : { auto_top_up_setup: served },
+          ),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -260,7 +271,7 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.autoTopUpSetup).toEqual(expected)
-    }
+    },
   )
 
   it.for([
@@ -271,8 +282,8 @@ describe('createCapabilitiesReader', () => {
         threshold_credits: 1000,
         target_credits: 6275,
         cycle_resets_at: '2026-11-28T00:00:00Z',
-        monthly_budget_is_default: true
-      }
+        monthly_budget_is_default: true,
+      },
     },
     {
       case: 'a view turned off by declines',
@@ -282,10 +293,10 @@ describe('createCapabilitiesReader', () => {
         target_credits: null,
         cycle_resets_at: null,
         monthly_budget_is_default: false,
-        disabled_reason: 'consecutive_declines'
-      }
+        disabled_reason: 'consecutive_declines',
+      },
     },
-    { case: 'an omitted view', served: undefined }
+    { case: 'an omitted view', served: undefined },
   ] as const)(
     'keeps auto_top_up_member_view for $case with credits as numbers',
     async ({ served }) => {
@@ -293,9 +304,9 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody(
-            served === undefined ? {} : { auto_top_up_member_view: served }
-          )
-        )
+            served === undefined ? {} : { auto_top_up_member_view: served },
+          ),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -303,13 +314,13 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.autoTopUpMemberView).toEqual(served)
-    }
+    },
   )
 
   it.for([
     {
       case: 'an unknown status',
-      served: { status: 'snoozed', monthly_budget_is_default: false }
+      served: { status: 'snoozed', monthly_budget_is_default: false },
     },
     {
       case: 'fractional credits',
@@ -318,15 +329,15 @@ describe('createCapabilitiesReader', () => {
         threshold_credits: 1.5,
         target_credits: 6000,
         cycle_resets_at: null,
-        monthly_budget_is_default: false
-      }
-    }
+        monthly_budget_is_default: false,
+      },
+    },
   ])(
     'drops a malformed auto_top_up_member_view for $case and keeps the read',
     async ({ served }) => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([
-        httpOk(capabilitiesBody({ auto_top_up_member_view: served }))
+        httpOk(capabilitiesBody({ auto_top_up_member_view: served })),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -334,13 +345,13 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.autoTopUpMemberView).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     { served: true, expected: true },
     { served: false, expected: false },
-    { served: undefined, expected: undefined }
+    { served: undefined, expected: undefined },
   ])(
     'keeps has_parked_billing_operation $served instead of dropping it',
     async ({ served, expected }) => {
@@ -348,9 +359,11 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody(
-            served === undefined ? {} : { has_parked_billing_operation: served }
-          )
-        )
+            served === undefined
+              ? {}
+              : { has_parked_billing_operation: served },
+          ),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -358,13 +371,37 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.hasParkedBillingOperation).toBe(expected)
-    }
+    },
   )
 
   it.for([
     { served: true, expected: true },
     { served: false, expected: false },
-    { served: undefined, expected: undefined }
+    { served: undefined, expected: undefined },
+  ])(
+    'keeps has_resumable_held_jobs $served instead of dropping it',
+    async ({ served, expected }) => {
+      const { scopeSource } = fakeSession()
+      const { transport } = fakeTransport([
+        httpOk(
+          capabilitiesBody(
+            served === undefined ? {} : { has_resumable_held_jobs: served },
+          ),
+        ),
+      ])
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      const result = await reader.read()
+
+      assert.isOk(result.status === 'ok')
+      expect(result.value.hasResumableHeldJobs).toBe(expected)
+    },
+  )
+
+  it.for([
+    { served: true, expected: true },
+    { served: false, expected: false },
+    { served: undefined, expected: undefined },
   ])(
     'keeps cancel_takes_effect_immediately $served instead of dropping it',
     async ({ served, expected }) => {
@@ -374,9 +411,9 @@ describe('createCapabilitiesReader', () => {
           capabilitiesBody(
             served === undefined
               ? {}
-              : { cancel_takes_effect_immediately: served }
-          )
-        )
+              : { cancel_takes_effect_immediately: served },
+          ),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -384,7 +421,7 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.cancelTakesEffectImmediately).toBe(expected)
-    }
+    },
   )
 
   it.for([true, false])(
@@ -394,18 +431,18 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
-            capabilities: { ...CAPABILITIES, can_manage_members: allowed }
-          })
-        )
+            capabilities: { ...CAPABILITIES, can_manage_members: allowed },
+          }),
+        ),
       ])
       const result = await createCapabilitiesReader({
         transport,
-        scopeSource
+        scopeSource,
       }).read()
 
       assert.isOk(result.status === 'ok')
       expect(result.value.capabilities.can_manage_members).toBe(allowed)
-    }
+    },
   )
 
   it('rejects capabilities missing member management permission', async () => {
@@ -413,17 +450,17 @@ describe('createCapabilitiesReader', () => {
     delete legacyCapabilities.can_manage_members
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([
-      httpOk(capabilitiesBody({ capabilities: legacyCapabilities }))
+      httpOk(capabilitiesBody({ capabilities: legacyCapabilities })),
     ])
     const result = await createCapabilitiesReader({
       transport,
-      scopeSource
+      scopeSource,
     }).read()
 
     expect(result).toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
   })
 
@@ -434,19 +471,19 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
-            capabilities: { ...CAPABILITIES, can_manage_members: invalid }
-          })
-        )
+            capabilities: { ...CAPABILITIES, can_manage_members: invalid },
+          }),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
       expect(await reader.read()).toEqual({
         status: 'error',
         code: 'MALFORMED_RESPONSE',
-        httpStatus: 200
+        httpStatus: 200,
       })
       expect(reader.getSnapshot()).toBeUndefined()
-    }
+    },
   )
 
   it('asks the capabilities route with production\u2019s 10s budget', async () => {
@@ -468,20 +505,20 @@ describe('createCapabilitiesReader', () => {
         httpOk(capabilitiesBody()),
         httpOk(
           capabilitiesBody({
-            resolved_for: { user_id: 'uid-1', workspace_id: 'ws-2' }
-          })
-        )
+            resolved_for: { user_id: 'uid-1', workspace_id: 'ws-2' },
+          }),
+        ),
       ])
       const reader = createCapabilitiesReader({
         transport,
-        scopeSource: host.scopeSource
+        scopeSource: host.scopeSource,
       })
 
       const first = reader.read()
       host.moveTo(
         authenticated(
-          credential({ workspace: { id: 'ws-2', name: 'Team', type: 'team' } })
-        )
+          credential({ workspace: { id: 'ws-2', name: 'Team', type: 'team' } }),
+        ),
       )
       const second = reader.read()
       await Promise.all([first, second])
@@ -518,15 +555,15 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
-            expires_at: new Date(Date.now() + 30_000).toISOString()
-          })
-        )
+            expires_at: new Date(Date.now() + 30_000).toISOString(),
+          }),
+        ),
       ])
       let clock = Date.now()
       const reader = createCapabilitiesReader({
         transport,
         scopeSource,
-        now: () => clock
+        now: () => clock,
       })
 
       await reader.read()
@@ -543,15 +580,15 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
-            expires_at: new Date(Date.now() - 60_000).toISOString()
-          })
-        )
+            expires_at: new Date(Date.now() - 60_000).toISOString(),
+          }),
+        ),
       ])
       const clock = Date.now()
       const reader = createCapabilitiesReader({
         transport,
         scopeSource,
-        now: () => clock
+        now: () => clock,
       })
 
       const first = await reader.read()
@@ -566,13 +603,13 @@ describe('createCapabilitiesReader', () => {
     it('treats an unparseable expiry as the fixed lifetime rather than failing', async () => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([
-        httpOk(capabilitiesBody({ expires_at: 'not-a-timestamp' }))
+        httpOk(capabilitiesBody({ expires_at: 'not-a-timestamp' })),
       ])
       const clock = Date.now()
       const reader = createCapabilitiesReader({
         transport,
         scopeSource,
-        now: () => clock
+        now: () => clock,
       })
 
       const result = await reader.read()
@@ -588,7 +625,7 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([httpOk(capabilitiesBody())])
       const reader = createCapabilitiesReader({
         transport,
-        scopeSource: host.scopeSource
+        scopeSource: host.scopeSource,
       })
 
       await reader.read()
@@ -607,9 +644,9 @@ describe('createCapabilitiesReader', () => {
         httpOk(
           capabilitiesBody({
             resolved_for: { user_id: 'uid-1', workspace_id: 'ws-other' },
-            billing_web_topup_hosted_methods: true
-          })
-        )
+            billing_web_topup_hosted_methods: true,
+          }),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -618,7 +655,7 @@ describe('createCapabilitiesReader', () => {
       expect(result).toEqual({
         status: 'error',
         code: 'REQUEST_FAILED',
-        httpStatus: 200
+        httpStatus: 200,
       })
       expect(reader.getSnapshot()).toBeUndefined()
     })
@@ -628,9 +665,9 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
-            resolved_for: { user_id: 'canonical-user-1', workspace_id: 'ws-1' }
-          })
-        )
+            resolved_for: { user_id: 'canonical-user-1', workspace_id: 'ws-1' },
+          }),
+        ),
       ])
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
@@ -640,8 +677,8 @@ describe('createCapabilitiesReader', () => {
         status: 'ok',
         value: {
           capabilities: CAPABILITIES,
-          scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' }
-        }
+          scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' },
+        },
       })
       expect(reader.getSnapshot()?.scope.userId).toBe('uid-1')
     })
@@ -651,12 +688,12 @@ describe('createCapabilitiesReader', () => {
     it('passes a transport failure through without inventing a status', async () => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([
-        { status: 'error', code: 'REQUEST_FAILED' }
+        { status: 'error', code: 'REQUEST_FAILED' },
       ])
 
       const result = await createCapabilitiesReader({
         transport,
-        scopeSource
+        scopeSource,
       }).read()
 
       expect(result).toEqual({ status: 'error', code: 'REQUEST_FAILED' })
@@ -669,19 +706,19 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
-            denied_reasons: { can_subscribe_self_serve: 'not_workspace_owner' }
-          })
-        )
+            denied_reasons: { can_subscribe_self_serve: 'not_workspace_owner' },
+          }),
+        ),
       ])
 
       const result = await createCapabilitiesReader({
         transport,
-        scopeSource
+        scopeSource,
       }).read()
 
       assert.isOk(result.status === 'ok')
       expect(result.value.denials['can_subscribe_self_serve']).toBe(
-        'not_workspace_owner'
+        'not_workspace_owner',
       )
     })
 
@@ -691,27 +728,27 @@ describe('createCapabilitiesReader', () => {
         httpOk(
           capabilitiesBody({
             denied_reasons: {
-              can_subscribe_self_serve: 'a_branch_this_client_predates'
-            }
-          })
-        )
+              can_subscribe_self_serve: 'a_branch_this_client_predates',
+            },
+          }),
+        ),
       ])
 
       const result = await createCapabilitiesReader({
         transport,
-        scopeSource
+        scopeSource,
       }).read()
 
       assert.isOk(result.status === 'ok')
       expect(result.value.denials['can_subscribe_self_serve']).toBe(
-        'unspecified'
+        'unspecified',
       )
     })
 
     it.for([
       { reason: 'something_new', decoded: 'unspecified' },
       { reason: 'reason_from_a_newer_server', decoded: 'unspecified' },
-      { reason: 'topup_purchases_paused', decoded: 'topup_purchases_paused' }
+      { reason: 'topup_purchases_paused', decoded: 'topup_purchases_paused' },
     ])(
       'keeps the capability set usable and decodes can_top_up reason $reason as $decoded',
       async ({ reason, decoded }) => {
@@ -719,20 +756,20 @@ describe('createCapabilitiesReader', () => {
         const { transport } = fakeTransport([
           httpOk(
             capabilitiesBody({
-              denied_reasons: { can_top_up: reason }
-            })
-          )
+              denied_reasons: { can_top_up: reason },
+            }),
+          ),
         ])
 
         const result = await createCapabilitiesReader({
           transport,
-          scopeSource
+          scopeSource,
         }).read()
 
         assert.isOk(result.status === 'ok')
         expect(result.value.capabilities.can_top_up).toBe(true)
         expect(result.value.denials.can_top_up).toBe(decoded)
-      }
+      },
     )
 
     it('reads an absent denials object as no reasons, not as a granted capability', async () => {
@@ -741,7 +778,7 @@ describe('createCapabilitiesReader', () => {
 
       const result = await createCapabilitiesReader({
         transport,
-        scopeSource
+        scopeSource,
       }).read()
 
       assert.isOk(result.status === 'ok')
@@ -789,6 +826,74 @@ describe('createCapabilitiesReader', () => {
       expect(transport).toHaveBeenCalledTimes(2)
     })
 
+    it('answers a read that follows an invalidation from a new request', async () => {
+      const { scopeSource } = fakeSession()
+      const answers = [capabilitiesBody(), capabilitiesBody({ revision: 43 })]
+      const releases: Array<() => void> = []
+      const transport: BillingTransport = vi.fn(async () => {
+        const answer = answers[releases.length]
+        await new Promise<void>((resolve) => releases.push(resolve))
+        return httpOk(answer)
+      })
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      const older = reader.read()
+      reader.invalidate(43)
+      const after = reader.read()
+      expect(releases).toHaveLength(2)
+      releases[0]()
+      releases[1]()
+
+      expect(await after).toMatchObject({
+        status: 'ok',
+        value: { revision: 43 },
+      })
+      expect(await older).toMatchObject({
+        status: 'ok',
+        value: { revision: 42, freshUntil: 0 },
+      })
+      expect(reader.getSnapshot()?.revision).toBe(43)
+    })
+
+    it('marks a read that a forced refresh replaced as stale when an invalidation follows', async () => {
+      const { scopeSource } = fakeSession()
+      const answers = [
+        capabilitiesBody(),
+        capabilitiesBody(),
+        capabilitiesBody({ revision: 43 }),
+      ]
+      const releases: Array<() => void> = []
+      const transport: BillingTransport = vi.fn(async () => {
+        const answer = answers[releases.length]
+        await new Promise<void>((resolve) => releases.push(resolve))
+        return httpOk(answer)
+      })
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      const older = reader.read()
+      const forced = reader.read({ forceRefresh: true })
+      reader.invalidate(43)
+      const after = reader.read()
+      expect(releases).toHaveLength(3)
+      releases[0]()
+      releases[1]()
+      releases[2]()
+
+      expect(await older).toMatchObject({
+        status: 'ok',
+        value: { revision: 42, freshUntil: 0 },
+      })
+      expect(await forced).toMatchObject({
+        status: 'ok',
+        value: { revision: 42, freshUntil: 0 },
+      })
+      expect(await after).toMatchObject({
+        status: 'ok',
+        value: { revision: 43 },
+      })
+      expect(reader.getSnapshot()?.revision).toBe(43)
+    })
+
     it('publishes a read invalidated in flight as already stale', async () => {
       const { scopeSource } = fakeSession()
       let release = () => {}
@@ -830,13 +935,13 @@ describe('createCapabilitiesReader over the session transport', () => {
     let index = 0
     const next = async () => ({
       status: 'ok' as const,
-      session: credentials[Math.min(index++, credentials.length - 1)]
+      session: credentials[Math.min(index++, credentials.length - 1)],
     })
     const fake: BillingSession = {
       ensureFresh: vi.fn(next),
       remint: vi.fn(next),
       getSnapshot: () => snapshot,
-      subscribe: () => () => {}
+      subscribe: () => () => {},
     }
     return { session: fake, remint: fake.remint }
   }
@@ -844,38 +949,38 @@ describe('createCapabilitiesReader over the session transport', () => {
   function jsonResponse(status: number, body: unknown) {
     return new Response(JSON.stringify(body), {
       status,
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' },
     })
   }
 
   function readerOver(responses: Response[]) {
     const { session, remint } = sessionFor([
       credential({ token: 'stale-jwt' }),
-      credential({ token: 'fresh-jwt' })
+      credential({ token: 'fresh-jwt' }),
     ])
     let index = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      responses[Math.min(index++, responses.length - 1)].clone()
+      responses[Math.min(index++, responses.length - 1)].clone(),
     )
     const transport = createSessionBillingTransport({
       session,
       resolveUrl: (route) => `https://cloud.test/api${route}`,
-      fetchImpl
+      fetchImpl,
     })
     return {
       reader: createCapabilitiesReader({
         transport,
-        scopeSource: sessionBillingScopeSource(session)
+        scopeSource: sessionBillingScopeSource(session),
       }),
       fetchImpl,
-      remint
+      remint,
     }
   }
 
   it('re-mints once and retries when the first attempt is refused', async () => {
     const { reader, fetchImpl, remint } = readerOver([
       jsonResponse(401, { message: 'expired' }),
-      jsonResponse(200, capabilitiesBody())
+      jsonResponse(200, capabilitiesBody()),
     ])
 
     const result = await reader.read()
@@ -885,7 +990,7 @@ describe('createCapabilitiesReader over the session transport', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     const retried = fetchImpl.mock.calls[1][1] as RequestInit
     expect((retried.headers as Record<string, string>)['Authorization']).toBe(
-      'Bearer fresh-jwt'
+      'Bearer fresh-jwt',
     )
   })
 
@@ -897,7 +1002,7 @@ describe('createCapabilitiesReader over the session transport', () => {
     expect(result).toEqual({
       status: 'error',
       code: 'ACCESS_DENIED',
-      httpStatus: 401
+      httpStatus: 401,
     })
     expect(remint).toHaveBeenCalledTimes(1)
     expect(fetchImpl).toHaveBeenCalledTimes(2)
@@ -909,8 +1014,8 @@ describe('readCapabilityRevision', () => {
   it('reads the revision a response reports', () => {
     expect(
       readCapabilityRevision((name) =>
-        name === CAPABILITY_REVISION_HEADER ? '17' : null
-      )
+        name === CAPABILITY_REVISION_HEADER ? '17' : null,
+      ),
     ).toBe(17)
   })
 
@@ -920,7 +1025,7 @@ describe('readCapabilityRevision', () => {
     ['a zero revision', '0'],
     ['a negative revision', '-1'],
     ['a fractional revision', '1.5'],
-    ['a value beyond the safe integer range', '9007199254740993']
+    ['a value beyond the safe integer range', '9007199254740993'],
   ] as const)('reports nothing for %s', ([, value]) => {
     expect(readCapabilityRevision(() => value)).toBeUndefined()
   })

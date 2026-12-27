@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/legacyNodeBadgeFixture'
+import { expect } from '@playwright/test'
 
 const API_NODE_TITLE = 'Flux 1.1 [pro] Ultra Image'
 const PRICE_TEXT = '12.7 credits/Run'
@@ -12,7 +11,7 @@ test.beforeEach(async ({ context }) => {
   await context.route(
     'https://comfyanonymous.github.io/ComfyUI_examples/',
     (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+      route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
   )
 })
 
@@ -38,7 +37,7 @@ test.describe(
         await expect(vueNode.priceBadge).toBeVisible()
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -47,39 +46,39 @@ test.describe(
   () => {
     test('follows the Settings UI toggle', async ({
       comfyPage,
-      legacyNodeBadges
+      legacyNodeBadges,
     }) => {
       await comfyPage.workflow.loadWorkflow('partner_api_node')
       await legacyNodeBadges.install([{ key: 'price', title: API_NODE_TITLE }])
 
       await test.step('show pricing initially', async () => {
         await legacyNodeBadges.expectState([
-          { key: 'price', text: PRICE_TEXT, visible: true }
+          { key: 'price', text: PRICE_TEXT, visible: true },
         ])
       })
 
       await test.step('hide pricing through Settings', async () => {
         await toggleApiPricing(comfyPage)
         await legacyNodeBadges.expectState([
-          { key: 'price', text: PRICE_TEXT, visible: false }
+          { key: 'price', text: PRICE_TEXT, visible: false },
         ])
       })
 
       await test.step('restore pricing through Settings', async () => {
         await toggleApiPricing(comfyPage)
         await legacyNodeBadges.expectState([
-          { key: 'price', text: PRICE_TEXT, visible: true }
+          { key: 'price', text: PRICE_TEXT, visible: true },
         ])
       })
     })
-  }
+  },
 )
 
 async function toggleApiPricing(comfyPage: ComfyPage) {
   await comfyPage.settingDialog.open()
   await comfyPage.settingDialog.category('Comfy').click()
   await comfyPage.settingDialog.toggleBooleanSetting(
-    'Comfy.NodeBadge.ShowApiPricing'
+    'Comfy.NodeBadge.ShowApiPricing',
   )
   await comfyPage.settingDialog.close()
 }

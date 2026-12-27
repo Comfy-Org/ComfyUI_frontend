@@ -1,6 +1,6 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
@@ -13,21 +13,21 @@ import MaskEditorContent from './MaskEditorContent.vue'
 
 const mockBrushPersistence = vi.hoisted(() => ({
   loadAndApply: vi.fn(),
-  save: vi.fn()
+  save: vi.fn(),
 }))
 
 const mockLoader = vi.hoisted(() => ({
-  loadFromNode: vi.fn(async (): Promise<void> => undefined)
+  loadFromNode: vi.fn(async (): Promise<void> => undefined),
 }))
 
 vi.mock(
   import('@/renderer/extensions/maskEditor/composables/useBrushPersistence'),
-  () => ({ useBrushPersistence: () => mockBrushPersistence })
+  () => ({ useBrushPersistence: () => mockBrushPersistence }),
 )
 
 vi.mock(
   import('@/renderer/extensions/maskEditor/composables/useMaskEditorLoader'),
-  () => ({ useMaskEditorLoader: () => mockLoader })
+  () => ({ useMaskEditorLoader: () => mockLoader }),
 )
 
 const canvasError = new Error('canvas initialization failed')
@@ -43,13 +43,13 @@ const EditorCanvasStub = defineComponent({
       <output aria-label="Brush adjustment">{{ JSON.stringify(brushAdjustment) }}</output>
       <button @click="$emit('error', canvasError)">Fail initialization</button>
     </div>
-  `
+  `,
 })
 
 function renderContent(node = new LGraphNode('Mask editor fixture')) {
   return render(MaskEditorContent, {
     props: { node },
-    global: { stubs: { EditorCanvas: EditorCanvasStub } }
+    global: { stubs: { EditorCanvas: EditorCanvasStub } },
   })
 }
 
@@ -65,7 +65,7 @@ function setDecodedImages() {
     maskLayer: { image: maskImage, url: maskImage.src },
     paintLayer: { image: paintImage, url: paintImage.src },
     sourceRef: { filename: 'base.png' },
-    nodeId: toNodeId(1)
+    nodeId: toNodeId(1),
   }
 }
 
@@ -76,7 +76,7 @@ describe('MaskEditorContent', () => {
 
     expect(mockLoader.loadFromNode).toHaveBeenCalledWith(
       node,
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
@@ -91,18 +91,18 @@ describe('MaskEditorContent', () => {
 
     expect(await screen.findByRole('img', { name: 'Base' })).toHaveAttribute(
       'src',
-      'http://localhost:3000/base.png'
+      'http://localhost:3000/base.png',
     )
     expect(screen.getByRole('img', { name: 'Mask' })).toHaveAttribute(
       'src',
-      'http://localhost:3000/mask.png'
+      'http://localhost:3000/mask.png',
     )
     expect(screen.getByRole('img', { name: 'Paint' })).toHaveAttribute(
       'src',
-      'http://localhost:3000/paint.png'
+      'http://localhost:3000/paint.png',
     )
     expect(screen.getByLabelText('Brush adjustment')).toHaveTextContent(
-      '{"useDominantAxis":true,"brushAdjustmentSpeed":2.5}'
+      '{"useDominantAxis":true,"brushAdjustmentSpeed":2.5}',
     )
   })
 
@@ -113,7 +113,7 @@ describe('MaskEditorContent', () => {
       () =>
         new Promise<void>((resolve) => {
           finishLoad = resolve
-        })
+        }),
     )
     renderContent()
 
@@ -140,11 +140,11 @@ describe('MaskEditorContent', () => {
     renderContent()
 
     await waitFor(() =>
-      expect(useDialogStore().closeDialog).toHaveBeenCalledTimes(1)
+      expect(useDialogStore().closeDialog).toHaveBeenCalledTimes(1),
     )
     expect(console.error).toHaveBeenCalledWith(
       '[MaskEditorContent] Initialization failed:',
-      error
+      error,
     )
   })
 
@@ -153,13 +153,13 @@ describe('MaskEditorContent', () => {
     renderContent()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Fail initialization' })
+      await screen.findByRole('button', { name: 'Fail initialization' }),
     )
 
     expect(useDialogStore().closeDialog).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       '[MaskEditorContent] Initialization failed:',
-      canvasError
+      canvasError,
     )
   })
 })

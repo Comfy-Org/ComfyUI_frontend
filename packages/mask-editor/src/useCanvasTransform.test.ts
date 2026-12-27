@@ -29,13 +29,13 @@ if (typeof globalThis.ImageData === 'undefined') {
     constructor(
       dataOrWidth: Uint8ClampedArray | number,
       widthOrHeight?: number,
-      height?: number
+      height?: number,
     ) {
       if (dataOrWidth instanceof Uint8ClampedArray) {
         // Constructor overload: new ImageData(data, width, height)
         if (widthOrHeight === undefined || height === undefined) {
           throw new Error(
-            'ImageData constructor requires width and height when data is provided'
+            'ImageData constructor requires width and height when data is provided',
           )
         }
         this.data = dataOrWidth
@@ -45,7 +45,7 @@ if (typeof globalThis.ImageData === 'undefined') {
         // Constructor overload: new ImageData(width, height)
         if (widthOrHeight === undefined) {
           throw new Error(
-            'ImageData constructor requires height when width is provided'
+            'ImageData constructor requires height when width is provided',
           )
         }
         this.width = dataOrWidth
@@ -92,7 +92,7 @@ describe('useCanvasTransform', () => {
       return {
         data,
         width,
-        height
+        height,
       } as ImageData
     }
 
@@ -100,39 +100,39 @@ describe('useCanvasTransform', () => {
       getImageData: vi.fn((_x, _y, w, h) => createMockImageData(w, h)),
       putImageData: vi.fn(),
       clearRect: vi.fn(),
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     }
 
     mockRgbCtx = {
       getImageData: vi.fn((_x, _y, w, h) => createMockImageData(w, h)),
       putImageData: vi.fn(),
       clearRect: vi.fn(),
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     }
 
     mockImgCtx = {
       getImageData: vi.fn((_x, _y, w, h) => createMockImageData(w, h)),
       putImageData: vi.fn(),
       clearRect: vi.fn(),
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     }
 
     mockMaskCanvas = {
       getContext: vi.fn().mockImplementation(() => mockStore.maskCtx),
       width: 100,
-      height: 50
+      height: 50,
     }
 
     mockRgbCanvas = {
       getContext: vi.fn().mockImplementation(() => mockStore.rgbCtx),
       width: 100,
-      height: 50
+      height: 50,
     }
 
     mockImgCanvas = {
       getContext: vi.fn().mockImplementation(() => mockStore.imgCtx),
       width: 100,
-      height: 50
+      height: 50,
     }
 
     mockStore.maskCanvas = fromPartial<HTMLCanvasElement>(mockMaskCanvas)
@@ -208,13 +208,13 @@ describe('useCanvasTransform', () => {
       await transform.rotateClockwise()
 
       expect(console.error).toHaveBeenCalledWith(
-        '[useCanvasTransform] Canvas contexts not ready'
+        '[useCanvasTransform] Canvas contexts not ready',
       )
     })
 
     it('should handle GPU texture recreation when GPU is active', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
 
       const transform = useCanvasTransform()
@@ -426,7 +426,7 @@ describe('useCanvasTransform', () => {
 
     it('should handle GPU texture recreation when GPU is active', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
 
       const transform = useCanvasTransform()
@@ -493,7 +493,7 @@ describe('useCanvasTransform', () => {
 
     it('should handle GPU texture recreation when GPU is active', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
 
       const transform = useCanvasTransform()
@@ -572,7 +572,7 @@ describe('useCanvasTransform', () => {
       await transform.mirrorVertical()
 
       expect(console.error).toHaveBeenCalledWith(
-        '[useCanvasTransform] Canvas contexts not ready'
+        '[useCanvasTransform] Canvas contexts not ready',
       )
     })
   })
@@ -580,7 +580,7 @@ describe('useCanvasTransform', () => {
   describe('GPU integration', () => {
     it('should set GPU recreation flags for rotation', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
       mockMaskCanvas.width = 100
       mockMaskCanvas.height = 50
@@ -597,7 +597,7 @@ describe('useCanvasTransform', () => {
 
     it('should premultiply alpha when preparing GPU data', async () => {
       mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>(
-        {}
+        {},
       )
       mockMaskCanvas.width = 1
       mockMaskCanvas.height = 1

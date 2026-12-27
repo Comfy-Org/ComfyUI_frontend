@@ -1,16 +1,16 @@
-import { groupBy } from 'es-toolkit/compat'
 import { createSharedComposable, useEventListener } from '@vueuse/core'
+import { groupBy } from 'es-toolkit/compat'
 import { computed, ref, watch } from 'vue'
 
 import type { NodeProperty } from '@/lib/litegraph/src/LGraphNode'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowPacks } from '@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'
+import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
-import { useWorkflowPacks } from '@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'
-import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 
 /**
  * Composable to find missing NodePacks from workflow
@@ -26,7 +26,7 @@ export const useMissingNodes = createSharedComposable(() => {
     unresolvedNodeNames,
     isLoading,
     error,
-    startFetchWorkflowPacks
+    startFetchWorkflowPacks,
   } = useWorkflowPacks()
 
   const filterMissingPacks = (packs: components['schemas']['Node'][]) =>
@@ -69,7 +69,7 @@ export const useMissingNodes = createSharedComposable(() => {
     'configured',
     () => {
       graphConfiguredCount.value++
-    }
+    },
   )
 
   const missingCoreNodes = computed<Record<string, LGraphNode[]>>(() => {
@@ -97,7 +97,7 @@ export const useMissingNodes = createSharedComposable(() => {
     async () => {
       await startFetchWorkflowPacks()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -106,6 +106,6 @@ export const useMissingNodes = createSharedComposable(() => {
     unresolvedNodeNames,
     hasMissingNodes,
     isLoading,
-    error
+    error,
   }
 })

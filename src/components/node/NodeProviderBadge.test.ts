@@ -1,5 +1,5 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
@@ -8,7 +8,7 @@ import NodeProviderBadge from './NodeProviderBadge.vue'
 
 function renderBadge(nodeDef: Partial<ComfyNodeDefImpl>) {
   return render(NodeProviderBadge, {
-    props: { nodeDef: fromPartial<ComfyNodeDefImpl>(nodeDef) }
+    props: { nodeDef: fromPartial<ComfyNodeDefImpl>(nodeDef) },
   })
 }
 
@@ -17,7 +17,7 @@ describe('NodeProviderBadge', () => {
     renderBadge({ api_node: true, category: 'api/text/Anthropic' })
 
     expect(screen.getByText('Anthropic')).toHaveStyle({
-      borderColor: '#D97757'
+      borderColor: '#D97757',
     })
   })
 
@@ -27,7 +27,7 @@ describe('NodeProviderBadge', () => {
     expect(screen.getByText('Gemini')).toHaveStyle({
       borderColor: 'transparent',
       backgroundOrigin: 'border-box',
-      backgroundClip: 'padding-box, border-box'
+      backgroundClip: 'padding-box, border-box',
     })
   })
 

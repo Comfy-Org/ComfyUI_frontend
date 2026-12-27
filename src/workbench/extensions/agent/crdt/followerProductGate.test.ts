@@ -20,11 +20,11 @@ it('gates real document transport and removes reconnect listeners on revocation'
     defineComponent({
       setup() {
         follower = useAgentCrdtFollower(workflowId, {
-          transport: agentSocket.transport
+          transport: agentSocket.transport,
         })
         return () => null
-      }
-    })
+      },
+    }),
   )
   onTestFinished(unmount)
 
@@ -33,21 +33,21 @@ it('gates real document transport and removes reconnect listeners on revocation'
     status: { enabled: false, workflowId: null },
     tabId: null,
     nodeIds: [],
-    linkIds: []
+    linkIds: [],
   })
 
   store.enabled = true
   expect(send).toHaveBeenCalledOnce()
   expect(JSON.parse(send.mock.calls[0][0])).toMatchObject({
     type: 'doc_subscribe',
-    data: { workflow_id: 'wf-1' }
+    data: { workflow_id: 'wf-1' },
   })
 
   store.enabled = false
   expect(send).toHaveBeenCalledTimes(2)
   expect(JSON.parse(send.mock.calls[1][0])).toMatchObject({
     type: 'doc_unsubscribe',
-    data: { workflow_id: 'wf-1' }
+    data: { workflow_id: 'wf-1' },
   })
   agentSocket.open()
   workflowId.value = 'wf-2'
@@ -59,13 +59,13 @@ it('gates real document transport and removes reconnect listeners on revocation'
   expect(send).toHaveBeenCalledTimes(3)
   expect(JSON.parse(send.mock.calls[2][0])).toMatchObject({
     type: 'doc_subscribe',
-    data: { workflow_id: 'wf-2' }
+    data: { workflow_id: 'wf-2' },
   })
   unmount()
   expect(send).toHaveBeenCalledTimes(4)
   expect(JSON.parse(send.mock.calls[3][0])).toMatchObject({
     type: 'doc_unsubscribe',
-    data: { workflow_id: 'wf-2' }
+    data: { workflow_id: 'wf-2' },
   })
 })
 
@@ -79,11 +79,11 @@ it('hands an unconfirmed local edit to the follower created after a gate restart
     defineComponent({
       setup() {
         follower = useAgentCrdtFollower(workflowId, {
-          transport: agentSocket.transport
+          transport: agentSocket.transport,
         })
         return () => null
-      }
-    })
+      },
+    }),
   )
   onTestFinished(unmount)
 
@@ -101,7 +101,7 @@ it('hands an unconfirmed local edit to the follower created after a gate restart
     workflow_id: 'wf-gate-restart',
     ok: true,
     seq: 0,
-    lineage_seq: 0
+    lineage_seq: 0,
   })
   expect(hasUnsyncedHumanOps('wf-gate-restart')).toBe(false)
 })

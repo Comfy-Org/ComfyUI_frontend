@@ -51,7 +51,7 @@ function inject(block, entry) {
   const at = lines.findIndex((line) => line.trimEnd() === `${block}:`)
   if (at === -1) {
     fail(
-      `${file} has no top-level '${block}:' block; the skew alarm's override mechanism needs updating`
+      `${file} has no top-level '${block}:' block; the skew alarm's override mechanism needs updating`,
     )
   }
   lines.splice(at + 1, 0, entry)

@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { sliceHasVideoHelperSuite } from '@e2e/fixtures/customNode/manifest'
 import { customNodeSuiteSettings } from '@e2e/fixtures/utils/customNodeSuite'
@@ -8,14 +8,14 @@ import { customNodeSuiteSettings } from '@e2e/fixtures/utils/customNodeSuite'
 test.use({
   initialSettings: {
     ...customNodeSuiteSettings,
-    'Comfy.VueNodes.Enabled': true
-  }
+    'Comfy.VueNodes.Enabled': true,
+  },
 })
 
 test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
   if (sliceHasVideoHelperSuite())
     test('pasting a connected Load Video (Upload) restores its widgets and links', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.setTimeout(60_000)
       await comfyPage.nodeOps.clearGraph()
@@ -27,7 +27,7 @@ test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
         const sampler = window.LiteGraph!.createNode('KSampler')
         if (!batch || !load || !sampler)
           throw new Error(
-            'VHS_BatchManager, VHS_LoadVideo or KSampler is missing'
+            'VHS_BatchManager, VHS_LoadVideo or KSampler is missing',
           )
         batch.pos = [50, 200]
         load.pos = [400, 200]
@@ -37,10 +37,10 @@ test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
         graph.add(sampler)
 
         const metaBatch = load.inputs.findIndex(
-          ({ name }) => name === 'meta_batch'
+          ({ name }) => name === 'meta_batch',
         )
         const frameCount = load.outputs.findIndex(
-          ({ name }) => name === 'frame_count'
+          ({ name }) => name === 'frame_count',
         )
         const seed = sampler.inputs.findIndex(({ name }) => name === 'seed')
         if (metaBatch < 0 || frameCount < 0 || seed < 0)
@@ -49,7 +49,7 @@ test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
         load.connect(frameCount, sampler, seed)
 
         const forceRate = load.widgets?.find(
-          ({ name }) => name === 'force_rate'
+          ({ name }) => name === 'force_rate',
         )
         if (!forceRate) throw new Error('force_rate widget is missing')
         forceRate.value = 12
@@ -60,8 +60,8 @@ test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
           widgets: Object.fromEntries(
             (load.widgets ?? [])
               .filter(({ name }) => name !== 'videopreview')
-              .map(({ name, value }) => [name, value])
-          )
+              .map(({ name, value }) => [name, value]),
+          ),
         }
       })
       expect(original.widgets.force_rate).toBe(12)
@@ -74,38 +74,38 @@ test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
           comfyPage.page.evaluate(
             () =>
               window.app!.graph.nodes.filter(
-                ({ type }) => type === 'VHS_LoadVideo'
-              ).length
-          )
+                ({ type }) => type === 'VHS_LoadVideo',
+              ).length,
+          ),
         )
         .toBe(2)
 
       await expect(
         comfyPage.page.locator('.comfy-modal-content', {
-          hasText: 'Failed to restore node'
-        })
+          hasText: 'Failed to restore node',
+        }),
       ).toBeHidden()
 
       const pasted = await comfyPage.page.evaluate((originalIds) => {
         const graph = window.app!.graph
         const load = graph.nodes.find(
           ({ id, type }) =>
-            type === 'VHS_LoadVideo' && !originalIds.includes(id)
+            type === 'VHS_LoadVideo' && !originalIds.includes(id),
         )
         if (!load) throw new Error('Pasted VHS_LoadVideo is missing')
         const metaBatch = load.inputs.find(({ name }) => name === 'meta_batch')
         const frameCount = load.outputs.find(
-          ({ name }) => name === 'frame_count'
+          ({ name }) => name === 'frame_count',
         )
         return {
           bgcolor: load.bgcolor ?? null,
           widgets: Object.fromEntries(
             (load.widgets ?? [])
               .filter(({ name }) => name !== 'videopreview')
-              .map(({ name, value }) => [name, value])
+              .map(({ name, value }) => [name, value]),
           ),
           metaBatchLinked: metaBatch?.link != null,
-          frameCountLinks: frameCount?.links?.length ?? 0
+          frameCountLinks: frameCount?.links?.length ?? 0,
         }
       }, original.loadIds)
 
@@ -113,7 +113,7 @@ test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
         bgcolor: null,
         widgets: original.widgets,
         metaBatchLinked: true,
-        frameCountLinks: 1
+        frameCountLinks: 1,
       })
     })
 })

@@ -1,7 +1,7 @@
 import type { FakeWebSessionState } from '@comfyorg/account-core/testing'
 import {
   createFakeWebSessionEndpoint,
-  fakeWebSessionUser
+  fakeWebSessionUser,
 } from '@comfyorg/account-core/testing'
 import { createMemoryHistory } from 'vue-router'
 
@@ -12,7 +12,7 @@ vi.mock<unknown>(import('firebase/app'), () => ({
   initializeApp: (_options: unknown, name: string) => {
     h.initializeApp(name)
     return { name }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('firebase/auth'), () => ({
@@ -30,14 +30,14 @@ vi.mock<unknown>(import('firebase/auth'), () => ({
   },
   onIdTokenChanged: () => () => undefined,
   signInWithPopup: async () => ({
-    user: { uid: 'user-1', getIdToken: async () => 'proof-user-1' }
-  })
+    user: { uid: 'user-1', getIdToken: async () => 'proof-user-1' },
+  }),
 }))
 
 vi.mock(import('@/config/env'), () => ({
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
   BILLING_WEB_ENV: 'test' as const,
-  STRIPE_PUBLISHABLE_KEY: undefined
+  STRIPE_PUBLISHABLE_KEY: undefined,
 }))
 
 const CHECKOUT =
@@ -47,7 +47,7 @@ const FIREBASE_CONFIG = {
   apiKey: 'api-key',
   authDomain: 'cloud.firebaseapp.com',
   projectId: 'cloud',
-  appId: '1:1:web:1'
+  appId: '1:1:web:1',
 }
 
 interface CloudOverrides {
@@ -58,7 +58,7 @@ interface CloudOverrides {
 
 async function answerFeatures(
   init: RequestInit,
-  credentialedDelayMs = 0
+  credentialedDelayMs = 0,
 ): Promise<Response> {
   const credentialed = init.credentials === 'include'
   if (credentialed && credentialedDelayMs > 0)
@@ -67,8 +67,8 @@ async function answerFeatures(
     JSON.stringify(
       credentialed
         ? { unified_web_session: true, billing_web_checkout_ui: 'full_page' }
-        : { web_session_probe: true, firebase_config: FIREBASE_CONFIG }
-    )
+        : { web_session_probe: true, firebase_config: FIREBASE_CONFIG },
+    ),
   )
 }
 
@@ -97,8 +97,8 @@ function stubCloud(state: FakeWebSessionState, overrides: CloudOverrides = {}) {
           auth_method: 'session',
           id: 'ws-team',
           name: 'Team',
-          type: 'team'
-        })
+          type: 'team',
+        }),
       )
     }
     return endpoint.fetch(input, init)
@@ -114,13 +114,13 @@ async function arriveAt(path: string) {
     { useSignInController },
     auth,
     returnTo,
-    { billingWebTelemetry }
+    { billingWebTelemetry },
   ] = await Promise.all([
     import('@/router'),
     import('@/auth/useSignInController'),
     import('@/session/billingWebAuth'),
     import('@/auth/returnTo'),
-    import('@/telemetry/billingWebTelemetry')
+    import('@/telemetry/billingWebTelemetry'),
   ])
   const track = vi
     .spyOn(billingWebTelemetry, 'trackBillingEvent')
@@ -130,7 +130,7 @@ async function arriveAt(path: string) {
   await router.push(path)
   const signInPage = useSignInController(() => {
     void router.replace(
-      returnTo.safeReturnTo(router.currentRoute.value.query.returnTo)
+      returnTo.safeReturnTo(router.currentRoute.value.query.returnTo),
     )
   }, auth.billingWebSignInPort())
   return { router, signInPage, events }
@@ -148,28 +148,28 @@ describe('billing-web with unified_web_session on', () => {
     const { router, signInPage } = await arriveAt(CHECKOUT)
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT)
+      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT),
     )
     expect(signInPage.leaving.value).toBe(true)
     expect(h.initializeApp).not.toHaveBeenCalled()
     expect(sent.map(({ path }) => path)).not.toContain('/api/auth/token')
     expect(sent).toContainEqual({
       path: '/api/workspaces/current',
-      workspace: 'ws-team'
+      workspace: 'ws-team',
     })
   })
 
   it("waits for a slow Cloud session answer instead of falling back to this origin's own sign-in", async () => {
     const sent = stubCloud(
       { kind: 'live', user: fakeWebSessionUser() },
-      { credentialedFeaturesDelayMs: 1200 }
+      { credentialedFeaturesDelayMs: 1200 },
     )
 
     const { router, signInPage } = await arriveAt(CHECKOUT)
 
     await vi.waitFor(
       () => expect(router.currentRoute.value.fullPath).toBe(CHECKOUT),
-      { timeout: 4000 }
+      { timeout: 4000 },
     )
     expect(signInPage.leaving.value).toBe(true)
     expect(h.initializeApp).not.toHaveBeenCalled()
@@ -180,7 +180,7 @@ describe('billing-web with unified_web_session on', () => {
     stubCloud({ kind: 'live', user: fakeWebSessionUser() })
     const { router } = await arriveAt(CHECKOUT)
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT)
+      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT),
     )
     const { awaitCheckoutUiVariant } = await import('@/config/checkoutUi')
 
@@ -193,14 +193,14 @@ describe('billing-web with unified_web_session on', () => {
     const { router, signInPage } = await arriveAt(CHECKOUT)
     expect(router.currentRoute.value.query.returnTo).toBe(CHECKOUT)
     await vi.waitFor(() =>
-      expect(signInPage.identityStatus.value).toBe('ready')
+      expect(signInPage.identityStatus.value).toBe('ready'),
     )
     expect(h.initializeApp).toHaveBeenCalledOnce()
 
     await signInPage.signInWith('google')
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT)
+      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT),
     )
   })
 })
@@ -212,7 +212,7 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
     outcome: 'pending',
     intent: 'checkout',
     product: 'comfyui',
-    has_plan: true
+    has_plan: true,
   }
 
   it('reports a Cloud session as established, with no sign-in screen', async () => {
@@ -221,7 +221,7 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
     const { router, signInPage, events } = await arriveAt(CHECKOUT)
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT)
+      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT),
     )
     expect(signInPage.leaving.value).toBe(true)
     expect(events()).toEqual([
@@ -231,8 +231,8 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
         stage: 'established',
         outcome: 'pending',
         origin: 'restored',
-        mode: 'web-session'
-      }
+        mode: 'web-session',
+      },
     ])
   })
 
@@ -241,12 +241,12 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
 
     const { router, signInPage, events } = await arriveAt(CHECKOUT)
     await vi.waitFor(() =>
-      expect(signInPage.identityStatus.value).toBe('ready')
+      expect(signInPage.identityStatus.value).toBe('ready'),
     )
     await signInPage.signInWith('google')
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT)
+      expect(router.currentRoute.value.fullPath).toBe(CHECKOUT),
     )
     expect(events()).toEqual([
       RECEIVED,
@@ -254,15 +254,15 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
         operation: 'web_session',
         stage: 'signin_required',
         outcome: 'pending',
-        reason: 'no_session'
+        reason: 'no_session',
       },
       {
         operation: 'web_session',
         stage: 'established',
         outcome: 'pending',
         origin: 'interactive',
-        mode: 'web-session'
-      }
+        mode: 'web-session',
+      },
     ])
   })
 
@@ -274,11 +274,11 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
           new Response(
             JSON.stringify({
               code: 'workspace_access_denied',
-              message: 'denied'
+              message: 'denied',
             }),
-            { status: 403 }
-          )
-      }
+            { status: 403 },
+          ),
+      },
     )
 
     const { events } = await arriveAt(CHECKOUT)
@@ -290,14 +290,14 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
         operation: 'web_session',
         stage: 'signin_required',
         outcome: 'pending',
-        reason: 'refused'
+        reason: 'refused',
       },
       {
         operation: 'web_session',
         stage: 'failed',
         outcome: 'pending',
-        error_code: 'ACCESS_DENIED'
-      }
+        error_code: 'ACCESS_DENIED',
+      },
     ])
   })
 
@@ -306,19 +306,19 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
     {
       name: 'a refused credential',
       status: 401,
-      code: 'INVALID_FIREBASE_TOKEN'
-    }
+      code: 'INVALID_FIREBASE_TOKEN',
+    },
   ])(
     'reports the code of a shared session $name refuses to create',
     async ({ status, code }) => {
       stubCloud(
         { kind: 'dead', code: 'no_session' },
-        { createSession: () => new Response('{}', { status }) }
+        { createSession: () => new Response('{}', { status }) },
       )
 
       const { signInPage, events } = await arriveAt(CHECKOUT)
       await vi.waitFor(() =>
-        expect(signInPage.identityStatus.value).toBe('ready')
+        expect(signInPage.identityStatus.value).toBe('ready'),
       )
       await signInPage.signInWith('google')
 
@@ -329,15 +329,15 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
           operation: 'web_session',
           stage: 'signin_required',
           outcome: 'pending',
-          reason: 'no_session'
+          reason: 'no_session',
         },
         {
           operation: 'web_session',
           stage: 'failed',
           outcome: 'pending',
-          error_code: code
-        }
+          error_code: code,
+        },
       ])
-    }
+    },
   )
 })

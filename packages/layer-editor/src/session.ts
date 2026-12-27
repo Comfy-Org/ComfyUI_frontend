@@ -18,7 +18,7 @@ export function createSession(opts: SessionOptions = {}) {
   const glOk = compositor.init({
     width: 1024,
     height: 1024,
-    onContextRestored: () => onContextRestored?.()
+    onContextRestored: () => onContextRestored?.(),
   })
   const editor = createEditor({ compositor, onChange: opts.onChange })
   onContextRestored = () => editor.invalidate()
@@ -30,6 +30,6 @@ export function createSession(opts: SessionOptions = {}) {
     dispose(): void {
       onContextRestored = null
       compositor.dispose()
-    }
+    },
   }
 }

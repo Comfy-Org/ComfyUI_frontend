@@ -14,12 +14,12 @@
 </template>
 
 <script setup lang="ts">
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { computed, useTemplateRef, watch } from 'vue'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useTransformSettling } from '@/renderer/core/layout/transform/useTransformSettling'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
@@ -36,7 +36,7 @@ const { transformStyle, syncWithCanvas } = useTransformState()
 
 const canvasElement = computed(() => props.canvas?.canvas)
 const { isTransforming: isInteracting } = useTransformSettling(canvasElement, {
-  settleDelay: 256
+  settleDelay: 256,
 })
 
 const transformPaneRef = useTemplateRef('transformPaneRef')
@@ -61,7 +61,7 @@ watch(
     if (!el) return
     el.style.transformOrigin = transformOrigin
     setPaneTransform(transform)
-  }
+  },
 )
 watch([isInteracting, transformPaneRef], ([interacting, el]) => {
   if (el) {
@@ -77,6 +77,6 @@ watch(
     syncWithCanvas(canvas)
     onCleanup(onCanvasFrame(canvas, 'present', () => syncWithCanvas(canvas)))
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

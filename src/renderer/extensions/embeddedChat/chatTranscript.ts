@@ -9,22 +9,22 @@ export type TranscriptMessage = ChatHistoryMessage & {
 
 export function restoreMessages(
   history: ChatHistoryMessage[],
-  current: TranscriptMessage[]
+  current: TranscriptMessage[],
 ): TranscriptMessage[] {
   const byId = new Map(current.map((message) => [message.message_id, message]))
   return history.map((message) => ({
     ...message,
     historical: true,
-    replacements: byId.get(message.message_id)?.replacements ?? []
+    replacements: byId.get(message.message_id)?.replacements ?? [],
   }))
 }
 
 export function upsertMessage(
   messages: TranscriptMessage[],
-  message: TranscriptMessage
+  message: TranscriptMessage,
 ) {
   const index = messages.findIndex(
-    ({ message_id }) => message_id === message.message_id
+    ({ message_id }) => message_id === message.message_id,
   )
   return index < 0
     ? [...messages, message]
@@ -33,7 +33,7 @@ export function upsertMessage(
 
 export function assistantPreview(
   raw: string,
-  { thinking }: { thinking: boolean }
+  { thinking }: { thinking: boolean },
 ) {
   const marker = raw.indexOf('</think>')
   if (marker >= 0) return raw.slice(marker + 8).trimStart()
@@ -57,8 +57,8 @@ export function messageParts(message: TranscriptMessage) {
           ? raw
           : raw.replace(
               /<image>[\s\S]*?(?:<\/image>|$)/g,
-              message.historical ? t('chat.image') : t('chat.renderingImage')
-            )
+              message.historical ? t('chat.image') : t('chat.renderingImage'),
+            ),
     })
   }
   for (const range of message.replacements) {

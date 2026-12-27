@@ -7,11 +7,11 @@ function makeEls(viewportW = 800, viewportH = 600): PanZoomEls {
   const viewport = document.createElement('div')
   Object.defineProperty(viewport, 'clientWidth', {
     value: viewportW,
-    configurable: true
+    configurable: true,
   })
   Object.defineProperty(viewport, 'clientHeight', {
     value: viewportH,
-    configurable: true
+    configurable: true,
   })
   const container = document.createElement('div')
   return { viewport, container }
@@ -23,7 +23,7 @@ function styleNumbers(container: HTMLElement) {
     width: parseFloat(s.width),
     height: parseFloat(s.height),
     left: parseFloat(s.left),
-    top: parseFloat(s.top)
+    top: parseFloat(s.top),
   }
 }
 

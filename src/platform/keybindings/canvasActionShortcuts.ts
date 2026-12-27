@@ -12,20 +12,20 @@ const EQUIVALENT_MODIFIER: Record<string, string> = {
   OPTION: 'ALT',
   OPT: 'ALT',
   '⌥': 'ALT',
-  '⇧': 'SHIFT'
+  '⇧': 'SHIFT',
 }
 
 const EQUIVALENT_KEY: Record<string, string> = {
   RETURN: 'ENTER',
   ESC: 'ESCAPE',
   DEL: 'DELETE',
-  SPACEBAR: 'SPACE'
+  SPACEBAR: 'SPACE',
 }
 
 const MODIFIER_LABELS: Record<string, string> = {
   CTRL: 'Ctrl',
   ALT: 'Alt',
-  SHIFT: 'Shift'
+  SHIFT: 'Shift',
 }
 
 const MODIFIER_ORDER = ['CTRL', 'ALT', 'SHIFT']
@@ -47,7 +47,7 @@ export function modifierLabel(key: string): string | undefined {
 export function canonicalCombo(keys: string[]): string {
   const folded = keys.map(fold)
   const modifiers = MODIFIER_ORDER.filter((modifier) =>
-    folded.includes(modifier)
+    folded.includes(modifier),
   )
   const rest = folded.filter((key) => !MODIFIER_ORDER.includes(key))
   return [...modifiers, ...rest].join('+')
@@ -55,25 +55,25 @@ export function canonicalCombo(keys: string[]): string {
 
 const COMMAND_ID_BY_DEFAULT_COMBO = new Map(
   CORE_KEYBINDINGS.map(
-    (keybinding) => [new KeybindingImpl(keybinding).combo, keybinding] as const
+    (keybinding) => [new KeybindingImpl(keybinding).combo, keybinding] as const,
   )
     .filter(([combo]) => combo.hasModifier)
     .map(([combo, keybinding]) => [
       canonicalCombo(combo.getKeySequences()),
-      keybinding.commandId
-    ])
+      keybinding.commandId,
+    ]),
 )
 
 /** The canvas command that ships `keys` as a default, else undefined. */
 export function canvasCommandForWrittenKeys(
-  keys: string[]
+  keys: string[],
 ): string | undefined {
   return COMMAND_ID_BY_DEFAULT_COMBO.get(canonicalCombo(keys))
 }
 
 /** Returns a reader for every key sequence a command is bound to now. */
 export function useCanvasActionShortcutKeys(): (
-  commandId: string
+  commandId: string,
 ) => string[][] {
   const keybindingStore = useKeybindingStore()
   return (commandId) =>

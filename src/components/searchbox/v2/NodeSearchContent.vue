@@ -86,7 +86,7 @@
             :class="
               cn(
                 'absolute inset-x-0 top-0 flex h-14 cursor-pointer items-center rounded-lg px-4 outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                index === selectedIndex && 'bg-secondary'
+                index === selectedIndex && 'bg-secondary',
               )
             "
             @click="emit('addNode', node, $event)"
@@ -124,7 +124,7 @@
             :class="
               cn(
                 'flex h-14 cursor-pointer items-center rounded-lg px-4 outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                agentOptionIndex === selectedIndex && 'bg-secondary'
+                agentOptionIndex === selectedIndex && 'bg-secondary',
               )
             "
             @click="emit('askAgent', agentQuery)"
@@ -147,6 +147,8 @@
 </template>
 
 <script setup lang="ts">
+import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
+import { cn } from '@comfyorg/tailwind-utils'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual'
 import type { Range } from '@tanstack/vue-virtual'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
@@ -154,30 +156,31 @@ import { uniq } from 'es-toolkit'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import NodeSearchAgentOption from '@/components/searchbox/v2/NodeSearchAgentOption.vue'
-import NodeSearchFilterBar from '@/components/searchbox/v2/NodeSearchFilterBar.vue'
 import NodeSearchCategorySidebar, {
-  DEFAULT_CATEGORY
+  DEFAULT_CATEGORY,
 } from '@/components/searchbox/v2/NodeSearchCategorySidebar.vue'
+import NodeSearchFilterBar from '@/components/searchbox/v2/NodeSearchFilterBar.vue'
 import NodeSearchInput from '@/components/searchbox/v2/NodeSearchInput.vue'
 import NodeSearchListItem from '@/components/searchbox/v2/NodeSearchListItem.vue'
 import { RootCategory } from '@/components/searchbox/v2/rootCategories'
 import type { RootCategoryId } from '@/components/searchbox/v2/rootCategories'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type {
+  OptionFilter,
+  OptionFilterWithValue,
+} from '@/platform/searchRanking/rankedSearch'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   BLUEPRINT_CATEGORY,
   isCustomNode,
   isEssentialNode,
-  NodeSourceType
+  NodeSourceType,
 } from '@/types/nodeSource'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const RESULT_ROW_HEIGHT_REM = 3.5
 const resultRowHeightPx =
@@ -188,17 +191,17 @@ const sourceCategoryFilters: Record<string, (n: ComfyNodeDefImpl) => boolean> =
   {
     [RootCategory.Essentials]: isEssentialNode,
     [RootCategory.Comfy]: (n) => n.nodeSource.type === NodeSourceType.Core,
-    [RootCategory.Custom]: isCustomNode
+    [RootCategory.Custom]: isCustomNode,
   }
 
 const { filters } = defineProps<{
-  filters: FuseFilterWithValue<ComfyNodeDefImpl, string>[]
+  filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
 }>()
 
 const emit = defineEmits<{
   addNode: [nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent]
-  addFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
-  removeFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
+  addFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
+  removeFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
   hoverNode: [nodeDef: ComfyNodeDefImpl | null]
   askAgent: [query: string]
 }>()
@@ -284,11 +287,11 @@ const rootFilteredNodeDefs = computed(() => {
 })
 
 function onToggleFilter(
-  filterDef: FuseFilter<ComfyNodeDefImpl, string>,
-  value: string
+  filterDef: OptionFilter<ComfyNodeDefImpl, string>,
+  value: string,
 ) {
   const existing = filters.find(
-    (f) => f.filterDef.id === filterDef.id && f.value === value
+    (f) => f.filterDef.id === filterDef.id && f.value === value,
   )
   if (existing) {
     emit('removeFilter', existing)
@@ -318,7 +321,7 @@ const searchResults = computed(() => {
     return nodeDefStore.topNodeDefs
   }
   return nodeDefStore.nodeSearchService.searchNode(searchQuery.value, filters, {
-    limit: 64
+    limit: 64,
   })
 })
 
@@ -326,12 +329,12 @@ const sidebarCategory = computed({
   get: () => selectedCategory.value,
   set: (category: string) => {
     selectedCategory.value = category
-  }
+  },
 })
 
 // Check if any tree category has children (for chevron visibility)
 const anyTreeCategoryHasChildren = computed(() =>
-  rootFilteredNodeDefs.value.some((n) => n.category.includes('/'))
+  rootFilteredNodeDefs.value.some((n) => n.category.includes('/')),
 )
 
 function getMostRelevantResults(baseNodes: ComfyNodeDefImpl[]) {
@@ -402,27 +405,27 @@ const virtualizer = useVirtualizer({
   },
   estimateSize: () => resultRowHeightPx,
   getScrollElement: () => resultsViewportRef.value,
-  overscan: 5
+  overscan: 5,
 })
 
 const mountedResults = computed(() =>
   virtualizer.value.getVirtualItems().flatMap(({ index, start }) => {
     const node = displayedResults.value[index]
     return node ? [{ node, index, offsetTop: start }] : []
-  })
+  }),
 )
 
 const askAgentPort = useAskAgentPort()
 const agentQuery = computed(() =>
-  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : '',
 )
 const agentOptionIndex = computed(() => displayedResults.value.length)
 const optionCount = computed(
-  () => displayedResults.value.length + (agentQuery.value ? 1 : 0)
+  () => displayedResults.value.length + (agentQuery.value ? 1 : 0),
 )
 
 const hoveredNodeDef = computed(
-  () => displayedResults.value[selectedIndex.value] ?? null
+  () => displayedResults.value[selectedIndex.value] ?? null,
 )
 
 useSearchQueryTracking('node_modal', searchQuery, displayedResults)
@@ -432,7 +435,7 @@ watch(
   (newVal) => {
     emit('hoverNode', newVal)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch([selectedCategory, searchQuery, rootFilter, () => filters.length], () => {
@@ -442,7 +445,7 @@ watch([selectedCategory, searchQuery, rootFilter, () => filters.length], () => {
 
 function onPointerMove(event: PointerEvent) {
   const item = (event.target as HTMLElement).closest<HTMLElement>(
-    '[role=option]'
+    '[role=option]',
   )
   if (!item) return
   const index = Number(item.id.replace('result-item-', ''))
@@ -460,7 +463,7 @@ async function navigateResults(direction: number, focusItem = false) {
   await nextTick()
 
   const targetOption = dialogRef.value?.querySelector<HTMLElement>(
-    `#result-item-${targetIndex}`
+    `#result-item-${targetIndex}`,
   )
   targetOption?.scrollIntoView({ block: 'nearest' })
   if (focusItem) targetOption?.focus()

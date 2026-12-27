@@ -1,14 +1,14 @@
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 
 export const WORKFLOW_ID = 'c4f8e0d2-0000-4000-8000-000000000040'
 export const TURN_IDS = {
   message_id: 'c4f8e0d2-0000-4000-8000-000000000041',
   thread_id: 'c4f8e0d2-0000-4000-8000-000000000042',
-  workflow_id: WORKFLOW_ID
+  workflow_id: WORKFLOW_ID,
 }
 export const SOURCE = 1
 export const CONTROL = 4
@@ -18,8 +18,8 @@ export const catalog: WidgetCatalog = {
   types: {
     EmptyImage: { widget_order: ['width', 'height', 'batch_size', 'color'] },
     SaveImage: { widget_order: ['filename_prefix'] },
-    MarkdownNote: { widget_order: ['text'] }
-  }
+    MarkdownNote: { widget_order: ['text'] },
+  },
 }
 
 export const seed: WorkflowJSON = {
@@ -30,24 +30,24 @@ export const seed: WorkflowJSON = {
       pos: [0, 200],
       size: [280, 160],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
-      widgets_values: [512, 512, 1, 0]
+      widgets_values: [512, 512, 1, 0],
     },
     {
       id: 2,
       type: 'MarkdownNote',
       pos: [400, 200],
       size: [300, 180],
-      widgets_values: ['User note']
+      widgets_values: ['User note'],
     },
     {
       id: 3,
       type: 'MarkdownNote',
       pos: [8000, 200],
       size: [300, 180],
-      widgets_values: ['Unrelated user note']
-    }
+      widgets_values: ['Unrelated user note'],
+    },
   ],
-  links: []
+  links: [],
 }
 
 export function addConnectedOutput(id: number, pos: [number, number]) {
@@ -68,8 +68,8 @@ export function addConnectedOutput(id: number, pos: [number, number]) {
         pos,
         size: [260, 100],
         inputs: [{ name: 'images', type: 'IMAGE', link: null }],
-        widgets_values: ['ComfyUI']
-      }
+        widgets_values: ['ComfyUI'],
+      },
     },
     {
       op_id: String(id + 10).padStart(32, '0'),
@@ -82,7 +82,7 @@ export function addConnectedOutput(id: number, pos: [number, number]) {
       from_slot: 0,
       to_node: id,
       to_slot: 0,
-      link_type: 'IMAGE'
-    }
+      link_type: 'IMAGE',
+    },
   ] satisfies Op[]
 }

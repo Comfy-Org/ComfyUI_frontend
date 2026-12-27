@@ -4,7 +4,7 @@ import type { MissingModelCandidate } from '@/platform/workflowErrors/missingMod
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import type {
   MissingBuildModel,
-  MissingBuildPack
+  MissingBuildPack,
 } from '@/platform/workspace/deploymentBuildBrief'
 
 const CORE_PACK_ID = 'comfy-core'
@@ -16,19 +16,19 @@ export function missingNodeTypeName(nodeType: MissingNodeType): string {
 
 /** Missing custom node types the editor found no replacement for, which only their pack can run. */
 export function nodesNeedingDeployment(
-  nodeTypes: readonly MissingNodeType[]
+  nodeTypes: readonly MissingNodeType[],
 ): MissingNodeType[] {
   return nodeTypes.filter(
     (nodeType) =>
       typeof nodeType !== 'string' &&
       nodeType.isReplaceable === false &&
-      nodeType.cnrId !== CORE_PACK_ID
+      nodeType.cnrId !== CORE_PACK_ID,
   )
 }
 
 /** Missing node types by registry pack, with unknown-pack types last. */
 export function missingPacksOf(
-  nodeTypes: readonly MissingNodeType[]
+  nodeTypes: readonly MissingNodeType[],
 ): MissingBuildPack[] {
   const byPack = new Map<string | null, string[]>()
   for (const nodeType of nodeTypes) {
@@ -44,14 +44,14 @@ export function missingPacksOf(
 
 /** Missing models as a deployment needs them: each file once per models folder. */
 export function missingModelsOf(
-  candidates: readonly MissingModelCandidate[]
+  candidates: readonly MissingModelCandidate[],
 ): MissingBuildModel[] {
   return uniqBy(
     candidates,
-    (candidate) => `${candidate.directory ?? ''}/${candidate.name}`
+    (candidate) => `${candidate.directory ?? ''}/${candidate.name}`,
   ).map((candidate) => ({
     name: candidate.name,
     directory: candidate.directory ?? null,
-    url: candidate.url
+    url: candidate.url,
   }))
 }

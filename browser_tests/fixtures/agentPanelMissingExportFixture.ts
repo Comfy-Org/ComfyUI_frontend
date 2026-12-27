@@ -1,7 +1,6 @@
-import { mergeTests } from '@playwright/test'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { mergeTests } from '@playwright/test'
 
 const AGENT_PANEL_MODULE =
   /\/(?:src\/extensions\/core\/agentPanel\.ts|assets\/agentPanel-[\w-]+\.js)(?:\?.*)?$/
@@ -20,16 +19,16 @@ const injectedAgentPanelModuleTest = base.extend<{
         injected.requests++
         return route.fulfill({
           contentType: 'text/javascript',
-          body: 'export {}'
+          body: 'export {}',
         })
       })
       await use(injected)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 export const agentPanelMissingExportTest = mergeTests(
   agentTest,
-  injectedAgentPanelModuleTest
+  injectedAgentPanelModuleTest,
 )

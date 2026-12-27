@@ -1,19 +1,26 @@
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
+import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
+import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
 
 import { useSettingUI as useSettingUIComposable } from './useSettingUI'
 
@@ -29,7 +36,7 @@ const env = vi.hoisted(() => {
       | 'configured'
       | 'ineligible'
       | 'error',
-    partnerNodeGovernanceProviders: [] as { id: string }[]
+    partnerNodeGovernanceProviders: [] as { id: string }[],
   }
   return { state }
 })
@@ -39,7 +46,7 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 vi.mock<unknown>(import('@/composables/useVueFeatureFlags'), () => ({
-  useVueFeatureFlags: () => ({ shouldRenderVueNodes: ref(false) })
+  useVueFeatureFlags: () => ({ shouldRenderVueNodes: ref(false) }),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -48,7 +55,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return env.state.isDesktop
-  }
+  },
 }))
 
 vi.mock(import('@/platform/workspace/composables/useWorkspaceUI'))
@@ -59,9 +66,9 @@ vi.mock<unknown>(
     const { defineComponent, h } = await import('vue')
     return {
       __esModule: true,
-      default: defineComponent(() => () => h('p', 'current billing tab'))
+      default: defineComponent(() => () => h('p', 'current billing tab')),
     }
-  }
+  },
 )
 vi.mock<unknown>(
   import('@/platform/account/components/dialogs/settings/BillingTabLegacy.vue'),
@@ -69,9 +76,9 @@ vi.mock<unknown>(
     const { defineComponent, h } = await import('vue')
     return {
       __esModule: true,
-      default: defineComponent(() => () => h('p', '1.60 billing tab'))
+      default: defineComponent(() => () => h('p', '1.60 billing tab')),
     }
-  }
+  },
 )
 
 interface MockSettingParams {
@@ -87,7 +94,7 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function useSettingUI(
@@ -98,7 +105,7 @@ function useSettingUI(
     setup() {
       result = useSettingUIComposable(...options)
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return result
@@ -108,17 +115,17 @@ beforeEach(() => {
   vi.spyOn(usePartnerNodeGovernanceStore(), 'status', 'get').mockImplementation(
     () => {
       return env.state.partnerNodeGovernanceStatus
-    }
+    },
   )
   vi.spyOn(
     usePartnerNodeGovernanceStore(),
     'providers',
-    'get'
+    'get',
   ).mockImplementation(() => {
     return env.state.partnerNodeGovernanceProviders.map((provider) =>
       fromPartial<
         ReturnType<typeof usePartnerNodeGovernanceStore>['providers'][number]
-      >(provider)
+      >(provider),
     )
   })
 })
@@ -129,20 +136,20 @@ describe('useSettingUI', () => {
       id: 'Comfy.Locale',
       name: 'Locale',
       type: 'combo',
-      defaultValue: 'en'
+      defaultValue: 'en',
     },
     'LiteGraph.Zoom': {
       id: 'LiteGraph.Zoom',
       name: 'Zoom',
       type: 'slider',
-      defaultValue: 1
+      defaultValue: 1,
     },
     'Appearance.Theme': {
       id: 'Appearance.Theme',
       name: 'Theme',
       type: 'combo',
-      defaultValue: 'dark'
-    }
+      defaultValue: 'dark',
+    },
   }
 
   beforeEach(() => {
@@ -151,10 +158,10 @@ describe('useSettingUI', () => {
       isDesktop: false,
       workspaceRole: 'owner',
       partnerNodeGovernanceStatus: 'inactive',
-      partnerNodeGovernanceProviders: []
+      partnerNodeGovernanceProviders: [],
     })
     vi.mocked(useWorkspaceUI()).workspaceRole = computed(
-      () => env.state.workspaceRole
+      () => env.state.workspaceRole,
     )
 
     Object.assign(useSettingStore(), { settingsById: mockSettings })
@@ -162,7 +169,7 @@ describe('useSettingUI', () => {
 
   function findCategory(
     categories: SettingTreeNode[],
-    label: string
+    label: string,
   ): SettingTreeNode | undefined {
     return categories.find((c) => c.label === label)
   }
@@ -175,7 +182,7 @@ describe('useSettingUI', () => {
   it('resolves category from scrollToSettingId', () => {
     const { defaultCategory, settingCategories } = useSettingUI(
       undefined,
-      'Comfy.Locale'
+      'Comfy.Locale',
     )
     const comfyCategory = findCategory(settingCategories.value, 'Comfy')
     expect(comfyCategory).toBeDefined()
@@ -185,11 +192,11 @@ describe('useSettingUI', () => {
   it('resolves different category from scrollToSettingId', () => {
     const { defaultCategory, settingCategories } = useSettingUI(
       undefined,
-      'Appearance.Theme'
+      'Appearance.Theme',
     )
     const appearanceCategory = findCategory(
       settingCategories.value,
-      'Appearance'
+      'Appearance',
     )
     expect(appearanceCategory).toBeDefined()
     expect(defaultCategory.value).toBe(appearanceCategory)
@@ -198,7 +205,7 @@ describe('useSettingUI', () => {
   it('falls back to first category for unknown scrollToSettingId', () => {
     const { defaultCategory, settingCategories } = useSettingUI(
       undefined,
-      'NonExistent.Setting'
+      'NonExistent.Setting',
     )
     expect(defaultCategory.value).toBe(settingCategories.value[0])
   })
@@ -211,9 +218,9 @@ describe('useSettingUI', () => {
       const { navGroups } = useSettingUI()
 
       expect(navGroups.value.map(({ title }) => title)).not.toContain(
-        'Workspace'
+        'Workspace',
       )
-    }
+    },
   )
 
   it('omits groups whose only settings are hidden or deprecated', () => {
@@ -225,22 +232,22 @@ describe('useSettingUI', () => {
           name: 'Old',
           type: 'boolean',
           defaultValue: true,
-          deprecated: true
+          deprecated: true,
         },
         'Comfy.Secret.Value': {
           id: 'Comfy.Secret.Value',
           name: 'Value',
           type: 'hidden',
-          defaultValue: ''
-        }
-      }
+          defaultValue: '',
+        },
+      },
     })
 
     const { settingCategories } = useSettingUI()
 
     const comfyGroups = findCategory(
       settingCategories.value,
-      'Comfy'
+      'Comfy',
     )?.children?.map((group) => group.label)
     expect(comfyGroups).toEqual(['Locale'])
   })
@@ -268,14 +275,14 @@ describe('useSettingUI', () => {
 
       expect(workspaceItems).toEqual([
         { id: 'workspace', label: 'PlanCredits' },
-        { id: 'workspace-members', label: 'Members' }
+        { id: 'workspace-members', label: 'Members' },
       ])
       expect(planCreditsPanel?.component).toBe(membersPanel?.component)
       expect(planCreditsPanel?.props).toEqual({ section: 'planCredits' })
       expect(membersPanel?.props).toEqual({ section: 'members' })
       expect(defaultCategory.value).toMatchObject({
         key: 'workspace',
-        label: 'PlanCredits'
+        label: 'PlanCredits',
       })
     })
 
@@ -294,15 +301,15 @@ describe('useSettingUI', () => {
 
       expect(workspaceItems).toEqual([
         { id: 'workspace', label: 'Billing' },
-        { id: 'workspace-members', label: 'Members' }
+        { id: 'workspace-members', label: 'Members' },
       ])
       expect(findPanelByKey('workspace')?.props).toBeUndefined()
       expect(findPanelByKey('workspace')?.component).not.toBe(
-        findPanelByKey('workspace-members')?.component
+        findPanelByKey('workspace-members')?.component,
       )
       expect(defaultCategory.value).toMatchObject({
         key: 'workspace',
-        label: 'Billing'
+        label: 'Billing',
       })
     })
 
@@ -317,7 +324,7 @@ describe('useSettingUI', () => {
       })
       const billingTab =
         useSettingUI('workspace').findPanelByKey('workspace')?.component
-      if (!billingTab) throw new Error('Billing panel missing')
+      assert.exists(billingTab, 'Billing panel missing')
       render(billingTab)
 
       expect(await screen.findByText('1.60 billing tab')).toBeTruthy()
@@ -339,10 +346,10 @@ describe('useSettingUI', () => {
         ?.items.map(({ id, label }) => ({ id, label }))
 
       expect(workspaceItems).toEqual([
-        { id: 'workspace', label: 'PlanCredits' }
+        { id: 'workspace', label: 'PlanCredits' },
       ])
       expect(findPanelByKey('workspace')?.props).toEqual({
-        section: 'planCredits'
+        section: 'planCredits',
       })
       expect(findPanelByKey('workspace-members')).toBeNull()
       expect(findPanelByKey('workspace-allowlist')).toBeNull()
@@ -352,13 +359,13 @@ describe('useSettingUI', () => {
       {
         billingTab: 'off',
         unifiedBillingSettingsEnabled: false,
-        panels: ['workspace', 'workspace-members']
+        panels: ['workspace', 'workspace-members'],
       },
       {
         billingTab: 'on',
         unifiedBillingSettingsEnabled: true,
-        panels: ['workspace']
-      }
+        panels: ['workspace'],
+      },
     ])(
       'lists $panels on local for an actor who can manage members while the local Billing tab is $billingTab',
       ({ unifiedBillingSettingsEnabled, panels }) => {
@@ -369,7 +376,7 @@ describe('useSettingUI', () => {
           flags.unifiedBillingSettingsEnabled = false
         })
         vi.mocked(useBillingCapabilities()).canManageMembers = computed(() =>
-          receiveServerFact('can_manage_members', true)
+          receiveServerFact('can_manage_members', true),
         )
 
         const { navGroups } = useSettingUI()
@@ -378,7 +385,7 @@ describe('useSettingUI', () => {
           ?.items.map(({ id }) => id)
 
         expect(workspaceItemIds).toEqual(panels)
-      }
+      },
     )
 
     it.for([false, true])(
@@ -386,7 +393,7 @@ describe('useSettingUI', () => {
       (canManage) => {
         env.state.isCloud = true
         vi.mocked(useBillingCapabilities()).canManageMembers = computed(() =>
-          receiveServerFact('can_manage_members', canManage)
+          receiveServerFact('can_manage_members', canManage),
         )
 
         const { navGroups } = useSettingUI()
@@ -395,7 +402,7 @@ describe('useSettingUI', () => {
           ?.items.map(({ id }) => id)
 
         expect(workspaceItemIds).toEqual(['workspace', 'workspace-members'])
-      }
+      },
     )
 
     it('mounts the Billing tab on local when unified billing settings is on', () => {
@@ -422,12 +429,12 @@ describe('useSettingUI', () => {
 
         expect(navGroups.value.map(({ title }) => title)).toEqual([
           'Workspace',
-          'General'
+          'General',
         ])
         expect(
           navGroups.value
             .find((group) => group.title === 'General')
-            ?.items.map(({ id }) => id)
+            ?.items.map(({ id }) => id),
         ).toEqual([
           'user',
           'root/Comfy',
@@ -436,20 +443,20 @@ describe('useSettingUI', () => {
           'root/Appearance',
           'keybinding',
           'extension',
-          'about'
+          'about',
         ])
-      }
+      },
     )
 
     it('keeps the hidden legacy Credits panel reachable by deep link', () => {
       const { defaultCategory, navGroups } = useSettingUI('credits')
 
       expect(
-        navGroups.value.flatMap((group) => group.items.map(({ id }) => id))
+        navGroups.value.flatMap((group) => group.items.map(({ id }) => id)),
       ).not.toContain('credits')
       expect(defaultCategory.value).toMatchObject({
         key: 'credits',
-        label: 'Credits'
+        label: 'Credits',
       })
     })
 
@@ -458,7 +465,7 @@ describe('useSettingUI', () => {
       const { findPanelByKey, navGroups } = useSettingUI()
 
       expect(
-        navGroups.value.flatMap((group) => group.items.map(({ id }) => id))
+        navGroups.value.flatMap((group) => group.items.map(({ id }) => id)),
       ).not.toContain('skill-packs')
       expect(findPanelByKey('skill-packs')).toBeNull()
     })
@@ -477,13 +484,13 @@ describe('useSettingUI', () => {
     it('exposes workspace sections as Plan & Credits, Members, and Allowlist', () => {
       const { navGroups } = useSettingUI()
       const workspaceGroup = navGroups.value.find(
-        ({ title }) => title === 'Workspace'
+        ({ title }) => title === 'Workspace',
       )
 
       expect(workspaceGroup?.items).toMatchObject([
         { id: 'workspace', label: 'PlanCredits' },
         { id: 'workspace-members', label: 'Members' },
-        { id: 'workspace-allowlist', label: 'Allowlist' }
+        { id: 'workspace-allowlist', label: 'Allowlist' },
       ])
     })
 

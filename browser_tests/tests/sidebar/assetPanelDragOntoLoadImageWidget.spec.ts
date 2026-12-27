@@ -1,14 +1,13 @@
 import { readFile } from 'node:fs/promises'
 
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   STALE_TEMP_ASSET,
-  STALE_TEMP_CARD_TEXT
+  STALE_TEMP_CARD_TEXT,
 } from '@e2e/fixtures/data/assetFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -22,7 +21,7 @@ test.describe(
       await comfyPage.assets.mockCloudAssets({
         assets: [STALE_TEMP_ASSET],
         total: 1,
-        has_more: false
+        has_more: false,
       })
       await comfyPage.workflow.loadWorkflow('widgets/load_image_widget')
     })
@@ -30,12 +29,12 @@ test.describe(
     for (const { title, tempAvailable } of [
       {
         title: 'loads a dropped temp image from its own directory',
-        tempAvailable: true
+        tempAvailable: true,
       },
       {
         title: 'recovers a dropped image whose temp file is unavailable',
-        tempAvailable: false
-      }
+        tempAvailable: false,
+      },
     ]) {
       test(title, async ({ comfyPage }) => {
         const tab = comfyPage.menu.assetsTab
@@ -58,7 +57,7 @@ test.describe(
           (route) => {
             contentRequests++
             return route.fulfill({ body: image, contentType: 'image/png' })
-          }
+          },
         )
         await comfyPage.page.route('**/upload/image', (route) => {
           const multipart = route.request().postDataBuffer()
@@ -71,7 +70,7 @@ test.describe(
           const uploadResponse: UploadImageResponse = {
             name: uploadedName,
             subfolder: '',
-            type: 'input'
+            type: 'input',
           }
           return route.fulfill({ json: uploadResponse })
         })
@@ -97,19 +96,19 @@ test.describe(
           await expect
             .poll(() => imageWidget.getValue())
             .toBe(
-              tempAvailable ? `${STALE_TEMP_ASSET.hash} [temp]` : uploadedName
+              tempAvailable ? `${STALE_TEMP_ASSET.hash} [temp]` : uploadedName,
             )
         })
 
         await test.step('Show the dropped asset preview', async () => {
           await expect(
-            loadImageNode.getByTestId(TestIds.node.mainImage)
+            loadImageNode.getByTestId(TestIds.node.mainImage),
           ).toBeVisible()
           await expect(
-            loadImageNode.getByTestId(TestIds.errors.imageLoadError)
+            loadImageNode.getByTestId(TestIds.errors.imageLoadError),
           ).toBeHidden()
         })
       })
     }
-  }
+  },
 )

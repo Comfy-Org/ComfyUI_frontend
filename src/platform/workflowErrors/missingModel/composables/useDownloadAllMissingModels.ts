@@ -10,14 +10,14 @@ import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/t
 import { formatSize } from '@/utils/formatUtil'
 
 export function useDownloadAllMissingModels(
-  groups: MaybeRefOrGetter<MissingModelGroup[]>
+  groups: MaybeRefOrGetter<MissingModelGroup[]>,
 ) {
   const { t } = useI18n()
   const { downloadMissingModel, fileSizeFor, gatedRepoUrlFor } =
     useMissingModelDownload()
 
   const downloadableModels = computed(() =>
-    isCloud ? [] : getDownloadableModels(toValue(groups))
+    isCloud ? [] : getDownloadableModels(toValue(groups)),
   )
 
   const gatedModelCount = computed(
@@ -25,13 +25,13 @@ export function useDownloadAllMissingModels(
       downloadableModels.value.filter((model) => {
         const repoUrl = gatedRepoUrlFor(model.url)
         return !!repoUrl && isTrustedHuggingFaceUrl(repoUrl)
-      }).length
+      }).length,
   )
 
   const downloadAllLabel = computed(() => {
     const base = t('rightSidePanel.missingModels.downloadAll')
     const sizes = downloadableModels.value.map((model) =>
-      fileSizeFor(model.url)
+      fileSizeFor(model.url),
     )
     if (!sizes.every((size): size is number => size !== undefined)) return base
     const total = sizes.reduce((sum, size) => sum + size, 0)
@@ -48,6 +48,6 @@ export function useDownloadAllMissingModels(
     downloadableModels,
     gatedModelCount,
     downloadAllLabel,
-    downloadAllModels
+    downloadAllModels,
   }
 }

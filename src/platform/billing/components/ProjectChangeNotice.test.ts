@@ -15,10 +15,10 @@ function renderNotice(change?: PlanProjectChange) {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
 }
 
@@ -27,12 +27,12 @@ describe('ProjectChangeNotice', () => {
     renderNotice({
       freezes_projects: [
         { id: 'p1', name: 'Marketing' },
-        { id: 'p2', name: 'Experiments' }
+        { id: 'p2', name: 'Experiments' },
       ],
-      over_project_limit: false
+      over_project_limit: false,
     })
     expect(
-      screen.getByText('These 2 projects will become read-only:')
+      screen.getByText('These 2 projects will become read-only:'),
     ).toBeInTheDocument()
     expect(screen.getByText('Marketing')).toBeInTheDocument()
     expect(screen.getByText('Experiments')).toBeInTheDocument()
@@ -42,10 +42,10 @@ describe('ProjectChangeNotice', () => {
   it('uses the singular for one project', () => {
     renderNotice({
       freezes_projects: [{ id: 'p1', name: 'Marketing' }],
-      over_project_limit: false
+      over_project_limit: false,
     })
     expect(
-      screen.getByText('This project will become read-only:')
+      screen.getByText('This project will become read-only:'),
     ).toBeInTheDocument()
   })
 
@@ -53,11 +53,11 @@ describe('ProjectChangeNotice', () => {
     renderNotice({ freezes_projects: [], over_project_limit: true })
     expect(
       screen.getByText(
-        'All your projects will stay active. Nothing will be frozen or deleted.'
-      )
+        'All your projects will stay active. Nothing will be frozen or deleted.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/You won’t be able to create more projects/)
+      screen.getByText(/You won’t be able to create more projects/),
     ).toBeInTheDocument()
   })
 
@@ -65,8 +65,8 @@ describe('ProjectChangeNotice', () => {
     { case: 'no change sent', change: undefined },
     {
       case: 'a change that affects no projects',
-      change: { freezes_projects: [], over_project_limit: false }
-    }
+      change: { freezes_projects: [], over_project_limit: false },
+    },
   ])('renders nothing for $case', ({ change }) => {
     renderNotice(change)
     expect(screen.queryByTestId('project-change-notice')).toBeNull()

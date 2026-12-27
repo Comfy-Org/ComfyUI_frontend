@@ -9,7 +9,7 @@ describe('billing app', () => {
   it('boots on the billing route', async () => {
     const router = createBillingRouter(
       createMemoryHistory(),
-      () => 'authenticated'
+      () => 'authenticated',
     )
 
     await router.push('/')
@@ -17,15 +17,15 @@ describe('billing app', () => {
 
     render(App, {
       global: {
-        plugins: [createBillingI18n(), router]
-      }
+        plugins: [createBillingI18n(), router],
+      },
     })
 
     expect(screen.getByRole('heading', { name: 'Billing' })).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Open billing from your Comfy product to manage your plan, payment methods and invoices.'
-      )
+        'Open billing from your Comfy product to manage your plan, payment methods and invoices.',
+      ),
     ).toBeInTheDocument()
   })
 })

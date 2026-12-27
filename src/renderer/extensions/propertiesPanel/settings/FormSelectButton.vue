@@ -16,13 +16,14 @@
             'bg-muted': isSelected(index) && !disabled,
             'hover:bg-muted/50': !isSelected(index) && !disabled,
             'cursor-not-allowed opacity-50': disabled,
-            'cursor-pointer': !disabled
+            'cursor-pointer': !disabled,
           },
           isSelected(index) && !disabled
             ? 'text-foreground'
-            : 'text-muted-foreground'
+            : 'text-muted-foreground',
         )
       "
+      :aria-pressed="isSelected(index)"
       :disabled="disabled"
       @click="handleSelect(index)"
     >
@@ -61,7 +62,7 @@ const {
   options,
   optionLabel = 'label',
   optionValue = 'value',
-  disabled
+  disabled,
 } = defineProps<Props>()
 
 const emit = defineEmits<Emits>()
@@ -91,7 +92,7 @@ const getOptionLabel = (option: T): string => {
         option.label ??
         optionRecord.name ??
         option.value ??
-        option
+        option,
     )
   }
   return String(option)

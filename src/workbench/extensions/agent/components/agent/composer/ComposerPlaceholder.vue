@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { cn } from '@comfyorg/tailwind-utils'
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 const { label, visible, nodeReferenceDisabledReason } = defineProps<{
   label: string
   visible: boolean
@@ -20,7 +20,7 @@ const placeholderHint = computed(() => {
     :class="
       cn(
         'pointer-events-none z-10 col-start-1 row-start-1 self-start p-3 font-inter text-[14px]/5 font-normal text-muted-foreground',
-        !visible && 'invisible'
+        !visible && 'invisible',
       )
     "
   >

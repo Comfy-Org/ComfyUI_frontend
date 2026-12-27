@@ -4,7 +4,7 @@ import {
   ConfigProvider,
   DialogPortal,
   injectConfigProviderContext,
-  injectDialogRootContext
+  injectDialogRootContext,
 } from 'reka-ui'
 import { reactive, ref, useTemplateRef, watch } from 'vue'
 

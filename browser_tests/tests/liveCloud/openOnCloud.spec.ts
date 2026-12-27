@@ -15,12 +15,12 @@ test.describe(
     test('shows the Cloud button when signed out', async ({
       comfyPage,
       cloudOrigin,
-      request
+      request,
     }) => {
       const response = await request.get(`${cloudOrigin}/api/features`)
       expect(response.status()).toBe(200)
       expect(await response.json()).toMatchObject({
-        open_on_cloud_enabled: true
+        open_on_cloud_enabled: true,
       })
       await expect(comfyPage.actionbar.cloudButton).toBeVisible()
     })
@@ -28,7 +28,7 @@ test.describe(
     test('opens the Deploy with your agent dialog when Cloud lacks a node', async ({
       comfyPage,
       checkCloudCompatibility,
-      openOnCloudDialog
+      openOnCloudDialog,
     }) => {
       await comfyPage.workflow.loadWorkflow('openOnCloud/02-missing-cloud-node')
       const compatibility = await checkCloudCompatibility()
@@ -39,7 +39,7 @@ test.describe(
       await openOnCloudDialog.deployWithAgentButton.click()
       await openOnCloudDialog.expectAgentOptions()
       await comfyPage.attachScreenshot('missing-cloud-node.png', {
-        runInCI: true
+        runInCI: true,
       })
     })
 
@@ -48,16 +48,16 @@ test.describe(
       checkCloudCompatibility,
       openOnCloudDialog,
       cloudOrigin,
-      request
+      request,
     }) => {
       const checkpoint = '3Guofeng3_v32Light.safetensors'
       await comfyPage.workflow.loadWorkflow(
-        'openOnCloud/03-missing-cloud-model'
+        'openOnCloud/03-missing-cloud-model',
       )
       const compatibility = await checkCloudCompatibility()
       expect(compatibility.missing_node_types).toEqual([])
       expect(compatibility.missing_models).toEqual([
-        { folder: 'checkpoints', name: checkpoint }
+        { folder: 'checkpoints', name: checkpoint, requires_deployment: false },
       ])
 
       await expect(openOnCloudDialog.missingModelHeading).toBeVisible()
@@ -67,11 +67,11 @@ test.describe(
       const rolloutEnabled =
         (await features.json()).open_on_cloud_model_upload_enabled === true
       await expect(openOnCloudDialog.signInToUploadButton).toHaveCount(
-        rolloutEnabled ? 1 : 0
+        rolloutEnabled ? 1 : 0,
       )
       await expect(openOnCloudDialog.uploadButton).toHaveCount(0)
       await comfyPage.attachScreenshot('missing-cloud-model.png', {
-        runInCI: true
+        runInCI: true,
       })
     })
 
@@ -79,7 +79,7 @@ test.describe(
       comfyPage,
       checkCloudCompatibility,
       openOnCloudDialog,
-      cloudOrigin
+      cloudOrigin,
     }) => {
       await comfyPage.workflow.loadWorkflow('openOnCloud/01-runnable-on-cloud')
       let openedTabs = 0
@@ -92,12 +92,12 @@ test.describe(
 
       const [cloudTab] = await Promise.all([
         comfyPage.page.waitForEvent('popup'),
-        openOnCloudDialog.openOnCloudButton.click()
+        openOnCloudDialog.openOnCloudButton.click(),
       ])
       await expect.poll(() => new URL(cloudTab.url()).origin).toBe(cloudOrigin)
       expect(openedTabs).toBe(1)
       await expect(openOnCloudDialog.root).toBeHidden()
       await cloudTab.close()
     })
-  }
+  },
 )

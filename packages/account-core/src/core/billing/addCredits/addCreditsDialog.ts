@@ -1,7 +1,7 @@
 import type {
   AddCreditsAmount,
   AddCreditsAmountCheck,
-  AddCreditsBounds
+  AddCreditsBounds,
 } from './addCreditsAmount'
 import { checkAddCreditsAmount } from './addCreditsAmount'
 import type { AutoTopUpActivation } from './addCreditsAutoTopUp'
@@ -45,13 +45,18 @@ export type AddCreditsState =
       readonly step: 'auto_top_up_on'
       readonly settings: AutoTopUpActivation
     }
-  | { readonly step: 'auto_top_up_failed'; readonly setupUrl?: string }
+  | {
+      readonly step: 'auto_top_up_failed'
+      readonly setupUrl?: string
+      readonly consentChanged?: true
+    }
   | { readonly step: 'auto_top_up_unconfirmed' }
   | { readonly step: 'landed' }
 
 export type AutoTopUpActivationOutcome =
   | { readonly status: 'on'; readonly settings: AutoTopUpActivation }
   | { readonly status: 'failed' }
+  | { readonly status: 'consent_changed' }
   | { readonly status: 'unconfirmed' }
 
 export type AddCreditsEvent =
@@ -85,14 +90,14 @@ type EventOf<T extends AddCreditsEvent['type']> = Extract<
 
 type Transition<T extends AddCreditsEvent['type']> = (
   state: AddCreditsState,
-  event: EventOf<T>
+  event: EventOf<T>,
 ) => AddCreditsState
 
 type Opening = Extract<AddCreditsState, { readonly step: 'opening' }>
 
 function backToOrigin(
   state: Opening,
-  refusal: AddCreditsRefusal | undefined
+  refusal: AddCreditsRefusal | undefined,
 ): AddCreditsState {
   const withRefusal = refusal === undefined ? {} : { refusal }
   return state.origin === 'checkout_opened'
@@ -100,7 +105,7 @@ function backToOrigin(
         step: 'checkout_opened',
         amount: state.amount,
         amountCents: state.amountCents,
-        ...withRefusal
+        ...withRefusal,
       }
     : { step: 'amount', amount: state.amount, ...withRefusal }
 }
@@ -108,18 +113,21 @@ function backToOrigin(
 const LANDABLE_STEPS: ReadonlySet<AddCreditsState['step']> = new Set([
   'opening',
   'checkout_opened',
-  'checkout_blocked'
+  'checkout_blocked',
 ])
 
 function landedState({
   activation,
-  autoTopUpSetupUrl
+  autoTopUpSetupUrl,
 }: EventOf<'payment_landed'>): AddCreditsState {
   if (activation?.status === 'on') {
     return { step: 'auto_top_up_on', settings: activation.settings }
   }
   if (activation?.status === 'unconfirmed') {
     return { step: 'auto_top_up_unconfirmed' }
+  }
+  if (activation?.status === 'consent_changed') {
+    return { step: 'auto_top_up_failed', consentChanged: true }
   }
   if (activation?.status === 'failed') {
     return autoTopUpSetupUrl === undefined
@@ -151,7 +159,7 @@ const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
             amountCents: event.amountCents,
             origin:
               state.step === 'checkout_blocked' ? state.origin : state.step,
-            tabReserved: event.tabReserved
+            tabReserved: event.tabReserved,
           }
         : state,
     tab_blocked: (state, event) =>
@@ -163,7 +171,7 @@ const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
             amount: state.amount,
             amountCents: event.amountCents,
             origin:
-              state.step === 'checkout_blocked' ? state.origin : state.step
+              state.step === 'checkout_blocked' ? state.origin : state.step,
           }
         : state,
     checkout_created: (state, event) => {
@@ -176,7 +184,7 @@ const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
             amount,
             amountCents,
             origin: state.origin,
-            checkoutUrl: event.checkoutUrl
+            checkoutUrl: event.checkoutUrl,
           }
     },
     checkout_refused: (state, event) =>
@@ -188,16 +196,16 @@ const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
         ? {
             step: 'checkout_opened',
             amount: state.amount,
-            amountCents: state.amountCents
+            amountCents: state.amountCents,
           }
         : state,
     payment_landed: (state, event) =>
-      LANDABLE_STEPS.has(state.step) ? landedState(event) : state
+      LANDABLE_STEPS.has(state.step) ? landedState(event) : state,
   }
 
 export function reduceAddCredits(
   state: AddCreditsState,
-  event: AddCreditsEvent
+  event: AddCreditsEvent,
 ): AddCreditsState {
   switch (event.type) {
     case 'preset_picked':
@@ -259,12 +267,12 @@ export interface AddCreditsAmountView {
 const BLOCKING_REFUSALS: ReadonlySet<AddCreditsRefusal['kind']> = new Set([
   'rate_limited',
   'purchases_paused',
-  'not_allowed'
+  'not_allowed',
 ])
 
 /** A refusal that holds Continue and Reopen until the server lifts it. */
 export function addCreditsRefusalBlocks(
-  refusal: AddCreditsRefusal | undefined
+  refusal: AddCreditsRefusal | undefined,
 ): boolean {
   return refusal !== undefined && BLOCKING_REFUSALS.has(refusal.kind)
 }
@@ -272,7 +280,7 @@ export function addCreditsRefusalBlocks(
 /** What the amount step renders, from the dialog state and the served facts. */
 export function viewAddCreditsAmount(
   state: Extract<AddCreditsState, { readonly step: 'amount' | 'opening' }>,
-  facts: AddCreditsFacts
+  facts: AddCreditsFacts,
 ): AddCreditsAmountView {
   const check = checkAddCreditsAmount(state.amount, facts.bounds)
   const pending = facts.pendingTopup
@@ -306,6 +314,6 @@ export function viewAddCreditsAmount(
       facts.canTopUp &&
       !locked &&
       check.status === 'valid' &&
-      !addCreditsRefusalBlocks(refusal)
+      !addCreditsRefusalBlocks(refusal),
   }
 }

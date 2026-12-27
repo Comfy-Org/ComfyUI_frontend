@@ -1,5 +1,12 @@
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 
+export interface CheckoutTax {
+  readonly label: string
+  readonly subtotal: string
+  readonly pending?: string
+  readonly formFailed?: boolean
+}
+
 export type CheckoutBillingCycle = 'monthly' | 'yearly'
 
 /**
@@ -36,7 +43,7 @@ export function isAnnualDuration(duration: PlanDuration | undefined): boolean {
  */
 export function isYearlyCheckout(
   planDuration: PlanDuration | undefined,
-  billingCycle: CheckoutBillingCycle
+  billingCycle: CheckoutBillingCycle,
 ): boolean {
   return planDuration !== undefined
     ? isAnnualDuration(planDuration)
@@ -49,12 +56,12 @@ const LEGACY_QUOTE_CURRENCY = 'usd'
 export function formatQuoteMoney(
   cents: number,
   currency: string | undefined,
-  locale: string
+  locale: string,
 ): string {
   if (!currency) return ''
   return new Intl.NumberFormat(locale, {
     style: 'currency',
-    currency: currency.toUpperCase()
+    currency: currency.toUpperCase(),
   }).format(cents / 100)
 }
 
@@ -67,7 +74,7 @@ export function formatNumber(value: number, locale: string): string {
 export function formatUsdFromCents(cents: number, locale?: string): string {
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   }).format(cents / 100)
 }
 
@@ -79,7 +86,7 @@ interface QuoteMoney {
 function resolveQuoteMoney(
   exactCents: number | undefined,
   exactCurrency: string | undefined,
-  legacyCents: number
+  legacyCents: number,
 ): QuoteMoney {
   return exactCents === undefined
     ? { cents: legacyCents, currency: LEGACY_QUOTE_CURRENCY }
@@ -90,13 +97,13 @@ function resolveAmountDueToday(preview: SubscriptionPreview): QuoteMoney {
   return resolveQuoteMoney(
     preview.amount_due_cents,
     preview.currency,
-    preview.cost_today_cents
+    preview.cost_today_cents,
   )
 }
 
 export function amountDueTodayChanged(
   installed: SubscriptionPreview,
-  refreshed: SubscriptionPreview
+  refreshed: SubscriptionPreview,
 ): boolean {
   const before = resolveAmountDueToday(installed)
   const after = resolveAmountDueToday(refreshed)
@@ -105,7 +112,7 @@ export function amountDueTodayChanged(
 
 export function formatAmountDueToday(
   preview: SubscriptionPreview,
-  locale: string
+  locale: string,
 ): string {
   const { cents, currency } = resolveAmountDueToday(preview)
   return formatQuoteMoney(cents, currency, locale)
@@ -113,18 +120,18 @@ export function formatAmountDueToday(
 
 export function formatRenewalAmount(
   preview: SubscriptionPreview,
-  locale: string
+  locale: string,
 ): string {
   const { cents, currency } = resolveQuoteMoney(
     preview.renewal_amount_cents,
     preview.currency,
-    preview.cost_next_period_cents
+    preview.cost_next_period_cents,
   )
   return formatQuoteMoney(cents, currency, locale)
 }
 
 export function resolveRenewalDate(
-  preview: SubscriptionPreview
+  preview: SubscriptionPreview,
 ): string | undefined {
   return preview.renewal_at ?? preview.new_plan.period_end
 }

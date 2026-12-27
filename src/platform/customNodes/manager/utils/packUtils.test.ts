@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   normalizePackId,
-  normalizePackKeys
+  normalizePackKeys,
 } from '@/platform/customNodes/manager/utils/packUtils'
 
 describe('packUtils', () => {
@@ -59,13 +59,13 @@ describe('packUtils', () => {
       const input = {
         'ComfyUI-GGUF': { ver: '1.1.4', enabled: true },
         'ComfyUI-Manager@2_0_0': { ver: '2.0.0', enabled: false },
-        'another-pack@1_0_0': { ver: '1.0.0', enabled: true }
+        'another-pack@1_0_0': { ver: '1.0.0', enabled: true },
       }
 
       const expected = {
         'ComfyUI-GGUF': { ver: '1.1.4', enabled: true },
         'ComfyUI-Manager': { ver: '2.0.0', enabled: false },
-        'another-pack': { ver: '1.0.0', enabled: true }
+        'another-pack': { ver: '1.0.0', enabled: true },
       }
 
       expect(normalizePackKeys(input)).toEqual(expected)
@@ -78,7 +78,7 @@ describe('packUtils', () => {
     it('should handle keys without version suffixes', () => {
       const input = {
         pack1: { data: 'value1' },
-        pack2: { data: 'value2' }
+        pack2: { data: 'value2' },
       }
 
       expect(normalizePackKeys(input)).toEqual(input)
@@ -89,14 +89,14 @@ describe('packUtils', () => {
         'normal-pack': { ver: '1.0.0' },
         'versioned-pack@2_0_0': { ver: '2.0.0' },
         'another-normal': { ver: '3.0.0' },
-        'another-versioned@4_0_0': { ver: '4.0.0' }
+        'another-versioned@4_0_0': { ver: '4.0.0' },
       }
 
       const expected = {
         'normal-pack': { ver: '1.0.0' },
         'versioned-pack': { ver: '2.0.0' },
         'another-normal': { ver: '3.0.0' },
-        'another-versioned': { ver: '4.0.0' }
+        'another-versioned': { ver: '4.0.0' },
       }
 
       expect(normalizePackKeys(input)).toEqual(expected)
@@ -106,7 +106,7 @@ describe('packUtils', () => {
       const input = {
         'pack@1_0_0': { ver: '1.0.0', data: 'first' },
         'pack@2_0_0': { ver: '2.0.0', data: 'second' },
-        pack: { ver: '3.0.0', data: 'third' }
+        pack: { ver: '3.0.0', data: 'third' },
       }
 
       const result = normalizePackKeys(input)
@@ -124,7 +124,7 @@ describe('packUtils', () => {
 
       const input = {
         'pack1@1_0_0': value1,
-        'pack2@2_0_0': value2
+        'pack2@2_0_0': value2,
       }
 
       const result = normalizePackKeys(input)
@@ -138,13 +138,13 @@ describe('packUtils', () => {
       const input = {
         '@1_0_0': { ver: '1.0.0' },
         'my-pack.v2@2_0_0': { ver: '2.0.0' },
-        'UPPERCASE@3_0_0': { ver: '3.0.0' }
+        'UPPERCASE@3_0_0': { ver: '3.0.0' },
       }
 
       const expected = {
         '': { ver: '1.0.0' },
         'my-pack.v2': { ver: '2.0.0' },
-        UPPERCASE: { ver: '3.0.0' }
+        UPPERCASE: { ver: '3.0.0' },
       }
 
       expect(normalizePackKeys(input)).toEqual(expected)
@@ -157,7 +157,7 @@ describe('packUtils', () => {
         'pack3@3_0_0': null,
         'pack4@4_0_0': undefined,
         'pack5@5_0_0': true,
-        pack6: []
+        pack6: [],
       }
 
       const expected = {
@@ -166,7 +166,7 @@ describe('packUtils', () => {
         pack3: null,
         pack4: undefined,
         pack5: true,
-        pack6: []
+        pack6: [],
       }
 
       expect(normalizePackKeys(input)).toEqual(expected)
@@ -182,12 +182,12 @@ describe('packUtils', () => {
     it('should handle the examples from normalizePackKeys JSDoc', () => {
       const input = {
         'ComfyUI-GGUF': { ver: '1.1.4', enabled: true },
-        'ComfyUI-Manager@2_0_0': { ver: '2.0.0', enabled: false }
+        'ComfyUI-Manager@2_0_0': { ver: '2.0.0', enabled: false },
       }
 
       const expected = {
         'ComfyUI-GGUF': { ver: '1.1.4', enabled: true },
-        'ComfyUI-Manager': { ver: '2.0.0', enabled: false }
+        'ComfyUI-Manager': { ver: '2.0.0', enabled: false },
       }
 
       expect(normalizePackKeys(input)).toEqual(expected)
@@ -205,13 +205,13 @@ describe('packUtils', () => {
         'ComfyUI-GGUF@1_1_4': {
           ver: '1.1.4',
           enabled: false,
-          aux_id: undefined
+          aux_id: undefined,
         },
         'ComfyUI-Manager@2_5_0': {
           ver: '2.5.0',
           enabled: false,
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       }
 
       const normalized = normalizePackKeys(serverResponse)
@@ -221,24 +221,24 @@ describe('packUtils', () => {
         'ComfyUI-Essential',
         'ComfyUI-Impact',
         'ComfyUI-GGUF',
-        'ComfyUI-Manager'
+        'ComfyUI-Manager',
       ])
 
       // Values should be preserved
       expect(normalized['ComfyUI-GGUF']).toEqual({
         ver: '1.1.4',
         enabled: false,
-        aux_id: undefined
+        aux_id: undefined,
       })
     })
 
     it('should allow consistent access by pack ID regardless of enabled state', () => {
       const packsBeforeToggle = {
-        'my-pack': { ver: '1.0.0', enabled: true }
+        'my-pack': { ver: '1.0.0', enabled: true },
       }
 
       const packsAfterToggle = {
-        'my-pack@1_0_0': { ver: '1.0.0', enabled: false }
+        'my-pack@1_0_0': { ver: '1.0.0', enabled: false },
       }
 
       const normalizedBefore = normalizePackKeys(packsBeforeToggle)
@@ -250,7 +250,7 @@ describe('packUtils', () => {
 
       // Can access by the same key regardless of the original format
       expect(Object.keys(normalizedBefore)).toEqual(
-        Object.keys(normalizedAfter)
+        Object.keys(normalizedAfter),
       )
     })
   })

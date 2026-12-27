@@ -15,7 +15,7 @@ function reactiveDefaults() {
     subscriptionDuration: computed(() => null),
     isYearlySubscription: computed(() => false),
     subscriptionTierName: computed(() => ''),
-    subscriptionStatus: ref(null)
+    subscriptionStatus: ref(null),
   }
 }
 
@@ -25,7 +25,7 @@ const subscription: ReturnType<typeof realUseSubscription> = {
   fetchStatus: vi.fn(async () => undefined),
   fetchStatusDirect: vi.fn(async () => null),
   handleViewUsageHistory: vi.fn(),
-  handleLearnMore: vi.fn()
+  handleLearnMore: vi.fn(),
 }
 
 export const useSubscription = vi.fn(() => {

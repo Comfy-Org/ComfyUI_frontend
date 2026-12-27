@@ -124,7 +124,7 @@ import { useI18n } from 'vue-i18n'
 import type { LayerDropPos } from '@comfyorg/layer-editor/vue/layerPanelDnd'
 import {
   dropPositionFor,
-  reorderDropIndex
+  reorderDropIndex,
 } from '@comfyorg/layer-editor/vue/layerPanelDnd'
 import { DEFAULT_BACKGROUND_COLOR } from '@comfyorg/layer-editor/vue'
 import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
@@ -140,7 +140,7 @@ const {
   activeNode,
   activeNodeId,
   selectedNodeIds,
-  canvasSize
+  canvasSize,
 } = session
 const { version } = session
 
@@ -154,11 +154,11 @@ const backgroundColor = computed(() => {
 })
 
 const backgroundSubtitle = computed(
-  () => `${canvasSize.value.w}×${canvasSize.value.h}`
+  () => `${canvasSize.value.w}×${canvasSize.value.h}`,
 )
 
 const canMoveActive = computed(
-  () => activeNode.value !== null && activeNode.value.kind !== 'fill'
+  () => activeNode.value !== null && activeNode.value.kind !== 'fill',
 )
 
 function layerSubtitle(node: SceneNode): string {
@@ -175,21 +175,21 @@ function rowClass(selected: boolean, extra?: string): string {
     'group relative flex cursor-pointer items-center gap-2 border-border px-2 py-1.5 select-none',
     'hover:bg-accent',
     selected && 'bg-muted',
-    extra
+    extra,
   )
 }
 
 function eyeButtonClass(visible: boolean): string {
   return cn(
     'flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent text-foreground hover:bg-accent',
-    visible && 'opacity-0 group-hover:opacity-100'
+    visible && 'opacity-0 group-hover:opacity-100',
   )
 }
 
 function eyeIconClass(visible: boolean): string {
   return cn(
     'size-4',
-    visible ? 'icon-[lucide--eye]' : 'icon-[lucide--eye-off] opacity-50'
+    visible ? 'icon-[lucide--eye]' : 'icon-[lucide--eye-off] opacity-50',
   )
 }
 
@@ -240,7 +240,7 @@ function onRowDrop(id: string, e: DragEvent): void {
     imageLayers.value.map((n) => n.id),
     id,
     hint.pos,
-    backgroundLayer.value ? 1 : 0
+    backgroundLayer.value ? 1 : 0,
   )
   if (toIndex !== null) session.moveLayerTo(dragged, toIndex)
   endDrag()
@@ -257,7 +257,7 @@ function onRowClick(id: string, e: MouseEvent): void {
     session.setSelectedNodes(
       current.includes(id)
         ? current.filter((sid) => sid !== id)
-        : [...current, id]
+        : [...current, id],
     )
     return
   }
@@ -283,7 +283,7 @@ function computeFit(
   boxW: number,
   boxH: number,
   mediaW: number,
-  mediaH: number
+  mediaH: number,
 ): { scale: number; offX: number; offY: number } {
   if (!boxW || !boxH || !mediaW || !mediaH)
     return { scale: 1, offX: 0, offY: 0 }
@@ -291,7 +291,7 @@ function computeFit(
   return {
     scale,
     offX: (boxW - mediaW * scale) / 2,
-    offY: (boxH - mediaH * scale) / 2
+    offY: (boxH - mediaH * scale) / 2,
   }
 }
 
@@ -310,13 +310,13 @@ function drawThumb(el: HTMLCanvasElement, node: SceneNode): void {
     fit.offX,
     fit.offY,
     entry.width * fit.scale,
-    entry.height * fit.scale
+    entry.height * fit.scale,
   )
 }
 
 function registerThumb(
   id: string,
-  el: Element | ComponentPublicInstance | null
+  el: Element | ComponentPublicInstance | null,
 ): void {
   if (el instanceof HTMLCanvasElement) {
     thumbEls.set(id, el)
@@ -335,6 +335,6 @@ watch(
       if (el) drawThumb(el, node)
     }
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 </script>

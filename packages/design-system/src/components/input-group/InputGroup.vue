@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 const { class: className } = defineProps<{
   class?: HTMLAttributes['class']
@@ -19,7 +18,7 @@ const { class: className } = defineProps<{
         '[&:has(>[data-align=inline-end])>[data-slot=input-group-control]]:pr-2',
         'has-[[data-slot=input-group-control]:focus-visible]:ring-1 has-[[data-slot=input-group-control]:focus-visible]:ring-ring',
         'has-[[data-slot=input-group-control][aria-invalid=true]]:ring-1 has-[[data-slot=input-group-control][aria-invalid=true]]:ring-destructive',
-        className
+        className,
       )
     "
   >

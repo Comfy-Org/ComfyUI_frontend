@@ -20,7 +20,7 @@ export interface AskAgentPort {
   /** Attaches an Ask agent context; `beforeAttach` runs after consent and can cancel by resolving false. */
   askAgentAboutIssues(
     context: AgentErrorContext,
-    options?: AskAgentOptions
+    options?: AskAgentOptions,
   ): Promise<void>
 }
 
@@ -29,7 +29,7 @@ export const AskAgentPortKey: InjectionKey<AskAgentPort> =
 
 const NO_AGENT: AskAgentPort = {
   canAskAgent: ref(false),
-  askAgentAboutIssues: () => Promise.resolve()
+  askAgentAboutIssues: () => Promise.resolve(),
 }
 
 export function useAskAgentPort(): AskAgentPort {

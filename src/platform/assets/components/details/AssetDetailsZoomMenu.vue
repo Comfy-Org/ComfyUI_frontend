@@ -55,14 +55,14 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 
 const percent = computed(
-  () => new Intl.NumberFormat(locale.value, { style: 'percent' })
+  () => new Intl.NumberFormat(locale.value, { style: 'percent' }),
 )
 const label = computed(() =>
-  scale === null ? t('assetDetails.fit') : percent.value.format(scale)
+  scale === null ? t('assetDetails.fit') : percent.value.format(scale),
 )
 const reserved = computed(() => [
   t('assetDetails.fit'),
-  percent.value.format(MAX_IMAGE_ZOOM)
+  percent.value.format(MAX_IMAGE_ZOOM),
 ])
 const choice = computed(() => {
   if (scale === null) return 'fit'
@@ -74,8 +74,8 @@ const options = computed(() => [
   { value: 'fit', label: t('assetDetails.fit') },
   ...ZOOM_LEVELS.map((level) => ({
     value: String(level),
-    label: percent.value.format(level)
-  }))
+    label: percent.value.format(level),
+  })),
 ])
 
 function choose(value: string) {

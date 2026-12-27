@@ -12,7 +12,7 @@ const CLEAN_EXTENSION_FIXTURE_IDENTITY = Object.freeze({
   reroutePatternSha256:
     'fea80b78a4e055446ad69628c2ea436f06eda52a31382e005a5476f1a6e65b24',
   compatibilityPatternSource:
-    'ComfyUI-KJNodes@3f20054214fec9f9234fd3841ae6f1e4287948f6'
+    'ComfyUI-KJNodes@3f20054214fec9f9234fd3841ae6f1e4287948f6',
 })
 
 export type CleanExtensionMode =
@@ -74,7 +74,7 @@ const activeInstallations = new WeakMap<
 export function installCleanExtensionFixture(
   host: CleanExtensionHost,
   scheduler: CleanExtensionScheduler,
-  mode: CleanExtensionMode
+  mode: CleanExtensionMode,
 ): CleanExtensionInstallation {
   const active = activeInstallations.get(host)
   if (active && !active.disposed) return active
@@ -90,7 +90,7 @@ export function installCleanExtensionFixture(
 
   const wrapper = function cleanExtensionDrawNode(
     node: LGraphNode,
-    context: CleanExtensionDrawContext
+    context: CleanExtensionDrawContext,
   ) {
     counters.wrapperCalls++
     originalDrawNode.call(host, node, context)
@@ -143,7 +143,7 @@ export function installCleanExtensionFixture(
       host.events.removeEventListener('fixture:refresh', onRefresh)
       cancelTimer?.()
       activeInstallations.delete(host)
-    }
+    },
   }
   activeInstallations.set(host, installation)
   return installation
@@ -165,7 +165,7 @@ function createCounters(): CleanExtensionCounters {
     outputLinkViewAllocations: 0,
     graphLinkReads: 0,
     positionComponentReads: 0,
-    sizeComponentReads: 0
+    sizeComponentReads: 0,
   }
 }
 
@@ -173,7 +173,7 @@ function sweepNodeFacades(
   node: LGraphNode,
   graph: LGraph | null,
   counters: CleanExtensionCounters,
-  outputViews: WeakMap<object, object>
+  outputViews: WeakMap<object, object>,
 ): void {
   void node.pos[0]
   void node.pos[1]

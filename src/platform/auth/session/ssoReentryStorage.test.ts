@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import {
   hasRecentSsoReentry,
-  markSsoReentry
+  markSsoReentry,
 } from '@/platform/auth/session/ssoReentryStorage'
 
 const ATTEMPT_KEY = 'Comfy.WebSession.SsoReentryAt'
@@ -20,18 +20,18 @@ describe('ssoReentryStorage', () => {
     {
       name: 'an attempt inside the window',
       at: NOW - (ATTEMPT_WINDOW_MS - 1),
-      expected: true
+      expected: true,
     },
     {
       name: 'an attempt exactly at the window edge',
       at: NOW - ATTEMPT_WINDOW_MS,
-      expected: false
+      expected: false,
     },
     {
       name: 'an attempt past the window',
       at: NOW - (ATTEMPT_WINDOW_MS + 1),
-      expected: false
-    }
+      expected: false,
+    },
   ])('$name reads $expected', ({ at, expected }) => {
     expect(markSsoReentry(at)).toBe(true)
 
@@ -44,7 +44,7 @@ describe('ssoReentryStorage', () => {
       sessionStorage.setItem(ATTEMPT_KEY, raw)
 
       expect(hasRecentSsoReentry(NOW)).toBe(false)
-    }
+    },
   )
 
   it('reports no recent attempt after the clock moves behind the marker', () => {

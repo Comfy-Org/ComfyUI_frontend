@@ -1,7 +1,7 @@
 import DeployToComfyApiCard from '@/platform/workflow/deploy/components/DeployToComfyApiCard.vue'
 import {
   DEPLOY_VIDEO_POSTER_SRC,
-  DEPLOY_VIDEO_SOURCES
+  DEPLOY_VIDEO_SOURCES,
 } from '@/platform/workflow/deploy/constants'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -27,12 +27,12 @@ export function useDeployToComfyApiDialog() {
         posterSrc: DEPLOY_VIDEO_POSTER_SRC,
         deploysInstallation,
         onDone: hide,
-        onDismiss: hide
+        onDismiss: hide,
       },
       dialogComponentProps: {
         dismissOnPointerDownOutside: true,
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 

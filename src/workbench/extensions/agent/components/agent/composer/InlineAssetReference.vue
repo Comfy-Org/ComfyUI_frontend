@@ -1,17 +1,15 @@
 <script setup lang="ts">
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import Button from '@comfyorg/design-system/button/Button'
 import { useElementHover, useFocusWithin } from '@vueuse/core'
 import { onBeforeUnmount, useTemplateRef, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-import type { MediaKind } from '@comfyorg/assets-core/media'
-
 import AssetThumbnail from './AssetThumbnail.vue'
-
 import {
   inlineReferenceChipClass,
   inlineReferenceRemoveAnchorClass,
   inlineReferenceRemoveBadgeClass,
-  inlineReferenceRemoveButtonClass
+  inlineReferenceRemoveButtonClass,
 } from './inlineReferenceChipStyles'
 
 const { name, previewUrl, mediaKind, removeLabel } = defineProps<{
@@ -26,7 +24,7 @@ const hovered = useElementHover(chip)
 const { focused } = useFocusWithin(chip)
 watch(
   () => hovered.value || focused.value,
-  (active) => emit('highlight', active)
+  (active) => emit('highlight', active),
 )
 onBeforeUnmount(() => emit('highlight', false))
 </script>

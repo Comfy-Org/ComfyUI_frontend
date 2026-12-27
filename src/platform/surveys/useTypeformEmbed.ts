@@ -1,8 +1,7 @@
+import { createScriptLoader } from '@comfyorg/shared-frontend-utils/loadExternalScript'
 import { whenever } from '@vueuse/core'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { computed, ref, toValue } from 'vue'
-
-import { createScriptLoader } from '@comfyorg/shared-frontend-utils/loadExternalScript'
 
 const TYPEFORM_SRC = 'https://embed.typeform.com/next/embed.js'
 const VALID_ID_PATTERN = /^[A-Za-z0-9]+$/
@@ -22,7 +21,7 @@ export function isTypeformIdValid(id: string | undefined | null): boolean {
 }
 
 const loadTypeformScript = createScriptLoader(TYPEFORM_SRC, () =>
-  typeof window.tf?.load === 'function' ? window.tf : null
+  typeof window.tf?.load === 'function' ? window.tf : null,
 )
 
 function ensureScriptLoaded(): Promise<TypeformGlobal> {
@@ -42,12 +41,12 @@ function ensureScriptLoaded(): Promise<TypeformGlobal> {
  */
 export function useTypeformEmbed(
   typeformRef: Ref<HTMLElement | null>,
-  typeformIdInput: MaybeRefOrGetter<string | undefined>
+  typeformIdInput: MaybeRefOrGetter<string | undefined>,
 ) {
   const typeformError = ref(false)
 
   const isValidTypeformId = computed(() =>
-    isTypeformIdValid(toValue(typeformIdInput))
+    isTypeformIdValid(toValue(typeformIdInput)),
   )
 
   whenever(typeformRef, async () => {
@@ -68,6 +67,6 @@ export function useTypeformEmbed(
 
   return {
     typeformError,
-    isValidTypeformId
+    isValidTypeformId,
   }
 }

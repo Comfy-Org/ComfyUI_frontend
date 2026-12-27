@@ -14,14 +14,14 @@ function trackedEvents() {
 }
 
 function arrivalRouter(
-  readPhase: () => BillingWebSessionPhase = () => 'authenticated'
+  readPhase: () => BillingWebSessionPhase = () => 'authenticated',
 ) {
   const leave = vi.fn()
   const router = createBillingRouter(
     createMemoryHistory(),
     readPhase,
     vi.fn(),
-    leave
+    leave,
   )
   return { router, leave }
 }
@@ -38,8 +38,8 @@ describe('the entry link a tab arrives with', () => {
       received: {
         intent: 'subscription',
         product: 'comfyui',
-        has_plan: false
-      }
+        has_plan: false,
+      },
     },
     {
       name: 'a checkout that names its plan, source and journey',
@@ -49,8 +49,8 @@ describe('the entry link a tab arrives with', () => {
         product: 'comfyui',
         has_plan: true,
         payment_intent_source: 'agent_paywall',
-        correlation_id: 'journey-1'
-      }
+        correlation_id: 'journey-1',
+      },
     },
     {
       name: 'a link carrying values billing must never report',
@@ -58,9 +58,9 @@ describe('the entry link a tab arrives with', () => {
       received: {
         intent: 'top-up',
         product: 'comfyui',
-        has_plan: false
-      }
-    }
+        has_plan: false,
+      },
+    },
   ])('reports $name once it is received', async ({ path, received }) => {
     const sent = trackedEvents()
     const { router } = arrivalRouter()
@@ -72,45 +72,45 @@ describe('the entry link a tab arrives with', () => {
         operation: 'web_entry',
         stage: 'received',
         outcome: 'pending',
-        ...received
-      }
+        ...received,
+      },
     ])
   })
 
   it.for([
     {
       code: 'UNSUPPORTED_VERSION',
-      path: `/v2/subscription?${ENTRY_QUERY}`
+      path: `/v2/subscription?${ENTRY_QUERY}`,
     },
     { code: 'UNKNOWN_INTENT', path: `/v1/refunds?${ENTRY_QUERY}` },
     {
       code: 'UNKNOWN_PRODUCT',
-      path: '/v1/subscription?product=spreadsheet&return_to=comfyui_workspace'
+      path: '/v1/subscription?product=spreadsheet&return_to=comfyui_workspace',
     },
     {
       code: 'UNKNOWN_RETURN_TARGET',
-      path: '/v1/subscription?product=comfyui&return_to=https://evil.test'
+      path: '/v1/subscription?product=comfyui&return_to=https://evil.test',
     },
     {
       code: 'INVALID_PLAN',
-      path: `/v1/subscription?${ENTRY_QUERY}&plan=creator/monthly`
+      path: `/v1/subscription?${ENTRY_QUERY}&plan=creator/monthly`,
     },
     {
       code: 'INVALID_CORRELATION_ID',
-      path: `/v1/subscription?${ENTRY_QUERY}&correlation_id=a b`
+      path: `/v1/subscription?${ENTRY_QUERY}&correlation_id=a b`,
     },
     {
       code: 'INVALID_WORKSPACE_ID',
-      path: `/v1/subscription?${ENTRY_QUERY}&workspace=ws/1`
+      path: `/v1/subscription?${ENTRY_QUERY}&workspace=ws/1`,
     },
     {
       code: 'INVALID_TEAM_CREDIT_STOP_ID',
-      path: `/v1/subscription?${ENTRY_QUERY}&team_credit_stop_id=stop/1`
+      path: `/v1/subscription?${ENTRY_QUERY}&team_credit_stop_id=stop/1`,
     },
     {
       code: 'INVALID_AMOUNT',
-      path: `/v1/top-up?${ENTRY_QUERY}&amount_cents=lots`
-    }
+      path: `/v1/top-up?${ENTRY_QUERY}&amount_cents=lots`,
+    },
   ])('reports a link rejected as $code and nothing else', async (row) => {
     const sent = trackedEvents()
     const { router } = arrivalRouter()
@@ -122,8 +122,8 @@ describe('the entry link a tab arrives with', () => {
         operation: 'web_entry',
         stage: 'rejected',
         outcome: 'pending',
-        error_code: row.code
-      }
+        error_code: row.code,
+      },
     ])
   })
 
@@ -140,8 +140,8 @@ describe('the entry link a tab arrives with', () => {
         stage: 'bounced',
         outcome: 'pending',
         reason: 'pricing_link',
-        to: 'platform_account'
-      }
+        to: 'platform_account',
+      },
     ])
   })
 })
@@ -160,8 +160,8 @@ describe('an entry link billing web sends back to the host', () => {
         stage: 'bounced',
         outcome: 'pending',
         reason: 'pricing_link',
-        to: 'comfyui_workspace'
-      }
+        to: 'comfyui_workspace',
+      },
     ])
   })
 
@@ -178,20 +178,20 @@ describe('an entry link billing web sends back to the host', () => {
         stage: 'bounced',
         outcome: 'pending',
         reason: 'planless_checkout',
-        to: 'pricing_table'
-      }
+        to: 'pricing_table',
+      },
     ])
   })
 
   it.for([
     {
       name: 'none at all',
-      path: '/v1/checkout?product=comfyui&plan=creator_monthly'
+      path: '/v1/checkout?product=comfyui&plan=creator_monthly',
     },
     {
       name: 'one outside the registry',
-      path: '/v1/checkout?product=comfyui&return_to=https://evil.test&plan=creator_monthly'
-    }
+      path: '/v1/checkout?product=comfyui&return_to=https://evil.test&plan=creator_monthly',
+    },
   ])(
     'reports a checkout with $name as received, then as rewritten to Platform Billing',
     async ({ path }) => {
@@ -208,17 +208,17 @@ describe('an entry link billing web sends back to the host', () => {
           outcome: 'pending',
           intent: 'checkout',
           product: 'comfyui',
-          has_plan: true
+          has_plan: true,
         },
         {
           operation: 'web_entry',
           stage: 'bounced',
           outcome: 'pending',
           reason: 'return_target_rewritten',
-          to: 'platform_billing'
-        }
+          to: 'platform_billing',
+        },
       ])
-    }
+    },
   )
 })
 
@@ -274,7 +274,7 @@ describe('once per tab entry', () => {
       .mockImplementation(() => undefined)
     const router = reloaded.createBillingRouter(
       createMemoryHistory(),
-      () => 'authenticated'
+      () => 'authenticated',
     )
     await router.push(`/v1/subscription?${ENTRY_QUERY}`)
 

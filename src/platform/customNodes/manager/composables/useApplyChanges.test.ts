@@ -10,18 +10,18 @@ import { api } from '@/scripts/api'
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(import('@/platform/customNodes/manager/services/comfyManagerService'), {
-  spy: true
+  spy: true,
 })
 vi.mock(
   import('@/platform/customNodes/manager/composables/useConflictDetection'),
-  { spy: true }
+  { spy: true },
 )
 
 function registerRefreshCommand() {
   const refresh = vi.fn<() => Promise<void>>(async () => {})
   useCommandStore().registerCommand({
     id: 'Comfy.RefreshNodeDefinitions',
-    function: refresh
+    function: refresh,
   })
   return refresh
 }
@@ -70,7 +70,7 @@ async function applyAndReconnect(settleFlags = flagsSettleWithoutReply) {
   await vi.advanceTimersByTimeAsync(0)
   return {
     isRestartCompleted: started.applyChanges.isRestartCompleted,
-    runFullConflictAnalysis: started.runFullConflictAnalysis
+    runFullConflictAnalysis: started.runFullConflictAnalysis,
   }
 }
 

@@ -8,12 +8,12 @@ describe('useWorkflowTabActivityStore', () => {
 
     store.setAgentTurnTabs([
       { path: 'workflows/a.json', awaitingApproval: true },
-      { path: 'workflows/b.json', awaitingApproval: false }
+      { path: 'workflows/b.json', awaitingApproval: false },
     ])
 
     expect([...store.editingPaths]).toEqual([
       'workflows/a.json',
-      'workflows/b.json'
+      'workflows/b.json',
     ])
     expect([...store.awaitingApprovalPaths]).toEqual(['workflows/a.json'])
 
@@ -61,7 +61,7 @@ describe('useWorkflowTabActivityStore', () => {
   it('clears all agent activity together', () => {
     const store = useWorkflowTabActivityStore()
     store.setAgentTurnTabs([
-      { path: 'workflows/a.json', awaitingApproval: true }
+      { path: 'workflows/a.json', awaitingApproval: true },
     ])
     store.setCreating(true)
     store.markModified('workflows/b.json')
@@ -80,7 +80,7 @@ describe('useWorkflowTabActivityStore', () => {
     const store = useWorkflowTabActivityStore()
     store.setWaitingEditPaths(['workflows/a.json', 'workflows/b.json'])
     expect([...store.waitingEditPaths]).toEqual(
-      expect.arrayContaining(['workflows/a.json', 'workflows/b.json'])
+      expect.arrayContaining(['workflows/a.json', 'workflows/b.json']),
     )
     expect(store.waitingEditPaths.size).toBe(2)
     store.setWaitingEditPaths(['workflows/b.json'])

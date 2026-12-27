@@ -3,8 +3,8 @@ import axios from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
-import { api } from '@/scripts/api'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import { api } from '@/scripts/api'
 
 vi.mock(import('axios'), { spy: true })
 vi.mock(import('@/scripts/api'))
@@ -18,7 +18,7 @@ async function captureRequestUrl(config: InternalAxiosRequestConfig) {
 }
 
 vi.mocked(axios.create).mockImplementationOnce((config) =>
-  axios.create({ ...config, adapter: captureRequestUrl })
+  axios.create({ ...config, adapter: captureRequestUrl }),
 )
 
 const { useComfyManagerService } =
@@ -32,7 +32,7 @@ describe('useComfyManagerService', () => {
     await useComfyManagerService().listInstalledPacks()
 
     expect(requestedUrl).toHaveBeenCalledWith(
-      '/changed-base/api/v2/customnode/installed'
+      '/changed-base/api/v2/customnode/installed',
     )
   })
 })

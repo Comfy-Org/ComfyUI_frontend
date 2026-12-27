@@ -1,12 +1,12 @@
 import {
   zErrorResponse,
-  zWorkflowSidebarFileResponse
+  zWorkflowSidebarFileResponse,
 } from '@comfyorg/ingest-types/zod'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   WorkflowLinkOpenedMetadata,
-  WorkflowLinkOutOfSyncReason
+  WorkflowLinkOutOfSyncReason,
 } from '@comfyorg/telemetry/types'
 import { createSharedComposable } from '@vueuse/core'
 import { onScopeDispose } from 'vue'
@@ -20,7 +20,7 @@ import {
   clearPreservedQuery,
   getPreservedQueryParam,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -34,7 +34,7 @@ const outOfSyncReasonSchema = z.enum([
   'no_sidebar_path',
   'name_ambiguous',
   'file_missing',
-  'content_mismatch'
+  'content_mismatch',
 ])
 const outOfSyncBodySchema = zErrorResponse.pick({ code: true, details: true })
 
@@ -77,7 +77,7 @@ const BUILT_IN_ERROR_NAMES: ReadonlySet<string> = new Set([
   'ReferenceError',
   'EvalError',
   'URIError',
-  'AggregateError'
+  'AggregateError',
 ])
 
 function failureContext(cause: unknown) {
@@ -102,7 +102,7 @@ function isWorkflowPath(path: string): boolean {
 }
 
 async function readOutOfSyncReason(
-  response: Response
+  response: Response,
 ): Promise<WorkflowLinkOutOfSyncReason> {
   const body: unknown = await response.json().catch(() => undefined)
   const parsed = outOfSyncBodySchema.safeParse(body)
@@ -120,7 +120,7 @@ async function readLookupResponse(response: Response): Promise<LookupResult> {
     reportError(new Error('Workflow link lookup failed'), {
       surface: 'graph',
       errorType: 'error_loading_workflow_link',
-      context: { status: response.status }
+      context: { status: response.status },
     })
     return { kind: 'error' }
   }
@@ -129,7 +129,7 @@ async function readLookupResponse(response: Response): Promise<LookupResult> {
   if (!parsed.success || !isWorkflowPath(parsed.data.path)) {
     reportError(new Error('Invalid workflow link lookup response'), {
       surface: 'graph',
-      errorType: 'error_loading_workflow_link'
+      errorType: 'error_loading_workflow_link',
     })
     return { kind: 'error' }
   }
@@ -144,7 +144,7 @@ async function lookupSidebarFile(workflowId: string): Promise<LookupResult> {
     reportError(new Error('Could not read workflow link'), {
       surface: 'graph',
       errorType: 'error_loading_workflow_link',
-      context: failureContext(cause)
+      context: failureContext(cause),
     })
     return { kind: 'error' }
   }
@@ -153,23 +153,24 @@ async function lookupSidebarFile(workflowId: string): Promise<LookupResult> {
 function navigationPending(query: Record<string, unknown>): boolean {
   return [
     PRESERVED_QUERY_NAMESPACES.WORKSPACE,
-    PRESERVED_QUERY_NAMESPACES.DEPLOYMENT
+    PRESERVED_QUERY_NAMESPACES.DEPLOYMENT,
+    PRESERVED_QUERY_NAMESPACES.PROJECT,
   ].some(
     (namespace) =>
       namespace in query ||
-      getPreservedQueryParam(namespace, namespace) !== undefined
+      getPreservedQueryParam(namespace, namespace) !== undefined,
   )
 }
 
 function toTelemetry(
   outcome: LinkOutcome,
-  workspaceId: string | null
+  workspaceId: string | null,
 ): WorkflowLinkOpenedMetadata {
   return outcome.kind === 'out_of_sync'
     ? {
         outcome: 'out_of_sync',
         reason: outcome.reason,
-        workspace_id: workspaceId
+        workspace_id: workspaceId,
       }
     : { outcome: outcome.kind, workspace_id: workspaceId }
 }
@@ -205,7 +206,7 @@ function useWorkflowLinkUrlLoaderInternal() {
       reportError(new Error('Could not clear workflow link'), {
         surface: 'graph',
         errorType: 'error_clearing_workflow_link',
-        context: failureContext(cause)
+        context: failureContext(cause),
       })
       return true
     }
@@ -221,7 +222,7 @@ function useWorkflowLinkUrlLoaderInternal() {
 
   async function openPath(
     path: string,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<ResolveOutcome> {
     try {
       await workflowStore.loadWorkflows()
@@ -237,21 +238,21 @@ function useWorkflowLinkUrlLoaderInternal() {
           new Error('Workflow link file is not in the workflow list'),
           {
             surface: 'graph',
-            errorType: 'error_opening_workflow_link'
-          }
+            errorType: 'error_opening_workflow_link',
+          },
         )
         return { kind: 'error' }
       }
       const opened = await useWorkflowService().openWorkflow(workflow, {
         isCurrent,
-        initiator: 'user'
+        initiator: 'user',
       })
       return opened ? { kind: 'opened' } : { kind: 'error' }
     } catch (cause) {
       reportError(new Error('Could not open workflow link'), {
         surface: 'graph',
         errorType: 'error_opening_workflow_link',
-        context: failureContext(cause)
+        context: failureContext(cause),
       })
       return { kind: 'error' }
     }
@@ -259,7 +260,7 @@ function useWorkflowLinkUrlLoaderInternal() {
 
   async function resolveLink(
     value: unknown,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<ResolveOutcome> {
     if (!isWorkflowId(value)) return { kind: 'not_found' }
     const result = await lookupSidebarFile(value)
@@ -273,8 +274,8 @@ function useWorkflowLinkUrlLoaderInternal() {
         t(
           outcome.kind === 'error'
             ? 'toastMessages.linkedWorkflowLoadFailed'
-            : 'toastMessages.linkedWorkflowNotOpened'
-        )
+            : 'toastMessages.linkedWorkflowNotOpened',
+        ),
       )
     }
     useTelemetry()?.trackWorkflowLinkOpened(toTelemetry(outcome, workspaceId))
@@ -290,7 +291,7 @@ function useWorkflowLinkUrlLoaderInternal() {
   function linkCarriers(): LinkCarriers {
     return {
       route: route.query.workflowId,
-      stash: getPreservedQueryParam(NAMESPACE, 'workflowId')
+      stash: getPreservedQueryParam(NAMESPACE, 'workflowId'),
     }
   }
 
@@ -309,7 +310,7 @@ function useWorkflowLinkUrlLoaderInternal() {
 
   function attemptOwnership(
     workflowId: unknown,
-    workspaceId: string | null
+    workspaceId: string | null,
   ): Ownership {
     const unreplaced = () =>
       !disposed &&
@@ -329,7 +330,7 @@ function useWorkflowLinkUrlLoaderInternal() {
   }
 
   async function openWorkflowLinkFromUrl(
-    afterNavigation = false
+    afterNavigation = false,
   ): Promise<WorkflowLinkLoadStatus> {
     if (!isCloud) return 'absent'
     const query = linkQuery()
@@ -340,7 +341,7 @@ function useWorkflowLinkUrlLoaderInternal() {
 
   async function settleLink(
     workflowId: unknown,
-    workspaceId: string | null
+    workspaceId: string | null,
   ): Promise<WorkflowLinkLoadStatus> {
     startedLinks.add(linkIdentity(workflowId))
     const ownership = attemptOwnership(workflowId, workspaceId)
@@ -378,5 +379,5 @@ function useWorkflowLinkUrlLoaderInternal() {
 }
 
 export const useWorkflowLinkUrlLoader = createSharedComposable(
-  useWorkflowLinkUrlLoaderInternal
+  useWorkflowLinkUrlLoaderInternal,
 )

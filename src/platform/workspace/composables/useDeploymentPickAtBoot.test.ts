@@ -1,9 +1,8 @@
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
-
 import { useToast } from '@/components/ui/toast/toastStore'
+import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -15,6 +14,7 @@ vi.mock(import('@/platform/workspace/api/workspaceApi'))
 
 const listing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   items: [
     {
       deployment_id: 'dep-1',
@@ -23,9 +23,9 @@ const listing: WorkspaceDeploymentList = {
       release_version: 1,
       status: 'ready',
       can_start: false,
-      created_at: '2026-10-01T00:00:00Z'
-    }
-  ]
+      created_at: '2026-10-01T00:00:00Z',
+    },
+  ],
 }
 
 function reloadPage() {
@@ -41,7 +41,7 @@ describe('useDeploymentPickAtBoot', () => {
     Object.defineProperty(window, 'location', {
       value: { reload: vi.fn(), origin: 'http://localhost' },
       writable: true,
-      configurable: true
+      configurable: true,
     })
   })
 
@@ -49,7 +49,7 @@ describe('useDeploymentPickAtBoot', () => {
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       ...listing,
-      gone_picked_deployment_id: 'dep-gone'
+      gone_picked_deployment_id: 'dep-gone',
     })
 
     await useDeploymentPickAtBoot()
@@ -61,8 +61,8 @@ describe('useDeploymentPickAtBoot', () => {
         title: 'The deployment you picked no longer exists.',
         description:
           'This browser now runs on Comfy Cloud. Pick a deployment again to use one.',
-        duration: 10000
-      })
+        duration: 10000,
+      }),
     ])
   })
 
@@ -71,7 +71,7 @@ describe('useDeploymentPickAtBoot', () => {
     vi.mocked(workspaceApi.listDeployments).mockImplementation(async () =>
       pickCookieNamesGoneDeployment
         ? { ...listing, gone_picked_deployment_id: 'dep-gone' }
-        : { ...listing, pick_source: 'browser' }
+        : { ...listing, pick_source: 'browser' },
     )
     vi.mocked(workspaceApi.clearDeployment).mockImplementation(async () => {
       pickCookieNamesGoneDeployment = false
@@ -82,14 +82,14 @@ describe('useDeploymentPickAtBoot', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'The deployment you picked no longer exists.'
-      })
+        title: 'The deployment you picked no longer exists.',
+      }),
     ])
     await vi.waitFor(() =>
       expect(workspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith(
         'ws-1',
-        { signal: expect.any(AbortSignal) }
-      )
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     reloadPage()
@@ -106,7 +106,7 @@ describe('useDeploymentPickAtBoot', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           answerBoot = resolve
-        })
+        }),
       )
       .mockResolvedValue(listing)
 
@@ -119,44 +119,44 @@ describe('useDeploymentPickAtBoot', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'The deployment you picked no longer exists.'
-      })
+        title: 'The deployment you picked no longer exists.',
+      }),
     ])
   })
 
   it.for([
     {
       when: 'its pick is listed',
-      reply: { picked_deployment_id: 'dep-1', pick_source: 'browser' }
+      reply: { picked_deployment_id: 'dep-1', pick_source: 'browser' },
     },
     { when: 'it has no pick', reply: {} },
     {
       when: 'only the workspace default it follows is gone',
-      reply: { gone_default_deployment_id: 'dep-gone' }
-    }
+      reply: { gone_default_deployment_id: 'dep-gone' },
+    },
   ] satisfies { when: string; reply: Partial<WorkspaceDeploymentList> }[])(
     'says nothing when $when',
     async ({ reply }) => {
       Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
       vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
         ...listing,
-        ...reply
+        ...reply,
       })
 
       await useDeploymentPickAtBoot()
 
       expect(useDeploymentPickStore().isVisible).toBe(true)
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 
   it.for([
     {
       lands: 'the picked deployment',
       reply: { picked_deployment_id: 'dep-1', pick_source: 'browser' },
-      title: 'Running on Studio Build · dep-1'
+      title: 'Running on Studio Build · dep-1',
     },
-    { lands: 'Comfy Cloud', reply: {}, title: 'Running on Comfy Cloud' }
+    { lands: 'Comfy Cloud', reply: {}, title: 'Running on Comfy Cloud' },
   ] satisfies {
     lands: string
     reply: Partial<WorkspaceDeploymentList>
@@ -165,7 +165,7 @@ describe('useDeploymentPickAtBoot', () => {
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       ...listing,
-      ...reply
+      ...reply,
     })
     reloadForDeploymentSwitch(() => {})
 
@@ -174,8 +174,8 @@ describe('useDeploymentPickAtBoot', () => {
 
     await vi.waitFor(() =>
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ kind: 'success', title })
-      ])
+        expect.objectContaining({ kind: 'success', title }),
+      ]),
     )
   })
 
@@ -194,9 +194,9 @@ describe('useDeploymentPickAtBoot', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'success',
-          title: 'Running on Comfy Cloud'
-        })
-      ])
+          title: 'Running on Comfy Cloud',
+        }),
+      ]),
     )
   })
 })

@@ -1,12 +1,12 @@
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { isTextResult, resultItemSupportsPreview } from './resultItem'
 import { parseNodeOutput, parseTaskOutput } from './resultItemParsing'
 
 function makeOutput(
-  overrides: Partial<NodeExecutionOutput> = {}
+  overrides: Partial<NodeExecutionOutput> = {},
 ): NodeExecutionOutput {
   return { ...overrides }
 }
@@ -26,8 +26,8 @@ describe(parseNodeOutput, () => {
     const output = makeOutput({
       images: [
         { filename: 'a.png', subfolder: '', type: 'output' },
-        { filename: 'b.png', subfolder: 'sub', type: 'output' }
-      ]
+        { filename: 'b.png', subfolder: 'sub', type: 'output' },
+      ],
     })
 
     const result = parseNodeOutput('42', output)
@@ -42,7 +42,7 @@ describe(parseNodeOutput, () => {
 
   it('flattens audio outputs', () => {
     const output = makeOutput({
-      audio: [{ filename: 'sound.wav', subfolder: '', type: 'output' }]
+      audio: [{ filename: 'sound.wav', subfolder: '', type: 'output' }],
     })
 
     const result = parseNodeOutput(7, output)
@@ -55,7 +55,7 @@ describe(parseNodeOutput, () => {
   it('flattens multiple media types in a single output', () => {
     const output = makeOutput({
       images: [{ filename: 'img.png', subfolder: '', type: 'output' }],
-      video: [{ filename: 'vid.mp4', subfolder: '', type: 'output' }]
+      video: [{ filename: 'vid.mp4', subfolder: '', type: 'output' }],
     })
 
     const result = parseNodeOutput('1', output)
@@ -69,11 +69,11 @@ describe(parseNodeOutput, () => {
   it('handles gifs and 3d output types', () => {
     const output = makeOutput({
       gifs: [
-        { filename: 'anim.gif', subfolder: '', type: 'output' }
+        { filename: 'anim.gif', subfolder: '', type: 'output' },
       ] as NodeExecutionOutput['gifs'],
       '3d': [
-        { filename: 'model.glb', subfolder: '', type: 'output' }
-      ] as NodeExecutionOutput['3d']
+        { filename: 'model.glb', subfolder: '', type: 'output' },
+      ] as NodeExecutionOutput['3d'],
     })
 
     const result = parseNodeOutput('5', output)
@@ -87,7 +87,7 @@ describe(parseNodeOutput, () => {
   it('flattens files outputs (e.g. SaveText)', () => {
     const output = makeOutput({
       files: [{ filename: 'result.txt', subfolder: '', type: 'output' }],
-      text: 'some generated text'
+      text: 'some generated text',
     })
 
     const result = parseNodeOutput('9', output)
@@ -108,7 +108,7 @@ describe(parseNodeOutput, () => {
   it('excludes animated key', () => {
     const output = makeOutput({
       images: [{ filename: 'img.png', subfolder: '', type: 'output' }],
-      animated: [true]
+      animated: [true],
     })
 
     const result = parseNodeOutput('1', output)
@@ -120,7 +120,7 @@ describe(parseNodeOutput, () => {
   it('excludes text key', () => {
     const output = makeOutput({
       images: [{ filename: 'img.png', subfolder: '', type: 'output' }],
-      text: 'some text output'
+      text: 'some text output',
     })
 
     const result = parseNodeOutput('1', output)
@@ -132,29 +132,29 @@ describe(parseNodeOutput, () => {
   it('parses inline text outputs', () => {
     const result = parseNodeOutput(
       '1',
-      makeOutput({ text: ['hello', 'world'] })
+      makeOutput({ text: ['hello', 'world'] }),
     )
 
     expect(result).toStrictEqual([
       expect.objectContaining({ content: 'hello', mediaType: 'text' }),
-      expect.objectContaining({ content: 'world', mediaType: 'text' })
+      expect.objectContaining({ content: 'world', mediaType: 'text' }),
     ])
   })
 
   it('excludes text outputs with malformed filenames', () => {
     const result = parseNodeOutput('1', {
-      text: [{ filename: 42, content: 'invalid' }, { content: 'valid' }]
+      text: [{ filename: 42, content: 'invalid' }, { content: 'valid' }],
     })
 
     expect(result).toStrictEqual([
-      expect.objectContaining({ content: 'valid', filename: '' })
+      expect.objectContaining({ content: 'valid', filename: '' }),
     ])
   })
 
   it('excludes non-ResultItem array items', () => {
     const output = fromPartial<NodeExecutionOutput>({
       images: [{ filename: 'img.png', subfolder: '', type: 'output' }],
-      custom_data: [{ randomKey: 123 }]
+      custom_data: [{ randomKey: 123 }],
     })
 
     const result = parseNodeOutput('1', output)
@@ -167,8 +167,8 @@ describe(parseNodeOutput, () => {
     const output = fromPartial<NodeExecutionOutput>({
       images: [
         { filename: 'valid.png', subfolder: '', type: 'output' },
-        { filename: 'no-subfolder.png' }
-      ]
+        { filename: 'no-subfolder.png' },
+      ],
     })
 
     const result = parseNodeOutput('1', output)
@@ -183,8 +183,8 @@ describe(parseNodeOutput, () => {
       images: [
         { filename: 'valid.png', subfolder: '', type: 'output' },
         { subfolder: '', type: 'output' },
-        { content: 'not text' }
-      ]
+        { content: 'not text' },
+      ],
     }
 
     const result = parseNodeOutput('1', output)
@@ -200,8 +200,8 @@ describe(parseTaskOutput, () => {
       '1': null,
       '2': undefined,
       '3': makeOutput({
-        images: [{ filename: 'a.png', subfolder: '', type: 'output' }]
-      })
+        images: [{ filename: 'a.png', subfolder: '', type: 'output' }],
+      }),
     }
 
     const result = parseTaskOutput(taskOutput)
@@ -214,11 +214,11 @@ describe(parseTaskOutput, () => {
   it('flattens across multiple nodes', () => {
     const taskOutput: Record<string, NodeExecutionOutput> = {
       '1': makeOutput({
-        images: [{ filename: 'a.png', subfolder: '', type: 'output' }]
+        images: [{ filename: 'a.png', subfolder: '', type: 'output' }],
       }),
       '2': makeOutput({
-        audio: [{ filename: 'b.wav', subfolder: '', type: 'output' }]
-      })
+        audio: [{ filename: 'b.wav', subfolder: '', type: 'output' }],
+      }),
     }
 
     const result = parseTaskOutput(taskOutput)

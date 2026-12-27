@@ -1,8 +1,13 @@
+import {
+  webSessionRequests,
+  webSessionSend,
+} from '@comfyorg/api-client/webSessionFetch'
 import type {
   WorkflowResponse,
   WorkflowVersionContentResponse,
-  WorkflowVersionResponse
+  WorkflowVersionResponse,
 } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
@@ -10,28 +15,30 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   ingestApiClient,
-  setIngestApiAuth
+  setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/api-client/webSessionFetch'), () => ({
   webSessionRequests: vi.fn(() => undefined),
-  webSessionSend: vi.fn(async () => vi.fn())
+  webSessionSend: vi.fn(async () => vi.fn()),
 }))
 
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
   getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
-  attachRetryInterceptor: () => {}
+  attachRetryInterceptor: () => {},
 })
 
 function workflowRow(
   id: string,
   name: string,
-  overrides: Partial<WorkflowResponse> = {}
+  overrides: Partial<WorkflowResponse> = {},
 ): WorkflowResponse {
   return {
     id,
@@ -41,7 +48,7 @@ function workflowRow(
     created_at: '2026-01-01T00:00:00Z',
     created_by: 'u-alice',
     updated_at: '2026-01-01T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -49,8 +56,8 @@ function listPage(rows: WorkflowResponse[], hasMore = false) {
   return fromPartial<Awaited<ReturnType<typeof ingestApiClient.get>>>({
     data: {
       data: rows,
-      pagination: { has_more: hasMore, limit: 100 }
-    }
+      pagination: { has_more: hasMore, limit: 100 },
+    },
   })
 }
 
@@ -63,8 +70,8 @@ function axiosErrorResponse(status: number, code: string, message: string) {
     fromPartial<AxiosResponse>({
       status,
       data: { code, message },
-      headers: {}
-    })
+      headers: {},
+    }),
   )
 }
 
@@ -84,7 +91,7 @@ describe('projectWorkflowsApi', () => {
 
     expect(result).toEqual([
       workflowRow('wf-1', 'first'),
-      workflowRow('wf-2', 'second')
+      workflowRow('wf-2', 'second'),
     ])
     expect(get).toHaveBeenNthCalledWith(
       1,
@@ -92,17 +99,17 @@ describe('projectWorkflowsApi', () => {
       expect.objectContaining({
         headers: {
           Authorization: 'Bearer token',
-          'X-Comfy-Project-ID': 'proj-studio'
+          'X-Comfy-Project-ID': 'proj-studio',
         },
-        params: { limit: 100, offset: 0 }
-      })
+        params: { limit: 100, offset: 0 },
+      }),
     )
     expect(get).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining('/workflows'),
       expect.objectContaining({
-        params: { limit: 100, offset: 100 }
-      })
+        params: { limit: 100, offset: 100 },
+      }),
     )
   })
 
@@ -116,7 +123,7 @@ describe('projectWorkflowsApi', () => {
     const result = await projectWorkflowsApi.create({
       name: 'new-flow',
       workflow_json: { nodes: [] },
-      default_view: 'workflow'
+      default_view: 'workflow',
     })
 
     expect(result).toEqual(created)
@@ -125,14 +132,14 @@ describe('projectWorkflowsApi', () => {
       {
         name: 'new-flow',
         workflow_json: { nodes: [] },
-        default_view: 'workflow'
+        default_view: 'workflow',
       },
       expect.objectContaining({
         headers: {
           Authorization: 'Bearer token',
-          'X-Comfy-Project-ID': 'proj-studio'
-        }
-      })
+          'X-Comfy-Project-ID': 'proj-studio',
+        },
+      }),
     )
   })
 
@@ -144,7 +151,7 @@ describe('projectWorkflowsApi', () => {
       version: 2,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: { nodes: [] }
+      workflow_json: { nodes: [] },
     }
     const get = vi
       .spyOn(ingestApiClient, 'get')
@@ -157,12 +164,12 @@ describe('projectWorkflowsApi', () => {
     expect(get).toHaveBeenNthCalledWith(
       1,
       expect.stringContaining('/workflows/wf-1'),
-      expect.objectContaining({ headers: { Authorization: 'Bearer token' } })
+      expect.objectContaining({ headers: { Authorization: 'Bearer token' } }),
     )
     expect(get).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining('/workflows/wf-1/content'),
-      expect.objectContaining({ headers: { Authorization: 'Bearer token' } })
+      expect.objectContaining({ headers: { Authorization: 'Bearer token' } }),
     )
     expect(get.mock.calls[0][1]).not.toHaveProperty('adapter')
     expect(get.mock.calls[1][1]).not.toHaveProperty('adapter')
@@ -176,12 +183,12 @@ describe('projectWorkflowsApi', () => {
       .mockResolvedValueOnce(fromPartial({ data: updated }))
 
     expect(
-      await projectWorkflowsApi.rename('wf-1', { name: 'renamed' })
+      await projectWorkflowsApi.rename('wf-1', { name: 'renamed' }),
     ).toEqual(updated)
     expect(patch).toHaveBeenCalledWith(
       expect.stringContaining('/workflows/wf-1'),
       { name: 'renamed' },
-      expect.objectContaining({ headers: { Authorization: 'Bearer token' } })
+      expect.objectContaining({ headers: { Authorization: 'Bearer token' } }),
     )
     expect(patch.mock.calls[0][2]).not.toHaveProperty('adapter')
   })
@@ -193,7 +200,7 @@ describe('projectWorkflowsApi', () => {
       version: 3,
       latest_version: 3,
       created_at: '2026-01-02T00:00:00Z',
-      created_by: 'u-alice'
+      created_by: 'u-alice',
     }
     const post = vi
       .spyOn(ingestApiClient, 'post')
@@ -202,13 +209,13 @@ describe('projectWorkflowsApi', () => {
     expect(
       await projectWorkflowsApi.saveVersion('wf-1', {
         base_version: 2,
-        workflow_json: { nodes: [] }
-      })
+        workflow_json: { nodes: [] },
+      }),
     ).toEqual(version)
     expect(post).toHaveBeenCalledWith(
       expect.stringContaining('/workflows/wf-1/versions'),
       { base_version: 2, workflow_json: { nodes: [] } },
-      expect.objectContaining({ headers: { Authorization: 'Bearer token' } })
+      expect.objectContaining({ headers: { Authorization: 'Bearer token' } }),
     )
     expect(post.mock.calls[0][2]).not.toHaveProperty('adapter')
   })
@@ -223,7 +230,7 @@ describe('projectWorkflowsApi', () => {
 
     expect(del).toHaveBeenCalledWith(
       expect.stringContaining('/workflows/wf-1'),
-      expect.objectContaining({ headers: { Authorization: 'Bearer token' } })
+      expect.objectContaining({ headers: { Authorization: 'Bearer token' } }),
     )
     expect(del.mock.calls[0][1]).not.toHaveProperty('adapter')
   })
@@ -231,7 +238,7 @@ describe('projectWorkflowsApi', () => {
   it('forks a workflow into the target project via POST /fork', async () => {
     setSelectedProjectId('proj-studio')
     const forked = workflowRow('wf-copy', 'relight (Copy)', {
-      latest_version: 1
+      latest_version: 1,
     })
     const post = vi
       .spyOn(ingestApiClient, 'post')
@@ -241,8 +248,8 @@ describe('projectWorkflowsApi', () => {
       await projectWorkflowsApi.fork(
         'wf-1',
         { source_version: 2, name: 'relight (Copy)' },
-        'proj-studio'
-      )
+        'proj-studio',
+      ),
     ).toEqual(forked)
     expect(post).toHaveBeenCalledWith(
       expect.stringContaining('/workflows/wf-1/fork'),
@@ -250,41 +257,101 @@ describe('projectWorkflowsApi', () => {
       expect.objectContaining({
         headers: {
           Authorization: 'Bearer token',
-          'X-Comfy-Project-ID': 'proj-studio'
-        }
-      })
+          'X-Comfy-Project-ID': 'proj-studio',
+        },
+      }),
     )
     expect(post.mock.calls[0][2]).not.toHaveProperty('adapter')
   })
 
   it.for([
     { code: 'permission_denied', message: 'Viewer cannot edit workflows' },
-    { code: 'project_frozen', message: 'Project is frozen' }
+    { code: 'project_frozen', message: 'Project is frozen' },
   ])('preserves 403 $code as WorkspaceApiError', async ({ code, message }) => {
     setSelectedProjectId('proj-studio')
     vi.spyOn(ingestApiClient, 'patch').mockRejectedValueOnce(
-      axiosErrorResponse(403, code, message)
+      axiosErrorResponse(403, code, message),
     )
 
     await expect(
-      projectWorkflowsApi.rename('wf-1', { name: 'blocked' })
+      projectWorkflowsApi.rename('wf-1', { name: 'blocked' }),
     ).rejects.toSatisfy(
       (err: unknown) =>
         err instanceof WorkspaceApiError &&
         err.status === 403 &&
         err.code === code &&
-        err.message === `${message} (${code})`
+        err.message === `${message} (${code})`,
+    )
+  })
+
+  it('preserves cancellation when the project changes during a web-session body read', async () => {
+    setSelectedProjectId('proj-studio')
+    vi.mocked(webSessionRequests).mockReturnValueOnce(fromPartial({}))
+    vi.mocked(webSessionSend).mockResolvedValueOnce(async (_, { signal }) => {
+      const response = new Response('{}')
+      vi.spyOn(response, 'text').mockImplementation(async () => {
+        setSelectedProjectId('proj-other')
+        signal?.throwIfAborted()
+        return '{}'
+      })
+      return response
+    })
+
+    await expect(projectWorkflowsApi.list()).rejects.toSatisfy((err: unknown) =>
+      isAbortError(err),
     )
   })
 
   it('converts Axios cancellation into AbortError', async () => {
     setSelectedProjectId('proj-studio')
     vi.spyOn(ingestApiClient, 'get').mockRejectedValueOnce(
-      new axios.CanceledError('The selected project changed')
+      new axios.CanceledError('The selected project changed'),
     )
 
     await expect(projectWorkflowsApi.list()).rejects.toSatisfy((err: unknown) =>
-      isAbortError(err)
+      isAbortError(err),
     )
+  })
+
+  it('tracks projects:action_refused for mutations and not for read operations', async () => {
+    useProjectsStore().available = true
+    setSelectedProjectId('proj-studio')
+    vi.spyOn(ingestApiClient, 'get').mockRejectedValue(
+      axiosErrorResponse(403, 'project_frozen', 'Project is frozen'),
+    )
+
+    await expect(projectWorkflowsApi.list()).rejects.toThrow()
+    await expect(projectWorkflowsApi.get('wf-1')).rejects.toThrow()
+    await expect(projectWorkflowsApi.getContent('wf-1')).rejects.toThrow()
+    expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
+
+    vi.spyOn(ingestApiClient, 'patch').mockRejectedValueOnce(
+      axiosErrorResponse(403, 'project_frozen', 'Project is frozen'),
+    )
+    vi.spyOn(ingestApiClient, 'post').mockRejectedValueOnce(
+      axiosErrorResponse(403, 'permission_denied', 'Viewer cannot copy'),
+    )
+
+    await expect(
+      projectWorkflowsApi.rename('wf-1', { name: 'blocked' }),
+    ).rejects.toThrow()
+    await expect(
+      projectWorkflowsApi.fork('wf-1', { source_version: 1 }, 'proj-studio'),
+    ).rejects.toThrow()
+
+    expect(
+      vi
+        .mocked(useTelemetry()!.trackProjectsEvent)
+        .mock.calls.map(([event]) => event),
+    ).toEqual([
+      {
+        name: 'projects:action_refused',
+        properties: { code: 'project_frozen', surface: 'workflows' },
+      },
+      {
+        name: 'projects:action_refused',
+        properties: { code: 'permission_denied', surface: 'workflow_copy' },
+      },
+    ])
   })
 })

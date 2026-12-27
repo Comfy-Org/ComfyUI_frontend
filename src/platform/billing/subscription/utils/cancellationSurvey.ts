@@ -1,6 +1,6 @@
 import type {
   InAppSurveyEvent,
-  InAppSurveyStage
+  InAppSurveyStage,
 } from '@comfyorg/telemetry/types'
 
 export const CANCELLATION_REASONS = [
@@ -8,7 +8,7 @@ export const CANCELLATION_REASONS = [
   'notUsingEnough',
   'missingFeatures',
   'switchingTools',
-  'somethingElse'
+  'somethingElse',
 ] as const
 
 export type CancellationReason = (typeof CANCELLATION_REASONS)[number]
@@ -31,12 +31,12 @@ const REASON_CHOICES: Record<CancellationReason, string> = {
   notUsingEnough: 'Not using it enough',
   missingFeatures: 'Missing features or models',
   switchingTools: 'Switching to another tool',
-  somethingElse: 'Something else'
+  somethingElse: 'Something else',
 }
 
 function surveyResponses({
   reason,
-  comment
+  comment,
 }: CancellationSurveyAnswers): Record<string, string> {
   const responses: Record<string, string> = {}
   if (reason) responses[REASON_QUESTION_ID] = REASON_CHOICES[reason]
@@ -46,7 +46,7 @@ function surveyResponses({
 }
 
 function experimentProperties(
-  experimentVariant: string | undefined
+  experimentVariant: string | undefined,
 ): Record<string, string> {
   return experimentVariant ? { experiment_variant: experimentVariant } : {}
 }
@@ -57,7 +57,7 @@ export function cancellationSurveyShownEvent(options: {
 }): InAppSurveyEvent {
   return {
     surveyId: options.surveyId,
-    properties: experimentProperties(options.experimentVariant)
+    properties: experimentProperties(options.experimentVariant),
   }
 }
 
@@ -70,15 +70,15 @@ export function cancellationSurveyExitEvent(options: {
   const responses = surveyResponses(options.answers)
   const properties = {
     outcome: options.exit,
-    ...experimentProperties(options.experimentVariant)
+    ...experimentProperties(options.experimentVariant),
   }
   if (Object.keys(responses).length === 0)
     return {
       stage: 'dismissed',
-      event: { surveyId: options.surveyId, properties }
+      event: { surveyId: options.surveyId, properties },
     }
   return {
     stage: 'sent',
-    event: { surveyId: options.surveyId, responses, properties }
+    event: { surveyId: options.surveyId, responses, properties },
   }
 }

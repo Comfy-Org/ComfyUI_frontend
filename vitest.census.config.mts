@@ -5,8 +5,8 @@ import base from './vite.config.mts'
 const merged = mergeConfig(base, {
   test: {
     coverage: { enabled: false },
-    retry: 0
-  }
+    retry: 0,
+  },
 })
 
 merged.test.projects = undefined

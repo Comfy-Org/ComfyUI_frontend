@@ -6,7 +6,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getBuildTimeComfyCloudBaseUrl } from '@/config/comfyApi'
 import {
   bindLocalOpenOnCloudGrant,
-  startLocalOpenOnCloudRollout
+  startLocalOpenOnCloudRollout,
 } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { api } from '@/scripts/api'
@@ -16,12 +16,12 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const allowed = {
   open_on_cloud_enabled: true,
-  open_on_cloud_use_local_agent_enabled: true
+  open_on_cloud_use_local_agent_enabled: true,
 }
 
 const denied = {
   open_on_cloud_enabled: false,
-  open_on_cloud_use_local_agent_enabled: false
+  open_on_cloud_use_local_agent_enabled: false,
 }
 
 function deferredResponse() {
@@ -35,7 +35,7 @@ function deferredResponse() {
 function timedOutBody(): Response {
   const response = Response.json(allowed)
   vi.spyOn(response, 'json').mockRejectedValue(
-    new DOMException('Body read timed out', 'AbortError')
+    new DOMException('Body read timed out', 'AbortError'),
   )
   return response
 }
@@ -45,25 +45,25 @@ function start(getCredential?: () => Promise<string | undefined>) {
   const getToken = getCredential ?? (async () => userId.value)
   onTestFinished(startLocalOpenOnCloudRollout(() => userId.value, getToken))
   vi.mocked(api.getServerFeature).mockImplementation(
-    (_path, defaultValue) => defaultValue
+    (_path, defaultValue) => defaultValue,
   )
   useRemoteConfigStore().acceptConfig(
     { comfy_cloud_base_url: 'https://runtime.example.com' },
-    false
+    false,
   )
   const { flags } = useFeatureFlags()
   return {
     userId,
     visible: () => [
       flags.openOnCloudEnabled,
-      flags.openOnCloudUseLocalAgentEnabled
-    ]
+      flags.openOnCloudUseLocalAgentEnabled,
+    ],
   }
 }
 
 it('shows the public Cloud button using the existing flag without a signed-in account', async () => {
   vi.mocked(fetch).mockResolvedValueOnce(
-    Response.json({ ...denied, open_on_cloud_enabled: true })
+    Response.json({ ...denied, open_on_cloud_enabled: true }),
   )
   const { visible } = start()
 
@@ -71,18 +71,18 @@ it('shows the public Cloud button using the existing flag without a signed-in ac
   expect(useFeatureFlags().flags.openOnCloudModelUploadEnabled).toBe(false)
   expect(fetch).toHaveBeenCalledExactlyOnceWith(
     new URL('/api/features', getBuildTimeComfyCloudBaseUrl()),
-    expect.objectContaining({ credentials: 'omit', headers: undefined })
+    expect.objectContaining({ credentials: 'omit', headers: undefined }),
   )
 })
 
 it('allows model uploads only when their dedicated rollout is enabled', async () => {
   vi.mocked(fetch).mockResolvedValueOnce(
-    Response.json({ ...allowed, open_on_cloud_model_upload_enabled: true })
+    Response.json({ ...allowed, open_on_cloud_model_upload_enabled: true }),
   )
   start()
 
   await vi.waitFor(() =>
-    expect(useFeatureFlags().flags.openOnCloudModelUploadEnabled).toBe(true)
+    expect(useFeatureFlags().flags.openOnCloudModelUploadEnabled).toBe(true),
   )
 })
 
@@ -94,7 +94,7 @@ it('keeps navigation available and refuses new bytes without an upload grant', a
 
   expect(useFeatureFlags().flags.openOnCloudModelUploadEnabled).toBe(false)
   await expect(
-    bindLocalOpenOnCloudGrant().allowsModelTransfer({ refresh: true })
+    bindLocalOpenOnCloudGrant().allowsModelTransfer({ refresh: true }),
   ).resolves.toBe(false)
   expect(reportError).not.toHaveBeenCalled()
 })
@@ -102,17 +102,17 @@ it('keeps navigation available and refuses new bytes without an upload grant', a
 it('reports a malformed upload grant and withdraws the prior rollout', async () => {
   vi.mocked(fetch)
     .mockResolvedValueOnce(
-      Response.json({ ...allowed, open_on_cloud_model_upload_enabled: true })
+      Response.json({ ...allowed, open_on_cloud_model_upload_enabled: true }),
     )
     .mockResolvedValueOnce(
-      Response.json({ ...allowed, open_on_cloud_model_upload_enabled: 'true' })
+      Response.json({ ...allowed, open_on_cloud_model_upload_enabled: 'true' }),
     )
   const { visible } = start()
   const { flags } = useFeatureFlags()
   await vi.waitFor(() => expect(flags.openOnCloudModelUploadEnabled).toBe(true))
 
   await expect(
-    bindLocalOpenOnCloudGrant().allowsModelTransfer({ refresh: true })
+    bindLocalOpenOnCloudGrant().allowsModelTransfer({ refresh: true }),
   ).resolves.toBe(false)
   expect(visible()).toEqual([false, false])
   expect(flags.openOnCloudModelUploadEnabled).toBe(false)
@@ -120,23 +120,23 @@ it('reports a malformed upload grant and withdraws the prior rollout', async () 
     expect.objectContaining({
       issues: expect.arrayContaining([
         expect.objectContaining({
-          path: ['open_on_cloud_model_upload_enabled']
-        })
-      ])
+          path: ['open_on_cloud_model_upload_enabled'],
+        }),
+      ]),
     }),
     expect.objectContaining({
-      errorType: 'error_loading_open_on_cloud_rollout_parse'
-    })
+      errorType: 'error_loading_open_on_cloud_rollout_parse',
+    }),
   )
 })
 
 it('disables model transfers when the parent grant is withdrawn', async () => {
   vi.mocked(fetch)
     .mockResolvedValueOnce(
-      Response.json({ ...allowed, open_on_cloud_model_upload_enabled: true })
+      Response.json({ ...allowed, open_on_cloud_model_upload_enabled: true }),
     )
     .mockResolvedValueOnce(
-      Response.json({ ...denied, open_on_cloud_model_upload_enabled: true })
+      Response.json({ ...denied, open_on_cloud_model_upload_enabled: true }),
     )
   start()
   const { flags } = useFeatureFlags()
@@ -172,7 +172,7 @@ it('refreshes upload availability for a signed-in account when the editor regain
     .mockResolvedValueOnce(Response.json(denied))
     .mockResolvedValueOnce(Response.json(allowed))
     .mockResolvedValueOnce(
-      Response.json({ ...allowed, open_on_cloud_model_upload_enabled: true })
+      Response.json({ ...allowed, open_on_cloud_model_upload_enabled: true }),
     )
   const { userId, visible } = start()
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
@@ -204,8 +204,8 @@ it('renders both served flags for the current account and clears them on identit
     new URL('/api/features', getBuildTimeComfyCloudBaseUrl()),
     expect.objectContaining({
       headers: { Authorization: 'Bearer employee-token' },
-      redirect: 'error'
-    })
+      redirect: 'error',
+    }),
   )
 
   userId.value = 'other-token'
@@ -214,8 +214,8 @@ it('renders both served flags for the current account and clears them on identit
   otherAccount.resolve(
     Response.json({
       open_on_cloud_enabled: true,
-      open_on_cloud_use_local_agent_enabled: false
-    })
+      open_on_cloud_use_local_agent_enabled: false,
+    }),
   )
   await vi.waitFor(() => expect(visible()).toEqual([true, false]))
   userId.value = undefined
@@ -289,7 +289,7 @@ it.for(['online', 'focus'])(
 
     await vi.waitFor(() => expect(visible()).toEqual([true, true]))
     expect(fetch).toHaveBeenCalledTimes(5)
-  }
+  },
 )
 
 it('retries startup when Cloud sends headers but reading the body times out', async () => {
@@ -360,7 +360,7 @@ it('lets the same account retry a rollout after its credential deadline', async 
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
   userId.value = 'employee'
   await vi.waitFor(() =>
-    expect(useFeatureFlags().flags.openOnCloudModelUploadEnabled).toBe(true)
+    expect(useFeatureFlags().flags.openOnCloudModelUploadEnabled).toBe(true),
   )
   const authorization = bindLocalOpenOnCloudGrant()
   const deadline = new AbortController()
@@ -379,8 +379,8 @@ it('lets the same account retry a rollout after its credential deadline', async 
   expect(fetch).toHaveBeenLastCalledWith(
     expect.any(URL),
     expect.objectContaining({
-      headers: { Authorization: 'Bearer fresh-token' }
-    })
+      headers: { Authorization: 'Bearer fresh-token' },
+    }),
   )
 })
 
@@ -437,19 +437,19 @@ it('revalidates a signed-out handoff using the anonymous Cloud rollout', async (
   expect(visible()).toEqual([false, false])
   expect(fetch).toHaveBeenLastCalledWith(
     new URL('/api/features', getBuildTimeComfyCloudBaseUrl()),
-    expect.objectContaining({ credentials: 'omit', headers: undefined })
+    expect.objectContaining({ credentials: 'omit', headers: undefined }),
   )
 })
 
 it.for([
   {
     name: 'a fetch that never reached Cloud',
-    cause: new TypeError('Failed to fetch')
+    cause: new TypeError('Failed to fetch'),
   },
   {
     name: 'a request timeout',
-    cause: new DOMException('signal timed out', 'TimeoutError')
-  }
+    cause: new DOMException('signal timed out', 'TimeoutError'),
+  },
 ])(
   'reports $name once per page, scoped to the network kind',
   async ({ cause }) => {
@@ -463,10 +463,10 @@ it.for([
       expect.objectContaining({
         errorType: 'error_loading_open_on_cloud_rollout_network',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded', failureKind: 'network' }
-      })
+        tags: { outcome: 'degraded', failureKind: 'network' },
+      }),
     )
-  }
+  },
 )
 
 it('sends a Cloud server failure to Sentry once per page, scoped to its status', async () => {
@@ -480,8 +480,8 @@ it('sends a Cloud server failure to Sentry once per page, scoped to its status',
     expect.objectContaining({
       errorType: 'error_loading_open_on_cloud_rollout_http_503',
       sentryMode: 'once_per_page',
-      tags: { outcome: 'degraded', failureKind: 'http', httpStatus: 503 }
-    })
+      tags: { outcome: 'degraded', failureKind: 'http', httpStatus: 503 },
+    }),
   )
 })
 
@@ -503,12 +503,12 @@ it('reports a missing credential once per account however often the window regai
   expect(getToken).toHaveBeenCalledTimes(12)
   expect(reportError).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
-      message: 'Cloud rollout credential unavailable'
+      message: 'Cloud rollout credential unavailable',
     }),
     expect.objectContaining({
       errorType: 'error_loading_open_on_cloud_rollout_credential',
-      tags: { outcome: 'degraded', failureKind: 'credential' }
-    })
+      tags: { outcome: 'degraded', failureKind: 'credential' },
+    }),
   )
 })
 
@@ -540,7 +540,7 @@ it('still sends a credential failure to Sentry, in its own kind', async () => {
     expect.objectContaining({
       errorType: 'error_loading_open_on_cloud_rollout_unknown',
       sentryMode: 'once_per_page',
-      tags: { outcome: 'degraded', failureKind: 'unknown' }
-    })
+      tags: { outcome: 'degraded', failureKind: 'unknown' },
+    }),
   )
 })

@@ -11,17 +11,17 @@ describe('NodeBadges', () => {
           { kind: 'core', badges: [{ text: '#1' }, { text: 'BETA' }] },
           {
             kind: 'source',
-            badges: [{ text: '', cssIcon: 'icon-[comfy--comfy-c]' }]
-          }
-        ]
-      }
+            badges: [{ text: '', cssIcon: 'icon-[comfy--comfy-c]' }],
+          },
+        ],
+      },
     })
 
     const coreBadge = screen.getByText('BETA')
     const comfyBadge = screen.getByTestId('node-badge-group-source')
     expect(
       coreBadge.compareDocumentPosition(comfyBadge) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
@@ -31,10 +31,10 @@ describe('NodeBadges', () => {
         groups: [
           {
             kind: 'credits',
-            badges: [{ text: '0.25 credits / image' }]
-          }
-        ]
-      }
+            badges: [{ text: '0.25 credits / image' }],
+          },
+        ],
+      },
     })
 
     expect(screen.getByText('0.25 credits / image')).toBeVisible()

@@ -1,16 +1,15 @@
-import { render, screen } from '@testing-library/vue'
+import type { SingleSelectProps } from '@comfyorg/design-system/lib/single-select/types'
+import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 import userEvent from '@testing-library/user-event'
-import type { ComponentProps } from 'vue-component-type-helpers'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { nextTick, ref } from 'vue'
-
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
-import type { SingleSelectProps } from '@comfyorg/design-system/lib/single-select/types'
+import type { ComponentProps } from 'vue-component-type-helpers'
 
 const options = [
   { name: 'Option A', value: 'a' },
   { name: 'Option B', value: 'b' },
-  { name: 'Option C', value: 'c' }
+  { name: 'Option C', value: 'c' },
 ]
 
 function dispatchEscape(element: Element) {
@@ -18,8 +17,8 @@ function dispatchEscape(element: Element) {
     new KeyboardEvent('keydown', {
       key: 'Escape',
       code: 'Escape',
-      bubbles: true
-    })
+      bubbles: true,
+    }),
   )
 }
 
@@ -29,7 +28,7 @@ function findContentElement(): HTMLElement | null {
 
 function renderInParent(
   modelValue?: string,
-  singleSelectProps: Partial<ComponentProps<typeof SingleSelect>> = {}
+  singleSelectProps: Partial<ComponentProps<typeof SingleSelect>> = {},
 ) {
   const parentEscapeCount = { value: 0 }
 
@@ -44,13 +43,13 @@ function renderInParent(
         extraProps: singleSelectProps,
         onEsc: () => {
           parentEscapeCount.value++
-        }
+        },
       }
-    }
+    },
   }
 
   const { unmount } = render(Parent, {
-    container: document.body.appendChild(document.createElement('div'))
+    container: document.body.appendChild(document.createElement('div')),
   })
 
   return { unmount, parentEscapeCount }
@@ -65,8 +64,8 @@ async function openSelect(triggerEl: HTMLElement) {
     new PointerEvent('pointerdown', {
       button: 0,
       pointerType: 'mouse',
-      bubbles: true
-    })
+      bubbles: true,
+    }),
   )
   await nextTick()
   if (triggerEl.dataset.state === 'closed') {
@@ -109,13 +108,13 @@ describe('SingleSelect', () => {
         accessibleLabel: 'Choose an option',
         searchable,
         options,
-        modelValue: undefined
+        modelValue: undefined,
       } satisfies SingleSelectProps & { modelValue: undefined }
       render(SingleSelect, { props })
       await openSelect(screen.getByLabelText('Choose an option'))
       expect(screen.getByRole('option', { name: 'Option A' })).toBeVisible()
       expect(screen.queryByRole('combobox', { name: 'Search' })).toBeNull()
-    }
+    },
   )
 
   it('renders caller search and empty text without an i18n plugin', async () => {
@@ -129,11 +128,11 @@ describe('SingleSelect', () => {
         accessibleLabel: 'Choisir une catégorie',
         searchLabel: 'Rechercher',
         searchPlaceholder: 'Rechercher...',
-        emptyText: 'Aucun résultat'
-      }
+        emptyText: 'Aucun résultat',
+      },
     })
     await openSelect(
-      screen.getByRole('button', { name: 'Choisir une catégorie' })
+      screen.getByRole('button', { name: 'Choisir une catégorie' }),
     )
     const searchInput = screen.getByRole('combobox', { name: 'Rechercher' })
     expect(searchInput).toHaveAttribute('placeholder', 'Rechercher...')
@@ -152,7 +151,7 @@ describe('SingleSelect', () => {
 
     expect(screen.getByRole('option', { name: 'Option C' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('option', { name: 'Option A' })
+      screen.queryByRole('option', { name: 'Option A' }),
     ).not.toBeInTheDocument()
 
     unmount()
@@ -171,7 +170,7 @@ describe('SingleSelect', () => {
     await openSelect(screen.getByLabelText('Pick'))
     expect(screen.getByRole('option', { name: 'Option C' })).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
 
     unmount()
@@ -237,7 +236,7 @@ describe('SingleSelect', () => {
   it('opens above a dialog already in the document', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
     const { unmount } = renderInParent()
@@ -247,7 +246,7 @@ describe('SingleSelect', () => {
     const content = findContentElement()
     expect(content).not.toBeNull()
     expect(dialog.compareDocumentPosition(content!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     unmount()
@@ -256,11 +255,11 @@ describe('SingleSelect', () => {
   it('opens above a dialog even when the caller passes its own contentStyle z-index', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
     const { unmount } = renderInParent(undefined, {
-      contentStyle: { zIndex: 3000 }
+      contentStyle: { zIndex: 3000 },
     })
 
     await openSelect(screen.getByLabelText('Pick'))
@@ -268,7 +267,7 @@ describe('SingleSelect', () => {
     const content = findContentElement()
     expect(content).not.toBeNull()
     expect(dialog.compareDocumentPosition(content!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     unmount()
@@ -282,9 +281,9 @@ describe('SingleSelect', () => {
         label: 'Pick',
         accessibleLabel: 'Pick',
         searchLabel: 'Search',
-        emptyText: 'No results found'
+        emptyText: 'No results found',
       },
-      attrs: { class: 'bg-transparent' }
+      attrs: { class: 'bg-transparent' },
     })
 
     const trigger = screen.getByRole('combobox')
@@ -297,7 +296,7 @@ describe('SingleSelect', () => {
   describe('Escape key propagation', () => {
     it('stops Escape from propagating to parent when popover is open', async () => {
       const { unmount, parentEscapeCount } = renderInParent(undefined, {
-        searchable: true
+        searchable: true,
       })
 
       const trigger = screen.getByLabelText('Pick')

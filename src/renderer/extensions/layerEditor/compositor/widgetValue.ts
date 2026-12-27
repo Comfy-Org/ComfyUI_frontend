@@ -6,7 +6,7 @@ export function emptyCompositorWidgetValue(): CompositorWidgetValue {
 }
 
 export function isCompositorWidgetValue(
-  value: unknown
+  value: unknown,
 ): value is CompositorWidgetValue {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

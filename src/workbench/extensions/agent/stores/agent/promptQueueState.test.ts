@@ -8,14 +8,14 @@ import type {
   PromptQueueDraft,
   PromptQueueEvent,
   PromptQueueItem,
-  PromptQueueState
+  PromptQueueState,
 } from './promptQueueState'
 import {
   emptyPromptQueue,
   nextPromptQueueItem,
   queuedNodesFor,
   reducePromptQueue,
-  visiblePromptQueueItems
+  visiblePromptQueueItems,
 } from './promptQueueState'
 
 function prompt(text: string): ComposerPrompt {
@@ -34,13 +34,13 @@ function item(id: string, text = id): PromptQueueItem {
     prompt: prompt(text),
     references: [],
     nodes: [],
-    target: null
+    target: null,
   }
 }
 
 function apply(
   events: PromptQueueEvent[],
-  initial: PromptQueueState = emptyPromptQueue()
+  initial: PromptQueueState = emptyPromptQueue(),
 ): PromptQueueState {
   return events.reduce(reducePromptQueue, initial)
 }
@@ -49,7 +49,7 @@ describe('reducePromptQueue', () => {
   it('appends queued items in submission order', () => {
     const state = apply([
       { type: 'enqueued', item: item('a', 'first') },
-      { type: 'enqueued', item: item('b', 'second') }
+      { type: 'enqueued', item: item('b', 'second') },
     ])
 
     expect(state.items.map((entry) => entry.text)).toEqual(['first', 'second'])
@@ -61,13 +61,13 @@ describe('reducePromptQueue', () => {
     const afterStart = apply([
       { type: 'enqueued', item: item('a') },
       { type: 'enqueued', item: item('b') },
-      { type: 'started', id: 'a' }
+      { type: 'started', id: 'a' },
     ])
     expect(nextPromptQueueItem(afterStart)).toBeUndefined()
 
     const afterFinish = reducePromptQueue(afterStart, {
       type: 'finished',
-      id: 'a'
+      id: 'a',
     })
     expect(afterFinish.items.map((entry) => entry.id)).toEqual(['b'])
     expect(afterFinish.runningId).toBeNull()
@@ -78,13 +78,13 @@ describe('reducePromptQueue', () => {
     const queued = apply([{ type: 'enqueued', item: item('a') }])
 
     expect(reducePromptQueue(queued, { type: 'started', id: 'missing' })).toBe(
-      queued
+      queued,
     )
     expect(
       reducePromptQueue(
         { ...queued, runningId: 'a' },
-        { type: 'started', id: 'b' }
-      )
+        { type: 'started', id: 'b' },
+      ),
     ).toEqual({ ...queued, runningId: 'a' })
   })
 
@@ -93,13 +93,13 @@ describe('reducePromptQueue', () => {
       { type: 'enqueued', item: item('a') },
       { type: 'enqueued', item: item('b', 'waiting') },
       { type: 'started', id: 'a' },
-      { type: 'editStarted', id: 'b', draft: draft('unsent') }
+      { type: 'editStarted', id: 'b', draft: draft('unsent') },
     ])
 
     expect(state.editingId).toBe('b')
     expect(state.draft).toEqual(draft('unsent'))
     expect(visiblePromptQueueItems(state).map((entry) => entry.id)).toEqual([
-      'a'
+      'a',
     ])
     expect(state.items.map((entry) => entry.id)).toEqual(['a', 'b'])
   })
@@ -110,16 +110,16 @@ describe('reducePromptQueue', () => {
       { type: 'enqueued', item: item('b') },
       { type: 'enqueued', item: item('c') },
       { type: 'started', id: 'a' },
-      { type: 'editStarted', id: 'b', draft: draft('draft') }
+      { type: 'editStarted', id: 'b', draft: draft('draft') },
     ])
     expect(reducePromptQueue(editing, { type: 'started', id: 'b' })).toEqual(
-      editing
+      editing,
     )
 
     const afterA = reducePromptQueue(editing, { type: 'finished', id: 'a' })
     expect(nextPromptQueueItem(afterA)?.id).toBe('c')
     expect(visiblePromptQueueItems(afterA).map((entry) => entry.id)).toEqual([
-      'c'
+      'c',
     ])
   })
 
@@ -128,7 +128,7 @@ describe('reducePromptQueue', () => {
       { type: 'enqueued', item: item('a') },
       { type: 'enqueued', item: item('b', 'old') },
       { type: 'editStarted', id: 'b', draft: draft('keep me') },
-      { type: 'editSubmitted', item: item('b', 'revised') }
+      { type: 'editSubmitted', item: item('b', 'revised') },
     ])
 
     expect(submitted.editingId).toBeNull()
@@ -138,24 +138,24 @@ describe('reducePromptQueue', () => {
   })
 
   it('restores the unchanged item to its original position on cancel', () => {
-    const cancelled = apply([
+    const canceled = apply([
       { type: 'enqueued', item: item('a') },
       { type: 'enqueued', item: item('b') },
       { type: 'enqueued', item: item('c') },
       { type: 'editStarted', id: 'b', draft: draft('keep me') },
-      { type: 'editCancelled' }
+      { type: 'editCancelled' },
     ])
 
-    expect(cancelled.editingId).toBeNull()
-    expect(cancelled.draft).toBeNull()
-    expect(cancelled.items.map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
-    expect(nextPromptQueueItem(cancelled)?.id).toBe('a')
+    expect(canceled.editingId).toBeNull()
+    expect(canceled.draft).toBeNull()
+    expect(canceled.items.map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
+    expect(nextPromptQueueItem(canceled)?.id).toBe('a')
   })
 
   it('does not start edit on the active item', () => {
     const running = apply([
       { type: 'enqueued', item: item('a') },
-      { type: 'started', id: 'a' }
+      { type: 'started', id: 'a' },
     ])
     const draftState = draft('keep')
 
@@ -163,8 +163,8 @@ describe('reducePromptQueue', () => {
       reducePromptQueue(running, {
         type: 'editStarted',
         id: 'a',
-        draft: draftState
-      })
+        draft: draftState,
+      }),
     ).toBe(running)
   })
 
@@ -174,7 +174,7 @@ describe('reducePromptQueue', () => {
       { type: 'enqueued', item: item('b') },
       { type: 'enqueued', item: item('c') },
       { type: 'started', id: 'a' },
-      { type: 'deleted', id: 'b' }
+      { type: 'deleted', id: 'b' },
     ])
 
     expect(state.items.map((entry) => entry.id)).toEqual(['a', 'c'])
@@ -184,30 +184,30 @@ describe('reducePromptQueue', () => {
   it('does not delete the active item or the item being edited', () => {
     const running = apply([
       { type: 'enqueued', item: item('a') },
-      { type: 'started', id: 'a' }
+      { type: 'started', id: 'a' },
     ])
     expect(reducePromptQueue(running, { type: 'deleted', id: 'a' })).toBe(
-      running
+      running,
     )
 
     const editing = apply([
       { type: 'enqueued', item: item('a') },
       { type: 'enqueued', item: item('b') },
-      { type: 'editStarted', id: 'b', draft: draft('keep') }
+      { type: 'editStarted', id: 'b', draft: draft('keep') },
     ])
     expect(reducePromptQueue(editing, { type: 'deleted', id: 'b' })).toBe(
-      editing
+      editing,
     )
   })
 
   it('toggles expanded and clears back to the empty queue', () => {
     const collapsed = apply([
       { type: 'enqueued', item: item('a') },
-      { type: 'toggled' }
+      { type: 'toggled' },
     ])
     expect(collapsed.expanded).toBe(false)
     expect(reducePromptQueue(collapsed, { type: 'cleared' })).toEqual(
-      emptyPromptQueue()
+      emptyPromptQueue(),
     )
   })
 })

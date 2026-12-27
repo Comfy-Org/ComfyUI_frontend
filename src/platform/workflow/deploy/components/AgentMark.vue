@@ -44,7 +44,7 @@ import { useId } from 'vue'
 import {
   CLAUDE_MARK_PATH,
   CODEX_GRADIENT_STOPS,
-  CODEX_MARK_PATH
+  CODEX_MARK_PATH,
 } from '@/platform/workflow/deploy/components/agentMarkPaths'
 
 const { agent } = defineProps<{

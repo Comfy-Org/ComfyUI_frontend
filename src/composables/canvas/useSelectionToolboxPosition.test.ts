@@ -1,32 +1,32 @@
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
-import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
 import {
   LGraph,
   LGraphGroup,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/scripts/app'))
 
 vi.mock<unknown>(import('@/composables/useVueFeatureFlags'), () => ({
   useVueFeatureFlags: () => ({
-    shouldRenderVueNodes: { value: false }
-  })
+    shouldRenderVueNodes: { value: false },
+  }),
 }))
 
 function addNode(graph: LGraph, x: number, y: number): LGraphNode {
@@ -72,7 +72,7 @@ describe('useSelectionToolboxPosition', () => {
         toolbox = toolboxRef.value
         visible = useSelectionToolboxPosition(toolboxRef, lift).visible
         return () => h('div')
-      }
+      },
     })
 
     const wrapper = render(TestHarness)
@@ -150,17 +150,17 @@ describe('useSelectionToolboxPosition', () => {
     node.pos = [100, 400]
     await vi.waitFor(() =>
       expect(toolboxOffset(toolbox).y).toBe(
-        190 - LiteGraph.NODE_TITLE_HEIGHT - 51
-      )
+        190 - LiteGraph.NODE_TITLE_HEIGHT - 51,
+      ),
     )
 
     lift.value = 0
     await nextTick()
     expect(toolboxOffset(toolbox).y).toBe(
-      190 - LiteGraph.NODE_TITLE_HEIGHT - 51
+      190 - LiteGraph.NODE_TITLE_HEIGHT - 51,
     )
     await vi.waitFor(() =>
-      expect(toolboxOffset(toolbox).y).toBe(390 - LiteGraph.NODE_TITLE_HEIGHT)
+      expect(toolboxOffset(toolbox).y).toBe(390 - LiteGraph.NODE_TITLE_HEIGHT),
     )
     unmount()
   })
@@ -173,8 +173,8 @@ describe('useSelectionToolboxPosition', () => {
     lift.value = 51
     await vi.waitFor(() =>
       expect(toolboxOffset(toolbox).y).toBe(
-        190 - LiteGraph.NODE_TITLE_HEIGHT - 51
-      )
+        190 - LiteGraph.NODE_TITLE_HEIGHT - 51,
+      ),
     )
 
     lift.value = 0
@@ -183,13 +183,13 @@ describe('useSelectionToolboxPosition', () => {
     await nextTick()
 
     expect(toolboxOffset(toolbox).y).toBeGreaterThanOrEqual(
-      590 - LiteGraph.NODE_TITLE_HEIGHT - 51
+      590 - LiteGraph.NODE_TITLE_HEIGHT - 51,
     )
     expect(toolboxOffset(toolbox).y).toBeLessThanOrEqual(
-      590 - LiteGraph.NODE_TITLE_HEIGHT
+      590 - LiteGraph.NODE_TITLE_HEIGHT,
     )
     await vi.waitFor(() =>
-      expect(toolboxOffset(toolbox).y).toBe(590 - LiteGraph.NODE_TITLE_HEIGHT)
+      expect(toolboxOffset(toolbox).y).toBe(590 - LiteGraph.NODE_TITLE_HEIGHT),
     )
     unmount()
   })
@@ -220,7 +220,7 @@ describe('useSelectionToolboxPosition', () => {
     selectionStore.selection = {
       links: [link],
       anchorX: 300,
-      marquee: { x: 300, y: 200, width: 0, height: 0 }
+      marquee: { x: 300, y: 200, width: 0, height: 0 },
     }
     const { toolbox, unmount } = renderToolbox()
     lift.value = 51
@@ -230,7 +230,7 @@ describe('useSelectionToolboxPosition', () => {
     selectionStore.selection = {
       links: [link],
       anchorX: 350,
-      marquee: { x: 350, y: 600, width: 0, height: 0 }
+      marquee: { x: 350, y: 600, width: 0, height: 0 },
     }
     await nextTick()
 
@@ -247,8 +247,8 @@ describe('useSelectionToolboxPosition', () => {
     lift.value = 51
     await vi.waitFor(() =>
       expect(toolboxOffset(toolbox).y).toBe(
-        190 - LiteGraph.NODE_TITLE_HEIGHT - 51
-      )
+        190 - LiteGraph.NODE_TITLE_HEIGHT - 51,
+      ),
     )
 
     lift.value = 0
@@ -260,13 +260,13 @@ describe('useSelectionToolboxPosition', () => {
 
     expect(visible.value).toBe(true)
     expect(toolboxOffset(toolbox).y).toBeGreaterThanOrEqual(
-      390 - LiteGraph.NODE_TITLE_HEIGHT - 51
+      390 - LiteGraph.NODE_TITLE_HEIGHT - 51,
     )
     expect(toolboxOffset(toolbox).y).toBeLessThanOrEqual(
-      390 - LiteGraph.NODE_TITLE_HEIGHT
+      390 - LiteGraph.NODE_TITLE_HEIGHT,
     )
     await vi.waitFor(() =>
-      expect(toolboxOffset(toolbox).y).toBe(390 - LiteGraph.NODE_TITLE_HEIGHT)
+      expect(toolboxOffset(toolbox).y).toBe(390 - LiteGraph.NODE_TITLE_HEIGHT),
     )
     unmount()
   })
@@ -274,15 +274,15 @@ describe('useSelectionToolboxPosition', () => {
   it('settles back down after reduced motion is switched off mid-lift', async () => {
     const reducedMotion = Object.assign(new EventTarget(), {
       matches: false,
-      media: '(prefers-reduced-motion: reduce)'
+      media: '(prefers-reduced-motion: reduce)',
     })
     vi.spyOn(window, 'matchMedia').mockReturnValue(
-      fromPartial<MediaQueryList>(reducedMotion)
+      fromPartial<MediaQueryList>(reducedMotion),
     )
     const setReducedMotion = (matches: boolean) => {
       reducedMotion.matches = matches
       reducedMotion.dispatchEvent(
-        Object.assign(new Event('change'), { matches })
+        Object.assign(new Event('change'), { matches }),
       )
     }
     const node = addNode(graph, 100, 200)
@@ -291,8 +291,8 @@ describe('useSelectionToolboxPosition', () => {
     lift.value = 51
     await vi.waitFor(() =>
       expect(toolboxOffset(toolbox).y).toBe(
-        190 - LiteGraph.NODE_TITLE_HEIGHT - 51
-      )
+        190 - LiteGraph.NODE_TITLE_HEIGHT - 51,
+      ),
     )
 
     setReducedMotion(true)
@@ -303,7 +303,7 @@ describe('useSelectionToolboxPosition', () => {
     node.pos = [100, 400]
 
     await vi.waitFor(() =>
-      expect(toolboxOffset(toolbox).y).toBe(390 - LiteGraph.NODE_TITLE_HEIGHT)
+      expect(toolboxOffset(toolbox).y).toBe(390 - LiteGraph.NODE_TITLE_HEIGHT),
     )
     unmount()
   })

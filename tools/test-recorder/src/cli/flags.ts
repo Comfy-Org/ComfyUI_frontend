@@ -10,7 +10,7 @@ export interface ParsedArgs {
 export function parseFlags(
   args: string[],
   flagsTakingValue: readonly string[] = [],
-  booleanFlagsTakingValue: readonly string[] = []
+  booleanFlagsTakingValue: readonly string[] = [],
 ): ParsedArgs {
   const takesValue = new Set(flagsTakingValue)
   const takesBooleanValue = new Set(booleanFlagsTakingValue)
@@ -58,11 +58,11 @@ export function parseTags(value: string | undefined): string[] | undefined {
 /** Reads a strict boolean flag value and rejects malformed explicit values. */
 export function isFlagOn(
   value: string | undefined,
-  flagName = 'flag'
+  flagName = 'flag',
 ): boolean {
   if (value === undefined || value === 'false') return false
   if (value === 'true') return true
   throw new Error(
-    `Invalid --${flagName} value "${value}". Use --${flagName}, --${flagName}=true, or --${flagName}=false.`
+    `Invalid --${flagName} value "${value}". Use --${flagName}, --${flagName}=true, or --${flagName}=false.`,
   )
 }

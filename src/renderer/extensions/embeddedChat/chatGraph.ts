@@ -60,8 +60,8 @@ export function chatTurn(output: ComfyApiWorkflow, chatId: string) {
     ok: true as const,
     generatorId,
     output: Object.fromEntries(
-      Object.entries(output).filter(([id]) => keep.has(id))
-    )
+      Object.entries(output).filter(([id]) => keep.has(id)),
+    ),
   }
 }
 
@@ -69,7 +69,7 @@ function wireChatInput(
   target: LGraphNode,
   inputName: string,
   source: LGraphNode | null,
-  outputSlot: number
+  outputSlot: number,
 ) {
   const slot = target.findInputSlot(inputName)
   if (slot < 0) return
@@ -89,7 +89,7 @@ function wireChatInput(
 function canRewire(
   link: LLink,
   id: LGraphNode['id'] | undefined,
-  slot: number
+  slot: number,
 ) {
   return (
     automaticLinks.has(link) &&

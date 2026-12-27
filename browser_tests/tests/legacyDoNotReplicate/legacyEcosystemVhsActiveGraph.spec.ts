@@ -1,7 +1,6 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/ecosystemSimulacraFixture'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
 import {
   activeRootId,
   addPreMatchTypeVhsUnbatch,
@@ -12,9 +11,10 @@ import {
   queueUnbatchTypeChange,
   readEcosystemSimulacra,
   releaseHeldTimers,
-  startLatentPreviewOnNode
+  startLatentPreviewOnNode,
 } from '@e2e/fixtures/utils/ecosystemSimulacra'
 import { switchToWorkflowTab } from '@e2e/fixtures/utils/legacyGraphInstancePatches'
+import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
 
 test.describe('pre-MatchType VHS installed', { tag: '@canvas' }, () => {
   test.beforeEach(async ({ page }) => {
@@ -22,7 +22,7 @@ test.describe('pre-MatchType VHS installed', { tag: '@canvas' }, () => {
   })
 
   test('warns once that VideoHelperSuite needs an update', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const warning = comfyPage.toast.withText('Update ComfyUI-VideoHelperSuite')
 
@@ -57,7 +57,7 @@ test.describe('VHS callbacks that read app.graph', { tag: '@canvas' }, () => {
         expect
           .soft(owning, 'workflow that queued the change drops its output link')
           .toBe(1)
-      }
+      },
     )
   })
 
@@ -67,7 +67,7 @@ test.describe('VHS callbacks that read app.graph', { tag: '@canvas' }, () => {
       async ({ comfyPage }) => {
         await comfyPage.settings.setSetting(
           'DevTools.Simulacra.LatentPreview',
-          true
+          true,
         )
         await comfyPage.workflow.newBlankWorkflow()
         const nodeId = String((await comfyPage.nodeOps.addNode('KSampler')).id)
@@ -81,13 +81,13 @@ test.describe('VHS callbacks that read app.graph', { tag: '@canvas' }, () => {
 
         await comfyPage.settings.setSetting(
           'DevTools.Simulacra.LatentPreview',
-          false
+          false,
         )
 
         await expect
           .poll(() => latentPreviewWidgetsByOpenWorkflow(comfyPage, nodeId))
           .toEqual([false, false, false])
-      }
+      },
     )
   })
 
@@ -108,10 +108,11 @@ test.describe('VHS callbacks that read app.graph', { tag: '@canvas' }, () => {
 
         await expect
           .poll(
-            async () => (await readEcosystemSimulacra(comfyPage)).promptExecuted
+            async () =>
+              (await readEcosystemSimulacra(comfyPage)).promptExecuted,
           )
           .toEqual([queued])
-      }
+      },
     )
   })
 })

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   createTestCanvasElement,
-  setIntrinsicCanvasLayout
+  setIntrinsicCanvasLayout,
 } from '@/utils/__tests__/canvasTestUtils'
 
 describe('LGraphCanvas.resize', () => {
@@ -16,13 +16,13 @@ describe('LGraphCanvas.resize', () => {
     const parent = document.createElement('div')
     Object.defineProperties(parent, {
       offsetWidth: { get: () => parentSize.width },
-      offsetHeight: { get: () => parentSize.height }
+      offsetHeight: { get: () => parentSize.height },
     })
     const element = createTestCanvasElement()
     parent.append(element)
     const canvas = new LGraphCanvas(element, new LGraph(), {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     return { canvas, parentSize }
   }
@@ -40,7 +40,7 @@ describe('LGraphCanvas.resize', () => {
       '1000px',
       '700px',
       2000,
-      1400
+      1400,
     ])
   })
 
@@ -57,7 +57,7 @@ describe('LGraphCanvas.resize', () => {
       rect.width,
       rect.height,
       canvas.canvas.width,
-      canvas.canvas.height
+      canvas.canvas.height,
     ]).toEqual([800, 600, 1600, 1200])
   })
 
@@ -73,7 +73,7 @@ describe('LGraphCanvas.resize', () => {
       '75%',
       '50vh',
       1600,
-      1200
+      1200,
     ])
   })
 
@@ -87,7 +87,7 @@ describe('LGraphCanvas.resize', () => {
       '800px',
       '600px',
       1600,
-      1200
+      1200,
     ])
   })
 
@@ -103,7 +103,7 @@ describe('LGraphCanvas.resize', () => {
       canvas.canvas.style.width,
       canvas.canvas.style.height,
       canvas.canvas.width,
-      canvas.canvas.height
+      canvas.canvas.height,
     ]).toEqual(['1000px', '700px', 2000, 1400])
   })
 
@@ -126,7 +126,7 @@ describe('LGraphCanvas.resize', () => {
     vi.stubGlobal('devicePixelRatio', 1)
     const { canvas } = createParentSizedCanvas()
     vi.spyOn(canvas.canvas, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 800, 600)
+      new DOMRect(0, 0, 800, 600),
     )
     canvas.canvas.width = 800
     canvas.canvas.height = 600
@@ -138,7 +138,7 @@ describe('LGraphCanvas.resize', () => {
     expect([canvas.dirty_canvas, canvas.dirty_bgcanvas]).toEqual([true, true])
     expect([canvas.canvas.style.width, canvas.canvas.style.height]).toEqual([
       '',
-      ''
+      '',
     ])
   })
 

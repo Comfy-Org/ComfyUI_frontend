@@ -14,8 +14,8 @@ export class TypeformEmbed {
     await this.page.route(TYPEFORM_SCRIPT, (route) =>
       route.fulfill({
         contentType: 'application/javascript',
-        body: 'window.tf = { load: () => {} }'
-      })
+        body: 'window.tf = { load: () => {} }',
+      }),
     )
   }
 

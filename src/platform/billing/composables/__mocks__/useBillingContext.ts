@@ -47,10 +47,10 @@ function createBillingContextMock(): BillingContext {
     topup: vi.fn(async () => {}),
     fetchPlans: vi.fn(async () => {}),
     reconcileSubscriptionSuccess: vi.fn(async () => {}),
-    whenRoutingKnown: vi.fn(async () => true)
+    whenRoutingKnown: vi.fn(async () => true),
   }
 }
 
 export const useBillingContext = vi.fn<typeof realUseBillingContext>(
-  createBillingContextMock
+  createBillingContextMock,
 )

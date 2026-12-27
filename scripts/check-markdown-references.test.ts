@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   findBrokenReferences,
-  referencesRemovedPath
+  referencesRemovedPath,
 } from './check-markdown-references'
 import type { RepoIndex } from './check-markdown-references'
 
@@ -21,10 +21,10 @@ const index: RepoIndex = {
     'packages/graph-model/src/widgetId.ts',
     'src',
     'src/stores',
-    'src/stores/workspaceStore.ts'
+    'src/stores/workspaceStore.ts',
   ]),
   topLevelDirectories: new Set(['docs', 'packages', 'src']),
-  commands: new Set(['install', 'test:unit', 'vitest'])
+  commands: new Set(['install', 'test:unit', 'vitest']),
 }
 
 function lines(path: string, markdown: string): number[] {
@@ -43,7 +43,7 @@ describe('findBrokenReferences', () => {
     ['extensionless link', '[store](../../src/stores/workspaceStore)'],
     ['reference definition', '[guide]: ../src/gone.ts'],
     ['undefined script in inline code', 'Run `pnpm oxlint:main`.'],
-    ['undefined script after options', '`pnpm --filter @comfyorg/x run nope`']
+    ['undefined script after options', '`pnpm --filter @comfyorg/x run nope`'],
   ])('flags %s', ([, markdown]) => {
     expect(lines('docs/guidance/vitest.md', markdown)).toEqual([1])
   })
@@ -51,7 +51,7 @@ describe('findBrokenReferences', () => {
   test.for([
     [
       'existing file with trailing punctuation',
-      'See `src/stores/workspaceStore.ts`.'
+      'See `src/stores/workspaceStore.ts`.',
     ],
     ['directory with trailing slash', 'Lives in `src/stores/`,'],
     ['line reference', '`src/stores/workspaceStore.ts:12-40,88`'],
@@ -73,7 +73,7 @@ describe('findBrokenReferences', () => {
     ['quoted pnpm script', '`pnpm "test:unit"`'],
     ['pnpm binary', '`pnpm vitest run`'],
     ['pnpm placeholder', '`pnpm <script>`'],
-    ['pnpm line continuation', '`pnpm --filter @comfyorg/x \\`']
+    ['pnpm line continuation', '`pnpm --filter @comfyorg/x \\`'],
   ])('accepts %s', ([, markdown]) => {
     expect(lines('packages/graph-model/README.md', markdown)).toEqual([])
   })
@@ -84,7 +84,7 @@ describe('findBrokenReferences', () => {
       'pnpm test:unit src/missing.test.ts',
       'pnpm nope',
       '```',
-      '`src/missing.ts`'
+      '`src/missing.ts`',
     ].join('\n')
 
     expect(lines('AGENTS.md', markdown)).toEqual([3, 5])
@@ -96,7 +96,7 @@ describe('findBrokenReferences', () => {
       '```bash',
       'pnpm nope',
       '```',
-      '`src/missing.ts`'
+      '`src/missing.ts`',
     ].join('\n')
 
     expect(lines('AGENTS.md', markdown)).toEqual([3, 5])
@@ -109,9 +109,9 @@ describe('findBrokenReferences', () => {
       [
         'packages/graph-model/src/types/widgetId.ts',
         'packages/src/types/widgetId.ts',
-        'src/types/widgetId.ts'
-      ]
-    ]
+        'src/types/widgetId.ts',
+      ],
+    ],
   ] as const)(
     'reports every resolved target from %s so removed paths can be matched',
     ([document, targets]) => {
@@ -119,24 +119,24 @@ describe('findBrokenReferences', () => {
         findBrokenReferences(
           document,
           'See `src/types/widgetId.ts`.',
-          index
-        ).map((finding) => finding.targets)
+          index,
+        ).map((finding) => finding.targets),
       ).toEqual([targets])
-    }
+    },
   )
 
   test.for([
     ['inline module path', '`src/stores/gone`', true],
     ['link to the removed file', '[gone](/src/stores/gone.ts)', true],
-    ['extensionless link', '[gone](/src/stores/gone)', false]
+    ['extensionless link', '[gone](/src/stores/gone)', false],
   ] as const)(
     'matches a removed module against an %s: %s',
     ([, markdown, expected]) => {
       const [finding] = findBrokenReferences('AGENTS.md', markdown, index)
 
       expect(
-        referencesRemovedPath(finding, new Set(['src/stores/gone.ts']))
+        referencesRemovedPath(finding, new Set(['src/stores/gone.ts'])),
       ).toBe(expected)
-    }
+    },
   )
 })

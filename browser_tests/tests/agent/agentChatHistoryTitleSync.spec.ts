@@ -1,18 +1,18 @@
-import { expect } from '@playwright/test'
 import type {
   AgentMessage,
-  AgentThreadListResponse
+  AgentThreadListResponse,
 } from '@comfyorg/ingest-types'
+import {
+  agentTest as test,
+  bootAgentApp,
+} from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-
-import {
-  agentTest as test,
-  bootAgentApp
-} from '@e2e/fixtures/agentPanelFixture'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const WORKSPACE_ID = 'personal'
 const THREAD_ID = 'thread-title-sync-e2e'
@@ -39,9 +39,9 @@ const staleThreadList: AgentThreadListResponse = {
       created_at: SEEDED_AT,
       updated_at: SEEDED_AT,
       last_message_at: SEEDED_AT,
-      workflow_id: ''
-    }
-  ]
+      workflow_id: '',
+    },
+  ],
 }
 
 const hydratedMessages: AgentMessage[] = [
@@ -52,7 +52,7 @@ const hydratedMessages: AgentMessage[] = [
     seq: 1,
     role: 'user',
     status: 'complete',
-    content: { text: REAL_FIRST_MESSAGE }
+    content: { text: REAL_FIRST_MESSAGE },
   },
   {
     id: TURN_ID,
@@ -61,8 +61,8 @@ const hydratedMessages: AgentMessage[] = [
     seq: 2,
     role: 'assistant',
     status: 'complete',
-    content: { text: 'Sure, I can help with that.' }
-  }
+    content: { text: 'Sure, I can help with that.' },
+  },
 ]
 
 const PANEL_MOUNT_TIMEOUT = 30_000
@@ -73,7 +73,7 @@ test.describe(
   () => {
     test('catches the history list up to the active chat once its derived title lands', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       test.setTimeout(60_000)
 
@@ -93,30 +93,36 @@ test.describe(
         await route.fulfill(jsonRoute(hydratedMessages))
       })
       await page.route('**/api/agent/run-mode', (route) =>
-        route.fulfill(jsonRoute({ mode: 'ask_approval', credit_limit: null }))
+        route.fulfill(jsonRoute({ mode: 'ask_approval', credit_limit: null })),
       )
       await page.route('**/api/experiment/models', (route) =>
-        route.fulfill(jsonRoute([]))
+        route.fulfill(jsonRoute([])),
       )
 
       await page.addInitScript(
         ({ key, threadId }) => localStorage.setItem(key, threadId),
-        { key: StorageKeys.agentThread(WORKSPACE_ID), threadId: THREAD_ID }
+        {
+          key: StorageKeys.agentThread(agentStorageScope(WORKSPACE_ID)),
+          threadId: THREAD_ID,
+        },
       )
 
       await bootAgentApp(page, agentFlagEnabled)
       const panel = await new AgentPanel(page).open(PANEL_MOUNT_TIMEOUT)
 
       const showHistoryButton = panel.getByRole('button', {
-        name: enMessages.agent.showChatHistory
+        name: enMessages.agent.showChatHistory,
       })
-      const staleRow = panel.getByRole('button', {
+      const recentHistory = panel.getByRole('region', {
+        name: enMessages.agent.historyRecent,
+      })
+      const staleRow = recentHistory.getByRole('button', {
         name: STALE_PREVIEW,
-        exact: true
+        exact: true,
       })
-      const realTitleRow = panel.getByRole('button', {
+      const realTitleRow = recentHistory.getByRole('button', {
         name: REAL_FIRST_MESSAGE,
-        exact: true
+        exact: true,
       })
 
       await test.step('the list shows only the seeded preview before the transcript loads', async () => {
@@ -129,15 +135,15 @@ test.describe(
         await expect(
           panel.getByRole('button', {
             name: enMessages.agent.newChatTitle,
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
       })
 
       await test.step("the active chat's header picks up the real title", async () => {
         releaseTranscriptHydration?.()
         await expect(
-          panel.getByRole('button', { name: REAL_FIRST_MESSAGE, exact: true })
+          panel.getByRole('button', { name: REAL_FIRST_MESSAGE, exact: true }),
         ).toBeVisible()
       })
 
@@ -151,5 +157,5 @@ test.describe(
         await expect(staleRow).toHaveCount(0)
       })
     })
-  }
+  },
 )

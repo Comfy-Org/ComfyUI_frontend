@@ -4,18 +4,18 @@ import {
   GRID_LOGGED_FIELDS,
   uploadGridImages,
   waitForGridImagesDecoded,
-  zoomSweep
+  zoomSweep,
 } from '@e2e/fixtures/utils/largeImageGrid'
 import {
   logMeasurement,
-  recordMeasurement
+  recordMeasurement,
 } from '@e2e/fixtures/utils/perfReporter'
 
 test.use({ trace: 'off' })
 
 for (const { size, displaySize } of [
   { size: 4096, displaySize: 1024 },
-  { size: 256, displaySize: 256 }
+  { size: 256, displaySize: 256 },
 ]) {
   test.describe(
     `Image previews ${size}px`,
@@ -55,6 +55,6 @@ for (const { size, displaySize } of [
           logMeasurement(label('zoom'), zoom, [...GRID_LOGGED_FIELDS])
         })
       })
-    }
+    },
   )
 }

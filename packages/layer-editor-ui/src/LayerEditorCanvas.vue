@@ -63,7 +63,7 @@ const checkerboardStyle = {
   backgroundImage:
     'conic-gradient(#6a6a6a 25%, #4c4c4c 0 50%, #6a6a6a 0 75%, #4c4c4c 0)',
   backgroundSize: '8px 8px',
-  boxShadow: '0 0 0 1px rgb(0 0 0 / 0.9), 0 4px 16px rgb(0 0 0 / 0.55)'
+  boxShadow: '0 0 0 1px rgb(0 0 0 / 0.9), 0 4px 16px rgb(0 0 0 / 0.55)',
 }
 
 let firstLayout = true
@@ -91,7 +91,7 @@ onMounted(() => {
     viewport: viewportRef.value,
     container: containerRef.value,
     main: mainRef.value,
-    overlay: overlayRef.value
+    overlay: overlayRef.value,
   })
 })
 </script>

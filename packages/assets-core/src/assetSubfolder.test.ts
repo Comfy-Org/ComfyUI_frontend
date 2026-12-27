@@ -8,20 +8,21 @@ function createAsset(overrides: Partial<AssetItem> = {}): AssetItem {
     id: 'asset-1',
     name: 'clip.webm',
     tags: ['output'],
-    ...overrides
+    ...overrides,
   })
 }
 describe('getAssetSubfolder', () => {
   it('reads the subfolder from preview_url', () => {
     const asset = createAsset({
-      preview_url: '/api/view?filename=clip.webm&type=output&subfolder=vid/2026'
+      preview_url:
+        '/api/view?filename=clip.webm&type=output&subfolder=vid/2026',
     })
     expect(getAssetSubfolder(asset)).toBe('vid/2026')
   })
   it('falls back to user_metadata when preview_url carries no subfolder', () => {
     const asset = createAsset({
       preview_url: '/api/view?filename=clip.webm&type=output',
-      user_metadata: { subfolder: 'vid/2026' }
+      user_metadata: { subfolder: 'vid/2026' },
     })
     expect(getAssetSubfolder(asset)).toBe('vid/2026')
   })
@@ -29,8 +30,8 @@ describe('getAssetSubfolder', () => {
     expect(getAssetSubfolder(createAsset())).toBe('')
     expect(
       getAssetSubfolder(
-        createAsset({ user_metadata: { subfolder: undefined } })
-      )
+        createAsset({ user_metadata: { subfolder: undefined } }),
+      ),
     ).toBe('')
   })
 })

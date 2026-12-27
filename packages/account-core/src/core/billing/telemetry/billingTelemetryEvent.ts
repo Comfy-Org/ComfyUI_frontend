@@ -2,7 +2,7 @@ import type { AutoTopUpCardBillingEvent } from './autoTopUpCardEvent'
 import type { AutoTopUpOfferBillingEvent } from './autoTopUpOfferEvent'
 import type {
   BudgetCheckUnavailableBillingEvent,
-  BudgetRefusalBillingEvent
+  BudgetRefusalBillingEvent,
 } from './budgetRefusalEvent'
 import type { CancelBillingEvent } from './cancelEvent'
 import type { CapabilityReadBillingEvent } from './capabilityReadEvent'
@@ -62,7 +62,7 @@ export type BillingTelemetryEventName =
   BillingTelemetryEventNameFor<BillingTelemetryEvent>
 
 export function getBillingTelemetryEventName(
-  event: BillingTelemetryEvent
+  event: BillingTelemetryEvent,
 ): BillingTelemetryEventName {
   return `billing.${event.operation}.${event.stage}` as BillingTelemetryEventName
 }

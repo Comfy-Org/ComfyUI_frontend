@@ -1,12 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
-import { DISTRIBUTION } from '@/platform/distribution/types'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { DISTRIBUTION } from '@/platform/distribution/types'
 
 import ReplyVisualAsset from './ReplyVisualAsset.vue'
 
@@ -16,7 +15,7 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   escapeParameter: true,
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 describe('ReplyVisualAsset', () => {
@@ -32,12 +31,12 @@ describe('ReplyVisualAsset', () => {
         asset: {
           url: 'https://example.com/clip.mp4',
           filename: 'clip.mp4',
-          kind: 'video'
+          kind: 'video',
         },
         multi: false,
-        modelThumbnailSrc: ''
+        modelThumbnailSrc: '',
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     const video = screen.getByTestId('reply-video-preview')
 
@@ -53,14 +52,14 @@ describe('ReplyVisualAsset', () => {
       kind: 'video' as const,
       url: '/api/view?filename=clip.mp4&type=output',
       filename: 'clip.mp4',
-      testId: 'reply-video-preview'
+      testId: 'reply-video-preview',
     },
     {
       kind: 'image' as const,
       url: '/api/view?filename=cat.png&type=output',
       filename: 'cat.png',
-      testId: 'reply-image-preview'
-    }
+      testId: 'reply-image-preview',
+    },
   ])(
     'says the $kind could not be loaded instead of showing a blank preview',
     async ({ kind, url, filename, testId }) => {
@@ -68,9 +67,9 @@ describe('ReplyVisualAsset', () => {
         props: {
           asset: { url, filename, kind },
           multi: false,
-          modelThumbnailSrc: ''
+          modelThumbnailSrc: '',
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       const preview = screen.getByTestId(testId)
@@ -83,19 +82,19 @@ describe('ReplyVisualAsset', () => {
         media_kind: kind,
         url_type: 'api_view',
         resource_kind: 'output',
-        environment: DISTRIBUTION === 'localhost' ? 'local' : DISTRIBUTION
+        environment: DISTRIBUTION === 'localhost' ? 'local' : DISTRIBUTION,
       })
 
       expect(screen.queryByTestId(testId)).toBeNull()
       expect(screen.queryByTestId('reply-video-affordance')).toBeNull()
       const button = screen.getByRole('button', {
-        name: `Couldn't load ${filename}`
+        name: `Couldn't load ${filename}`,
       })
       expect(button).toBeDisabled()
       expect(screen.getByText(`Couldn't load ${filename}`)).toBeVisible()
 
       await userEvent.click(button)
       expect(emitted('inspect')).toBeUndefined()
-    }
+    },
   )
 })

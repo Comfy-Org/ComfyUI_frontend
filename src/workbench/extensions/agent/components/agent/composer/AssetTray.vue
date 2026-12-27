@@ -1,14 +1,14 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { usePreferredReducedMotion, useScroll } from '@vueuse/core'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-import Button from '@comfyorg/design-system/button/Button'
 import { useOverflowObserver } from '@/composables/element/useOverflowObserver'
-
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { AssetPreviewMode } from '@/workbench/extensions/agent/types/assetPreview'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+
 import AttachmentChip from './AttachmentChip.vue'
 
 const { attachments, highlightedIds = [] } = defineProps<{
@@ -24,11 +24,11 @@ const activePreview = ref<{
 const scrollContainer = useTemplateRef<HTMLElement>('scrollContainer')
 const reducedMotion = usePreferredReducedMotion()
 const { x, arrivedState, measure } = useScroll(scrollContainer, {
-  behavior: () => (reducedMotion.value === 'reduce' ? 'auto' : 'smooth')
+  behavior: () => (reducedMotion.value === 'reduce' ? 'auto' : 'smooth'),
 })
 const { isOverflowing, checkOverflow } = useOverflowObserver(scrollContainer, {
   debounceTime: 0,
-  onCheck: measure
+  onCheck: measure,
 })
 onMounted(checkOverflow)
 const hasMoreLeft = computed(() => isOverflowing.value && !arrivedState.left)
@@ -50,8 +50,8 @@ function scrollPage(direction: -1 | 1): void {
     0,
     Math.min(
       element.scrollWidth - element.clientWidth,
-      x.value + direction * element.clientWidth
-    )
+      x.value + direction * element.clientWidth,
+    ),
   )
 }
 </script>
@@ -94,7 +94,7 @@ function scrollPage(direction: -1 | 1): void {
         :class="
           cn(
             'pointer-events-none absolute inset-y-0 left-0 z-10 flex w-12 items-center pl-2',
-            hasMoreLeft && 'bg-linear-to-r from-secondary to-transparent'
+            hasMoreLeft && 'bg-linear-to-r from-secondary to-transparent',
           )
         "
       >
@@ -113,7 +113,7 @@ function scrollPage(direction: -1 | 1): void {
         :class="
           cn(
             'pointer-events-none absolute inset-y-0 right-0 z-10 flex w-12 items-center justify-end pr-2',
-            hasMoreRight && 'bg-linear-to-l from-secondary to-transparent'
+            hasMoreRight && 'bg-linear-to-l from-secondary to-transparent',
           )
         "
       >

@@ -1,15 +1,15 @@
+import type { ApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
+import { AUTH_INIT_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { promiseTimeout, until } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 
-import type { ApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   fetchWithUnifiedRemint,
-  shouldRemintCloudRequest
+  shouldRemintCloudRequest,
 } from '@/platform/auth/unified/remintRetry'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
-import { AUTH_INIT_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 async function trackWsTokenUnavailable(): Promise<void> {
   try {
@@ -17,7 +17,7 @@ async function trackWsTokenUnavailable(): Promise<void> {
     useTelemetry()?.trackUnifiedAuthRetry({
       transport: 'ws',
       outcome: 'failed',
-      failure_reason: 'token_unavailable'
+      failure_reason: 'token_unavailable',
     })
   } catch (err) {
     console.warn('Failed to report WebSocket token unavailability:', err)
@@ -33,11 +33,11 @@ const cloudApiAuthProvider: ApiAuthProvider = {
     try {
       await Promise.race([
         until(isInitialized).toBe(true),
-        promiseTimeout(AUTH_INIT_TIMEOUT_MS)
+        promiseTimeout(AUTH_INIT_TIMEOUT_MS),
       ])
     } catch {
       console.warn(
-        `Firebase auth initialization timeout after ${AUTH_INIT_TIMEOUT_MS / 1000} seconds`
+        `Firebase auth initialization timeout after ${AUTH_INIT_TIMEOUT_MS / 1000} seconds`,
       )
     }
   },
@@ -62,7 +62,7 @@ const cloudApiAuthProvider: ApiAuthProvider = {
   },
 
   shouldRetryOn401: shouldRemintCloudRequest,
-  fetch: fetchWithUnifiedRemint
+  fetch: fetchWithUnifiedRemint,
 }
 
 export function installCloudApiAuth(): void {

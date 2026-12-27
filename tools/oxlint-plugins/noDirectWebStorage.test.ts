@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-direct-web-storage', noDirectWebStorage, {
   valid: [
     { code: "export type { useStorage } from '@vueuse/core'" },
@@ -40,13 +40,13 @@ function shadowedNamespace(V: { useStorage: () => void }) {
   return useStorage
 }
 export { useDebounceFn } from '@vueuse/core'
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
       code: "export { type useStorage, useLocalStorage } from '@vueuse/core'",
-      errors: [{ messageId: 'composable' }]
+      errors: [{ messageId: 'composable' }],
     },
     {
       name: 'bare globals',
@@ -58,8 +58,8 @@ const area = { storageArea: localStorage }
       errors: [
         { messageId: 'global' },
         { messageId: 'global' },
-        { messageId: 'global' }
-      ]
+        { messageId: 'global' },
+      ],
     },
     {
       name: 'member access through window-like objects',
@@ -75,8 +75,8 @@ window!.sessionStorage
         { messageId: 'global' },
         { messageId: 'global' },
         { messageId: 'global' },
-        { messageId: 'global' }
-      ]
+        { messageId: 'global' },
+      ],
     },
     {
       name: 'destructuring storage off window-like objects',
@@ -88,8 +88,8 @@ const { localStorage: cast } = window as Window
       errors: [
         { messageId: 'global' },
         { messageId: 'global' },
-        { messageId: 'global' }
-      ]
+        { messageId: 'global' },
+      ],
     },
     {
       name: 'VueUse storage composables via namespace import and re-export',
@@ -104,8 +104,8 @@ const { useStorage: alias, useDebounceFn } = V
         { messageId: 'composable' },
         { messageId: 'composable' },
         { messageId: 'composable' },
-        { messageId: 'composable' }
-      ]
+        { messageId: 'composable' },
+      ],
     },
     {
       name: 'VueUse storage composables',
@@ -115,8 +115,8 @@ import { useLocalStorage, useSessionStorage, useStorage as us } from '@vueuse/co
       errors: [
         { messageId: 'composable' },
         { messageId: 'composable' },
-        { messageId: 'composable' }
-      ]
-    }
-  ]
+        { messageId: 'composable' },
+      ],
+    },
+  ],
 })

@@ -1,3 +1,4 @@
+import type { GizmoMode } from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
@@ -5,7 +6,6 @@ import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import ViewerGizmoControls from '@/extensions/core/load3d/components/controls/viewer/ViewerGizmoControls.vue'
-import type { GizmoMode } from '@comfyorg/viewport3d/load3d/interfaces'
 
 const i18n = createI18n({
   legacy: false,
@@ -19,15 +19,15 @@ const i18n = createI18n({
           translate: 'Translate',
           rotate: 'Rotate',
           scale: 'Scale',
-          reset: 'Reset Transform'
-        }
-      }
-    }
-  }
+          reset: 'Reset Transform',
+        },
+      },
+    },
+  },
 })
 
 function renderComponent(
-  initial: { enabled?: boolean; mode?: GizmoMode } = {}
+  initial: { enabled?: boolean; mode?: GizmoMode } = {},
 ) {
   const enabled = ref<boolean>(initial.enabled ?? false)
   const mode = ref<GizmoMode>(initial.mode ?? 'translate')
@@ -41,11 +41,11 @@ function renderComponent(
       gizmoMode: mode.value,
       'onUpdate:gizmoMode': (v: GizmoMode | undefined) => {
         if (v) mode.value = v
-      }
+      },
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   return { ...utils, enabled, mode, user: userEvent.setup() }
@@ -93,25 +93,25 @@ describe('ViewerGizmoControls', () => {
   it.for([
     ['Translate', 'translate'],
     ['Rotate', 'rotate'],
-    ['Scale', 'scale']
+    ['Scale', 'scale'],
   ] as const)(
     'updates mode to %s when its toggle item is clicked',
     async ([label, expected]) => {
       const { user, mode } = renderComponent({
         enabled: true,
-        mode: 'translate'
+        mode: 'translate',
       })
 
       await user.click(screen.getByText(label))
 
       expect(mode.value).toBe(expected)
-    }
+    },
   )
 
   it('emits reset-transform when the reset button is clicked', async () => {
     const { user, emitted } = renderComponent({
       enabled: true,
-      mode: 'rotate'
+      mode: 'rotate',
     })
 
     await user.click(screen.getByRole('button', { name: /reset transform/i }))

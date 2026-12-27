@@ -7,14 +7,14 @@ const meta: Meta<typeof MemberUpsellBanner> = {
   component: MemberUpsellBanner,
   tags: ['autodocs'],
   argTypes: {
-    onAction: { action: 'action' }
+    onAction: { action: 'action' },
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-[720px] bg-background p-6"><story /></div>'
-    })
-  ]
+      template: '<div class="w-[720px] bg-background p-6"><story /></div>',
+    }),
+  ],
 }
 
 export default meta

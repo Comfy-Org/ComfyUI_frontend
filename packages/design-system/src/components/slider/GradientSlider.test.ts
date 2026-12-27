@@ -1,15 +1,13 @@
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
-import { render, screen } from '@testing-library/vue'
-
 import type { ColorStop } from './gradients'
-
-import GradientSlider from './GradientSlider.vue'
 import { interpolateStops, stopsToGradient } from './gradients'
+import GradientSlider from './GradientSlider.vue'
 
 const TEST_STOPS: ColorStop[] = [
   { offset: 0, color: [0, 0, 0] },
-  { offset: 1, color: [255, 255, 255] }
+  { offset: 1, color: [255, 255, 255] },
 ]
 
 function renderSlider(props: {
@@ -20,7 +18,7 @@ function renderSlider(props: {
   step?: number
 }) {
   return render(GradientSlider, {
-    props: { stops: TEST_STOPS, ...props }
+    props: { stops: TEST_STOPS, ...props },
   })
 }
 
@@ -30,7 +28,7 @@ describe('GradientSlider', () => {
       modelValue: 50,
       min: -100,
       max: 100,
-      step: 5
+      step: 5,
     })
     const thumb = screen.getByRole('slider', { hidden: true })
     expect(thumb).toBeInTheDocument()

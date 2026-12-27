@@ -5,7 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,7 +22,7 @@ function fixture() {
     root,
     [Symbol.dispose]() {
       rmSync(root, { recursive: true, force: true })
-    }
+    },
   }
 }
 
@@ -35,20 +35,20 @@ function runExplainCheck(
     detailsFile?: string
     reproduce?: string
     docs?: string
-  }
+  },
 ) {
   const actionFile = parseDocument(
     readFileSync(
       join(ROOT, '.github/actions/explain-check/action.yaml'),
-      'utf8'
-    )
+      'utf8',
+    ),
   )
   const script = actionFile.getIn(['runs', 'steps', 0, 'run'])
   expect(typeof script).toBe('string')
   const details = join(workspace, 'findings.md')
   writeFileSync(
     details,
-    '| Finding | Remedy |\n| --- | --- |\n| Clone | Extract |'
+    '| Finding | Remedy |\n| --- | --- |\n| Clone | Extract |',
   )
   return spawnSync('bash', ['-c', String(script)], {
     encoding: 'utf8',
@@ -67,8 +67,8 @@ function runExplainCheck(
       GITHUB_STEP_SUMMARY: join(workspace, 'summary'),
       GITHUB_SERVER_URL: 'https://github.com',
       GITHUB_REPOSITORY: 'owner/repo',
-      GITHUB_RUN_ID: '123'
-    }
+      GITHUB_RUN_ID: '123',
+    },
   })
 }
 
@@ -78,7 +78,7 @@ describe('shared PR report disclosure', () => {
     ['fail', 'fix the reported issues before merging'],
     ['warn', 'fix the reported issues before merging'],
     ['withheld', 'confirm the check was intentionally skipped'],
-    ['running', '']
+    ['running', ''],
   ])(
     'collapses check details for %s with a visible action when needed',
     ([status, action]) => {
@@ -92,10 +92,10 @@ describe('shared PR report disclosure', () => {
       expect(visible).not.toContain('docs/check.md')
       expect(visible).not.toContain('| Finding |')
       expect(output).toMatch(
-        /<summary>Findings and check details<\/summary>\n\nCheck summary\.\n\n\| Finding[\s\S]*\n\nFull docs: docs\/check\.md\n\n<\/details>/
+        /<summary>Findings and check details<\/summary>\n\nCheck summary\.\n\n\| Finding[\s\S]*\n\nFull docs: docs\/check\.md\n\n<\/details>/,
       )
       expect(output).not.toContain('<details open')
-    }
+    },
   )
 
   it('collapses a headline when the check has no findings', () => {
@@ -105,12 +105,12 @@ describe('shared PR report disclosure', () => {
       status: 'pass',
       detailsFile: '',
       reproduce: '',
-      docs: ''
+      docs: '',
     })
 
     expect(result.status).toBe(0)
     expect(readFileSync(join(dir.root, 'summary'), 'utf8')).toBe(
-      '##  Test check: ✅ Passed\n\n<details>\n<summary>Findings and check details</summary>\n\nCheck summary.\n\n</details>\n'
+      '##  Test check: ✅ Passed\n\n<details>\n<summary>Findings and check details</summary>\n\nCheck summary.\n\n</details>\n',
     )
   })
 
@@ -121,12 +121,12 @@ describe('shared PR report disclosure', () => {
       status: 'pass',
       headline: '',
       detailsFile: '',
-      reproduce: ''
+      reproduce: '',
     })
 
     expect(result.status).toBe(0)
     expect(readFileSync(join(dir.root, 'summary'), 'utf8')).toBe(
-      '##  Test check: ✅ Passed\n\n<details>\n<summary>Findings and check details</summary>\n\nFull docs: docs/check.md\n\n</details>\n'
+      '##  Test check: ✅ Passed\n\n<details>\n<summary>Findings and check details</summary>\n\nFull docs: docs/check.md\n\n</details>\n',
     )
   })
 
@@ -142,23 +142,23 @@ describe('shared PR report disclosure', () => {
       expect(result.stdout).toContain('explain-check: slug')
       expect(readdirSync(workspace)).toEqual(['findings.md'])
       expect(readdirSync(dir.root)).toEqual(['workspace'])
-    }
+    },
   )
 
   it('accepts a slug with hyphens and digits and writes its section file', () => {
     using dir = fixture()
     const result = runExplainCheck(dir.root, {
       slug: 'custom-nodes-2',
-      status: 'pass'
+      status: 'pass',
     })
 
     expect(result.status).toBe(0)
     const sectionFile = join(dir.root, '.explain-check-custom-nodes-2.md')
     expect(readFileSync(join(dir.root, 'output'), 'utf8')).toBe(
-      `file=${sectionFile}\n`
+      `file=${sectionFile}\n`,
     )
     expect(readFileSync(sectionFile, 'utf8')).toMatch(
-      /^## {2}Test check: ✅ Passed\n/
+      /^## {2}Test check: ✅ Passed\n/,
     )
   })
 
@@ -174,21 +174,21 @@ describe('shared PR report disclosure', () => {
             frameDurationMs: 16,
             p95FrameDurationMs: 17,
             totalBlockingTimeMs: 7,
-            heapUsedBytes: 2048
+            heapUsedBytes: 2048,
           },
           {
             name: 'slow',
             frameDurationMs: 25,
             p95FrameDurationMs: 40,
             totalBlockingTimeMs: 23,
-            heapUsedBytes: 4096
-          }
-        ]
-      })
+            heapUsedBytes: 4096,
+          },
+        ],
+      }),
     )
     const result = spawnSync(TSX, [join(ROOT, 'tools/ci/src/perf-report.ts')], {
       cwd: dir.root,
-      encoding: 'utf8'
+      encoding: 'utf8',
     })
     expect(result.status).toBe(0)
     const visible = result.stdout.split('<details>')[0]
@@ -197,7 +197,7 @@ describe('shared PR report disclosure', () => {
     expect(visible).not.toContain('**fast**')
     expect(visible).not.toContain('23ms TBT')
     expect(result.stdout).toMatch(
-      /<summary>Scenario timings<\/summary>[\s\S]*62.5 avg FPS[\s\S]*23ms TBT[\s\S]*<\/details>/
+      /<summary>Scenario timings<\/summary>[\s\S]*62.5 avg FPS[\s\S]*23ms TBT[\s\S]*<\/details>/,
     )
   })
 })

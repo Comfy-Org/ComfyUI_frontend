@@ -13,12 +13,12 @@ export const QUADTREE_CONFIG = {
     x: -10000,
     y: -10000,
     width: 20000,
-    height: 20000
+    height: 20000,
   },
   /** Maximum tree depth to prevent excessive subdivision */
   MAX_DEPTH: 6,
   /** Maximum items per node before subdivision */
-  MAX_ITEMS_PER_NODE: 4
+  MAX_ITEMS_PER_NODE: 4,
 } as const
 
 /**
@@ -32,7 +32,7 @@ export const PERFORMANCE_CONFIG = {
   /** Maximum cache size for spatial queries */
   SPATIAL_CACHE_MAX_SIZE: 100,
   /** Batch update delay in milliseconds */
-  BATCH_UPDATE_DELAY: 4
+  BATCH_UPDATE_DELAY: 4,
 } as const
 
 /**
@@ -42,5 +42,5 @@ export const ACTOR_CONFIG = {
   /** Prefix for auto-generated actor IDs */
   USER_PREFIX: 'user-',
   /** Length of random suffix for actor IDs */
-  ID_LENGTH: 9
+  ID_LENGTH: 9,
 } as const

@@ -1,56 +1,61 @@
-import { omit } from 'es-toolkit'
-
-import {
-  GRAPH_CANONICAL_FIELDS,
-  runExtensionSerializeHook
-} from '@/lib/litegraph/src/extensionPersistence'
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
-import { findUsedSubgraphIds } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import type {
   LGraph,
   LGraphExtra,
   LLink,
-  Subgraph
+  Subgraph,
 } from '@comfyorg/graph-model/entityRegistry'
-import { serialisableLinkType } from '@/lib/litegraph/src/LLink'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
+import { compareNodeIds, serializeNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type {
   ExportedSubgraph,
   ISerialisedGraph,
   SerialisableGraph,
-  SerialisableReroute
+  SerialisableReroute,
 } from '@comfyorg/graph-model/serialisation'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
-import { compareNodeIds, serializeNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { omit } from 'es-toolkit'
+
+import {
+  GRAPH_CANONICAL_FIELDS,
+  runExtensionSerializeHook,
+} from '@/lib/litegraph/src/extensionPersistence'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import { serializableLinkType } from '@/lib/litegraph/src/LLink'
+import { findUsedSubgraphIds } from '@/lib/litegraph/src/subgraph/subgraphUtils'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { useLinkStore } from '@/stores/linkStore'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
+import {
+  subgraphInputOwner,
+  useSubgraphInputNameStore,
+} from '@/stores/outputNameStore'
 
 type GraphDocumentParts = Required<
   Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>
 >
 
-/** The current `version` of serialised graph and subgraph documents. */
+/** The current `version` of serialized graph and subgraph documents. */
 export const GRAPH_SCHEMA_VERSION = 1
 
-export type SerialisedGraphDocument = SerialisableGraph & GraphDocumentParts
+export type SerializedGraphDocument = SerialisableGraph & GraphDocumentParts
 
-export type SerialisedSubgraphDocument = ExportedSubgraph & GraphDocumentParts
+export type SerializedSubgraphDocument = ExportedSubgraph & GraphDocumentParts
 
 export interface GraphSerializeOptions {
   sortNodes: boolean
 }
 
-function serialiseOwnedTopology(owner: LGraph) {
+function serializeOwnedTopology(owner: LGraph) {
   const scope = graphScopeOf(owner)
   const topologies = [...useLinkStore().graphTopologies(scope)]
   const presentationStore = useLinkPresentationStore()
-  const serialiseLink = (link: (typeof topologies)[number]) => {
+  const serializeLink = (link: (typeof topologies)[number]) => {
     const presentation = presentationStore.getPresentation(scope, link.id)
     return {
       id: link.id,
@@ -58,28 +63,28 @@ function serialiseOwnedTopology(owner: LGraph) {
       origin_slot: link.originSlot,
       target_id: serializeNodeId(link.targetNodeId),
       target_slot: link.targetSlot,
-      type: serialisableLinkType(link.type),
+      type: serializableLinkType(link.type),
       ...(link.parentId !== undefined && { parentId: link.parentId }),
-      ...presentation
+      ...presentation,
     }
   }
   const links = topologies.filter((link) => !isFloatingTopology(link))
   const floatingLinks = topologies.filter(isFloatingTopology)
   const reroutes = [...owner.reroutes.values()].map((reroute) =>
-    reroute.asSerialisable()
+    reroute.asSerialisable(),
   )
   return {
-    links: links.length ? links.map(serialiseLink) : undefined,
+    links: links.length ? links.map(serializeLink) : undefined,
     floatingLinks: floatingLinks.length
-      ? floatingLinks.map(serialiseLink)
+      ? floatingLinks.map(serializeLink)
       : undefined,
-    reroutes: reroutes.length ? reroutes : undefined
+    reroutes: reroutes.length ? reroutes : undefined,
   }
 }
 
 function sortedByNodeId<T extends { id: NodeId }>(
   items: readonly T[],
-  sortNodes: boolean
+  sortNodes: boolean,
 ): readonly T[] {
   return sortNodes
     ? [...items].sort((a, b) => compareNodeIds(a.id, b.id))
@@ -91,7 +96,7 @@ function storedWithoutLiveAdapter(state: NodeState) {
     mismatch: `stored node ${state.id} has no live adapter`,
     mismatchKind: 'stored_without_live_adapter',
     nodeId: state.id,
-    stateGraphId: state.graphId
+    stateGraphId: state.graphId,
   }
 }
 
@@ -103,7 +108,7 @@ function liveWithoutStoredState(node: LGraphNode) {
     nodeGraphId: node.graph?.id ?? null,
     stateGraphId: node._state.graphId,
     registrationRootGraphId: node._graphScope?.rootGraphId ?? null,
-    registrationOwningGraphId: node._graphScope?.owningGraphId ?? null
+    registrationOwningGraphId: node._graphScope?.owningGraphId ?? null,
   }
 }
 
@@ -117,13 +122,13 @@ function storedAndLiveDiverged(state: NodeState, node: LGraphNode) {
     liveOnlyNodeGraphId: node.graph?.id ?? null,
     liveOnlyStateGraphId: node._state.graphId,
     liveOnlyRegistrationRootGraphId: node._graphScope?.rootGraphId ?? null,
-    liveOnlyRegistrationOwningGraphId: node._graphScope?.owningGraphId ?? null
+    liveOnlyRegistrationOwningGraphId: node._graphScope?.owningGraphId ?? null,
   }
 }
 
 function describeNodeStateMismatch(
   states: readonly NodeState[],
-  liveNodes: readonly LGraphNode[]
+  liveNodes: readonly LGraphNode[],
 ) {
   const liveIds = new Set(liveNodes.map((node) => node.id))
   const stateIds = new Set(states.map((state) => state.id))
@@ -134,7 +139,7 @@ function describeNodeStateMismatch(
   if (liveOnly) return liveWithoutStoredState(liveOnly)
   return {
     mismatch: `${states.length} stored nodes do not match ${liveNodes.length} live nodes`,
-    mismatchKind: 'count_mismatch'
+    mismatchKind: 'count_mismatch',
   }
 }
 
@@ -148,11 +153,11 @@ function isFirstReportOf(key: string): boolean {
   return true
 }
 
-function serialiseLiveNodesAfterMismatch(
+function serializeLiveNodesAfterMismatch(
   owner: LGraph,
   states: readonly NodeState[],
   liveNodes: readonly LGraphNode[],
-  sortNodes: boolean
+  sortNodes: boolean,
 ) {
   const description = describeNodeStateMismatch(states, liveNodes)
   const graphId = owner.id
@@ -163,37 +168,37 @@ function serialiseLiveNodesAfterMismatch(
       errorType: 'graph_serialization_state_mismatch',
       sentryMode: 'once_per_page',
       tags: { outcome: 'degraded', mismatch_kind: description.mismatchKind },
-      context: { graphId, rootGraphId, ...description }
+      context: { graphId, rootGraphId, ...description },
     })
   }
   return sortedByNodeId(liveNodes, sortNodes).map((node) => node.serialize())
 }
 
-function serialiseStoredNodes(owner: LGraph, sortNodes: boolean) {
+function serializeStoredNodes(owner: LGraph, sortNodes: boolean) {
   const adapters = new Map(owner._nodes.map((node) => [node.id, node]))
   const states = sortedByNodeId(
     useNodeDataStore().getGraphNodesFor(owner.rootGraph.id, owner.id),
-    sortNodes
+    sortNodes,
   )
-  const serialisers = states.flatMap((state) => {
+  const serializers = states.flatMap((state) => {
     const adapter = adapters.get(state.id)
     return adapter ? [{ adapter, state }] : []
   })
-  if (serialisers.length !== states.length || states.length !== adapters.size)
-    return serialiseLiveNodesAfterMismatch(
+  if (serializers.length !== states.length || states.length !== adapters.size)
+    return serializeLiveNodesAfterMismatch(
       owner,
       states,
       [...adapters.values()],
-      sortNodes
+      sortNodes,
     )
-  return serialisers.map(({ adapter, state }) =>
+  return serializers.map(({ adapter, state }) =>
     adapter.serialize === LGraphNode.prototype.serialize
       ? adapter.serializeFromStoreState(state)
-      : adapter.serialize()
+      : adapter.serialize(),
   )
 }
 
-function serialiseStoredGroups(owner: LGraph) {
+function serializeStoredGroups(owner: LGraph) {
   return owner._groups.map((group) => group.serialize())
 }
 
@@ -208,21 +213,31 @@ function writeViewport(extra: LGraphExtra, graph: LGraph): LGraphExtra {
 function writeLinkExtensions(
   extra: LGraphExtra,
   links: LLink[],
-  reroutes: SerialisableReroute[] | undefined
+  reroutes: SerialisableReroute[] | undefined,
 ): LGraphExtra {
   if (!reroutes?.length) return extra
   return {
     ...extra,
     linkExtensions: links
       .filter((link) => link.parentId !== undefined)
-      .map((link) => ({ id: link.id, parentId: link.parentId }))
+      .map((link) => ({ id: link.id, parentId: link.parentId })),
   }
+}
+
+function writeSubgraphInputNames(subgraph: Subgraph): LGraphExtra {
+  const names: Record<string, NodeProperty | undefined> = {}
+  useSubgraphInputNameStore().writeNode(
+    subgraph.rootGraph.id,
+    subgraphInputOwner(subgraph),
+    names,
+  )
+  return { ...omit(subgraph.extra, ['outputNames']), ...names }
 }
 
 function writeLinkPresentation(
   extra: LGraphExtra,
   graph: LGraph,
-  links: LLink[]
+  links: LLink[],
 ): LGraphExtra {
   const presentationStore = useLinkPresentationStore()
   const scope = graphScopeOf(graph)
@@ -230,7 +245,7 @@ function writeLinkPresentation(
     links.flatMap((link): [string, LinkPresentation][] => {
       const presentation = presentationStore.getPresentation(scope, link.id)
       return presentation ? [[String(link.id), { ...presentation }]] : []
-    })
+    }),
   )
   if (!Object.keys(linkPresentation).length) return extra
   return { ...extra, linkPresentation }
@@ -238,7 +253,7 @@ function writeLinkPresentation(
 
 function writeReroutes(
   extra: LGraphExtra,
-  reroutes: SerialisableReroute[] | undefined
+  reroutes: SerialisableReroute[] | undefined,
 ): LGraphExtra {
   return { ...extra, reroutes: reroutes?.length ? reroutes : undefined }
 }
@@ -246,16 +261,16 @@ function writeReroutes(
 /** Builds the current-schema workflow document for a root graph. */
 export function serializeGraphDocument(
   graph: LGraph,
-  options?: GraphSerializeOptions
-): SerialisedGraphDocument {
+  options?: GraphSerializeOptions,
+): SerializedGraphDocument {
   const { id, revision, config, state } = graph
 
-  const nodes = serialiseStoredNodes(graph, options?.sortNodes ?? false)
-  const groups = serialiseStoredGroups(graph)
-  const topology = serialiseOwnedTopology(graph)
+  const nodes = serializeStoredNodes(graph, options?.sortNodes ?? false)
+  const groups = serializeStoredGroups(graph)
+  const topology = serializeOwnedTopology(graph)
   const extra = writeViewport({ ...graph.extra }, graph)
 
-  const data: SerialisedGraphDocument = {
+  const data: SerializedGraphDocument = {
     id,
     revision,
     version: GRAPH_SCHEMA_VERSION,
@@ -264,7 +279,7 @@ export function serializeGraphDocument(
     groups,
     nodes,
     ...topology,
-    extra
+    extra,
   }
 
   if (graph.isRootGraph && graph._subgraphs.size) {
@@ -281,14 +296,14 @@ export function serializeGraphDocument(
     graph,
     data,
     GRAPH_CANONICAL_FIELDS,
-    graph.onSerialize?.bind(graph)
+    graph.onSerialize?.bind(graph),
   )
 }
 
 /** Builds the 0.4-schema workflow JSON for a root graph. */
 export function serializeWorkflow(
   graph: LGraph,
-  options?: GraphSerializeOptions
+  options?: GraphSerializeOptions,
 ): ISerialisedGraph {
   const {
     config,
@@ -299,18 +314,18 @@ export function serializeWorkflow(
     extra: documentExtra,
     extensions,
     floatingLinks,
-    definitions
+    definitions,
   } = graph.asSerialisable(options)
   const linkArray = [...graph.links.values()]
   const withLinkExtensions = writeLinkExtensions(
     documentExtra,
     linkArray,
-    reroutes
+    reroutes,
   )
   const withPresentation = writeLinkPresentation(
     withLinkExtensions,
     graph,
-    linkArray
+    linkArray,
   )
   const extra = writeReroutes(withPresentation, reroutes)
 
@@ -327,15 +342,15 @@ export function serializeWorkflow(
     config,
     extra,
     ...(extensions && { extensions }),
-    version: LiteGraph.VERSION
+    version: LiteGraph.VERSION,
   }
 }
 
 /** Builds the document for a subgraph definition. */
 export function serializeSubgraphDocument(
-  subgraph: Subgraph
-): SerialisedSubgraphDocument {
-  const topology = serialiseOwnedTopology(subgraph)
+  subgraph: Subgraph,
+): SerializedSubgraphDocument {
+  const topology = serializeOwnedTopology(subgraph)
   return {
     id: subgraph.id,
     version: GRAPH_SCHEMA_VERSION,
@@ -349,10 +364,10 @@ export function serializeSubgraphDocument(
     inputs: subgraph.inputs.map((input) => input.asSerialisable()),
     outputs: subgraph.outputs.map((output) => output.asSerialisable()),
     widgets: [...subgraph.widgets],
-    nodes: serialiseStoredNodes(subgraph, false),
-    groups: serialiseStoredGroups(subgraph),
+    nodes: serializeStoredNodes(subgraph, false),
+    groups: serializeStoredGroups(subgraph),
     ...topology,
     links: topology.links ?? [],
-    extra: subgraph.extra
+    extra: writeSubgraphInputNames(subgraph),
   }
 }

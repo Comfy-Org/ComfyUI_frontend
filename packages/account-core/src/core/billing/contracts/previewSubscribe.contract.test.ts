@@ -1,6 +1,7 @@
+import type { zBillingAddress } from '@comfyorg/ingest-types/zod'
 import {
   zPreviewSubscribeRequest,
-  zPreviewSubscribeResponse
+  zPreviewSubscribeResponse,
 } from '@comfyorg/ingest-types/zod'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
@@ -11,7 +12,7 @@ type PreviewResponseBody = z.input<typeof zPreviewSubscribeResponse>
 type PreviewResponse = z.infer<typeof zPreviewSubscribeResponse>
 
 function previewRequest(
-  overrides: Partial<PreviewRequestBody> = {}
+  overrides: Partial<PreviewRequestBody> = {},
 ): PreviewRequestBody {
   return { plan_slug: 'pro_monthly', ...overrides }
 }
@@ -23,14 +24,14 @@ const planInfo: PreviewResponseBody['new_plan'] = {
   seat_summary: {
     seat_count: 1,
     total_cost_cents: 3000n,
-    total_credits_cents: 2000n
+    total_credits_cents: 2000n,
   },
   slug: 'pro_monthly',
-  tier: 'PRO'
+  tier: 'PRO',
 }
 
 function previewResponse(
-  overrides: Partial<PreviewResponseBody> = {}
+  overrides: Partial<PreviewResponseBody> = {},
 ): PreviewResponseBody {
   return {
     allowed: true,
@@ -42,7 +43,7 @@ function previewResponse(
     is_immediate: true,
     new_plan: planInfo,
     transition_type: 'new_subscription',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -51,7 +52,7 @@ const TRANSITION_TYPES = [
   'new_subscription',
   'upgrade',
   'downgrade',
-  'duration_change'
+  'duration_change',
 ] as const satisfies readonly PreviewResponse['transition_type'][]
 
 /** Every amount the quote can carry, each one the host formats as money. */
@@ -63,9 +64,10 @@ const MONEY_FIELDS = [
   'credits_today_cents',
   'renewal_amount_cents',
   'subtotal_cents',
+  'tax_cents',
   'balance_applied_cents',
   'proration_remaining_cents',
-  'proration_unused_cents'
+  'proration_unused_cents',
 ] as const satisfies readonly (keyof PreviewResponseBody)[]
 
 const INT64_MIN = -9223372036854775808n
@@ -84,6 +86,7 @@ expectTypeOf<PreviewRequest>().toEqualTypeOf<{
   checkout_attempt_id?: string
   promotion_code?: string
   team_credit_stop_id?: string
+  billing_address?: z.infer<typeof zBillingAddress>
 }>()
 // The transition table above is exhaustive, so a new member reaches a row.
 expectTypeOf<PreviewResponse['transition_type']>().toEqualTypeOf<
@@ -124,11 +127,18 @@ describe('preview subscribe contract', () => {
     const body = previewRequest({
       checkout_attempt_id: 'attempt-1',
       promotion_code: 'LAUNCH',
-      team_credit_stop_id: 'stop-1'
+      team_credit_stop_id: 'stop-1',
+      billing_address: {
+        line1: '123 Market Street',
+        city: 'San Francisco',
+        state: 'CA',
+        postal_code: '94105',
+        country: 'US',
+      },
     })
 
     expect(zPreviewSubscribeRequest.safeParse(body)).toMatchObject({
-      success: true
+      success: true,
     })
   })
 
@@ -138,13 +148,13 @@ describe('preview subscribe contract', () => {
 
   it('accepts a quote carrying only the required fields', () => {
     expect(
-      zPreviewSubscribeResponse.safeParse(previewResponse())
+      zPreviewSubscribeResponse.safeParse(previewResponse()),
     ).toMatchObject({ success: true })
   })
 
   it.for(TRANSITION_TYPES)('quotes the %s transition', (transition_type) => {
     const parsed = zPreviewSubscribeResponse.safeParse(
-      previewResponse({ transition_type })
+      previewResponse({ transition_type }),
     )
 
     expect(parsed.success && parsed.data.transition_type).toBe(transition_type)
@@ -153,8 +163,8 @@ describe('preview subscribe contract', () => {
   it('rejects an effective date a host could not read the change from', () => {
     expect(
       zPreviewSubscribeResponse.safeParse(
-        previewResponse({ effective_at: 'not-a-date' })
-      ).success
+        previewResponse({ effective_at: 'not-a-date' }),
+      ).success,
     ).toBe(false)
   })
 
@@ -163,18 +173,18 @@ describe('preview subscribe contract', () => {
     (field) => {
       const parsed = zPreviewSubscribeResponse.safeParse({
         ...previewResponse(),
-        [field]: 3000
+        [field]: 3000,
       })
 
       expect(parsed.success && parsed.data[field]).toBe(3000n)
-    }
+    },
   )
 
   it.for(MONEY_FIELDS)('bounds %s to the int64 range', (field) => {
     const parseAmount = (amount: bigint) =>
       zPreviewSubscribeResponse.safeParse({
         ...previewResponse(),
-        [field]: amount
+        [field]: amount,
       })
 
     expect(parseAmount(INT64_MIN)).toMatchObject({ success: true })
@@ -185,13 +195,13 @@ describe('preview subscribe contract', () => {
 
   it('describes discounts as product copy the host renders rather than matches', () => {
     const body = previewResponse({
-      discounts: [{ code: 'LAUNCH', kind: 'promotion', name: 'Launch offer' }]
+      discounts: [{ code: 'LAUNCH', kind: 'promotion', name: 'Launch offer' }],
     })
     const parsed = zPreviewSubscribeResponse.safeParse(body)
 
     expect(parsed.success && parsed.data.discounts?.[0]).toMatchObject({
       code: 'LAUNCH',
-      kind: 'promotion'
+      kind: 'promotion',
     })
   })
 })

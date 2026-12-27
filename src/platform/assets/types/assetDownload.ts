@@ -12,7 +12,7 @@ export interface FetchedAssetDownload {
   filename: string
   fetch?: (
     url: string,
-    onAuthCredential: (credential: AuthCredential) => void
+    onAuthCredential: (credential: AuthCredential) => void,
   ) => Promise<Response>
   preferResponseFilename?: boolean
   surface?: string

@@ -14,7 +14,7 @@ const MIME_TYPES_BY_EXTENSION = new Map([
   ['opus', 'audio/ogg'],
   ['csv', 'text/csv'],
   ['json', 'application/json'],
-  ['glb', 'model/gltf-binary']
+  ['glb', 'model/gltf-binary'],
 ])
 
 export function getMimeType(fileName: string): string {

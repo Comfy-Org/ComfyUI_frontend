@@ -1,22 +1,20 @@
-import { expect } from '@playwright/test'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Cyclic subgraph reference (FE #22898)',
   { tag: ['@subgraph'] },
   () => {
     test('loading and deleting a self-referencing subgraph does not crash the canvas', async ({
-      comfyPage
+      comfyPage,
     }) => {
       using consoleErrors = collectConsoleErrors(comfyPage.page)
 
       await test.step('Load a self-referencing subgraph', async () => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/self-referencing-subgraph'
+          'subgraphs/self-referencing-subgraph',
         )
         await comfyPage.expectNodeCount(1)
 
@@ -44,9 +42,9 @@ test.describe(
 
       expect(
         consoleErrors.errors.filter((error) =>
-          error.includes('Maximum call stack size exceeded')
-        )
+          error.includes('Maximum call stack size exceeded'),
+        ),
       ).toEqual([])
     })
-  }
+  },
 )

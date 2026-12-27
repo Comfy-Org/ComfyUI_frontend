@@ -9,10 +9,10 @@ export const messageVariants = cva({
       warning: 'border-warning/50 bg-warning/15 text-foreground',
       info: 'border-primary/40 bg-primary/10 text-foreground',
       success: 'border-success/50 bg-success/15 text-foreground',
-      secondary: 'border-border/50 bg-secondary text-foreground'
-    }
+      secondary: 'border-border/50 bg-secondary text-foreground',
+    },
   },
-  defaultVariants: { severity: 'info' }
+  defaultVariants: { severity: 'info' },
 })
 
 export type MessageVariants = VariantProps<typeof messageVariants>

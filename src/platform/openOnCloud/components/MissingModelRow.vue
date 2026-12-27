@@ -36,7 +36,7 @@
           $t(
             pick.status === 'stored'
               ? 'openOnCloud.missingModels.chooseAgain'
-              : 'openOnCloud.missingModels.chooseFile'
+              : 'openOnCloud.missingModels.chooseFile',
           )
         }}</template>
         <input
@@ -65,7 +65,7 @@ import { useI18n } from 'vue-i18n'
 import type {
   MissingModel,
   ModelPick,
-  ModelUploadBlock
+  ModelUploadBlock,
 } from '@/platform/openOnCloud/stores/localModelUploadStore'
 
 const { model, pick, size, choosable, blocked, locked } = defineProps<{
@@ -85,7 +85,7 @@ const BLOCKED_COPY = {
   folder: 'openOnCloud.missingModels.folderUnsupported',
   subfolder: 'openOnCloud.missingModels.subfolderUnsupported',
   fileType: 'assetBrowser.fileUpload.notSafetensors',
-  size: 'openOnCloud.missingModels.sizeUnavailable'
+  size: 'openOnCloud.missingModels.sizeUnavailable',
 } as const satisfies Record<ModelUploadBlock, string>
 
 const note = computed(() => {
@@ -95,7 +95,7 @@ const note = computed(() => {
   if (pick.status === 'wrongFile')
     return {
       tone: 'text-destructive',
-      text: t('openOnCloud.missingModels.wrongFile', { name: model.name })
+      text: t('openOnCloud.missingModels.wrongFile', { name: model.name }),
     }
   return null
 })

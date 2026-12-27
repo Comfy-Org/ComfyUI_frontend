@@ -1,16 +1,16 @@
+import type {
+  BillingStatus,
+  Plan,
+  TeamCreditStops,
+} from '@comfyorg/billing-core'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import enMessages from '@/locales/en/main.json'
-import type {
-  BillingStatus,
-  Plan,
-  TeamCreditStops
-} from '@comfyorg/billing-core'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 
 import WorkspaceInvoicesContent from './WorkspaceInvoicesContent.vue'
 
@@ -27,12 +27,12 @@ const state = vi.hoisted(() => ({
   teamCreditStops: null as TeamCreditStops | null,
   currentTeamCreditStop: null as { id: string } | null,
   initialize: vi.fn(async () => {}),
-  manageSubscription: vi.fn(async () => {})
+  manageSubscription: vi.fn(async () => {}),
 }))
 
 const toastErrorHandler = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/composables/useErrorHandling'), () => ({
-  useErrorHandling: () => ({ toastErrorHandler })
+  useErrorHandling: () => ({ toastErrorHandler }),
 }))
 
 vi.mock<unknown>(
@@ -48,13 +48,13 @@ vi.mock<unknown>(
       teamCreditStops: computed(() => state.teamCreditStops),
       currentTeamCreditStop: computed(() => state.currentTeamCreditStop),
       initialize: state.initialize,
-      manageSubscription: state.manageSubscription
-    })
-  })
+      manageSubscription: state.manageSubscription,
+    }),
+  }),
 )
 
 function makeSubscription(
-  overrides: Partial<SubscriptionInfo> = {}
+  overrides: Partial<SubscriptionInfo> = {},
 ): SubscriptionInfo {
   return {
     isActive: true,
@@ -67,7 +67,7 @@ function makeSubscription(
     isCancelled: false,
     hasFunds: true,
     agentHasFunds: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -84,9 +84,9 @@ function makePlan(overrides: Partial<Plan> = {}): Plan {
     seat_summary: {
       seat_count: 1,
       total_cost_cents: 2000,
-      total_credits_cents: 2000
+      total_credits_cents: 2000,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -94,7 +94,7 @@ function renderPanel() {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
   return render(WorkspaceInvoicesContent, { global: { plugins: [i18n] } })
 }
@@ -128,7 +128,7 @@ describe('WorkspaceInvoicesContent', () => {
   it('bills an annual plan as the yearly total, not the monthly rate', () => {
     state.subscription = makeSubscription({
       duration: 'ANNUAL',
-      planSlug: 'team-annual'
+      planSlug: 'team-annual',
     })
     state.currentPlanSlug = 'team-annual'
     state.teamCreditStops = {
@@ -141,16 +141,16 @@ describe('WorkspaceInvoicesContent', () => {
             action: 'subscribe',
             list_price_cents: 32000,
             price_cents: 30400,
-            period_charge_cents: 30400
+            period_charge_cents: 30400,
           },
           yearly: {
             action: 'subscribe',
             list_price_cents: 32000,
             price_cents: 28800,
-            period_charge_cents: 345600
-          }
-        }
-      ]
+            period_charge_cents: 345600,
+          },
+        },
+      ],
     }
     state.currentTeamCreditStop = { id: 'stop-320' }
 
@@ -230,7 +230,7 @@ describe('WorkspaceInvoicesContent', () => {
     state.manageSubscription.mockReturnValueOnce(
       new Promise<void>((resolve) => {
         releasePortal = resolve
-      })
+      }),
     )
 
     renderPanel()

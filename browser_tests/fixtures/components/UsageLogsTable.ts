@@ -1,6 +1,5 @@
-import type { Locator } from '@playwright/test'
-
 import type { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
+import type { Locator } from '@playwright/test'
 
 /** The usage log on Settings ▸ Plan & Credits ▸ Activity. */
 export class UsageLogsTable {
@@ -11,7 +10,7 @@ export class UsageLogsTable {
     this.root = settingDialog.contentArea.getByRole('table')
     this.activityTab = settingDialog.contentArea.getByRole('button', {
       name: 'Activity',
-      exact: true
+      exact: true,
     })
   }
 

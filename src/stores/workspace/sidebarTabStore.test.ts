@@ -5,7 +5,7 @@ import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 vi.mock(import('@/i18n'), () => ({
   t: (key: string) => key,
-  te: () => false
+  te: () => false,
 }))
 
 describe('useSidebarTabStore', () => {
@@ -16,14 +16,14 @@ describe('useSidebarTabStore', () => {
       title: 'tab',
       type: 'vue',
       component: {},
-      onToggle
+      onToggle,
     })
     return store
   }
 
   const runToggleCommand = async () => {
     const toggleCommand = useCommandStore().commands.find(
-      (command) => command.id === 'Workspace.ToggleSidebarTab.tab'
+      (command) => command.id === 'Workspace.ToggleSidebarTab.tab',
     )
     await toggleCommand?.function()
   }
@@ -32,7 +32,7 @@ describe('useSidebarTabStore', () => {
     it.for([
       { hook: 'none', onToggle: undefined, activeTabId: 'tab' },
       { hook: 'declines', onToggle: async () => false, activeTabId: 'tab' },
-      { hook: 'handles', onToggle: async () => true, activeTabId: null }
+      { hook: 'handles', onToggle: async () => true, activeTabId: null },
     ])(
       'activates the tab unless the onToggle hook handles it ($hook)',
       async ({ onToggle, activeTabId }) => {
@@ -41,7 +41,7 @@ describe('useSidebarTabStore', () => {
         await runToggleCommand()
 
         expect(store.activeSidebarTabId).toBe(activeTabId)
-      }
+      },
     )
   })
 
@@ -52,14 +52,14 @@ describe('useSidebarTabStore', () => {
         id: 'agent-tab',
         title: 'Agent tab',
         type: 'vue',
-        component: {}
+        component: {},
       },
       undefined,
-      'agent.tools.sidebar'
+      'agent.tools.sidebar',
     )
 
     expect(store.getSourceExtensionName('agent-tab')).toBe(
-      'agent.tools.sidebar'
+      'agent.tools.sidebar',
     )
 
     store.unregisterSidebarTab('agent-tab')

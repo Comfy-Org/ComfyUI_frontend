@@ -1,17 +1,7 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
 import type {
   AgentTurnAccepted,
-  WorkflowListResponse
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
-
-import type {
-  AgentCancelAccepted,
-  AgentMessages,
-  AgentWsEvent
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -20,6 +10,15 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import type {
+  AgentCancelAccepted,
+  AgentMessages,
+  AgentWsEvent,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const THREAD_ID = 'b2c3d4e5-0000-4000-8000-000000000001'
 const MESSAGE_ID = 'b2c3d4e5-0000-4000-8000-000000000002'
@@ -32,7 +31,7 @@ const TEMPLATE_ORIGIN: [number, number] = [7000, 6500]
 export const TEMPLATE_NODE_POSITIONS: Record<number, [number, number]> = {
   201: [TEMPLATE_ORIGIN[0], TEMPLATE_ORIGIN[1]],
   202: [TEMPLATE_ORIGIN[0] + 350, TEMPLATE_ORIGIN[1]],
-  203: [TEMPLATE_ORIGIN[0] + 700, TEMPLATE_ORIGIN[1]]
+  203: [TEMPLATE_ORIGIN[0] + 700, TEMPLATE_ORIGIN[1]],
 }
 
 export const TEMPLATE_NODE_IDS = [201, 202, 203] as const
@@ -41,7 +40,7 @@ const SEED_WORKFLOW = {
   id: WORKFLOW_ID,
   name: WORKFLOW_NAME,
   catalog: { types: { MarkdownNote: { widget_order: ['text'] } } },
-  seed: { nodes: [], links: [] }
+  seed: { nodes: [], links: [] },
 }
 
 function markdownNode(id: number, pos: [number, number], text: string) {
@@ -56,7 +55,7 @@ function markdownNode(id: number, pos: [number, number], text: string) {
     inputs: [],
     outputs: [],
     properties: {},
-    widgets_values: [text]
+    widgets_values: [text],
   }
 }
 
@@ -69,7 +68,7 @@ function templateAddNodeOps() {
       pos,
       node,
       node_id: id,
-      class_type: 'MarkdownNote'
+      class_type: 'MarkdownNote',
     }
   })
 }
@@ -77,7 +76,7 @@ function templateAddNodeOps() {
 /** Reports whether each node overlaps the uncovered canvas panel. */
 export async function nodeVisibility(
   page: Page,
-  ids: readonly number[]
+  ids: readonly number[],
 ): Promise<Record<string, boolean | null>> {
   return page.evaluate((nodeIds: string[]) => {
     const app = window.app!
@@ -88,7 +87,7 @@ export async function nodeVisibility(
     const panelRect = panel.getBoundingClientRect()
     const [vx, vy] = ds.convertCanvasToOffset([
       panelRect.left - canvasRect.left,
-      panelRect.top - canvasRect.top
+      panelRect.top - canvasRect.top,
     ])
     const vw = panelRect.width / ds.scale
     const vh = panelRect.height / ds.scale
@@ -100,14 +99,14 @@ export async function nodeVisibility(
         const [w, h] = node.size
         const onScreen = x < vx + vw && vx < x + w && y < vy + vh && vy < y + h
         return [id, onScreen]
-      })
+      }),
     )
   }, ids.map(String))
 }
 
 export async function nodePositions(
   page: Page,
-  ids: readonly number[]
+  ids: readonly number[],
 ): Promise<Record<string, [number, number] | null>> {
   return page.evaluate((nodeIds: string[]) => {
     const graph = window.app!.graph
@@ -115,14 +114,14 @@ export async function nodePositions(
       nodeIds.map((id) => {
         const pos = graph.nodes.find((node) => String(node.id) === id)?.pos
         return [id, pos ? [pos[0], pos[1]] : null]
-      })
+      }),
     )
   }, ids.map(String))
 }
 
 export async function renderedNodeVisibility(
   page: Page,
-  ids: readonly number[]
+  ids: readonly number[],
 ): Promise<Record<string, boolean | null>> {
   const panel = await page.locator('.graph-canvas-panel').boundingBox()
   if (!panel) throw new Error('the graph canvas panel is not rendered')
@@ -136,7 +135,7 @@ export async function renderedNodeVisibility(
         node.y < panel.y + panel.height &&
         panel.y < node.y + node.height
       return [String(id), visible] as const
-    })
+    }),
   )
   return Object.fromEntries(entries)
 }
@@ -149,7 +148,7 @@ class AgentEmptyCanvasFramingHarness {
     this.host = new HostDoc(
       SEED_WORKFLOW.id,
       SEED_WORKFLOW.seed,
-      SEED_WORKFLOW.catalog
+      SEED_WORKFLOW.catalog,
     )
     this.hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, this.host)
   }
@@ -159,7 +158,7 @@ class AgentEmptyCanvasFramingHarness {
     await this.hostSocket.install()
 
     await bootAgentApp(this.page, true, {
-      settings: { 'Comfy.Graph.CanvasInfo': false }
+      settings: { 'Comfy.Graph.CanvasInfo': false },
     })
 
     await new AgentPanel(this.page).open()
@@ -179,8 +178,8 @@ class AgentEmptyCanvasFramingHarness {
     this.send(
       this.stampEvent({
         type: 'agent_active_tab',
-        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME }
-      })
+        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME },
+      }),
     )
     await this.hostSocket.waitForSubscribe()
     await this.emptyTheCanvas()
@@ -188,20 +187,20 @@ class AgentEmptyCanvasFramingHarness {
     this.send(
       this.stampEvent({
         type: 'agent_message_done',
-        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
-      })
+        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
+      }),
     )
   }
 
   async insertTemplateWhileAway(
     whileAway: () => Promise<void>,
-    { finishTurn = true }: { finishTurn?: boolean } = {}
+    { finishTurn = true }: { finishTurn?: boolean } = {},
   ): Promise<void> {
     this.send(
       this.stampEvent({
         type: 'agent_active_tab',
-        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME }
-      })
+        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME },
+      }),
     )
     await this.hostSocket.waitForSubscribe()
     await this.emptyTheCanvas()
@@ -214,8 +213,8 @@ class AgentEmptyCanvasFramingHarness {
     this.send(
       this.stampEvent({
         type: 'agent_message_done',
-        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
-      })
+        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
+      }),
     )
   }
 
@@ -232,7 +231,7 @@ class AgentEmptyCanvasFramingHarness {
     })
     await expect
       .poll(() => this.page.evaluate(() => window.app!.graph.nodes.length), {
-        message: 'the canvas must be empty before the agent batch arrives'
+        message: 'the canvas must be empty before the agent batch arrives',
       })
       .toBe(0)
   }
@@ -246,32 +245,32 @@ class AgentEmptyCanvasFramingHarness {
   private async mockAgentApi(): Promise<void> {
     const { page } = this
     await page.route('**/api/agent/threads?*', (route) =>
-      route.fulfill(jsonRoute(emptyAgentThreadList()))
+      route.fulfill(jsonRoute(emptyAgentThreadList())),
     )
     await page.route('**/api/agent/threads/*/messages', (route) => {
       if (route.request().method() === 'POST') {
         const accepted: AgentTurnAccepted & { workflow_id: string } = {
           thread_id: THREAD_ID,
           message_id: MESSAGE_ID,
-          workflow_id: WORKFLOW_ID
+          workflow_id: WORKFLOW_ID,
         }
         return route.fulfill({
           status: 202,
           contentType: 'application/json',
-          body: JSON.stringify(accepted)
+          body: JSON.stringify(accepted),
         })
       }
       const history: AgentMessages = []
       return route.fulfill(jsonRoute(history))
     })
     await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
-      const cancelled: AgentCancelAccepted = { status: 'cancelling' }
-      return route.fulfill(jsonRoute(cancelled))
+      const canceled: AgentCancelAccepted = { status: 'cancelling' }
+      return route.fulfill(jsonRoute(canceled))
     })
     await page.route('**/api/workflows**', (route) => {
       const workflows: WorkflowListResponse = {
         data: [],
-        pagination: { has_more: false, limit: 100, offset: 0, total: 0 }
+        pagination: { has_more: false, limit: 100, offset: 0, total: 0 },
       }
       return route.fulfill(jsonRoute(workflows))
     })
@@ -283,12 +282,12 @@ class AgentEmptyCanvasFramingHarness {
   }): AgentWsEvent {
     const stamped = {
       type: event.type,
-      data: { ...event.data, message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      data: { ...event.data, message_id: MESSAGE_ID, thread_id: THREAD_ID },
     }
     const parsed = parseAgentWsEvent(stamped)
     if (!parsed.success)
       throw new Error(
-        `hand-built ${event.type} frame is not a valid agent event: ${parsed.error.message}`
+        `hand-built ${event.type} frame is not a valid agent event: ${parsed.error.message}`,
       )
     return parsed.data
   }
@@ -305,5 +304,5 @@ export const agentEmptyCanvasFramingTest = agentTest.extend<{
     const harness = new AgentEmptyCanvasFramingHarness(page)
     await harness.boot()
     await use(harness)
-  }
+  },
 })

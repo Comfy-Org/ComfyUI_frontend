@@ -1,8 +1,7 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 const ATTACHMENT_COUNT = 25
 
@@ -11,7 +10,7 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
   test('keeps a visible send path and a reachable chip list after attaching dozens of images', async ({
     agentPanel,
     comfyPage,
-    postedMessages
+    postedMessages,
   }) => {
     const page = comfyPage.page
     const uploadedRefs: string[] = []
@@ -20,7 +19,7 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
       const uploaded: UploadImageResponse = {
         name,
         subfolder: '',
-        type: 'input'
+        type: 'input',
       }
       uploadedRefs.push(name)
       return route.fulfill(jsonRoute(uploaded))
@@ -32,13 +31,13 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
       Array.from({ length: ATTACHMENT_COUNT }, (_, index) => ({
         name: `reference-${index + 1}.png`,
         mimeType: 'image/png',
-        buffer: Buffer.from(`reference-${index + 1}`)
-      }))
+        buffer: Buffer.from(`reference-${index + 1}`),
+      })),
     )
 
     await expect(agentPanel.attachmentChips).toHaveCount(ATTACHMENT_COUNT)
     await expect(agentPanel.attachmentChips.last()).not.toBeInViewport({
-      ratio: 1
+      ratio: 1,
     })
     await agentPanel.scrollAssetsToEnd()
     await expect(agentPanel.attachmentChips.last()).toBeInViewport({ ratio: 1 })
@@ -50,14 +49,14 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
     await agentPanel.composerAssetSection.hover()
     await page.mouse.wheel(-10000, 0)
     await expect(agentPanel.attachmentChips.first()).toBeInViewport({
-      ratio: 1
+      ratio: 1,
     })
     await expect(agentPanel.attachmentChips.last()).not.toBeInViewport({
-      ratio: 1
+      ratio: 1,
     })
     await page.mouse.wheel(10000, 0)
     await expect(
-      agentPanel.attachmentChip(`reference-${ATTACHMENT_COUNT}.png`)
+      agentPanel.attachmentChip(`reference-${ATTACHMENT_COUNT}.png`),
     ).toBeInViewport({ ratio: 1 })
     await expect(agentPanel.sendButton).toBeInViewport({ ratio: 1 })
 
@@ -68,7 +67,7 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
 
     expect(uploadedRefs).toHaveLength(ATTACHMENT_COUNT)
     const postedAttachments: string[] = JSON.parse(
-      postedMessages[0]
+      postedMessages[0],
     ).attachments
     expect(postedAttachments).toHaveLength(ATTACHMENT_COUNT)
     expect(postedAttachments).toEqual(expect.arrayContaining(uploadedRefs))

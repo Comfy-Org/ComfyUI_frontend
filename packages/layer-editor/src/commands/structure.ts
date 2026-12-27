@@ -12,7 +12,7 @@ function insert(parent: GroupData, node: SceneNode, index: number): void {
   parent.children.splice(
     Math.max(0, Math.min(index, parent.children.length)),
     0,
-    node
+    node,
   )
 }
 
@@ -27,7 +27,7 @@ export class AddNodeCommand implements Command {
     readonly label: string,
     private readonly parent: GroupData,
     private readonly node: SceneNode,
-    private readonly index: number
+    private readonly index: number,
   ) {}
   apply(dir: Direction): void {
     if (dir === 'redo') insert(this.parent, this.node, this.index)
@@ -49,7 +49,7 @@ export class ReorderCommand implements Command {
     private readonly fromParent: GroupData,
     private readonly fromIndex: number,
     private readonly toParent: GroupData,
-    private readonly toIndex: number
+    private readonly toIndex: number,
   ) {}
   apply(dir: Direction): void {
     if (dir === 'redo') {

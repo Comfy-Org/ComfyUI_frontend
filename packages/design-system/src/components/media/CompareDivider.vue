@@ -25,13 +25,13 @@ function onPointerEnd(event: PointerEvent) {
 }
 
 const clipStyle = computed(() => ({
-  clipPath: `inset(0 ${100 - (imagePosition ?? position.value)}% 0 0)`
+  clipPath: `inset(0 ${100 - (imagePosition ?? position.value)}% 0 0)`,
 }))
 const slider = computed({
   get: () => [position.value],
   set: ([value]) => {
     if (value !== undefined) position.value = value
-  }
+  },
 })
 
 function onKeydown(event: KeyboardEvent) {

@@ -15,13 +15,13 @@ export const embeddedChatNodes = {
     input: {
       required: {
         text: ['STRING', { forceInput: true }],
-        filename: ['STRING', { default: 'chat', socketless: true }]
+        filename: ['STRING', { default: 'chat', socketless: true }],
       },
       optional: {
         model_state: ['MODEL_STATE', {}],
-        user_message: ['STRING', { forceInput: true }]
-      }
-    }
+        user_message: ['STRING', { forceInput: true }],
+      },
+    },
   },
   ChatInput: {
     name: 'ChatInput',
@@ -32,7 +32,7 @@ export const embeddedChatNodes = {
     output_node: false,
     output: ['STRING', 'MODEL_STATE'],
     output_name: ['text', 'model_state'],
-    input: { required: {} }
+    input: { required: {} },
   },
   TextGenerateV2: {
     name: 'TextGenerateV2',
@@ -50,13 +50,13 @@ export const embeddedChatNodes = {
         max_length: ['INT', { default: 512, min: 1, max: 32768 }],
         sampling_mode: [
           'COMFY_DYNAMICCOMBO_V3',
-          { options: [{ key: 'off', inputs: { required: {} } }] }
-        ]
+          { options: [{ key: 'off', inputs: { required: {} } }] },
+        ],
       },
       optional: {
         thinking: ['BOOLEAN', { default: false }],
-        model_state: ['MODEL_STATE', {}]
-      }
-    }
-  }
+        model_state: ['MODEL_STATE', {}],
+      },
+    },
+  },
 } satisfies ObjectInfoResponse

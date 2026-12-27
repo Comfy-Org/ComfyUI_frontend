@@ -18,7 +18,7 @@ describe('assert', () => {
     vi.stubEnv('DEV', false)
     assert(false, 'test message')
     expect(console.error).toHaveBeenCalledWith(
-      '[Assertion failed]: test message'
+      '[Assertion failed]: test message',
     )
   })
 
@@ -27,7 +27,7 @@ describe('assert', () => {
     const reporter = vi.fn()
     setAssertReporter(reporter)
     expect(() => assert(false, 'dev error')).toThrow(
-      '[Assertion failed]: dev error'
+      '[Assertion failed]: dev error',
     )
     expect(console.error).toHaveBeenCalledWith('[Assertion failed]: dev error')
     expect(reporter).not.toHaveBeenCalled()
@@ -45,7 +45,7 @@ describe('assert', () => {
     assert(false, 'reporter message')
     expect(reporter).toHaveBeenCalledWith(
       '[Assertion failed]: reporter message',
-      undefined
+      undefined,
     )
   })
 
@@ -58,7 +58,7 @@ describe('assert', () => {
 
     expect(reporter).toHaveBeenCalledWith(
       '[Assertion failed]: tracker is inactive',
-      { workflowPath: 'a/b.json' }
+      { workflowPath: 'a/b.json' },
     )
   })
 
@@ -75,7 +75,7 @@ describe('assert', () => {
     setAssertReporter(null)
     expect(() => assert(false, 'null reporter')).not.toThrow()
     expect(console.error).toHaveBeenCalledWith(
-      '[Assertion failed]: null reporter'
+      '[Assertion failed]: null reporter',
     )
   })
 
@@ -87,11 +87,11 @@ describe('assert', () => {
     setAssertReporter(reporter)
     expect(() => assert(false, 'safe under reporter failure')).not.toThrow()
     expect(console.error).toHaveBeenCalledWith(
-      '[Assertion failed]: safe under reporter failure'
+      '[Assertion failed]: safe under reporter failure',
     )
     expect(console.error).toHaveBeenCalledWith(
       '[Assertion reporter failed]',
-      expect.any(Error)
+      expect.any(Error),
     )
   })
 })

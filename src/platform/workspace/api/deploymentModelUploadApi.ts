@@ -5,7 +5,7 @@ import { fileSha256 } from '@/platform/workspace/api/fileSha256'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type {
   DeploymentModelEntry,
-  DeploymentModelUploadPart
+  DeploymentModelUploadPart,
 } from '@/platform/workspace/api/workspaceApi'
 import type { WorkspaceId } from '@/platform/workspace/workspaceTypes'
 
@@ -48,7 +48,7 @@ function putPiece(
   url: string,
   body: Blob,
   signal: AbortSignal,
-  onProgress: (loaded: number) => void
+  onProgress: (loaded: number) => void,
 ): Promise<number> {
   return new Promise((resolve) => {
     const request = new XMLHttpRequest()
@@ -69,7 +69,7 @@ async function putPieces(
   file: File,
   parts: readonly DeploymentModelUploadPart[],
   renew: () => Promise<DeploymentModelUploadPart[]>,
-  { signal, onProgress }: DeploymentModelUploadOptions
+  { signal, onProgress }: DeploymentModelUploadOptions,
 ): Promise<string | undefined> {
   const links = new Map(parts.map((part) => [part.partNumber, part]))
   const queue = [...links.keys()]
@@ -110,7 +110,7 @@ async function putPieces(
     const { offsetBytes, sizeBytes } = link
     const piece = file.slice(offsetBytes, offsetBytes + sizeBytes)
     return putPiece(link.uploadUrl, piece, halt.signal, (loaded) =>
-      report(partNumber, loaded)
+      report(partNumber, loaded),
     )
   }
 
@@ -156,13 +156,13 @@ async function putPieces(
 
 function removeModel(
   { workspaceId, deploymentId }: DeploymentModelTarget,
-  modelId: string
+  modelId: string,
 ): Promise<boolean> {
   return workspaceApi
     .removeDeploymentModel(workspaceId, deploymentId, modelId)
     .then(
       () => true,
-      () => false
+      () => false,
     )
 }
 
@@ -181,7 +181,7 @@ function stoppedBy(cause: unknown, signal: AbortSignal): UploadStopped {
 async function joinPieces(
   { workspaceId, deploymentId }: DeploymentModelTarget,
   blobId: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<UploadStopped | undefined> {
   for (let attempt = 0; attempt < JOIN_ATTEMPTS && !signal.aborted; attempt++) {
     try {
@@ -189,7 +189,7 @@ async function joinPieces(
         workspaceId,
         deploymentId,
         blobId,
-        signal
+        signal,
       )
       return undefined
     } catch (cause) {
@@ -203,7 +203,7 @@ async function sendPieces(
   file: File,
   target: DeploymentModelTarget,
   upload: { blobId: string; parts: readonly DeploymentModelUploadPart[] },
-  options: DeploymentModelUploadOptions
+  options: DeploymentModelUploadOptions,
 ): Promise<UploadStopped | undefined> {
   const { workspaceId, deploymentId } = target
   const { signal } = options
@@ -217,9 +217,9 @@ async function sendPieces(
           workspaceId,
           deploymentId,
           upload.blobId,
-          signal
+          signal,
         ),
-      options
+      options,
     )
     if (signal.aborted) return { ok: false, reason: 'cancelled' }
     if (stopped) return { ok: false, reason: 'failed', cause: stopped }
@@ -232,7 +232,7 @@ async function sendPieces(
 async function removeAfter(
   target: DeploymentModelTarget,
   modelId: string,
-  stopped: UploadStopped
+  stopped: UploadStopped,
 ): Promise<DeploymentModelUploadResult> {
   const removed = await removeModel(target, modelId)
   return removed
@@ -247,7 +247,7 @@ type CreatedUpload =
 async function createUpload(
   file: File,
   { workspaceId, deploymentId }: DeploymentModelTarget,
-  { signal, freshUpload }: DeploymentModelUploadOptions
+  { signal, freshUpload }: DeploymentModelUploadOptions,
 ): Promise<CreatedUpload> {
   const sha256 = await fileSha256(file, signal)
   if (sha256 === undefined) return { ok: false, reason: 'cancelled' }
@@ -260,9 +260,9 @@ async function createUpload(
         sizeBytes: file.size,
         sha256,
         parts: true,
-        reuse: !freshUpload
+        reuse: !freshUpload,
       },
-      signal
+      signal,
     )
   if (deduplicated) return { ok: true, blobId }
   if (!parts?.length) {
@@ -275,7 +275,7 @@ async function fillUpload(
   file: File,
   target: DeploymentModelTarget,
   { blobId, parts }: Extract<CreatedUpload, { ok: true }>,
-  options: DeploymentModelUploadOptions
+  options: DeploymentModelUploadOptions,
 ): Promise<UploadStopped | undefined> {
   if (options.signal.aborted) return { ok: false, reason: 'cancelled' }
   if (!parts) return undefined
@@ -285,14 +285,14 @@ async function fillUpload(
 async function addToDeployment(
   file: File,
   target: DeploymentModelTarget,
-  options: DeploymentModelUploadOptions
+  options: DeploymentModelUploadOptions,
 ): Promise<DeploymentModelUploadResult> {
   const created = await createUpload(file, target, options)
   if (!created.ok) return created
   const added = await workspaceApi.addDeploymentModel(
     target.workspaceId,
     target.deploymentId,
-    { blobId: created.blobId, type: options.type }
+    { blobId: created.blobId, type: options.type },
   )
   if (added === 'notOn') return { ok: false, reason: 'notOn' }
   const stopped = await fillUpload(file, target, created, options)
@@ -304,7 +304,7 @@ async function addToDeployment(
 async function uploadModelToDeployment(
   file: File,
   target: DeploymentModelTarget,
-  options: DeploymentModelUploadOptions
+  options: DeploymentModelUploadOptions,
 ): Promise<DeploymentModelUploadResult> {
   try {
     return await addToDeployment(file, target, options)
@@ -330,7 +330,7 @@ async function readOnce<T>(
   { workspaceId, deploymentId }: DeploymentModelTarget,
   modelId: string,
   signal: AbortSignal,
-  answer: (entry: DeploymentModelEntry | undefined) => T | undefined
+  answer: (entry: DeploymentModelEntry | undefined) => T | undefined,
 ): Promise<T | undefined> {
   const models = await workspaceApi
     .listDeploymentModels(workspaceId, deploymentId, signal)
@@ -343,7 +343,7 @@ async function readModel<T>(
   target: DeploymentModelTarget,
   modelId: string,
   signal: AbortSignal,
-  answer: (entry: DeploymentModelEntry | undefined) => T | undefined
+  answer: (entry: DeploymentModelEntry | undefined) => T | undefined,
 ): Promise<T | undefined> {
   while (!signal.aborted) {
     const settled = await readOnce(target, modelId, signal, answer)
@@ -354,7 +354,7 @@ async function readModel<T>(
 }
 
 function readiness(
-  entry: DeploymentModelEntry | undefined
+  entry: DeploymentModelEntry | undefined,
 ): DeploymentModelOutcome | undefined {
   if (!entry || entry.status === 'removing') return 'gone'
   if (entry.status === 'ready') return 'ready'
@@ -365,7 +365,7 @@ function readiness(
 function waitForDeploymentModel(
   target: DeploymentModelTarget,
   modelId: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<DeploymentModelOutcome | undefined> {
   return readModel(target, modelId, signal, readiness)
 }
@@ -373,7 +373,7 @@ function waitForDeploymentModel(
 async function clearDeploymentModel(
   target: DeploymentModelTarget,
   modelId: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<boolean> {
   const removed = await removeModel(target, modelId)
   const cleared = await readModel(target, modelId, signal, (entry) => {
@@ -386,5 +386,5 @@ async function clearDeploymentModel(
 export const deploymentModelUploadApi = {
   uploadModelToDeployment,
   waitForDeploymentModel,
-  clearDeploymentModel
+  clearDeploymentModel,
 }

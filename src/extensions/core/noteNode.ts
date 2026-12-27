@@ -1,13 +1,13 @@
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
+
 import {
   LGraphCanvas,
   LiteGraph,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-
 import { useApp } from '@/scripts/appInstance'
 import { ComfyWidgets } from '@/scripts/widgets'
 import type { ComfyExtension } from '@/types/comfy'
-import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 
 export const noteNodeExtension: ComfyExtension = {
   name: 'Comfy.NoteNode',
@@ -30,7 +30,7 @@ export const noteNodeExtension: ComfyExtension = {
           this,
           'text',
           ['STRING', { default: this.properties.text, multiline: true }],
-          useApp()
+          useApp(),
         )
 
         this.serialize_widgets = true
@@ -43,8 +43,8 @@ export const noteNodeExtension: ComfyExtension = {
       Object.assign(NoteNode, {
         title_mode: LiteGraph.NORMAL_TITLE,
         title: 'Note',
-        collapsable: true
-      })
+        collapsable: true,
+      }),
     )
 
     NoteNode.category = 'utilities'
@@ -65,7 +65,7 @@ export const noteNodeExtension: ComfyExtension = {
           this,
           'text',
           ['STRING', { default: this.properties.text }],
-          useApp()
+          useApp(),
         )
 
         this.serialize_widgets = true
@@ -75,8 +75,8 @@ export const noteNodeExtension: ComfyExtension = {
 
     LiteGraph.registerNodeType(
       FrontendOnlyNodeType.MarkdownNote,
-      MarkdownNoteNode
+      MarkdownNoteNode,
     )
     MarkdownNoteNode.category = 'utilities'
-  }
+  },
 }

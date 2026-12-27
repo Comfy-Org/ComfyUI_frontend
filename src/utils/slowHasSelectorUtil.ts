@@ -15,7 +15,7 @@ function describeSheet(sheet: CSSStyleSheet): string {
 function collectSlowHasSelectors(
   rules: CSSRuleList,
   found: string[],
-  imported: CSSStyleSheet[]
+  imported: CSSStyleSheet[],
 ) {
   for (const rule of rules) {
     if ('styleSheet' in rule && rule.styleSheet)
@@ -42,13 +42,13 @@ function warnAboutSheet(sheet: CSSStyleSheet) {
   for (const selector of found)
     console.warn(
       `[ComfyUI] Slow selector in ${describeSheet(sheet)}: ${selector}\n` +
-        ':has() on :root, html or body can make the browser restyle the whole document on every DOM insertion. Put :has() on the closest container, or match direct children with :has(> ...).'
+        ':has() on :root, html or body can make the browser restyle the whole document on every DOM insertion. Put :has() on the closest container, or match direct children with :has(> ...).',
     )
   imported.forEach(warnAboutSheet)
 }
 
 export function warnAboutSlowHasSelectors(
-  sheets: Iterable<CSSStyleSheet> = document.styleSheets
+  sheets: Iterable<CSSStyleSheet> = document.styleSheets,
 ) {
   for (const sheet of sheets) warnAboutSheet(sheet)
 }

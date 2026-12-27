@@ -3,7 +3,7 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   agentThreadPage,
   agentThreadSummary,
-  agentUserTranscript
+  agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
@@ -25,7 +25,7 @@ export const agentChatDeleteTest = agentTest.extend<AgentChatDeleteFixtures>({
     const deleteRequests: string[] = []
 
     await page.route(/\/api\/agent\/threads(?:\?.*)?$/, (route) =>
-      route.fulfill(jsonRoute(agentThreadPage(threads)))
+      route.fulfill(jsonRoute(agentThreadPage(threads))),
     )
     await page.route(/\/api\/agent\/threads\/([^/]+)$/, (route) => {
       if (route.request().method() !== 'DELETE') return route.fallback()
@@ -34,7 +34,7 @@ export const agentChatDeleteTest = agentTest.extend<AgentChatDeleteFixtures>({
       if (failDeletes) {
         return route.fulfill({
           ...jsonRoute({ error: 'internal server error' }),
-          status: 500
+          status: 500,
         })
       }
       threads = threads.filter((thread) => thread.id !== id)
@@ -45,25 +45,25 @@ export const agentChatDeleteTest = agentTest.extend<AgentChatDeleteFixtures>({
       (route) => {
         if (route.request().method() !== 'GET') return route.fallback()
         return route.fulfill(
-          jsonRoute(agentUserTranscript('th-1', '', 'Build a duck'))
+          jsonRoute(agentUserTranscript('th-1', '', 'Build a duck')),
         )
-      }
+      },
     )
 
     await use({
       deleteRequests,
       setFailDeletes: (fail: boolean) => {
         failDeletes = fail
-      }
+      },
     })
   },
   agentPanel: async (
     { page, agentFlagEnabled, chatDeleteServer: _server },
-    use
+    use,
   ) => {
     await bootAgentApp(page, agentFlagEnabled)
     const panel = new AgentPanel(page)
     await panel.open(30_000)
     await use(panel)
-  }
+  },
 })

@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-
 import ZoomPane from '@comfyorg/design-system/media/ZoomPane'
 import { cn } from '@comfyorg/tailwind-utils'
+import { ref } from 'vue'
 
 import { useExecutionStatus } from '@/renderer/extensions/linearMode/useExecutionStatus'
 

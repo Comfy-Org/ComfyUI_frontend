@@ -1,23 +1,26 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { storeToRefs } from 'pinia'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  Positionable
+  Positionable,
 } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
-
+import { isNonNullish } from '@/utils/typeGuardUtil'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { captureNodeReference } from '@/workbench/extensions/agent/utils/captureNodeReference'
 
 import type { TurnOrigin } from './useAgentSession'
 import type { SelectedNode } from './useCanvasSelection'
@@ -45,15 +48,9 @@ function appCanvas(): LGraphCanvas | undefined {
   return useApp().canvas
 }
 
-/**
- * Owns the composer's node references: tags staged from canvas picking or
- * the mention picker, the workflow they were captured in, the candidates the
- * mention picker offers, and the selection a send carries. The mounted panel
- * keeps DOM focus and the pointer/keyboard events that drive these commands.
- */
 export function useAgentNodeReferences({
   canvas: canvasStore,
-  originWorkflow
+  originWorkflow,
 }: AgentNodeReferencesOptions) {
   const { t } = useI18n()
   const agentPanelStore = useAgentPanelStore()
@@ -62,33 +59,62 @@ export function useAgentNodeReferences({
   const {
     selectedWorkflow: selectedTarget,
     dismissedSelectionSignature,
-    enabled: agentEnabled
+    enabled: agentEnabled,
   } = storeToRefs(agentPanelStore)
 
-  function toSelectedNode(node: LGraphNode): SelectedNode {
-    return {
-      id: String(node.id),
+  function viewedHostPath(): readonly NodeId[] | undefined {
+    return canvasStore.currentGraph?.isRootGraph === false
+      ? useSubgraphNavigationStore().currentHostPath
+      : []
+  }
+
+  function toSelectedNode(node: LGraphNode): SelectedNode | undefined {
+    return captureNodeReference({
+      node,
       locatorId: workflowStore.nodeToNodeLocatorId(node),
-      title: node.title || node.type
+      viewedGraph: canvasStore.currentGraph,
+      hostPath: viewedHostPath(),
+    })
+  }
+
+  function toSelectedNodes(nodes: LGraphNode[]): SelectedNode[] {
+    return nodes.map(toSelectedNode).filter(isNonNullish)
+  }
+
+  function isViewedReference(node: SelectedNode): boolean {
+    if (node.hostPath !== undefined) {
+      const hostPath = viewedHostPath()
+      return (
+        hostPath !== undefined &&
+        JSON.stringify(node.hostPath) === JSON.stringify(hostPath.map(String))
+      )
     }
+    const locator = parseNodeLocatorId(node.locatorId ?? node.id)
+    const viewedSubgraph =
+      canvasStore.currentGraph?.isRootGraph === false
+        ? canvasStore.currentGraph.id
+        : null
+    return locator !== null && locator.subgraphUuid === viewedSubgraph
   }
 
   const canReferenceNodes = computed(
     () =>
       selectedTarget.value !== null &&
-      workflowStore.activeWorkflow?.path === selectedTarget.value.path
+      workflowStore.activeWorkflow?.path === selectedTarget.value.path &&
+      viewedHostPath() !== undefined,
   )
   const disabledReason = computed(() => {
     if (selectedTarget.value === null) return t('agent.selectWorkflowForNodes')
-    if (!canReferenceNodes.value)
+    if (workflowStore.activeWorkflow?.path !== selectedTarget.value.path)
       return t('agent.switchWorkflowForNodes', {
-        workflowName: selectedTarget.value.filename
+        workflowName: selectedTarget.value.filename,
       })
+    if (viewedHostPath() === undefined) return t('agent.unknownNodeInstance')
     return undefined
   })
 
   const selectedNodes = computed<SelectedNode[]>(() =>
-    canvasStore.selectedItems.filter(isLGraphNode).map(toSelectedNode)
+    toSelectedNodes(canvasStore.selectedItems.filter(isLGraphNode)),
   )
   composerStore.setNodeScope(selectedTarget.value?.instanceId ?? null)
   const {
@@ -96,11 +122,11 @@ export function useAgentNodeReferences({
     consume,
     remove,
     add,
-    replace
+    replace,
   } = useCanvasSelection({
     staged: computed({
       get: () => composerStore.nodes,
-      set: composerStore.setNodes
+      set: composerStore.setNodes,
     }),
     onNodesAdded: agentPanelStore.retainWorkflowTarget,
     retainWhenNotLive: true,
@@ -110,15 +136,7 @@ export function useAgentNodeReferences({
     isTracking: () => canReferenceNodes.value && canvasStore.isPickingNodes,
     scope: () => selectedTarget.value?.instanceId ?? null,
     dismissedSignature: dismissedSelectionSignature,
-    retainStagedNode: (node) => {
-      const locator = parseNodeLocatorId(selectedNodeKey(node))
-      if (!locator) return false
-      const viewedSubgraphUuid =
-        canvasStore.currentGraph?.isRootGraph === false
-          ? canvasStore.currentGraph.id
-          : null
-      return locator.subgraphUuid !== viewedSubgraphUuid
-    }
+    retainStagedNode: (node) => !isViewedReference(node),
   })
 
   let suppressPickTelemetry = false
@@ -130,7 +148,7 @@ export function useAgentNodeReferences({
         pendingPickCount = 0
         useTelemetry()?.trackAgentNodeTagged({
           source: 'plus_menu',
-          node_count: nodeCount
+          node_count: nodeCount,
         })
       })
     pendingPickCount += count
@@ -149,8 +167,8 @@ export function useAgentNodeReferences({
       const stagedKeys = new Set(next.map(selectedNodeKey))
       const nextKeys = new Set(
         [...composerStore.selectionModeNodeKeys].filter((key) =>
-          stagedKeys.has(key)
-        )
+          stagedKeys.has(key),
+        ),
       )
       if (canvasStore.isPickingNodes) {
         const previousKeys = new Set(previous.map(selectedNodeKey))
@@ -168,12 +186,12 @@ export function useAgentNodeReferences({
       }
       composerStore.setSelectionModeNodeKeys(nextKeys)
     },
-    { deep: true, flush: 'sync' }
+    { deep: true, flush: 'sync' },
   )
   const hasSelectionModeAddition = computed(() =>
     tags.value.some((tag) =>
-      composerStore.selectionModeNodeKeys.has(selectedNodeKey(tag))
-    )
+      composerStore.selectionModeNodeKeys.has(selectedNodeKey(tag)),
+    ),
   )
 
   let capturedWorkflow = tags.value.length ? selectedTarget.value : null
@@ -189,7 +207,7 @@ export function useAgentNodeReferences({
   }
 
   function mentionableNodes(): SelectedNode[] {
-    return canReferenceNodes.value ? viewedGraphNodes().map(toSelectedNode) : []
+    return canReferenceNodes.value ? toSelectedNodes(viewedGraphNodes()) : []
   }
 
   watch(
@@ -197,7 +215,7 @@ export function useAgentNodeReferences({
     (next) => {
       capturedWorkflow = next.length ? selectedTarget.value : null
     },
-    { deep: true, flush: 'sync' }
+    { deep: true, flush: 'sync' },
   )
 
   function canvasSelectionFor(origin?: TurnOrigin): string[] {
@@ -208,13 +226,15 @@ export function useAgentNodeReferences({
       (origin !== null &&
         active !== null &&
         (originWorkflow(origin)?.path ?? origin.tabPath) === active.path)
-    return matchesActive ? selectedNodes.value.map((node) => node.id) : []
+    return matchesActive
+      ? selectedNodes.value.map((node) => node.address ?? node.id)
+      : []
   }
 
   function resolveSendSelection(
     nodes: SendNodes,
     originCapture: ComfyWorkflow | undefined,
-    stagedTarget?: ComfyWorkflow
+    stagedTarget?: ComfyWorkflow,
   ): {
     selectionWorkflow: ComfyWorkflow | null | undefined
     sentNodes: SelectedNode[]
@@ -248,11 +268,13 @@ export function useAgentNodeReferences({
     const merged = new Map<string, LGraphNode>(
       [...canvas.selectedItems]
         .filter(isLGraphNode)
-        .map((node) => [workflowStore.nodeToNodeLocatorId(node), node] as const)
+        .map(
+          (node) => [workflowStore.nodeToNodeLocatorId(node), node] as const,
+        ),
     )
     const rootGraph = useApp().rootGraphOrUndefined
-    for (const tag of tags.value) {
-      const key = selectedNodeKey(tag)
+    for (const tag of tags.value.filter(isViewedReference)) {
+      const key = tag.locatorId ?? tag.id
       const node = rootGraph && getNodeByLocatorId(rootGraph, key)
       if (node) merged.set(key, node)
     }
@@ -270,14 +292,15 @@ export function useAgentNodeReferences({
     if (tags.value.length > stagedBefore)
       useTelemetry()?.trackAgentNodeTagged({
         source: 'mention_picker',
-        node_count: 1
+        node_count: 1,
       })
   }
 
   function removeTag(id: string): void {
-    const node = canvasStore.selectedItems
-      .filter(isLGraphNode)
-      .find((item) => selectedNodeKey(toSelectedNode(item)) === id)
+    const node = canvasStore.selectedItems.filter(isLGraphNode).find((item) => {
+      const node = toSelectedNode(item)
+      return node !== undefined && selectedNodeKey(node) === id
+    })
     remove(id)
     if (node) {
       canvasStore.canvas?.deselect(node)
@@ -295,13 +318,12 @@ export function useAgentNodeReferences({
     canvasSelectionFor,
     resolveSendSelection,
     consume,
-    /** Replaces staged tags without reporting them as user picks. */
     restore: (nodes: SelectedNode[]) =>
       withoutPickTelemetry(() => replace(nodes)),
     replace,
     retarget,
     startPicking,
     pickMention,
-    removeTag
+    removeTag,
   }
 }

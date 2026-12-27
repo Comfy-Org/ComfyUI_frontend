@@ -39,7 +39,7 @@ export function usePointMenu(onShow?: (event: Event) => void) {
       dismissingPress = target instanceof Node ? target : null
       open.value = false
     },
-    { capture: true }
+    { capture: true },
   )
 
   const menuProps = computed(() => ({
@@ -49,7 +49,7 @@ export function usePointMenu(onShow?: (event: Event) => void) {
     },
     reference: reference.value,
     modal: false,
-    onFocusOutside: (event: Event) => event.preventDefault()
+    onFocusOutside: (event: Event) => event.preventDefault(),
   }))
 
   return { open, menuProps, show, hide, toggle }

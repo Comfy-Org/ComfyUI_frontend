@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock(import('./agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
-import { peekLastAgentCredential } from './agentAuth'
+import { peekLastAgentCredential } from '@/platform/auth/agentAuth'
+
 import {
   captureOutgoingCredentialForHandoff,
   rememberPreviousCredentialForHandoff,
-  takePendingPreviousCredential
+  takePendingPreviousCredential,
 } from './agentOwnerHandoff'
 
 beforeEach(() => {

@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { runGlobalSetup } from '@e2e/globalSetup'
+import { describe, expect, it, vi } from 'vitest'
 
 function response(status: number): Response {
   return new Response(null, { status })
@@ -9,25 +8,25 @@ function response(status: number): Response {
 describe('browser test global setup', () => {
   it.for([
     { name: 'missing route', status: 404 },
-    { name: 'method mismatch', status: 405 }
+    { name: 'method mismatch', status: 405 },
   ])('rejects a $name response (HTTP $status)', async ({ status }) => {
     const fetchRequest = vi.fn<typeof fetch>(() =>
-      Promise.resolve(response(status))
+      Promise.resolve(response(status)),
     )
 
     await expect(
       runGlobalSetup({
         env: { CI: '1' },
         fetch: fetchRequest,
-        backup: vi.fn()
-      })
+        backup: vi.fn(),
+      }),
     ).rejects.toThrow('expected ComfyUI_devtools GET endpoint is unavailable')
     expect(fetchRequest).toHaveBeenCalledWith(
       'http://localhost:8188/api/devtools/fake_model.safetensors',
       expect.objectContaining({
         method: 'GET',
-        signal: expect.any(AbortSignal)
-      })
+        signal: expect.any(AbortSignal),
+      }),
     )
   })
 
@@ -35,12 +34,12 @@ describe('browser test global setup', () => {
     { name: 'healthy route', result: () => Promise.resolve(response(200)) },
     {
       name: 'inconclusive response',
-      result: () => Promise.resolve(response(503))
+      result: () => Promise.resolve(response(503)),
     },
     {
       name: 'network failure',
-      result: () => Promise.reject(new TypeError('network unavailable'))
-    }
+      result: () => Promise.reject(new TypeError('network unavailable')),
+    },
   ])('leaves a $name to its owning fixture', async ({ result }) => {
     const fetchRequest = vi.fn<typeof fetch>(result)
 
@@ -48,8 +47,8 @@ describe('browser test global setup', () => {
       runGlobalSetup({
         env: { CI: '1' },
         fetch: fetchRequest,
-        backup: vi.fn()
-      })
+        backup: vi.fn(),
+      }),
     ).resolves.toBeUndefined()
   })
 
@@ -66,7 +65,7 @@ describe('browser test global setup', () => {
         init?.signal?.addEventListener(
           'abort',
           () => reject(init.signal?.reason),
-          { once: true }
+          { once: true },
         )
       })
     })
@@ -74,7 +73,7 @@ describe('browser test global setup', () => {
     const setup = runGlobalSetup({
       env: { CI: '1' },
       fetch: fetchRequest,
-      backup: vi.fn()
+      backup: vi.fn(),
     })
     await vi.advanceTimersByTimeAsync(5_000)
 
@@ -85,16 +84,16 @@ describe('browser test global setup', () => {
   it.for([
     {
       name: 'remote browser URL',
-      env: { CI: '1', PLAYWRIGHT_TEST_URL: 'https://testcloud.comfy.org' }
+      env: { CI: '1', PLAYWRIGHT_TEST_URL: 'https://testcloud.comfy.org' },
     },
     {
       name: 'local Vite proxy with an explicit remote setup API',
       env: {
         CI: '1',
         PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
-        PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org'
-      }
-    }
+        PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org',
+      },
+    },
   ])('skips the probe for $name', async ({ env }) => {
     const fetchRequest = vi.fn<typeof fetch>()
 
@@ -105,22 +104,22 @@ describe('browser test global setup', () => {
 
   it('probes a direct local backend despite a stale remote dev-server URL', async () => {
     const fetchRequest = vi.fn<typeof fetch>(() =>
-      Promise.resolve(response(200))
+      Promise.resolve(response(200)),
     )
 
     await runGlobalSetup({
       env: {
         CI: '1',
         PLAYWRIGHT_TEST_URL: 'http://localhost:8188',
-        DEV_SERVER_COMFYUI_URL: 'https://testcloud.comfy.org'
+        DEV_SERVER_COMFYUI_URL: 'https://testcloud.comfy.org',
       },
       fetch: fetchRequest,
-      backup: vi.fn()
+      backup: vi.fn(),
     })
 
     expect(fetchRequest).toHaveBeenCalledWith(
       'http://localhost:8188/api/devtools/fake_model.safetensors',
-      expect.any(Object)
+      expect.any(Object),
     )
   })
 
@@ -128,26 +127,26 @@ describe('browser test global setup', () => {
     {
       name: 'a trailing slash',
       apiUrl: 'http://localhost:8188/',
-      endpoint: 'http://localhost:8188/api/devtools/fake_model.safetensors'
+      endpoint: 'http://localhost:8188/api/devtools/fake_model.safetensors',
     },
     {
       name: 'a path prefix',
       apiUrl: 'http://localhost:8188/comfy',
       endpoint:
-        'http://localhost:8188/comfy/api/devtools/fake_model.safetensors'
-    }
+        'http://localhost:8188/comfy/api/devtools/fake_model.safetensors',
+    },
   ])('preserves $name in the setup API URL', async ({ apiUrl, endpoint }) => {
     const fetchRequest = vi.fn<typeof fetch>(() =>
-      Promise.resolve(response(200))
+      Promise.resolve(response(200)),
     )
 
     await runGlobalSetup({
       env: {
         CI: '1',
-        PLAYWRIGHT_SETUP_API_URL: apiUrl
+        PLAYWRIGHT_SETUP_API_URL: apiUrl,
       },
       fetch: fetchRequest,
-      backup: vi.fn()
+      backup: vi.fn(),
     })
 
     expect(fetchRequest).toHaveBeenCalledWith(endpoint, expect.any(Object))
@@ -155,7 +154,7 @@ describe('browser test global setup', () => {
 
   it('honors an explicit local setup API despite a remote Vite backend', async () => {
     const fetchRequest = vi.fn<typeof fetch>(() =>
-      Promise.resolve(response(200))
+      Promise.resolve(response(200)),
     )
 
     await runGlobalSetup({
@@ -163,15 +162,15 @@ describe('browser test global setup', () => {
         CI: '1',
         PLAYWRIGHT_SETUP_API_URL: 'http://127.0.0.1:8188',
         PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
-        DEV_SERVER_COMFYUI_URL: 'https://testcloud.comfy.org'
+        DEV_SERVER_COMFYUI_URL: 'https://testcloud.comfy.org',
       },
       fetch: fetchRequest,
-      backup: vi.fn()
+      backup: vi.fn(),
     })
 
     expect(fetchRequest).toHaveBeenCalledWith(
       'http://127.0.0.1:8188/api/devtools/fake_model.safetensors',
-      expect.any(Object)
+      expect.any(Object),
     )
   })
 
@@ -182,8 +181,8 @@ describe('browser test global setup', () => {
       runGlobalSetup({
         env: { TEST_COMFYUI_DIR: '/tmp/comfyui' },
         fetch: vi.fn<typeof fetch>(() => Promise.resolve(response(404))),
-        backup
-      })
+        backup,
+      }),
     ).rejects.toThrow('expected ComfyUI_devtools GET endpoint is unavailable')
     expect(backup).not.toHaveBeenCalled()
   })

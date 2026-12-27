@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  Subgraph,
+  SubgraphNode,
+} from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -20,8 +24,8 @@ vi.mock<unknown>(import('vue-router'), () => ({
   useRouter: () => ({
     push: vi.fn(),
     replace: vi.fn(),
-    options: { history: { state: {} } }
-  })
+    options: { history: { state: {} } },
+  }),
 }))
 vi.mock(import('@vueuse/router'), async () => {
   const { ref } = await import('vue')
@@ -40,12 +44,12 @@ async function showOnCanvas(root: LGraph) {
   stubCanvasGetContext()
   const canvas = new LGraphCanvas(document.createElement('canvas'), root, {
     skip_render: true,
-    skip_events: true
+    skip_events: true,
   })
   useCanvasStore().canvas = canvas
   vi.spyOn(app, 'canvasOrUndefined', 'get').mockReturnValue(canvas)
   canvas.canvas.addEventListener('litegraph:set-graph', () =>
-    useWorkflowStore().updateActiveGraph()
+    useWorkflowStore().updateActiveGraph(),
   )
   useSubgraphNavigationStore()
   await nextTick()
@@ -111,5 +115,82 @@ describe('subgraph navigation current host', () => {
     canvas.openSubgraph(nested, inner)
 
     expect(store.currentHost).toMatchObject({ graphId: outer.id, id: inner.id })
+  })
+
+  it('reports the host path of the instance entered through, nested', async () => {
+    const outer = createTestSubgraph({ name: 'outer' })
+    const root = outer.rootGraph
+    const nested = createTestSubgraph({ name: 'nested', rootGraph: root })
+    root.subgraphs.set(outer.id, outer)
+    root.subgraphs.set(nested.id, nested)
+    const { a, b } = addTwoHosts(outer)
+    const inner = createTestSubgraphNode(nested, { id: 5, parentGraph: outer })
+    outer.add(inner)
+    const { canvas, store } = await showOnCanvas(root)
+    expect(store.currentHostPath).toEqual([])
+
+    canvas.openSubgraph(outer, b)
+    canvas.openSubgraph(nested, inner)
+    expect(store.currentHostPath).toEqual([b.id, inner.id])
+
+    canvas.setGraph(root)
+    canvas.openSubgraph(outer, a)
+    expect(store.currentHostPath).toEqual([a.id])
+  })
+
+  it.for([
+    {
+      name: 'deleted',
+      mutate: (root, host) => root.remove(host),
+    },
+    {
+      name: 'moved to another graph',
+      mutate: (root, host, other) => {
+        root.remove(host)
+        other.add(host)
+      },
+    },
+    {
+      name: 'replaced with another target definition',
+      mutate: (root, host, other) => {
+        root.remove(host)
+        root.add(createTestSubgraphNode(other, { id: host.id }))
+      },
+    },
+  ] satisfies {
+    name: string
+    mutate: (root: LGraph, host: SubgraphNode, other: Subgraph) => void
+  }[])('has no host path when an ancestor is $name', async ({ mutate }) => {
+    const outer = createTestSubgraph({ name: 'outer' })
+    const root = outer.rootGraph
+    const nested = createTestSubgraph({ name: 'nested', rootGraph: root })
+    const other = createTestSubgraph({ name: 'other', rootGraph: root })
+    root.subgraphs.set(outer.id, outer)
+    root.subgraphs.set(nested.id, nested)
+    root.subgraphs.set(other.id, other)
+    const outerHost = createTestSubgraphNode(outer, { id: 70 })
+    root.add(outerHost)
+    root.add(createTestSubgraphNode(outer, { id: 71 }))
+    const inner = createTestSubgraphNode(nested, { id: 3, parentGraph: outer })
+    outer.add(inner)
+    const { canvas, store } = await showOnCanvas(root)
+    canvas.openSubgraph(outer, outerHost)
+    canvas.openSubgraph(nested, inner)
+    expect(store.currentHostPath).toEqual(['70', '3'])
+
+    mutate(root, outerHost, other)
+
+    expect(store.currentHost?.id).toBe(inner.id)
+    expect(store.currentHostPath).toBeUndefined()
+  })
+
+  it('has no host path when a repeated subgraph is entered without a host', async () => {
+    const subgraph = createTestSubgraph()
+    addTwoHosts(subgraph)
+    const { canvas, store } = await showOnCanvas(subgraph.rootGraph)
+
+    canvas.setGraph(subgraph)
+
+    expect(store.currentHostPath).toBeUndefined()
   })
 })

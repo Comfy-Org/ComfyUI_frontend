@@ -35,7 +35,7 @@ type ConvertToNodesResult =
     }
 
 function reportUnavailableDefinition(
-  result: NodeConstructionResult | ReturnType<typeof prepareNodeConstruction>
+  result: NodeConstructionResult | ReturnType<typeof prepareNodeConstruction>,
 ): void {
   if (result.kind === 'refused' && result.reason === 'missing-owned-definition')
     result.report()
@@ -43,10 +43,10 @@ function reportUnavailableDefinition(
 
 function prepareRequiredMembers(
   types: readonly (string | undefined)[],
-  graph: GraphOrSubgraph
+  graph: GraphOrSubgraph,
 ) {
   const preparations = types.map((type) =>
-    prepareNodeConstruction(LiteGraph, { type: type ?? '<unknown>', graph })
+    prepareNodeConstruction(LiteGraph, { type: type ?? '<unknown>', graph }),
   )
   const ready: Extract<
     ReturnType<typeof prepareNodeConstruction>,
@@ -65,7 +65,7 @@ function prepareRequiredMembers(
 function hasExpectedMembership(
   member: LGraphNode,
   graph: GraphOrSubgraph,
-  attached: boolean
+  attached: boolean,
 ): boolean {
   const belongsToGraph =
     member.graph === graph && graph.getNodeById(member.id) === member
@@ -80,7 +80,7 @@ function runGroupChange({
   graph,
   canvas,
   expand,
-  fail
+  fail,
 }: {
   graph: GraphOrSubgraph
   canvas: LGraphCanvas
@@ -115,7 +115,7 @@ function runGroupChange({
 
 function removeOwnedNodes(
   nodes: readonly LGraphNode[],
-  graph: GraphOrSubgraph
+  graph: GraphOrSubgraph,
 ) {
   const errors: unknown[] = []
   for (const node of [...nodes].reverse()) {
@@ -137,7 +137,7 @@ export function expandLegacyGroup({
   canvas,
   types,
   configure,
-  effects
+  effects,
 }: {
   group: LGraphNode
   canvas: LGraphCanvas
@@ -158,7 +158,7 @@ export function expandLegacyGroup({
   const fail = (cause: unknown): ConvertToNodesResult => {
     const cleanupErrors = removeOwnedNodes(
       staged.map(({ node }) => node),
-      graph
+      graph,
     )
     for (const built of staged) {
       if (built.node.graph?.getNodeById(built.node.id) === built.node) continue
@@ -178,12 +178,12 @@ export function expandLegacyGroup({
     reportError(cause, {
       errorType: 'failure_expanding_legacy_group',
       surface: 'graph',
-      context: { phase, memberType, cleanupFailures: cleanupErrors.length }
+      context: { phase, memberType, cleanupFailures: cleanupErrors.length },
     })
     return {
       refused: true,
       memberType,
-      interference: { phase, cause, cleanupErrors }
+      interference: { phase, cause, cleanupErrors },
     }
   }
   const validate = (): ConvertToNodesResult | undefined => {
@@ -227,7 +227,7 @@ export function expandLegacyGroup({
         apply: () => {
           attached.add(node)
           withNodeAddSource('paste', () => graph.add(node, true))
-        }
+        },
       }
     }
     yield* effects(nodes)
@@ -254,7 +254,7 @@ export function expandLegacyGroup({
 
 function hasReceivingOwnership(
   nodes: readonly LGraphNode[],
-  graph: GraphOrSubgraph
+  graph: GraphOrSubgraph,
 ): boolean {
   const pending = nodes.map((node) => ({ node, graph }))
   const visited = new Set<GraphOrSubgraph>()
@@ -269,8 +269,8 @@ function hasReceivingOwnership(
     pending.push(
       ...node.subgraph.nodes.map((inner) => ({
         node: inner,
-        graph: node.subgraph
-      }))
+        graph: node.subgraph,
+      })),
     )
   }
   return true
@@ -278,7 +278,7 @@ function hasReceivingOwnership(
 
 export function completeGroupMigration(
   graph: GraphOrSubgraph,
-  nodes: readonly LGraphNode[]
+  nodes: readonly LGraphNode[],
 ): boolean {
   let ownedNodes = [...nodes]
   const fail = (cause: unknown) => {
@@ -288,8 +288,8 @@ export function completeGroupMigration(
       surface: 'graph',
       context: {
         rootGraphId: graph.rootGraph.id,
-        cleanupFailures: cleanupErrors.length
-      }
+        cleanupFailures: cleanupErrors.length,
+      },
     })
     return false
   }

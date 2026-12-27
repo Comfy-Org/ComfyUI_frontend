@@ -29,7 +29,7 @@ function toggle() {
       :class="
         cn(
           'w-full max-w-3xl overflow-hidden rounded-lg border bg-background shadow-lg transition-all duration-300',
-          isExpanded ? 'sm:w-[max(400px,40vw)]' : 'sm:w-fit'
+          isExpanded ? 'sm:w-[max(400px,40vw)]' : 'sm:w-fit',
         )
       "
     >
@@ -37,7 +37,7 @@ function toggle() {
         :class="
           cn(
             'max-w-full min-w-0 overflow-hidden transition-all duration-300',
-            isExpanded ? 'max-h-100 w-full' : 'max-h-0 w-0'
+            isExpanded ? 'max-h-100 w-full' : 'max-h-0 w-0',
           )
         "
       >

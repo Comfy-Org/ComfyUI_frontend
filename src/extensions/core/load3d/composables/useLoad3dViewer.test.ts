@@ -1,20 +1,21 @@
+import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
+import Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { useLoad3dViewer } from '@/extensions/core/load3d/composables/useLoad3dViewer'
-import Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
-import { load3dHost } from '@/extensions/core/load3d/load3dHost'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useLoad3dViewer } from '@/extensions/core/load3d/composables/useLoad3dViewer'
+import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import {
   copyLoad3dState,
-  handleViewportRefresh
+  handleViewportRefresh,
 } from '@/extensions/core/load3d/load3dInstances'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { api } from '@/scripts/api'
+import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/extensions/core/load3d/load3dInstances'))
 
@@ -27,9 +28,9 @@ vi.mock<unknown>(import('@/extensions/core/load3d/Load3dUtils'), () => ({
     }),
     getResourceURL: vi.fn(
       (subfolder: string, filename: string, type: string) =>
-        `api/view?type=${type}&subfolder=${encodeURIComponent(subfolder)}&filename=${filename}`
-    )
-  }
+        `api/view?type=${type}&subfolder=${encodeURIComponent(subfolder)}&filename=${filename}`,
+    ),
+  },
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -40,15 +41,15 @@ const isAssetPreviewSupported = vi.hoisted(() => vi.fn(() => false))
 const persistThumbnail = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   isAssetPreviewSupported,
-  persistThumbnail
+  persistThumbnail,
 }))
 
 vi.mock(import('@comfyorg/viewport3d/load3d/Load3d'), () => ({
-  default: vi.fn()
+  default: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/viewport3d/load3d/createLoad3d'), () => ({
-  createLoad3d: vi.fn()
+  createLoad3d: vi.fn(),
 }))
 
 function createMockSceneManager(): Load3d['sceneManager'] {
@@ -60,8 +61,8 @@ function createMockSceneManager(): Load3d['sceneManager'] {
     gridHelper: { visible: true } as Load3d['sceneManager']['gridHelper'],
     getCurrentBackgroundInfo: vi.fn().mockReturnValue({
       type: 'color',
-      value: '#282828'
-    })
+      value: '#282828',
+    }),
   }
   return mock as Load3d['sceneManager']
 }
@@ -82,25 +83,25 @@ describe('useLoad3dViewer', () => {
           backgroundColor: '#282828',
           showGrid: true,
           backgroundImage: '',
-          backgroundRenderMode: 'tiled'
+          backgroundRenderMode: 'tiled',
         },
         'Camera Config': {
           cameraType: 'perspective',
-          fov: 75
+          fov: 75,
         },
         'Light Config': {
-          intensity: 1
+          intensity: 1,
         },
         'Model Config': {
           upDirection: 'original',
-          materialMode: 'original'
+          materialMode: 'original',
         },
-        'Resource Folder': ''
+        'Resource Folder': '',
       },
       graph: {
-        setDirtyCanvas: vi.fn()
+        setDirtyCanvas: vi.fn(),
       } as Partial<LGraph> as LGraph,
-      widgets: []
+      widgets: [],
     })
 
     mockLoad3d = {
@@ -119,7 +120,7 @@ describe('useLoad3dViewer', () => {
         position: { x: 0, y: 0, z: 0 },
         target: { x: 0, y: 0, z: 0 },
         zoom: 1,
-        cameraType: 'perspective'
+        cameraType: 'perspective',
       }),
       forceRender: vi.fn(),
       remove: vi.fn(),
@@ -129,6 +130,10 @@ describe('useLoad3dViewer', () => {
       setCameraState: vi.fn(),
       addEventListener: vi.fn(),
       hasAnimations: vi.fn().mockReturnValue(false),
+      animationManager: fromPartial({
+        selectedAnimationIndex: 0,
+        animationClips: [],
+      }),
       isSplatModel: vi.fn().mockReturnValue(false),
       isPlyModel: vi.fn().mockReturnValue(false),
       getSourceFormat: vi.fn().mockReturnValue(null),
@@ -139,7 +144,7 @@ describe('useLoad3dViewer', () => {
         lighting: true,
         exportable: true,
         materialModes: ['original', 'normal', 'wireframe'],
-        fitTargetSize: 5
+        fitTargetSize: 5,
       }),
       setGizmoEnabled: vi.fn(),
       setGizmoMode: vi.fn(),
@@ -147,8 +152,8 @@ describe('useLoad3dViewer', () => {
       getGizmoTransform: vi.fn().mockReturnValue({
         position: { x: 0, y: 0, z: 0 },
         rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }
-      })
+        scale: { x: 1, y: 1, z: 1 },
+      }),
     }
 
     mockSourceLoad3d = {
@@ -157,22 +162,22 @@ describe('useLoad3dViewer', () => {
         position: { x: 1, y: 1, z: 1 },
         target: { x: 0, y: 0, z: 0 },
         zoom: 1,
-        cameraType: 'perspective'
+        cameraType: 'perspective',
       }),
       sceneManager: createMockSceneManager(),
       lightingManager: {
-        lights: [null, { intensity: 1 }]
+        lights: [null, { intensity: 1 }],
       } as Load3d['lightingManager'],
       cameraManager: {
-        perspectiveCamera: { fov: 75 }
+        perspectiveCamera: { fov: 75 },
       } as Load3d['cameraManager'],
       modelManager: {
         currentUpDirection: 'original',
-        materialMode: 'original'
+        materialMode: 'original',
       } as Load3d['modelManager'],
       setBackgroundImage: vi.fn().mockResolvedValue(undefined),
       setBackgroundRenderMode: vi.fn(),
-      forceRender: vi.fn()
+      forceRender: vi.fn(),
     }
 
     vi.mocked(Load3d).mockImplementation(function () {
@@ -194,7 +199,7 @@ describe('useLoad3dViewer', () => {
         width: undefined,
         height: undefined,
         getDimensions: undefined,
-        isViewerMode: false
+        isViewerMode: false,
       })
 
       expect(copyLoad3dState).toHaveBeenCalledWith(mockSourceLoad3d, mockLoad3d)
@@ -210,10 +215,10 @@ describe('useLoad3dViewer', () => {
 
     it('should handle background image during initialization', async () => {
       vi.mocked(
-        mockSourceLoad3d.sceneManager!.getCurrentBackgroundInfo
+        mockSourceLoad3d.sceneManager!.getCurrentBackgroundInfo,
       ).mockReturnValue({
         type: 'image',
-        value: ''
+        value: '',
       })
       ;(
         mockNode.properties['Scene Config'] as Record<string, unknown>
@@ -228,6 +233,37 @@ describe('useLoad3dViewer', () => {
       expect(viewer.hasBackgroundImage.value).toBe(true)
     })
 
+    it.for([
+      { duration: 3, time: 1.5, progress: 50 },
+      { duration: 0, time: 0, progress: 0 },
+    ])(
+      'opens on the copied clip and frame: $time of $duration s',
+      async ({ duration, time, progress }) => {
+        mockLoad3d.hasAnimations = vi.fn().mockReturnValue(true)
+        mockLoad3d.getAnimationDuration = vi.fn().mockReturnValue(duration)
+        mockLoad3d.getAnimationTime = vi.fn().mockReturnValue(time)
+        mockLoad3d.updateSelectedAnimation = vi.fn()
+        mockLoad3d.animationManager = fromPartial({
+          selectedAnimationIndex: 1,
+          animationClips: [
+            fromPartial({ name: 'idle' }),
+            fromPartial({ name: 'run' }),
+          ],
+        })
+        const viewer = useLoad3dViewer(mockNode)
+
+        await viewer.initializeViewer(
+          document.createElement('div'),
+          mockSourceLoad3d as Load3d,
+        )
+        await nextTick()
+
+        expect(viewer.selectedAnimation.value).toBe(1)
+        expect(viewer.animationProgress.value).toBe(progress)
+        expect(mockLoad3d.updateSelectedAnimation).not.toHaveBeenCalled()
+      },
+    )
+
     it('should handle initialization errors', async () => {
       vi.mocked(createLoad3d).mockImplementationOnce(() => {
         throw new Error('Load3d creation failed')
@@ -239,7 +275,7 @@ describe('useLoad3dViewer', () => {
       await viewer.initializeViewer(containerRef, mockSourceLoad3d as Load3d)
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'toastMessages.failedToInitializeLoad3dViewer'
+        'toastMessages.failedToInitializeLoad3dViewer',
       )
     })
   })
@@ -249,7 +285,7 @@ describe('useLoad3dViewer', () => {
       vi.mocked(mockLoad3d.setBackgroundColor!).mockImplementationOnce(
         function () {
           throw new Error('Color update failed')
-        }
+        },
       )
 
       const viewer = useLoad3dViewer(mockNode)
@@ -261,7 +297,7 @@ describe('useLoad3dViewer', () => {
       await nextTick()
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'toastMessages.failedToUpdateBackgroundColor'
+        'toastMessages.failedToUpdateBackgroundColor',
       )
     })
   })
@@ -280,7 +316,7 @@ describe('useLoad3dViewer', () => {
 
     it('should handle export errors', async () => {
       vi.mocked(mockLoad3d.exportModel!).mockRejectedValueOnce(
-        new Error('Export failed')
+        new Error('Export failed'),
       )
 
       const viewer = useLoad3dViewer(mockNode)
@@ -291,7 +327,7 @@ describe('useLoad3dViewer', () => {
       await viewer.exportModel('glb')
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'toastMessages.failedToExportModel'
+        'toastMessages.failedToExportModel',
       )
     })
 
@@ -367,22 +403,22 @@ describe('useLoad3dViewer', () => {
 
       expect(
         (mockNode.properties['Scene Config'] as Record<string, unknown>)
-          .backgroundColor
+          .backgroundColor,
       ).toBe('#282828')
       expect(
         (mockNode.properties['Scene Config'] as Record<string, unknown>)
-          .showGrid
+          .showGrid,
       ).toBe(true)
       expect(
         (mockNode.properties['Camera Config'] as Record<string, unknown>)
-          .cameraType
+          .cameraType,
       ).toBe('perspective')
       expect(
-        (mockNode.properties['Camera Config'] as Record<string, unknown>).fov
+        (mockNode.properties['Camera Config'] as Record<string, unknown>).fov,
       ).toBe(75)
       expect(
         (mockNode.properties['Light Config'] as Record<string, unknown>)
-          .intensity
+          .intensity,
       ).toBe(1)
     })
 
@@ -399,7 +435,7 @@ describe('useLoad3dViewer', () => {
 
       expect(
         (mockNode.properties['Model Config'] as Record<string, unknown>)
-          .futureField
+          .futureField,
       ).toBe('preserve-me')
     })
   })
@@ -419,11 +455,11 @@ describe('useLoad3dViewer', () => {
       expect(result).toBe(true)
       expect(
         (mockNode.properties['Scene Config'] as Record<string, unknown>)
-          .backgroundColor
+          .backgroundColor,
       ).toBe('#ff0000')
       expect(
         (mockNode.properties['Scene Config'] as Record<string, unknown>)
-          .showGrid
+          .showGrid,
       ).toBe(false)
       expect(copyLoad3dState).toHaveBeenCalledWith(mockLoad3d, mockSourceLoad3d)
       expect(mockSourceLoad3d.forceRender).toHaveBeenCalled()
@@ -441,7 +477,7 @@ describe('useLoad3dViewer', () => {
       await viewer.applyChanges()
 
       expect(mockSourceLoad3d.setBackgroundImage).toHaveBeenCalledWith(
-        'new-bg.jpg'
+        'new-bg.jpg',
       )
     })
 
@@ -466,7 +502,7 @@ describe('useLoad3dViewer', () => {
 
       expect(
         (mockNode.properties['Model Config'] as Record<string, unknown>)
-          .futureField
+          .futureField,
       ).toBe('preserve-me')
     })
   })
@@ -487,7 +523,7 @@ describe('useLoad3dViewer', () => {
   describe('handleBackgroundImageUpdate', () => {
     it('should upload and set background image', async () => {
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValueOnce(
-        'uploaded-image.jpg'
+        'uploaded-image.jpg',
       )
 
       const viewer = useLoad3dViewer(mockNode)
@@ -506,7 +542,7 @@ describe('useLoad3dViewer', () => {
     it('should use resource folder for upload', async () => {
       mockNode.properties['Resource Folder'] = 'subfolder'
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValueOnce(
-        'uploaded-image.jpg'
+        'uploaded-image.jpg',
       )
 
       const viewer = useLoad3dViewer(mockNode)
@@ -537,7 +573,7 @@ describe('useLoad3dViewer', () => {
 
     it('should reset render mode to tiled when uploading a new image', async () => {
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValueOnce(
-        'uploaded-image.jpg'
+        'uploaded-image.jpg',
       )
 
       const viewer = useLoad3dViewer(mockNode)
@@ -575,7 +611,7 @@ describe('useLoad3dViewer', () => {
 
     it('should handle upload errors', async () => {
       vi.mocked(Load3dUtils.uploadFile).mockRejectedValueOnce(
-        new Error('Upload failed')
+        new Error('Upload failed'),
       )
 
       const viewer = useLoad3dViewer(mockNode)
@@ -587,13 +623,13 @@ describe('useLoad3dViewer', () => {
       await viewer.handleBackgroundImageUpdate(file)
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'toastMessages.failedToUploadBackgroundImage'
+        'toastMessages.failedToUploadBackgroundImage',
       )
     })
 
     it('should work in standalone mode without a node', async () => {
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValueOnce(
-        'uploaded-image.jpg'
+        'uploaded-image.jpg',
       )
       const viewer = useLoad3dViewer()
       const containerRef = document.createElement('div')
@@ -610,7 +646,7 @@ describe('useLoad3dViewer', () => {
   describe('handleModelDrop', () => {
     it('does not publish dropped-model state when the load was superseded', async () => {
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValueOnce(
-        '3d/superseded.glb'
+        '3d/superseded.glb',
       )
       vi.mocked(mockLoad3d.loadModel!).mockResolvedValueOnce('cancelled')
       const viewer = useLoad3dViewer(mockNode)
@@ -626,7 +662,7 @@ describe('useLoad3dViewer', () => {
 
     it('refreshes the capability refs after the dropped model loads, so the sidebar reflects the new model', async () => {
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValueOnce(
-        '3d/dropped.splat'
+        '3d/dropped.splat',
       )
 
       const viewer = useLoad3dViewer(mockNode)
@@ -639,7 +675,7 @@ describe('useLoad3dViewer', () => {
       expect([...viewer.materialModes.value]).toEqual([
         'original',
         'normal',
-        'wireframe'
+        'wireframe',
       ])
 
       vi.mocked(mockLoad3d.isSplatModel!).mockReturnValueOnce(true)
@@ -650,14 +686,14 @@ describe('useLoad3dViewer', () => {
         lighting: false,
         exportable: true,
         materialModes: [],
-        fitTargetSize: 20
+        fitTargetSize: 20,
       })
 
       const file = new File([''], 'dropped.splat')
       await viewer.handleModelDrop(file)
 
       expect(mockLoad3d.loadModel).toHaveBeenCalledWith(
-        expect.stringContaining('dropped.splat')
+        expect.stringContaining('dropped.splat'),
       )
       expect(viewer.canUseLighting.value).toBe(false)
       expect(viewer.canExport.value).toBe(true)
@@ -687,7 +723,7 @@ describe('useLoad3dViewer', () => {
       await viewer.handleModelDrop(file)
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'toastMessages.fileUploadFailed'
+        'toastMessages.fileUploadFailed',
       )
       expect(mockLoad3d.loadModel).not.toHaveBeenCalled()
     })
@@ -723,10 +759,10 @@ describe('useLoad3dViewer', () => {
 
     it('should handle orthographic camera', async () => {
       vi.mocked(mockSourceLoad3d.getCurrentCameraType!).mockReturnValue(
-        'orthographic'
+        'orthographic',
       )
       mockSourceLoad3d.cameraManager = {
-        perspectiveCamera: { fov: 75 }
+        perspectiveCamera: { fov: 75 },
       } as Partial<Load3d['cameraManager']> as Load3d['cameraManager']
       delete (mockNode.properties['Camera Config'] as Record<string, unknown>)
         .cameraType
@@ -764,14 +800,14 @@ describe('useLoad3dViewer', () => {
 
       await viewer.initializeStandaloneViewer(
         containerRef,
-        '/api/view?filename=mesh.glb&type=output'
+        '/api/view?filename=mesh.glb&type=output',
       )
 
       await vi.waitFor(() =>
         expect(persistThumbnail).toHaveBeenCalledWith(
           'mesh.glb',
-          expect.any(Blob)
-        )
+          expect.any(Blob),
+        ),
       )
       expect(mockLoad3d.captureThumbnail).toHaveBeenCalledWith(256, 256)
     })
@@ -846,12 +882,12 @@ describe('useLoad3dViewer', () => {
       vi.mocked(mockLoad3d.loadModel!).mockReturnValueOnce(
         new Promise((resolve) => {
           finishLoad = resolve
-        })
+        }),
       )
       const viewer = useLoad3dViewer()
       const pending = viewer.initializeStandaloneViewer(
         document.createElement('div'),
-        'model.glb'
+        'model.glb',
       )
 
       viewer.cleanup()
@@ -866,12 +902,12 @@ describe('useLoad3dViewer', () => {
       vi.mocked(mockLoad3d.loadModel!).mockReturnValueOnce(
         new Promise((_, reject) => {
           failLoad = reject
-        })
+        }),
       )
       const viewer = useLoad3dViewer()
       const pending = viewer.initializeStandaloneViewer(
         document.createElement('div'),
-        'model.glb'
+        'model.glb',
       )
 
       viewer.cleanup()
@@ -933,7 +969,7 @@ describe('useLoad3dViewer', () => {
       const containerRef = document.createElement('div')
       await viewer.initializeStandaloneViewer(containerRef, 'model1.glb')
       vi.mocked(mockLoad3d.loadModel!).mockRejectedValueOnce(
-        new Error('parse failed')
+        new Error('parse failed'),
       )
 
       await viewer.initializeStandaloneViewer(containerRef, 'model2.glb')
@@ -941,8 +977,8 @@ describe('useLoad3dViewer', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
-          title: 'toastMessages.failedToLoadModel'
-        })
+          title: 'toastMessages.failedToLoadModel',
+        }),
       ])
     })
 
@@ -969,7 +1005,7 @@ describe('useLoad3dViewer', () => {
           () =>
             new Promise<'cancelled'>((resolve) => {
               settleFirstLoad = resolve
-            })
+            }),
         )
         .mockResolvedValueOnce('loaded')
       const viewer = useLoad3dViewer()
@@ -978,7 +1014,7 @@ describe('useLoad3dViewer', () => {
       const first = viewer.initializeStandaloneViewer(containerRef, 'a.glb')
       const replacement = viewer.initializeStandaloneViewer(
         containerRef,
-        'b.glb'
+        'b.glb',
       )
       settleFirstLoad('cancelled')
       await Promise.all([first, replacement])
@@ -987,11 +1023,15 @@ describe('useLoad3dViewer', () => {
       expect(viewer.isPreview.value).toBe(true)
       expect(mockLoad3d.addEventListener).toHaveBeenCalledWith(
         'animationListChange',
-        expect.any(Function)
+        expect.any(Function),
       )
       expect(mockLoad3d.addEventListener).toHaveBeenCalledWith(
         'animationProgressChange',
-        expect.any(Function)
+        expect.any(Function),
+      )
+      expect(mockLoad3d.addEventListener).toHaveBeenCalledWith(
+        'animationSelectionChange',
+        expect.any(Function),
       )
     })
   })
@@ -1001,7 +1041,7 @@ describe('useLoad3dViewer', () => {
       ;(mockNode.properties['Model Config'] as Record<string, unknown>).gizmo =
         {
           enabled: true,
-          mode: 'rotate'
+          mode: 'rotate',
         }
 
       const viewer = useLoad3dViewer(mockNode)
@@ -1047,7 +1087,7 @@ describe('useLoad3dViewer', () => {
       vi.mocked(mockLoad3d.getGizmoTransform!).mockReturnValue({
         position: { x: 1, y: 2, z: 3 },
         rotation: { x: 0.1, y: 0.2, z: 0.3 },
-        scale: { x: 2, y: 2, z: 2 }
+        scale: { x: 2, y: 2, z: 2 },
       })
 
       const viewer = useLoad3dViewer(mockNode)

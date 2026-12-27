@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
@@ -14,6 +22,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -23,7 +32,7 @@ describe('useProjectSelectionEffects', () => {
   beforeEach(async () => {
     setSelectedProjectId(undefined)
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
-    vi.mocked(fetch).mockResolvedValue(new Response('[]'))
+    vi.mocked(fetch).mockImplementation(async () => new Response('[]'))
     vi.spyOn(api, 'getHistory').mockResolvedValue([])
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     vi.spyOn(api, 'reconnectSocket').mockResolvedValue(undefined)
@@ -53,6 +62,29 @@ describe('useProjectSelectionEffects', () => {
     expect(useQueueStore().update).toHaveBeenCalledOnce()
   })
 
+  it("drops the previous project's run progress on switch and follows the new project's run", async () => {
+    const executionStore = useExecutionStore()
+    executionStore.bindExecutionEvents()
+    onTestFinished(() => executionStore.unbindExecutionEvents())
+    const startRun = (jobId: string) =>
+      api.dispatchCustomEvent('execution_start', {
+        prompt_id: jobId,
+        timestamp: 0,
+      })
+    startRun('old-project-job')
+    expect(executionStore.activeJobId).toBe('old-project-job')
+
+    useProjectsStore().select('proj-studio')
+    await nextTick()
+
+    expect(executionStore.isIdle).toBe(true)
+    expect(executionStore.queuedJobs).toEqual({})
+
+    startRun('new-project-job')
+
+    expect(executionStore.activeJobId).toBe('new-project-job')
+  })
+
   it('does not reload project lists when the workspace itself switches', async () => {
     useProjectsStore().select('proj-studio')
     await nextTick()
@@ -73,7 +105,7 @@ describe('useProjectSelectionEffects', () => {
   it('does not reload lists or reconnect the socket when projects are unavailable and no project is selected', async () => {
     setSelectedProjectId(undefined)
     vi.spyOn(projectsApi, 'list').mockRejectedValueOnce(
-      new WorkspaceApiError('Projects off', 403, 'projects_not_available')
+      new WorkspaceApiError('Projects off', 403, 'projects_not_available'),
     )
 
     await useProjectsStore().load()
@@ -121,7 +153,7 @@ it.for([false, true])(
   'does not fetch authenticated lists while signed out (assetsEnabled=%s)',
   async (assetsEnabled) => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
-    vi.mocked(fetch).mockResolvedValue(new Response('[]'))
+    vi.mocked(fetch).mockImplementation(async () => new Response('[]'))
     vi.spyOn(api, 'getHistory').mockResolvedValue([])
     vi.spyOn(api, 'fetchApi').mockResolvedValue(new Response('[]'))
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
@@ -137,5 +169,5 @@ it.for([false, true])(
     } finally {
       scope.stop()
     }
-  }
+  },
 )

@@ -1,11 +1,10 @@
+import HoverCard from '@comfyorg/design-system/hover-card/HoverCard'
+import HoverCardContent from '@comfyorg/design-system/hover-card/HoverCardContent'
+import HoverCardTrigger from '@comfyorg/design-system/hover-card/HoverCardTrigger'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
-
-import HoverCard from '@comfyorg/design-system/hover-card/HoverCard'
-import HoverCardContent from '@comfyorg/design-system/hover-card/HoverCardContent'
-import HoverCardTrigger from '@comfyorg/design-system/hover-card/HoverCardTrigger'
 
 async function hoverOpen() {
   const user = userEvent.setup()
@@ -14,9 +13,9 @@ async function hoverOpen() {
     slots: {
       default: () => [
         h(HoverCardTrigger, { as: 'button' }, () => 'Open hover card'),
-        h(HoverCardContent, null, () => 'Hover card body')
-      ]
-    }
+        h(HoverCardContent, null, () => 'Hover card body'),
+      ],
+    },
   })
   await user.hover(screen.getByRole('button', { name: 'Open hover card' }))
   const body = await screen.findByText('Hover card body')
@@ -39,14 +38,14 @@ describe('HoverCard', () => {
   it('lifts above the top modal layer', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
 
     const { content } = await hoverOpen()
 
     expect(dialog.compareDocumentPosition(content)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
   })
 })

@@ -1,11 +1,10 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DONE_EVENT,
   agentMessageDeltaEvent,
-  agentTest
+  agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -17,8 +16,8 @@ test.describe('Agent reply tildes', { tag: ['@cloud', '@ui'] }, () => {
     {
       annotation: {
         type: 'regression',
-        description: 'https://linear.app/comfyorg/issue/PM-1968'
-      }
+        description: 'https://linear.app/comfyorg/issue/PM-1968',
+      },
     },
     async ({ agentPanel, getAgentSocket, postedMessages }) => {
       await agentPanel.open()
@@ -29,9 +28,9 @@ test.describe('Agent reply tildes', { tag: ['@cloud', '@ui'] }, () => {
       socket.send(
         JSON.stringify(
           agentMessageDeltaEvent(
-            'Use <code>~draft &copy and notes</code> instead of ~~old~~.'
-          )
-        )
+            'Use <code>~draft &copy and notes</code> instead of ~~old~~.',
+          ),
+        ),
       )
 
       const reply = agentPanel.root.getByTestId('markdown-stream').last()
@@ -40,6 +39,6 @@ test.describe('Agent reply tildes', { tag: ['@cloud', '@ui'] }, () => {
 
       socket.send(JSON.stringify(MESSAGE_DONE_EVENT))
       await expect(reply.locator('code')).toHaveText('~draft © and notes')
-    }
+    },
   )
 })

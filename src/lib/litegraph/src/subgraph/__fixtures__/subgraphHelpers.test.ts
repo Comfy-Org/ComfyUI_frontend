@@ -10,7 +10,7 @@ import {
   createTestSubgraphData,
   enableSubgraphNodeCreation,
   resetSubgraphFixtureState,
-  setupComplexPromotionFixture
+  setupComplexPromotionFixture,
 } from './subgraphHelpers'
 
 const FIXTURE_STRING_CONCAT_TYPE = 'Fixture/StringConcatenate'
@@ -27,12 +27,12 @@ describe('setupComplexPromotionFixture', () => {
   it('can clean up the globally registered fixture node type', () => {
     setupComplexPromotionFixture()
     expect(
-      LiteGraph.registered_node_types[FIXTURE_STRING_CONCAT_TYPE]
+      LiteGraph.registered_node_types[FIXTURE_STRING_CONCAT_TYPE],
     ).toBeDefined()
 
     cleanupComplexPromotionFixtureNodeType()
     expect(
-      LiteGraph.registered_node_types[FIXTURE_STRING_CONCAT_TYPE]
+      LiteGraph.registered_node_types[FIXTURE_STRING_CONCAT_TYPE],
     ).toBeUndefined()
   })
 
@@ -80,7 +80,7 @@ describe('enableSubgraphNodeCreation', () => {
     disposeFirst()
 
     expect(LiteGraph.createNode(data.id)).toMatchObject({
-      subgraph: secondSubgraph
+      subgraph: secondSubgraph,
     })
 
     disposeSecond()
@@ -108,15 +108,15 @@ describe('subgraph fixture graph setup', () => {
       depth: 3,
       nodesPerLevel: 1,
       inputsPerSubgraph: 1,
-      outputsPerSubgraph: 1
+      outputsPerSubgraph: 1,
     })
 
     expect(nested.subgraphs).toHaveLength(3)
     expect(nested.subgraphNodes).toHaveLength(3)
     expect(
       nested.subgraphs.every(
-        (subgraph) => subgraph.rootGraph === nested.rootGraph
-      )
+        (subgraph) => subgraph.rootGraph === nested.rootGraph,
+      ),
     ).toBe(true)
 
     expect(nested.subgraphNodes[0].graph).toBe(nested.rootGraph)

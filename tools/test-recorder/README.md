@@ -34,7 +34,7 @@ the same flags.
 Record flags:
 
 - `--distribution <cloud|cloud-staging|cloud-prod|local>` selects the backend environment.
-- `--backend <url>` connects to a custom backend and implies a custom distribution. Use it for any host without a named distribution, such as `--backend https://nightly.engcomfy.com`. For `record` it takes precedence when `--distribution` is also supplied; `check` rejects the combination instead. (`custom` is the internal id `--backend` produces — it is not a value you can pass to `--distribution`.)
+- `--backend <url>` connects to a custom backend and implies a custom distribution. Use it for any host without a named distribution, such as `--backend https://nightly.engcomfy.com`. For `record` it takes precedence when `--distribution` is also supplied. `check` accepts `--backend <url> --distribution custom`, which is the same as `--backend <url>` alone, and rejects `--backend` with any other `--distribution` value. `custom` is not a valid `--distribution` value without a backend URL.
 - `--workflow <name>`, `--tags <a,b>`, and `--feature-flags <key:value,...>` configure the recording.
 - `--use-case <reproduce-bug|verify-change|test-plan-step|contribute>`, `--description <text>`, and `--name <slug>` describe and name it.
 - `--pr <number>` verifies the checkout revision before recording and offers to switch safely. It fails closed when the PR cannot be verified, never switches a checkout with uncommitted changes, and only continues on another checkout when you explicitly choose that fallback.

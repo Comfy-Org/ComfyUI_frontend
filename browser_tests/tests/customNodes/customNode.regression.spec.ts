@@ -1,26 +1,19 @@
+import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 
-import type { Page } from '@playwright/test'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type { CuratedOutputHashes } from '@e2e/fixtures/customNode/outputHashes'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
-import {
-  customNodeSuiteSettings,
-  drainBackendToIdle,
-  trackSubmittedPrompts
-} from '@e2e/fixtures/utils/customNodeSuite'
 import { LocalDesktopTarget } from '@e2e/fixtures/customNode/ComfyTarget'
 import {
   customNodeStartupErrors,
   isForeignExecutionNoise,
   staleRequiredStartupErrorRulesForPacks,
   unallowlistedGlobalExtensionErrorsForPacks,
-  unallowlistedErrors
+  unallowlistedErrors,
 } from '@e2e/fixtures/customNode/consoleErrorLedger'
 import {
   AUTOGROW_CASES,
@@ -30,23 +23,30 @@ import {
   loadManifest,
   packIdentity,
   servesFrontendAssetsForPack,
-  staleAutogrowApplicabilityIssues
+  staleAutogrowApplicabilityIssues,
 } from '@e2e/fixtures/customNode/manifest'
 import { missingExpectedNodes } from '@e2e/fixtures/customNode/objectInfoValidator'
+import type { CuratedOutputHashes } from '@e2e/fixtures/customNode/outputHashes'
 import {
   compareOutputHashes,
   hashSinkPayloads,
-  recordObservedHashes
+  recordObservedHashes,
 } from '@e2e/fixtures/customNode/outputHashes'
 import {
   collectConsoleErrors,
-  startupConsoleErrors
+  startupConsoleErrors,
 } from '@e2e/fixtures/utils/consoleErrorCollector'
 import {
+  customNodeSuiteSettings,
+  drainBackendToIdle,
+  trackSubmittedPrompts,
+} from '@e2e/fixtures/utils/customNodeSuite'
+import {
   errorSurfaces,
-  expectNoVisibleErrors
+  expectNoVisibleErrors,
 } from '@e2e/fixtures/utils/errorSurfaces'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import type { Page } from '@playwright/test'
 
 const target = new LocalDesktopTarget()
 const OBJECT_INFO_SANITY_FLOOR = 50
@@ -68,19 +68,19 @@ test.beforeEach(async ({ comfyPage }) => {
 test.afterEach(async ({ comfyPage }) => {
   expect(
     await drainBackendToIdle(comfyPage.page, 10_000),
-    'test-owned backend work did not reach idle during cleanup'
+    'test-owned backend work did not reach idle during cleanup',
   ).toBe(0)
 })
 
 function readWorkflow(relativePath: string): ComfyWorkflowJSON {
   return JSON.parse(
-    readFileSync(resolve(relativePath), 'utf-8')
+    readFileSync(resolve(relativePath), 'utf-8'),
   ) as ComfyWorkflowJSON
 }
 
 async function nodeIdsByType(
   page: Page,
-  classTypes: string[]
+  classTypes: string[],
 ): Promise<string[]> {
   return await page.evaluate((types) => {
     const nodes = window.app!.graph.nodes
@@ -97,24 +97,24 @@ const manifestEntries = loadManifest()
 const installedManifestPacks = manifestEntries.map((entry) => entry.pack)
 
 test('Pack startup/load: custom extensions import without unallowlisted errors @custom-nodes', async ({
-  comfyPage
+  comfyPage,
 }) => {
   const startupErrors = customNodeStartupErrors(
-    startupConsoleErrors(comfyPage.page)
+    startupConsoleErrors(comfyPage.page),
   )
   expect(
     unallowlistedGlobalExtensionErrorsForPacks(
       installedManifestPacks,
-      startupErrors
+      startupErrors,
     ),
-    'custom extension failed while the application loaded it'
+    'custom extension failed while the application loaded it',
   ).toEqual([])
   expect(
     staleRequiredStartupErrorRulesForPacks(
       installedManifestPacks,
-      startupErrors
+      startupErrors,
     ),
-    'stale required startup extension errors'
+    'stale required startup extension errors',
   ).toEqual([])
 })
 
@@ -131,12 +131,12 @@ for (const entry of manifestEntries) {
           const objectInfo = await target.getObjectInfo(comfyPage.page)
           expect(
             Object.keys(objectInfo).length,
-            'object_info sanity floor'
+            'object_info sanity floor',
           ).toBeGreaterThan(OBJECT_INFO_SANITY_FLOOR)
           const missing = missingExpectedNodes(objectInfo, entry.expectedNodes)
           expect(
             missing,
-            `${entry.pack} not installed on this backend (missing: ${missing.join(', ')})`
+            `${entry.pack} not installed on this backend (missing: ${missing.join(', ')})`,
           ).toEqual([])
           await expectNoVisibleErrors(comfyPage.page, 'at startup')
 
@@ -146,7 +146,7 @@ for (const entry of manifestEntries) {
           // (and this suite would then be testing vanilla nodes). Assert the
           // pack's boot-registered extensions actually arrived in the browser.
           const ownedAutogrowCases = AUTOGROW_CASES.filter(
-            ({ pack }) => pack.toLowerCase() === entry.pack.toLowerCase()
+            ({ pack }) => pack.toLowerCase() === entry.pack.toLowerCase(),
           )
           const webDirectory =
             'webDirectory' in entry ? entry.webDirectory : undefined
@@ -156,27 +156,27 @@ for (const entry of manifestEntries) {
             webDirectory !== undefined
           ) {
             const registered = await comfyPage.page.evaluate(() =>
-              window.app!.extensions.map((extension) => extension.name)
+              window.app!.extensions.map((extension) => extension.name),
             )
             const servedCustomNodePaths =
               webDirectory !== undefined ||
               ownedAutogrowCases.some(
                 ({ extensionName }) =>
-                  !expectedExtensionsFor(entry).includes(extensionName)
+                  !expectedExtensionsFor(entry).includes(extensionName),
               )
                 ? await comfyPage.page.evaluate(() =>
-                    window.app!.api.getExtensions()
+                    window.app!.api.getExtensions(),
                   )
                 : []
             for (const name of expectedExtensionsFor(entry))
               expect(
                 registered,
-                `${entry.pack}: frontend extension "${name}" not registered - pack JS did not load`
+                `${entry.pack}: frontend extension "${name}" not registered - pack JS did not load`,
               ).toContain(name)
             if (webDirectory !== undefined) {
               const servesAssets = servesFrontendAssetsForPack(
                 servedCustomNodePaths,
-                entry.pack
+                entry.pack,
               )
               if (entry.pack in FRONTEND_ASSET_EXCLUSIONS) {
                 const exclusion = FRONTEND_ASSET_EXCLUSIONS[entry.pack]
@@ -184,25 +184,25 @@ for (const entry of manifestEntries) {
                 expect(webDirectory).toBe(exclusion.webDirectory)
                 expect(
                   servesAssets,
-                  `${entry.pack}: frontend assets are now served - remove the stale exclusion`
+                  `${entry.pack}: frontend assets are now served - remove the stale exclusion`,
                 ).toBe(false)
               } else
                 expect(
                   servesAssets,
-                  `${entry.pack}: supported_nodes.yaml declares web_directory=${webDirectory}, but the backend serves no extension path for this pack`
+                  `${entry.pack}: supported_nodes.yaml declares web_directory=${webDirectory}, but the backend serves no extension path for this pack`,
                 ).toBe(true)
             }
             const staleAutogrowApplicability = staleAutogrowApplicabilityIssues(
               {
                 pack: entry.pack,
-                expectedExtensions: expectedExtensionsFor(entry)
+                expectedExtensions: expectedExtensionsFor(entry),
               },
               registered,
-              servedCustomNodePaths
+              servedCustomNodePaths,
             )
             expect(
               staleAutogrowApplicability,
-              `${entry.pack}: ${staleAutogrowApplicability.join('; ')}`
+              `${entry.pack}: ${staleAutogrowApplicability.join('; ')}`,
             ).toEqual([])
           }
 
@@ -234,29 +234,29 @@ for (const entry of manifestEntries) {
             unallowlistedErrors(
               entry.pack,
               consoleErrors.errors.filter(
-                (error) => !isForeignExecutionNoise(error)
-              )
+                (error) => !isForeignExecutionNoise(error),
+              ),
             ),
-            `console errors with VueNodes=${vueNodesEnabled}`
+            `console errors with VueNodes=${vueNodesEnabled}`,
           ).toEqual([])
           await expectNoVisibleErrors(
             comfyPage.page,
-            `after VueNodes=${vueNodesEnabled} pass`
+            `after VueNodes=${vueNodesEnabled} pass`,
           )
-        }
+        },
       )
     }
 
     if (entry.tiers.includes('run'))
       test('Curated workflow execution: completes without error', async ({
-        comfyPage
+        comfyPage,
       }) => {
         test.setTimeout(entry.timeoutMs + 15_000)
         const objectInfo = await target.getObjectInfo(comfyPage.page)
         const missing = missingExpectedNodes(objectInfo, entry.expectedNodes)
         expect(
           missing,
-          `run-tier nodes unavailable for ${entry.pack}: ${missing.join(', ')}`
+          `run-tier nodes unavailable for ${entry.pack}: ${missing.join(', ')}`,
         ).toEqual([])
         await expectNoVisibleErrors(comfyPage.page, 'at startup')
 
@@ -275,13 +275,13 @@ for (const entry of manifestEntries) {
           const ids = await nodeIdsByType(comfyPage.page, [type])
           expect(
             ids.length,
-            `expectedNodes drift: ${type} is not in the curated workflow ${entry.workflow}`
+            `expectedNodes drift: ${type} is not in the curated workflow ${entry.workflow}`,
           ).toBeGreaterThan(0)
           expectedNodeIds.push(...ids)
         }
         const result = await target.runWorkflow(comfyPage.page, {
           expectedNodeIds,
-          timeoutMs: entry.timeoutMs
+          timeoutMs: entry.timeoutMs,
         })
 
         // A run that executed and errored carries an ExecutionError; a run the
@@ -290,7 +290,7 @@ for (const entry of manifestEntries) {
         // a red names the cause instead of printing an empty object.
         expect(
           result.outcome,
-          result.clientError ?? JSON.stringify(result.error ?? {})
+          result.clientError ?? JSON.stringify(result.error ?? {}),
         ).toBe('PASS')
         // PASS proves execution completed; the sinks prove data ARRIVED.
         // Every display sink in the curated workflow must have emitted a ui
@@ -298,41 +298,39 @@ for (const entry of manifestEntries) {
         const sinkIds = await nodeIdsByType(comfyPage.page, CURATED_SINK_TYPES)
         expect(
           sinkIds.length,
-          `curated workflow ${entry.workflow} has no observable display sink`
+          `curated workflow ${entry.workflow} has no observable display sink`,
         ).toBeGreaterThan(0)
         for (const sinkId of sinkIds)
           expect(
             result.outputsByNode[sinkId],
-            `sink node ${sinkId} produced no ui payload`
+            `sink node ${sinkId} produced no ui payload`,
           ).toBeTruthy()
 
         const recordMode = process.env.RECORD_OUTPUT_HASHES
-        if (recordMode !== undefined && recordMode !== '1')
-          throw new Error(
-            `unrecognized RECORD_OUTPUT_HASHES value '${recordMode}' - the only mode is '1'`
-          )
-        const compareMode = process.env.CN_ENABLE_S15
-        if (
-          compareMode !== undefined &&
-          compareMode !== '0' &&
-          compareMode !== '1'
+        assert(
+          recordMode === undefined || recordMode === '1',
+          `unrecognized RECORD_OUTPUT_HASHES value '${recordMode}' - the only mode is '1'`,
         )
-          throw new Error(
-            `unrecognized CN_ENABLE_S15 value '${compareMode}' - expected '0' or '1'`
-          )
+        const compareMode = process.env.CN_ENABLE_S15
+        assert(
+          compareMode === undefined ||
+            compareMode === '0' ||
+            compareMode === '1',
+          `unrecognized CN_ENABLE_S15 value '${compareMode}' - expected '0' or '1'`,
+        )
         if (recordMode === '1' || compareMode === '1') {
           expect(
             customNodesManifest(),
-            'S15 is calibrated only for the six-pack Core manifest'
+            'S15 is calibrated only for the six-pack Core manifest',
           ).toBe('core')
           const outputHashesPath = resolve(
-            'browser_tests/fixtures/data/curatedOutputHashes.core.json'
+            'browser_tests/fixtures/data/curatedOutputHashes.core.json',
           )
           const curatedOutputHashes: CuratedOutputHashes | null = existsSync(
-            outputHashesPath
+            outputHashesPath,
           )
             ? (JSON.parse(
-                readFileSync(outputHashesPath, 'utf-8')
+                readFileSync(outputHashesPath, 'utf-8'),
               ) as CuratedOutputHashes)
             : null
           const observed = await hashSinkPayloads(
@@ -342,10 +340,10 @@ for (const entry of manifestEntries) {
                 const query = new URLSearchParams({
                   filename: file.filename,
                   subfolder: file.subfolder,
-                  type: file.type
+                  type: file.type,
                 })
                 const response = await window.app!.api.fetchApi(
-                  `/view?${query}`
+                  `/view?${query}`,
                 )
                 if (!response.ok) return { status: response.status, body: '' }
                 const bytes = new Uint8Array(await response.arrayBuffer())
@@ -355,39 +353,39 @@ for (const entry of manifestEntries) {
               }, ref)
               expect(encoded.status, `S15: /api/view ${ref.filename}`).toBe(200)
               return Buffer.from(encoded.body, 'base64')
-            }
+            },
           )
           const workflowKey = `${entry.pack}/${basename(entry.workflow)}`
           if (recordMode === '1') {
             recordObservedHashes(
               'test-results/curatedOutputHashes.recorded.json',
               workflowKey,
-              observed
+              observed,
             )
             expect(
               null,
-              `RECORD_OUTPUT_HASHES: wrote ${Object.keys(observed).length} hash(es) for ${workflowKey} - the artifact is the product, this is not a pass`
+              `RECORD_OUTPUT_HASHES: wrote ${Object.keys(observed).length} hash(es) for ${workflowKey} - the artifact is the product, this is not a pass`,
             ).not.toBeNull()
           } else if (!process.env.CI) {
             console.log(
-              `S15 compare skipped off-CI for ${workflowKey} - baselines encode the CI recording environment; CI enforces`
+              `S15 compare skipped off-CI for ${workflowKey} - baselines encode the CI recording environment; CI enforces`,
             )
           } else {
             expect(
               curatedOutputHashes,
-              `S15: no committed hashes for Core (${outputHashesPath}) - record them with RECORD_OUTPUT_HASHES=1`
+              `S15: no committed hashes for Core (${outputHashesPath}) - record them with RECORD_OUTPUT_HASHES=1`,
             ).not.toBeNull()
             expect(
               curatedOutputHashes!.recordedAt.core,
-              'S15 baseline must match the pinned ComfyUI core under test'
+              'S15 baseline must match the pinned ComfyUI core under test',
             ).toBe(process.env.CN_OUTPUT_HASHES_CORE)
             expect(
               compareOutputHashes({
                 workflowKey,
                 observed,
-                committed: curatedOutputHashes!
+                committed: curatedOutputHashes!,
               }),
-              'S15 output regression'
+              'S15 output regression',
             ).toEqual([])
           }
         }
@@ -396,32 +394,32 @@ for (const entry of manifestEntries) {
         consoleErrors.stop()
         expect(
           unallowlistedErrors(entry.pack, consoleErrors.errors),
-          'console errors during curated run'
+          'console errors during curated run',
         ).toEqual([])
       })
   })
 }
 
 test('harness self-check: captures a real execution error @custom-nodes', async ({
-  comfyPage
+  comfyPage,
 }) => {
   test.setTimeout(30_000)
   const objectInfo = await target.getObjectInfo(comfyPage.page)
   expect(
     Object.keys(objectInfo).length,
-    'object_info sanity floor'
+    'object_info sanity floor',
   ).toBeGreaterThan(OBJECT_INFO_SANITY_FLOOR)
   expect(
     'DevToolsErrorRaiseNode' in objectInfo,
-    'harness self-check requires ComfyUI_devtools'
+    'harness self-check requires ComfyUI_devtools',
   ).toBe(true)
 
   await comfyPage.workflow.loadGraphData(
-    readWorkflow(assetPath('nodes/execution_error.json'))
+    readWorkflow(assetPath('nodes/execution_error.json')),
   )
   const result = await target.runWorkflow(comfyPage.page, {
     expectedNodeIds: [],
-    timeoutMs: 15000
+    timeoutMs: 15000,
   })
 
   expect(result.outcome).toBe('EXECUTION_ERROR')
@@ -438,7 +436,7 @@ test('harness self-check: captures a real execution error @custom-nodes', async 
 })
 
 test('collector self-check: captures uncaught page exceptions @custom-nodes', async ({
-  comfyPage
+  comfyPage,
 }) => {
   // Positive control for the console collector: an uncaught async throw
   // never reaches console.error, so this proves the pageerror listener
@@ -454,24 +452,24 @@ test('collector self-check: captures uncaught page exceptions @custom-nodes', as
     .poll(
       () =>
         collected.errors.find((error) =>
-          error.includes('cn-collector-self-check')
-        ) ?? ''
+          error.includes('cn-collector-self-check'),
+        ) ?? '',
     )
     .toMatch(/Error: cn-collector-self-check\n\s+at /)
   collected.stop()
 })
 
 test('attribution self-check: a foreign-prompt terminal event cannot fail this run @custom-nodes', async ({
-  comfyPage
+  comfyPage,
 }) => {
   test.setTimeout(30_000)
   const objectInfo = await target.getObjectInfo(comfyPage.page)
   expect(
     ['PrimitiveInt', 'PreviewAny'].filter((node) => !(node in objectInfo)),
-    'attribution self-check requires core PrimitiveInt and PreviewAny'
+    'attribution self-check requires core PrimitiveInt and PreviewAny',
   ).toEqual([])
   await comfyPage.workflow.loadGraphData(
-    readWorkflow(assetPath('customNodes/core_smoke.json'))
+    readWorkflow(assetPath('customNodes/core_smoke.json')),
   )
   await comfyPage.page.evaluate(() => {
     const w = window as unknown as {
@@ -485,7 +483,7 @@ test('attribution self-check: a foreign-prompt terminal event cannot fail this r
         type: 'execution_error',
         prompt_id: 'cn-foreign-self-check',
         exception_type: 'ForeignError',
-        node_id: '424242'
+        node_id: '424242',
       })
       clearInterval(w.__cnSelfCheckTimer)
     }, 25)
@@ -493,9 +491,9 @@ test('attribution self-check: a foreign-prompt terminal event cannot fail this r
   const result = await target.runWorkflow(comfyPage.page, {
     expectedNodeIds: await nodeIdsByType(comfyPage.page, [
       'PrimitiveInt',
-      'PreviewAny'
+      'PreviewAny',
     ]),
-    timeoutMs: 15000
+    timeoutMs: 15000,
   })
   const injectionLanded = await comfyPage.page.evaluate(() => {
     const w = window as unknown as {
@@ -504,12 +502,12 @@ test('attribution self-check: a foreign-prompt terminal event cannot fail this r
     }
     clearInterval(w.__cnSelfCheckTimer)
     return (w.__cnEvents ?? []).some(
-      (event) => event.prompt_id === 'cn-foreign-self-check'
+      (event) => event.prompt_id === 'cn-foreign-self-check',
     )
   })
   expect(
     injectionLanded,
-    'positive control: the foreign terminal event was injected during the run'
+    'positive control: the foreign terminal event was injected during the run',
   ).toBe(true)
   expect(result.outcome, JSON.stringify(result.error ?? {})).toBe('PASS')
   expect(result.error).toBeUndefined()

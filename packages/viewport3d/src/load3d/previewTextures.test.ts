@@ -7,14 +7,14 @@ import {
   MAX_PREVIEW_TEXTURE_SIZE,
   previewTextureSize,
   previewTexturesPlugin,
-  withFullResolutionTextures
+  withFullResolutionTextures,
 } from './previewTextures'
 
 class FakeImageBitmap {
   readonly close = vi.fn()
   constructor(
     readonly width: number,
-    readonly height: number
+    readonly height: number,
   ) {}
 }
 
@@ -30,14 +30,14 @@ function sizeOfBlob(blob: Blob): [number, number] {
 const createImageBitmapMock = vi.fn(
   async (
     source: Blob | FakeImageBitmap,
-    options?: ImageBitmapOptions
+    options?: ImageBitmapOptions,
   ): Promise<FakeImageBitmap> =>
     source instanceof Blob
       ? new FakeImageBitmap(...sizeOfBlob(source))
       : new FakeImageBitmap(
           options?.resizeWidth ?? 0,
-          options?.resizeHeight ?? 0
-        )
+          options?.resizeHeight ?? 0,
+        ),
 )
 
 async function textureParser(images: string[]): Promise<GLTFParser> {
@@ -52,9 +52,9 @@ async function textureParser(images: string[]): Promise<GLTFParser> {
     JSON.stringify({
       asset: { version: '2.0' },
       images: images.map((uri) => ({ uri })),
-      textures: images.map((_, source) => ({ source }))
+      textures: images.map((_, source) => ({ source })),
     }),
-    '/models/'
+    '/models/',
   )
   if (!captured) throw new Error('GLTFLoader did not create a parser')
   return captured
@@ -80,12 +80,12 @@ describe('previewTextureSize', () => {
     { width: 8192, height: 8192, expected: { width: 2048, height: 2048 } },
     { width: 8192, height: 4096, expected: { width: 2048, height: 1024 } },
     { width: 1000, height: 4096, expected: { width: 500, height: 2048 } },
-    { width: 10000, height: 1, expected: { width: 2048, height: 1 } }
+    { width: 10000, height: 1, expected: { width: 2048, height: 1 } },
   ])(
     'fits $width x $height into the preview limit as $expected',
     ({ width, height, expected }) => {
       expect(previewTextureSize(width, height)).toEqual(expected)
-    }
+    },
   )
 })
 
@@ -99,7 +99,7 @@ describe('previewTexturesPlugin', () => {
     const preview = bitmapOf(texture)
     expect([preview.width, preview.height]).toEqual([
       MAX_PREVIEW_TEXTURE_SIZE,
-      MAX_PREVIEW_TEXTURE_SIZE / 2
+      MAX_PREVIEW_TEXTURE_SIZE / 2,
     ])
     const full = createImageBitmapMock.mock.results[0].value
     await expect(full).resolves.toMatchObject({ width: 8192 })
@@ -109,13 +109,13 @@ describe('previewTexturesPlugin', () => {
       expect.objectContaining({
         premultiplyAlpha: 'none',
         colorSpaceConversion: 'none',
-        resizeQuality: 'high'
-      })
+        resizeQuality: 'high',
+      }),
     )
     expect(fetchMock).toHaveBeenCalledWith('/models/albedo.jpg', {
       credentials: 'same-origin',
       headers: {},
-      signal: expect.any(AbortSignal)
+      signal: expect.any(AbortSignal),
     })
   })
 
@@ -124,9 +124,9 @@ describe('previewTexturesPlugin', () => {
       (_url, init) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () =>
-            reject(new DOMException('aborted', 'AbortError'))
+            reject(new DOMException('aborted', 'AbortError')),
           )
-        })
+        }),
     )
     const parser = await textureParser(['slow.png'])
 
@@ -155,7 +155,7 @@ describe('previewTexturesPlugin', () => {
     createImageBitmapMock.mockReturnValueOnce(
       new Promise((resolve) => {
         releaseFirst = resolve
-      })
+      }),
     )
     const parser = await textureParser(['a.png', 'b.png'])
 
@@ -189,7 +189,7 @@ describe('previewTexturesPlugin', () => {
 
     const [broken, fine] = await Promise.all([
       parser.loadTexture(0),
-      parser.loadTexture(1)
+      parser.loadTexture(1),
     ])
 
     expect(broken).toBeNull()
@@ -214,14 +214,14 @@ describe('withFullResolutionTextures', () => {
     const geometry = new THREE.BoxGeometry()
     const model = new THREE.Group().add(
       new THREE.Mesh(geometry, textured),
-      new THREE.Mesh(geometry, [textured, plain])
+      new THREE.Mesh(geometry, [textured, plain]),
     )
     createImageBitmapMock.mockClear()
 
     const seen = await withFullResolutionTextures(model, async () =>
       model.children.flatMap((child) =>
-        child instanceof THREE.Mesh ? [child.material].flat() : []
-      )
+        child instanceof THREE.Mesh ? [child.material].flat() : [],
+      ),
     )
 
     const [first, second, untouched] = seen
@@ -239,7 +239,7 @@ describe('withFullResolutionTextures', () => {
   it.for([
     { outcome: 'the task resolves', failDecode: false, failTask: false },
     { outcome: 'the task rejects', failDecode: false, failTask: true },
-    { outcome: 'a later decode fails', failDecode: true, failTask: false }
+    { outcome: 'a later decode fails', failDecode: true, failTask: false },
   ])(
     'puts the original materials back when $outcome',
     async ({ failDecode, failTask }) => {
@@ -247,10 +247,10 @@ describe('withFullResolutionTextures', () => {
       const parser = await textureParser(['a.jpg', 'b.jpg'])
       const materials = [
         new THREE.MeshStandardMaterial({ map: await parser.loadTexture(0) }),
-        new THREE.MeshStandardMaterial({ map: await parser.loadTexture(1) })
+        new THREE.MeshStandardMaterial({ map: await parser.loadTexture(1) }),
       ]
       const meshes = materials.map(
-        (material) => new THREE.Mesh(new THREE.BoxGeometry(), material)
+        (material) => new THREE.Mesh(new THREE.BoxGeometry(), material),
       )
       const model = new THREE.Group().add(...meshes)
       const decoded: FakeImageBitmap[] = []
@@ -265,16 +265,16 @@ describe('withFullResolutionTextures', () => {
       const [settled] = await Promise.allSettled([
         withFullResolutionTextures(model, async () => {
           if (failTask) throw new Error('export failed')
-        })
+        }),
       ])
 
       expect(settled.status).toBe(
-        failDecode || failTask ? 'rejected' : 'fulfilled'
+        failDecode || failTask ? 'rejected' : 'fulfilled',
       )
       expect(meshes[0].material).toBe(materials[0])
       expect(meshes[1].material).toBe(materials[1])
       for (const bitmap of decoded) expect(bitmap.close).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('restores a texture shared by several slots and materials as one texture', async () => {
@@ -284,21 +284,21 @@ describe('withFullResolutionTextures', () => {
     const materials = [
       new THREE.MeshStandardMaterial({
         metalnessMap: shared,
-        roughnessMap: shared
+        roughnessMap: shared,
       }),
-      new THREE.MeshStandardMaterial({ map: shared })
+      new THREE.MeshStandardMaterial({ map: shared }),
     ]
     const model = new THREE.Group().add(
       ...materials.map(
-        (material) => new THREE.Mesh(new THREE.BoxGeometry(), material)
-      )
+        (material) => new THREE.Mesh(new THREE.BoxGeometry(), material),
+      ),
     )
     createImageBitmapMock.mockClear()
 
     const [first, second] = await withFullResolutionTextures(model, async () =>
       model.children.flatMap((child) =>
-        child instanceof THREE.Mesh ? [child.material] : []
-      )
+        child instanceof THREE.Mesh ? [child.material] : [],
+      ),
     )
 
     expect(first.metalnessMap).toBe(first.roughnessMap)
@@ -309,12 +309,12 @@ describe('withFullResolutionTextures', () => {
 
   it('runs the task unchanged when no texture was downsized', async () => {
     const material = new THREE.MeshStandardMaterial({
-      map: new THREE.Texture()
+      map: new THREE.Texture(),
     })
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material)
 
     await expect(
-      withFullResolutionTextures(mesh, async () => mesh.material)
+      withFullResolutionTextures(mesh, async () => mesh.material),
     ).resolves.toBe(material)
     expect(createImageBitmapMock).not.toHaveBeenCalled()
   })

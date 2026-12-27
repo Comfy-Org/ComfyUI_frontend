@@ -26,21 +26,21 @@ const {
   dragState,
   capturedDragOptions,
   serviceSourceLoad3d,
-  getLoad3dAsyncMock
+  getLoad3dAsyncMock,
 } = vi.hoisted(() => {
   const serviceSourceLoad3d: { current: unknown } = { current: null }
   return {
     viewerState: {
-      current: null as ReturnType<typeof buildViewerStub> | null
+      current: null as ReturnType<typeof buildViewerStub> | null,
     },
     dragState: {
-      current: null as ReturnType<typeof buildDragStub> | null
+      current: null as ReturnType<typeof buildDragStub> | null,
     },
     capturedDragOptions: {
-      current: null as { onModelDrop?: (file: File) => Promise<void> } | null
+      current: null as { onModelDrop?: (file: File) => Promise<void> } | null,
     },
     serviceSourceLoad3d,
-    getLoad3dAsyncMock: vi.fn()
+    getLoad3dAsyncMock: vi.fn(),
   }
 })
 
@@ -82,7 +82,7 @@ function buildViewerStub() {
     handleBackgroundImageUpdate: vi.fn(),
     handleModelDrop: vi.fn().mockResolvedValue(undefined),
     handleSeek: vi.fn(),
-    resetGizmoTransform: vi.fn()
+    resetGizmoTransform: vi.fn(),
   }
 }
 
@@ -92,15 +92,15 @@ function buildDragStub() {
     dragMessage: ref(''),
     handleDragOver: vi.fn(),
     handleDragLeave: vi.fn(),
-    handleDrop: vi.fn()
+    handleDrop: vi.fn(),
   }
 }
 
 vi.mock<unknown>(
   import('@/extensions/core/load3d/composables/useLoad3dViewer'),
   () => ({
-    useLoad3dViewer: () => viewerState.current
-  })
+    useLoad3dViewer: () => viewerState.current,
+  }),
 )
 
 vi.mock<unknown>(
@@ -109,8 +109,8 @@ vi.mock<unknown>(
     useLoad3dDrag: (opts: { onModelDrop?: (file: File) => Promise<void> }) => {
       capturedDragOptions.current = opts
       return dragState.current
-    }
-  })
+    },
+  }),
 )
 
 vi.mock<unknown>(
@@ -118,9 +118,9 @@ vi.mock<unknown>(
   () => ({
     useLoad3dService: () => ({
       getOrCreateViewerSync: () => viewerState.current,
-      getLoad3dAsync: getLoad3dAsyncMock
-    })
-  })
+      getLoad3dAsync: getLoad3dAsyncMock,
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -128,9 +128,9 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
-      g: { cancel: 'Cancel' }
-    }
-  }
+      g: { cancel: 'Cancel' },
+    },
+  },
 })
 
 type RenderOptions = {
@@ -160,47 +160,47 @@ async function renderViewerContent(options: RenderOptions = {}) {
   const result = render(Load3dViewerContent, {
     props: {
       node: options.node,
-      modelUrl: options.modelUrl
+      modelUrl: options.modelUrl,
     },
     global: {
       plugins: [i18n],
       stubs: {
         AnimationControls: {
           name: 'AnimationControls',
-          template: '<div data-testid="animation-controls" />'
+          template: '<div data-testid="animation-controls" />',
         },
         CameraControls: {
           name: 'CameraControls',
-          template: '<div data-testid="camera-controls" />'
+          template: '<div data-testid="camera-controls" />',
         },
         ExportControls: {
           name: 'ExportControls',
-          template: '<div data-testid="export-controls" />'
+          template: '<div data-testid="export-controls" />',
         },
         GizmoControls: {
           name: 'GizmoControls',
-          template: '<div data-testid="gizmo-controls" />'
+          template: '<div data-testid="gizmo-controls" />',
         },
         LightControls: {
           name: 'LightControls',
-          template: '<div data-testid="light-controls" />'
+          template: '<div data-testid="light-controls" />',
         },
         ModelControls: {
           name: 'ModelControls',
-          template: '<div data-testid="model-controls" />'
+          template: '<div data-testid="model-controls" />',
         },
         SceneControls: {
           name: 'SceneControls',
-          template: '<div data-testid="scene-controls" />'
-        }
-      }
-    }
+          template: '<div data-testid="scene-controls" />',
+        },
+      },
+    },
   })
   return {
     ...result,
     viewer: viewerStub,
     drag: dragStub,
-    user: userEvent.setup()
+    user: userEvent.setup(),
   }
 }
 
@@ -216,14 +216,14 @@ describe('Load3dViewerContent', () => {
   describe('initialization', () => {
     it('invokes initializeStandaloneViewer when a modelUrl is provided without a node', async () => {
       const { viewer } = await renderViewerContent({
-        modelUrl: 'api/view?filename=cube.glb'
+        modelUrl: 'api/view?filename=cube.glb',
       })
 
       await vi.waitFor(() =>
         expect(viewer.initializeStandaloneViewer).toHaveBeenCalledWith(
           expect.any(HTMLElement),
-          'api/view?filename=cube.glb'
-        )
+          'api/view?filename=cube.glb',
+        ),
       )
       expect(viewer.initializeViewer).not.toHaveBeenCalled()
     })
@@ -236,8 +236,8 @@ describe('Load3dViewerContent', () => {
       await vi.waitFor(() =>
         expect(viewer.initializeViewer).toHaveBeenCalledWith(
           expect.any(HTMLElement),
-          source
-        )
+          source,
+        ),
       )
       expect(getLoad3dAsyncMock).toHaveBeenCalledWith(MOCK_NODE)
       expect(viewer.initializeStandaloneViewer).not.toHaveBeenCalled()
@@ -248,7 +248,7 @@ describe('Load3dViewerContent', () => {
       const { viewer } = await renderViewerContent({ node: MOCK_NODE })
 
       await vi.waitFor(() =>
-        expect(getLoad3dAsyncMock).toHaveBeenCalledWith(MOCK_NODE)
+        expect(getLoad3dAsyncMock).toHaveBeenCalledWith(MOCK_NODE),
       )
       expect(viewer.initializeViewer).not.toHaveBeenCalled()
     })
@@ -258,7 +258,7 @@ describe('Load3dViewerContent', () => {
     it('hides LightControls when canUseLighting is false', async () => {
       await renderViewerContent({
         node: MOCK_NODE,
-        viewerOverrides: { canUseLighting: ref(false) }
+        viewerOverrides: { canUseLighting: ref(false) },
       })
 
       expect(screen.queryByTestId('light-controls')).not.toBeInTheDocument()
@@ -267,7 +267,7 @@ describe('Load3dViewerContent', () => {
     it('hides GizmoControls when canUseGizmo is false', async () => {
       await renderViewerContent({
         node: MOCK_NODE,
-        viewerOverrides: { canUseGizmo: ref(false) }
+        viewerOverrides: { canUseGizmo: ref(false) },
       })
 
       expect(screen.queryByTestId('gizmo-controls')).not.toBeInTheDocument()
@@ -276,7 +276,7 @@ describe('Load3dViewerContent', () => {
     it('hides ExportControls when canExport is false', async () => {
       await renderViewerContent({
         node: MOCK_NODE,
-        viewerOverrides: { canExport: ref(false) }
+        viewerOverrides: { canExport: ref(false) },
       })
 
       expect(screen.queryByTestId('export-controls')).not.toBeInTheDocument()
@@ -301,8 +301,8 @@ describe('Load3dViewerContent', () => {
       await renderViewerContent({
         node: MOCK_NODE,
         viewerOverrides: {
-          animations: ref([{ name: 'idle', index: 0 }])
-        }
+          animations: ref([{ name: 'idle', index: 0 }]),
+        },
       })
       expect(screen.getByTestId('animation-controls')).toBeInTheDocument()
     })
@@ -319,8 +319,8 @@ describe('Load3dViewerContent', () => {
         node: MOCK_NODE,
         dragOverrides: {
           isDragging: ref(true),
-          dragMessage: ref('Drop to load')
-        }
+          dragMessage: ref('Drop to load'),
+        },
       })
 
       expect(screen.getByText('Drop to load')).toBeInTheDocument()
@@ -350,7 +350,7 @@ describe('Load3dViewerContent', () => {
 
     it('closes the dialog in standalone mode without touching initial state', async () => {
       const { user, viewer } = await renderViewerContent({
-        modelUrl: 'api/view?filename=cube.glb'
+        modelUrl: 'api/view?filename=cube.glb',
       })
 
       await user.click(screen.getByRole('button', { name: /Cancel/ }))

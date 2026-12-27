@@ -1,26 +1,32 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { beginGraphLoad } from '@/core/graph/graphLoadState'
 import {
   demoteWidget,
-  promoteValueWidgetViaSubgraphInput
+  promoteValueWidgetViaSubgraphInput,
 } from '@/core/graph/subgraph/promotionUtils'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import {
   createMissingMediaCandidate,
-  seedMediaNodeDefs
+  seedMediaNodeDefs,
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { app } from '@/scripts/app'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+
+function rootIdOf(graph: LGraph): RootGraphId {
+  return toRootGraphId(graph.rootGraph.id)
+}
 
 describe('link ownership error surface', () => {
   beforeEach(() => {
@@ -41,31 +47,34 @@ describe('link ownership error surface', () => {
       'image',
       'missing.png',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     input.widget = { name: widget.name }
     graph.add(node)
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
 
     installErrorClearingHooks(graph)
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([createMissingMediaCandidate([node.id])])
+    mediaStore.setMissingMedia(rootIdOf(graph), [
+      createMissingMediaCandidate([node.id]),
+    ])
 
     const link = upstream.connect(0, node, 0)
-    if (!link) throw new Error('Expected media input link')
+    assert.exists(link, 'Expected media input link')
 
-    await vi.waitFor(() => expect(mediaStore.missingMediaCandidates).toBeNull())
+    await vi.waitFor(() =>
+      expect(mediaStore.missingMediaCandidatesFor(rootIdOf(graph))).toBeNull(),
+    )
 
     node.disconnectInput(0, true)
 
     await vi.waitFor(() =>
-      expect(mediaStore.missingMediaCandidates).toEqual([
+      expect(mediaStore.missingMediaCandidatesFor(rootIdOf(graph))).toEqual([
         expect.objectContaining({
           nodeId: String(node.id),
-          name: 'missing.png'
-        })
-      ])
+          name: 'missing.png',
+        }),
+      ]),
     )
   })
 })
@@ -85,21 +94,23 @@ describe('link ownership while a workflow loads', () => {
       'image',
       'missing.png',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     input.widget = { name: widget.name }
     graph.add(node)
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
 
     installErrorClearingHooks(graph)
+    const rootGraphId = rootIdOf(graph)
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([createMissingMediaCandidate([toNodeId(999)])])
+    mediaStore.setMissingMedia(rootGraphId, [
+      createMissingMediaCandidate([toNodeId(999)]),
+    ])
 
     beginGraphLoad(graph)
     graph.clear()
 
-    expect(mediaStore.missingMediaCandidates).toHaveLength(1)
+    expect(mediaStore.missingMediaCandidatesFor(rootGraphId)).toHaveLength(1)
   })
 
   it('keeps restored candidates while the graph is still being wired', async () => {
@@ -115,23 +126,26 @@ describe('link ownership while a workflow loads', () => {
       'image',
       'missing.png',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     input.widget = { name: widget.name }
     graph.add(node)
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
 
     installErrorClearingHooks(graph)
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([createMissingMediaCandidate([toNodeId(999)])])
+    mediaStore.setMissingMedia(rootIdOf(graph), [
+      createMissingMediaCandidate([toNodeId(999)]),
+    ])
     beginGraphLoad(graph)
 
     const link = upstream.connect(0, node, 0)
-    if (!link) throw new Error('Expected media input link')
+    assert.exists(link, 'Expected media input link')
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    expect(mediaStore.missingMediaCandidates).toHaveLength(1)
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(graph))).toHaveLength(
+      1,
+    )
   })
 })
 
@@ -146,10 +160,10 @@ describe('promotion listener lifecycle', () => {
     new Promise((resolve) => setTimeout(resolve, 0))
 
   /** A candidate for a node that does not exist, so any reconcile drops it. */
-  function seedStaleCandidate() {
+  function seedStaleCandidate(rootGraph: LGraph) {
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([
-      createMissingMediaCandidate([toNodeId(999)], { name: 'stale.png' })
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [
+      createMissingMediaCandidate([toNodeId(999)], { name: 'stale.png' }),
     ])
     return mediaStore
   }
@@ -162,7 +176,6 @@ describe('promotion listener lifecycle', () => {
       rootGraph.add(host)
       return host
     })
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)
     return { subgraph, rootGraph, hosts }
   }
 
@@ -170,30 +183,32 @@ describe('promotion listener lifecycle', () => {
     const {
       subgraph,
       rootGraph,
-      hosts: [host]
+      hosts: [host],
     } = createSharedDefinitionGraph([65])
     installErrorClearingHooks(rootGraph)
     rootGraph.remove(host)
     await flushRemovalReconcile()
 
-    const mediaStore = seedStaleCandidate()
+    const mediaStore = seedStaleCandidate(rootGraph)
     subgraph.events.dispatch('widget-promoted', {
       widget: fromPartial<IBaseWidget>({ name: 'image' }),
-      subgraphNode: host
+      subgraphNode: host,
     })
 
     // The reconcile is deferred a microtask, so give it a turn to prove it
     // never arrives rather than reading the store before it could have run.
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    expect(mediaStore.missingMediaCandidates).not.toBeNull()
+    expect(
+      mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph)),
+    ).not.toBeNull()
   })
 
   it('stops reconciling after the node manager replays onNodeAdded for existing hosts', async () => {
     const {
       subgraph,
       rootGraph,
-      hosts: [host]
+      hosts: [host],
     } = createSharedDefinitionGraph([65])
     installErrorClearingHooks(rootGraph)
     // useGraphNodeManager chains onNodeAdded and replays it for every node
@@ -202,33 +217,39 @@ describe('promotion listener lifecycle', () => {
     rootGraph.remove(host)
     await flushRemovalReconcile()
 
-    const mediaStore = seedStaleCandidate()
+    const mediaStore = seedStaleCandidate(rootGraph)
     subgraph.events.dispatch('widget-promoted', {
       widget: fromPartial<IBaseWidget>({ name: 'image' }),
-      subgraphNode: host
+      subgraphNode: host,
     })
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    expect(mediaStore.missingMediaCandidates).not.toBeNull()
+    expect(
+      mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph)),
+    ).not.toBeNull()
   })
 
   it('keeps reconciling while another host still shares the definition', async () => {
     const {
       subgraph,
       rootGraph,
-      hosts: [first, second]
+      hosts: [first, second],
     } = createSharedDefinitionGraph([65, 66])
     installErrorClearingHooks(rootGraph)
     rootGraph.remove(first)
     await flushRemovalReconcile()
 
-    const mediaStore = seedStaleCandidate()
+    const mediaStore = seedStaleCandidate(rootGraph)
     subgraph.events.dispatch('widget-promoted', {
       widget: fromPartial<IBaseWidget>({ name: 'image' }),
-      subgraphNode: second
+      subgraphNode: second,
     })
 
-    await vi.waitFor(() => expect(mediaStore.missingMediaCandidates).toBeNull())
+    await vi.waitFor(() =>
+      expect(
+        mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph)),
+      ).toBeNull(),
+    )
   })
 })
 
@@ -252,63 +273,68 @@ describe('promoted widget promotion error surface moves with ownership', () => {
       'image',
       'missing.png',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     leafInput.widget = { name: leafWidget.name }
     subgraph.add(leafNode)
 
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)
     return { subgraph, rootGraph, host, leafNode, leafWidget }
   }
 
   it('moves a missing media error from the interior widget to the host on promotion', async () => {
-    const { subgraph, host, leafNode, leafWidget } = createPromotableLeaf()
+    const { subgraph, rootGraph, host, leafNode, leafWidget } =
+      createPromotableLeaf()
     installErrorClearingHooks(subgraph)
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([
-      createMissingMediaCandidate([host.id, leafNode.id])
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [
+      createMissingMediaCandidate([host.id, leafNode.id]),
     ])
 
     expect(
-      promoteValueWidgetViaSubgraphInput(host, leafNode, leafWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, leafNode, leafWidget).ok,
     ).toBe(true)
 
     await vi.waitFor(() =>
-      expect(mediaStore.missingMediaCandidates).toEqual([
-        expect.objectContaining({
-          nodeId: createNodeExecutionId([host.id]),
-          widgetName: host.widgets[0].name,
-          name: 'missing.png'
-        })
-      ])
+      expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toEqual(
+        [
+          expect.objectContaining({
+            nodeId: createNodeExecutionId([host.id]),
+            widgetName: host.widgets[0].name,
+            name: 'missing.png',
+          }),
+        ],
+      ),
     )
   })
 
   it('re-surfaces the error on the interior widget that regains ownership on demotion', async () => {
-    const { subgraph, host, leafNode, leafWidget } = createPromotableLeaf()
+    const { subgraph, rootGraph, host, leafNode, leafWidget } =
+      createPromotableLeaf()
     expect(
-      promoteValueWidgetViaSubgraphInput(host, leafNode, leafWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, leafNode, leafWidget).ok,
     ).toBe(true)
     installErrorClearingHooks(subgraph)
 
     const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia([
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), [
       createMissingMediaCandidate([host.id], {
-        widgetName: host.widgets[0].name
-      })
+        widgetName: host.widgets[0].name,
+      }),
     ])
 
     demoteWidget(leafNode, leafWidget, [host])
 
     await vi.waitFor(() =>
-      expect(mediaStore.missingMediaCandidates).toEqual([
-        expect.objectContaining({
-          nodeId: createNodeExecutionId([host.id, leafNode.id]),
-          widgetName: 'image',
-          name: 'missing.png'
-        })
-      ])
+      expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toEqual(
+        [
+          expect.objectContaining({
+            nodeId: createNodeExecutionId([host.id, leafNode.id]),
+            widgetName: 'image',
+            name: 'missing.png',
+          }),
+        ],
+      ),
     )
   })
 })
@@ -333,29 +359,28 @@ describe('promoted widget demotion error clearing', () => {
       'image',
       'missing.png',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     leafInput.widget = { name: leafWidget.name }
     subgraph.add(leafNode)
 
     expect(
-      promoteValueWidgetViaSubgraphInput(host, leafNode, leafWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, leafNode, leafWidget).ok,
     ).toBe(true)
     expect(host.widgets).toHaveLength(1)
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)
     installErrorClearingHooks(subgraph)
 
     const mediaStore = useMissingMediaStore()
     const candidates = [
       createMissingMediaCandidate([host.id], {
-        widgetName: host.widgets[0].name
-      })
+        widgetName: host.widgets[0].name,
+      }),
     ]
-    mediaStore.setMissingMedia(candidates)
+    mediaStore.setMissingMedia(rootIdOf(rootGraph), candidates)
 
     demoteWidget(leafNode, leafWidget, [host])
 
     expect(host.widgets).toHaveLength(0)
-    expect(mediaStore.missingMediaCandidates).toBeNull()
+    expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toBeNull()
   })
 })

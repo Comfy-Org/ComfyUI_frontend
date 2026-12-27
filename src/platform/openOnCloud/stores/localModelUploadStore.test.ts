@@ -2,17 +2,16 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-
+import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
+import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
 import {
   checkCloudCompatibility,
-  readCloudMissingModels
+  readCloudMissingModels,
 } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type { CloudWorkflowCheckResult } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import * as localModelUploadApi from '@/platform/openOnCloud/localModelUploadApi'
 import * as rollout from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
-import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
-import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 
@@ -42,14 +41,14 @@ async function prepared(
   folders = ['loras', 'checkpoints'],
   sizes: [string, number][] = [
     [lora.name, loraFile.size],
-    [ckpt.name, ckptFile.size]
-  ]
+    [ckpt.name, ckptFile.size],
+  ],
 ) {
   vi.mocked(localModelUploadApi.readCloudUploadFolders).mockResolvedValue(
-    folders
+    folders,
   )
   vi.mocked(localModelUploadApi.readLocalModelSizes).mockResolvedValue(
-    new Map(sizes)
+    new Map(sizes),
   )
   const store = useLocalModelUploadStore()
   await store.prepare(models)
@@ -62,7 +61,7 @@ describe('useLocalModelUploadStore', () => {
   beforeEach(() => {
     setWorkspace('ws-1')
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: true
+      openOnCloudModelUploadEnabled: true,
     })
     vi.mocked(readCloudMissingModels).mockResolvedValue([])
     check = vi
@@ -75,13 +74,13 @@ describe('useLocalModelUploadStore', () => {
     {
       label: 'another name',
       file: new File(['0123456789'], 'other.safetensors'),
-      status: 'wrongFile'
+      status: 'wrongFile',
     },
     {
       label: 'the same name but another size',
       file: new File(['0'], lora.name),
-      status: 'wrongFile'
-    }
+      status: 'wrongFile',
+    },
   ])('takes a file with $label as $status', async ({ file, status }) => {
     const store = await prepared()
 
@@ -122,16 +121,16 @@ describe('useLocalModelUploadStore', () => {
     {
       label: 'a folder Comfy Cloud does not take',
       model: lora,
-      folders: ['checkpoints']
+      folders: ['checkpoints'],
     },
     {
       label: 'a subfolder the upload cannot keep',
       model: nested,
-      folders: ['loras']
-    }
+      folders: ['loras'],
+    },
   ])('offers no upload for $label', async ({ model, folders }) => {
     const store = await prepared([model], folders, [
-      [model.name, loraFile.size]
+      [model.name, loraFile.size],
     ])
 
     store.choose(model, new File(['0123456789'], model.name))
@@ -152,8 +151,8 @@ describe('useLocalModelUploadStore', () => {
       ['loras'],
       [
         [lora.name, loraFile.size],
-        [other.name, otherFile.size]
-      ]
+        [other.name, otherFile.size],
+      ],
     )
     store.choose(lora, loraFile)
     store.choose(other, otherFile)
@@ -169,7 +168,7 @@ describe('useLocalModelUploadStore', () => {
     let finishFirst: (folders: string[]) => void = () => {}
     vi.mocked(localModelUploadApi.readCloudUploadFolders)
       .mockImplementationOnce(
-        () => new Promise((resolve) => (finishFirst = resolve))
+        () => new Promise((resolve) => (finishFirst = resolve)),
       )
       .mockResolvedValueOnce(['checkpoints'])
 
@@ -187,10 +186,10 @@ describe('useLocalModelUploadStore', () => {
   it('uploads to Comfy Cloud, waits for the stored model, then checks again', async () => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValue({
       ok: true,
-      taskId: TASK_ID
+      taskId: TASK_ID,
     })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -204,7 +203,7 @@ describe('useLocalModelUploadStore', () => {
     expect(localModelUploadApi.waitForStoredModel).toHaveBeenCalledWith(
       TASK_ID,
       expect.any(AbortSignal),
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(store.upload).toEqual({ phase: 'done' })
     expect(check).toHaveBeenCalledOnce()
@@ -216,17 +215,17 @@ describe('useLocalModelUploadStore', () => {
     vi.spyOn(rollout, 'bindLocalOpenOnCloudGrant').mockReturnValue({
       isCurrent: () => true,
       revalidate,
-      allowsModelTransfer: async () => true
+      allowsModelTransfer: async () => true,
     })
     let finish!: () => void
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockImplementation(
       () =>
         new Promise((resolve) => {
           finish = () => resolve({ ok: true, taskId: TASK_ID })
-        })
+        }),
     )
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -249,7 +248,7 @@ describe('useLocalModelUploadStore', () => {
       .mockResolvedValueOnce({ ok: false, reason: 'failed' })
       .mockResolvedValueOnce({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const models = [lora, ckpt]
     useLocalModelUploadStore().reset(models)
@@ -269,7 +268,7 @@ describe('useLocalModelUploadStore', () => {
     expect(upload.mock.calls.map(([file]) => file)).toEqual([
       loraFile,
       ckptFile,
-      ckptFile
+      ckptFile,
     ])
     expect(store.upload).toEqual({ phase: 'done' })
   })
@@ -297,7 +296,7 @@ describe('useLocalModelUploadStore', () => {
     expect(store.upload).toEqual({
       phase: 'failed',
       reason: 'featureDisabled',
-      models
+      models,
     })
     expect(store.pickOf(lora).status).toBe('stored')
     expect(store.pickOf(ckpt).status).toBe('chosen')
@@ -308,7 +307,7 @@ describe('useLocalModelUploadStore', () => {
 
     expect(upload.mock.calls.map(([file]) => file)).toEqual([
       loraFile,
-      ckptFile
+      ckptFile,
     ])
     expect(store.upload).toEqual({ phase: 'done' })
   })
@@ -325,7 +324,7 @@ describe('useLocalModelUploadStore', () => {
       })
       .mockResolvedValue({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const models = [lora, ckpt]
     const store = await prepared(models)
@@ -339,7 +338,7 @@ describe('useLocalModelUploadStore', () => {
 
     expect(transfer.mock.calls.map(([file]) => file)).toEqual([
       loraFile,
-      loraFile
+      loraFile,
     ])
     expect(transfer.mock.calls[1][1].resumeFrom).toBe(staged)
     expect(store.pickOf(lora).status).toBe('stored')
@@ -354,7 +353,7 @@ describe('useLocalModelUploadStore', () => {
     expect(transfer.mock.calls.map(([file]) => file)).toEqual([
       loraFile,
       loraFile,
-      ckptFile
+      ckptFile,
     ])
     expect(store.upload).toEqual({ phase: 'done' })
   })
@@ -362,10 +361,10 @@ describe('useLocalModelUploadStore', () => {
   it('requires choosing a stored model again when a new Cloud check lists it as missing', async () => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValue({
       ok: true,
-      taskId: TASK_ID
+      taskId: TASK_ID,
     })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const initialModels = [lora]
     useLocalModelUploadStore().reset(initialModels)
@@ -407,7 +406,7 @@ describe('useLocalModelUploadStore', () => {
     expect(store.pickOf(ckpt).status).toBe('stored')
     expect(transfer.mock.calls.map(([file]) => file)).toEqual([
       ckptFile,
-      loraFile
+      loraFile,
     ])
     expect(wait).toHaveBeenCalledTimes(2)
   })
@@ -422,7 +421,7 @@ describe('useLocalModelUploadStore', () => {
       })
       .mockResolvedValueOnce({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const models = [lora, ckpt]
     const store = await prepared(models)
@@ -436,7 +435,7 @@ describe('useLocalModelUploadStore', () => {
     await store.start(models)
     expect(transfer.mock.calls.map(([file]) => file)).toEqual([
       loraFile,
-      loraFile
+      loraFile,
     ])
     expect(transfer.mock.calls[1][1].resumeFrom).toBe(staged)
     expect(store.pickOf(lora).status).toBe('stored')
@@ -454,14 +453,14 @@ describe('useLocalModelUploadStore', () => {
       async (route) => {
         routes.push(route)
         return new Response()
-      }
+      },
     )
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockImplementation(
       async (_file, options) => {
         setWorkspace('ws-2')
         await options.request?.('/assets/uploads', {}).catch(() => undefined)
         return { ok: false, reason: 'cancelled' }
-      }
+      },
     )
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -476,7 +475,7 @@ describe('useLocalModelUploadStore', () => {
   it('clears stored models and ignores a late task when the workspace changes', async () => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValue({
       ok: true,
-      taskId: TASK_ID
+      taskId: TASK_ID,
     })
     vi.mocked(localModelUploadApi.waitForStoredModel)
       .mockResolvedValueOnce({ ok: true })
@@ -499,7 +498,7 @@ describe('useLocalModelUploadStore', () => {
   it('reports an account change after the user already clicked cancel', async () => {
     let finish: (result: ModelFileUploadResult) => void = () => {}
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockImplementation(
-      () => new Promise((resolve) => (finish = resolve))
+      () => new Promise((resolve) => (finish = resolve)),
     )
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -519,7 +518,7 @@ describe('useLocalModelUploadStore', () => {
       (_file, options) => {
         options.onProgress(5)
         return new Promise((resolve) => (finish = resolve))
-      }
+      },
     )
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -535,14 +534,14 @@ describe('useLocalModelUploadStore', () => {
   it('keeps tracking an accepted storage task after a cancellation attempt', async () => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValue({
       ok: true,
-      taskId: TASK_ID
+      taskId: TASK_ID,
     })
     let finish: () => void = () => {}
     vi.mocked(localModelUploadApi.waitForStoredModel).mockImplementation(
       () =>
         new Promise((resolve) => {
           finish = () => resolve({ ok: true })
-        })
+        }),
     )
     const store = await prepared()
     const models = [lora]
@@ -577,7 +576,7 @@ describe('useLocalModelUploadStore', () => {
       phase: 'failed',
       reason: 'storagePending',
       message: undefined,
-      models
+      models,
     })
     expect(store.activeModels).toEqual(models)
 
@@ -624,7 +623,7 @@ describe('useLocalModelUploadStore', () => {
     expect(poll.mock.calls.map(([id]) => id)).toEqual([
       'first-task',
       'second-task',
-      'second-task'
+      'second-task',
     ])
     expect(store.upload).toEqual({ phase: 'done' })
   })
@@ -632,7 +631,7 @@ describe('useLocalModelUploadStore', () => {
   it.for([
     { reason: 'failed', expected: 'storagePending' },
     { reason: 'accessDenied', expected: 'accessDenied' },
-    { reason: 'planUnavailable', expected: 'planUnavailable' }
+    { reason: 'planUnavailable', expected: 'planUnavailable' },
   ] as const)(
     'retries the same staged upload after $reason',
     async ({ reason, expected }) => {
@@ -645,7 +644,7 @@ describe('useLocalModelUploadStore', () => {
         })
         .mockResolvedValueOnce({ ok: true, taskId: TASK_ID })
       vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-        ok: true
+        ok: true,
       })
       const models = [lora]
       const store = await prepared(models)
@@ -654,12 +653,12 @@ describe('useLocalModelUploadStore', () => {
       await store.start(models)
       expect(store.upload).toMatchObject({
         phase: 'failed',
-        reason: expected
+        reason: expected,
       })
       expect(store.pickOf(lora)).toEqual({
         status: 'staged',
         file: loraFile,
-        staged
+        staged,
       })
 
       await useCloudWorkflowCheckStore().check()
@@ -670,7 +669,7 @@ describe('useLocalModelUploadStore', () => {
 
       expect(transfer.mock.calls[1][1].resumeFrom).toBe(staged)
       expect(store.pickOf(lora).status).toBe('stored')
-    }
+    },
   )
 
   it('preserves the staged upload when Cloud refuses completion before the client sees rollback', async () => {
@@ -683,7 +682,7 @@ describe('useLocalModelUploadStore', () => {
       })
       .mockResolvedValueOnce({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -693,7 +692,7 @@ describe('useLocalModelUploadStore', () => {
     expect(upload).toHaveBeenCalledOnce()
     expect(store.upload).toMatchObject({
       phase: 'failed',
-      reason: 'featureDisabled'
+      reason: 'featureDisabled',
     })
     expect(store.pickOf(lora).status).toBe('staged')
     expect(localModelUploadApi.waitForStoredModel).not.toHaveBeenCalled()
@@ -712,10 +711,10 @@ describe('useLocalModelUploadStore', () => {
         .mockResolvedValueOnce({ ok: true, taskId: TASK_ID })
       vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
         ok: false,
-        reason: 'taskUnavailable'
+        reason: 'taskUnavailable',
       })
       vi.mocked(readCloudMissingModels).mockResolvedValue(
-        available ? [] : [lora]
+        available ? [] : [lora],
       )
       const models = [lora]
       const store = await prepared(models)
@@ -726,19 +725,19 @@ describe('useLocalModelUploadStore', () => {
       expect(readCloudMissingModels).toHaveBeenCalledWith(
         [lora],
         'ws-1',
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
       expect(transfer).toHaveBeenCalledOnce()
       expect(store.pickOf(lora).status).toBe(available ? 'stored' : 'chosen')
       expect(store.upload.phase).toBe(available ? 'done' : 'failed')
-    }
+    },
   )
 
   it('keeps a failed transfer recoverable while checking a different workflow', async () => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValueOnce({
       ok: false,
       reason: 'storageLimit',
-      message: 'Workspace model storage is full.'
+      message: 'Workspace model storage is full.',
     })
     const models = [lora]
     const store = await prepared(models)
@@ -753,7 +752,7 @@ describe('useLocalModelUploadStore', () => {
     expect(store.pickOf(lora).status).toBe('chosen')
     expect(store.upload).toMatchObject({
       reason: 'storageLimit',
-      message: 'Workspace model storage is full.'
+      message: 'Workspace model storage is full.',
     })
   })
 
@@ -762,7 +761,7 @@ describe('useLocalModelUploadStore', () => {
       .spyOn(modelFileUploadApi, 'uploadModelFile')
       .mockResolvedValue({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     vi.mocked(readCloudMissingModels)
       .mockResolvedValueOnce([lora])
@@ -775,7 +774,7 @@ describe('useLocalModelUploadStore', () => {
     await store.start(models)
     expect(store.upload).toMatchObject({
       phase: 'failed',
-      reason: 'confirmationPending'
+      reason: 'confirmationPending',
     })
     expect(store.retryBatches).toEqual([models])
     store.reset([...models], { freshVerdict: true })
@@ -785,7 +784,7 @@ describe('useLocalModelUploadStore', () => {
     const checkStore = useCloudWorkflowCheckStore()
     checkStore.state = {
       phase: 'answered',
-      verdict: { kind: 'missing', gaps: { models, nodePacks: [] } }
+      verdict: { kind: 'missing', gaps: { models, nodePacks: [] } },
     }
     await prepared(models, [], [])
     await store.start(models, { refreshWorkflow: false })
@@ -794,7 +793,7 @@ describe('useLocalModelUploadStore', () => {
 
     expect(transfer).toHaveBeenCalledOnce()
     expect(
-      vi.mocked(readCloudMissingModels).mock.calls.map(([batch]) => batch)
+      vi.mocked(readCloudMissingModels).mock.calls.map(([batch]) => batch),
     ).toEqual([models, models, models])
     expect(store.retryBatches).toEqual([])
     expect(checkStore.state).toEqual({ phase: 'idle' })
@@ -802,31 +801,31 @@ describe('useLocalModelUploadStore', () => {
 
     check.mockRestore()
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudModelUploadEnabled: false
+      openOnCloudModelUploadEnabled: false,
     })
     await checkStore.check()
     expect(vi.mocked(checkCloudCompatibility).mock.lastCall?.[0]).toEqual({
       workspaceId: 'ws-1',
-      models
+      models,
     })
 
     setWorkspace('ws-2')
     await checkStore.check()
     expect(
-      vi.mocked(checkCloudCompatibility).mock.lastCall?.[0]
+      vi.mocked(checkCloudCompatibility).mock.lastCall?.[0],
     ).toBeUndefined()
   })
 
   it('keeps the uploaded model and waits to check again when the workflow changes during upload', async () => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValue({
       ok: true,
-      taskId: TASK_ID
+      taskId: TASK_ID,
     })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockImplementationOnce(
       async () => {
         api.dispatchCustomEvent('graphChanged', fromPartial({ nodes: [] }))
         return { ok: true }
-      }
+      },
     )
     const models = [lora]
     const uploads = await prepared(models)
@@ -842,7 +841,7 @@ describe('useLocalModelUploadStore', () => {
     expect(checkCloudCompatibility).toHaveBeenCalledOnce()
     expect(vi.mocked(checkCloudCompatibility).mock.lastCall?.[0]).toEqual({
       workspaceId: 'ws-1',
-      models
+      models,
     })
   })
 
@@ -851,7 +850,7 @@ describe('useLocalModelUploadStore', () => {
       .spyOn(modelFileUploadApi, 'uploadModelFile')
       .mockResolvedValue({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     vi.mocked(readCloudMissingModels).mockResolvedValueOnce([lora])
     const store = await prepared()
@@ -878,7 +877,7 @@ describe('useLocalModelUploadStore', () => {
       .spyOn(modelFileUploadApi, 'uploadModelFile')
       .mockResolvedValue({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     vi.mocked(readCloudMissingModels)
       .mockResolvedValueOnce(null)
@@ -904,7 +903,7 @@ describe('useLocalModelUploadStore', () => {
     expect(transfer.mock.calls.map(([file]) => file)).toEqual([
       loraFile,
       ckptFile,
-      loraFile
+      loraFile,
     ])
     expect(store.upload.phase).toBe('done')
   })
@@ -935,7 +934,7 @@ describe('useLocalModelUploadStore', () => {
     expect(waitForStoredModel).toHaveBeenLastCalledWith(
       TASK_ID,
       expect.any(AbortSignal),
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(store.activeModels).toBeUndefined()
   })
@@ -946,7 +945,7 @@ describe('useLocalModelUploadStore', () => {
       .mockResolvedValueOnce({ ok: false, reason: 'storageLimit' })
       .mockResolvedValue({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -969,11 +968,11 @@ describe('useLocalModelUploadStore', () => {
   it('keeps the upload recoverable when Cloud cancels the storage task', async () => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValueOnce({
       ok: true,
-      taskId: TASK_ID
+      taskId: TASK_ID,
     })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValueOnce({
       ok: false,
-      reason: 'cancelled'
+      reason: 'cancelled',
     })
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -991,9 +990,9 @@ describe('useLocalModelUploadStore', () => {
       (_file, options) =>
         new Promise((resolve) =>
           options.signal.addEventListener('abort', () =>
-            resolve({ ok: false, reason: 'cancelled' })
-          )
-        )
+            resolve({ ok: false, reason: 'cancelled' }),
+          ),
+        ),
     )
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -1019,14 +1018,14 @@ describe('useLocalModelUploadStore', () => {
         (_file, options) =>
           new Promise((resolve) => {
             options.signal.addEventListener('abort', () =>
-              resolve({ ok: false, reason: 'cancelled' })
+              resolve({ ok: false, reason: 'cancelled' }),
             )
             notifySecondStarted()
-          })
+          }),
       )
       .mockResolvedValueOnce({ ok: true, taskId: TASK_ID })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockResolvedValue({
-      ok: true
+      ok: true,
     })
     const store = await prepared(models)
     store.choose(lora, loraFile)
@@ -1044,7 +1043,7 @@ describe('useLocalModelUploadStore', () => {
     expect(transfer.mock.calls.map(([file]) => file)).toEqual([
       loraFile,
       ckptFile,
-      ckptFile
+      ckptFile,
     ])
     expect(store.activeModels).toBeUndefined()
   })
@@ -1052,7 +1051,7 @@ describe('useLocalModelUploadStore', () => {
   it("keeps Comfy Cloud's reason when it refuses the upload", async () => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValue({
       ok: false,
-      reason: 'privateModelsDisabled'
+      reason: 'privateModelsDisabled',
     })
     const store = await prepared()
     store.choose(lora, loraFile)
@@ -1061,7 +1060,7 @@ describe('useLocalModelUploadStore', () => {
 
     expect(store.upload).toMatchObject({
       phase: 'failed',
-      reason: 'privateModelsDisabled'
+      reason: 'privateModelsDisabled',
     })
     expect(localModelUploadApi.waitForStoredModel).not.toHaveBeenCalled()
   })
@@ -1073,19 +1072,19 @@ describe('useLocalModelUploadStore', () => {
         Promise.resolve({
           ok: false as const,
           reason: 'failed' as const,
-          message: 'Not a safetensors file'
+          message: 'Not a safetensors file',
         }),
-      expected: { reason: 'failed', message: 'Not a safetensors file' }
+      expected: { reason: 'failed', message: 'Not a safetensors file' },
     },
     {
       label: 'waiting for the stored model throws',
       stored: () => Promise.reject(new Error('task poll broke')),
-      expected: { reason: 'failed' }
-    }
+      expected: { reason: 'failed' },
+    },
   ])('fails cleanly when $label', async ({ stored, expected }) => {
     vi.spyOn(modelFileUploadApi, 'uploadModelFile').mockResolvedValue({
       ok: true,
-      taskId: TASK_ID
+      taskId: TASK_ID,
     })
     vi.mocked(localModelUploadApi.waitForStoredModel).mockImplementation(stored)
     const store = await prepared()
@@ -1119,6 +1118,6 @@ it('discards the old check when the workspace changes and waits for a new check'
 
   expect(store.state).toEqual({
     phase: 'answered',
-    verdict: { kind: 'canOpen' }
+    verdict: { kind: 'canOpen' },
   })
 })

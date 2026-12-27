@@ -25,7 +25,7 @@ const workflowService: ReturnType<typeof realUseWorkflowService> = {
   showPendingWarnings: vi.fn(),
   afterLoadNewGraph: vi.fn(async () => {}),
   beforeLoadNewGraph: vi.fn(),
-  restoreRetainedWorkflow: vi.fn(async () => {})
+  restoreRetainedWorkflow: vi.fn(async () => {}),
 }
 
 export const useWorkflowService = vi.fn(() => workflowService)
@@ -36,5 +36,5 @@ export const writeWorkflowDraftLineage = vi.fn()
 export const resetWorkflowLoadQueueForTests = vi.fn(() => ({
   pendingLoads: 0,
   closingCount: 0,
-  pendingPaths: 0
+  pendingPaths: 0,
 }))

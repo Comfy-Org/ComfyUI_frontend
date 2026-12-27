@@ -8,15 +8,15 @@
 </template>
 
 <script setup lang="ts">
+import Chart from '@comfyorg/design-system/chart/Chart'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { ChartData } from 'chart.js'
 import { computed } from 'vue'
 
-import Chart from '@comfyorg/design-system/chart/Chart'
 import {
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import type { ChartWidgetOptions } from './WidgetChart.types'
 
@@ -33,6 +33,6 @@ const chartType = computed(() => options.value.type ?? 'line')
 const chartData = computed<ChartData>(() => ({
   ...value.value,
   labels: value.value?.labels ?? [],
-  datasets: value.value?.datasets ?? []
+  datasets: value.value?.datasets ?? [],
 }))
 </script>

@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 const WIDGET_CASE = 'agent-rec-set-widget-existing'
 const KSAMPLER_NODE_ID = '3'
@@ -13,7 +12,7 @@ test.describe(
 
     test('keeps an undone agent widget edit after the document settles', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
@@ -35,5 +34,5 @@ test.describe(
 
       await expect(steps).toHaveValue('20')
     })
-  }
+  },
 )

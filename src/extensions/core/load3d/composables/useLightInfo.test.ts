@@ -1,3 +1,9 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { LightInfoViewport } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
+import type { LightInfoViewportOptions } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
+import { createDefaultLight } from '@comfyorg/viewport3d/lightInfo/types'
+import type { LightInfoEntry } from '@comfyorg/viewport3d/lightInfo/types'
 import { fromAny } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -6,18 +12,12 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { LightInfoViewport } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
-import type { LightInfoViewportOptions } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
-import { createDefaultLight } from '@comfyorg/viewport3d/lightInfo/types'
-import type { LightInfoEntry } from '@comfyorg/viewport3d/lightInfo/types'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useLightInfo } from './useLightInfo'
@@ -34,7 +34,7 @@ interface FakeViewport {
 }
 
 const { viewportInstances } = vi.hoisted(() => ({
-  viewportInstances: [] as FakeViewport[]
+  viewportInstances: [] as FakeViewport[],
 }))
 
 vi.mock(
@@ -47,7 +47,7 @@ vi.mock(
           this: FakeViewport,
           _container: HTMLElement,
           _lights: LightInfoEntry[],
-          options: LightInfoViewportOptions
+          options: LightInfoViewportOptions,
         ) {
           this.options = options
           this.applyLights = vi.fn()
@@ -55,13 +55,13 @@ vi.mock(
           this.viewport = {
             updateStatusMouseOnScene: vi.fn(),
             updateStatusMouseOnNode: vi.fn(),
-            refreshViewport: vi.fn()
+            refreshViewport: vi.fn(),
           }
           viewportInstances.push(this)
-        })
-      )
+        }),
+      ),
     }
-  }
+  },
 )
 
 const GRAPH_ID = 'light-info-test'
@@ -76,11 +76,11 @@ function makeNode(initial: LightInfoEntry[]): {
   useWidgetValueStore().registerWidget(editorId, {
     type: 'lightinfo',
     value: initial,
-    options: {}
+    options: {},
   })
   const node = createMockLGraphNode({
     id,
-    graph: { rootGraph: { id: GRAPH_ID } }
+    graph: { rootGraph: { id: GRAPH_ID } },
   })
   return { node, editorId }
 }
@@ -88,7 +88,7 @@ function makeNode(initial: LightInfoEntry[]): {
 function mount(initial: LightInfoEntry[], withHistory = false) {
   const { node, editorId } = makeNode(initial)
   const light = useLightInfo(node, () =>
-    withHistory ? { rootGraphId: GRAPH_ID, widgetId: editorId } : null
+    withHistory ? { rootGraphId: GRAPH_ID, widgetId: editorId } : null,
   )
   light.initialize(document.createElement('div'))
   onTestFinished(() => light.cleanup())
@@ -106,7 +106,7 @@ const directional: LightInfoEntry = {
   ...createDefaultLight('directional'),
   color: '#ff0000',
   position: { x: 1, y: 2, z: 3 },
-  target: { x: 0, y: 1, z: 0 }
+  target: { x: 0, y: 1, z: 0 },
 }
 
 describe('useLightInfo widget boundary', () => {
@@ -127,7 +127,7 @@ describe('useLightInfo widget boundary', () => {
     useWidgetValueStore().registerWidget(otherId, {
       type: 'string',
       value: '',
-      options: {}
+      options: {},
     })
 
     useWidgetValueStore().setValue(otherId, 'changed')
@@ -135,12 +135,12 @@ describe('useLightInfo widget boundary', () => {
 
     useWidgetValueStore().setValue(editorId, [
       createDefaultLight('point'),
-      createDefaultLight('spot')
+      createDefaultLight('spot'),
     ])
     expect(light.lights.value.map((l) => l.type)).toEqual(['point', 'spot'])
     expect(onlyViewport().applyLights).toHaveBeenLastCalledWith(
       expect.arrayContaining([expect.objectContaining({ type: 'spot' })]),
-      0
+      0,
     )
   })
 
@@ -150,15 +150,15 @@ describe('useLightInfo widget boundary', () => {
       initial: [directional, createDefaultLight('point')],
       select: 1,
       external: [createDefaultLight('spot')],
-      expected: 0
+      expected: 0,
     },
     {
       label: 'selects the first light when lights appear',
       initial: [],
       select: -1,
       external: [createDefaultLight('spot')],
-      expected: 0
-    }
+      expected: 0,
+    },
   ])(
     '$label after an external change',
     ({ initial, select, external, expected }) => {
@@ -168,7 +168,7 @@ describe('useLightInfo widget boundary', () => {
       useWidgetValueStore().setValue(editorId, external)
 
       expect(light.selectedIndex.value).toBe(expected)
-    }
+    },
   )
 
   it('stops following the store after cleanup', () => {
@@ -191,8 +191,9 @@ describe('useLightInfo widget boundary', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Failed to initialize Light Info viewer. Try reloading the page.'
-      })
+        title:
+          'Failed to initialize Light Info viewer. Try reloading the page.',
+      }),
     ])
     expect(light.lights.value).toHaveLength(0)
   })
@@ -217,7 +218,7 @@ describe('useLightInfo editing', () => {
     const { light, stored } = mount([
       directional,
       point,
-      createDefaultLight('spot')
+      createDefaultLight('spot'),
     ])
     light.selectLight(2)
 
@@ -233,7 +234,7 @@ describe('useLightInfo editing', () => {
     light.updateSelectedLight({ intensity: -3, color: '#00ff00' })
 
     expect(stored()).toEqual([
-      { ...directional, intensity: 0, color: '#00ff00' }
+      { ...directional, intensity: 0, color: '#00ff00' },
     ])
   })
 
@@ -243,8 +244,8 @@ describe('useLightInfo editing', () => {
       expected: {
         ...createDefaultLight('point'),
         color: '#ff0000',
-        position: { x: 1, y: 2, z: 3 }
-      }
+        position: { x: 1, y: 2, z: 3 },
+      },
     },
     {
       type: 'spot',
@@ -252,9 +253,9 @@ describe('useLightInfo editing', () => {
         ...createDefaultLight('spot'),
         color: '#ff0000',
         position: { x: 1, y: 2, z: 3 },
-        target: { x: 0, y: 1, z: 0 }
-      }
-    }
+        target: { x: 0, y: 1, z: 0 },
+      },
+    },
   ] as const)(
     'switches a directional light to $type keeping its color, position and aim',
     ({ type, expected }) => {
@@ -263,12 +264,12 @@ describe('useLightInfo editing', () => {
       light.setSelectedLightType(type)
 
       expect(stored()).toEqual([expected])
-    }
+    },
   )
 
   it.for([
     { label: 'past the end', index: 5 },
-    { label: 'negative', index: -1 }
+    { label: 'negative', index: -1 },
   ])('ignores selecting a $label index', ({ index }) => {
     const { light } = mount([directional])
 
@@ -338,10 +339,10 @@ describe('useLightInfo node history', () => {
     const { light, stored } = mount([directional], true)
     const viewport = onlyViewport()
     viewport.options.onLightsChange?.([
-      { ...directional, position: { x: 4, y: 4, z: 4 } }
+      { ...directional, position: { x: 4, y: 4, z: 4 } },
     ])
     viewport.options.onLightsChange?.([
-      { ...directional, position: { x: 5, y: 5, z: 5 } }
+      { ...directional, position: { x: 5, y: 5, z: 5 } },
     ])
     viewport.options.onEditEnd?.()
 
@@ -372,7 +373,7 @@ describe('useLightInfo node history', () => {
 
     const remounted = useLightInfo(node, () => ({
       rootGraphId: GRAPH_ID,
-      widgetId: editorId
+      widgetId: editorId,
     }))
     remounted.initialize(document.createElement('div'))
     onTestFinished(() => remounted.cleanup())
@@ -392,7 +393,11 @@ describe('useLightInfo hover tracking', () => {
     { trigger: 'node enter', method: 'updateStatusMouseOnNode', value: true },
     { trigger: 'node leave', method: 'updateStatusMouseOnNode', value: false },
     { trigger: 'scene enter', method: 'updateStatusMouseOnScene', value: true },
-    { trigger: 'scene leave', method: 'updateStatusMouseOnScene', value: false }
+    {
+      trigger: 'scene leave',
+      method: 'updateStatusMouseOnScene',
+      value: false,
+    },
   ] as const)(
     'tells the viewport about a $trigger',
     ({ trigger, method, value }) => {
@@ -401,13 +406,13 @@ describe('useLightInfo hover tracking', () => {
         'node enter': () => node.onMouseEnter?.(fromAny({})),
         'node leave': () => node.onMouseLeave?.(fromAny({})),
         'scene enter': light.handleMouseEnter,
-        'scene leave': light.handleMouseLeave
+        'scene leave': light.handleMouseLeave,
       }
 
       actions[trigger]()
 
       expect(onlyViewport().viewport[method]).toHaveBeenCalledWith(value)
-    }
+    },
   )
 
   it('restores the node mouse handlers on cleanup without stacking wrappers', () => {

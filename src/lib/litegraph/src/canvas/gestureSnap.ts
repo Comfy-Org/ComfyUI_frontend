@@ -1,11 +1,11 @@
+import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
   Bounds,
   CompassCorners,
   Point2D,
-  Size2D
+  Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 interface SnapStep {
   snapToGrid: boolean
@@ -34,7 +34,7 @@ export interface GestureSnapProvider {
 const passthroughMove: MoveSnap = { offset: (raw) => raw, stop: () => {} }
 const passthroughResize: ResizeSnap = {
   resize: (bounds) => bounds,
-  stop: () => {}
+  stop: () => {},
 }
 
 let provider: GestureSnapProvider | undefined
@@ -42,7 +42,7 @@ let providerRegistration: symbol | undefined
 
 /** Registers the gesture snap provider; returns a function that removes it. */
 export function registerGestureSnapProvider(
-  next: GestureSnapProvider
+  next: GestureSnapProvider,
 ): () => void {
   if (provider && provider !== next) {
     console.error('A gesture snap provider is already registered')
@@ -62,14 +62,14 @@ export function registerGestureSnapProvider(
 
 export function startMoveSnap(
   canvas: LGraphCanvas,
-  items: Iterable<Positionable>
+  items: Iterable<Positionable>,
 ): MoveSnap {
   return provider?.move(canvas, [...items]) ?? passthroughMove
 }
 
 export function startResizeSnap(
   canvas: LGraphCanvas,
-  item: Positionable
+  item: Positionable,
 ): ResizeSnap {
   return provider?.resize(canvas, item) ?? passthroughResize
 }
@@ -84,20 +84,20 @@ const incrementalDrags = new WeakMap<LGraphCanvas, IncrementalDrag>()
 
 export function beginIncrementalDragSnap(
   canvas: LGraphCanvas,
-  items: Iterable<Positionable>
+  items: Iterable<Positionable>,
 ): void {
   incrementalDrags.get(canvas)?.snap.stop()
   incrementalDrags.set(canvas, {
     snap: startMoveSnap(canvas, items),
     raw: { x: 0, y: 0 },
-    applied: { x: 0, y: 0 }
+    applied: { x: 0, y: 0 },
   })
 }
 
 /** Restarts snapping from the items' current positions when the dragged set changes mid-drag. */
 export function retargetIncrementalDragSnap(
   canvas: LGraphCanvas,
-  items: Iterable<Positionable>
+  items: Iterable<Positionable>,
 ): void {
   const drag = incrementalDrags.get(canvas)
   if (!drag) return
@@ -105,7 +105,7 @@ export function retargetIncrementalDragSnap(
   incrementalDrags.set(canvas, {
     snap: startMoveSnap(canvas, items),
     raw: { x: drag.raw.x - drag.applied.x, y: drag.raw.y - drag.applied.y },
-    applied: { x: 0, y: 0 }
+    applied: { x: 0, y: 0 },
   })
 }
 
@@ -113,7 +113,7 @@ export function retargetIncrementalDragSnap(
 export function snapIncrementalDragStep(
   canvas: LGraphCanvas,
   [deltaX, deltaY]: readonly [number, number],
-  step: SnapStep
+  step: SnapStep,
 ): [number, number] {
   const drag = incrementalDrags.get(canvas)
   if (!drag) return [deltaX, deltaY]
@@ -121,7 +121,7 @@ export function snapIncrementalDragStep(
   const next = drag.snap.offset(drag.raw, step)
   const snapped: [number, number] = [
     next.x - drag.applied.x,
-    next.y - drag.applied.y
+    next.y - drag.applied.y,
   ]
   drag.applied = next
   return snapped

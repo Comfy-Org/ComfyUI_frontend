@@ -1,5 +1,3 @@
-import type { AutocompleteOptions } from '@clack/prompts'
-import { confirm } from '@clack/prompts'
 import type { SpawnSyncReturns } from 'node:child_process'
 import {
   existsSync,
@@ -8,11 +6,14 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
+
+import type { AutocompleteOptions } from '@clack/prompts'
+import { confirm } from '@clack/prompts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { runAgentRefactor } from '../agent/refactor'
@@ -26,7 +27,7 @@ import { WORKFLOW_ASSET_EXPLANATION } from '../workflows/add'
 import { preparePrCheckout, runRecord } from './record'
 
 function commandResult(
-  overrides: Partial<SpawnSyncReturns<Buffer>> = {}
+  overrides: Partial<SpawnSyncReturns<Buffer>> = {},
 ): SpawnSyncReturns<Buffer> {
   return {
     pid: 0,
@@ -35,7 +36,7 @@ function commandResult(
     stderr: Buffer.from(''),
     status: 0,
     signal: null,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -52,7 +53,7 @@ const { autocomplete, info, path, runChecks, runCommand } = vi.hoisted(() => ({
     throw new Error('stop after file picker')
   }),
   runChecks: vi.fn(async () => ({ results: [], allPassed: true })),
-  runCommand: vi.fn<() => SpawnSyncReturns<Buffer>>(() => commandResult())
+  runCommand: vi.fn<() => SpawnSyncReturns<Buffer>>(() => commandResult()),
 }))
 
 vi.mock(import('@clack/prompts'), () => ({
@@ -70,33 +71,33 @@ vi.mock(import('@clack/prompts'), () => ({
     error: vi.fn(),
     message: vi.fn(),
     clear: vi.fn(),
-    isCancelled: false
+    isCancelled: false,
   })),
-  text: vi.fn()
+  text: vi.fn(),
 }))
 vi.mock(import('./check'), () => ({ runChecks }))
 vi.mock(import('../cli/run'), () => ({ runCommand }))
 vi.mock(import('../devserver/envInfo'), () => ({
-  fetchEnvInfo: vi.fn(async (): Promise<EnvInfoResult> => ({ ok: false }))
+  fetchEnvInfo: vi.fn(async (): Promise<EnvInfoResult> => ({ ok: false })),
 }))
 vi.mock(import('../recorder/runner'), () => ({
   findProjectRoot: vi.fn(() => '/project'),
   listWorkflows: vi.fn(() => ['default']),
-  runRecording: vi.fn()
+  runRecording: vi.fn(),
 }))
 vi.mock(import('../devserver/manager'), () => ({
   ensureDevServer: vi.fn(async () => ({
     url: 'http://localhost:5173',
     ownedByUs: true,
     reused: false,
-    stop: vi.fn()
-  }))
+    stop: vi.fn(),
+  })),
 }))
 vi.mock(import('../checks/agentCli'), () => ({
-  detectAgentClis: vi.fn(() => [])
+  detectAgentClis: vi.fn(() => []),
 }))
 vi.mock(import('../agent/refactor'), () => ({
-  runAgentRefactor: vi.fn()
+  runAgentRefactor: vi.fn(),
 }))
 vi.mock(import('../ui/logger'), () => ({
   alert: vi.fn(),
@@ -105,7 +106,7 @@ vi.mock(import('../ui/logger'), () => ({
   fail: vi.fn(),
   info,
   pass: vi.fn(),
-  warn: vi.fn()
+  warn: vi.fn(),
 }))
 vi.mock(import('../ui/steps'), () => ({ stepHeader: vi.fn() }))
 
@@ -114,7 +115,7 @@ const originalIsTTY = process.stdin.isTTY
 afterEach(() => {
   Object.defineProperty(process.stdin, 'isTTY', {
     configurable: true,
-    value: originalIsTTY
+    value: originalIsTTY,
   })
 })
 
@@ -122,7 +123,7 @@ describe('runRecord', () => {
   it('explains workflow portability before opening the file picker', async () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       configurable: true,
-      value: true
+      value: true,
     })
     const exit = vi
       .spyOn(process, 'exit')
@@ -139,8 +140,8 @@ describe('runRecord', () => {
         description: 'workflow portability',
         name: 'workflow-portability',
         tags: [],
-        warnings: []
-      })
+        warnings: [],
+      }),
     ).rejects.toThrow('stop after file picker')
 
     expect(info).toHaveBeenCalledWith([WORKFLOW_ASSET_EXPLANATION])
@@ -150,16 +151,16 @@ describe('runRecord', () => {
   it('stops before the file picker when a prefilled PR cannot be verified', async () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       configurable: true,
-      value: true
+      value: true,
     })
     runCommand.mockReset()
     runCommand.mockReturnValueOnce(
-      commandResult({ error: new Error('gh is unavailable'), status: 1 })
+      commandResult({ error: new Error('gh is unavailable'), status: 1 }),
     )
     vi.mocked(confirm).mockResolvedValueOnce(false)
 
     await expect(runRecord({ pr: '123', warnings: [] })).rejects.toThrow(
-      'PR #123 checkout was not verified'
+      'PR #123 checkout was not verified',
     )
 
     expect(path).not.toHaveBeenCalled()
@@ -168,12 +169,12 @@ describe('runRecord', () => {
   it('fails closed when a prefilled PR cannot be verified', async () => {
     runCommand.mockReset()
     runCommand.mockReturnValueOnce(
-      commandResult({ error: new Error('gh is unavailable'), status: 1 })
+      commandResult({ error: new Error('gh is unavailable'), status: 1 }),
     )
     vi.mocked(confirm).mockResolvedValueOnce(false)
 
     await expect(preparePrCheckout('123', '/project')).rejects.toThrow(
-      'PR #123 checkout was not verified'
+      'PR #123 checkout was not verified',
     )
     expect(confirm).not.toHaveBeenCalled()
   })
@@ -181,23 +182,23 @@ describe('runRecord', () => {
   it('fails closed when an interactive fallback is declined', async () => {
     runCommand.mockReset()
     runCommand.mockReturnValueOnce(
-      commandResult({ error: new Error('gh is unavailable'), status: 1 })
+      commandResult({ error: new Error('gh is unavailable'), status: 1 }),
     )
     vi.mocked(confirm).mockResolvedValueOnce(false)
 
     await expect(
-      preparePrCheckout('123', '/project', { allowExplicitFallback: true })
+      preparePrCheckout('123', '/project', { allowExplicitFallback: true }),
     ).rejects.toThrow('PR #123 checkout was not verified')
   })
 
   it('fails closed without prompting when explicit fallback is disabled', async () => {
     runCommand.mockReset()
     runCommand.mockReturnValueOnce(
-      commandResult({ error: new Error('gh is unavailable'), status: 1 })
+      commandResult({ error: new Error('gh is unavailable'), status: 1 }),
     )
 
     await expect(
-      preparePrCheckout('123', '/project', { allowExplicitFallback: false })
+      preparePrCheckout('123', '/project', { allowExplicitFallback: false }),
     ).rejects.toThrow('PR #123 checkout was not verified')
     expect(confirm).not.toHaveBeenCalled()
   })
@@ -206,22 +207,22 @@ describe('runRecord', () => {
     runCommand.mockReset()
     runCommand
       .mockReturnValueOnce(
-        commandResult({ error: new Error('gh is unavailable'), status: 1 })
+        commandResult({ error: new Error('gh is unavailable'), status: 1 }),
       )
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('main\n') }))
       .mockReturnValueOnce(
-        commandResult({ stdout: Buffer.from('effective123\n') })
+        commandResult({ stdout: Buffer.from('effective123\n') }),
       )
     vi.mocked(confirm).mockResolvedValueOnce(true)
 
     await expect(
-      preparePrCheckout('123', '/project', { allowExplicitFallback: true })
+      preparePrCheckout('123', '/project', { allowExplicitFallback: true }),
     ).resolves.toEqual({
       requestedBranch: '',
       requestedHead: '',
       effectiveBranch: 'main',
       effectiveHead: 'effective123',
-      mode: 'explicit-fallback'
+      mode: 'explicit-fallback',
     })
   })
 
@@ -229,22 +230,22 @@ describe('runRecord', () => {
     runCommand.mockReset()
     runCommand
       .mockReturnValueOnce(
-        commandResult({ error: new Error('gh is unavailable'), status: 1 })
+        commandResult({ error: new Error('gh is unavailable'), status: 1 }),
       )
       .mockReturnValueOnce(commandResult())
       .mockReturnValueOnce(
-        commandResult({ stdout: Buffer.from('detached123\n') })
+        commandResult({ stdout: Buffer.from('detached123\n') }),
       )
     vi.mocked(confirm).mockResolvedValueOnce(true)
 
     await expect(
-      preparePrCheckout('123', '/project', { allowExplicitFallback: true })
+      preparePrCheckout('123', '/project', { allowExplicitFallback: true }),
     ).resolves.toEqual({
       requestedBranch: '',
       requestedHead: '',
       effectiveBranch: '',
       effectiveHead: 'detached123',
-      mode: 'explicit-fallback'
+      mode: 'explicit-fallback',
     })
   })
 
@@ -253,8 +254,8 @@ describe('runRecord', () => {
     runCommand
       .mockReturnValueOnce(
         commandResult({
-          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n')
-        })
+          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n'),
+        }),
       )
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('feature\n') }))
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('abc123\n') }))
@@ -265,7 +266,7 @@ describe('runRecord', () => {
       requestedHead: 'abc123',
       effectiveBranch: 'feature',
       effectiveHead: 'abc123',
-      mode: 'verified'
+      mode: 'verified',
     })
   })
 
@@ -274,12 +275,12 @@ describe('runRecord', () => {
     runCommand
       .mockReturnValueOnce(
         commandResult({
-          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n')
-        })
+          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n'),
+        }),
       )
       .mockReturnValueOnce(commandResult())
       .mockReturnValueOnce(
-        commandResult({ stdout: Buffer.from('detached456\n') })
+        commandResult({ stdout: Buffer.from('detached456\n') }),
       )
       .mockReturnValueOnce(commandResult())
       .mockReturnValueOnce(commandResult())
@@ -292,10 +293,10 @@ describe('runRecord', () => {
       requestedHead: 'abc123',
       effectiveBranch: 'feature',
       effectiveHead: 'abc123',
-      mode: 'verified'
+      mode: 'verified',
     })
     expect(confirm).toHaveBeenCalledWith({
-      message: 'Switch to the code for PR #123?'
+      message: 'Switch to the code for PR #123?',
     })
   })
 
@@ -304,19 +305,19 @@ describe('runRecord', () => {
     runCommand
       .mockReturnValueOnce(
         commandResult({
-          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n')
-        })
+          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n'),
+        }),
       )
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('main\n') }))
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('old456\n') }))
       .mockReturnValueOnce(commandResult())
       .mockReturnValueOnce(
-        commandResult({ error: new Error('checkout failed'), status: 1 })
+        commandResult({ error: new Error('checkout failed'), status: 1 }),
       )
     vi.mocked(confirm).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
 
     await expect(preparePrCheckout('123', '/project')).rejects.toThrow(
-      'PR #123 checkout was not verified'
+      'PR #123 checkout was not verified',
     )
   })
 
@@ -325,8 +326,8 @@ describe('runRecord', () => {
     runCommand
       .mockReturnValueOnce(
         commandResult({
-          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n')
-        })
+          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n'),
+        }),
       )
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('main\n') }))
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('old456\n') }))
@@ -337,7 +338,7 @@ describe('runRecord', () => {
     vi.mocked(confirm).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
 
     await expect(preparePrCheckout('123', '/project')).rejects.toThrow(
-      'PR #123 checkout was not verified'
+      'PR #123 checkout was not verified',
     )
   })
 
@@ -346,8 +347,8 @@ describe('runRecord', () => {
     runCommand
       .mockReturnValueOnce(
         commandResult({
-          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n')
-        })
+          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n'),
+        }),
       )
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('main\n') }))
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('old456\n') }))
@@ -362,7 +363,7 @@ describe('runRecord', () => {
       requestedHead: 'abc123',
       effectiveBranch: 'feature',
       effectiveHead: 'abc123',
-      mode: 'verified'
+      mode: 'verified',
     })
   })
 
@@ -371,15 +372,15 @@ describe('runRecord', () => {
     runCommand
       .mockReturnValueOnce(
         commandResult({
-          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n')
-        })
+          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n'),
+        }),
       )
       .mockReturnValueOnce(
-        commandResult({ error: new Error('branch probe failed'), status: 1 })
+        commandResult({ error: new Error('branch probe failed'), status: 1 }),
       )
 
     await expect(preparePrCheckout('123', '/project')).rejects.toThrow(
-      'git branch --show-current failed'
+      'git branch --show-current failed',
     )
     expect(confirm).not.toHaveBeenCalled()
   })
@@ -389,8 +390,8 @@ describe('runRecord', () => {
     runCommand
       .mockReturnValueOnce(
         commandResult({
-          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n')
-        })
+          stdout: Buffer.from('feature\tabc123\tFeature\tOPEN\n'),
+        }),
       )
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('feature\n') }))
       .mockReturnValueOnce(commandResult({ stdout: Buffer.from('old456\n') }))
@@ -398,10 +399,10 @@ describe('runRecord', () => {
     vi.mocked(confirm).mockResolvedValueOnce(false)
 
     await expect(preparePrCheckout('123', '/project')).rejects.toThrow(
-      'PR #123 checkout was not verified'
+      'PR #123 checkout was not verified',
     )
     expect(confirm).toHaveBeenCalledWith({
-      message: 'Switch to the code for PR #123?'
+      message: 'Switch to the code for PR #123?',
     })
   })
 })
@@ -434,16 +435,16 @@ function prefillFor(slug: string) {
     tags: [],
     workflow: '',
     featureFlags: {},
-    warnings: []
+    warnings: [],
   }
 }
 
 const overwritePrompt = expect.objectContaining({
-  message: expect.stringContaining('Overwrite it?')
+  message: expect.stringContaining('Overwrite it?'),
 })
 
 const refactorOrPrPrompt = expect.objectContaining({
-  message: expect.stringMatching(/refactor|Pull Request/)
+  message: expect.stringMatching(/refactor|Pull Request/),
 })
 
 function overwriteQuestions() {
@@ -464,21 +465,21 @@ describe('runRecord overwrite guard', () => {
     {
       outcome: 'cancelled',
       answer: Symbol('clack:cancel'),
-      expectedExitCode: 0
-    }
+      expectedExitCode: 0,
+    },
   ])(
     'keeps the existing spec when the overwrite prompt is $outcome',
     async ({ outcome, answer, expectedExitCode }) => {
       Object.defineProperty(process.stdin, 'isTTY', {
         configurable: true,
-        value: true
+        value: true,
       })
       const slug = `${outcome}-overwrite`
       const { root, outputPath } = seedExistingSpec(slug)
       try {
         vi.mocked(runRecording).mockResolvedValue({
           success: true,
-          recordedCode: RECORDED_CODE
+          recordedCode: RECORDED_CODE,
         })
         answerOverwriteWith(answer)
         vi.spyOn(process, 'exit').mockImplementation((code) => {
@@ -486,7 +487,7 @@ describe('runRecord overwrite guard', () => {
         })
 
         await expect(runRecord(prefillFor(slug))).rejects.toThrow(
-          `exit:${expectedExitCode}`
+          `exit:${expectedExitCode}`,
         )
 
         expect(confirm).toHaveBeenCalledWith(overwritePrompt)
@@ -495,7 +496,7 @@ describe('runRecord overwrite guard', () => {
       } finally {
         rmSync(root, { recursive: true, force: true })
       }
-    }
+    },
   )
 
   it.for([
@@ -503,27 +504,27 @@ describe('runRecord overwrite guard', () => {
       outcome: 'accepted at the prompt',
       force: undefined,
       answer: true,
-      expectedOverwriteQuestions: 1
+      expectedOverwriteQuestions: 1,
     },
     {
       outcome: 'skipped by --force',
       force: true,
       answer: false,
-      expectedOverwriteQuestions: 0
-    }
+      expectedOverwriteQuestions: 0,
+    },
   ])(
     'replaces the existing spec when overwrite is $outcome',
     async ({ outcome, force, answer, expectedOverwriteQuestions }) => {
       Object.defineProperty(process.stdin, 'isTTY', {
         configurable: true,
-        value: true
+        value: true,
       })
       const slug = `${outcome.replaceAll(' ', '-')}-overwrite`
       const { root, outputPath } = seedExistingSpec(slug)
       try {
         vi.mocked(runRecording).mockResolvedValue({
           success: true,
-          recordedCode: RECORDED_CODE
+          recordedCode: RECORDED_CODE,
         })
         answerOverwriteWith(answer)
         vi.spyOn(process, 'exit').mockImplementation((code) => {
@@ -534,39 +535,39 @@ describe('runRecord overwrite guard', () => {
 
         expect(overwriteQuestions()).toHaveLength(expectedOverwriteQuestions)
         expect(readFileSync(outputPath, 'utf-8')).toContain(
-          "comfyPage.page.getByText('Queue').click()"
+          "comfyPage.page.getByText('Queue').click()",
         )
       } finally {
         rmSync(root, { recursive: true, force: true })
       }
-    }
+    },
   )
 
   it('does not reuse overwrite consent after renaming', async () => {
     const { text } = await import('@clack/prompts')
     Object.defineProperty(process.stdin, 'isTTY', {
       configurable: true,
-      value: true
+      value: true,
     })
     const { root, outputPath } = seedExistingSpec('original-target')
     const renamedOutput = join(
       root,
       'browser_tests',
       'tests',
-      'renamed-target.spec.ts'
+      'renamed-target.spec.ts',
     )
     try {
       writeFileSync(renamedOutput, 'different existing spec')
       vi.mocked(runRecording).mockResolvedValue({
         success: true,
-        recordedCode: RECORDED_CODE
+        recordedCode: RECORDED_CODE,
       })
       vi.mocked(confirm).mockResolvedValue(false)
       vi.when(vi.mocked(confirm))
         .calledWith(
           expect.objectContaining({
-            message: 'original-target.spec.ts already exists. Overwrite it?'
-          })
+            message: 'original-target.spec.ts already exists. Overwrite it?',
+          }),
         )
         .thenResolve(true)
       vi.mocked(text).mockResolvedValue('renamed-target')
@@ -575,12 +576,12 @@ describe('runRecord overwrite guard', () => {
       })
 
       await expect(runRecord(prefillFor('original-target'))).rejects.toThrow(
-        'exit:1'
+        'exit:1',
       )
 
       expect(readFileSync(outputPath, 'utf-8')).toBe(EXISTING_SPEC)
       expect(readFileSync(renamedOutput, 'utf-8')).toBe(
-        'different existing spec'
+        'different existing spec',
       )
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -590,13 +591,13 @@ describe('runRecord overwrite guard', () => {
   it('saves a recording to a destination that does not exist yet', async () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       configurable: true,
-      value: true
+      value: true,
     })
     const { root, outputPath } = seedMissingSpec('fresh-destination')
     try {
       vi.mocked(runRecording).mockResolvedValue({
         success: true,
-        recordedCode: RECORDED_CODE
+        recordedCode: RECORDED_CODE,
       })
       answerOverwriteWith(false)
       vi.spyOn(process, 'exit').mockImplementation((code) => {
@@ -607,7 +608,7 @@ describe('runRecord overwrite guard', () => {
 
       expect(overwriteQuestions()).toHaveLength(0)
       expect(readFileSync(outputPath, 'utf-8')).toContain(
-        "comfyPage.page.getByText('Queue').click()"
+        "comfyPage.page.getByText('Queue').click()",
       )
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -617,7 +618,7 @@ describe('runRecord overwrite guard', () => {
   it('refuses a dangling symlink destination instead of writing through it', async () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       configurable: true,
-      value: true
+      value: true,
     })
     const { root, outputPath } = seedMissingSpec('dangling-destination')
     const linkTarget = join(root, 'outside-the-tests-dir.spec.ts')
@@ -625,7 +626,7 @@ describe('runRecord overwrite guard', () => {
       symlinkSync(linkTarget, outputPath)
       vi.mocked(runRecording).mockResolvedValue({
         success: true,
-        recordedCode: RECORDED_CODE
+        recordedCode: RECORDED_CODE,
       })
       answerOverwriteWith(true)
       vi.spyOn(process, 'exit').mockImplementation((code) => {
@@ -633,13 +634,13 @@ describe('runRecord overwrite guard', () => {
       })
 
       await expect(
-        runRecord(prefillFor('dangling-destination'))
+        runRecord(prefillFor('dangling-destination')),
       ).rejects.toThrow('exit:1')
 
       expect(existsSync(linkTarget)).toBe(false)
       expect(fail).toHaveBeenCalledWith(
         'Refusing to overwrite existing test',
-        expect.stringContaining(outputPath)
+        expect.stringContaining(outputPath),
       )
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -649,7 +650,7 @@ describe('runRecord overwrite guard', () => {
   it('replaces a live symlink without changing its target when forced', async () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       configurable: true,
-      value: true
+      value: true,
     })
     const { root, outputPath } = seedMissingSpec('linked-destination')
     const linkTarget = join(root, 'outside-the-tests-dir.spec.ts')
@@ -658,7 +659,7 @@ describe('runRecord overwrite guard', () => {
       symlinkSync(linkTarget, outputPath)
       vi.mocked(runRecording).mockResolvedValue({
         success: true,
-        recordedCode: RECORDED_CODE
+        recordedCode: RECORDED_CODE,
       })
       answerOverwriteWith(false)
       vi.spyOn(process, 'exit').mockImplementation((code) => {
@@ -669,7 +670,7 @@ describe('runRecord overwrite guard', () => {
 
       expect(readFileSync(linkTarget, 'utf-8')).toBe(EXISTING_SPEC)
       expect(readFileSync(outputPath, 'utf-8')).toContain(
-        "comfyPage.page.getByText('Queue').click()"
+        "comfyPage.page.getByText('Queue').click()",
       )
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -684,7 +685,7 @@ describe('runRecord overwrite guard', () => {
         writeFileSync(outputPath, EXISTING_SPEC)
         return {
           success: true,
-          recordedCode: ''
+          recordedCode: '',
         }
       })
       vi.mocked(confirm).mockImplementation(async () => true)
@@ -695,22 +696,22 @@ describe('runRecord overwrite guard', () => {
       const fakeStdin = Readable.from([RECORDED_CODE])
       Object.defineProperty(fakeStdin, 'isTTY', {
         configurable: true,
-        value: true
+        value: true,
       })
       Object.defineProperty(process, 'stdin', {
         configurable: true,
-        value: fakeStdin
+        value: fakeStdin,
       })
 
       await expect(runRecord(prefillFor('eof-overwrite'))).rejects.toThrow(
-        'exit:1'
+        'exit:1',
       )
 
       expect(confirm).not.toHaveBeenCalledWith(overwritePrompt)
       expect(readFileSync(outputPath, 'utf-8')).toBe(EXISTING_SPEC)
       expect(fail).toHaveBeenCalledWith(
         'Refusing to overwrite existing test',
-        expect.stringContaining('stdin is closed')
+        expect.stringContaining('stdin is closed'),
       )
     } finally {
       Object.defineProperty(process, 'stdin', stdinDescriptor)
@@ -724,10 +725,10 @@ describe('runRecord overwrite guard', () => {
     try {
       vi.mocked(runRecording).mockResolvedValue({
         success: true,
-        recordedCode: ''
+        recordedCode: '',
       })
       vi.mocked(detectAgentClis).mockReturnValueOnce([
-        { label: 'Claude Code', command: 'claude', buildArgs: () => [] }
+        { label: 'Claude Code', command: 'claude', buildArgs: () => [] },
       ])
       vi.mocked(confirm).mockImplementation(async () => true)
       vi.spyOn(process, 'exit').mockImplementation((code) => {
@@ -737,22 +738,22 @@ describe('runRecord overwrite guard', () => {
       const fakeStdin = Readable.from([RECORDED_CODE])
       Object.defineProperty(fakeStdin, 'isTTY', {
         configurable: true,
-        value: true
+        value: true,
       })
       Object.defineProperty(process, 'stdin', {
         configurable: true,
-        value: fakeStdin
+        value: fakeStdin,
       })
 
       await runRecord({ ...prefillFor('eof-force'), force: true })
 
       expect(readFileSync(outputPath, 'utf-8')).toContain(
-        "comfyPage.page.getByText('Queue').click()"
+        "comfyPage.page.getByText('Queue').click()",
       )
       expect(confirm).not.toHaveBeenCalledWith(
         expect.objectContaining({
-          message: expect.stringContaining('refactor')
-        })
+          message: expect.stringContaining('refactor'),
+        }),
       )
       expect(runAgentRefactor).not.toHaveBeenCalled()
     } finally {

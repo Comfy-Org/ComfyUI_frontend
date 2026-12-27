@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 import {
   OrbitHandles,
-  isOrbitHandleType
+  isOrbitHandleType,
 } from '#/cameraInfo/handles/OrbitHandles'
 import type { OrbitHandleType } from '#/cameraInfo/handles/OrbitHandles'
 import { pickHandleAtPointer } from '#/cameraInfo/handles/handlePicking'
@@ -10,7 +10,7 @@ import { PointerInteraction } from '#/cameraInfo/handles/pointerInteraction'
 import type { PointerPosition } from '#/cameraInfo/handles/pointerInteraction'
 import {
   fitCameraAspect,
-  renderInsetPreview
+  renderInsetPreview,
 } from '#/cameraInfo/subjectCameraPreview'
 import type { Viewport3d } from '#/load3d/Viewport3d'
 import { createViewport3d } from '#/load3d/createViewport3d'
@@ -24,14 +24,14 @@ import {
   overviewDistance,
   rotateByDrag,
   stateFromHandleDrag,
-  toHandleOrbitState
+  toHandleOrbitState,
 } from './cameraAngleMath'
 import { CameraMarker, OrbitSphere } from './orbitGizmos'
 import {
   CAMERA_ANGLE_LIMITS,
   DEFAULT_CAMERA_ANGLE_STATE,
   SUBJECT_CENTER,
-  YAW_RING_LATITUDE
+  YAW_RING_LATITUDE,
 } from './types'
 import type { CameraAngleState, CameraAngleViewMode } from './types'
 
@@ -72,7 +72,7 @@ export class CameraAngleViewport {
   constructor(
     container: HTMLElement,
     initialState: CameraAngleState = DEFAULT_CAMERA_ANGLE_STATE,
-    options?: CameraAngleViewportOptions
+    options?: CameraAngleViewportOptions,
   ) {
     this.state = clampState(initialState)
     this.onStateChange = options?.onStateChange
@@ -84,7 +84,7 @@ export class CameraAngleViewport {
 
     this.subject = new SubjectBox(this.state, {
       loadTexture: options?.loadTexture,
-      faceLabels: options?.faceLabels
+      faceLabels: options?.faceLabels,
     })
     this.viewport.setOverlay(this.subject)
 
@@ -95,7 +95,7 @@ export class CameraAngleViewport {
     this.cameraMarker.attach(scene)
     this.orbitHandles = new OrbitHandles({
       pitchLimits: CAMERA_ANGLE_LIMITS.vertical,
-      yawRingLatitude: YAW_RING_LATITUDE
+      yawRingLatitude: YAW_RING_LATITUDE,
     })
     this.orbitHandles.attach(scene)
     this.syncGizmos()
@@ -114,7 +114,7 @@ export class CameraAngleViewport {
       wheelEnabled: () => true,
       wheel: (deltaY) => this.commit(dollyByWheel(this.state, deltaY)),
       idleCursor: () =>
-        this.viewMode === 'object' || this.input.hoveredHandle ? 'grab' : ''
+        this.viewMode === 'object' || this.input.hoveredHandle ? 'grab' : '',
     })
     this.input.attach()
 
@@ -151,7 +151,7 @@ export class CameraAngleViewport {
     this.syncGizmos()
     if (lookingThrough) this.fitSubjectAspect()
     this.viewport.setExternalActiveCamera(
-      lookingThrough ? this.subject.getSubjectCamera() : null
+      lookingThrough ? this.subject.getSubjectCamera() : null,
     )
     this.viewport.controlsManager.controls.enabled = false
     if (!lookingThrough)
@@ -220,7 +220,7 @@ export class CameraAngleViewport {
       this.pointerNdc,
       this.viewport.cameraManager.activeCamera,
       this.orbitHandles.pickableMeshes(),
-      this.canvas
+      this.canvas,
     )
     return picked !== null && isOrbitHandleType(picked) ? picked : null
   }
@@ -229,11 +229,11 @@ export class CameraAngleViewport {
     this.updatePointer(position)
     this.raycaster.setFromCamera(
       this.pointerNdc,
-      this.viewport.cameraManager.activeCamera
+      this.viewport.cameraManager.activeCamera,
     )
     const plane = this.orbitHandles.dragPlaneFor(
       type,
-      toHandleOrbitState(this.state)
+      toHandleOrbitState(this.state),
     )
     if (!this.raycaster.ray.intersectPlane(plane, this.dragPoint)) return
     this.commit(stateFromHandleDrag(type, this.state, this.dragPoint))
@@ -252,7 +252,7 @@ export class CameraAngleViewport {
     const target = new THREE.Vector3(
       SUBJECT_CENTER.x,
       SUBJECT_CENTER.y,
-      SUBJECT_CENTER.z
+      SUBJECT_CENTER.z,
     )
     const position = OVERVIEW_DIRECTION.clone()
       .multiplyScalar(overviewDistance(aspect, fov))
@@ -261,14 +261,14 @@ export class CameraAngleViewport {
       position,
       target,
       zoom: 1,
-      cameraType: 'perspective'
+      cameraType: 'perspective',
     })
   }
 
   private fitSubjectAspect(): void {
     fitCameraAspect(
       this.subject.getSubjectCamera(),
-      this.canvas.width / this.canvas.height
+      this.canvas.width / this.canvas.height,
     )
   }
 
@@ -280,8 +280,8 @@ export class CameraAngleViewport {
     const side = Math.floor(
       Math.min(
         PREVIEW_SIZE_CSS * pixelScale,
-        Math.min(canvas.width, canvas.height) * PREVIEW_MAX_FRACTION
-      )
+        Math.min(canvas.width, canvas.height) * PREVIEW_MAX_FRACTION,
+      ),
     )
     const background = this.viewport.sceneManager.getCurrentBackgroundInfo()
     renderInsetPreview({
@@ -295,13 +295,14 @@ export class CameraAngleViewport {
         width: side,
         height: side,
         marginRight: PREVIEW_MARGIN_CSS * pixelScale,
-        marginBottom: (PREVIEW_BOTTOM_BAR_CSS + PREVIEW_MARGIN_CSS) * pixelScale
+        marginBottom:
+          (PREVIEW_BOTTOM_BAR_CSS + PREVIEW_MARGIN_CSS) * pixelScale,
       },
       borderColor: PREVIEW_BORDER_COLOR,
       backgroundColor:
         background.type === 'color'
           ? background.value
-          : DEFAULT_PREVIEW_BACKGROUND
+          : DEFAULT_PREVIEW_BACKGROUND,
     })
   }
 }

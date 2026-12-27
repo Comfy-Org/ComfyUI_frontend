@@ -4,11 +4,11 @@ import { readonly, ref } from 'vue'
 import {
   DEFAULT_TIDY_GAP,
   detectSelectionGrid,
-  tidiedGapOf
+  tidiedGapOf,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import type {
   GapBar,
-  SelectionGrid
+  SelectionGrid,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useGapDragSession } from '@/components/graph/selectionGrid/useGapDragSession'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
@@ -71,7 +71,7 @@ export function useTidySession() {
         release() {
           restore('commit')
           finishCapture()
-        }
+        },
       }
     }
     hasMixedGaps.value = false
@@ -131,7 +131,7 @@ export function useTidySession() {
       nudge(bar: GapBar, step: number) {
         finish()
         handles.nudge(bar, step)
-      }
-    }
+      },
+    },
   }
 }

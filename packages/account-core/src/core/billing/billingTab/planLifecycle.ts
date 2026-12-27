@@ -42,7 +42,7 @@ export function stayIntent(state: PlanRowState): PlanLifecycleIntent | null {
     kind: 'stay',
     planName: state.planName,
     targetPlanName: state.scheduledChange.planName,
-    effectiveAt: state.scheduledChange.effectiveAt
+    effectiveAt: state.scheduledChange.effectiveAt,
   }
 }
 
@@ -52,13 +52,13 @@ export function resumeIntent(state: PlanRowState): PlanLifecycleIntent | null {
   return {
     kind: 'resume',
     planName: state.planName,
-    renewsAt: state.endsAt
+    renewsAt: state.endsAt,
   }
 }
 
 export function reducePlanConfirm(
   state: PlanConfirmState,
-  event: PlanConfirmEvent
+  event: PlanConfirmEvent,
 ): PlanConfirmState {
   switch (event.type) {
     case 'opened':
@@ -76,7 +76,7 @@ export function reducePlanConfirm(
         : {
             phase: 'refused',
             intent: state.intent,
-            serverMessage: event.outcome.serverMessage
+            serverMessage: event.outcome.serverMessage,
           }
     case 'dismissed':
       return state.phase === 'submitting' ? state : PLAN_CONFIRM_CLOSED

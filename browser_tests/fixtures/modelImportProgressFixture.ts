@@ -18,7 +18,7 @@ export const modelImportProgressFixture =
         bytes_total: 1000,
         bytes_downloaded: 1000,
         progress: 100,
-        status: 'completed'
+        status: 'completed',
       }
       const failed: AssetDownloadWsMessage = {
         task_id: 'failed-model-import',
@@ -27,11 +27,11 @@ export const modelImportProgressFixture =
         bytes_downloaded: 400,
         progress: 40,
         status: 'failed',
-        error: 'Source server error'
+        error: 'Source server error',
       }
 
       await comfyPage.assets.dispatchDownload(completed)
       await comfyPage.assets.dispatchDownload(failed)
       await use(new ModelImportProgressToast(page))
-    }
+    },
   })

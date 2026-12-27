@@ -18,9 +18,9 @@ describe('createImageOutput', () => {
         void encodeRgbaAsPng({
           data,
           width: canvas.width,
-          height: canvas.height
+          height: canvas.height,
         }).then(callback)
-      })
+      }),
     })
     const ctx: CanvasRenderingContext2D = fromPartial<CanvasRenderingContext2D>(
       {
@@ -40,15 +40,15 @@ describe('createImageOutput', () => {
           fromPartial<ImageData>({
             data: new Uint8ClampedArray(data),
             width: 2,
-            height: 1
+            height: 1,
           }),
         putImageData(imageData: ImageData) {
           data.set(imageData.data)
           for (let i = 0; i < data.length; i += 4) {
             if (data[i + 3] === 0) data.fill(0, i, i + 3)
           }
-        }
-      }
+        },
+      },
     )
     pixelsByCanvas.set(canvas, data)
     return canvas
@@ -65,45 +65,45 @@ describe('createImageOutput', () => {
 
   it('returns the four composited layers and preserves RGB beneath the mask', async () => {
     const imgCanvas = createCanvas(
-      new Uint8ClampedArray([200, 100, 50, 255, 10, 20, 30, 255])
+      new Uint8ClampedArray([200, 100, 50, 255, 10, 20, 30, 255]),
     )
     const paintCanvas = createCanvas(
-      new Uint8ClampedArray([0, 0, 0, 0, 70, 80, 90, 255])
+      new Uint8ClampedArray([0, 0, 0, 0, 70, 80, 90, 255]),
     )
     const maskCanvas = createCanvas(
-      new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 128])
+      new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 128]),
     )
     const output = await createImageOutput({
       imgCanvas,
       paintCanvas,
-      maskCanvas
+      maskCanvas,
     })
     const layers = [
       output.maskedImage,
       output.paintLayer,
       output.paintedImage,
-      output.paintedMaskedImage
+      output.paintedMaskedImage,
     ]
     const decoded = await Promise.all(
       layers.map(async ({ blob }) =>
-        decodePng(new Uint8Array(await blob.arrayBuffer()))
-      )
+        decodePng(new Uint8Array(await blob.arrayBuffer())),
+      ),
     )
 
     expect(
       decoded.map(({ width, height, pixels }) => ({
         width,
         height,
-        pixels: Array.from(pixels)
-      }))
+        pixels: Array.from(pixels),
+      })),
     ).toEqual([
       { width: 2, height: 1, pixels: [200, 100, 50, 0, 10, 20, 30, 127] },
       { width: 2, height: 1, pixels: [0, 0, 0, 0, 70, 80, 90, 255] },
       { width: 2, height: 1, pixels: [200, 100, 50, 255, 70, 80, 90, 255] },
-      { width: 2, height: 1, pixels: [200, 100, 50, 0, 70, 80, 90, 127] }
+      { width: 2, height: 1, pixels: [200, 100, 50, 0, 70, 80, 90, 127] },
     ])
     expect(Array.from(pixelsByCanvas.get(imgCanvas)!)).toEqual([
-      200, 100, 50, 255, 10, 20, 30, 255
+      200, 100, 50, 255, 10, 20, 30, 255,
     ])
   })
 
@@ -113,12 +113,12 @@ describe('createImageOutput', () => {
     const maskCanvas = createCanvas()
     const failedCanvas = createCanvas()
     vi.mocked(failedCanvas.toBlob).mockImplementation((callback) =>
-      callback(null)
+      callback(null),
     )
     vi.mocked(document.createElement).mockReturnValue(failedCanvas)
 
     await expect(
-      createImageOutput({ imgCanvas, paintCanvas, maskCanvas })
+      createImageOutput({ imgCanvas, paintCanvas, maskCanvas }),
     ).rejects.toThrow('Failed to create blob from canvas')
   })
 })

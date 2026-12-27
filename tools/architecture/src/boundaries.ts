@@ -32,7 +32,7 @@ function moduleLayers(records: DomainRecord[]): LayeredModule[] {
       0,
       ...layered
         .filter((inner) => contains(outer.module.path, inner.module.path))
-        .map((inner) => inner.layer + Number(inner.record !== outer.record))
+        .map((inner) => inner.layer + Number(inner.record !== outer.record)),
     )
     layered.push({ ...outer, layer })
   }
@@ -56,7 +56,7 @@ function domainZones(domain: DomainRecord, layered: LayeredModule[]): Zone[] {
       name: `${domain.id}/public`,
       patterns: domain.publicEntryPoints,
       isPublic: true,
-      layer: -1
+      layer: -1,
     },
     ...(isAllPublic(domain)
       ? []
@@ -66,12 +66,12 @@ function domainZones(domain: DomainRecord, layered: LayeredModule[]): Zone[] {
       name: layer ? `${prefix}/outer-${layer}` : prefix,
       patterns: domain.modules
         .filter((module) =>
-          own.some((inner) => inner.module === module && inner.layer === layer)
+          own.some((inner) => inner.module === module && inner.layer === layer),
         )
         .map(({ path }) => path),
       isPublic: false,
-      layer
-    }))
+      layer,
+    })),
   ].filter(({ patterns }) => patterns.length)
 }
 
@@ -83,7 +83,7 @@ function allowedTargets(source: Zone, zones: Zone[]): string[] {
   return zones
     .filter(
       (target) =>
-        target.domain === source.domain || reachableFromOutside(target)
+        target.domain === source.domain || reachableFromOutside(target),
     )
     .map(({ name }) => name)
 }
@@ -94,13 +94,13 @@ export function buildBoundaries(records: DomainRecord[]): FallowBoundaries {
   const ordered = zones
     .filter(
       (zone, index) =>
-        zones.findIndex(({ name }) => name === zone.name) === index
+        zones.findIndex(({ name }) => name === zone.name) === index,
     )
     .map((zone) => ({
       ...zone,
       patterns: zones
         .filter(({ name }) => name === zone.name)
-        .flatMap(({ patterns }) => patterns)
+        .flatMap(({ patterns }) => patterns),
     }))
     .toSorted((a, b) => a.layer - b.layer)
   return {
@@ -109,22 +109,22 @@ export function buildBoundaries(records: DomainRecord[]): FallowBoundaries {
         ...ordered.map(({ name, patterns }) => ({ name, patterns })),
         {
           name: UNCLASSIFIED,
-          patterns: ['src/**', 'packages/*/src/**', 'tools/*/src/**']
-        }
+          patterns: ['src/**', 'packages/*/src/**', 'tools/*/src/**'],
+        },
       ],
       rules: [
         ...ordered.map((zone) => ({
           from: zone.name,
-          allow: [...allowedTargets(zone, ordered), UNCLASSIFIED]
+          allow: [...allowedTargets(zone, ordered), UNCLASSIFIED],
         })),
         {
           from: UNCLASSIFIED,
           allow: [
             ...ordered.filter(reachableFromOutside).map(({ name }) => name),
-            UNCLASSIFIED
-          ]
-        }
-      ]
-    }
+            UNCLASSIFIED,
+          ],
+        },
+      ],
+    },
   }
 }

@@ -6,7 +6,7 @@ export interface TopUpBound {
 /** The served bound when both cents and credits are served, else the fallback. */
 export function servedTopUpBound(
   fallback: TopUpBound,
-  served: { cents: number | undefined; credits: number | undefined }
+  served: { cents: number | undefined; credits: number | undefined },
 ): TopUpBound {
   return served.cents === undefined || served.credits === undefined
     ? fallback

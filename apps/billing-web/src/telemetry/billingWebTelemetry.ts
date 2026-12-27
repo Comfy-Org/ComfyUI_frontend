@@ -1,34 +1,34 @@
-import type { PostHog } from 'posthog-js'
-import { watch } from 'vue'
-import type { WatchSource } from 'vue'
-
 import type {
   BillingTelemetryEvent,
   BillingTelemetryEventName,
   CheckoutJourneyTelemetryEvent,
-  CheckoutJourneyTelemetryEventName
+  CheckoutJourneyTelemetryEventName,
 } from '@comfyorg/account-core/billing'
 import {
   getBillingTelemetryEventName,
   getBillingWebTelemetryEventPayload,
   getCheckoutJourneyTelemetryEventName,
-  getCheckoutJourneyTelemetryEventPayload
+  getCheckoutJourneyTelemetryEventPayload,
 } from '@comfyorg/account-core/billing'
 import type { CloudTelemetryConfig } from '@comfyorg/account-core/firebase'
 import type {
   SsoTelemetryEvent,
-  WebSessionTelemetryEvent
+  WebSessionTelemetryEvent,
 } from '@comfyorg/account-core/telemetry'
 import {
   createPostHogBeforeSend,
-  createPostHogUrlQueryScrub
+  createPostHogUrlQueryScrub,
 } from '@comfyorg/shared-frontend-utils/piiUtil'
 import {
   COMFY_POSTHOG_OPTIONS,
-  DEFAULT_POSTHOG_API_HOST
+  DEFAULT_POSTHOG_API_HOST,
 } from '@comfyorg/shared-frontend-utils/telemetry'
+import type { PostHog, PostHogConfig } from 'posthog-js'
+import { watch } from 'vue'
+import type { WatchSource } from 'vue'
 
 import { useBillingEntry } from '@/entry/billingEntry'
+import type { HandoffArrival } from '@/handoff/handoffArrival'
 import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import { addRumAction, clearRumUser, setRumUser } from '@/telemetry/rum'
 
@@ -40,6 +40,7 @@ export type SessionIdentity =
 interface StartPostHogOptions {
   readonly config: Promise<CloudTelemetryConfig>
   readonly identity: WatchSource<SessionIdentity>
+  readonly handoffArrival?: HandoffArrival
 }
 
 type PostHogClient = Pick<
@@ -83,7 +84,7 @@ const MASKED_URL_PARAMS = [
   'payment_intent',
   'payment_intent_client_secret',
   'setup_intent',
-  'setup_intent_client_secret'
+  'setup_intent_client_secret',
 ]
 
 /** Bounds what waits on a PostHog load that never finishes. */
@@ -104,7 +105,7 @@ function attempt(send: () => void): void {
 /** A refused or still-resolving session says nothing about who is signed in. */
 export function toSessionIdentity(
   phase: BillingWebSessionPhase | undefined,
-  userId: string | undefined
+  userId: string | undefined,
 ): SessionIdentity {
   if (phase === 'signed-out') return { kind: 'signed_out' }
   return userId === undefined
@@ -119,10 +120,21 @@ function identifyUser(client: PostHogClient, userId: string): void {
   client.identify(userId)
 }
 
+function browserUser(client: PostHogClient): IdentitySink {
+  return {
+    signIn: (userId) => identifyUser(client, userId),
+    signOut: () => client.reset(true),
+  }
+}
+
+function handoffTabUserWithoutReset(client: PostHogClient): IdentitySink {
+  return { signIn: (userId) => client.identify(userId), signOut: () => {} }
+}
+
 /** Only a sign-out of the user set here signs out, so a visitor never signed in here keeps the identity another page set. */
 function syncIdentity(
   sink: IdentitySink,
-  identity: WatchSource<SessionIdentity>
+  identity: WatchSource<SessionIdentity>,
 ): void {
   let setHere = false
   watch(
@@ -137,7 +149,7 @@ function syncIdentity(
           setHere = false
         }
       }),
-    { immediate: true }
+    { immediate: true },
   )
 }
 
@@ -157,8 +169,19 @@ function whenFlagsLoaded(client: PostHogClient): Promise<void> {
   })
 }
 
+function handoffTabOptions(arrival: HandoffArrival) {
+  return {
+    persistence: 'memory',
+    advanced_disable_flags: true,
+    save_campaign_params: false,
+    disable_surveys: true,
+    loaded: (client) => client.register(arrival),
+  } satisfies Partial<PostHogConfig>
+}
+
 async function loadPostHog(
-  config: CloudTelemetryConfig
+  config: CloudTelemetryConfig,
+  handoffArrival: HandoffArrival | undefined,
 ): Promise<PostHogClient | undefined> {
   if (!config.posthogProjectToken) return undefined
   const { default: posthog } = await import('posthog-js')
@@ -173,7 +196,8 @@ async function loadPostHog(
     disable_external_dependency_loading: true,
     mask_personal_data_properties: true,
     custom_personal_data_properties: MASKED_URL_PARAMS,
-    before_send: [createPostHogBeforeSend(), createPostHogUrlQueryScrub()]
+    before_send: [createPostHogBeforeSend(), createPostHogUrlQueryScrub()],
+    ...(handoffArrival && handoffTabOptions(handoffArrival)),
   })
   return posthog
 }
@@ -197,37 +221,36 @@ export function createBillingWebTelemetry() {
         if (posthog.disabledEvents.has(event.name)) return
         if (event.onPageExit)
           posthog.client.capture(event.name, event.properties, {
-            transport: 'sendBeacon'
+            transport: 'sendBeacon',
           })
         else posthog.client.capture(event.name, event.properties)
     }
   }
 
-  /** Settles once PostHog is ready or known to be off; never rejects. */
   async function startPostHog({
     config,
-    identity
+    identity,
+    handoffArrival,
   }: StartPostHogOptions): Promise<void> {
     const waiting: BillingEvent[] = []
     posthog = { status: 'loading', waiting }
     try {
       const resolved = await config
-      const client = await loadPostHog(resolved)
-      if (client) await whenFlagsLoaded(client)
+      const client = await loadPostHog(resolved, handoffArrival)
+      if (client && !handoffArrival) await whenFlagsLoaded(client)
       posthog = client
         ? {
             status: 'ready',
             client,
-            disabledEvents: new Set(resolved.telemetryDisabledEvents)
+            disabledEvents: new Set(resolved.telemetryDisabledEvents),
           }
         : { status: 'off' }
       if (client)
         syncIdentity(
-          {
-            signIn: (userId) => identifyUser(client, userId),
-            signOut: () => client.reset(true)
-          },
-          identity
+          handoffArrival
+            ? handoffTabUserWithoutReset(client)
+            : browserUser(client),
+          identity,
         )
     } catch {
       posthog = { status: 'off' }
@@ -250,9 +273,9 @@ export function createBillingWebTelemetry() {
         name: getBillingTelemetryEventName(event),
         properties: {
           ...arrivalProduct(),
-          ...getBillingWebTelemetryEventPayload(event)
-        }
-      })
+          ...getBillingWebTelemetryEventPayload(event),
+        },
+      }),
     )
   }
 
@@ -264,22 +287,22 @@ export function createBillingWebTelemetry() {
         properties: {
           ...getCheckoutJourneyTelemetryEventPayload(event),
           ...arrivalProduct(),
-          billing_surface: 'billing_web'
+          billing_surface: 'billing_web',
         },
-        ...(event.phase === 'abandoned' && { onPageExit: true })
-      })
+        ...(event.phase === 'abandoned' && { onPageExit: true }),
+      }),
     )
   }
 
   function trackWebSessionEvent(event: WebSessionTelemetryEvent): void {
     attempt(() =>
-      send({ name: event.name, properties: { ...event.properties } })
+      send({ name: event.name, properties: { ...event.properties } }),
     )
   }
 
   function trackSsoEvent(event: SsoTelemetryEvent): void {
     attempt(() =>
-      send({ name: event.name, properties: { ...event.properties } })
+      send({ name: event.name, properties: { ...event.properties } }),
     )
   }
 
@@ -294,7 +317,7 @@ export function createBillingWebTelemetry() {
     trackBillingEvent,
     trackCheckoutJourneyEvent,
     trackSsoEvent,
-    trackWebSessionEvent
+    trackWebSessionEvent,
   }
 }
 

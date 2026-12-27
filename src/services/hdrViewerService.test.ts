@@ -15,7 +15,7 @@ describe('openHdrViewer', () => {
     expect(options.key).toBe('hdr-viewer')
     expect(options.title).toBe('out.exr')
     expect(options.props).toMatchObject({
-      imageUrl: '/api/view?filename=out.exr&rand=1'
+      imageUrl: '/api/view?filename=out.exr&rand=1',
     })
     expect(options.dialogComponentProps?.size).toBe('full')
   })

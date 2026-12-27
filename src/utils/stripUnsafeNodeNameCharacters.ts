@@ -6,7 +6,7 @@ export function stripUnsafeNodeNameCharacters(string: string) {
     '"': '',
     "'": '',
     '`': '',
-    '=': ''
+    '=': '',
   }
   return string.replace(/[&<>"'`=]/g, function fromEntityMap(s) {
     return entityMap[s as keyof typeof entityMap]

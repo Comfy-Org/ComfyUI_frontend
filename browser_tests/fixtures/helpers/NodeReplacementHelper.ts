@@ -1,16 +1,16 @@
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { TestIds } from '@e2e/fixtures/selectors'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
 import type { NodeReplacementResponse } from '@/platform/workflowErrors/nodeReplacement/types'
 
 export async function setupNodeReplacement(
   comfyPage: ComfyPage,
-  replacements: NodeReplacementResponse
+  replacements: NodeReplacementResponse,
 ): Promise<void> {
   await comfyPage.page.route('**/api/node_replacements', (route) =>
-    route.fulfill({ json: replacements })
+    route.fulfill({ json: replacements }),
   )
 
   await comfyPage.page.addInitScript(() => {
@@ -20,7 +20,7 @@ export async function setupNodeReplacement(
       this: WebSocket,
       type: string,
       listener: EventListenerOrEventListenerObject | null,
-      options?: AddEventListenerOptions | boolean
+      options?: AddEventListenerOptions | boolean,
     ) {
       if (type === 'message' && typeof listener === 'function') {
         const wrapped = function (this: WebSocket, event: Event) {
@@ -38,7 +38,7 @@ export async function setupNodeReplacement(
                 const patched = new MessageEvent('message', {
                   data: JSON.stringify(msg),
                   origin: msgEvent.origin,
-                  lastEventId: msgEvent.lastEventId
+                  lastEventId: msgEvent.lastEventId,
                 })
                 return listener.call(this, patched)
               }
@@ -54,7 +54,7 @@ export async function setupNodeReplacement(
         this,
         type,
         listener as EventListenerOrEventListenerObject,
-        options
+        options,
       )
     }
   })
@@ -63,8 +63,8 @@ export async function setupNodeReplacement(
   await expect
     .poll(() =>
       comfyPage.page.evaluate(() =>
-        window.app!.api.getServerFeature('node_replacements', false)
-      )
+        window.app!.api.getServerFeature('node_replacements', false),
+      ),
     )
     .toBe(true)
 }

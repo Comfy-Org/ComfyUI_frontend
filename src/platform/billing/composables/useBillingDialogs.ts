@@ -1,36 +1,35 @@
+import type { BillingTopUpDenial } from '@comfyorg/billing-core'
+import type { PlanProjectChange } from '@comfyorg/ingest-types'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import type { Component } from 'vue'
 import { watch } from 'vue'
 
 import ConfirmationDialogContent from '@/components/dialog/content/ConfirmationDialogContent.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { PlanProjectChange } from '@comfyorg/ingest-types'
-import { hasProjectChange } from '@/platform/billing/utils/projectChange'
-import type { BillingTopUpDenial } from '@comfyorg/billing-core'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { t } from '@/i18n'
 import type {
   DowngradeToPersonalResult,
   SubscriptionDialogOptions,
-  TopUpCreditsDialogOptions
+  TopUpCreditsDialogOptions,
 } from '@/platform/billing/composables/types'
-import { t } from '@/i18n'
-import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
-import type { CancellationFlowDialogOptions } from '@/platform/billing/subscription/launchCancellationFlow'
-import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import InsufficientCreditsMemberDialog from '@/platform/billing/components/InsufficientCreditsMemberDialog.vue'
-import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
-import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   isTopUpDeniedPastDue,
-  usePaymentRecoveryDialog
+  usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
+import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
+import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
+import type { CancellationFlowDialogOptions } from '@/platform/billing/subscription/launchCancellationFlow'
+import { hasProjectChange } from '@/platform/billing/utils/projectChange'
+import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import type { ShowDialogOptions } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const DENIED_TOP_UP_OUTCOME: Record<
   BillingTopUpDenial | 'unresolved',
@@ -46,26 +45,103 @@ const DENIED_TOP_UP_OUTCOME: Record<
   tier_not_self_serve: { toast: 'subscription.planUnavailable.salesManaged' },
   not_a_member: { toast: 'subscription.planUnavailable.notAMember' },
   subscription_status_unrecognized: {
-    toast: 'subscription.planUnavailable.billingStateUnknown'
+    toast: 'subscription.planUnavailable.billingStateUnknown',
   },
-  unresolved: { toast: 'subscription.planUnavailable.billingStateUnknown' }
+  unresolved: { toast: 'subscription.planUnavailable.billingStateUnknown' },
+}
+
+function defaultExport(module: { default: Component }) {
+  return module.default
+}
+
+function loadFailed() {
+  return null
+}
+
+export function loadTopUpDialogs() {
+  return {
+    memberDialog:
+      import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue').then(
+        defaultExport,
+        loadFailed,
+      ),
+    addCreditsDialog:
+      import('@/platform/billing/components/AddCreditsDialogContent.vue').then(
+        defaultExport,
+        loadFailed,
+      ),
+    workspaceTopUpDialog:
+      import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue').then(
+        defaultExport,
+        loadFailed,
+      ),
+  }
+}
+
+function showDialogLoadFailed() {
+  useToast().error(t('credits.topUp.dialogLoadFailed'))
+}
+
+function showMemberOutOfCredits() {
+  useToast().error(t('credits.insufficient.memberTitle'), {
+    description: t('credits.insufficient.memberDescription'),
+  })
+}
+
+function isSameWorkspaceLater(): () => boolean {
+  const identity = useWorkspaceIdentity()
+  const {
+    identityGeneration,
+    workspaceTransitionGeneration,
+    activeWorkspaceId,
+  } = identity
+  return () =>
+    identity.identityGeneration === identityGeneration &&
+    identity.workspaceTransitionGeneration === workspaceTransitionGeneration &&
+    identity.activeWorkspaceId === activeWorkspaceId
+}
+
+function trackAddCreditsClicked(options?: TopUpCreditsDialogOptions) {
+  useTelemetry()?.trackBillingEvent({
+    operation: 'entry',
+    stage: 'add_credits_clicked',
+    outcome: 'pending',
+    payment_intent_source:
+      options?.source ??
+      (options?.isInsufficientCredits ? 'out_of_credits' : undefined),
+  })
 }
 
 export function useBillingDialogs() {
   const dialogStore = useDialogStore()
 
+  async function showLoadedDialog(
+    isOpeningCurrent: () => boolean,
+    {
+      component,
+      onLoadFailed = showDialogLoadFailed,
+      ...options
+    }: Omit<ShowDialogOptions, 'component'> & {
+      component: Promise<Component | null>
+      onLoadFailed?: () => void
+    },
+  ) {
+    const loaded = await component
+    if (!isOpeningCurrent()) return undefined
+    if (loaded) return dialogStore.showDialog({ ...options, component: loaded })
+    onLoadFailed()
+    return undefined
+  }
+
   async function showTopUpCreditsDialog(options?: TopUpCreditsDialogOptions) {
-    useTelemetry()?.trackBillingEvent({
-      operation: 'entry',
-      stage: 'add_credits_clicked',
-      outcome: 'pending',
-      payment_intent_source:
-        options?.source ??
-        (options?.isInsufficientCredits ? 'out_of_credits' : undefined)
-    })
+    trackAddCreditsClicked(options)
+    const isOpeningCurrent = isSameWorkspaceLater()
+    const { memberDialog, addCreditsDialog, workspaceTopUpDialog } =
+      loadTopUpDialogs()
     const { canTopUp, topUpDenial, isReady, initialize } =
       useBillingCapabilities()
     if (!isReady.value) await initialize()
+    if (!isOpeningCurrent()) return
     if (!isReady.value) return
 
     if (isTopUpDeniedPastDue(topUpDenial.value)) {
@@ -75,21 +151,22 @@ export function useBillingDialogs() {
     if (!canTopUp.value) {
       const outcome = DENIED_TOP_UP_OUTCOME[topUpDenial.value ?? 'unresolved']
       if (outcome === 'member') {
-        return dialogStore.showDialog({
+        return showLoadedDialog(isOpeningCurrent, {
           key: 'insufficient-credits-member',
-          component: InsufficientCreditsMemberDialog,
+          component: memberDialog,
+          onLoadFailed: showMemberOutOfCredits,
           props: {
             onClose: () =>
-              dialogStore.closeDialog({ key: 'insufficient-credits-member' })
+              dialogStore.closeDialog({ key: 'insufficient-credits-member' }),
           },
           dialogComponentProps: {
-            headless: true
-          }
+            headless: true,
+          },
         })
       }
       if (outcome === 'plans') {
         await useSubscriptionDialog().show({
-          reason: options?.source ?? 'out_of_credits'
+          reason: options?.source ?? 'out_of_credits',
         })
       } else if (outcome !== 'handled') {
         useToast().error(t(outcome.toast))
@@ -99,21 +176,21 @@ export function useBillingDialogs() {
 
     const opensAddCreditsDialog =
       useFeatureFlags().flags.billingNewUxEnabled || opensLocalBillingHandoff()
-    return dialogStore.showDialog({
+    return showLoadedDialog(isOpeningCurrent, {
       key: 'top-up-credits',
       component: opensAddCreditsDialog
-        ? AddCreditsDialogContent
-        : TopUpCreditsDialogContentWorkspace,
+        ? addCreditsDialog
+        : workspaceTopUpDialog,
       props: options,
       dialogComponentProps: {
         headless: true,
-        growsDown: opensAddCreditsDialog
-      }
+        growsDown: opensAddCreditsDialog,
+      },
     })
   }
 
   async function showSubscriptionRequiredDialog(
-    options?: SubscriptionDialogOptions
+    options?: SubscriptionDialogOptions,
   ): Promise<boolean> {
     if (!isCloud) return false
 
@@ -131,12 +208,12 @@ export function useBillingDialogs() {
       if (!window.__CONFIG__?.subscription_required) {
         reportError(
           new Error(
-            'showSubscriptionRequiredDialog: subscription_required gate closed'
+            'showSubscriptionRequiredDialog: subscription_required gate closed',
           ),
           {
             surface: 'billing',
-            errorType: 'error_opening_subscription_dialog_gate_closed'
-          }
+            errorType: 'error_opening_subscription_dialog_gate_closed',
+          },
         )
         return false
       }
@@ -146,7 +223,7 @@ export function useBillingDialogs() {
     } catch (error) {
       reportError(error, {
         surface: 'billing',
-        errorType: 'error_opening_subscription_dialog'
+        errorType: 'error_opening_subscription_dialog',
       })
       return false
     }
@@ -160,11 +237,11 @@ export function useBillingDialogs() {
       props: {
         message: t('subscription.billingComingSoon.message'),
         type: 'info',
-        onConfirm: () => {}
+        onConfirm: () => {},
       },
       dialogComponentProps: {
-        size: 'sm'
-      }
+        size: 'sm',
+      },
     })
   }
 
@@ -172,7 +249,7 @@ export function useBillingDialogs() {
     cancelAt?: string,
     flowAlreadyOpened?: boolean,
     isScopeCurrent?: () => boolean,
-    flowAlreadyConfirmed?: boolean
+    flowAlreadyConfirmed?: boolean,
   ) {
     const { default: component } =
       await import('@/platform/billing/subscription/components/CancelSubscriptionDialogContent.vue')
@@ -181,24 +258,24 @@ export function useBillingDialogs() {
       ...(flowAlreadyOpened !== undefined ? { flowAlreadyOpened } : {}),
       ...(flowAlreadyConfirmed !== undefined ? { flowAlreadyConfirmed } : {}),
       ...(cancelAt !== undefined ? { cancelAt } : {}),
-      ...(isScopeCurrent ? { isScopeCurrent } : {})
+      ...(isScopeCurrent ? { isScopeCurrent } : {}),
     }
     dialogStore.updateDialog({
       key: 'cancel-subscription',
-      contentProps: guardedProps
+      contentProps: guardedProps,
     })
     return dialogStore.showDialog({
       key: 'cancel-subscription',
       component,
       props: guardedProps,
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
   async function showCancellationFlowDialog(
-    options: CancellationFlowDialogOptions
+    options: CancellationFlowDialogOptions,
   ) {
     const { default: component } =
       await import('@/platform/billing/subscription/components/CancellationFlowDialogContent.vue')
@@ -210,8 +287,8 @@ export function useBillingDialogs() {
       dialogComponentProps: {
         headless: true,
         closable: false,
-        dismissOnPointerDownOutside: false
-      }
+        dismissOnPointerDownOutside: false,
+      },
     })
   }
 
@@ -222,7 +299,7 @@ export function useBillingDialogs() {
     return cancellationFlow.launchCancellationFlow({
       cancelAt,
       launchWorkspaceId,
-      showFlow: showCancellationFlowDialog
+      showFlow: showCancellationFlowDialog,
     })
   }
 
@@ -240,15 +317,15 @@ export function useBillingDialogs() {
     const {
       useDowngradeToPersonal,
       ReactivationConfirmationRequiredError,
-      ReactivationAmountChangedError
+      ReactivationAmountChangedError,
     } = await import('@/platform/billing/composables/useDowngradeToPersonal')
     const {
       hasOtherMembers,
       refreshMembers,
       previewDowngrade,
-      downgradeToPersonal
+      downgradeToPersonal,
     } = useDowngradeToPersonal({
-      paymentIntentSource: options.paymentIntentSource
+      paymentIntentSource: options.paymentIntentSource,
     })
 
     let requiresReactivation = false
@@ -269,7 +346,7 @@ export function useBillingDialogs() {
       }
     } catch (error) {
       useToast().error(t('subscription.downgrade.failed'), {
-        description: getErrorMessage(error) ?? t('g.unknownError')
+        description: getErrorMessage(error) ?? t('g.unknownError'),
       })
       return null
     }
@@ -284,7 +361,7 @@ export function useBillingDialogs() {
         (isOpen) => {
           if (!isOpen) resolveResult(null)
         },
-        { flush: 'sync' }
+        { flush: 'sync' },
       )
       function resolveResult(result: DowngradeToPersonalResult | null) {
         stopWatching()
@@ -306,7 +383,7 @@ export function useBillingDialogs() {
               const result = await downgradeToPersonal(
                 planSlug,
                 confirmReactivation,
-                chargeCents
+                chargeCents,
               )
               resolveResult(result)
             } catch (error) {
@@ -328,20 +405,20 @@ export function useBillingDialogs() {
                   contentProps: {
                     requiresReactivation,
                     chargeCents,
-                    projectChange
-                  }
+                    projectChange,
+                  },
                 })
               }
               throw error
             }
-          }
+          },
         },
         dialogComponentProps: {
           headless: true,
           closable: false,
           dismissOnPointerDownOutside: false,
-          onClose: () => resolveResult(null)
-        }
+          onClose: () => resolveResult(null),
+        },
       })
     })
   }
@@ -352,7 +429,7 @@ export function useBillingDialogs() {
     showBillingComingSoonDialog,
     showCancelSubscriptionDialog,
     showCancelSubscriptionFlow,
-    showDowngradeToPersonalDialog
+    showDowngradeToPersonalDialog,
   }
 }
 

@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 
@@ -20,16 +20,16 @@ const meta: Meta<ComponentPropsAndSlots<typeof ColorPicker>> = {
     redLabel: 'Red',
     greenLabel: 'Green',
     blueLabel: 'Blue',
-    saturationBrightnessLabel: 'Saturation and brightness',
-    formatLabel: 'Color format'
+    saturationValueLabel: 'Saturation and brightness',
+    formatLabel: 'Color format',
   },
   parameters: { layout: 'padded' },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-60"><story /></div>'
-    })
-  ]
+      template: '<div class="w-60"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -42,8 +42,8 @@ export const Default: Story = {
       const color = ref('#e06cbd')
       return { color, args }
     },
-    template: '<ColorPicker v-bind="args" v-model="color" />'
-  })
+    template: '<ColorPicker v-bind="args" v-model="color" />',
+  }),
 }
 
 export const Red: Story = {
@@ -53,8 +53,8 @@ export const Red: Story = {
       const color = ref('#ff0000')
       return { color, args }
     },
-    template: '<ColorPicker v-bind="args" v-model="color" />'
-  })
+    template: '<ColorPicker v-bind="args" v-model="color" />',
+  }),
 }
 
 export const Black: Story = {
@@ -64,8 +64,8 @@ export const Black: Story = {
       const color = ref('#000000')
       return { color, args }
     },
-    template: '<ColorPicker v-bind="args" v-model="color" />'
-  })
+    template: '<ColorPicker v-bind="args" v-model="color" />',
+  }),
 }
 
 export const White: Story = {
@@ -75,6 +75,6 @@ export const White: Story = {
       const color = ref('#ffffff')
       return { color, args }
     },
-    template: '<ColorPicker v-bind="args" v-model="color" />'
-  })
+    template: '<ColorPicker v-bind="args" v-model="color" />',
+  }),
 }

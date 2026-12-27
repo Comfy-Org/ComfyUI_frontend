@@ -10,13 +10,13 @@
 </template>
 
 <script setup lang="ts">
+import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import Button from '@comfyorg/design-system/button/Button'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
-import type { components } from '@/types/comfyRegistryTypes'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
-import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type NodePack = components['schemas']['Node']
 
@@ -29,7 +29,7 @@ const managerStore = useComfyManagerStore()
 const { t } = useI18n()
 
 const createPayload = (
-  uninstallItem: NodePack
+  uninstallItem: NodePack,
 ): ManagerComponents['schemas']['ManagerPackInfo'] | undefined => {
   if (!uninstallItem.id) {
     console.error('Node ID is required for uninstallation')
@@ -38,7 +38,7 @@ const createPayload = (
 
   return {
     id: uninstallItem.id,
-    version: uninstallItem.latest_version?.version || 'unknown'
+    version: uninstallItem.latest_version?.version || 'unknown',
   }
 }
 

@@ -6,7 +6,7 @@
         cn(
           WidgetInputBaseClass,
           'flex items-center gap-2 pr-2 pl-3 not-disabled:bg-transparent not-disabled:hover:bg-muted',
-          useWidgetHeight()
+          useWidgetHeight(),
         )
       "
     >
@@ -24,8 +24,11 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="numericFormatOptions(precision, { trimZeros })"
+        :format-options="
+          numericFormatOptions(precision, { trimZeros, value: modelValue })
+        "
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
+        @keydown.capture="stepByKey"
       >
         <NumberFieldInput
           :id="inputId"
@@ -38,29 +41,30 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
-import Slider from '@comfyorg/design-system/slider/Slider'
 import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
-import { useWidgetHeight } from '@/types/widgetTypes'
+import Slider from '@comfyorg/design-system/slider/Slider'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
+
 import {
   numericFormatOptions,
-  precisionOption
+  precisionOption,
 } from '@/lib/litegraph/src/utils/numericWidget'
-import {
-  STANDARD_EXCLUDED_PROPS,
-  filterWidgetProps
-} from '@/utils/widgetPropFilter'
-
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'
 import {
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetHeight } from '@/types/widgetTypes'
+import {
+  STANDARD_EXCLUDED_PROPS,
+  filterWidgetProps,
+} from '@/utils/widgetPropFilter'
+
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
 
@@ -74,18 +78,19 @@ const options = computed(() => widgetOptions(widgetId))
 const modelValue = defineModel<number>({ default: 0 })
 const inputId = useId()
 
-const updateLocalValue = (newValue: number[] | undefined): void => {
-  if (newValue?.length) modelValue.value = newValue[0]
-}
-
 const filteredProps = computed(() =>
-  filterWidgetProps(options.value, STANDARD_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, STANDARD_EXCLUDED_PROPS),
 )
 
 const precision = computed(() => precisionOption(options.value.precision))
 const trimZeros = computed(() =>
-  useSettingStore().get('Comfy.TrimFloatTrailingZeros')
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros'),
 )
 
 const step = useNumberStepCalculation(options, precision, true)
+const { slideTo, stepByKey } = useSliderStepping(modelValue, options, step)
+
+function updateLocalValue(newValue: number[] | undefined) {
+  if (newValue?.length) slideTo(newValue[0])
+}
 </script>

@@ -16,7 +16,7 @@ describe('detectAgentClis', () => {
   it('preserves preference order across every configured adapter', () => {
     const found = detectAgentClis(() => true)
     expect(found.map((a) => a.command)).toEqual(
-      AGENT_CLI_ADAPTERS.map((a) => a.command)
+      AGENT_CLI_ADAPTERS.map((a) => a.command),
     )
   })
 })

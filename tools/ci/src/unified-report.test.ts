@@ -14,11 +14,11 @@ function render(args: string[]): string {
   try {
     const result = spawnSync(TSX, [SCRIPT, ...args], {
       cwd: dir,
-      encoding: 'utf8'
+      encoding: 'utf8',
     })
     if (result.status !== 0) {
       throw new Error(
-        `unified-report.ts exited ${result.status}: ${result.stderr}`
+        `unified-report.ts exited ${result.status}: ${result.stderr}`,
       )
     }
     return result.stdout
@@ -30,7 +30,7 @@ function render(args: string[]): string {
 describe('unified-report', () => {
   it.for(['skip', 'ready'])('omits size without data for %s', (sizeStatus) => {
     expect(
-      render([`--size-status=${sizeStatus}`, '--perf-status=skip'])
+      render([`--size-status=${sizeStatus}`, '--perf-status=skip']),
     ).not.toContain('Bundle')
   })
 
@@ -45,7 +45,7 @@ describe('unified-report', () => {
     const output = render([
       '--size-status=failed',
       '--perf-status=pending',
-      '--coverage-status=failed'
+      '--coverage-status=failed',
     ])
 
     expect(output).toBe(
@@ -55,8 +55,8 @@ describe('unified-report', () => {
         '## ⚡ Performance: ⏳ Performance tests in progress…',
         '',
         '## 🔬 E2E Coverage: ⚠️ Coverage collection failed — check the CI workflow logs',
-        ''
-      ].join('\n')
+        '',
+      ].join('\n'),
     )
   })
 })

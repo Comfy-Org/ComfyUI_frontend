@@ -1,11 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import userEvent from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 
 function renderPopover() {
   render({
@@ -20,7 +19,7 @@ function renderPopover() {
         </PopoverRoot>
       </div>
       <button>Outside</button>
-    `
+    `,
   })
   return userEvent.setup({ pointerEventsCheck: 0 })
 }
@@ -36,7 +35,7 @@ describe('PopoverContent', () => {
           <PopoverTrigger>Toggle</PopoverTrigger>
           <PopoverContent>Content</PopoverContent>
         </PopoverRoot>
-      `
+      `,
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     const trigger = screen.getByRole('button', { name: 'Toggle' })
@@ -50,7 +49,7 @@ describe('PopoverContent', () => {
 
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
 
     const laterDialog = screen.getByTestId('existing-overlay')
@@ -58,7 +57,7 @@ describe('PopoverContent', () => {
 
     const reopenedContent = await screen.findByRole('dialog')
     expect(laterDialog.compareDocumentPosition(reopenedContent)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
   })
 
@@ -67,8 +66,8 @@ describe('PopoverContent', () => {
     {
       name: 'Close',
       dismiss: (user: UserEvent) =>
-        user.click(screen.getByRole('button', { name: 'Close' }))
-    }
+        user.click(screen.getByRole('button', { name: 'Close' })),
+    },
   ])('restores trigger focus after $name', async ({ dismiss }) => {
     const user = renderPopover()
     const trigger = screen.getByRole('button', { name: 'Open' })
@@ -93,11 +92,11 @@ describe('PopoverContent', () => {
     {
       name: 'ancestor',
       type: 'scroll',
-      target: () => screen.getByTestId('ancestor')
+      target: () => screen.getByTestId('ancestor'),
     },
     { name: 'document', type: 'scroll', target: () => document },
     { name: 'window', type: 'scroll', target: () => window },
-    { name: 'resize', type: 'resize', target: () => window }
+    { name: 'resize', type: 'resize', target: () => window },
   ])(
     'ignores content scrolling but dismisses on $name movement',
     async ({ type, target }) => {
@@ -110,6 +109,6 @@ describe('PopoverContent', () => {
       await fireEvent(target(), new Event(type))
 
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    }
+    },
   )
 })

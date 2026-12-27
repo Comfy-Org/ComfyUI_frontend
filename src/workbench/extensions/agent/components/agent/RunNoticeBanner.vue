@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import Notice from '@comfyorg/design-system/notice/Notice'
 import { computed } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 import RunNoticeAction from './RunNoticeAction.vue'
@@ -11,7 +11,7 @@ const {
   workflowName,
   genericNoticeReady = false,
   hideIntro = false,
-  context
+  context,
 } = defineProps<{
   expanded?: boolean
   workflowName?: string
@@ -24,22 +24,22 @@ const emit = defineEmits<{ showTarget: []; newChat: [] }>()
 const dismissed = useSafeLocalStorage(
   'Comfy.AgentPanel.runNoticeDismissed',
   false,
-  { writeDefaults: false }
+  { writeDefaults: false },
 )
 const contextMessages = {
   mismatch: 'agent.viewingDifferentWorkflow',
   unavailable: 'agent.targetWorkflowUnavailable',
-  emptyCanvas: 'agent.canvasIsEmptyAfterTurn'
+  emptyCanvas: 'agent.canvasIsEmptyAfterTurn',
 } as const satisfies Record<NonNullable<typeof context>, string>
 const defaultNotice = computed(() =>
-  expanded ? 'agent.runNoticeExpanded' : 'agent.runNotice'
+  expanded ? 'agent.runNoticeExpanded' : 'agent.runNotice',
 )
 const canShowGenericNotice = computed(
-  () => !context && !hideIntro && genericNoticeReady
+  () => !context && !hideIntro && genericNoticeReady,
 )
 
 const visible = computed(
-  () => Boolean(context) || (canShowGenericNotice.value && !dismissed.value)
+  () => Boolean(context) || (canShowGenericNotice.value && !dismissed.value),
 )
 const liveness = computed(() => (context ? 'polite' : undefined))
 const contextAction = computed(() => {
@@ -49,14 +49,13 @@ const contextAction = computed(() => {
         label: 'agent.showTarget',
         name: 'agent.showTargetWorkflow',
         workflowName,
-        icon: 'icon-[lucide--arrow-up-right]',
-        run: () => emit('showTarget')
+        run: () => emit('showTarget'),
       }
     case 'unavailable':
       return {
         label: 'agent.newChat',
         name: 'agent.startNewChat',
-        run: () => emit('newChat')
+        run: () => emit('newChat'),
       }
     default:
       return undefined
@@ -65,40 +64,18 @@ const contextAction = computed(() => {
 </script>
 
 <template>
-  <div
+  <Notice
     v-if="visible"
-    role="note"
+    band="muted"
+    :dismissible="!context"
+    :dismiss-label="$t('agent.dismiss')"
     :data-testid="context ? `agent-run-notice-${context}` : undefined"
     :aria-live="liveness"
-    class="relative flex items-start gap-2 overflow-hidden rounded-lg bg-background p-4 ring-1 ring-border/50 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-muted"
+    @dismiss="dismissed = true"
   >
-    <i
-      aria-hidden="true"
-      class="icon-[heroicons--information-circle-20-solid] size-5 text-muted-foreground"
-    />
-    <p class="my-0 min-w-0 flex-1 text-sm">
-      <template v-if="context">
-        {{ $t(contextMessages[context]) }}
-        <RunNoticeAction
-          v-if="contextAction"
-          v-bind="contextAction"
-          @run="contextAction.run"
-        />
-      </template>
-      <template v-else>
-        {{ $t(defaultNotice) }}
-      </template>
-    </p>
-    <Button
-      v-if="!context"
-      type="button"
-      variant="muted-textonly"
-      size="icon-sm"
-      :aria-label="$t('agent.dismiss')"
-      class="shrink-0"
-      @click="dismissed = true"
-    >
-      <i aria-hidden="true" class="icon-[lucide--x] size-5" />
-    </Button>
-  </div>
+    {{ context ? $t(contextMessages[context]) : $t(defaultNotice) }}
+    <template v-if="contextAction" #actions>
+      <RunNoticeAction v-bind="contextAction" @run="contextAction.run" />
+    </template>
+  </Notice>
 </template>

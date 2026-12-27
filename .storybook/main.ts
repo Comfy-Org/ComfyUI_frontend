@@ -11,7 +11,7 @@ function withoutAppSrcAlias(alias: AliasOptions = []): Alias[] {
     ? alias
     : Object.entries(alias).map(([find, replacement]) => ({
         find,
-        replacement
+        replacement,
       }))
   return entries.filter(({ find }) => find !== '@')
 }
@@ -20,19 +20,19 @@ const config: StorybookConfig = {
   stories: [
     '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../packages/design-system/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
-    '../packages/account-ui/src/**/*.stories.@(js|jsx|mjs|ts|tsx)'
+    '../packages/account-ui/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
   ],
   staticDirs: [
     '../public',
     {
       from: '../packages/design-system/src/components/media/__fixtures__/compare',
-      to: '/compare-fixtures'
-    }
+      to: '/compare-fixtures',
+    },
   ],
   addons: ['@storybook/addon-docs', '@storybook/addon-mcp'],
   framework: {
     name: '@storybook/vue3-vite',
-    options: {}
+    options: {},
   },
   async viteFinal(config) {
     const { mergeConfig } = await import('vite')
@@ -48,17 +48,17 @@ const config: StorybookConfig = {
               'name' in plugin &&
               typeof plugin.name === 'string'
             )
-          }
+          },
         )
         .filter(
           (plugin) =>
-            !plugin.name.includes('import-map') && plugin.name !== 'vite:vue'
+            !plugin.name.includes('import-map') && plugin.name !== 'vite:vue',
         )
     }
 
     config.resolve = {
       ...config.resolve,
-      alias: withoutAppSrcAlias(config.resolve?.alias)
+      alias: withoutAppSrcAlias(config.resolve?.alias),
     }
 
     return mergeConfig(config, {
@@ -69,99 +69,99 @@ const config: StorybookConfig = {
           compiler: 'vue3',
           customCollections: {
             comfy: FileSystemIconLoader(
-              process.cwd() + '/packages/design-system/src/icons'
-            )
-          }
+              process.cwd() + '/packages/design-system/src/icons',
+            ),
+          },
         }),
         Components({
           dts: false,
           resolvers: [
             IconsResolver({
-              customCollections: ['comfy']
-            })
+              customCollections: ['comfy'],
+            }),
           ],
           dirs: [
             process.cwd() + '/src/components',
             process.cwd() + '/src/layout',
-            process.cwd() + '/src/views'
+            process.cwd() + '/src/views',
           ],
           deep: true,
-          extensions: ['vue']
-        })
+          extensions: ['vue'],
+        }),
       ],
       server: {
-        allowedHosts: true
+        allowedHosts: true,
       },
       resolve: {
         tsconfigPaths: true,
         alias: [
           {
             find: '@comfyorg/design-system/css/style.css',
-            replacement: process.cwd() + '/.storybook/style.css'
+            replacement: process.cwd() + '/.storybook/style.css',
           },
           {
             find: '@/platform/queue/composables/useJobList',
             replacement:
-              process.cwd() + '/src/platform/queue/testing/useJobList.ts'
+              process.cwd() + '/src/platform/queue/testing/useJobList.ts',
           },
           {
             find: '@/platform/billing/composables/useBillingContext',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useBillingContext.ts'
+              process.cwd() + '/src/storybook/mocks/useBillingContext.ts',
           },
           {
             find: '@/platform/billing/composables/useBillingUI',
-            replacement: process.cwd() + '/src/storybook/mocks/useBillingUI.ts'
+            replacement: process.cwd() + '/src/storybook/mocks/useBillingUI.ts',
           },
           {
             find: '@/composables/useFeatureFlags',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useFeatureFlags.ts'
+              process.cwd() + '/src/storybook/mocks/useFeatureFlags.ts',
           },
           {
             find: '@/platform/workspace/composables/useWorkspaceUI',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useWorkspaceUI.ts'
+              process.cwd() + '/src/storybook/mocks/useWorkspaceUI.ts',
           },
           {
             find: '@/platform/billing/composables/useBillingCapabilities',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useBillingCapabilities.ts'
+              process.cwd() + '/src/storybook/mocks/useBillingCapabilities.ts',
           },
           {
             find: '@/platform/workspace/stores/teamWorkspaceStore',
             replacement:
-              process.cwd() + '/src/storybook/mocks/teamWorkspaceStore.ts'
+              process.cwd() + '/src/storybook/mocks/teamWorkspaceStore.ts',
           },
           {
             find: '@/platform/auth/composables/useCurrentUser',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useCurrentUser.ts'
+              process.cwd() + '/src/storybook/mocks/useCurrentUser.ts',
           },
           {
             find: '@/platform/workspace/composables/useWorkspaceUI',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useWorkspaceUI.ts'
+              process.cwd() + '/src/storybook/mocks/useWorkspaceUI.ts',
           },
           {
             find: '@/base/credits/comfyCredits',
             replacement:
               process.cwd() +
-              '/packages/shared-frontend-utils/src/creditsUtil.ts'
+              '/packages/shared-frontend-utils/src/creditsUtil.ts',
           },
           {
             find: '@/utils/formatUtil',
             replacement:
               process.cwd() +
-              '/packages/shared-frontend-utils/src/formatUtil.ts'
+              '/packages/shared-frontend-utils/src/formatUtil.ts',
           },
           {
             find: '@/utils/networkUtil',
             replacement:
               process.cwd() +
-              '/packages/shared-frontend-utils/src/networkUtil.ts'
-          }
-        ]
+              '/packages/shared-frontend-utils/src/networkUtil.ts',
+          },
+        ],
       },
       build: {
         copyPublicDir: false,
@@ -169,7 +169,7 @@ const config: StorybookConfig = {
           treeshake: false,
           output: {
             keepNames: true,
-            strictExecutionOrder: true
+            strictExecutionOrder: true,
           },
           onwarn: (warning, warn) => {
             if (
@@ -185,11 +185,11 @@ const config: StorybookConfig = {
               return
             }
             warn(warning)
-          }
+          },
         },
-        chunkSizeWarningLimit: 1000
-      }
+        chunkSizeWarningLimit: 1000,
+      },
     } satisfies InlineConfig)
-  }
+  },
 }
 export default config

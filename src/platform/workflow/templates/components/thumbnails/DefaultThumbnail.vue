@@ -7,7 +7,7 @@
         'transform-gpu transition-transform duration-300 ease-out',
         isVideoType
           ? 'w-full h-full object-cover'
-          : 'max-w-full max-h-64 object-contain'
+          : 'max-w-full max-h-64 object-contain',
       ]"
       :image-style="
         isHovered ? { transform: `scale(${1 + hoverZoom / 100})` } : undefined

@@ -12,15 +12,15 @@ const handleViewerClose = vi.fn()
 vi.mock<unknown>(
   import('@/extensions/core/load3d/services/load3dService'),
   () => ({
-    useLoad3dService: () => ({ handleViewerClose })
-  })
+    useLoad3dService: () => ({ handleViewerClose }),
+  }),
 )
 
 vi.mock<unknown>(
   import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
   () => ({
-    default: { name: 'Load3DViewerContentStub', template: '<div />' }
-  })
+    default: { name: 'Load3DViewerContentStub', template: '<div />' },
+  }),
 )
 
 const i18n = createI18n({
@@ -30,10 +30,10 @@ const i18n = createI18n({
     en: {
       load3d: {
         openIn3DViewer: 'Open in 3D viewer',
-        viewer: { title: '3D viewer' }
-      }
-    }
-  }
+        viewer: { title: '3D viewer' },
+      },
+    },
+  },
 })
 
 const mockNode = createMockLGraphNode({ id: 'node-1' })
@@ -43,12 +43,12 @@ describe('ViewerControls', () => {
     render(ViewerControls, {
       props: { node: mockNode },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     expect(
-      screen.getByRole('button', { name: 'Open in 3D viewer' })
+      screen.getByRole('button', { name: 'Open in 3D viewer' }),
     ).toBeInTheDocument()
   })
 
@@ -57,8 +57,8 @@ describe('ViewerControls', () => {
     render(ViewerControls, {
       props: { node: mockNode },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     await user.click(screen.getByRole('button', { name: 'Open in 3D viewer' }))
@@ -69,7 +69,7 @@ describe('ViewerControls', () => {
     expect(callArgs.key).toBe('global-load3d-viewer')
     expect(callArgs.title).toBe('3D viewer')
     expect(callArgs.component).toMatchObject({
-      name: 'Load3DViewerContentStub'
+      name: 'Load3DViewerContentStub',
     })
     expect(callArgs.props).toEqual({ node: mockNode })
     expect(callArgs.dialogComponentProps?.maximizable).toBe(true)
@@ -80,8 +80,8 @@ describe('ViewerControls', () => {
     render(ViewerControls, {
       props: { node: mockNode },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     await user.click(screen.getByRole('button', { name: 'Open in 3D viewer' }))

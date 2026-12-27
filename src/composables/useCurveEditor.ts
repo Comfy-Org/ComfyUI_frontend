@@ -1,9 +1,9 @@
+import type { CurveInterpolation } from '@comfyorg/graph-model/curve'
+import type { PointTuple as CurvePoint } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { createInterpolator } from '@/components/curve/curveUtils'
-import type { CurveInterpolation } from '@comfyorg/graph-model/curve'
-import type { PointTuple as CurvePoint } from '@comfyorg/shared-frontend-utils/geometry'
 
 interface UseCurveEditorOptions {
   svgRef: Ref<SVGSVGElement | null>
@@ -16,7 +16,7 @@ export function useCurveEditor({
   svgRef,
   modelValue,
   interpolation,
-  onEditEnd
+  onEditEnd,
 }: UseCurveEditorOptions) {
   const dragIndex = ref(-1)
   let cleanupDrag: (() => void) | null = null
@@ -54,11 +54,11 @@ export function useCurveEditor({
     if (!ctm) return [0, 0]
 
     const svgPt = new DOMPoint(e.clientX, e.clientY).matrixTransform(
-      ctm.inverse()
+      ctm.inverse(),
     )
     return [
       Math.max(0, Math.min(1, svgPt.x)),
-      Math.max(0, Math.min(1, 1 - svgPt.y))
+      Math.max(0, Math.min(1, 1 - svgPt.y)),
     ]
   }
 
@@ -153,6 +153,6 @@ export function useCurveEditor({
   return {
     curvePath,
     handleSvgPointerDown,
-    startDrag
+    startDrag,
   }
 }

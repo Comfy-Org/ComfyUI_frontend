@@ -10,7 +10,7 @@ function failedAt(position: number) {
     get: () => current,
     set: (value: number) => {
       current = value
-    }
+    },
   })
   vi.spyOn(media, 'load').mockImplementation(() => {
     current = 0

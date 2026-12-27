@@ -1,21 +1,22 @@
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createSharedComposable,
   useAsyncState,
-  useDocumentVisibility
+  useDocumentVisibility,
 } from '@vueuse/core'
 import { computed, onScopeDispose, watch } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   busyRereadDelayMs,
   isSubscriptionChangeInProgress,
-  MAX_BUSY_REREADS
+  MAX_BUSY_REREADS,
 } from '@/platform/billing/composables/autoTopUpReadBusy'
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 type AutoTopUpCardState =
   | { kind: 'loading' }
@@ -73,7 +74,7 @@ function useBillingAutoTopUpCardInternal() {
     try {
       const next = {
         scope: requestScope,
-        settings: await billingApi.getBillingAutoReload()
+        settings: await billingApi.getBillingAutoReload(),
       }
       if (serial !== refreshSerial) return committed
       if (busyScope === requestScope) busyScope = null
@@ -84,7 +85,8 @@ function useBillingAutoTopUpCardInternal() {
       if (!busy) {
         reportError(error, {
           errorType: 'auto_top_up_read_failed',
-          surface: 'billing'
+          surface: 'billing',
+          ...transientReadReporting(error),
         })
       }
       if (serial !== refreshSerial) return committed
@@ -102,7 +104,7 @@ function useBillingAutoTopUpCardInternal() {
 
   const read = useAsyncState(readCurrentScope, null, {
     immediate: false,
-    resetOnExecute: false
+    resetOnExecute: false,
   })
 
   const answer = computed(() => {
@@ -152,5 +154,5 @@ function useBillingAutoTopUpCardInternal() {
 }
 
 export const useBillingAutoTopUpCard = createSharedComposable(
-  useBillingAutoTopUpCardInternal
+  useBillingAutoTopUpCardInternal,
 )

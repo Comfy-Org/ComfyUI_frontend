@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   findOutputAsset,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { api } from '@/scripts/api'
 
@@ -16,7 +16,7 @@ const generatedAsset: ReplyAsset = {
   url: '/api/view?filename=ComfyUI_00001_.png&type=output',
   filename: 'ComfyUI_00001_.png',
   kind: 'image',
-  label: 'Generated asset'
+  label: 'Generated asset',
 }
 
 function asset(url: string): ReplyAsset {
@@ -26,7 +26,7 @@ function asset(url: string): ReplyAsset {
 describe('resolveReplyAssetDownload', () => {
   beforeEach(() => {
     vi.mocked(api.apiURL).mockImplementation(
-      (route) => `${window.location.origin}/api${route}`
+      (route) => `${window.location.origin}/api${route}`,
     )
     vi.mocked(api.fetchApi).mockResolvedValue(new Response())
     vi.mocked(fetch).mockResolvedValue(new Response())
@@ -34,7 +34,7 @@ describe('resolveReplyAssetDownload', () => {
 
   it.for([
     { name: 'preview support is disabled', previewSupported: false },
-    { name: 'the asset lookup misses', previewSupported: true }
+    { name: 'the asset lookup misses', previewSupported: true },
   ])(
     'preserves the source extension when $name',
     async ({ previewSupported }) => {
@@ -44,14 +44,14 @@ describe('resolveReplyAssetDownload', () => {
       const download = await resolveReplyAssetDownload(generatedAsset)
 
       expect(download.filename).toBe('Generated asset.png')
-    }
+    },
   )
 
   it('uses the asset basename and preserves the source extension', async () => {
     vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
     vi.mocked(findOutputAsset).mockResolvedValue({
       id: 'a1',
-      name: 'output/Final render'
+      name: 'output/Final render',
     })
 
     const download = await resolveReplyAssetDownload(generatedAsset)
@@ -61,14 +61,14 @@ describe('resolveReplyAssetDownload', () => {
 
   it('authenticates an exact same-origin API view route', async () => {
     const resolved = await resolveReplyAssetDownload(
-      asset(`${window.location.origin}/api/view?filename=a.png`)
+      asset(`${window.location.origin}/api/view?filename=a.png`),
     )
 
     expect(resolved.url).toBe('/view?filename=a.png')
     const onAuthCredential = vi.fn()
     await resolved.fetch?.(resolved.url, onAuthCredential)
     expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=a.png', {
-      onAuthCredential
+      onAuthCredential,
     })
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -76,28 +76,28 @@ describe('resolveReplyAssetDownload', () => {
   it.for([
     {
       name: 'an off-origin URL embedding the API base',
-      url: `https://evil.example/x/${window.location.origin}/api/view?filename=a.png`
+      url: `https://evil.example/x/${window.location.origin}/api/view?filename=a.png`,
     },
     {
       name: 'a non-view API route',
-      url: `${window.location.origin}/api/system_stats?filename=a.png`
+      url: `${window.location.origin}/api/system_stats?filename=a.png`,
     },
     {
       name: 'a view-route descendant',
-      url: `${window.location.origin}/api/view/extra?filename=a.png`
+      url: `${window.location.origin}/api/view/extra?filename=a.png`,
     },
     {
       name: 'a view-route prefix',
-      url: `${window.location.origin}/api/viewevil?filename=a.png`
+      url: `${window.location.origin}/api/viewevil?filename=a.png`,
     },
     {
       name: 'a view-route suffix',
-      url: `${window.location.origin}/evil/api/view?filename=a.png`
+      url: `${window.location.origin}/evil/api/view?filename=a.png`,
     },
     {
       name: 'a view-route substring',
-      url: `${window.location.origin}/x/api/view/y?filename=a.png`
-    }
+      url: `${window.location.origin}/x/api/view/y?filename=a.png`,
+    },
   ])('omits credentials for $name', async ({ url }) => {
     const resolved = await resolveReplyAssetDownload(asset(url))
 
@@ -116,13 +116,13 @@ describe('resolveReplyAssetDownload', () => {
 
   it('strips a re-homed absolute url back to an api route', async () => {
     vi.mocked(api.apiURL).mockImplementation(
-      (route) => `/ComfyBackendDirect/api${route}`
+      (route) => `/ComfyBackendDirect/api${route}`,
     )
     vi.mocked(isAssetPreviewSupported).mockReturnValue(false)
 
     const download = await resolveReplyAssetDownload({
       ...generatedAsset,
-      url: `${window.location.origin}/ComfyBackendDirect/api/view?filename=ComfyUI_00001_.png&type=output`
+      url: `${window.location.origin}/ComfyBackendDirect/api/view?filename=ComfyUI_00001_.png&type=output`,
     })
 
     expect(download.url).toBe('/view?filename=ComfyUI_00001_.png&type=output')

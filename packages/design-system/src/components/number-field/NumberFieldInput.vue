@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { NumberFieldInput } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { class: className } = defineProps<{
   class?: HTMLAttributes['class']
@@ -15,7 +14,7 @@ const { class: className } = defineProps<{
     :class="
       cn(
         'min-w-0 flex-1 border-none bg-transparent text-center text-base focus-visible:outline-none',
-        className
+        className,
       )
     "
   />
