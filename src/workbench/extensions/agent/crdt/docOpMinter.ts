@@ -395,10 +395,19 @@ export function wireNodeSnapshot(
   } = wireSerialized
   const snapshot = { ...rest, flags } satisfies WorkflowNode
   if (!named || node.isSubgraphNode()) return snapshot
+  const positional = serialized.widgets_values
   const values = replicatedWidgetValues(node, named)
+  if (
+    isPlaceholderWithoutValueWidgets(node, values) &&
+    Array.isArray(positional)
+  )
+    return {
+      ...snapshot,
+      widgets_values: positional,
+      widgets_values_named: named,
+    }
   const form = provenWidgetValuesForm(node, values, serialized)
   if (!form && node.isVirtualNode) return snapshot
-  const positional = serialized.widgets_values
   const namedCount = Object.keys(named).length
   if (Array.isArray(positional) && positional.length > namedCount)
     onPositionalDropped?.({ positional: positional.length, named: namedCount })
@@ -409,6 +418,23 @@ export function wireNodeSnapshot(
   return form
     ? { ...snapshot, widgets_values: wireValues, widgets_values_form: form }
     : { ...snapshot, widgets_values: values }
+}
+
+/**
+ * A placeholder for a node type this session cannot construct has no value
+ * widget to prove a form against, so its saved values travel as saved: the
+ * positional array the host keeps opaque, as it does for a fresh import, and
+ * the named map beside it. Neither is a widget write.
+ */
+function isPlaceholderWithoutValueWidgets(
+  node: LGraphNode,
+  replicated: Record<string, unknown>,
+): boolean {
+  return (
+    node.has_errors === true &&
+    node.last_serialization !== undefined &&
+    Object.keys(replicated).length === 0
+  )
 }
 
 function hasDynamicComboInput(node: LGraphNode): boolean {
