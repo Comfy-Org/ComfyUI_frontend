@@ -20,6 +20,11 @@ const RENDER_FAILED = new Error('Model thumbnail load did not complete')
 let queuedRenderCount = 0
 let abandonedOperationCount = 0
 let rendererKeepAlive: SharedRendererHandle | null = null
+let rendererUnavailableReported = false
+
+/** The browser refused a WebGL context, so this render never started. */
+type RendererUnavailable = { rendererUnavailable: unknown }
+type RenderOutcome = string | RendererUnavailable
 
 /** A missing model is terminal. Only failed or busy renders can retry. */
 export type ModelThumbnailResult =
@@ -84,7 +89,7 @@ export function generateModelThumbnail(
 
 type ThumbnailTask = {
   result: Promise<ModelThumbnailResult>
-  operation: Promise<string>
+  operation: Promise<RenderOutcome>
   completed: Promise<BackgroundCompletion>
 }
 
@@ -100,7 +105,22 @@ function renderThumbnailWithTimeout(
     completed: task.completed,
     operation: task.operation,
     result: task.result.then(
-      (dataUrl): ModelThumbnailResult => ({ status: 'rendered', dataUrl }),
+      (outcome): ModelThumbnailResult => {
+        if (typeof outcome === 'string') {
+          rendererUnavailableReported = false
+          return { status: 'rendered', dataUrl: outcome }
+        }
+        // Every queued model meets the same refusal; report once per outage.
+        if (!rendererUnavailableReported) {
+          rendererUnavailableReported = true
+          reportError(redactTelemetryError(outcome.rendererUnavailable), {
+            errorType: 'agent_model_thumbnail_generation_failure',
+            surface: 'agent',
+            tags: { reason: 'webgl_context_unavailable' },
+          })
+        }
+        return { status: 'failed' }
+      },
       (error: unknown): ModelThumbnailResult => {
         if (error === RENDER_CANCELED) return { status: 'cancelled' }
         if (error instanceof TimeoutError) return { status: 'timedOut' }
@@ -120,8 +140,8 @@ function renderThumbnailJob(
   assetName: string,
   callerSignal?: AbortSignal,
 ): {
-  result: Promise<string>
-  operation: Promise<string>
+  result: Promise<RenderOutcome>
+  operation: Promise<RenderOutcome>
   completed: Promise<BackgroundCompletion>
 } {
   const deadline = new AbortController()
@@ -129,10 +149,11 @@ function renderThumbnailJob(
     const { acquireSharedRenderer } =
       await import('@comfyorg/viewport3d/three/sharedWebGLRenderer')
     throwIfAborted(deadline.signal)
-    rendererKeepAlive ??= acquireSharedRenderer()
+    const unavailable = holdSharedRenderer(acquireSharedRenderer)
+    if (unavailable) return unavailable
     return renderThumbnailInner(modelUrl, assetName, deadline.signal)
   })()
-  const result = new Promise<string>((resolve, reject) => {
+  const result = new Promise<RenderOutcome>((resolve, reject) => {
     let settled = false
     function finish(): boolean {
       if (settled) return false
@@ -142,8 +163,8 @@ function renderThumbnailJob(
       deadline.abort()
       return true
     }
-    function settleResolved(dataUrl: string): void {
-      if (finish()) resolve(dataUrl)
+    function settleResolved(outcome: RenderOutcome): void {
+      if (finish()) resolve(outcome)
     }
     function settleRejected(error: unknown): void {
       if (finish()) reject(error)
@@ -166,9 +187,21 @@ function renderThumbnailJob(
   }
 }
 
+/** Keep the shared renderer alive, or return why the browser refused it. */
+function holdSharedRenderer(
+  acquire: () => SharedRendererHandle,
+): RendererUnavailable | null {
+  try {
+    rendererKeepAlive ??= acquire()
+    return null
+  } catch (cause) {
+    return { rendererUnavailable: cause }
+  }
+}
+
 function boundedCompletion(
-  operation: Promise<string>,
-  result: Promise<string>,
+  operation: Promise<RenderOutcome>,
+  result: Promise<RenderOutcome>,
 ): Promise<BackgroundCompletion> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | undefined
