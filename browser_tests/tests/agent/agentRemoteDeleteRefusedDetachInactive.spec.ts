@@ -805,7 +805,14 @@ test.describe(
       agentFlagEnabled,
     }) => {
       test.setTimeout(120_000)
-      const held = await pruneHeldTurn(page, agentFlagEnabled, 'other-tab')
+      // The server copy carries no canvas verdict and reads as worked, so the
+      // stale timer is what tells a confirmed deletion from a swallowed one.
+      const held = await pruneHeldTurn(
+        page,
+        agentFlagEnabled,
+        'other-tab',
+        () => page.clock.install(),
+      )
       const topbar = new Topbar(page)
 
       await test.step('back on the workflow, the refusing view closes and the deletion lands', async () => {
@@ -824,6 +831,50 @@ test.describe(
         await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
         await expect(held.worked).toBeVisible({ timeout: 10_000 })
         await expect(held.notConfirmed).toHaveCount(0)
+      })
+
+      await test.step('the worked verdict outlasts the canvas wait going stale', async () => {
+        await page.clock.fastForward(STALE_AFTER_MS + 1)
+        await expect(held.worked).toBeVisible()
+        await expect(held.notConfirmed).toHaveCount(0)
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5065380547
+    test('a reopened deletion with no canvas verdict yet reads as worked until the wait goes stale', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const held = await pruneHeldTurn(
+        page,
+        agentFlagEnabled,
+        'other-tab',
+        () => page.clock.install(),
+      )
+      const topbar = new Topbar(page)
+
+      await test.step('back on the workflow, the view still refuses the deletion', async () => {
+        const attempts = await leaveAttempts(page)
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect.poll(() => leaveAttempts(page)).toBeGreaterThan(attempts)
+        await expect(held.hostNode).toBeVisible()
+      })
+
+      await test.step('reopening the chat shows the server copy as worked', async () => {
+        await held.agentPanel.newChatButton.click()
+        await expect(held.worked).toHaveCount(0)
+        await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
+        await expect(held.worked).toBeVisible({ timeout: 10_000 })
+        await expect(held.notConfirmed).toHaveCount(0)
+      })
+
+      await test.step('once the wait goes stale the same row reads not confirmed', async () => {
+        await page.clock.fastForward(STALE_AFTER_MS + 1)
+        await expect(held.notConfirmed).toBeVisible()
+        await expect(held.worked).toHaveCount(0)
+        await expect(held.hostNode).toBeVisible()
       })
     })
 
