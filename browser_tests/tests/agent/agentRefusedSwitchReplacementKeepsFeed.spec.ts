@@ -40,6 +40,7 @@ const FLOAT_TYPE = 'AgentFeedFloat'
 const STRING_TYPE = 'AgentFeedString'
 const SWITCH_TYPE = 'AgentFeedSwitch'
 const SWITCH_NODE = 9
+const BRANCH_NODE = 10
 const SWITCH_INPUTS = ['on_false', 'on_true']
 // Sources: 1 and 2 output INT, 3 and 4 output FLOAT, 5 outputs STRING.
 const INT_LINKS = [21, 22]
@@ -302,7 +303,7 @@ async function altDragCable(
 }
 
 /** The points the cable into Switch input `slot` runs through, live. */
-function switchRoute(page: Page, slot: number) {
+function switchRoute(page: Page, slot: number, node = SWITCH_NODE) {
   return page.evaluate(
     ([switchId, inputSlot]) => {
       const graph = window.app!.graph
@@ -318,7 +319,7 @@ function switchRoute(page: Page, slot: number) {
       }
       return points
     },
-    [toNodeId(SWITCH_NODE), slot] as const,
+    [toNodeId(node), slot] as const,
   )
 }
 
@@ -386,8 +387,12 @@ async function refuseReplacements(
   }
 }
 
-async function openFollower(page: Page, agentFlagEnabled: boolean) {
-  const host = new HostDoc(WORKFLOW_ID, seed, catalog)
+async function openFollower(
+  page: Page,
+  agentFlagEnabled: boolean,
+  workflow = seed,
+) {
+  const host = new HostDoc(WORKFLOW_ID, workflow, catalog)
   const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
   await hostSocket.install()
   await bootAgentApp(page, agentFlagEnabled, {
@@ -736,6 +741,105 @@ test.describe(
     // A refusal puts the kept cable's reroutes back origin side first. The
     // user bent this cable input side first, so that changes only the order
     // the reroutes are listed in, and Undo must not count it as an edit.
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077
+    test('first Undo restores the shared bend and keeps both Switch branches wired after refusal', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180_000)
+      const { host, hostSocket, connectedInputs } = await openFollower(
+        page,
+        agentFlagEnabled,
+        {
+          ...seed,
+          nodes: [
+            ...seed.nodes,
+            {
+              id: BRANCH_NODE,
+              type: SWITCH_TYPE,
+              pos: [480, 520],
+              size: [240, 100],
+              flags: {},
+              order: 2,
+              mode: 0,
+              inputs: SWITCH_INPUTS.map((name) => ({
+                name,
+                type: 'INT',
+                link: null,
+              })),
+              outputs: [{ name: 'output', type: 'INT', links: [] }],
+              properties: {},
+              widgets_values: [],
+            },
+          ],
+        },
+      )
+      await waitForApplied(page, hostSocket)
+      const empty = await page.evaluate(() =>
+        window.app!.canvasPosToClientPos([900, 760]),
+      )
+      await page.mouse.click(empty[0], empty[1])
+      await altDragCable(page, 1, 'input side', [340, 290])
+      await expect.poll(() => switchRoute(page, 1)).toHaveLength(1)
+      const original = await switchRoute(page, 1)
+      const from = await page.evaluate(() => {
+        const app = window.app!
+        const [bend] = app.graph.reroutes.values()
+        return app.canvasPosToClientPos([bend.pos[0], bend.pos[1]])
+      })
+      const branch = page
+        .locator(`[data-node-id="${BRANCH_NODE}"] .lg-slot--input`)
+        .first()
+      const box = (await branch.boundingBox())!
+      await page.keyboard.down('Shift')
+      await page.mouse.move(from[0], from[1])
+      await page.mouse.down()
+      await page.mouse.move(box.x + 12, box.y + box.height / 2, { steps: 10 })
+      await page.mouse.up()
+      await page.keyboard.up('Shift')
+
+      async function expectBranches(target: Page, route: number[][]) {
+        await expect.poll(() => switchFeeds(target)).toEqual([1, 2])
+        await expect
+          .poll(() => liveLinksAndReroutes(target))
+          .toEqual({
+            links: [
+              [1, 9],
+              [2, 9],
+              [2, 10],
+            ],
+            reroutes: 1,
+          })
+        await expect.poll(() => switchRoute(target, 1)).toEqual(route)
+        await expect
+          .poll(() => switchRoute(target, 0, BRANCH_NODE))
+          .toEqual(route)
+      }
+      await expectBranches(page, original)
+      // Move the shared bend last so Undo must change both paths without deleting either.
+      await page.mouse.move(from[0], from[1])
+      await page.mouse.down()
+      await page.mouse.move(from[0] + 30, from[1] + 50, { steps: 10 })
+      await page.mouse.up()
+      await expect.poll(() => switchRoute(page, 1)).not.toEqual(original)
+      const moved = await switchRoute(page, 1)
+      await expectBranches(page, moved)
+      hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      expect(savedFeeds(host.projection())).toEqual([1, 4])
+      await expectBranches(page, moved)
+      await page.keyboard.press('ControlOrMeta+z')
+      await expectBranches(page, original)
+      await expect(connectedInputs).toHaveCount(2)
+      await expect(branch).toHaveClass(/lg-slot--connected/)
+      const { reopened } = await saveAndReopen(
+        page,
+        agentFlagEnabled,
+        'shared-bend-undo',
+      )
+      await expectBranches(reopened, original)
+    })
+
     test('after a refused replacement, Undo and Redo take one press per bend', async ({
       page,
       agentFlagEnabled,
