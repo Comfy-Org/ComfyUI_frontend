@@ -97,9 +97,6 @@ test.describe('Sidebar splitter width independence', () => {
   })
 
   test.describe('with a wide properties panel', () => {
-    // Seed the starting width before the first app load. Seeding it after
-    // load needed an extra reload, and three full app boots in one test ran
-    // out of the default test timeout on busy CI shards.
     test.use({
       viewport: { width: 1400, height: 800 },
       initialLocalStorage: { 'Comfy.RightSidePanel.Width': '420' },
