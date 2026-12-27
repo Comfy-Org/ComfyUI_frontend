@@ -652,10 +652,14 @@ describe('useAgentCrdtFollower', () => {
     expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
 
     // Six attempts is the budget: refusals beyond it schedule nothing.
-    for (let attempt = 2; attempt < 6; attempt++) {
-      dispatchFrame('doc_subscribed', { ok: false })
-      vi.advanceTimersByTime(500 * 2 ** attempt)
-    }
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(2000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(4000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(8000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(16_000)
     expect(bridge().resubscribe).toHaveBeenCalledTimes(6)
     dispatchFrame('doc_subscribed', { ok: false })
     vi.advanceTimersByTime(60_000)
@@ -1127,9 +1131,12 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
-    it.each(['reconnected', 'already present'])(
-      'clears a failed configure repair when the link is %s',
-      async (state) => {
+    it.for([
+      { state: 'reconnected', outcome: projectionState.applied() },
+      { state: 'already present', outcome: projectionState.notApplied() },
+    ])(
+      'clears a failed configure repair when the link is $state',
+      async ({ outcome }) => {
         const graph = fromPartial<LGraph>({})
         const { unmount, status } = mountFollower('wf-1', true, () => graph)
         retainAgentFollowerSessionsForPage(agentSocket.transport)
@@ -1158,11 +1165,7 @@ describe('useAgentCrdtFollower', () => {
 
         projectionState.hasRecordedRepair.mockReturnValueOnce(true)
         projectionState.hasFailedRepair.mockReturnValue(false)
-        projectionState.reconcileLinks.mockReturnValueOnce(
-          state === 'reconnected'
-            ? projectionState.applied()
-            : projectionState.notApplied(),
-        )
+        projectionState.reconcileLinks.mockReturnValueOnce(outcome)
         reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
 
         expect(status().canvasMayBeStale).toBe(false)
@@ -2143,6 +2146,18 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  function sendSteadyUpdates(count: number) {
+    for (let seq = 1; seq <= count; seq++) {
+      vi.advanceTimersByTime(20_000)
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq,
+        actor: 'agent',
+        update: new Uint8Array(),
+      })
+    }
+  }
+
   it('FEC-5: live doc traffic slides the persisted expiry', () => {
     vi.useFakeTimers()
     const setup = mountFollower('wf-1')
@@ -2160,15 +2175,7 @@ describe('useAgentCrdtFollower', () => {
 
     // Six minutes of steady updates: past the 5-minute TTL, but the channel is
     // healthy so the stale probe never fires and nothing resubscribes.
-    for (let seq = 1; seq <= 18; seq++) {
-      vi.advanceTimersByTime(20_000)
-      dispatchFrame('doc_update', {
-        workflowId: 'wf-1',
-        seq,
-        actor: 'agent',
-        update: new Uint8Array(),
-      })
-    }
+    sendSteadyUpdates(18)
     expect(bridge().resubscribe).not.toHaveBeenCalled()
     expect(persistedRecord()?.expiresAt).toBeGreaterThan(stampedAt ?? 0)
     setup.unmount()
@@ -4539,8 +4546,16 @@ describe('useAgentCrdtFollower', () => {
   it('sends eight same-tick human deletes as one doc_ops batch in node order', async () => {
     const { enqueue, unmount } = mountWithHumanOps()
 
-    for (let id = 1; id <= 8; id++)
-      enqueue([{ op: 'delete_node', node_id: String(id), removed_links: [] }])
+    const deleteNode = (id: string) =>
+      enqueue([{ op: 'delete_node', node_id: id, removed_links: [] }])
+    deleteNode('1')
+    deleteNode('2')
+    deleteNode('3')
+    deleteNode('4')
+    deleteNode('5')
+    deleteNode('6')
+    deleteNode('7')
+    deleteNode('8')
     await Promise.resolve()
 
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
@@ -5691,17 +5706,28 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it.for([{ resetWhileInactive: false }, { resetWhileInactive: true }])(
-    'reports prior confirmation after reactivation only for the same lineage ($resetWhileInactive)',
-    async ({ resetWhileInactive }) => {
+  it.for([
+    {
+      lineage: 'unchanged',
+      whileInactive: () => {},
+      expectedDetails: { context: { since_confirm_s: expect.any(Number) } },
+    },
+    {
+      lineage: 'reset',
+      whileInactive: () =>
+        dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 43 }),
+      expectedDetails: {},
+    },
+  ])(
+    'reports prior confirmation after reactivation only for the same lineage ($lineage)',
+    async ({ whileInactive, expectedDetails }) => {
       vi.useFakeTimers()
       const { unmount, status, isTargetActive } = mountFollower('wf-1')
       dispatchFrame('doc_subscribed', { ok: true })
       vi.advanceTimersByTime(1000)
       isTargetActive.value = false
       await nextTick()
-      if (resetWhileInactive)
-        dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 43 })
+      whileInactive()
       isTargetActive.value = true
       await nextTick()
       const spendSilentBudget = (): void => {
@@ -5736,9 +5762,7 @@ describe('useAgentCrdtFollower', () => {
             operation: 'sync',
             outcome: 'gave_up',
           },
-          ...(!resetWhileInactive && {
-            context: { since_confirm_s: expect.any(Number) },
-          }),
+          ...expectedDetails,
         },
       )
       bridge().reconcile.mockClear()
