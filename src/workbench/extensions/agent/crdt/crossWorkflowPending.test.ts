@@ -110,6 +110,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     applyCollected = projectionState.applyCollected
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    hasRecordedRepair = vi.fn(() => false)
     hasFailedRepair = projectionState.hasFailedRepair
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame

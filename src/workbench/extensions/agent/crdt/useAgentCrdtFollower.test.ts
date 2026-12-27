@@ -165,6 +165,7 @@ const projectionState = vi.hoisted(() => {
     ),
     retryFailed: vi.fn((_workflowId: string): RetryOutcome | null => null),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
+    hasRecordedRepair: vi.fn((_workflowId: string) => false),
     hasFailedRepair: vi.fn((_workflowId: string) => false),
     canvasAbsenceFromDocument: vi.fn(
       (_workflowId: string): DocumentAbsence => 'none',
@@ -206,6 +207,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     reconcileLinks = projectionState.reconcileLinks
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    hasRecordedRepair = projectionState.hasRecordedRepair
     hasFailedRepair = projectionState.hasFailedRepair
     canvasAbsenceFromDocument = projectionState.canvasAbsenceFromDocument
     revertRejected = projectionState.revertRejected
@@ -380,6 +382,7 @@ describe('useAgentCrdtFollower', () => {
         projectionState.applied([], projectionState.NO_NODES, 0, true),
       )
     projectionState.hasPendingFailure.mockReset().mockReturnValue(false)
+    projectionState.hasRecordedRepair.mockReset().mockReturnValue(false)
     projectionState.hasFailedRepair.mockReset().mockReturnValue(false)
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
@@ -1124,42 +1127,48 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
-    it('keeps a failed configure repair stale until a later repair reconnects the link', async () => {
-      const graph = fromPartial<LGraph>({})
-      const { unmount, status } = mountFollower('wf-1', true, () => graph)
-      retainAgentFollowerSessionsForPage(agentSocket.transport)
-      onTestFinished(destroyAgentFollowerSessions)
-      dispatchFrame('doc_subscribed', {
-        ok: true,
-        workflow_id: 'wf-1',
-        seq: 0,
-      })
-      bridge().isSubscribeBaselineIntegrated = true
-      await nextTick()
-      expect(status().canvasMayBeStale).toBe(false)
+    it.each(['reconnected', 'already present'])(
+      'clears a failed configure repair when the link is %s',
+      async (state) => {
+        const graph = fromPartial<LGraph>({})
+        const { unmount, status } = mountFollower('wf-1', true, () => graph)
+        retainAgentFollowerSessionsForPage(agentSocket.transport)
+        onTestFinished(destroyAgentFollowerSessions)
+        dispatchFrame('doc_subscribed', {
+          ok: true,
+          workflow_id: 'wf-1',
+          seq: 0,
+        })
+        bridge().isSubscribeBaselineIntegrated = true
+        await nextTick()
+        expect(status().canvasMayBeStale).toBe(false)
 
-      projectionState.reconcileLinks.mockReturnValueOnce(
-        projectionState.applied([], projectionState.NO_NODES, 1),
-      )
-      projectionState.hasFailedRepair.mockReturnValue(true)
-      reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+        projectionState.reconcileLinks.mockReturnValueOnce(
+          projectionState.applied([], projectionState.NO_NODES, 1),
+        )
+        projectionState.hasFailedRepair.mockReturnValue(true)
+        reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
 
-      expect(status().canvasMayBeStale).toBe(true)
+        expect(status().canvasMayBeStale).toBe(true)
 
-      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
+        dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
 
-      expect(status().canvasMayBeStale).toBe(true)
-      expect(status().canvasStaleCause).toBe('projection_failed')
+        expect(status().canvasMayBeStale).toBe(true)
+        expect(status().canvasStaleCause).toBe('projection_failed')
 
-      projectionState.reconcileLinks.mockImplementationOnce(() => {
+        projectionState.hasRecordedRepair.mockReturnValueOnce(true)
         projectionState.hasFailedRepair.mockReturnValue(false)
-        return projectionState.applied()
-      })
-      reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+        projectionState.reconcileLinks.mockReturnValueOnce(
+          state === 'reconnected'
+            ? projectionState.applied()
+            : projectionState.notApplied(),
+        )
+        reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
 
-      expect(status().canvasMayBeStale).toBe(false)
-      unmount()
-    })
+        expect(status().canvasMayBeStale).toBe(false)
+        unmount()
+      },
+    )
 
     it('keeps a stale canvas through a deferred live frame until projection applies', async () => {
       const graph = shallowRef<LGraph | null>(null)

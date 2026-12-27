@@ -330,6 +330,7 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     failRepair()
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
     liveGraph = buildLiveGraph().graph
+    expect(projection.hasRecordedRepair(WORKFLOW_ID)).toBe(true)
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
 
     liveGraph = graph

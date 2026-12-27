@@ -2042,7 +2042,7 @@ function startAgentCrdtFollower(
     if (blocked) return
     const bound = subscribedWorkflowId.value
     if (bound === null) return
-    const repairWasHeld = projection.hasFailedRepair(bound)
+    const repairWasHeld = projection.hasRecordedRepair(bound)
     const outcome = projection.reconcileLinks(bound, pendingLinkInputs(bound))
     if (outcome.applied || repairWasHeld) {
       const stale =

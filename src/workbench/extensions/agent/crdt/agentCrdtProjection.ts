@@ -563,6 +563,13 @@ export class AgentCrdtProjection {
   }
 
   /**
+   * Snapshot before reconciliation can discard evidence of a repaired link.
+   */
+  hasRecordedRepair(workflowId: string): boolean {
+    return this.targets.get(workflowId)?.failedRepair != null
+  }
+
+  /**
    * Whether a failed configure repair still leaves a document link off the
    * graph it ran on. Read-only: it is never replayed, and it ends once the
    * links are present or gone from the document, or the graph is replaced.
