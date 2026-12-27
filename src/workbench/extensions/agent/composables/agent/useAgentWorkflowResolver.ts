@@ -339,9 +339,14 @@ export function useAgentWorkflowResolver({
     if (workflow.isTemporary) return undefined
     const name = cloudWorkflowName(workflow)
     const matches = savedMatches(name, candidates)
-    return matches.length === 1 && matches[0].path === workflow.path
-      ? cloudIdsByName.value.get(name)
-      : undefined
+    if (matches.length !== 1 || matches[0].path !== workflow.path)
+      return undefined
+    const id = cloudIdsByName.value.get(name)
+    return id !== undefined && inheritsId(workflow, id) ? undefined : id
+  }
+
+  function inheritsId(workflow: ComfyWorkflow, id: string): boolean {
+    return bindings.followsSaveAs(id) && boundCloudIdFor(workflow) === id
   }
 
   function cloudIdFor(workflow: ComfyWorkflow): string | undefined {
@@ -392,7 +397,8 @@ export function useAgentWorkflowResolver({
     name: string,
     id: string,
   ): boolean {
-    if (disposed || refusedCloudIds.has(id)) return false
+    if (disposed || refusedCloudIds.has(id) || inheritsId(workflow, id))
+      return false
     if (workflow.isTemporary || cloudWorkflowName(workflow) !== name)
       return false
     if (
@@ -508,7 +514,9 @@ export function useAgentWorkflowResolver({
     for (const [name, id] of cloudIdsByName.value) {
       if (id !== workflowId) continue
       const matches = savedMatches(name, nameCandidates)
-      return matches.length === 1 && !boundElsewhere(matches[0], workflowId)
+      return matches.length === 1 &&
+        !inheritsId(matches[0], workflowId) &&
+        !boundElsewhere(matches[0], workflowId)
         ? matches[0]
         : null
     }
@@ -666,6 +674,12 @@ export function useAgentWorkflowResolver({
     }
   }
 
+  function workflowLocation(path: string): string {
+    return path.startsWith('workflows/')
+      ? path.slice('workflows/'.length)
+      : path
+  }
+
   function openWorkflowFor(workflowId: string): ComfyWorkflow | null {
     return (
       workflows.openWorkflows.find(
@@ -685,8 +699,18 @@ export function useAgentWorkflowResolver({
           if (seenIds.has(id)) continue
           seenIds.add(id)
           open.push({ id, name })
-        } else if (workflow.isTemporary) {
-          open.push({ tabPath: workflow.path, name })
+        } else {
+          const bound = boundCloudIdFor(workflow)
+          if (
+            !workflow.isTemporary &&
+            !(bound && bindings.followsSaveAs(bound))
+          )
+            continue
+          open.push(
+            workflow.isTemporary
+              ? { tabPath: workflow.path, name }
+              : { tabPath: workflow.path, name, saved: true },
+          )
         }
       }
       const saved = cloudIndex.value.filter(({ id }) => {
@@ -694,8 +718,16 @@ export function useAgentWorkflowResolver({
         seenIds.add(id)
         return true
       })
+      const names = [...open, ...saved].map(({ name }) => name)
+      const withLocation = open.map((option) =>
+        option.id === undefined &&
+        option.saved &&
+        names.filter((name) => name === option.name).length > 1
+          ? { ...option, location: workflowLocation(option.tabPath) }
+          : option,
+      )
       return [
-        ...[...open].sort((a, b) => a.name.localeCompare(b.name)),
+        ...withLocation.sort((a, b) => a.name.localeCompare(b.name)),
         ...[...saved].sort((a, b) => a.name.localeCompare(b.name)),
       ]
     },

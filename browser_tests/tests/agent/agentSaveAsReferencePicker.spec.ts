@@ -143,7 +143,7 @@ test(
     await expect(topbar.getActiveTab()).toHaveText(COPY)
     await showPicker()
     await expect(row(ORIGINAL)).toBeVisible()
-    await expect(row(COPY)).toHaveCount(0)
+    await expect(row(COPY)).toBeVisible()
     await row(ORIGINAL).click()
     await expect(open(ORIGINAL)).toBeVisible()
     await page.unroute(listing)
@@ -168,7 +168,7 @@ test(
     await expect(panel.userMessageBubbles).toHaveCount(0)
     await showPicker()
     await expect(row(ORIGINAL)).toBeVisible()
-    await expect(row(COPY)).toHaveCount(0)
+    await expect(row(COPY)).toBeVisible()
     await row(ORIGINAL).click()
     await expect(open(ORIGINAL)).toBeVisible()
     await page.unroute(listing)
@@ -182,5 +182,21 @@ test(
     await topbar.getWorkflowTab(targetName).click()
     await open(ORIGINAL).click()
     await expect(topbar.getActiveTab()).toHaveText(ORIGINAL)
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5061269480
+test(
+  'refreshes the saved copy by path when its ID arrives after the menu opens',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page }) => {
+    const { topbar, showPicker, row, open } = picker(page)
+    await topbar.newWorkflowButton.click()
+    await showPicker()
+    await expect(row(COPY)).toBeVisible()
+    await page.unroute(listing)
+    await row(COPY).click()
+    await open(COPY).click()
+    await expect(topbar.getActiveTab()).toHaveText(COPY)
   },
 )

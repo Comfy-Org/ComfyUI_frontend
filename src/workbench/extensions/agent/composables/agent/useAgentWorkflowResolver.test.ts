@@ -1611,6 +1611,40 @@ describe('Agent workflow resolution', () => {
     await resolver.refreshCloudWorkflowIds()
 
     expect(resolver.availableWorkflowReferences.value).toEqual([
+      { tabPath: copy.path, saved: true, name: 'Portrait copy' },
+      { id: 'cloud-portrait', name: 'Portrait' },
+    ])
+  })
+
+  it('rejects the inherited id for a same-name copy in another folder', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/sub/Portrait.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/sub/Portrait.json', 'Portrait')
+    const { resolver } = setup(
+      [copy],
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
+      [original],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.ownCloudIdFor(copy)).toBeUndefined()
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      {
+        tabPath: copy.path,
+        saved: true,
+        name: 'Portrait',
+        location: 'sub/Portrait.json',
+      },
       { id: 'cloud-portrait', name: 'Portrait' },
     ])
   })
