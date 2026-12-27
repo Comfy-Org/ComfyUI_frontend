@@ -92,6 +92,8 @@ import {
   readDocInteriorHostPromotedNames,
   resolveBoundaryInput,
   readDocPromotedWidgets,
+  readInteriorNodeStamps,
+  readReaddedInteriors,
   readReaddedPositionalInteriors,
   readRemovedSubgraphInteriors,
   readSubgraphDefinitions,
@@ -4886,6 +4888,8 @@ interface DocInterior {
   pos?: [number, number] | null
   widgets?: Record<string, unknown> | readonly unknown[]
   fixedValues?: boolean
+  addedAt?: StampKey
+  readded?: boolean
 }
 
 function toDocInterior(node: ISerialisedNode): DocInterior {
@@ -4899,28 +4903,46 @@ function readDocInteriors(
 ): DocInterior[] {
   const records = doc && readSubgraphInteriorNodes(doc).get(definitionId)
   const stamps = doc?.getMap<unknown>('__stamps')
-  const readded = doc
+  const fixed = doc
     ? readReaddedPositionalInteriors(doc, definitionId)
     : new Set<string>()
+  const readded = doc ? readReaddedInteriors(doc).get(definitionId) : undefined
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
     const widgets = record ? recordWidgets(record) : undefined
+    const order = stamps?.get(
+      JSON.stringify(['interior_node_order', definitionId, id]),
+    )
     return {
       id,
       type,
-      stamped:
-        stamps?.has(
-          JSON.stringify(['interior_node_order', definitionId, id]),
-        ) ?? false,
+      stamped: order !== undefined,
       pos: record ? recordPosition(record) : undefined,
       widgets,
-      fixedValues: readded.has(id) && Array.isArray(widgets),
+      fixedValues: fixed.has(id) && Array.isArray(widgets),
+      addedAt: stampKeyOf(order),
+      readded: readded?.has(id) === true,
     }
   })
 }
 
 function contradictsValues(interior: DocInterior, node: LGraphNode): boolean {
-  return interior.fixedValues === true && !widgetsMatch(interior.widgets, node)
+  if (interior.fixedValues !== true || !Array.isArray(interior.widgets))
+    return false
+  const live = serializableWidgets(node)
+  return interior.widgets.some(
+    (value, index) =>
+      index < live.length && !sameSavedValue(live[index]?.value, value),
+  )
+}
+
+function sameSavedValue(live: unknown, saved: unknown): boolean {
+  if (isEqual(live, saved)) return true
+  const primitive = (value: unknown) =>
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  return primitive(live) && primitive(saved) && String(live) === String(saved)
 }
 
 /**
@@ -5106,7 +5128,7 @@ class InteriorPairing {
     liveNodes: readonly LGraphNode[],
     evidenceOf?: (node: LGraphNode) => ReadonlySet<string>,
     removed?: ReadonlySet<string>,
-    removedElsewhere?: ReadonlySet<string>,
+    removedElsewhere?: ReadonlyMap<string, StampKey | undefined>,
   ) {
     const graph = liveNodes[0]?.graph
     const takenElsewhere = graph
@@ -5114,17 +5136,12 @@ class InteriorPairing {
       : new Set<string>()
     const docIds = new Set(docInteriors.map((interior) => interior.id))
     const liveIds = new Set(liveNodes.map((node) => String(node.id)))
-    // A deleted interior no live id holds may be the one renumbered onto
-    // `node`, so its replacement must not take it.
     const formerIdsKnown =
       removed !== undefined &&
       [...removed].every((id) => docIds.has(id) || liveIds.has(id))
-    // A node outside the definition the document recorded deleting held this
-    // id, so LiteGraph renumbered the interior itself while that node stood.
-    // That is evidence about the candidate, which an unrelated deletion does
-    // not weaken.
     const heldElsewhere = (interior: DocInterior, node: LGraphNode) =>
       removedElsewhere?.has(interior.id) === true &&
+      existedBeforeRemoval(interior, removedElsewhere.get(interior.id)) &&
       !liveIds.has(interior.id) &&
       !docIds.has(String(node.id))
     this.renumbered = (interior, node) =>
@@ -5319,6 +5336,18 @@ class InteriorPairing {
     this.docs = this.docs.filter((doc) => doc !== interior)
     this.lives = this.lives.filter((live) => live !== node)
   }
+}
+
+function existedBeforeRemoval(
+  interior: DocInterior,
+  removal: StampKey | undefined,
+): boolean {
+  if (!interior.stamped || interior.readded) return true
+  return (
+    removal !== undefined &&
+    interior.addedAt !== undefined &&
+    interior.addedAt[0] <= removal[0]
+  )
 }
 
 function hasEvidence(
@@ -5558,7 +5587,7 @@ interface RecoveredPairingInput {
    * Node ids the document recorded deleting outside this definition: root
    * nodes and other definitions' interiors.
    */
-  removedElsewhere?: ReadonlySet<string>
+  removedElsewhere?: ReadonlyMap<string, StampKey | undefined>
   /** The interiors whose document links a live node holds. */
   evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
 }
@@ -5808,18 +5837,21 @@ function liveNodeOf(
     : (subgraph.getNodeById(liveId) ?? undefined)
 }
 
-/**
- * Node ids the document recorded deleting outside `definitionId`: root nodes
- * and the interiors of every other definition.
- */
 function removedOutside(
   doc: Y.Doc,
   removed: ReadonlyMap<string, RemovedInteriors>,
   definitionId: string,
-): Set<string> {
-  const ids = removedKeys(nodesMap(doc))
+): Map<string, StampKey | undefined> {
+  const stamps = doc.getMap<unknown>('__stamps')
+  const ids = new Map<string, StampKey | undefined>()
+  for (const id of removedKeys(nodesMap(doc)))
+    ids.set(id, stampKeyOf(stamps.get(JSON.stringify(['node', id]))))
+  const interiorStamps = readInteriorNodeStamps(doc)
   for (const [id, interiors] of removed)
-    if (id !== definitionId) for (const node of interiors.nodes) ids.add(node)
+    if (id !== definitionId)
+      for (const node of interiors.nodes)
+        if (!ids.has(node))
+          ids.set(node, stampKeyOf(interiorStamps.get(id)?.get(node)))
   return ids
 }
 

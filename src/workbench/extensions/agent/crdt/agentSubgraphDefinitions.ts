@@ -391,11 +391,19 @@ function readNodeStampTargets(doc: Y.Doc): [string[], string][] {
   const targets: [string[], string][] = []
   for (const key of doc.getMap<unknown>('__stamps').keys()) {
     if (!key.startsWith('["node",[')) continue
-    const target: unknown = JSON.parse(key)
+    const target = parseStampKey(key)
     if (isInteriorStampTarget(target))
       targets.push([target[1].map(String), target[2]])
   }
   return targets
+}
+
+function parseStampKey(key: string): unknown {
+  try {
+    return JSON.parse(key)
+  } catch {
+    return undefined
+  }
 }
 
 function isInteriorStampTarget(
@@ -427,7 +435,48 @@ function hasOpaqueValues(node: Y.Map<unknown>): boolean {
   return Array.isArray(values) && values.length > 0
 }
 
-/** Interiors of `definitionId` re-added after mint whose positional values the document cannot edit. */
+/** Latest `["node", path, id]` stamp per interior, by resolved definition; a deletion's for a deleted interior. */
+export function readInteriorNodeStamps(
+  doc: Y.Doc,
+): Map<string, Map<string, unknown>> {
+  const result = new Map<string, Map<string, unknown>>()
+  const targets = readNodeStampTargets(doc)
+  if (targets.length === 0) return result
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  const stamps = doc.getMap<unknown>('__stamps')
+  for (const [path, id] of targets) {
+    const host = resolveHostDefinition(doc, interiorTypes, path)
+    if (typeof host !== 'string') continue
+    const byId = result.get(host) ?? new Map<string, unknown>()
+    byId.set(id, stamps.get(JSON.stringify(['node', path, id])))
+    result.set(host, byId)
+  }
+  return result
+}
+
+/** Interior ids the document deleted and then added again. */
+export function readReaddedInteriors(doc: Y.Doc): Map<string, Set<string>> {
+  const result = new Map<string, Set<string>>()
+  someDefinition(doc, (definition) => {
+    const id = plain(definition.get('id'))
+    const nodes = definition.get('nodes')
+    if (typeof id !== 'string' || !(nodes instanceof Y.Map)) return false
+    const ids = new Set<string>()
+    for (const [key, item] of nodes._map)
+      if (!item.deleted && hasDeletedPredecessor(item)) ids.add(key)
+    result.set(id, ids)
+    return false
+  })
+  return result
+}
+
+function hasDeletedPredecessor(item: Y.Item): boolean {
+  for (let left = item.left; left; left = left.left)
+    if (left.parentSub === item.parentSub && left.deleted) return true
+  return false
+}
+
+/** Interiors of `definitionId` deleted and added again whose positional values the document cannot edit. */
 export function readReaddedPositionalInteriors(
   doc: Y.Doc,
   definitionId: string,
@@ -438,10 +487,14 @@ export function readReaddedPositionalInteriors(
   const interiorTypes = readSubgraphInteriorTypes(doc)
   const types = interiorTypes.get(definitionId)
   const fixed = readAllInteriors(doc, hasOpaqueValues).get(definitionId)
+  const readded = readReaddedInteriors(doc).get(definitionId)
   for (const [path, id] of targets) {
     const type = types?.get(id)
     const isPlainFixed =
-      type !== undefined && !interiorTypes.has(type) && fixed?.get(id) === true
+      type !== undefined &&
+      !interiorTypes.has(type) &&
+      fixed?.get(id) === true &&
+      readded?.has(id) === true
     if (
       isPlainFixed &&
       resolveHostDefinition(doc, interiorTypes, path) === definitionId

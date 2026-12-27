@@ -276,6 +276,33 @@ function addSaver(state: State, id: number, prefix: string, version: number) {
   )
 }
 
+function rootNode(id: number): GraphOperation {
+  return {
+    op: 'add_node',
+    node_id: id,
+    class_type: 'sink',
+    pos: [900, 900],
+    node: { id, type: 'sink', pos: [900, 900], inputs: [], outputs: [] },
+  }
+}
+
+function interiorSink(id: number, pos: number[]): GraphOperation {
+  return {
+    op: 'add_node',
+    path: ['1'],
+    node_id: id,
+    class_type: 'sink',
+    pos,
+    node: {
+      id,
+      type: 'sink',
+      pos,
+      inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+      outputs: [],
+    },
+  }
+}
+
 /** Undo re-appends a node at the end of the live node list. */
 function undoReorder(state: State) {
   const first = state.subgraph.nodes[0]
@@ -548,6 +575,55 @@ describe('subgraph interior identity on reopen', () => {
       sinks.some((n) => n !== stale),
       'replacement sink',
     ).toBe(true)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064601144
+  it.for([
+    { label: 'a seed', stamped: [] },
+    { label: 'a stamped peer sink', stamped: ['8'] },
+  ])(
+    'builds a sink added under a deleted root id at the position of $label deleted after it',
+    ({ stamped }) => {
+      const state = start(['prompt', 'sink'])
+      const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
+      stamp(state, ...stamped)
+      apply(state, rootNode(50), 1)
+      apply(state, { op: 'delete_node', node_id: 50, removed_links: [] }, 2)
+      apply(
+        state,
+        { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+        3,
+      )
+      apply(state, interiorSink(50, [...stale.pos]), 4)
+      reopen(state)
+      const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+      expect(sinks).toHaveLength(2)
+      expect(sinks).toContain(stale)
+    },
+  )
+
+  it('keeps a renumbered stamped sink an undo restores after its colliding root node and an unrelated prompt are deleted', () => {
+    const state = start(['prompt', 'sink'])
+    const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+    const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    apply(state, interiorSink(8, [...sink.pos]), 1)
+    apply(state, { op: 'delete_node', node_id: 8, removed_links: [] }, 2)
+    state.graph.remove(state.graph.getNodeById(toNodeId(8))!)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+      3,
+    )
+    state.subgraph.remove(prompt)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+      4,
+    )
+    apply(state, interiorSink(8, [...sink.pos]), 5)
+    reopen(state)
+    const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+    expect(sinks).toEqual([sink])
   })
 
   it('keeps one stamped node whose only widget is not serialized on reopen', () => {
@@ -1134,6 +1210,81 @@ describe('subgraph interior identity on reopen', () => {
         ).toEqual([previewOn])
       },
     )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064627199
+    it.for([
+      { label: 'saved list is longer than its widgets', saved: [5, 'old'] },
+      { label: 'saved number is stored as a string', saved: ['5'] },
+    ])('keeps one added node whose $label across reopens', ({ saved }) => {
+      const state = start(['prompt', 'sink'], positional)
+      apply(
+        state,
+        {
+          op: 'add_node',
+          path: ['1'],
+          node_id: 50,
+          class_type: 'positional_sink',
+          pos: [600, 600],
+          node: {
+            id: 50,
+            type: 'positional_sink',
+            pos: [600, 600],
+            inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+            outputs: [],
+            widgets_values: saved,
+          },
+        },
+        1,
+      )
+      const added = () =>
+        state.graph.subgraphs
+          .get(state.subgraph.id)!
+          .nodes.filter((n) => n.type === 'positional_sink')
+      const reload = () => {
+        const autosaved = state.graph.serialize()
+        state.graph.clear()
+        state.graph.configure(autosaved)
+        reopen(state)
+      }
+      reopen(state)
+      expect(added()).toHaveLength(1)
+      reload()
+      expect(added(), 'first reopen').toHaveLength(1)
+      reload()
+      expect(added(), 'second reopen').toHaveLength(1)
+    })
+
+    it('keeps one added node whose value the user edited before the host answered', () => {
+      const state = start(['prompt', 'sink'], positional)
+      apply(
+        state,
+        {
+          op: 'add_node',
+          path: ['1'],
+          node_id: 50,
+          class_type: 'positional_sink',
+          pos: [600, 600],
+          node: {
+            id: 50,
+            type: 'positional_sink',
+            pos: [600, 600],
+            inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+            outputs: [],
+            widgets_values: [5],
+          },
+        },
+        1,
+      )
+      reopen(state)
+      const node = state.subgraph.nodes.find(
+        (n) => n.type === 'positional_sink',
+      )!
+      node.widgets!.find((w) => w.name === 'value')!.value = 9
+      reopen(state)
+      expect(
+        state.subgraph.nodes.filter((n) => n.type === 'positional_sink'),
+      ).toHaveLength(1)
+    })
 
     it('does not adopt a previewing stale node whose saved value differs', () => {
       const state = start(['prompt', 'sink'], positional)

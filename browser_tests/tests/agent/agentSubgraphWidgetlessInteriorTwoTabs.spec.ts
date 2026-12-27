@@ -780,6 +780,107 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064601144
+    for (const { arm, readdedId, layout } of [
+      {
+        arm: 'an undo restores the deleted sink',
+        readdedId: LOWER_ID,
+        layout: (fed: boolean) => [
+          { pos: round(UPPER_POS), stale: false, fed: false },
+          { pos: round(LOWER_POS), stale: true, fed },
+        ],
+      },
+      {
+        arm: 'a peer adds a sink under a deleted root id at its position',
+        readdedId: 50,
+        layout: (fed: boolean) => [
+          { pos: round(UPPER_POS), stale: false, fed: false },
+          { pos: round(LOWER_POS), stale: false, fed },
+          { pos: round(LOWER_POS), stale: true, fed: false },
+        ],
+      },
+    ])
+      test(`a renumbered sink deleted with its colliding root node and the prompt is kept apart from a new sink when ${arm}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(90000)
+        const RENUMBERED_ID = 15
+        const PROMPT_ID = 10
+        const saved = structuredClone(seed)
+        saved.nodes = saved.nodes.filter((n) => n.id !== LOWER_ID)
+        const definition = saved.definitions.subgraphs[0]
+        const promptLinks = removeInterior(definition, PROMPT_ID)
+        definition.nodes.find((n) => n.id === LOWER_ID)!.id = RENUMBERED_ID
+        saved.last_node_id = RENUMBERED_ID
+        definition.state.lastNodeId = RENUMBERED_ID
+        const doc = hostWithAddedSinks(LOWER_ID)
+        const rootSink = structuredClone(record(LOWER_ID))
+        Object.assign(rootSink, { id: 50, inputs: [], outputs: [] })
+        doc.apply([
+          {
+            op: 'add_node',
+            node_id: 50,
+            class_type: 'AgentLatentSink',
+            pos: [rootSink.pos[0], rootSink.pos[1]],
+            node: rootSink,
+          },
+        ])
+        doc.apply([{ op: 'delete_node', node_id: 50, removed_links: [] }])
+        doc.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: PROMPT_ID,
+            removed_links: promptLinks,
+          },
+        ])
+        doc.apply([{ op: 'delete_node', node_id: LOWER_ID, removed_links: [] }])
+        doc.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: LOWER_ID,
+            removed_links: [],
+          },
+        ])
+        const readded = addSink(LOWER_ID)
+        Object.assign(readded, { node_id: readdedId })
+        Object.assign(readded.node, { id: readdedId })
+        doc.apply([readded])
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+        const sinks = (page: Page) =>
+          page.evaluate((renumberedId) => {
+            const graph = window.app!.canvas.graph!
+            return graph.nodes
+              .filter((n) => n.type === 'AgentLatentSink')
+              .map((n) => ({
+                pos: [Math.round(n.pos[0]), Math.round(n.pos[1])],
+                stale: String(n.id) === String(renumberedId),
+                fed: n.inputs[0]?.link != null,
+              }))
+              .sort(
+                (a, b) =>
+                  a.pos[1] - b.pos[1] || Number(a.stale) - Number(b.stale),
+              )
+          }, RENUMBERED_ID)
+        const expectSinks = (value: unknown) =>
+          Promise.all(
+            fresh.tabs.map(({ page }) =>
+              expect
+                .poll(() => sinks(page), { timeout: 15_000 })
+                .toEqual(value),
+            ),
+          )
+        try {
+          await expectSinks(layout(false))
+          fresh.broadcast(feedSink(doc, readdedId, 40))
+          await expectSinks(layout(true))
+        } finally {
+          await fresh.close()
+        }
+      })
+
     for (const mode of [
       'one stamp removed',
       'all stamps removed',

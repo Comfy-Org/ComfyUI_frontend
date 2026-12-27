@@ -253,6 +253,48 @@ test.describe(
         }
       })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064627199
+    test('a saver added with a saved list longer than its widgets keeps one copy across reopens', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150000)
+      const minted = structuredClone(seed)
+      const mintedDefinition = minted.definitions.subgraphs[0]
+      mintedDefinition.nodes = mintedDefinition.nodes.filter(
+        (n) => n.id !== LOWER_ID,
+      )
+      const doc = agentSubgraphHostDocFor(minted, {
+        widgetCatalog: AGENT_EMPTY_WIDGET_CATALOG,
+      })
+      const added = addSaver(LOWER_ID)
+      added.node.widgets_values = [LOWER_PREFIX, 'old']
+      doc.apply([added])
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, seed)
+      let autosaved: typeof seed
+      try {
+        await expectEveryTab(fresh.tabs, expected({}))
+        fresh.broadcast(feedSaver(doc, LOWER_ID, 40))
+        await expectEveryTab(fresh.tabs, expected({ lower: true }))
+        autosaved = (await fresh.tabs[0].page.evaluate(() =>
+          window.app!.rootGraph.serialize(),
+        )) as unknown as typeof seed
+      } finally {
+        await fresh.close()
+      }
+      const reloaded = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        doc,
+        autosaved,
+      )
+      try {
+        await expectEveryTab(reloaded.tabs, expected({ lower: true }))
+      } finally {
+        await reloaded.close()
+      }
+    })
+
     test('two added savers of one type keep edits on the intended saver after an undo reorders them', async ({
       browser,
       agentFlagEnabled,
