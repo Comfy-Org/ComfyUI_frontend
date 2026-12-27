@@ -94,7 +94,9 @@ test.describe(
     })
 
     // FRONT-4420: https://linear.app/comfyorg/issue/FRONT-4420
-    test('withdraws a held send when consent is skipped and posts once after a later accept', async ({
+    // https://linear.app/comfyorg/issue/FRONT-5473
+    test('FRONT-5473 explains a skipped send and posts once after consent', async ({
+      acceptedTurns,
       agentPanel,
       comfyPage,
       postedMessages,
@@ -117,10 +119,19 @@ test.describe(
         'Build a product photo workflow',
       )
       await expect(agentPanel.sendingSpinner).toHaveCount(0)
+      await expect(agentPanel.sendButton).toBeEnabled()
+      const notice = agentPanel.root.getByRole('status').filter({
+        hasText:
+          'The Agent needs your OK before it can reply. Send again to choose.',
+      })
+      await expect.soft(notice).toBeVisible()
+      expect(acceptedTurns).toHaveLength(0)
       expect(postedMessages).toHaveLength(0)
 
       await agentPanel.sendButton.click()
       await expect(dialog).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      expect(acceptedTurns).toHaveLength(0)
       await dialog
         .getByRole('button', { name: enMessages.agent.consent.accept })
         .click()
@@ -131,6 +142,7 @@ test.describe(
       ])
       await expect(agentPanel.composer).toHaveText('')
       expect(postedMessages).toHaveLength(1)
+      await expect.poll(() => acceptedTurns.length).toBe(1)
     })
   },
 )

@@ -1,6 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { storeToRefs } from 'pinia'
-import { watch } from 'vue'
+import { ref, watch } from 'vue'
 
 import { ensureSignedIn, hasAgentCredential } from '@/platform/auth/agentAuth'
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
@@ -47,6 +47,11 @@ export function useAgentSubmissionPrerequisites({
     useAgentConsentStore(),
   )
 
+  const consentSkipped = ref(false)
+  watch([consentIdentity, consentAccepted], () => {
+    consentSkipped.value = false
+  })
+
   let consentHeldSubmissionId: number | undefined
 
   async function holdSendForConsent(
@@ -67,6 +72,12 @@ export function useAgentSubmissionPrerequisites({
         {
           onExit: (consentExit) => {
             offer.exit = consentExit
+            if (
+              consentExit === 'declined' &&
+              composerStore.gateHold?.id === consentHeldSubmissionId &&
+              consentHeldSubmissionId !== undefined
+            )
+              consentSkipped.value = true
           },
         },
       )
@@ -129,6 +140,7 @@ export function useAgentSubmissionPrerequisites({
     clientMessageId: string,
     isCurrent: () => boolean,
   ): Promise<boolean> {
+    consentSkipped.value = false
     if (
       !consentAccepted.value &&
       !(await consentAllowsSubmission(submissionId, clientMessageId))
@@ -207,6 +219,7 @@ export function useAgentSubmissionPrerequisites({
   }
 
   return {
+    consentSkipped,
     ensureSendAllowed,
     ensureRetryAllowed,
     sendWithFundsRecheck,

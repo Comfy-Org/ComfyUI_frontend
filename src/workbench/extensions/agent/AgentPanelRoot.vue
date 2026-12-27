@@ -77,6 +77,7 @@ import {
   agentBoundWorkflowActiveKey,
   agentBoundWorkflowIdKey,
 } from './components/agent/agentBoundWorkflowId'
+import AgentConsentSkippedNotice from './components/agent/AgentConsentSkippedNotice.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
 import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
@@ -1554,6 +1555,7 @@ function onCopyMarkdown(id: string): void {
 }
 
 const {
+  consentSkipped,
   ensureSendAllowed,
   ensureRetryAllowed,
   sendWithFundsRecheck,
@@ -1772,6 +1774,7 @@ function onDeleteHistory(id: string): void {
 }
 
 function resetComposerForChatSwitch(): void {
+  consentSkipped.value = false
   dropProvisionalTitleUnlessPending()
   const canceled = composerStore.cancelGateHold()
   if (canceled !== null)
@@ -2347,6 +2350,7 @@ watch(
         />
       </template>
       <template #composerNotice>
+        <AgentConsentSkippedNotice :visible="consentSkipped" />
         <AgentErrorReportUnavailableNotice
           :visible="composerStore.errorReportMissing"
         />
