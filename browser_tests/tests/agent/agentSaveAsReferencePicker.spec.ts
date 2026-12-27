@@ -203,28 +203,6 @@ test(
 )
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063785704
-async function expectCopyKeepsChat(page: Page, copyId: string | undefined) {
-  const { panel, topbar } = picker(page)
-  assert(copyId, 'the copy was never listed')
-  await topbar.getWorkflowTab(COPY).click()
-  await expect(topbar.getActiveTab()).toHaveText(COPY)
-  await expect(panel.userMessageBubbles).toHaveText([PROMPT])
-  await panel.close()
-  await panel.open()
-  await expect(panel.userMessageBubbles).toHaveText([PROMPT])
-  const posted = page.waitForRequest(
-    (request) =>
-      request.method() === 'POST' &&
-      /\/api\/agent\/threads\/[^/]+\/messages$/.test(
-        new URL(request.url()).pathname,
-      ),
-  )
-  await panel.sendMessage(FOLLOW_UP)
-  const body = zAgentPostMessageRequest.parse((await posted).postDataJSON())
-  expect(body.content).toBe(FOLLOW_UP)
-  expect(body.workflow_id).toBe(copyId)
-}
-
 test(
   'keeps the copy chat when the copy is picked before its delayed listing arrives',
   { tag: ['@cloud', '@agent'] },
@@ -238,7 +216,13 @@ test(
     await expect(open(COPY)).toBeVisible()
     const copyId = workflowSelection.savedWorkflowId(COPY)
     expect(copyId).not.toBe(workflowSelection.savedWorkflowId(ORIGINAL))
-    await expectCopyKeepsChat(page, copyId)
+    assert(copyId, 'the copy was never listed')
+    await workflowSelection.expectCopyKeepsChat({
+      name: COPY,
+      copyId,
+      prompt: PROMPT,
+      followUp: FOLLOW_UP,
+    })
   },
 )
 
@@ -267,6 +251,12 @@ test(
     await expect(open(COPY)).toBeVisible()
     const copyId = workflowSelection.savedWorkflowId(COPY)
     expect(copyId).not.toBe(workflowSelection.savedWorkflowId(ORIGINAL))
-    await expectCopyKeepsChat(page, copyId)
+    assert(copyId, 'the copy was never listed')
+    await workflowSelection.expectCopyKeepsChat({
+      name: COPY,
+      copyId,
+      prompt: PROMPT,
+      followUp: FOLLOW_UP,
+    })
   },
 )
