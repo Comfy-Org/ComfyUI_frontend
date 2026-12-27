@@ -10,6 +10,19 @@ describe('unsyncedHumanOps', () => {
     sessionStorage.clear()
   })
 
+  it('limits pending edits to the live workflow until its last batch settles', async () => {
+    const page = await loadPage()
+    page.recordUnsyncedHumanOps('first', ['lost'], ['a'])
+    page.recordUnsyncedHumanOps('second', [], ['a'])
+    expect(page.hasPendingHumanOps('a')).toBe(true)
+    expect(page.hasPendingHumanOps('b')).toBe(false)
+    expect(page.hasPendingHumanOps('lost')).toBe(false)
+    page.recordUnsyncedHumanOps('first', [], [])
+    expect(page.hasPendingHumanOps('a')).toBe(true)
+    page.recordUnsyncedHumanOps('second', [], [])
+    expect(page.hasPendingHumanOps('a')).toBe(false)
+  })
+
   it('carries unsynced workflows across reloads until a page subscribes to them', async () => {
     const before = await loadPage()
     before.recordUnsyncedHumanOps('tab-1', ['wf-a'])

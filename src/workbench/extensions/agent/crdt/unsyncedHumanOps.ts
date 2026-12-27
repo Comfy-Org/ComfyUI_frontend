@@ -71,6 +71,13 @@ export function releaseUnsyncedHumanOpsRecorder(recorder: string): void {
   writeStored([...unsyncedNow()])
 }
 
+export function hasPendingHumanOps(workflowId: string): boolean {
+  for (const ids of pendingByRecorder.values()) {
+    if (ids.has(workflowId)) return true
+  }
+  return false
+}
+
 /** Whether `workflowId`'s canvas holds edits the shared document may lack. */
 export function hasUnsyncedHumanOps(workflowId: string): boolean {
   return unsyncedNow().has(workflowId)

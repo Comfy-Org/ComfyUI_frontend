@@ -83,6 +83,8 @@ import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
 import { getAllNonIoNodesInSubgraph } from '@/utils/graphTraversalUtil'
+import { hasPendingHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 const moveSelectedNodesVersionAdded = '1.22.2'
 let onboardingReplayInProgress: Promise<void> | undefined
@@ -240,6 +242,19 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Export',
       category: 'essentials' as const,
       function: async () => {
+        const workflow = workflowStore.activeWorkflow
+        if (workflow) {
+          const bindings = useAgentWorkflowTabBindingStore()
+          const id = bindings.workflowIdFor(workflow.path)
+          if (
+            id &&
+            hasPendingHumanOps(id) &&
+            bindings.matchesWorkflow(id, workflow)
+          ) {
+            toast.warning(t('workflowService.pendingAgentExport'))
+            return
+          }
+        }
         await workflowService.exportWorkflow('workflow', 'workflow')
       },
     },

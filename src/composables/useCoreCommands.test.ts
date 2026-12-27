@@ -49,6 +49,8 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { useModelStore } from '@/stores/modelStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
+import { recordUnsyncedHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 vi.mock(import('@/core/graph/subgraph/promotionUtils'), { spy: true })
 
@@ -930,6 +932,33 @@ describe('useCoreCommands', () => {
   describe('Workflow lifecycle commands', () => {
     const findCmd = (id: string) =>
       useCoreCommands().find((cmd) => cmd.id === id)!
+
+    it('exports another workflow immediately and the edited workflow after confirmation', async () => {
+      const bindings = useAgentWorkflowTabBindingStore()
+      vi.spyOn(bindings, 'workflowIdFor').mockImplementation((path) =>
+        path === 'a.json' ? 'a' : 'b',
+      )
+      vi.spyOn(bindings, 'matchesWorkflow').mockReturnValue(true)
+      const command = findCmd('Comfy.ExportWorkflow')
+      const download = useWorkflowService().exportWorkflow
+      const a = fromPartial<LoadedComfyWorkflow>({ path: 'a.json' })
+      recordUnsyncedHumanOps('export', [], ['a'])
+      try {
+        mockWorkflowStore.activeWorkflow = a
+        await command.function()
+        expect(download).not.toHaveBeenCalled()
+        mockWorkflowStore.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+          path: 'b.json',
+        })
+        await command.function()
+        expect(download).toHaveBeenCalledTimes(1)
+      } finally {
+        recordUnsyncedHumanOps('export', [], [])
+      }
+      mockWorkflowStore.activeWorkflow = a
+      await command.function()
+      expect(download).toHaveBeenCalledTimes(2)
+    })
 
     it('Comfy.OpenClipspace delegates to app.openClipspace', async () => {
       await findCmd('Comfy.OpenClipspace').function()
