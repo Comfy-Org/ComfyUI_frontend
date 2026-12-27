@@ -980,9 +980,11 @@ test.describe(
         await local.page.context().addInitScript(() => {
           const key = 'Comfy.Agent.HeldHumanOps'
           const stored = JSON.parse(sessionStorage.getItem(key) ?? '{}')
-          for (const entries of Object.values(stored) as {
-            ops: Record<string, unknown>[]
-          }[][])
+          for (const entries of Object.values<
+            {
+              ops: Record<string, unknown>[]
+            }[]
+          >(stored))
             for (const entry of entries)
               for (const op of entry.ops) delete op.stamp
           sessionStorage.setItem(key, JSON.stringify(stored))
