@@ -244,7 +244,63 @@ function addNode(
   ])
 }
 
+/** The active tab's workflow path and whether it is still temporary. */
+function activeIdentity(page: Page) {
+  return page.evaluate(() => {
+    const store = (window.app!.extensionManager as WorkspaceStore).workflow
+    const active = store.activeWorkflow
+    return {
+      path: active?.path ?? null,
+      temporary: active?.isTemporary ?? null,
+    }
+  })
+}
+
+/**
+ * Fails the followed workflow's first save when asked, then holds the next
+ * acknowledgement until `release` is called, so it lands after the tab closes.
+ */
+async function holdOriginalSave(page: Page, failFirst: boolean) {
+  let attempts = 0
+  let release!: () => void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  let held!: () => void
+  const holding = new Promise<void>((resolve) => (held = resolve))
+  await page.route('**/api/userdata/*', async (route) => {
+    const request = route.request()
+    const path = decodeURIComponent(
+      new URL(request.url()).pathname.split('/userdata/')[1],
+    )
+    if (
+      request.method() !== 'POST' ||
+      path !== `workflows/${ORIGINAL_NAME}.json`
+    )
+      return route.fallback()
+    attempts++
+    if (failFirst && attempts === 1)
+      return route.fulfill({ status: 500, json: { error: 'synthetic' } })
+    held()
+    await released
+    return route.fallback()
+  })
+  return { holding, release, attempts: () => attempts }
+}
+
 const BLANK = { nodes: [], definitions: [], savedDefinitions: [] }
+
+/**
+ * Whether the app has taken the closed workflow's late save: the workflow at
+ * `path` is persisted and unmodified and the store is idle.
+ */
+function closedSaveSettled(page: Page, path: string) {
+  return page.evaluate((path) => {
+    const store = (window.app!.extensionManager as WorkspaceStore).workflow
+    const workflow = store.getWorkflowByPath(path)
+    return Boolean(
+      workflow?.isPersisted && !workflow.isModified && !store.isBusy,
+    )
+  }, path)
+}
 
 async function saveTab(
   page: Page,
@@ -509,6 +565,122 @@ test.describe(
         })
       })
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    const lateSaves = [
+      {
+        label: 'retried',
+        failFirst: true,
+        attempts: 2,
+        before: async (
+          topbar: Topbar,
+          save: Awaited<ReturnType<typeof holdOriginalSave>>,
+          bodies: Map<string, string>,
+        ) => {
+          await test.step('the first save fails', async () => {
+            await topbar.submitSaveDialog(ORIGINAL_NAME)
+            await expect.poll(() => save.attempts()).toBe(1)
+            expect(bodies.has(`workflows/${ORIGINAL_NAME}.json`)).toBe(false)
+          })
+        },
+      },
+      {
+        label: 'single',
+        failFirst: false,
+        attempts: 1,
+        before: async () => {},
+      },
+    ]
+    for (const { label, failFirst, attempts, before } of lateSaves) {
+      test(`keeps the blank tab clear when a ${label} save lands after its source closes`, async ({
+        page,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(150_000)
+        const bodies = new Map<string, string>()
+        let save!: Awaited<ReturnType<typeof holdOriginalSave>>
+        const { host, socket } = await followSubgraphWorkflow(
+          page,
+          agentFlagEnabled,
+          async (page, host) => {
+            await persistUnderDistinctIds(page, host, bodies)
+            save = await holdOriginalSave(page, failFirst)
+          },
+        )
+        const topbar = new Topbar(page)
+        const originalPath = `workflows/${ORIGINAL_NAME}.json`
+        await before(topbar, save, bodies)
+
+        await test.step('the save is retried and its acknowledgement held', async () => {
+          await topbar.getTab(0).click()
+          await topbar.submitSaveDialog(ORIGINAL_NAME)
+          await save.holding
+          expect(save.attempts()).toBe(attempts)
+          expect(bodies.has(originalPath)).toBe(false)
+        })
+
+        await test.step('the source closes behind a new blank tab', async () => {
+          await topbar.newWorkflowButton.click()
+          await expect(topbar.tabs).toHaveCount(2)
+          await topbar.closeWorkflowTab(ORIGINAL_NAME)
+          await page.getByRole('button', { name: 'Close anyway' }).click()
+          await expect(topbar.tabs).toHaveCount(1)
+          await expect.poll(() => tabContents(page)).toEqual(BLANK)
+        })
+
+        const blankIdentity = await activeIdentity(page)
+        const blankName = (await topbar.getTabNames())[0]
+        expect(blankIdentity.temporary, 'blank tab is unsaved').toBe(true)
+        expect(blankIdentity.path, 'blank tab has its own path').not.toBe(
+          originalPath,
+        )
+        expect(blankName, 'blank tab has its own name').not.toContain(
+          ORIGINAL_NAME,
+        )
+
+        await test.step('the late acknowledgement leaves the blank tab clear', async () => {
+          save.release()
+          await expect.poll(() => bodies.has(originalPath)).toBe(true)
+          // Assert only after the app has taken the acknowledgement; until
+          // then the blank tab is trivially clear.
+          await expect
+            .poll(() => closedSaveSettled(page, originalPath), {
+              message: 'the closed workflow takes the late save',
+            })
+            .toBe(true)
+          const stored = JSON.parse(bodies.get(originalPath)!)
+          expect(stored.nodes.map((n: { type: string }) => n.type)).toEqual([
+            SUBGRAPH_ID,
+          ])
+          socket.send(addNode(host, AWAY_NODE_ID, 'sent after the save'))
+          await socket.waitForDelivery()
+          await expect.poll(() => tabContents(page)).toEqual(BLANK)
+          await expect.poll(() => activeIdentity(page)).toEqual(blankIdentity)
+          await expect.poll(() => topbar.getTabNames()).toEqual([blankName])
+        })
+
+        // The checks above pass as soon as they start, so a prior graph that
+        // reaches the blank tab later is caught by what the user saves.
+        const savedBlank = {
+          path: 'workflows/blank1617-0.json',
+          temporary: false,
+        }
+
+        await test.step('the blank tab saves empty under its own name', async () => {
+          await saveBlankTab(page, topbar, 0)
+          expect(bodies.has(savedBlank.path), 'blank tab is stored').toBe(true)
+          await expect.poll(() => activeIdentity(page)).toEqual(savedBlank)
+        })
+
+        await test.step('reload reopens the saved blank tab clear', async () => {
+          await page.reload({ waitUntil: 'domcontentloaded' })
+          await expect(topbar.tabs).toHaveCount(1, { timeout: 30000 })
+          await expect.poll(() => topbar.getTabNames()).toEqual(['blank1617-0'])
+          await expect.poll(() => tabContents(page)).toEqual(BLANK)
+          await expect.poll(() => activeIdentity(page)).toEqual(savedBlank)
+        })
+      })
+    }
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
     test('keeps the blank tab empty when the followed workflow is closed', async ({
