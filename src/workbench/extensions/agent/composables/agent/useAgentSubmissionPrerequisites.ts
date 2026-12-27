@@ -48,6 +48,12 @@ export function useAgentSubmissionPrerequisites({
   )
 
   const consentSkipped = ref(false)
+  watch(
+    () => composerStore.hasDraft,
+    (hasDraft) => {
+      if (!hasDraft) consentSkipped.value = false
+    },
+  )
   watch([consentIdentity, consentAccepted], () => {
     consentSkipped.value = false
   })

@@ -95,6 +95,43 @@ test.describe(
 
     // FRONT-4420: https://linear.app/comfyorg/issue/FRONT-4420
     // https://linear.app/comfyorg/issue/FRONT-5473
+    test('FRONT-5473 forgets Skip when the draft is discarded', async ({
+      agentPanel,
+      comfyPage,
+      postedMessages,
+    }) => {
+      const { topbar } = comfyPage.menu
+      const dialog = comfyPage.page.getByRole('dialog', {
+        name: enMessages.agent.consent.title,
+      })
+      const notice = agentPanel.root.getByRole('status').filter({
+        hasText: enMessages.agent.consent.skippedSend,
+      })
+      await agentPanel.composer.fill('Build a product photo workflow')
+      await agentPanel.sendButton.click()
+      await dialog
+        .getByRole('button', { name: enMessages.agent.consent.reject })
+        .click()
+      await expect(notice).toBeVisible()
+      await agentPanel.composer.fill('')
+      await expect(agentPanel.sendButton).toBeDisabled()
+      await expect.soft(notice).toHaveCount(0)
+      await agentPanel.composer.fill('Explain the selected node')
+      await expect.soft(notice).toHaveCount(0)
+      await topbar.newWorkflowButton.click()
+      await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
+      await comfyPage.newTabStart.dismiss()
+      await expect(notice).toHaveCount(0)
+      await topbar.getTab(0).click()
+      await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
+      await expect(agentPanel.composer).toHaveText('Explain the selected node')
+      await expect(notice).toHaveCount(0)
+      await agentPanel.sendButton.click()
+      await expect(dialog).toBeVisible()
+      expect(postedMessages).toHaveLength(0)
+    })
+
+    // https://linear.app/comfyorg/issue/FRONT-5473
     test('FRONT-5473 explains a skipped send and posts once after consent', async ({
       acceptedTurns,
       agentPanel,
