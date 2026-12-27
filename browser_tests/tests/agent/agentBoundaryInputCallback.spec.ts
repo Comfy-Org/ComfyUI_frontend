@@ -13,10 +13,12 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_SUBGRAPH_HOST_ID,
+  AGENT_SUBGRAPH_TWIN_TEXT,
   AGENT_SUBGRAPH_WORKFLOW_ID,
   agentSubgraphNodeDefs,
   agentSubgraphTwinPromptsWorkflow,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { BrowserContext, Page } from '@playwright/test'
@@ -167,6 +169,152 @@ async function visible(page: Page, shown: boolean) {
   else await expect(text).toHaveCount(0)
 }
 
+const FIRST_INPUT_ID = '0f07c10e-5705-4764-9b24-b69606c6dbcc'
+const SECOND_INPUT_ID = '5d0e9a8b-26a3-4c7d-9e11-000000001645'
+const RENAMED = 'caption'
+const PIER_TEXT = 'a photo of a pier'
+
+/** Two STRING inputs: `text` feeds the upper prompt, the second the lower. */
+function twinInputs(): Seed {
+  const w = agentSubgraphTwinPromptsWorkflow()
+  const d = w.definitions.subgraphs[0]
+  const first = d.inputs[0]
+  d.inputs.push({
+    ...structuredClone(first),
+    id: SECOND_INPUT_ID,
+    name: 'text_1',
+    linkIds: [60],
+    pos: { 0: first.pos[0], 1: first.pos[1] + 160 },
+  })
+  d.links.push({
+    ...d.links[0],
+    id: 60,
+    origin_slot: d.inputs.length - 1,
+    target_id: 12,
+  })
+  d.state.lastLinkId = 60
+  const twin = d.nodes.find((n) => n.id === 12)!
+  twin.inputs.find((i) => i.name === 'text')!.link = 60
+  // Promoted values in input order: text, seed, then the second text input.
+  w.nodes[0].widgets_values = [PIER_TEXT, 0, AGENT_SUBGRAPH_TWIN_TEXT]
+  return w
+}
+
+/** The peer's definition after it removed the upper prompt's wire. */
+function withoutFirstWire() {
+  const d = twinInputs().definitions.subgraphs[0]
+  d.links = d.links.filter((l) => l.id !== 10)
+  d.inputs[0].linkIds = []
+  const upper = d.nodes.find((n) => n.id === 10)!
+  Object.assign(
+    upper.inputs.find((i) => i.name === 'text')!,
+    { link: null },
+  )
+  return d
+}
+
+/**
+ * The renamed input keeps the lower prompt's wire and the original `text`
+ * input, whose wire the peer removed, owns nothing. Inputs are matched by
+ * their stable ids and prompts by position, because loading remaps link and
+ * node ids.
+ */
+function checkOwnership(w: Seed, label: string | undefined) {
+  const d = w.definitions.subgraphs[0]
+  const first = d.inputs.findIndex((i) => i.id === FIRST_INPUT_ID)
+  const second = d.inputs.findIndex((i) => i.id === SECOND_INPUT_ID)
+  expect(first).toBeGreaterThanOrEqual(0)
+  expect(second).toBeGreaterThan(0)
+  expect(d.inputs[first]).toMatchObject({ name: 'text', linkIds: [] })
+  expect((d.inputs[first] as { label?: string }).label).toBeUndefined()
+  expect((d.inputs[second] as { label?: string }).label).toBe(label)
+  expect(d.inputs[second].name).toBe('text_1')
+  const wires = d.links.filter(
+    (l) => l.origin_id === -10 && l.type === 'STRING',
+  )
+  expect(wires).toHaveLength(1)
+  const [wire] = wires
+  expect(wire.origin_slot).toBe(second)
+  expect(d.inputs[second].linkIds).toEqual([wire.id])
+  const [upper, lower] = d.nodes
+    .filter((n) => n.type === 'CLIPTextEncode')
+    .sort((a, b) => a.pos[1] - b.pos[1])
+  const slot = (n: typeof upper) => n.inputs.findIndex((i) => i.name === 'text')
+  expect(upper.inputs[slot(upper)].link).toBeNull()
+  expect(lower.inputs[slot(lower)].link).toBe(wire.id)
+  expect(wire).toMatchObject({ target_id: lower.id, target_slot: slot(lower) })
+  expect(lower.widgets_values).toEqual([AGENT_SUBGRAPH_TWIN_TEXT])
+}
+
+/** The promoted controls show each input's own value, seed included. */
+async function visiblePromoted(page: Page, texts: string[]) {
+  const node = new VueNodeHelpers(page).getNodeLocator(HOST_ID)
+  await expect(node).toBeVisible()
+  const text = node.getByRole('textbox')
+  await expect(text).toHaveCount(texts.length)
+  for (const [index, value] of texts.entries())
+    await expect(text.nth(index)).toHaveValue(value)
+  await expect(node.getByRole('spinbutton', { name: 'seed' })).toHaveValue('0')
+}
+
+const visibleSurvivor = (page: Page) =>
+  visiblePromoted(page, [AGENT_SUBGRAPH_TWIN_TEXT])
+
+async function renameSecondInput(page: Page) {
+  const nodes = new VueNodeHelpers(page)
+  await nodes.enterSubgraph(HOST_ID)
+  const port = page
+    .getByTestId(TestIds.subgraphIo.inputPanel)
+    .locator('[data-subgraph-port="7"]')
+  await port.getByTestId(TestIds.node.slotConnectionDot).dblclick()
+  const prompt = page.getByRole('dialog').getByRole('textbox')
+  await expect(prompt).toBeVisible()
+  await prompt.fill(RENAMED)
+  await page.keyboard.press('Enter')
+  await expect(prompt).toBeHidden()
+}
+
+async function leaveSubgraph(page: Page) {
+  await page.getByTestId(TestIds.breadcrumb.back).click()
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const graph = window.app!.canvas.graph
+        return !!graph && graph === graph.rootGraph
+      }),
+    )
+    .toBe(true)
+}
+
+/** Saves a tab and a fresh reopen of that save; both keep the ownership. */
+async function saveAndReopen(
+  page: Page,
+  label: string | undefined,
+  reopen: (saved: Seed) => ReturnType<typeof openTab>,
+) {
+  await visibleSurvivor(page)
+  const saved = await saveAndCapture(page, `boundary-rename-${label}`)
+  checkOwnership(saved, label)
+  const reopened = await reopen(saved)
+  try {
+    await visibleSurvivor(reopened.page)
+    checkOwnership(await saveAndCapture(reopened.page, 'reopened'), label)
+  } finally {
+    await reopened.close()
+  }
+}
+
+function stringWires(page: Page) {
+  return page.evaluate(
+    () =>
+      window
+        .app!.graph.serialize()
+        .definitions?.subgraphs?.[0]?.links?.filter(
+          (l) => l.origin_id === -10 && l.type === 'STRING',
+        ).length,
+  )
+}
+
 async function verifyRemoval(
   newIsolatedContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
@@ -241,6 +389,57 @@ test.describe(
       agentFlagEnabled,
     }) => {
       await verifyRemoval(newIsolatedContext, agentFlagEnabled, true)
+    })
+
+    test('peer removes one wire while the other promoted text input is renamed', async ({
+      newIsolatedContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180000)
+      const seed = twinInputs()
+      const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, seed, catalog)
+      const renamer = await openTab(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      const peer = await openTab(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      const both = [renamer, peer]
+      try {
+        await Promise.all(
+          both.map((tab) =>
+            visiblePromoted(tab.page, [PIER_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]),
+          ),
+        )
+        await renameSecondInput(renamer.page)
+        const removal = host.seedDefinition(
+          withoutFirstWire() as unknown as ExportedSubgraph,
+        )
+        renamer.socket.send(removal)
+        peer.socket.send(removal)
+        await Promise.all(
+          both.map((tab) => expect.poll(() => stringWires(tab.page)).toBe(1)),
+        )
+        await leaveSubgraph(renamer.page)
+        const reopen = (saved: Seed) =>
+          openTab(
+            newIsolatedContext,
+            agentFlagEnabled,
+            new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, saved, catalog),
+            saved,
+          )
+        await saveAndReopen(renamer.page, RENAMED, reopen)
+        await saveAndReopen(peer.page, undefined, reopen)
+      } finally {
+        await peer.close()
+        await renamer.close()
+      }
     })
   },
 )
