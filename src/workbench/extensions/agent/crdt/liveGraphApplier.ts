@@ -92,6 +92,7 @@ import {
   readDocInteriorHostPromotedNames,
   resolveBoundaryInput,
   readDocPromotedWidgets,
+  readReaddedPositionalInteriors,
   readRemovedSubgraphInteriors,
   readSubgraphDefinitions,
   readSubgraphInteriorLinkItems,
@@ -4884,6 +4885,7 @@ interface DocInterior {
   stamped?: boolean
   pos?: [number, number] | null
   widgets?: Record<string, unknown> | readonly unknown[]
+  fixedValues?: boolean
 }
 
 function toDocInterior(node: ISerialisedNode): DocInterior {
@@ -4897,8 +4899,12 @@ function readDocInteriors(
 ): DocInterior[] {
   const records = doc && readSubgraphInteriorNodes(doc).get(definitionId)
   const stamps = doc?.getMap<unknown>('__stamps')
+  const readded = doc
+    ? readReaddedPositionalInteriors(doc, definitionId)
+    : new Set<string>()
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
+    const widgets = record ? recordWidgets(record) : undefined
     return {
       id,
       type,
@@ -4907,9 +4913,14 @@ function readDocInteriors(
           JSON.stringify(['interior_node_order', definitionId, id]),
         ) ?? false,
       pos: record ? recordPosition(record) : undefined,
-      widgets: record ? recordWidgets(record) : undefined,
+      widgets,
+      fixedValues: readded.has(id) && Array.isArray(widgets),
     }
   })
+}
+
+function contradictsValues(interior: DocInterior, node: LGraphNode): boolean {
+  return interior.fixedValues === true && !widgetsMatch(interior.widgets, node)
 }
 
 /**
@@ -5131,7 +5142,8 @@ class InteriorPairing {
         !interior.stamped &&
         live &&
         (interior.type === undefined || live.type === interior.type) &&
-        !this.ownedElsewhere(live, interior.id)
+        !this.ownedElsewhere(live, interior.id) &&
+        !contradictsValues(interior, live)
       )
         this.mapping.set(interior.id, live.id)
       else this.docs.push(interior)
@@ -5147,7 +5159,11 @@ class InteriorPairing {
 
   /** Live nodes `interior` may pair with: none holds only others' links. */
   private open(interior: DocInterior): LGraphNode[] {
-    return this.lives.filter((node) => !this.ownedElsewhere(node, interior.id))
+    return this.lives.filter(
+      (node) =>
+        !this.ownedElsewhere(node, interior.id) &&
+        !contradictsValues(interior, node),
+    )
   }
 
   /**
@@ -5159,7 +5175,7 @@ class InteriorPairing {
     for (const interior of this.docs) {
       if (interior.type === undefined) continue
       const node = only(
-        this.lives.filter((live) => {
+        this.open(interior).filter((live) => {
           const ids = this.evidenceOf(live)
           return (
             live.type === interior.type &&
@@ -5207,8 +5223,10 @@ class InteriorPairing {
    * not, so the addition is built separately instead of hiding the seed.
    */
   private contenders(node: LGraphNode, minimum: number): DocInterior[] {
-    const docs = this.docs.filter((doc) =>
-      hasEvidence(doc, node, minimum, this.renumbered),
+    const docs = this.docs.filter(
+      (doc) =>
+        hasEvidence(doc, node, minimum, this.renumbered) &&
+        !contradictsValues(doc, node),
     )
     if (!docs.some((doc) => !doc.stamped)) return docs
     return docs.filter(
@@ -5246,7 +5264,10 @@ class InteriorPairing {
       if (
         !live ||
         this.docs.some(
-          (doc) => doc !== interior && interiorEvidence(doc, live) > 0,
+          (doc) =>
+            doc !== interior &&
+            interiorEvidence(doc, live) > 0 &&
+            !contradictsValues(doc, live),
         )
       )
         continue

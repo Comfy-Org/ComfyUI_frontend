@@ -24,6 +24,12 @@ import {
   agentSubgraphNodeDefs,
   agentSubgraphPositionalSaversWorkflow,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import {
+  mountPreviewsAhead,
+  PREVIEW_WIDGET,
+  previewContent,
+  removeSavedInterior,
+} from '@e2e/fixtures/utils/agentSaverPreviews'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
@@ -35,7 +41,6 @@ const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const [UPPER_ID, LOWER_ID] = AGENT_SUBGRAPH_SINK_IDS
 const [UPPER_PREFIX, LOWER_PREFIX] = AGENT_SUBGRAPH_SAVER_PREFIXES
 const SAVER_TITLE = 'Agent Latent Saver'
-const PREVIEW_WIDGET = '$$canvas-image-preview'
 const seed = agentSubgraphPositionalSaversWorkflow()
 const definition = seed.definitions.subgraphs[0]
 const record = (id: number) => {
@@ -55,7 +60,7 @@ interface Saver {
   previewFirst: boolean
 }
 
-/** Every saver in the open subgraph, by position. */
+/** Every saver in the open subgraph, by position, then prefix. */
 function savers(page: Page): Promise<Saver[]> {
   return page.evaluate((preview) => {
     const graph = window.app!.canvas.graph!
@@ -72,7 +77,11 @@ function savers(page: Page): Promise<Saver[]> {
           previewFirst: n.widgets?.[0]?.name === preview,
         }
       })
-      .sort((a, b) => a.pos[1] - b.pos[1])
+      .sort(
+        (a, b) =>
+          a.pos[1] - b.pos[1] ||
+          String(a.prefix).localeCompare(String(b.prefix)),
+      )
   }, PREVIEW_WIDGET)
 }
 
@@ -98,41 +107,12 @@ interface Tab {
   nodes: VueNodeHelpers
 }
 
-/**
- * Shows an image preview on every interior saver through the app's own
- * draw-time preview path, then moves that display-only widget ahead of the
- * saved `filename_prefix`, before the document arrives.
- */
-async function mountPreviewsAhead(page: Page): Promise<void> {
-  const mounted = await page.evaluate(async (name) => {
-    const image = new Image()
-    image.src =
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
-    await image.decode()
-    const subgraph = [...window.app!.rootGraph.subgraphs.values()][0]
-    const nodes = subgraph.nodes.filter((n) => n.type === 'AgentLatentSaver')
-    for (const node of nodes) {
-      node.imgs = [image]
-      node.onDrawBackground?.(
-        document.createElement('canvas').getContext('2d')!,
-      )
-      const widgets = node.widgets ?? []
-      const at = widgets.findIndex((w) => w.name === name)
-      if (at > 0) widgets.unshift(...widgets.splice(at, 1))
-    }
-    return nodes.filter(
-      (n) => n.widgets?.[0]?.name === name && n.widgets[0].serialize === false,
-    ).length
-  }, PREVIEW_WIDGET)
-  expect(mounted, 'savers showing a preview ahead of the saved control').toBe(2)
-}
-
-/** Every tab shows exactly two saver nodes with the expected state. */
+/** Every tab shows exactly the expected saver nodes. */
 async function expectEveryTab(tabs: Tab[], value: Saver[]): Promise<void> {
   await Promise.all(
     tabs.map(async ({ page, nodes }) => {
       await expect.poll(() => savers(page), { timeout: 15_000 }).toEqual(value)
-      await expect(nodes.getNodeByTitle(SAVER_TITLE)).toHaveCount(2)
+      await expect(nodes.getNodeByTitle(SAVER_TITLE)).toHaveCount(value.length)
     }),
   )
 }
@@ -294,5 +274,179 @@ test.describe(
         await fresh.close()
       }
     })
+
+    for (const { label, id } of [
+      { label: 'reusing the deleted saver id', id: LOWER_ID },
+      { label: 'under a new id', id: 50 },
+    ])
+      test(`a same-type replacement ${label} keeps its own saved value and no preview after its colliding root node and an unrelated prompt are deleted`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(150000)
+        const RENUMBERED_ID = 15
+        const PROMPT_ID = 10
+        const REPLACEMENT_PREFIX = 'replacement prefix'
+        const saved = structuredClone(seed)
+        saved.nodes = saved.nodes.filter((n) => n.id !== LOWER_ID)
+        const definition = saved.definitions.subgraphs[0]
+        const promptLinks = removeSavedInterior(definition, PROMPT_ID)
+        definition.nodes.find((n) => n.id === LOWER_ID)!.id = RENUMBERED_ID
+        saved.last_node_id = RENUMBERED_ID
+        definition.state.lastNodeId = RENUMBERED_ID
+        const doc = hostWithAddedSavers(LOWER_ID)
+        doc.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: LOWER_ID,
+            removed_links: [],
+          },
+        ])
+        doc.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: PROMPT_ID,
+            removed_links: promptLinks,
+          },
+        ])
+        doc.apply([{ op: 'delete_node', node_id: LOWER_ID, removed_links: [] }])
+        const replacement = addSaver(LOWER_ID)
+        Object.assign(replacement, { node_id: id })
+        Object.assign(replacement.node, {
+          id,
+          widgets_values: [REPLACEMENT_PREFIX],
+        })
+        doc.apply([replacement])
+        const layout = (fed: boolean): Saver[] => {
+          const [upper, stale] = expected({})
+          return [
+            upper,
+            stale,
+            {
+              ...stale,
+              prefix: REPLACEMENT_PREFIX,
+              previewFirst: false,
+              fedBySampler: fed,
+            },
+          ]
+        }
+        const savedPrefixes = (page: Page) =>
+          page.evaluate(() =>
+            window
+              .app!.rootGraph.serialize()
+              .definitions!.subgraphs!.flatMap((d) => d.nodes ?? [])
+              .filter((n) => n.type === 'AgentLatentSaver')
+              .map((n) => n.widgets_values)
+              .sort((a, b) => String(a).localeCompare(String(b))),
+          )
+        const expectSaved = (tabs: Tab[]) =>
+          Promise.all(
+            tabs.map(({ page }) =>
+              expect
+                .poll(() => savedPrefixes(page), { timeout: 15_000 })
+                .toEqual([
+                  [LOWER_PREFIX],
+                  [REPLACEMENT_PREFIX],
+                  [UPPER_PREFIX],
+                ]),
+            ),
+          )
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+        let autosaved: typeof seed
+        try {
+          await expectEveryTab(fresh.tabs, layout(false))
+          await expectSaved(fresh.tabs)
+          fresh.broadcast(feedSaver(doc, id, 41))
+          await expectEveryTab(fresh.tabs, layout(true))
+          await expectSaved(fresh.tabs)
+          autosaved = (await fresh.tabs[0].page.evaluate(() =>
+            window.app!.rootGraph.serialize(),
+          )) as unknown as typeof seed
+        } finally {
+          await fresh.close()
+        }
+        const reloaded = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          doc,
+          autosaved,
+        )
+        try {
+          await expectEveryTab(reloaded.tabs, layout(true))
+          await expectSaved(reloaded.tabs)
+        } finally {
+          await reloaded.close()
+        }
+      })
+    for (const { arm, prefix, layout, previews } of [
+      {
+        arm: 'an undo restoring the seed saver',
+        prefix: LOWER_PREFIX,
+        layout: (fed: boolean): Saver[] => expected({ lower: fed }),
+        previews: [
+          { prefix: UPPER_PREFIX, previewOf: UPPER_PREFIX },
+          { prefix: LOWER_PREFIX, previewOf: LOWER_PREFIX },
+        ],
+      },
+      {
+        arm: 'an independent replacement at the seed saver position',
+        prefix: 'replacement prefix',
+        layout: (fed: boolean): Saver[] => {
+          const [upper, stale] = expected({})
+          return [
+            upper,
+            stale,
+            {
+              ...stale,
+              prefix: 'replacement prefix',
+              previewFirst: false,
+              fedBySampler: fed,
+            },
+          ]
+        },
+        previews: [
+          { prefix: UPPER_PREFIX, previewOf: UPPER_PREFIX },
+          { prefix: LOWER_PREFIX, previewOf: LOWER_PREFIX },
+          { prefix: 'replacement prefix', previewOf: null },
+        ],
+      },
+    ])
+      test(`after ${arm}, the deleted seed saver's preview stays only on the saver whose output it shows`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(90000)
+        const doc = agentSubgraphHostDocFor(seed, {
+          widgetCatalog: AGENT_EMPTY_WIDGET_CATALOG,
+        })
+        doc.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: LOWER_ID,
+            removed_links: [],
+          },
+        ])
+        const readded = addSaver(LOWER_ID)
+        readded.node.widgets_values = [prefix]
+        doc.apply([readded])
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, seed)
+        try {
+          await expectEveryTab(fresh.tabs, layout(false))
+          await Promise.all(
+            fresh.tabs.map(({ page }) =>
+              expect
+                .poll(() => previewContent(page), { timeout: 15_000 })
+                .toEqual(previews),
+            ),
+          )
+          fresh.broadcast(feedSaver(doc, LOWER_ID, 42))
+          await expectEveryTab(fresh.tabs, layout(true))
+        } finally {
+          await fresh.close()
+        }
+      })
   },
 )

@@ -8,6 +8,7 @@ import * as Y from 'yjs'
 import {
   definitionsObserverRoot,
   readInteriorLink,
+  readReaddedPositionalInteriors,
   readSubgraphInteriorTypes,
   readSubgraphInteriorLinks,
 } from './agentSubgraphDefinitions'
@@ -329,6 +330,13 @@ export class DocChangeCollector {
       held: replaced ? this.known.get(id) : undefined,
       stampedNow: stampedIn(replaced),
     })
+    if (!replaced)
+      for (const key of readReaddedPositionalInteriors(this.doc, id)) {
+        if (this.stamps.has(JSON.stringify(['interior_node_order', id, key])))
+          continue
+        addKeyed(this.interiorAdds, id, key)
+        addKeyed(this.interiorRecoveredAdds, id, key)
+      }
   }
 
   private collectStampedKeys(

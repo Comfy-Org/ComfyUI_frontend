@@ -387,6 +387,70 @@ export function readSubgraphInteriorWidgets(
   return readAllInteriors(doc, readInteriorWidgets)
 }
 
+function readNodeStampTargets(doc: Y.Doc): [string[], string][] {
+  const targets: [string[], string][] = []
+  for (const key of doc.getMap<unknown>('__stamps').keys()) {
+    if (!key.startsWith('["node",[')) continue
+    const target: unknown = JSON.parse(key)
+    if (isInteriorStampTarget(target))
+      targets.push([target[1].map(String), target[2]])
+  }
+  return targets
+}
+
+function isInteriorStampTarget(
+  target: unknown,
+): target is [unknown, unknown[], string] {
+  return (
+    Array.isArray(target) &&
+    target.length === 3 &&
+    Array.isArray(target[1]) &&
+    target[1].length > 0 &&
+    typeof target[2] === 'string'
+  )
+}
+
+function resolveHostDefinition(
+  doc: Y.Doc,
+  interiorTypes: Map<string, Map<string, string | undefined>>,
+  path: string[],
+): unknown {
+  let host: unknown = nodesMap(doc).get(path[0])?.get('type')
+  for (const step of path.slice(1))
+    host =
+      typeof host === 'string' ? interiorTypes.get(host)?.get(step) : undefined
+  return host
+}
+
+function hasOpaqueValues(node: Y.Map<unknown>): boolean {
+  const values = node.get(OPAQUE_WIDGETS_KEY)
+  return Array.isArray(values) && values.length > 0
+}
+
+/** Interiors of `definitionId` re-added after mint whose positional values the document cannot edit. */
+export function readReaddedPositionalInteriors(
+  doc: Y.Doc,
+  definitionId: string,
+): Set<string> {
+  const ids = new Set<string>()
+  const targets = readNodeStampTargets(doc)
+  if (targets.length === 0) return ids
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  const types = interiorTypes.get(definitionId)
+  const fixed = readAllInteriors(doc, hasOpaqueValues).get(definitionId)
+  for (const [path, id] of targets) {
+    const type = types?.get(id)
+    const isPlainFixed =
+      type !== undefined && !interiorTypes.has(type) && fixed?.get(id) === true
+    if (
+      isPlainFixed &&
+      resolveHostDefinition(doc, interiorTypes, path) === definitionId
+    )
+      ids.add(id)
+  }
+  return ids
+}
+
 /** Every definition's interior nodes as serialized records, in mint order. */
 export function readSubgraphInteriorNodes(
   doc: Y.Doc,

@@ -62,6 +62,16 @@ class PreviewNode extends LGraphNode {
   }
 }
 
+/** A sink that saves one value by position only, like `SaveImage`'s prefix. */
+class PositionalSinkNode extends LGraphNode {
+  constructor() {
+    super('positional_sink')
+    this.addInput('in', 'NUMBER')
+    this.addWidget('number', 'value', 0, () => {})
+    this.serialize_widgets = true
+  }
+}
+
 /** Saves its prefix by name only, like an extension that opts out of positions. */
 class SaverNode extends LGraphNode {
   constructor() {
@@ -81,6 +91,7 @@ beforeEach(() => {
   LiteGraph.registerNodeType('preview', PreviewNode)
   LiteGraph.registerNodeType('prompt', PromptNode)
   LiteGraph.registerNodeType('sink', SinkNode)
+  LiteGraph.registerNodeType('positional_sink', PositionalSinkNode)
 })
 
 const CATALOG: WidgetCatalog = {
@@ -973,6 +984,156 @@ describe('subgraph interior identity on reopen', () => {
       expect(savedValue(first!)).toBe(70)
       expect(savedValue(second!)).toBe(80)
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5062424607
+    it.for([
+      { label: 'reusing the deleted id', id: 8 },
+      { label: 'under a new id', id: 50 },
+    ])(
+      'builds a previewless same-type replacement $label beside the stale previewing sink after its colliding root node and an unrelated prompt are deleted',
+      ({ id }) => {
+        const state = start(['prompt', 'positional_sink'], positional)
+        const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+        const stale = state.subgraph.nodes.find(
+          (n) => n.type === 'positional_sink',
+        )!
+        mountPreview(stale, 0)
+        stamp(state, '8')
+        apply(
+          state,
+          { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+          1,
+        )
+        apply(
+          state,
+          { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+          2,
+        )
+        state.subgraph.remove(prompt)
+        apply(state, { op: 'delete_node', node_id: 8, removed_links: [] }, 3)
+        state.graph.remove(state.graph.getNodeById(toNodeId(8))!)
+        apply(
+          state,
+          {
+            op: 'add_node',
+            path: ['1'],
+            node_id: id,
+            class_type: 'positional_sink',
+            pos: [...stale.pos],
+            node: {
+              id,
+              type: 'positional_sink',
+              pos: [...stale.pos],
+              inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+              outputs: [],
+              widgets_values: [5],
+            },
+          },
+          4,
+        )
+        expect(
+          state.hostDoc
+            .getMap('__stamps')
+            .get(
+              JSON.stringify([
+                'interior_node_order',
+                state.subgraph.id,
+                String(id),
+              ]),
+            ),
+          'the document stamps the replacement as an addition',
+        ).toEqual([4, 'agent:peer', 'op-4'])
+        const sinks = () =>
+          state.graph.subgraphs
+            .get(state.subgraph.id)!
+            .nodes.filter((n) => n.type === 'positional_sink')
+            .map((n) => ({
+              value: savedValue(n),
+              preview: n.widgets?.[0]?.name === '$$canvas-image-preview',
+            }))
+            .sort((x, y) => Number(x.value) - Number(y.value))
+        const saved = () =>
+          state.graph
+            .serialize()
+            .definitions!.subgraphs!.find((d) => d.id === state.subgraph.id)!
+            .nodes!.filter((n) => n.type === 'positional_sink')
+            .map((n) => n.widgets_values)
+            .sort((x, y) => Number(x?.[0]) - Number(y?.[0]))
+        let send = reopen(state)
+        expect(sinks()).toEqual([
+          { value: 2, preview: true },
+          { value: 5, preview: false },
+        ])
+        setOpaqueValue(state, String(id), 55)
+        send()
+        expect(savedValue(stale)).toBe(2)
+        expect(saved()).toEqual([[2], [55]])
+        const autosaved = state.graph.serialize()
+        state.graph.clear()
+        state.graph.configure(autosaved)
+        send = reopen(state)
+        expect(saved()).toEqual([[2], [55]])
+        setOpaqueValue(state, String(id), 66)
+        send()
+        expect(saved()).toEqual([[2], [66]])
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930
+    it.for([
+      { label: 'an undo restoring', value: 2, sinks: [1, 2], previewOn: 2 },
+      {
+        label: 'an independent replacement of',
+        value: 5,
+        sinks: [1, 2, 5],
+        previewOn: 2,
+      },
+    ])(
+      'keeps the preview on its own sink after $label a deleted seed at its position',
+      ({ value, sinks, previewOn }) => {
+        const state = start(['positional_sink', 'positional_sink'], positional)
+        const lower = state.subgraph.nodes.find((n) => savedValue(n) === 2)!
+        mountPreview(lower, 0)
+        apply(
+          state,
+          { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+          1,
+        )
+        apply(
+          state,
+          {
+            op: 'add_node',
+            path: ['1'],
+            node_id: 8,
+            class_type: 'positional_sink',
+            pos: [...lower.pos],
+            node: {
+              id: 8,
+              type: 'positional_sink',
+              pos: [...lower.pos],
+              inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+              outputs: [],
+              widgets_values: [value],
+            },
+          },
+          2,
+        )
+        reopen(state)
+        const live = state.subgraph.nodes.filter(
+          (n) => n.type === 'positional_sink',
+        )
+        expect(live.map((n) => Number(savedValue(n)))).toEqual(
+          expect.arrayContaining(sinks),
+        )
+        expect(live).toHaveLength(sinks.length)
+        expect(
+          live
+            .filter((n) => n.widgets?.[0]?.name === '$$canvas-image-preview')
+            .map((n) => savedValue(n)),
+          'the preview stays on the sink whose output it shows',
+        ).toEqual([previewOn])
+      },
+    )
 
     it('does not adopt a previewing stale node whose saved value differs', () => {
       const state = start(['prompt', 'sink'], positional)
