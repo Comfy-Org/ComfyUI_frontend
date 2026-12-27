@@ -20,6 +20,7 @@ import { expect } from '@playwright/test'
 import type { Locator, Route, WebSocketRoute } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const ORIGINAL = 'Landscape Study'
@@ -697,3 +698,154 @@ test(
     await expect(panel.userMessageBubbles).toHaveText([PROMPT])
   },
 )
+
+const COPY_LINEAGE = 9
+const SECOND_COPY = 'Portrait Study Final'
+
+test.describe('with tab restore', () => {
+  test.use({ workflowSelectionSettings: { 'Comfy.Workflow.Persist': true } })
+  test.describe.configure({ timeout: 90_000 })
+
+  test(
+    'keeps the confirmed lineage of a copy reached by its own id across a second Save As and reload',
+    { tag: ['@cloud', '@agent'] },
+    async ({ page, workflowSelection, draft }) => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#pullrequestreview-6522274630
+      const { panel, topbar, chip, other, copyId, socket } = draft
+      const copyPath = `workflows/${COPY}.json`
+      const copyTab = topbar.getWorkflowTab(COPY)
+      const knownLineages: Array<number | null> = []
+      const answerSubscribes = (connection: WebSocketRoute) =>
+        connection.onMessage((raw) => {
+          const frame = JSON.parse(String(raw)) as {
+            type?: string
+            data?: { workflow_id?: string; known_lineage_seq?: number }
+          }
+          if (
+            frame.type !== 'doc_subscribe' ||
+            frame.data?.workflow_id !== copyId
+          )
+            return
+          knownLineages.push(frame.data.known_lineage_seq ?? null)
+          connection.send(
+            JSON.stringify({
+              type: 'doc_subscribed',
+              data: {
+                v: DOC_PROTOCOL_VERSION,
+                workflow_id: copyId,
+                ok: true,
+                seq: 1,
+                lineage_seq: COPY_LINEAGE,
+              },
+            }),
+          )
+        })
+      answerSubscribes(socket)
+      const copyDraftLineage = () =>
+        page.evaluate((path) => {
+          const draftStore = document
+            .getElementById('vue-app')
+            ?.__vue_app__?.config.globalProperties.$pinia._s.get(
+              'workflowDraftV2',
+            )
+          if (!draftStore)
+            throw new Error('workflow draft store is not mounted')
+          return draftStore.getDraft(path)?.lineage ?? null
+        }, copyPath)
+      const showCopyChat = async () => {
+        await topbar.getWorkflowTab(other).click()
+        await expect(topbar.getActiveTab()).toHaveText(other)
+        await copyTab.click()
+        await expect(topbar.getActiveTab()).toHaveText(COPY)
+        await expect(panel.userMessageBubbles).toContainText([PROMPT])
+      }
+
+      // The chip routes the copy's id to it; the chat stays on the
+      // original's Save As record.
+      await chip.click()
+      await expect(topbar.getActiveTab()).toHaveText(COPY)
+      await showCopyChat()
+
+      // A chat started on another tab names the copy as its workflow, and
+      // the turn then shows the copy. Its id still reaches the copy only
+      // through the chip's route.
+      const followUpMessageId = '5a0f3c2e-8d41-4b7a-9e6c-2f1d0b9a8c7e'
+      let followUpThreadId: string | undefined
+      await page.route('**/api/agent/threads/*/messages', (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        followUpThreadId = new URL(route.request().url()).pathname.split('/')[4]
+        return route.fulfill({
+          ...jsonRoute({
+            thread_id: followUpThreadId,
+            message_id: followUpMessageId,
+            workflow_id: copyId,
+          } satisfies AgentTurnAccepted),
+          status: 202,
+        })
+      })
+      await topbar.getWorkflowTab(other).click()
+      await expect(topbar.getActiveTab()).toHaveText(other)
+      await expect(panel.userMessageBubbles).toHaveCount(0)
+      await panel.sendMessage(FOLLOW_UP)
+      await expect.poll(() => followUpThreadId).toBeDefined()
+      socket.send(
+        JSON.stringify({
+          type: 'agent_active_tab',
+          data: { workflow_id: copyId },
+        }),
+      )
+      await expect(topbar.getActiveTab()).toHaveText(COPY)
+      await expect.poll(() => knownLineages.length).toBeGreaterThan(0)
+      socket.send(
+        JSON.stringify({
+          type: 'agent_message_done',
+          data: { message_id: followUpMessageId, thread_id: followUpThreadId },
+        }),
+      )
+      await expect(panel.stopButton).toHaveCount(0)
+
+      // Editing the copy writes its draft, which carries the lineage.
+      await page.evaluate(async () => {
+        const app = window.app!
+        app.rootGraph.add(window.LiteGraph!.createNode('Note'))
+        const workflow = (app.extensionManager as WorkspaceStore).workflow
+          .activeWorkflow
+        if (!workflow) throw new Error('Copy is not active')
+        workflow.changeTracker.checkState()
+      })
+      await expect
+        .poll(copyDraftLineage)
+        .toEqual({ workflowId: copyId, lineageSeq: COPY_LINEAGE })
+      await expect(topbar.tabs).toHaveCount(2)
+      await showCopyChat()
+
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#pullrequestreview-6522274630
+      // A second Save As takes the chat. After a reload, the first copy
+      // still holds the lineage it confirmed while it was only routed.
+      const saving = topbar.saveWorkflowAs(SECOND_COPY)
+      await expect
+        .poll(() => workflowSelection.savedPaths)
+        .toContain(`workflows/${SECOND_COPY}.json`)
+      workflowSelection.finishSave(true)
+      await saving
+      await expect(topbar.getActiveTab()).toHaveText(SECOND_COPY)
+
+      await page.routeWebSocket(AGENT_SOCKET_URL, answerSubscribes)
+      const beforeReload = knownLineages.length
+      await panel.reload()
+      await expect(topbar.getActiveTab()).toHaveText(SECOND_COPY)
+      await expect(panel.userMessageBubbles).toContainText([PROMPT])
+      await copyTab.click()
+      await expect(topbar.getActiveTab()).toHaveText(COPY)
+      expect(await copyDraftLineage()).toEqual({
+        workflowId: copyId,
+        lineageSeq: COPY_LINEAGE,
+      })
+      // A turn on the reopened copy recovers from the stored lineage.
+      await panel.sendMessage(FOLLOW_UP)
+      await expect
+        .poll(() => knownLineages.slice(beforeReload))
+        .toEqual([COPY_LINEAGE])
+    },
+  )
+})

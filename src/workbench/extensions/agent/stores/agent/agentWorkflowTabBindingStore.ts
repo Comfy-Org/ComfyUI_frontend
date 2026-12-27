@@ -704,8 +704,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           ...(saveAsSource && { saveAsSource }),
         },
       }
-      // The chat has left the copy, so its own ID no longer needs a route and
-      // can bind the copy directly. A rename then follows the binding.
       const { copyId } = record
       if (
         copyId === undefined ||
@@ -730,13 +728,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return recordFor(workflowId)?.followsSaveAs === true
     }
 
-    /**
-     * The workflow whose Save As record carries its chat on `tab`, only when
-     * that record was written for this document: the tab instance is the
-     * verified owner and its graph id matches the recorded one. A record
-     * without a graph id, or left at a path another document now occupies,
-     * proves nothing.
-     */
+    /** The workflow whose Save As record carries its chat on this document. */
     function saveAsCarrierFor(tab: ComfyWorkflow): string | undefined {
       const workflowId = recordIdFor(tab.path)
       if (workflowId === undefined || !isVerifiedOwner(workflowId, tab))
@@ -751,11 +743,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         : undefined
     }
 
-    /**
-     * Records the copy's own ID on the Save As record that carries its chat,
-     * so the copy stays reachable by that ID without a binding that would
-     * take the chat off the source's record.
-     */
+    /** Routes the copy's own id to its tab without moving the chat. */
     function routeSaveAsCopy(tab: ComfyWorkflow, copyId: string): void {
       const carrier = saveAsCarrierFor(tab)
       if (carrier === undefined || carrier === copyId) return
@@ -767,11 +755,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       }
     }
 
-    /**
-     * The open tab a Save As record routes `copyId` to. The tab must still
-     * be the record's verified instance with the recorded graph id, so a path
-     * alone never resolves the copy.
-     */
+    /** The open copy tab a verified Save As record routes `copyId` to. */
     function saveAsCopyTabFor(copyId: string): ComfyWorkflow | undefined {
       for (const [workflowId, record] of Object.entries(tabByWorkflow.value)) {
         if (record.copyId !== copyId) continue
@@ -794,9 +778,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         current?.followsSaveAs === true && current.tabPath === tabPath
       const workflow = workflows.getWorkflowByPath(tabPath)
       const graphId = workflow ? graphIdOf(workflow) : undefined
-      // The copy route proves itself by the recorded graph id, so it only
-      // survives a rebind of the same document. A replacement document at
-      // this path must not inherit the old copy's id.
       const copyId =
         keepsSaveAs &&
         workflow !== null &&
