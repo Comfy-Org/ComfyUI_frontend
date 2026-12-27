@@ -194,13 +194,6 @@ const sourceCategoryFilters: Record<string, (n: ComfyNodeDefImpl) => boolean> =
     [RootCategory.Custom]: isCustomNode,
   }
 
-/**
- * A filter backed by a plain predicate, so the category sidebar and root
- * filter bar selections can be applied inside NodeSearchService.searchNode —
- * i.e. BEFORE its `limit` slice. Filtering only after the slice makes nodes
- * ranked 65+ unreachable under any category.
- * See https://github.com/Comfy-Org/ComfyUI_frontend/issues/20696
- */
 class SelectionFilter extends OptionFilter<ComfyNodeDefImpl, string> {
   readonly predicate: (node: ComfyNodeDefImpl, value: string) => boolean
 
@@ -339,9 +332,6 @@ function onSelectCategory(category: RootCategoryId) {
   nextTick(() => searchInputRef.value?.focus())
 }
 
-// Selections from the root filter bar and the category sidebar, applied inside
-// searchNode so they narrow the full ranked list before the 64-result limit.
-// See https://github.com/Comfy-Org/ComfyUI_frontend/issues/20696
 const rootSelectionFilter = new SelectionFilter(
   'rootSelection',
   (node, root) => {
@@ -366,9 +356,6 @@ const rootSelectionFilter = new SelectionFilter(
 const categorySelectionFilter = new SelectionFilter(
   'categorySelection',
   (node, category) => {
-    // Same root-prefix normalization as getCategoryResults below: when a root
-    // filter is active the selected category carries the root prefix while
-    // node.category does not.
     const rootPrefix = rootFilter.value ? rootFilter.value + '/' : ''
     const categoryPath = category.startsWith(rootPrefix)
       ? category.slice(rootPrefix.length)

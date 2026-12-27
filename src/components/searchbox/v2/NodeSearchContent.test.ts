@@ -355,11 +355,6 @@ describe('NodeSearchContent', () => {
       const { user } = renderComponent()
       await clickFilterBarButton(user, 'Extensions')
 
-      // The sidebar wraps the root-filtered categories under a single group
-      // and emits autoExpand with the root key, so the selected category
-      // becomes the active root itself. In the searched path the category
-      // filter must stay off in that case, or its prefix normalization
-      // matches nothing and the whole root goes empty.
       const input = screen.getByRole('combobox')
       await user.type(input, 'Custom')
 
@@ -408,9 +403,6 @@ describe('NodeSearchContent', () => {
     })
 
     it('finds nodes in a selected category when more than 64 nodes match the query', async () => {
-      // 80 short-named filler nodes match the same query at the same tier and
-      // outrank the longer-named nodes below, pushing them past the 64-result
-      // limit. See https://github.com/Comfy-Org/ComfyUI_frontend/issues/20696
       const fillers = Array.from({ length: 80 }, (_, i) =>
         createMockNodeDef({
           name: `Layer${String(i).padStart(3, '0')}`,
