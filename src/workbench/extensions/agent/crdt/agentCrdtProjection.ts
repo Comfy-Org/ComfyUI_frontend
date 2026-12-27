@@ -54,6 +54,7 @@ interface BoundTarget {
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
   unreportedCreatedNodeIds: NodeId[]
+  unreportedRecovered: RemoteApplyContext[]
   deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
 }
 
@@ -420,6 +421,7 @@ export class AgentCrdtProjection {
       reportedPendingNodes: new Map(),
       failedProjections: [],
       unreportedCreatedNodeIds: [],
+      unreportedRecovered: [],
       deferred: 'none',
     })
   }
@@ -502,7 +504,7 @@ export class AgentCrdtProjection {
     let failureCount = 0
     let completed = false
     const stillFailing: FailedProjection[] = []
-    const recovered: RemoteApplyContext[] = []
+    const recovered = target.unreportedRecovered.splice(0)
     const queued = target.failedProjections.splice(0)
     let index = 0
     try {
@@ -531,7 +533,10 @@ export class AgentCrdtProjection {
       }
       completed = true
     } finally {
-      if (!completed) target.unreportedCreatedNodeIds.push(...createdNodeIds)
+      if (!completed) {
+        target.unreportedCreatedNodeIds.push(...createdNodeIds)
+        target.unreportedRecovered.push(...recovered)
+      }
       target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
     return { applied: true, createdNodeIds, failureCount, recovered }
@@ -623,6 +628,7 @@ export class AgentCrdtProjection {
     if (target) {
       target.failedProjections.length = 0
       target.unreportedCreatedNodeIds.length = 0
+      target.unreportedRecovered.length = 0
       target.deferred = 'none'
     }
     this.replacedLineages.add(workflowId)

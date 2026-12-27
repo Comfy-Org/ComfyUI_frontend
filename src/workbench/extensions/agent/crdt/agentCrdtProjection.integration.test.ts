@@ -742,6 +742,38 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
   })
 
+  it('reports a frame recovered before a later retry in the pass throws', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    vi.spyOn(graph, 'remove').mockImplementation(() => {
+      throw new Error('remove failed')
+    })
+    hostEdit(() => nodesMap(host).delete(String(source.id)))
+    hostEdit(() => nodesMap(host).delete(String(note.id)))
+    vi.mocked(graph.remove).mockRestore()
+
+    const apply = LiveGraphApplier.prototype.applyChanges
+    let attempt = 0
+    vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockImplementation(
+      function (this: LiveGraphApplier, ...args) {
+        if (++attempt === 2) throw new Error('retry threw')
+        return apply.apply(this, args)
+      },
+    )
+    expect(() => projection.retryFailed(WORKFLOW_ID)).toThrow('retry threw')
+    expect(graph.getNodeById(source.id)).toBeFalsy()
+
+    const outcome = projection.retryFailed(WORKFLOW_ID)
+    expect(outcome).toMatchObject({ failureCount: 0 })
+    expect(outcome?.recovered).toHaveLength(2)
+    expect(graph._nodes).toEqual([])
+    expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
+  })
+
   it('creates the groups an inserted workflow carries, placed with its nodes', () => {
     const { graph, source, note } = buildLiveGraph()
     source.setSize([200, 100])
