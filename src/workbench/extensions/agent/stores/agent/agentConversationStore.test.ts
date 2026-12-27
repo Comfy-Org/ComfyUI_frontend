@@ -7198,6 +7198,148 @@ describe('a canvas confirmation held across leaving the conversation', () => {
     expect(canvasConfirmed(store)).toBeUndefined()
   })
 
+  const inThread = (event: AgentChatEvent, owner: string): AgentChatEvent =>
+    chat({ ...event, data: { ...event.data, thread_id: owner } })
+
+  const toolOutcome = (
+    store: ReturnType<typeof useAgentConversationStore>,
+    callId: string,
+  ) => {
+    const part = store.messages
+      .flatMap((message) => message.parts)
+      .find((p) => p.type === 'tool' && p.callId === callId)
+    return part?.type === 'tool'
+      ? { state: part.state, canvasConfirmed: part.canvasConfirmed }
+      : 'missing'
+  }
+
+  it('keeps a live turn with the same id in another conversation when the parked operation lands', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.startTurn(T1)
+    store.ingest(inThread(delta('t1', 'Working on it'), 'other'))
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(store.messages).toHaveLength(1)
+    expect(store.messages[0].parts).toEqual([
+      expect.objectContaining({ type: 'text', text: 'Working on it' }),
+    ])
+    expect(store.messages[0].streaming).toBe(true)
+  })
+
+  it('still confirms the operation after another conversation parks a wait for the same turn id', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.startTurn(T1)
+    store.ingest(
+      inThread(
+        toolCall('t1', 'add_node', 'success', {
+          workflow_id: workflowId,
+          op_ids: ['op-other-thread'],
+        }),
+        'other',
+      ),
+    )
+    store.ingest(inThread(done('t1'), 'other'))
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('does not publish a deleted conversation into the one on screen', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store, 'other')
+    const shown = store.messages[0]
+    store.dropTurnsForThread('th')
+
+    expect(store.messages[0]).toBe(shown)
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  it('confirms the operation of a turn that finished while its conversation was in the background', () => {
+    const store = useAgentConversationStore()
+    store.setCanvasSyncGate(() => 'awaiting')
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'Add a node')
+    store.ingest(
+      toolCall('t1', 'add_node', 'success', {
+        workflow_id: workflowId,
+        op_ids: ['op-add'],
+      }),
+    )
+    store.stashActiveTurn()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.ingest(done('t1'))
+
+    store.setThreadId('th')
+    store.hydrate([])
+    store.resumeBackgroundTurn()
+    expect(canvasConfirmed(store)).toBeUndefined()
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('leaves unrelated tool calls as they were when the parked operation lands', () => {
+    const store = useAgentConversationStore()
+    store.setCanvasSyncGate(() => 'awaiting')
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.ingest(toolCall('t1', 'set_widget', 'success'))
+    store.ingest(
+      toolCall('t1', 'add_node', 'success', {
+        workflow_id: workflowId,
+        op_ids: ['op-add'],
+      }),
+    )
+    store.ingest(done('t1'))
+
+    store.reset()
+    const assistant = historyRow(2, 'assistant', 't1', 'Done', 't1')
+    assistant.content = {
+      text: 'Done',
+      tool_calls: [
+        {
+          id: 'audit-widget',
+          tool_call_id: 'call-set_widget',
+          tool_name: 'set_widget',
+          status: 'success',
+        },
+        {
+          id: 'audit-add',
+          tool_call_id: 'call-add_node',
+          tool_name: 'add_node',
+          status: 'success',
+        },
+      ],
+    }
+    store.setThreadId('th')
+    store.hydrate([historyRow(1, 'user', 't1', 'Edit it'), assistant])
+    const unrelatedBefore = toolOutcome(store, 'call-set_widget')
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(toolOutcome(store, 'call-add_node')).toEqual({
+      state: 'done',
+      canvasConfirmed: true,
+    })
+    expect(toolOutcome(store, 'call-set_widget')).toEqual(unrelatedBefore)
+  })
+
   it.for([
     {
       leave: 'deleting the conversation',

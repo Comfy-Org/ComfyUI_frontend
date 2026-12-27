@@ -149,6 +149,8 @@ export interface AgentEventTransport {
    * unrelated canvas activity can settle it.
    */
   releaseUncorrelatedCanvasSync: () => void
+  /** Call ids of the tool-call parts still held pending canvas catch-up. */
+  heldCanvasCallIds: () => string[]
   /**
    * Tears the transport down for a reason other than natural completion
    * (abort, drop, reset, hydrate). Flushes any tool-call parts held pending
@@ -328,6 +330,10 @@ export function createAgentEventTransport(
 
   function hasPendingCanvasSync(): boolean {
     return pendingCanvasSync.size > 0
+  }
+
+  function heldCanvasCallIds(): string[] {
+    return [...pendingCanvasSync.keys()].map((part) => part.callId)
   }
 
   function releaseUncorrelatedCanvasSync(): void {
@@ -892,6 +898,7 @@ export function createAgentEventTransport(
     settle,
     notifyCanvasCaughtUp,
     releaseUncorrelatedCanvasSync,
+    heldCanvasCallIds,
     hasPendingCanvasSync,
     dispose,
     retireAskPart,

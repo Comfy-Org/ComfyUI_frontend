@@ -193,6 +193,14 @@ interface BackgroundTurn {
   pendingAskIds: readonly string[]
 }
 
+interface ParkedCanvasWait {
+  threadId: string
+  turnId: TurnId
+  transport: AgentEventTransport
+  /** Held tool calls whose outcome has not been copied yet. */
+  callIds: Set<string>
+}
+
 export interface InterruptedTurn {
   readonly threadId: string
   readonly turnId: TurnId
@@ -479,17 +487,18 @@ function preserveToolOutcomes(
 }
 
 /**
- * Copies only the settled canvas outcome of `source`'s tool calls onto the
- * matching calls in `target`, leaving every other part as the conversation
- * now shows it.
+ * Copies the settled canvas outcome of the named tool calls in `source` onto
+ * the matching calls in `target`, leaving every other part as the
+ * conversation now shows it.
  */
 function withSettledCanvasParts(
   target: AssistantMessage,
   source: AssistantMessage,
+  callIds: ReadonlySet<string>,
 ): AssistantMessage {
   const settled = new Map(
     toolPartsOf(source.parts)
-      .filter((part) => part.state === 'done')
+      .filter((part) => part.state === 'done' && callIds.has(part.callId))
       .map((part) => [part.callId, part]),
   )
   const parts = target.parts.map((part) => {
@@ -675,14 +684,15 @@ export const useAgentConversationStore = defineStore(
       LiveTurn | null
     >()
     // Settled turns whose conversation the panel left (a tab switch, a
-    // reopened thread) while a tool call still waited for one exact canvas
-    // operation. Keyed by turn so only that conversation's copy of that turn
-    // is updated when the operation lands; deleting the thread or changing
-    // account disposes them instead.
-    const parkedCanvasTransports = new Map<
-      TurnId,
-      { threadId: string; transport: AgentEventTransport }
-    >()
+    // reopened thread, a turn that finished in the background) while a tool
+    // call still waited for one exact canvas operation. Keyed by the
+    // transport, so its emits are routed by who sent them rather than by a
+    // turn id another conversation can share; at most one entry per
+    // (thread, turn). Deleting the thread or changing account disposes them.
+    const parkedCanvasWaits = new Map<AgentEventTransport, ParkedCanvasWait>()
+    // Transports being torn down whose final flush must not be published:
+    // the conversation they belong to is being discarded or replaced.
+    const silencedTransports = new WeakSet<AgentEventTransport>()
     const backgroundTurns = shallowReactive(new Map<string, BackgroundTurn>())
     const activeBlankChatId = ref<string>(nextBlankChatId())
     const pendingSends = shallowReactive(new Map<string, PendingSend>())
@@ -853,10 +863,15 @@ export const useAgentConversationStore = defineStore(
       if (seed.episode > 0) turnWaitProgress.set(turnId, seed)
     }
 
-    function publishMessage(turnId: TurnId, message: AssistantMessage): void {
-      const parked = parkedCanvasTransports.get(turnId)
-      if (parked !== undefined && activeSlot.value?.turnId !== turnId) {
-        publishParkedCanvasSync(turnId, parked, message)
+    function publishMessage(
+      turnId: TurnId,
+      message: AssistantMessage,
+      emitter: AgentEventTransport,
+    ): void {
+      if (silencedTransports.has(emitter)) return
+      const parked = parkedCanvasWaits.get(emitter)
+      if (parked !== undefined) {
+        publishParkedCanvasSync(parked, message)
         return
       }
       rememberReportedCharge(turnId, message)
@@ -871,33 +886,88 @@ export const useAgentConversationStore = defineStore(
     }
 
     function publishParkedCanvasSync(
-      turnId: TurnId,
-      parked: { threadId: string; transport: AgentEventTransport },
+      parked: ParkedCanvasWait,
       snapshot: AssistantMessage,
     ): void {
-      const local = knownChats
-        .get(parked.threadId)
-        ?.localTurns.find((turn) => turn.turnId === turnId)
-      if (local) local.message = withSettledCanvasParts(local.message, snapshot)
-      if (threadId.value === parked.threadId) {
-        const index = messages.value.findIndex((m) => m.id === snapshot.id)
-        if (index >= 0)
-          messages.value[index] = withSettledCanvasParts(
-            messages.value[index],
-            snapshot,
+      // Each held call's outcome is copied once, in the emit that settled
+      // it; a later emit never rewrites a call that settled earlier.
+      const settling = new Set(
+        toolPartsOf(snapshot.parts)
+          .filter(
+            (part) => part.state === 'done' && parked.callIds.has(part.callId),
           )
+          .map((part) => part.callId),
+      )
+      for (const callId of settling) parked.callIds.delete(callId)
+      if (settling.size > 0) {
+        const local = knownChats
+          .get(parked.threadId)
+          ?.localTurns.find((turn) => turn.turnId === parked.turnId)
+        if (local)
+          local.message = withSettledCanvasParts(
+            local.message,
+            snapshot,
+            settling,
+          )
+        if (threadId.value === parked.threadId) {
+          const ids = new Set([snapshot.id, parked.turnId])
+          const hydratedId = hydratedTurnIds.get(parked.turnId)
+          if (hydratedId !== undefined) ids.add(hydratedId)
+          const index = messages.value.findIndex((m) => ids.has(m.id))
+          if (index >= 0)
+            messages.value[index] = withSettledCanvasParts(
+              messages.value[index],
+              snapshot,
+              settling,
+            )
+        }
       }
       if (!parked.transport.hasPendingCanvasSync())
-        parkedCanvasTransports.delete(turnId)
+        parkedCanvasWaits.delete(parked.transport)
+    }
+
+    function disposeQuietly(transport: AgentEventTransport): void {
+      silencedTransports.add(transport)
+      transport.dispose()
     }
 
     function disposeParkedCanvasTransports(targetThreadId?: string): void {
-      for (const [turnId, parked] of parkedCanvasTransports) {
+      for (const [transport, parked] of parkedCanvasWaits) {
         if (targetThreadId !== undefined && parked.threadId !== targetThreadId)
           continue
-        parkedCanvasTransports.delete(turnId)
-        parked.transport.dispose()
+        parkedCanvasWaits.delete(transport)
+        disposeQuietly(transport)
       }
+    }
+
+    /**
+     * Keeps a settled transport's correlated canvas waits reachable after its
+     * conversation left the panel. Waits that name no exact operation settle
+     * as not confirmed now. Returns false when nothing was left to wait for.
+     */
+    function parkCanvasWait(
+      owner: LiveTurn,
+      transport: AgentEventTransport,
+    ): boolean {
+      if (!transport.hasPendingCanvasSync()) return false
+      for (const [other, parked] of parkedCanvasWaits) {
+        if (
+          other === transport ||
+          parked.threadId !== owner.threadId ||
+          parked.turnId !== owner.messageId
+        )
+          continue
+        parkedCanvasWaits.delete(other)
+        disposeQuietly(other)
+      }
+      parkedCanvasWaits.set(transport, {
+        threadId: owner.threadId,
+        turnId: owner.messageId,
+        transport,
+        callIds: new Set(transport.heldCanvasCallIds()),
+      })
+      transport.releaseUncorrelatedCanvasSync()
+      return parkedCanvasWaits.has(transport)
     }
 
     function recordApprovalShown(
@@ -1998,9 +2068,9 @@ export const useAgentConversationStore = defineStore(
       )
       rememberThreadAttachmentNames(input.threadId, input.attachments)
       const message = createAssistantMessage(input.turnId)
-      const transport = createAgentEventTransport(
+      const transport: AgentEventTransport = createAgentEventTransport(
         message,
-        (snapshot) => publishMessage(input.turnId, snapshot),
+        (snapshot) => publishMessage(input.turnId, snapshot, transport),
         (workflowId) => canvasSyncGate(workflowId),
         () => canvasSyncOutcomeCount(),
         reportUndeliverableAskData,
@@ -2033,9 +2103,9 @@ export const useAgentConversationStore = defineStore(
     ): void {
       if (activeSlot.value) abortActiveTurn()
       const message = createAssistantMessage(turnId)
-      const transport = createAgentEventTransport(
+      const transport: AgentEventTransport = createAgentEventTransport(
         message,
-        (snapshot) => publishMessage(turnId, snapshot),
+        (snapshot) => publishMessage(turnId, snapshot, transport),
         (workflowId) => canvasSyncGate(workflowId),
         () => canvasSyncOutcomeCount(),
         reportUndeliverableAskData,
@@ -2302,10 +2372,10 @@ export const useAgentConversationStore = defineStore(
         if (!settledTransport.hasPendingCanvasSync())
           settledActiveTransports.delete(settledTransport)
       }
-      for (const [turnId, parked] of parkedCanvasTransports) {
-        parked.transport.notifyCanvasCaughtUp(evidence)
-        if (!parked.transport.hasPendingCanvasSync())
-          parkedCanvasTransports.delete(turnId)
+      for (const transport of parkedCanvasWaits.keys()) {
+        transport.notifyCanvasCaughtUp(evidence)
+        if (!transport.hasPendingCanvasSync())
+          parkedCanvasWaits.delete(transport)
       }
       for (const entry of backgroundTurns.values())
         entry.transport.notifyCanvasCaughtUp(evidence)
@@ -2479,7 +2549,16 @@ export const useAgentConversationStore = defineStore(
         'settled-turn',
         'settled',
       )
-      entry.transport.dispose()
+      // A turn that finished while its conversation was in the background can
+      // still be waiting for its canvas operation; disposing it here would
+      // settle that wait as not confirmed before the operation lands.
+      if (
+        !parkCanvasWait(
+          { threadId: entry.threadId, messageId: entry.messageId },
+          entry.transport,
+        )
+      )
+        entry.transport.dispose()
       revokeUnownedBlobPreviews(
         entry.attachments,
         collectOwnedBlobPreviews(true),
@@ -2940,17 +3019,12 @@ export const useAgentConversationStore = defineStore(
         rememberWaitEpisode(activeSlot.value.turnId, activeSlot.value.transport)
       activeSlot.value?.transport.dispose()
       for (const [settledTransport, owner] of settledActiveTransports) {
-        if (keepCanvasWaits && owner !== null) {
-          settledTransport.releaseUncorrelatedCanvasSync()
-          if (settledTransport.hasPendingCanvasSync()) {
-            parkedCanvasTransports.get(owner.messageId)?.transport.dispose()
-            parkedCanvasTransports.set(owner.messageId, {
-              threadId: owner.threadId,
-              transport: settledTransport,
-            })
-            continue
-          }
-        }
+        if (
+          keepCanvasWaits &&
+          owner !== null &&
+          parkCanvasWait(owner, settledTransport)
+        )
+          continue
         settledTransport.dispose()
       }
       settledActiveTransports.clear()
@@ -3208,21 +3282,22 @@ export const useAgentConversationStore = defineStore(
         settleLiveMessage(pending.message)
         turnWaitProgress.delete(pending.messageId)
       } else if (pending) {
+        const transport: AgentEventTransport = createAgentEventTransport(
+          pending.message,
+          (snapshot) => publishMessage(pending.messageId, snapshot, transport),
+          (workflowId) => canvasSyncGate(workflowId),
+          () => canvasSyncOutcomeCount(),
+          reportUndeliverableAskData,
+          undefined,
+          waitEpisodeSeedFor(pending.messageId),
+        )
         activeSlot.value = {
           origin: 'snapshot',
           turnId: pending.messageId,
           index: messages.value.indexOf(pending.message),
           threadId: threadId.value,
           message: pending.message,
-          transport: createAgentEventTransport(
-            pending.message,
-            (snapshot) => publishMessage(pending.messageId, snapshot),
-            (workflowId) => canvasSyncGate(workflowId),
-            () => canvasSyncOutcomeCount(),
-            reportUndeliverableAskData,
-            undefined,
-            waitEpisodeSeedFor(pending.messageId),
-          ),
+          transport,
           tab:
             replacedSlot !== null && replacedSlot.turnId === pending.messageId
               ? replacedSlot.tab

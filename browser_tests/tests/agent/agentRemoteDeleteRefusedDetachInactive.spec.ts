@@ -169,10 +169,10 @@ async function runTwoBackgroundDetachCycles(
 }
 
 /**
- * A successful agent delete whose turn has finished while a view inside the
- * definition still refuses it, so the panel shows it as not yet confirmed.
+ * A successful agent delete reported while a view inside the definition still
+ * refuses it. The turn has not finished yet.
  */
-async function holdUnconfirmedDelete(page: Page, agentFlagEnabled: boolean) {
+async function holdRefusedDelete(page: Page, agentFlagEnabled: boolean) {
   const host = agentSubgraphHostDoc()
   const socket = new AgentFollowerHostSocket(
     page,
@@ -219,12 +219,23 @@ async function holdUnconfirmedDelete(page: Page, agentFlagEnabled: boolean) {
       message_id: MESSAGE_ID,
     },
   })
-  socket.send({
-    type: 'agent_message_done',
-    data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
-  })
-  await expect(notConfirmed).toBeVisible()
-  return { nodes, hostNode, notConfirmed, worked }
+  const finishTurn = () =>
+    socket.send({
+      type: 'agent_message_done',
+      data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
+    })
+  return { nodes, hostNode, notConfirmed, worked, finishTurn }
+}
+
+/**
+ * A successful agent delete whose turn has finished while a view inside the
+ * definition still refuses it, so the panel shows it as not yet confirmed.
+ */
+async function holdUnconfirmedDelete(page: Page, agentFlagEnabled: boolean) {
+  const held = await holdRefusedDelete(page, agentFlagEnabled)
+  held.finishTurn()
+  await expect(held.notConfirmed).toBeVisible()
+  return held
 }
 
 test.describe(
@@ -293,6 +304,39 @@ test.describe(
       await test.step('open another workflow and return while the view still refuses', async () => {
         await topbar.newWorkflowButton.click()
         await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        const attempts = await leaveAttempts(page)
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect.poll(() => leaveAttempts(page)).toBeGreaterThan(attempts)
+        await expect(held.hostNode).toBeVisible()
+        await expect(held.notConfirmed).toBeVisible()
+      })
+
+      await test.step('closing the refusing view confirms the deletion', async () => {
+        await closeStuckView(page)
+        await expect(held.hostNode).toBeHidden()
+        await expect(held.nodes.nodes).toHaveCount(0)
+        await expect(held.worked).toBeVisible({ timeout: 10_000 })
+        await expect(held.notConfirmed).toHaveCount(0)
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118
+    test('the delete tool call settles as confirmed when its turn finished on another tab', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const held = await holdRefusedDelete(page, agentFlagEnabled)
+      const topbar = new Topbar(page)
+
+      await test.step('the turn finishes while another workflow is open', async () => {
+        await topbar.newWorkflowButton.click()
+        await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        held.finishTurn()
+      })
+
+      await test.step('returning shows the deletion still waiting for the canvas', async () => {
         const attempts = await leaveAttempts(page)
         await topbar.getTab(0).click()
         await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
