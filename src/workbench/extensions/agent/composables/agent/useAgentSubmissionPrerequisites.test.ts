@@ -132,6 +132,7 @@ describe('useAgentSubmissionPrerequisites', () => {
           withConsent,
         } = setup()
         Object.assign(consentStore, { accepted: false })
+        await Promise.resolve()
         withConsent.mockImplementation(async (_trigger, _onAccept, hooks) => {
           hooks?.onExit?.(exit)
         })
@@ -140,6 +141,7 @@ describe('useAgentSubmissionPrerequisites', () => {
         await expect(
           prerequisites.ensureSendAllowed(id, 'client-1', () => true),
         ).resolves.toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(true)
         expect(sendGates.end).toHaveBeenCalledWith(
           { gate: 'consent', outcome: 'dropped', reason: exit },
           'client-1',
@@ -161,6 +163,11 @@ describe('useAgentSubmissionPrerequisites', () => {
           prerequisites.ensureSendAllowed(undefined, 'queued', () => true),
         ).resolves.toBe(false)
         expect(prerequisites.consentSkipped.value).toBe(visible)
+        expect(prerequisites.queuedConsentSkipped.value).toBe(true)
+        Object.assign(consentStore, { identity: 'user-b' })
+        await Promise.resolve()
+        expect(prerequisites.queuedConsentSkipped.value).toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(false)
       },
     )
 

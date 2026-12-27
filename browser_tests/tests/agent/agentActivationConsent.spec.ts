@@ -77,7 +77,11 @@ test.describe(
       await expect(agentPanel.userMessageBubbles).toHaveText([
         'Build a product photo workflow',
       ])
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5065034224
       await page.keyboard.press('Escape')
+      await expect(
+        agentPanel.root.getByText(enMessages.agent.consent.skippedSend),
+      ).toBeVisible()
 
       await expect(dialog).toHaveCount(0)
       expect(postedMessages).toHaveLength(0)
@@ -476,7 +480,7 @@ savedChatTest.describe('Saved chat consent', { tag: ['@cloud', '@ui'] }, () => {
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
       await expect(agentPanel.composer).toHaveText('Another request')
-      await expect(notice).toHaveCount(0)
+      await expect(notice).toBeVisible()
       await agentPanel.sendButton.click()
       await dialog
         .getByRole('button', { name: enMessages.agent.consent.reject })

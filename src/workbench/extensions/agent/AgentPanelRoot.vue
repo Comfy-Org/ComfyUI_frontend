@@ -1556,6 +1556,7 @@ function onCopyMarkdown(id: string): void {
 
 const {
   consentSkipped,
+  queuedConsentSkipped,
   ensureSendAllowed,
   ensureRetryAllowed,
   sendWithFundsRecheck,
@@ -1777,12 +1778,14 @@ watch(
   chatDrafts.draftKey,
   () => {
     consentSkipped.value = false
+    queuedConsentSkipped.value = false
   },
   { flush: 'sync' },
 )
 
 function resetComposerForChatSwitch(): void {
   consentSkipped.value = false
+  queuedConsentSkipped.value = false
   dropProvisionalTitleUnlessPending()
   const canceled = composerStore.cancelGateHold()
   if (canceled !== null)
@@ -2358,7 +2361,10 @@ watch(
         />
       </template>
       <template #composerNotice>
-        <AgentConsentSkippedNotice :visible="consentSkipped" />
+        <AgentConsentSkippedNotice
+          :visible="consentSkipped"
+          :queued="queuedConsentSkipped"
+        />
         <AgentErrorReportUnavailableNotice
           :visible="composerStore.errorReportMissing"
         />
