@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { AgentMessage, DocResetFrame } from '@comfyorg/ingest-types'
+import type {
+  AgentMessage,
+  DocResetFrame,
+  WorkflowResponse,
+} from '@comfyorg/ingest-types'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -659,6 +663,19 @@ function prunedTurnHistory(): AgentMessage[] {
 function serverHistoryRoute() {
   const state = { served: false }
   const route = async (page: Page) => {
+    // History checks the draft by id. A 404 here marks the target unavailable
+    // and detaches the follower before the refusing view can close.
+    const workflow: WorkflowResponse = {
+      id: AGENT_SUBGRAPH_WORKFLOW_ID,
+      name: 'Unsaved Workflow',
+      created_at: '2026-09-01T00:00:00Z',
+      updated_at: '2026-09-01T00:00:00Z',
+      created_by: 'test-user-e2e',
+      latest_version: 1,
+    }
+    await page.route(`**/api/workflows/${workflow.id}`, (r) =>
+      r.fulfill(jsonRoute(workflow)),
+    )
     await page.route('**/api/agent/threads?*', (r) =>
       r.fulfill(
         jsonRoute(
@@ -916,6 +933,9 @@ test.describe(
         await held.agentPanel.newChatButton.click()
         await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
         await expect(held.worked).toBeVisible({ timeout: 10_000 })
+        await expect(
+          page.getByText(enMessages.agent.targetWorkflowUnavailable),
+        ).toBeHidden()
       })
 
       await test.step('the wait goes stale while the view still refuses', async () => {
