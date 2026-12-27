@@ -482,6 +482,7 @@ export function readInteriorNodeStampEntries(
   if (targets.length === 0) return { byDefinition, unattributed }
   const interiorTypes = readSubgraphInteriorTypes(doc)
   const stamps = doc.getMap<unknown>('__stamps')
+  const keys = new Map<string, Map<string, string[]>>()
   for (const [path, id] of targets) {
     const key = JSON.stringify(['node', path, id])
     const entry: InteriorNodeStamp = {
@@ -498,8 +499,128 @@ export function readInteriorNodeStampEntries(
     const byId = byDefinition.get(host) ?? new Map<string, InteriorNodeStamp>()
     byId.set(id, laterStampEntry(byId.get(id), entry))
     byDefinition.set(host, byId)
+    const keysById = keys.get(host) ?? new Map<string, string[]>()
+    keysById.set(id, [...(keysById.get(id) ?? []), key])
+    keys.set(host, keysById)
+  }
+  const history = new DocHistory(doc)
+  for (const [host, byId] of byDefinition) {
+    const nodes = findDefinitionInDoc(doc, host)?.get('nodes')
+    for (const [id, entry] of byId) {
+      const by = history.presenceEndingWrite(
+        nodes,
+        id,
+        keys.get(host)?.get(id) ?? [],
+        entry.by,
+      )
+      if (by) byId.set(id, { ...entry, by })
+    }
   }
   return { byDefinition, unattributed }
+}
+
+/** The `__applied` record `applyOps` writes last in each op's transaction. */
+const APPLIED_ROOT = '__applied'
+
+type StoreItem = Y.Item & { left: StoreItem | null }
+
+/**
+ * Where each applied op ends in the document history, per Yjs client.
+ * `applyOps` applies each op in its own transaction and records its `op_id`
+ * in `__applied` as that transaction's last write, so two writes of one client
+ * belong to the same op when no record lies between them.
+ */
+export class DocHistory {
+  private readonly ends = new Map<number, number[]>()
+
+  constructor(private readonly doc: Y.Doc) {
+    for (const item of doc.getMap<unknown>(APPLIED_ROOT)._map.values()) {
+      const list = this.ends.get(item.id.client) ?? []
+      list.push(item.id.clock)
+      this.ends.set(item.id.client, list)
+    }
+    for (const list of this.ends.values()) list.sort((a, b) => a - b)
+  }
+
+  /** The op that wrote `client`'s `clock`, or undefined outside any op. */
+  private opOf(client: number, clock: number): number | undefined {
+    const ends = this.ends.get(client)
+    if (!ends) return undefined
+    let [low, high] = [0, ends.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (ends[middle] < clock) low = middle + 1
+      else high = middle
+    }
+    return low < ends.length ? low : undefined
+  }
+
+  /** Every clock one entry of `map` at `key` was written at, newest first. */
+  private *writes(
+    map: Y.Map<unknown>,
+    key: string,
+  ): Generator<{ client: number; clock: number }> {
+    for (
+      let item = map._map.get(key) as StoreItem | undefined;
+      item;
+      item = item.left ?? undefined
+    ) {
+      if (item.parentSub !== key) continue
+      for (let offset = item.length - 1; offset >= 0; offset -= 1)
+        yield { client: item.id.client, clock: item.id.clock + offset }
+    }
+  }
+
+  /** Whether `client` wrote the document's mint before its first op. */
+  private mintedBefore(client: number, firstEnd: number): boolean {
+    const meta = this.doc.getMap<unknown>('meta')
+    for (const write of this.writes(meta, 'schema_version'))
+      if (write.client === client && write.clock < firstEnd) return true
+    return false
+  }
+
+  /**
+   * The write that recorded the deletion ending node `id`'s latest presence in
+   * `nodes`, among the writes of `last`'s client to the deletion stamps
+   * `keys`: the earliest one after that client's latest entry for `id`, made
+   * by an op other than the one that wrote that entry. Deleting a node that is
+   * already gone rewrites its stamp and removes nothing, so the stamp's last
+   * writer can be a write the batch made after the deletion that counts.
+   *
+   * Undefined when the history cannot tell, which leaves the caller on the
+   * last writer: when that entry is another client's, or when it precedes the
+   * client's first op on a client that minted the document, since an entry the
+   * mint wrote and one the first op added look the same.
+   */
+  presenceEndingWrite(
+    nodes: unknown,
+    id: string,
+    keys: readonly string[],
+    last: Y.ID | undefined,
+  ): Y.ID | undefined {
+    if (!last || !(nodes instanceof Y.Map)) return undefined
+    const entry = nodes._map.get(id)
+    if (!entry?.deleted || entry.id.client !== last.client) return undefined
+    const client = last.client
+    const ends = this.ends.get(client)
+    if (!ends) return undefined
+    const added = entry.id.clock + entry.length - 1
+    const addedBy = this.opOf(client, added)
+    const stamps = this.doc.getMap<unknown>('__stamps')
+    const later = new Map<number, number>()
+    for (const key of keys)
+      for (const write of this.writes(stamps, key)) {
+        if (write.client !== client || write.clock <= added) continue
+        const op = this.opOf(client, write.clock)
+        if (op === undefined) continue
+        later.set(op, Math.min(later.get(op) ?? write.clock, write.clock))
+      }
+    if (addedBy === 0 && later.has(0) && this.mintedBefore(client, ends[0]))
+      return later.size === 1 ? Y.createID(client, later.get(0)!) : undefined
+    later.delete(addedBy ?? -1)
+    if (later.size === 0) return undefined
+    return Y.createID(client, Math.min(...later.values()))
+  }
 }
 
 /** Whether `stamp` was written before the root instance's current addition. */

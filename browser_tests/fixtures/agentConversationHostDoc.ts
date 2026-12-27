@@ -211,6 +211,42 @@ export class HostDoc {
     return this.applyMinted(this.mint(operations))
   }
 
+  /**
+   * Applies one batch whose op ids are fixed, so the order the applier's
+   * equal-counter tie-break gives them is chosen by the test. Accepts the
+   * applier's `no-op` and `lww-dropped` outcomes, which a host relays too.
+   */
+  applyWithOpIds(
+    operations: RecordedGraphOperation[],
+    opIds: readonly string[],
+  ): { frame: HostFrame; update: Uint8Array; outcomes: string[] } {
+    const ops = this.mint(operations).map((op, index) => ({
+      ...op,
+      op_id: opIds[index] ?? op.op_id,
+    }))
+    const before = Y.encodeStateVector(this.doc)
+    const result = applyOps(this.doc, ops, this.catalog)
+    const outcomes = result.outcomes.map((o) => o.outcome)
+    if (outcomes.includes('rejected'))
+      throw new Error(`batch rejected: ${JSON.stringify(result.outcomes)}`)
+    this.seq += 1
+    const update = Y.encodeStateAsUpdate(this.doc, before)
+    return {
+      frame: this.updateFrame(
+        update,
+        HOST_ACTOR,
+        ops.map((op) => op.op_id),
+      ),
+      update,
+      outcomes,
+    }
+  }
+
+  /** The full document update, for delivering it to a fresh replica. */
+  fullUpdate(): Uint8Array {
+    return Y.encodeStateAsUpdate(this.doc)
+  }
+
   private mint(operations: RecordedGraphOperation[]) {
     return mintWireOps(operations as GraphOperation[], {
       actor: HOST_ACTOR,

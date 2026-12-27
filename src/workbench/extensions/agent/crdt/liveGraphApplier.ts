@@ -94,6 +94,7 @@ import {
   readDocPromotedWidgets,
   laterStampEntry,
   readInteriorNodeStampEntries,
+  DocHistory,
   readReaddedInteriors,
   readReaddedPositionalInteriors,
   readRemovedSubgraphInteriors,
@@ -5869,9 +5870,13 @@ function removedOutside(
   const offer = (id: string, entry: InteriorNodeStamp | undefined) => {
     if (entry) latest.set(id, laterStampEntry(latest.get(id), entry))
   }
-  for (const id of removedKeys(nodesMap(doc))) {
+  const history = new DocHistory(doc)
+  const rootNodes = nodesMap(doc)
+  for (const id of removedKeys(rootNodes)) {
     const key = JSON.stringify(['node', id])
-    offer(id, { stamp: stamps.get(key), key, by: stamps._map.get(key)?.id })
+    const last = stamps._map.get(key)?.id
+    const by = history.presenceEndingWrite(rootNodes, id, [key], last) ?? last
+    offer(id, { stamp: stamps.get(key), key, by })
   }
   const { byDefinition, unattributed } = readInteriorNodeStampEntries(doc)
   const own = removed.get(definitionId)?.nodes

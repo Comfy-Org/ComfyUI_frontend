@@ -18,6 +18,7 @@ import * as Y from 'yjs'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import {
+  DocHistory,
   docAddsInteriorThroughHost,
   docFeedsInteriorInputFromIo,
   docHoldsInteriorNode,
@@ -1512,5 +1513,106 @@ describe('resolveBoundaryInput', () => {
     expect(
       resolve({ doc, definitionId: inner.id, index: 0, slots: [first] }),
     ).toBeUndefined()
+  })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
+describe('DocHistory.presenceEndingWrite', () => {
+  const ACTOR = 'human:test:tab'
+  const envelope = (opId: string, counter = 9) => ({
+    op_id: opId.repeat(32),
+    actor: ACTOR,
+    base_version: counter,
+    stamp: [counter, ACTOR] as [number, string],
+  })
+  const remove = (opId: string) => ({
+    op: 'delete_node' as const,
+    node_id: 50,
+    removed_links: [],
+    ...envelope(opId),
+  })
+  const add = (id: number, opId: string, counter = 9) => ({
+    op: 'add_node' as const,
+    node_id: id,
+    class_type: 'dummy',
+    pos: [0, 0],
+    node: { id, type: 'dummy', pos: [0, 0], widgets_values: [] },
+    ...envelope(opId, counter),
+  })
+  const KEY = JSON.stringify(['node', '50'])
+  const read = (doc: Y.Doc) => {
+    const last = doc.getMap<unknown>('__stamps')._map.get(KEY)?.id
+    const added = nodesMap(doc)._map.get('60')?.id
+    const ended = new DocHistory(doc).presenceEndingWrite(
+      nodesMap(doc),
+      '50',
+      [KEY],
+      last,
+    )
+    return { last, added, ended }
+  }
+
+  // The node is added by an op that is not the document's first, which is
+  // what lets the history tell that op from the mint.
+  const added50 = () => {
+    const doc = mint({ nodes: [], links: [] }, CATALOG)
+    applyOps(doc, [add(70, '7', 1)], CATALOG)
+    applyOps(doc, [add(50, '5', 2)], CATALOG)
+    return doc
+  }
+
+  it.for([
+    {
+      label: 'a later',
+      ids: ['1', '2', '3'],
+      repeat: 'no-op',
+      lastAfterAdd: true,
+    },
+    {
+      label: 'an earlier',
+      ids: ['2', '3', '1'],
+      repeat: 'lww-dropped',
+      lastAfterAdd: false,
+    },
+  ])(
+    'places a deletion repeated with $label op id where the first one ran',
+    ({ ids: [first, middle, again], repeat, lastAfterAdd }) => {
+      const doc = added50()
+      const result = applyOps(
+        doc,
+        [remove(first), add(60, middle), remove(again)],
+        CATALOG,
+      )
+      expect(outcomesOf(result)).toEqual(['applied', 'applied', repeat])
+      const { last, added, ended } = read(doc)
+      assert(last && added && ended)
+      expect(ended.clock).toBeLessThan(added.clock)
+      expect(last.clock > added.clock).toBe(lastAfterAdd)
+      const copy = new Y.Doc()
+      Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc))
+      expect(read(copy)).toEqual(read(doc))
+    },
+  )
+
+  it("does not take an addition's own stamp for the deletion", () => {
+    const doc = added50()
+    applyOps(doc, [add(60, '2'), remove('3')], CATALOG)
+    const { added, ended } = read(doc)
+    assert(added && ended)
+    expect(ended.clock).toBeGreaterThan(added.clock)
+  })
+
+  it('takes the first op for the deletion of a minted node when nothing deletes it later', () => {
+    const doc = mint({ nodes: [{ id: 50, type: 'dummy' }], links: [] }, CATALOG)
+    applyOps(doc, [remove('1'), add(60, '2')], CATALOG)
+    const { added, ended } = read(doc)
+    assert(added && ended)
+    expect(ended.clock).toBeLessThan(added.clock)
+  })
+
+  it('cannot tell a minted node deleted twice from one the first op added', () => {
+    const doc = mint({ nodes: [{ id: 50, type: 'dummy' }], links: [] }, CATALOG)
+    applyOps(doc, [remove('1'), add(60, '2'), remove('3')], CATALOG)
+    expect(read(doc).ended).toBeUndefined()
   })
 })

@@ -26,6 +26,7 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import * as Y from 'yjs'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -264,6 +265,58 @@ function applyFrames(
   frames: readonly Parameters<HostDoc['apply']>[0][],
 ): void {
   for (const ops of frames) host.apply(ops)
+}
+
+type SinkStep = Parameters<HostDoc['apply']>[0] | ((host: HostDoc) => void)
+
+/** Applies each step: a batch of ops as its own host frame, or a callback. */
+function applySteps(host: HostDoc, steps: readonly SinkStep[]): void {
+  for (const step of steps)
+    if (typeof step === 'function') step(host)
+    else host.apply(step)
+}
+
+interface FixedBatch {
+  ids: string[]
+  outcomes: string[]
+  /** Whether the deletion stamp's last writer comes after the add's order stamp. */
+  removalWrittenLast: boolean
+}
+
+/**
+ * Applies `ops` as one batch with fixed op ids, then reads the writers of the
+ * deletion stamp `removalKey` and the order stamp `orderKey` on two replicas
+ * that receive the batch after and before the rest of the history.
+ */
+function applyFixedBatch(
+  host: HostDoc,
+  ops: Parameters<HostDoc['apply']>[0],
+  batch: FixedBatch,
+  [removalKey, orderKey]: readonly [string, string],
+): void {
+  const prior = host.fullUpdate()
+  const { update, outcomes } = host.applyWithOpIds(ops, batch.ids)
+  expect(outcomes).toEqual(batch.outcomes)
+  const replicas = [
+    [prior, update],
+    [update, prior],
+  ].map((updates) => {
+    const replica = new Y.Doc()
+    for (const next of updates) Y.applyUpdate(replica, next)
+    const stamps = replica.getMap<unknown>('__stamps')
+    return {
+      removal: stamps._map.get(removalKey)?.id,
+      order: stamps._map.get(orderKey)?.id,
+    }
+  })
+  expect(replicas[1]).toEqual(replicas[0])
+  const { removal, order } = replicas[0]
+  expect(
+    removal !== undefined &&
+      order !== undefined &&
+      removal.client === order.client &&
+      removal.clock > order.clock,
+  ).toBe(batch.removalWrittenLast)
 }
 
 function feedSink(host: HostDoc, sinkId: number, linkId: number): HostFrame {
@@ -919,6 +972,8 @@ test.describe(
       remove: SinkFrames
       tail: SinkFrames
       dropDeleter: SinkFrames
+      deleteTwice: (batch: FixedBatch) => SinkStep
+      addTwice: (batch: FixedBatch) => SinkStep
     }
     const paired = (fed: boolean) => [
       { pos: round(UPPER_POS), stale: false, fed: false },
@@ -960,7 +1015,66 @@ test.describe(
         steps: (s: SinkSteps) => [[...s.remove[0], ...s.add[0]], ...s.tail],
         layout: keptApart,
       },
-    ])
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
+      // The batch repeats the deletion after the add. The repeat finds no node,
+      // so it changes nothing but the deletion's stamp, and only when its op id
+      // orders after the first deletion's.
+      {
+        arm: 'deleted it in the batch that adds the sink, then again with a later op id',
+        steps: (s: SinkSteps) => [
+          s.deleteTwice({
+            ids: ['1'.repeat(32), '2'.repeat(32), '3'.repeat(32)],
+            outcomes: ['applied', 'applied', 'no-op'],
+            removalWrittenLast: true,
+          }),
+          ...s.tail,
+        ],
+        layout: keptApart,
+      },
+      {
+        arm: 'deleted it in the batch that adds the sink, then again with an earlier op id',
+        steps: (s: SinkSteps) => [
+          s.deleteTwice({
+            ids: ['2'.repeat(32), '3'.repeat(32), '1'.repeat(32)],
+            outcomes: ['applied', 'applied', 'lww-dropped'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: keptApart,
+      },
+      // The batch adds the sink before the deletion and again after it. The
+      // second add replaces a sink that is still there, and wins only when its
+      // op id orders after the first add's.
+      {
+        arm: 'deleted it between two adds of the sink, the second with a later op id',
+        steps: (s: SinkSteps) => [
+          s.addTwice({
+            ids: ['1'.repeat(32), '2'.repeat(32), '3'.repeat(32)],
+            outcomes: ['applied', 'applied', 'applied'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: paired,
+      },
+      {
+        arm: 'deleted it between two adds of the sink, the second with an earlier op id',
+        steps: (s: SinkSteps) => [
+          s.addTwice({
+            ids: ['3'.repeat(32), '2'.repeat(32), '1'.repeat(32)],
+            outcomes: ['applied', 'applied', 'lww-dropped'],
+            removalWrittenLast: true,
+          }),
+          ...s.tail,
+        ],
+        layout: paired,
+      },
+    ] as {
+      arm: string
+      steps: (s: SinkSteps) => SinkStep[]
+      layout: typeof paired
+    }[])
       test(`a renumbered sink is paired only when the other subgraph that held its id ${arm}`, async ({
         browser,
         agentFlagEnabled,
@@ -1057,8 +1171,16 @@ test.describe(
         ]
         const rootSink = structuredClone(record(LOWER_ID))
         Object.assign(rootSink, { id: SINK_ID, inputs: [], outputs: [] })
-        applyFrames(doc, [
-          ...frames,
+        const stampKeys = [
+          JSON.stringify(['node', ['60'], String(SINK_ID)]),
+          JSON.stringify([
+            'interior_node_order',
+            minted.definitions.subgraphs[0].id,
+            String(SINK_ID),
+          ]),
+        ] as const
+        applySteps(doc, [
+          ...(frames as SinkFrames),
           ...steps({
             rootBefore: [
               [
@@ -1076,6 +1198,20 @@ test.describe(
             remove: [[removeOther('60')]],
             tail: [[addInstance(61)]],
             dropDeleter: [[removeInstance(60)]],
+            deleteTwice: (batch) => (host) =>
+              applyFixedBatch(
+                host,
+                [removeOther('60'), added, removeOther('60')],
+                batch,
+                stampKeys,
+              ),
+            addTwice: (batch) => (host) =>
+              applyFixedBatch(
+                host,
+                [added, removeOther('60'), structuredClone(added)],
+                batch,
+                stampKeys,
+              ),
           }),
         ])
         const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
