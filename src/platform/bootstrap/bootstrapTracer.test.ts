@@ -645,7 +645,7 @@ describe('bootstrapTracer', () => {
       const telemetry = sharedUseTelemetry()
       assert.exists(telemetry)
       const tracer = new BootstrapTracer()
-      tracer.recordCustomLoad(mode, count)
+      tracer.recordCustomLoad(mode, count, new AbortController().signal)
       tracer.armWatchdog(30_000)
       await vi.advanceTimersByTimeAsync(30_000)
       tracer.complete()
@@ -664,6 +664,25 @@ describe('bootstrapTracer', () => {
       ])
     },
   )
+
+  it('ignores a custom-load selection from a superseded editor', () => {
+    const telemetry = sharedUseTelemetry()
+    assert.exists(telemetry)
+    const tracer = new BootstrapTracer()
+    const staleEditor = new AbortController()
+
+    tracer.recordCustomLoad('parallel', 1, new AbortController().signal)
+    staleEditor.abort()
+    tracer.recordCustomLoad('deadline', 21, staleEditor.signal)
+    tracer.complete()
+
+    expect(telemetry.trackBootstrapComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        custom_load_mode: 'parallel',
+        custom_script_count_bucket: '1-5',
+      }),
+    )
+  })
 
   it('still reports the terminal row after a watchdog row', async () => {
     const telemetry = sharedUseTelemetry()

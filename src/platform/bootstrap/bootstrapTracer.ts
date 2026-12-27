@@ -250,7 +250,12 @@ export class BootstrapTracer {
   private _hidden = new HiddenTimeMeter()
   private _failurePhases = new Map<unknown, BootstrapPhase>()
 
-  recordCustomLoad(mode: 'deadline' | 'parallel', count: number): void {
+  recordCustomLoad(
+    mode: 'deadline' | 'parallel',
+    count: number,
+    signal: AbortSignal,
+  ): void {
+    if (signal.aborted) return
     this._customLoad = {
       custom_load_mode: mode,
       custom_script_count_bucket: customScriptBucket(count),
