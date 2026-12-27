@@ -350,6 +350,19 @@ export function useAgentWorkflowNavigation({
     activeTabsDisposed = true
   }
 
+  /**
+   * A Save As copy keeps its source's chat under the source's ID. Binding the
+   * copy's own ID to that path would drop the record that carries the chat.
+   */
+  function carriesSaveAsChat(tab: ComfyWorkflow, workflowId: string): boolean {
+    const carried = bindingStore.workflowIdFor(tab.path)
+    return (
+      carried !== undefined &&
+      carried !== workflowId &&
+      bindingStore.followsSaveAs(carried)
+    )
+  }
+
   async function navigateToReferenceWorkflow(
     workflowId: string,
   ): Promise<void> {
@@ -366,7 +379,10 @@ export function useAgentWorkflowNavigation({
         warnWorkflowUnavailable()
         return
       }
-      if (!bindingStore.followsSaveAs(workflowId))
+      if (
+        !bindingStore.followsSaveAs(workflowId) &&
+        !carriesSaveAsChat(target, workflowId)
+      )
         bindingStore.bind(workflowId, target.path)
     } catch {
       warnWorkflowUnavailable()

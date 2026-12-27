@@ -325,6 +325,31 @@ describe('useAgentWorkflowNavigation', () => {
       expect(warnings()).toEqual([])
     })
 
+    it('opens the Save As copy by its own id without taking the chat off it', async () => {
+      localStorage.setItem(
+        StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+        JSON.stringify({
+          'wf-portrait': {
+            tabPath: 'workflows/Portrait copy.json',
+            graphId: null,
+            confirmedAt: Date.now(),
+            followsSaveAs: true,
+          },
+        }),
+      )
+      const { navigation, bindings, resolver, service } = setup()
+      const copy = openTab('workflows/Portrait copy.json')
+      resolver.storedDocumentWorkflowFor.mockReturnValue(copy)
+
+      await navigation.navigateToReferenceWorkflow('wf-portrait-copy')
+
+      expect(service.openWorkflow).toHaveBeenCalledWith(copy)
+      expect(bindings.workflowIdFor(copy.path)).toBe('wf-portrait')
+      expect(bindings.followsSaveAs('wf-portrait')).toBe(true)
+      expect(bindings.tabPathFor('wf-portrait-copy')).toBeUndefined()
+      expect(warnings()).toEqual([])
+    })
+
     it('warns when the workflow no longer exists', async () => {
       const { navigation, bindings } = setup()
 
