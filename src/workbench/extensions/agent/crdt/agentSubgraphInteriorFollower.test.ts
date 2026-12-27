@@ -723,14 +723,12 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     )
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061155880
   it('removes the same renumbered seed when its refused deletion is replayed', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const seed = interiorOf(state)
     expect(seed.id).not.toBe(toNodeId(7))
     const fresh = new AgentCrdtProjection(() => state.graph)
     fresh.bind('workflow', state.follower)
-    // As when a view cannot leave a definition the removal would release.
     const refuse = vi
       .spyOn(state.instance.subgraph, 'remove')
       .mockImplementationOnce(() => {})
@@ -744,7 +742,6 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(fresh.hasPendingFailure('workflow')).toBe(false)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061456049
   it('ends the local edit holds of a deleted interior node whose removal callback throws', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const seed = interiorOf(state)

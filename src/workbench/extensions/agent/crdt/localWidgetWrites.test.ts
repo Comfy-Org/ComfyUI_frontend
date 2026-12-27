@@ -230,7 +230,6 @@ describe('LocalWidgetWrites', () => {
       const writes = new LocalWidgetWrites()
       writes.note([setTitle('Mine')])
       expect(writes.holdsField('7', 'title', 'Theirs')).toBe(true)
-      // A widget of the same name is a different register.
       expect(writes.holds('7', 'title', 'Theirs')).toBe(false)
       expect(writes.holdsField('7', 'title', 'Mine')).toBe(false)
       expect(writes.holdsField('7', 'title', 'Theirs')).toBe(false)
