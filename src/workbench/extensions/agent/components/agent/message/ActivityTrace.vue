@@ -132,6 +132,10 @@ function isCanvasConfirmed(row: Extract<ActivityRow, { kind: 'tool' }>) {
   )
 }
 
+function downloadTitle(row: Extract<ActivityRow, { kind: 'tool' }>) {
+  return row.download ? labelOf(row) : undefined
+}
+
 function rowSignature(row: ActivityRow): string {
   return row.kind === 'tool'
     ? JSON.stringify([
@@ -159,17 +163,14 @@ function rowSignature(row: ActivityRow): string {
       :key="index"
       v-memo="[rowSignature(row), index === rows.length - 1, live]"
       role="listitem"
-      :class="cn('flex gap-2 px-2', live && 'agent-row-enter')"
+      :class="cn('group/trace flex gap-2 px-2', live && 'agent-row-enter')"
     >
       <div class="flex w-4 shrink-0 flex-col items-center">
         <i
           aria-hidden="true"
           :class="cn('mt-0.5 text-muted-foreground', glyphOf(row))"
         />
-        <span
-          v-if="index < rows.length - 1"
-          class="mt-1 w-px flex-1 bg-border"
-        />
+        <span class="mt-1 w-px flex-1 bg-border group-last/trace:hidden" />
       </div>
       <div class="flex min-w-0 flex-1 items-start gap-2 pb-3">
         <div v-if="row.kind === 'thinking'" class="flex min-w-0 flex-col">
@@ -188,11 +189,9 @@ function rowSignature(row: ActivityRow): string {
         </div>
         <template v-else>
           <div class="flex min-w-0 flex-col">
-            <span
-              :class="toolLabelClass(row)"
-              :title="row.download ? labelOf(row) : undefined"
-              >{{ labelOf(row) }}</span
-            >
+            <span :class="toolLabelClass(row)" :title="downloadTitle(row)">{{
+              labelOf(row)
+            }}</span>
             <span
               v-if="isCanvasConfirmed(row)"
               class="text-xs text-muted-foreground"

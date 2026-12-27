@@ -909,6 +909,10 @@ export const useAgentConversationStore = defineStore(
         publishParkedCanvasSync(parked, message)
         return
       }
+      publishTurnSnapshot(turnId, message)
+    }
+
+    function publishTurnSnapshot(turnId: TurnId, message: AssistantMessage) {
       rememberReportedCharge(turnId, message)
       replaceActive(message)
       const entry = backgroundTurns.get(turnId)
@@ -2331,16 +2335,23 @@ export const useAgentConversationStore = defineStore(
       activeTransport.settle()
       if (slot) syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
       const restoredFromSnapshot = recordUnreconciledSnapshotTurn()
-      if (activeTransport.awaitsCanvasConfirmation())
-        settledActiveTransports.set(
-          activeTransport,
-          slot?.threadId
-            ? { threadId: slot.threadId, messageId: slot.turnId }
-            : null,
-        )
+      retainCanvasWait(activeTransport, slot)
       clearActive()
       if (restoredFromSnapshot)
         announceReconcilableSnapshotTurn(restoredFromSnapshot)
+    }
+
+    function retainCanvasWait(
+      transport: AgentEventTransport,
+      slot: ActiveTurnSlot | null,
+    ) {
+      if (!transport.awaitsCanvasConfirmation()) return
+      settledActiveTransports.set(
+        transport,
+        slot?.threadId
+          ? { threadId: slot.threadId, messageId: slot.turnId }
+          : null,
+      )
     }
 
     function recordUnreconciledSnapshotTurn():
