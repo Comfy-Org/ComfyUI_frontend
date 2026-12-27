@@ -2525,7 +2525,6 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch)
         .mockRejectedValueOnce(new TypeError('Failed to fetch'))
         .mockResolvedValueOnce(mintFor('workspace-b', 'workspace-b-token'))
-        .mockResolvedValueOnce(mintFor('workspace-a', 'workspace-a-token'))
         .mockResolvedValueOnce(mintFor('workspace-b', 'workspace-b-token-2'))
 
       const store = useWorkspaceAuthStore()

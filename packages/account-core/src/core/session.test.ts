@@ -588,6 +588,82 @@ describe('ensureFresh', () => {
       })
       expect(fetchImpl).toHaveBeenCalledOnce()
     })
+
+    it.for<
+      [
+        string,
+        (
+          client: ReturnType<typeof makeClient>['client'],
+          identity: ReturnType<typeof manualIdentity>,
+        ) => void,
+      ]
+    >([
+      ['the user signs out', (_client, identity) => identity.fire(null)],
+      [
+        'another user signs in',
+        (_client, identity) => identity.fire(testUser('uid-2')),
+      ],
+      ['the host invalidates the session', (client) => client.invalidate()],
+    ])('does not retry once %s', async ([, supersede]) => {
+      const fetchImpl = okFetch().mockImplementationOnce(dropped)
+      const identity = manualIdentity()
+      const { client } = makeClient(
+        { fetchImpl, autoMint: false },
+        identity.port,
+      )
+      identity.fire(testUser())
+
+      const pending = client.ensureFresh()
+      await vi.advanceTimersByTimeAsync(500)
+      supersede(client, identity)
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      await expect(pending).resolves.toBeUndefined()
+      expect(fetchImpl).toHaveBeenCalledOnce()
+    })
+
+    it('sends only the newer request after a workspace switch', async () => {
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockImplementationOnce(dropped)
+        .mockImplementation(async (_url, init) => {
+          const { workspace_id } = JSON.parse(String(init?.body))
+          return jsonResponse(
+            200,
+            mintBody({
+              workspace: { id: workspace_id, name: 'Team', type: 'team' },
+            }),
+          )
+        })
+      const { client } = makeClient({ fetchImpl })
+
+      const older = client.remint(testUser(), { workspaceId: 'ws-a' })
+      await vi.advanceTimersByTimeAsync(500)
+      await client.remint(testUser(), { workspaceId: 'ws-b' })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      await expect(older).resolves.toBeUndefined()
+      expect(
+        fetchImpl.mock.calls.map(([, init]) => JSON.parse(String(init?.body))),
+      ).toEqual([{ workspace_id: 'ws-a' }, { workspace_id: 'ws-b' }])
+    })
+
+    it('still retries a popup sign-in whose identity arrives during the wait', async () => {
+      const fetchImpl = okFetch().mockImplementationOnce(dropped)
+      const identity = manualIdentity()
+      const { client } = makeClient(
+        { fetchImpl, autoMint: false },
+        identity.port,
+      )
+
+      const pending = client.ensureFresh(testUser())
+      await vi.advanceTimersByTimeAsync(500)
+      identity.fire(testUser())
+      await vi.advanceTimersByTimeAsync(500)
+
+      await expect(pending).resolves.toMatchObject({ status: 'ok' })
+      expect(fetchImpl).toHaveBeenCalledTimes(2)
+    })
   })
 
   it.for([401, 403, 500, 503])(

@@ -122,6 +122,7 @@ export function abortable<T>(
 async function retryOnceIfDropped(
   send: () => Promise<Response>,
   signal: AbortSignal,
+  isStillWanted: () => boolean,
 ): Promise<Response> {
   try {
     return await send()
@@ -129,10 +130,16 @@ async function retryOnceIfDropped(
     if (signal.aborted || !(error instanceof TypeError)) {
       return Promise.reject(error)
     }
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
     const retryDelay = new Promise<void>((resolve) => {
-      setTimeout(resolve, DROPPED_REQUEST_RETRY_DELAY_MS)
+      retryTimer = setTimeout(resolve, DROPPED_REQUEST_RETRY_DELAY_MS)
     })
-    await abortable(retryDelay, signal)
+    try {
+      await abortable(retryDelay, signal)
+    } finally {
+      clearTimeout(retryTimer)
+    }
+    if (!isStillWanted()) return Promise.reject(error)
     return send()
   }
 }
@@ -187,13 +194,23 @@ export interface ExchangeRequest {
   readonly signal: AbortSignal | undefined
   readonly timeoutMs: number
   readonly now: () => number
+  /** Asked before a retry: false once a sign-out or newer mint replaced this one. */
+  readonly isStillWanted: () => boolean
 }
 
 export async function exchangeToken(
   user: AccountUser,
   request: ExchangeRequest,
 ): Promise<SessionResult> {
-  const { exchangeUrl, body, fetchImpl, signal, timeoutMs, now } = request
+  const {
+    exchangeUrl,
+    body,
+    fetchImpl,
+    signal,
+    timeoutMs,
+    now,
+    isStillWanted,
+  } = request
   if (signal?.aborted) {
     return { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
   }
@@ -222,18 +239,19 @@ export async function exchangeToken(
 
     let response: Response
     try {
+      const init: RequestInit = {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      }
       response = await retryOnceIfDropped(
-        () =>
-          fetchImpl(exchangeUrl, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${idToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(body),
-            signal: controller.signal,
-          }),
+        () => fetchImpl(exchangeUrl, init),
         controller.signal,
+        isStillWanted,
       )
     } catch {
       return { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
