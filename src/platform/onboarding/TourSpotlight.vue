@@ -1,5 +1,8 @@
 <template>
-  <div ref="overlayRef" class="pointer-events-none fixed inset-0">
+  <div
+    data-testid="coach-overlay"
+    class="pointer-events-none fixed inset-0 z-tour"
+  >
     <svg
       v-if="useMaskScrim"
       aria-hidden="true"
@@ -22,7 +25,7 @@
       <rect
         width="100%"
         height="100%"
-        class="fill-coach-scrim"
+        class="fill-black/60"
         :mask="`url(#${maskId})`"
       />
       <path
@@ -40,7 +43,7 @@
       :class="
         cn(
           'pointer-events-auto absolute inset-0',
-          !useMaskScrim && !targetRect && 'bg-coach-scrim'
+          !useMaskScrim && !targetRect && 'bg-black/60',
         )
       "
     />
@@ -49,10 +52,11 @@
       data-testid="coach-spotlight"
       :class="
         cn(
-          'pointer-events-none absolute rounded-xl outline-2 outline-coach-ring',
+          'pointer-events-none absolute rounded-xl outline-2 outline-white',
           !targetMoves &&
             'motion-safe:transition-[left,top,width,height,opacity] motion-safe:duration-300',
-          !useMaskScrim && 'shadow-[0_0_0_9999px_var(--color-coach-scrim)]'
+          !useMaskScrim &&
+            'shadow-[0_0_0_9999px_color-mix(in_srgb,var(--color-black)_60%,transparent)]',
         )
       "
       :style="spotlightStyle"
@@ -78,7 +82,7 @@
             glides
               ? 'motion-safe:transition-[left,top,opacity]'
               : 'motion-safe:transition-opacity',
-            cardVisible ? 'pointer-events-auto' : 'pointer-events-none'
+            cardVisible ? 'pointer-events-auto' : 'pointer-events-none',
           )
         "
         :style="cardStyle"
@@ -88,8 +92,8 @@
           data-testid="coach-cursor"
           :class="
             cn(
-              'absolute icon-[lucide--mouse-pointer-2] size-4 text-base-foreground drop-shadow-md',
-              cursorClass
+              'absolute icon-[lucide--mouse-pointer-2] text-foreground drop-shadow-md',
+              cursorClass,
             )
           "
           aria-hidden="true"
@@ -99,7 +103,7 @@
           :subtitle="
             t('onboardingCoachmarks.stepLabel', {
               current: countedStepIdx + 1,
-              total: countedStepsTotal
+              total: countedStepsTotal,
             })
           "
           :subtitle-id="subtitleId"
@@ -123,7 +127,7 @@
                 v-if="canGoBack"
                 variant="secondary"
                 size="md"
-                class="border border-solid border-border-default"
+                class="border border-solid"
                 @click="emit('back')"
               >
                 <i class="icon-[lucide--arrow-left]" />
@@ -149,25 +153,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import CoachmarkCard from '@comfyorg/design-system/card/CoachmarkCard'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useEventListener, useWindowSize } from '@vueuse/core'
-import { ZIndex } from '@primeuix/utils/zindex'
 import { FocusScope } from 'reka-ui'
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  ref,
-  useId,
-  useTemplateRef,
-  watch
-} from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { MODAL_Z_BASE, MODAL_Z_KEY } from '@/components/dialog/vRekaZIndex'
-import Button from '@/components/ui/button/Button.vue'
-
-import CoachmarkCard from './CoachmarkCard.vue'
 import {
   CARD_WIDTH,
   SPOTLIGHT_PAD,
@@ -176,7 +169,7 @@ import {
   clampSpotlightRect,
   cursorEdgeClass,
   hitRegionPath,
-  noTargetCardLeft
+  noTargetCardLeft,
 } from './coachmarkLayout'
 import type { SpotlightStep } from './onboardingTours'
 import { useCoachmarkTarget } from './useCoachmarkTarget'
@@ -193,7 +186,7 @@ const {
   countedStepIdx,
   countedStepsTotal,
   waitingForTarget,
-  stepSettled
+  stepSettled,
 } = defineProps<{
   step: SpotlightStep
   title: string
@@ -220,7 +213,6 @@ const bodyId = useId()
 const subtitleId = useId()
 const titleId = useId()
 
-const overlayRef = ref<HTMLElement | null>(null)
 const cardRef = ref<HTMLElement | null>(null)
 const { width: windowWidth, height: windowHeight } = useWindowSize()
 
@@ -230,7 +222,7 @@ const {
   targetMoves,
   floatingStyles,
   isPositioned,
-  placement
+  placement,
 } = useCoachmarkTarget(() => step, cardRef)
 
 // Last step's "Done" already dismisses, so hide Skip there.
@@ -249,7 +241,7 @@ async function focusPrimary() {
 }
 
 useEventListener(
-  document,
+  window,
   'keydown',
   (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return
@@ -257,23 +249,7 @@ useEventListener(
     e.stopPropagation()
     emit('skip')
   },
-  { capture: true }
-)
-
-async function raiseOverlay() {
-  await nextTick()
-  const el = overlayRef.value
-  if (!el) return
-  // ZIndex.set pushes a fresh entry into the shared modal sequence on every
-  // call, so clear the previous one or per-step re-raises leak entries.
-  ZIndex.clear(el)
-  ZIndex.set(MODAL_Z_KEY, el, MODAL_Z_BASE)
-}
-
-watch(
-  () => step,
-  () => void raiseOverlay(),
-  { immediate: true }
+  { capture: true },
 )
 
 watch(
@@ -281,12 +257,8 @@ watch(
   () => {
     if (!waitingForTarget) void focusPrimary()
   },
-  { immediate: true }
+  { immediate: true },
 )
-
-onBeforeUnmount(() => {
-  if (overlayRef.value) ZIndex.clear(overlayRef.value)
-})
 
 function viewport() {
   return { width: windowWidth.value, height: windowHeight.value }
@@ -299,7 +271,7 @@ const useMaskScrim = computed(() => !!step.interactive)
 const scrimHole = computed(() =>
   targetRect.value
     ? clampSpotlightRect(targetRect.value, SPOTLIGHT_PAD, viewport())
-    : null
+    : null,
 )
 
 const spotlightStyle = computed(() => {
@@ -310,7 +282,7 @@ const spotlightStyle = computed(() => {
     top: `${hole.y}px`,
     width: `${hole.width}px`,
     height: `${hole.height}px`,
-    opacity: '1'
+    opacity: '1',
   }
 })
 
@@ -341,13 +313,13 @@ const cardStyle = computed(() => {
       maxWidth,
       left: `${noTargetCardLeft(windowWidth.value)}px`,
       top: '30%',
-      opacity
+      opacity,
     }
   }
   return { ...floatingStyles.value, width, maxWidth, opacity }
 })
 
 const cursorClass = computed(() =>
-  step.cursor && hasTarget.value ? cursorEdgeClass(placement.value) : ''
+  step.cursor && hasTarget.value ? cursorEdgeClass(placement.value) : '',
 )
 </script>

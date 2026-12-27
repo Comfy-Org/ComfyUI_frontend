@@ -32,6 +32,14 @@ export class CloudAuthHelper {
     this.appUrl = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
   }
 
+  private async mockLocalBillingWebFlagRead(): Promise<void> {
+    const appOrigin = new URL(this.appUrl).origin
+    await this.page.route(
+      (url) => url.pathname === '/api/features' && url.origin !== appOrigin,
+      (route) => route.fulfill({ json: { local_billing_web: false } }),
+    )
+  }
+
   /**
    * Set up all auth mocks. Must be called before `comfyPage.setup()`.
    */
@@ -67,16 +75,16 @@ export class CloudAuthHelper {
             displayName: 'E2E Test User',
             email: selfEmail,
             phoneNumber: null,
-            photoURL: null
-          }
+            photoURL: null,
+          },
         ],
         stsTokenManager: {
           refreshToken: 'mock-refresh-token',
           accessToken: 'mock-firebase-id-token',
-          expirationTime: Date.now() + 60 * 60 * 1000
+          expirationTime: Date.now() + 60 * 60 * 1000,
         },
         apiKey: 'AIzaSyDa_YMeyzV0SkVe92vBZ1tVikWBmOU5KVE',
-        appName: '[DEFAULT]'
+        appName: '[DEFAULT]',
       }
 
       const DB_NAME = 'firebaseLocalStorageDb'
@@ -109,7 +117,7 @@ export class CloudAuthHelper {
               const tx = upgradedDb.transaction(STORE_NAME, 'readwrite')
               tx.objectStore(STORE_NAME).put(
                 { fpiVersion: '1', value: MOCK_USER_DATA },
-                KEY
+                KEY,
               )
               tx.oncomplete = () => {
                 upgradedDb.close()
@@ -122,7 +130,7 @@ export class CloudAuthHelper {
           const tx = db.transaction(STORE_NAME, 'readwrite')
           tx.objectStore(STORE_NAME).put(
             { fpiVersion: '1', value: MOCK_USER_DATA },
-            KEY
+            KEY,
           )
           tx.oncomplete = () => {
             db.close()
@@ -139,6 +147,7 @@ export class CloudAuthHelper {
    * "refresh" the mock user's token without real credentials.
    */
   async mockFirebaseEndpoints(email = CLOUD_SELF_EMAIL): Promise<void> {
+    await this.mockLocalBillingWebFlagRead()
     await this.page.route('**/securetoken.googleapis.com/**', (route) =>
       route.fulfill({
         status: 200,
@@ -150,9 +159,9 @@ export class CloudAuthHelper {
           refresh_token: 'mock-refresh-token',
           id_token: 'mock-firebase-id-token',
           user_id: 'test-user-e2e',
-          project_id: 'dreamboothy-dev'
-        })
-      })
+          project_id: 'dreamboothy-dev',
+        }),
+      }),
     )
 
     await this.page.route('**/identitytoolkit.googleapis.com/**', (route) =>
@@ -170,19 +179,19 @@ export class CloudAuthHelper {
               validSince: '0',
               lastLoginAt: String(Date.now()),
               createdAt: String(Date.now()),
-              lastRefreshAt: new Date().toISOString()
-            }
-          ]
-        })
-      })
+              lastRefreshAt: new Date().toISOString(),
+            },
+          ],
+        }),
+      }),
     )
 
     await this.page.route('**/__/auth/**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'text/html',
-        body: '<html><body></body></html>'
-      })
+        body: '<html><body></body></html>',
+      }),
     )
   }
 
@@ -195,8 +204,9 @@ export class CloudAuthHelper {
    */
   async mockLiveEmailSignIn(
     email = CLOUD_SELF_EMAIL,
-    displayName = 'E2E Test User'
+    displayName = 'E2E Test User',
   ): Promise<void> {
+    await this.mockLocalBillingWebFlagRead()
     const uid = 'test-user-e2e'
     await this.page.route(
       '**/identitytoolkit.googleapis.com/**',
@@ -215,8 +225,8 @@ export class CloudAuthHelper {
               idToken: 'mock-firebase-id-token',
               registered: true,
               refreshToken: 'mock-refresh-token',
-              expiresIn: '3600'
-            })
+              expiresIn: '3600',
+            }),
           })
           return
         }
@@ -235,16 +245,16 @@ export class CloudAuthHelper {
                   emailVerified: true,
                   validSince: '0',
                   lastLoginAt: String(Date.now()),
-                  createdAt: String(Date.now())
-                }
-              ]
-            })
+                  createdAt: String(Date.now()),
+                },
+              ],
+            }),
           })
           return
         }
 
         await route.fallback()
-      }
+      },
     )
 
     await this.page.route('**/securetoken.googleapis.com/**', (route) =>
@@ -258,16 +268,16 @@ export class CloudAuthHelper {
           refresh_token: 'mock-refresh-token',
           id_token: 'mock-firebase-id-token',
           user_id: uid,
-          project_id: 'dreamboothy-dev'
-        })
-      })
+          project_id: 'dreamboothy-dev',
+        }),
+      }),
     )
   }
 
   /** Forces `accounts:signInWithPassword` to fail with a specific Firebase error code. */
   async mockLiveEmailSignInFailure({
     code,
-    message
+    message,
   }: LiveAuthErrorCase): Promise<void> {
     await this.page.route(
       '**/identitytoolkit.googleapis.com/**',
@@ -280,10 +290,10 @@ export class CloudAuthHelper {
           status: code,
           contentType: 'application/json',
           body: JSON.stringify({
-            error: { code, message, errors: [{ message, reason: 'invalid' }] }
-          })
+            error: { code, message, errors: [{ message, reason: 'invalid' }] },
+          }),
         })
-      }
+      },
     )
   }
 
@@ -302,14 +312,14 @@ export class CloudAuthHelper {
           return route.fallback()
         }
         await route.abort('failed')
-      }
+      },
     )
   }
 
   /** Forces `accounts:signUp` to fail with a specific Firebase error code. */
   async mockLiveEmailSignUpFailure({
     code,
-    message
+    message,
   }: LiveAuthErrorCase): Promise<void> {
     await this.page.route(
       '**/identitytoolkit.googleapis.com/**',
@@ -322,10 +332,10 @@ export class CloudAuthHelper {
           status: code,
           contentType: 'application/json',
           body: JSON.stringify({
-            error: { code, message, errors: [{ message, reason: 'invalid' }] }
-          })
+            error: { code, message, errors: [{ message, reason: 'invalid' }] },
+          }),
         })
-      }
+      },
     )
   }
 
@@ -336,8 +346,9 @@ export class CloudAuthHelper {
    */
   async mockLiveEmailSignUp(
     email = CLOUD_SELF_EMAIL,
-    displayName = 'E2E Test User'
+    displayName = 'E2E Test User',
   ): Promise<void> {
+    await this.mockLocalBillingWebFlagRead()
     const uid = 'test-user-e2e-new'
     await this.page.route(
       '**/identitytoolkit.googleapis.com/**',
@@ -354,8 +365,8 @@ export class CloudAuthHelper {
               email,
               idToken: 'mock-firebase-id-token-new',
               refreshToken: 'mock-refresh-token-new',
-              expiresIn: '3600'
-            })
+              expiresIn: '3600',
+            }),
           })
           return
         }
@@ -374,16 +385,16 @@ export class CloudAuthHelper {
                   emailVerified: false,
                   validSince: '0',
                   lastLoginAt: String(Date.now()),
-                  createdAt: String(Date.now())
-                }
-              ]
-            })
+                  createdAt: String(Date.now()),
+                },
+              ],
+            }),
           })
           return
         }
 
         await route.fallback()
-      }
+      },
     )
 
     await this.page.route('**/securetoken.googleapis.com/**', (route) =>
@@ -397,9 +408,9 @@ export class CloudAuthHelper {
           refresh_token: 'mock-refresh-token-new',
           id_token: 'mock-firebase-id-token-new',
           user_id: uid,
-          project_id: 'dreamboothy-dev'
-        })
-      })
+          project_id: 'dreamboothy-dev',
+        }),
+      }),
     )
 
     await this.page.route('**/customers', (route) => {
@@ -407,7 +418,7 @@ export class CloudAuthHelper {
       return route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 'test-customer-e2e' })
+        body: JSON.stringify({ id: 'test-customer-e2e' }),
       })
     })
   }
@@ -419,7 +430,7 @@ export class CloudAuthHelper {
       return route.fulfill({
         status,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'provisioning failed' })
+        body: JSON.stringify({ message: 'provisioning failed' }),
       })
     })
   }
@@ -452,9 +463,10 @@ export class CloudAuthHelper {
             contentType: 'application/json',
             body: JSON.stringify({
               error: {
-                message: 'expected a PASSWORD_RESET request with a string email'
-              }
-            })
+                message:
+                  'expected a PASSWORD_RESET request with a string email',
+              },
+            }),
           })
           return
         }
@@ -463,10 +475,10 @@ export class CloudAuthHelper {
           contentType: 'application/json',
           body: JSON.stringify({
             kind: 'identitytoolkit#GetOobConfirmationCodeResponse',
-            email
-          })
+            email,
+          }),
         })
-      }
+      },
     )
   }
 
@@ -484,7 +496,7 @@ export class CloudAuthHelper {
         const url = route.request().url()
         if (!url.includes('accounts:sendOobCode')) return route.fallback()
         await route.abort('failed')
-      }
+      },
     )
   }
 }

@@ -4,16 +4,15 @@
     variant="secondary"
     @click="openGitHubIssues"
   >
-    <i class="pi pi-github" />
+    <i class="icon-[lucide--github]" />
     {{ $t('g.findIssues') }}
   </Button>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed } from 'vue'
-
-import Button from '@/components/ui/button/Button.vue'
-import { useTelemetry } from '@/platform/telemetry'
 
 const props = defineProps<{
   errorMessage: string
@@ -26,7 +25,7 @@ const queryString = computed(() => props.errorMessage + ' is:issue')
 function openGitHubIssues() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'error_dialog_find_existing_issues_clicked',
-    element_group: 'error_dialog'
+    element_group: 'error_dialog',
   })
   const query = encodeURIComponent(queryString.value)
   const url = `https://github.com/${props.repoOwner}/${props.repoName}/issues?q=${query}`

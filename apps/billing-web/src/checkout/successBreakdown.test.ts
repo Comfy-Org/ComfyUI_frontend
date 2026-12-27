@@ -12,28 +12,28 @@ const context = { t, locale: 'en' }
 
 function settled(
   attribution: 'started' | 'returned' | 'settled',
-  chargeBreakdown?: BillingChargeBreakdown
+  chargeBreakdown?: BillingChargeBreakdown,
 ): CheckoutPage {
   const operation = {
     ...succeededOperation('op_paid'),
     receipt: {
       amountChargedCents: chargeBreakdown?.amount_charged_cents ?? 10_000,
       creditsAdded: 21_100,
-      ...(chargeBreakdown === undefined ? {} : { chargeBreakdown })
-    }
+      ...(chargeBreakdown === undefined ? {} : { chargeBreakdown }),
+    },
   }
   return { kind: 'terminal', attribution, operation }
 }
 
 function charged(
-  overrides: Partial<BillingChargeBreakdown>
+  overrides: Partial<BillingChargeBreakdown>,
 ): BillingChargeBreakdown {
   return {
     amount_charged_cents: 8_000,
     currency: 'usd',
     prorated: false,
     reasons: [],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -48,11 +48,11 @@ const PROMO = charged({
         code: 'SAVE20',
         name: 'Save 20%',
         duration: 'once',
-        term: 'first_month'
-      }
+        term: 'first_month',
+      },
     },
-    { kind: 'account_balance', amount_cents: 250 }
-  ]
+    { kind: 'account_balance', amount_cents: 250 },
+  ],
 })
 
 const PROMO_ROWS: SuccessBreakdown = {
@@ -61,10 +61,10 @@ const PROMO_ROWS: SuccessBreakdown = {
     {
       label: 'Account balance',
       amount: '−$2.50',
-      subline: 'Credit already on your account'
-    }
+      subline: 'Credit already on your account',
+    },
   ],
-  paidToday: { label: 'Paid today', amount: '$77.50', sublines: [] }
+  paidToday: { label: 'Paid today', amount: '$77.50', sublines: [] },
 }
 
 describe('successBreakdown', () => {
@@ -76,17 +76,17 @@ describe('successBreakdown', () => {
     {
       name: 'no breakdown reported: the card stays as is',
       page: settled('started'),
-      breakdown: undefined
+      breakdown: undefined,
     },
     {
       name: 'a promo code and the account balance, in the server order',
       page: settled('started', PROMO),
-      breakdown: PROMO_ROWS
+      breakdown: PROMO_ROWS,
     },
     {
       name: 'a provider return reads the same rows from the op status',
       page: settled('returned', PROMO),
-      breakdown: PROMO_ROWS
+      breakdown: PROMO_ROWS,
     },
     {
       name: 'a discount the subscription already holds, unnamed',
@@ -101,16 +101,16 @@ describe('successBreakdown', () => {
               discount: {
                 kind: 'promotion',
                 code: 'LOYAL',
-                duration: 'repeating'
-              }
-            }
-          ]
-        })
+                duration: 'repeating',
+              },
+            },
+          ],
+        }),
       ),
       breakdown: {
         deductions: [{ label: 'Promo code', amount: '−$25.00' }],
-        paidToday: { label: 'Paid today', amount: '$75.00', sublines: [] }
-      }
+        paidToday: { label: 'Paid today', amount: '$75.00', sublines: [] },
+      },
     },
     {
       name: 'a promo reason with its term in months',
@@ -127,18 +127,18 @@ describe('successBreakdown', () => {
                 name: 'Loyalty',
                 duration: 'repeating',
                 duration_in_months: 3,
-                term: 'months'
-              }
-            }
-          ]
-        })
+                term: 'months',
+              },
+            },
+          ],
+        }),
       ),
       breakdown: {
         deductions: [
-          { label: 'Loyalty', amount: '−$20.00', subline: 'For 3 months' }
+          { label: 'Loyalty', amount: '−$20.00', subline: 'For 3 months' },
         ],
-        paidToday: { label: 'Paid today', amount: '$80.00', sublines: [] }
-      }
+        paidToday: { label: 'Paid today', amount: '$80.00', sublines: [] },
+      },
     },
     {
       name: 'a one-time code on a monthly plan change covers this payment only',
@@ -154,37 +154,37 @@ describe('successBreakdown', () => {
                 code: 'SWITCH20',
                 name: 'Switch offer',
                 duration: 'once',
-                term: 'this_payment'
-              }
-            }
-          ]
-        })
+                term: 'this_payment',
+              },
+            },
+          ],
+        }),
       ),
       breakdown: {
         deductions: [
           {
             label: 'Switch offer',
             amount: '−$20.00',
-            subline: 'This payment only'
-          }
+            subline: 'This payment only',
+          },
         ],
-        paidToday: { label: 'Paid today', amount: '$80.00', sublines: [] }
-      }
+        paidToday: { label: 'Paid today', amount: '$80.00', sublines: [] },
+      },
     },
     {
       name: 'prorated: no itemized rows, only the paid amount and why',
       page: settled(
         'started',
-        charged({ amount_charged_cents: 4_321, prorated: true })
+        charged({ amount_charged_cents: 4_321, prorated: true }),
       ),
       breakdown: {
         deductions: [],
         paidToday: {
           label: 'Paid today',
           amount: '$43.21',
-          sublines: ['Prorated for the rest of this billing period']
-        }
-      }
+          sublines: ['Prorated for the rest of this billing period'],
+        },
+      },
     },
     {
       name: 'a charge equal to the plan price still shows the reported rows',
@@ -192,25 +192,25 @@ describe('successBreakdown', () => {
         'started',
         charged({
           amount_charged_cents: 10_000,
-          reasons: [{ kind: 'account_balance', amount_cents: 500 }]
-        })
+          reasons: [{ kind: 'account_balance', amount_cents: 500 }],
+        }),
       ),
       breakdown: {
         deductions: [
           {
             label: 'Account balance',
             amount: '−$5.00',
-            subline: 'Credit already on your account'
-          }
+            subline: 'Credit already on your account',
+          },
         ],
-        paidToday: { label: 'Paid today', amount: '$100.00', sublines: [] }
-      }
+        paidToday: { label: 'Paid today', amount: '$100.00', sublines: [] },
+      },
     },
     {
       name: 'a payment this page did not send is not a Success',
       page: settled('settled', PROMO),
-      breakdown: undefined
-    }
+      breakdown: undefined,
+    },
   ])('$name', ({ page, breakdown }) => {
     expect(successBreakdown(page, context)).toEqual(breakdown)
   })

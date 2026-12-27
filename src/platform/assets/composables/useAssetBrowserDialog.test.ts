@@ -1,12 +1,11 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   registerAssetBrowserModalComponent,
-  useAssetBrowserDialog
+  useAssetBrowserDialog,
 } from '@/platform/assets/composables/useAssetBrowserDialog'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
 import type { AssetBrowserModalProps } from '@/platform/assets/types/assetBrowserModalProps'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -26,9 +25,9 @@ function createMockAsset(overrides: Partial<AssetItem> = {}): AssetItem {
     created_at: '2025-10-01T00:00:00Z',
     tags: ['models', 'checkpoints'],
     user_metadata: {
-      filename: 'models/checkpoints/test-model.safetensors'
+      filename: 'models/checkpoints/test-model.safetensors',
     },
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -38,7 +37,7 @@ function setupDialogMocks() {
     options: Omit<Parameters<typeof dialogStore.showDialog>[0], 'props'> & {
       props: AssetBrowserModalProps &
         Required<Pick<AssetBrowserModalProps, 'onSelect' | 'onClose'>>
-    }
+    },
   ) => ReturnType<typeof dialogStore.showDialog> = dialogStore.showDialog
   const mockShowDialog = vi.mocked(showDialog)
   const mockCloseDialog = vi.mocked(dialogStore.closeDialog)
@@ -56,7 +55,7 @@ describe('useAssetBrowserDialog', () => {
       await assetBrowserDialog.show({
         nodeType: 'CheckpointLoaderSimple',
         inputName: 'ckpt_name',
-        onAssetSelected
+        onAssetSelected,
       })
 
       const dialogCall = mockShowDialog.mock.calls[0][0]
@@ -68,13 +67,13 @@ describe('useAssetBrowserDialog', () => {
         size: 1024,
         created_at: '2025-10-01T00:00:00Z',
         tags: ['models', 'checkpoints'],
-        user_metadata: { filename: 'selected-asset-path' }
+        user_metadata: { filename: 'selected-asset-path' },
       })
       onSelectHandler(mockAsset)
 
       expect(onAssetSelected).toHaveBeenCalledWith(mockAsset)
       expect(mockCloseDialog).toHaveBeenCalledWith({
-        key: 'global-asset-browser'
+        key: 'global-asset-browser',
       })
     })
 
@@ -84,7 +83,7 @@ describe('useAssetBrowserDialog', () => {
 
       await assetBrowserDialog.show({
         nodeType: 'CheckpointLoaderSimple',
-        inputName: 'ckpt_name'
+        inputName: 'ckpt_name',
       })
 
       const dialogCall = mockShowDialog.mock.calls[0][0]
@@ -93,7 +92,7 @@ describe('useAssetBrowserDialog', () => {
       onCloseHandler()
 
       expect(mockCloseDialog).toHaveBeenCalledWith({
-        key: 'global-asset-browser'
+        key: 'global-asset-browser',
       })
     })
   })
@@ -104,7 +103,7 @@ describe('useAssetBrowserDialog', () => {
       const assetBrowserDialog = useAssetBrowserDialog()
       await assetBrowserDialog.browse({
         assetType: 'models',
-        title: 'Model Library'
+        title: 'Model Library',
       })
 
       expect(mockShowDialog).toHaveBeenCalledWith(
@@ -113,9 +112,9 @@ describe('useAssetBrowserDialog', () => {
           component: AssetBrowserModalStub,
           props: expect.objectContaining({
             showLeftPanel: true,
-            assetType: 'models'
-          })
-        })
+            assetType: 'models',
+          }),
+        }),
       )
     })
 
@@ -126,7 +125,7 @@ describe('useAssetBrowserDialog', () => {
       const onAssetSelected = vi.fn()
       await assetBrowserDialog.browse({
         assetType: 'models',
-        onAssetSelected
+        onAssetSelected,
       })
 
       const dialogCall = mockShowDialog.mock.calls[0][0]
@@ -142,7 +141,7 @@ describe('useAssetBrowserDialog', () => {
       const assetBrowserDialog = useAssetBrowserDialog()
       const mockAsset = createMockAsset()
       await assetBrowserDialog.browse({
-        assetType: 'models'
+        assetType: 'models',
       })
 
       const dialogCall = mockShowDialog.mock.calls[0][0]
@@ -151,7 +150,7 @@ describe('useAssetBrowserDialog', () => {
       onSelectHandler(mockAsset)
 
       expect(mockCloseDialog).toHaveBeenCalledWith({
-        key: 'global-asset-browser'
+        key: 'global-asset-browser',
       })
     })
 
@@ -160,7 +159,7 @@ describe('useAssetBrowserDialog', () => {
       const assetBrowserDialog = useAssetBrowserDialog()
       await assetBrowserDialog.browse({
         assetType: 'models',
-        title: 'Custom Model Browser'
+        title: 'Custom Model Browser',
       })
 
       const dialogCall = mockShowDialog.mock.calls[0][0]
@@ -169,13 +168,33 @@ describe('useAssetBrowserDialog', () => {
   })
 
   describe('.show() behavior', () => {
+    it('tells the browser which node widget it is picking for', async () => {
+      const { mockShowDialog } = setupDialogMocks()
+
+      await useAssetBrowserDialog().show({
+        nodeType: 'CheckpointLoaderSimple',
+        inputName: 'ckpt_name',
+        pickingFor: {
+          nodeId: '12',
+          nodeTitle: 'Load Checkpoint',
+          widgetName: 'ckpt_name',
+        },
+      })
+
+      expect(mockShowDialog.mock.calls[0][0].props.pickingFor).toEqual({
+        nodeId: '12',
+        nodeTitle: 'Load Checkpoint',
+        widgetName: 'ckpt_name',
+      })
+    })
+
     it('opens dialog without pre-fetched assets', async () => {
       const { mockShowDialog } = setupDialogMocks()
       const assetBrowserDialog = useAssetBrowserDialog()
 
       await assetBrowserDialog.show({
         nodeType: 'CheckpointLoaderSimple',
-        inputName: 'ckpt_name'
+        inputName: 'ckpt_name',
       })
 
       const dialogCall = mockShowDialog.mock.calls[0][0]

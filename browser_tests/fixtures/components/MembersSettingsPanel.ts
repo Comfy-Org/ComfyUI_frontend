@@ -14,8 +14,8 @@ export class MembersSettingsPanel {
       () => !!window.app?.extensionManager,
       null,
       {
-        timeout: 45_000
-      }
+        timeout: 45_000,
+      },
     )
     await this.page
       .getByRole('button', { name: /^Settings/ })
@@ -45,8 +45,8 @@ export class MembersSettingsPanel {
     await expect(
       this.page.getByRole('menuitemradio', {
         name: 'Owner',
-        exact: true
-      })
+        exact: true,
+      }),
     ).toBeVisible()
   }
 }

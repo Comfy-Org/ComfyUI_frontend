@@ -2,8 +2,8 @@ import type {
   ExportedSubgraph,
   ISerialisedGraph,
   ISerialisedNode,
-  SerialisableGraph
-} from './types/serialisation'
+  SerialisableGraph,
+} from '@comfyorg/graph-model/serialisation'
 
 type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject
 type JsonObject = { [key: string]: JsonValue }
@@ -34,6 +34,76 @@ function safeCloneExtensionValue(value: unknown): JsonValue | undefined {
   return isJsonValue(clonedValue) ? clonedValue : undefined
 }
 
+function readIndexedArray(value: unknown): unknown[] | undefined {
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    ArrayBuffer.isView(value)
+  )
+    return
+  try {
+    const keys = Object.keys(value)
+    if (keys.length === 0) return
+    if (keys.some((key, index) => key !== `${index}`)) return
+    if (Reflect.get(value, 'length') !== keys.length) return
+    return keys.map((key) => Reflect.get(value, key))
+  } catch {
+    return
+  }
+}
+
+type CanonicalCloneResult = { ok: true; value: unknown } | { ok: false }
+
+function detachCanonicalValue(value: unknown): CanonicalCloneResult {
+  if (
+    value === undefined ||
+    typeof value === 'function' ||
+    typeof value === 'symbol'
+  )
+    return { ok: true, value: undefined }
+  try {
+    const json = JSON.stringify(
+      value,
+      (_key, nestedValue: unknown) =>
+        readIndexedArray(nestedValue) ?? nestedValue,
+    )
+    return {
+      ok: true,
+      value: JSON.parse(json),
+    }
+  } catch {
+    return { ok: false }
+  }
+}
+
+function isStructuredCloneable(value: unknown): boolean {
+  try {
+    structuredClone(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function writeDetachedCanonicalValue(
+  canonical: object,
+  key: string,
+  value: unknown,
+): void {
+  if (isStructuredCloneable(value)) return
+
+  const detached = detachCanonicalValue(value)
+  if (detached.ok) {
+    Reflect.set(canonical, key, detached.value)
+    return
+  }
+
+  console.warn(
+    `LiteGraph: could not detach canonical field "${key}"; preserving its value`,
+  )
+}
+
 function readClonedEntry(source: object, key: string): JsonValue | undefined {
   try {
     return safeCloneExtensionValue(Reflect.get(source, key))
@@ -60,13 +130,13 @@ const nodeCanonicalFields = {
   bgcolor: true,
   showAdvanced: true,
   widgets_values: true,
-  widgets_values_named: true
+  widgets_values_named: true,
 } satisfies Record<Exclude<keyof ISerialisedNode, 'extensions'>, true>
 
 export type NodeCanonicalField = keyof typeof nodeCanonicalFields
 
 export const NODE_CANONICAL_FIELDS: ReadonlySet<string> = new Set(
-  Object.keys(nodeCanonicalFields)
+  Object.keys(nodeCanonicalFields),
 )
 
 export function isNodeCanonicalField(key: string): key is NodeCanonicalField {
@@ -101,11 +171,11 @@ const graphCanonicalFields = {
   outputNode: true,
   inputs: true,
   outputs: true,
-  widgets: true
+  widgets: true,
 } satisfies Record<GraphCanonicalField, true>
 
 export const GRAPH_CANONICAL_FIELDS: ReadonlySet<string> = new Set(
-  Object.keys(graphCanonicalFields)
+  Object.keys(graphCanonicalFields),
 )
 
 export function isGraphCanonicalField(key: string): key is GraphCanonicalField {
@@ -114,7 +184,7 @@ export function isGraphCanonicalField(key: string): key is GraphCanonicalField {
 
 const isJsonValue = (
   value: unknown,
-  ancestors = new WeakSet<object>()
+  ancestors = new WeakSet<object>(),
 ): value is JsonValue => {
   if (value === null || typeof value === 'string' || typeof value === 'boolean')
     return true
@@ -132,7 +202,7 @@ const isJsonValue = (
 
   ancestors.add(value)
   const isJson = Object.values(value).every((entry) =>
-    isJsonValue(entry, ancestors)
+    isJsonValue(entry, ancestors),
   )
   ancestors.delete(value)
   return isJson
@@ -177,7 +247,7 @@ function readNamespacedPayload(source: object): ExtensionPayload {
 
 function readExtensionFields(
   source: object,
-  canonicalFields: ReadonlySet<string>
+  canonicalFields: ReadonlySet<string>,
 ): ExtensionPayload {
   const payload: ExtensionPayload = {}
   for (const key of Object.keys(source)) {
@@ -201,7 +271,7 @@ function readExtensionFields(
 export const hydrateExtensionPayload = (
   owner: object,
   data: object,
-  canonicalFields: ReadonlySet<string>
+  canonicalFields: ReadonlySet<string>,
 ): void => {
   const previous = payloads.get(owner)
   for (const key of Object.keys(previous?.legacy ?? {}))
@@ -218,7 +288,7 @@ export const runExtensionSerializeHook = <T extends object>(
   owner: object,
   canonical: T,
   canonicalFields: ReadonlySet<string>,
-  hook?: (data: T) => unknown
+  hook?: (data: T) => unknown,
 ): T => {
   const state = payloads.get(owner) ?? { legacy: {}, namespaced: {} }
   if (
@@ -230,15 +300,14 @@ export const runExtensionSerializeHook = <T extends object>(
 
   const view = canonical
   Object.assign(view, structuredClone(state.legacy), {
-    extensions: structuredClone({ ...state.namespaced, ...state.legacy })
+    extensions: structuredClone({ ...state.namespaced, ...state.legacy }),
   })
-  hook?.(view)
 
-  for (const key of canonicalFields) {
-    if (Object.hasOwn(view, key)) {
-      Reflect.set(canonical, key, Reflect.get(view, key))
-    } else {
-      Reflect.deleteProperty(canonical, key)
+  if (hook) {
+    hook(view)
+    for (const key of canonicalFields) {
+      if (Object.hasOwn(view, key))
+        writeDetachedCanonicalValue(canonical, key, Reflect.get(view, key))
     }
   }
 
@@ -250,7 +319,7 @@ export const runExtensionSerializeHook = <T extends object>(
   const extensions = { ...namespaced, ...legacy }
   if (Object.keys(extensions).length)
     return Object.assign(canonical, {
-      extensions: structuredClone(extensions)
+      extensions: structuredClone(extensions),
     })
   Reflect.deleteProperty(canonical, 'extensions')
   return canonical
@@ -258,10 +327,10 @@ export const runExtensionSerializeHook = <T extends object>(
 
 export const extensionConfigureView = <T extends object>(
   owner: object,
-  canonical: T
+  canonical: T,
 ): T =>
   Object.assign(
     { ...canonical },
     structuredClone(payloads.get(owner)?.namespaced),
-    structuredClone(payloads.get(owner)?.legacy)
+    structuredClone(payloads.get(owner)?.legacy),
   )

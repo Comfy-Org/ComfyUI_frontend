@@ -9,7 +9,7 @@ describe('litegraph public API', () => {
       'outputHasLinks',
       'outputLinkIds',
       'inputLink',
-      'outputLinks'
+      'outputLinks',
     ]) {
       expect(litegraph).not.toHaveProperty(helper)
     }

@@ -1,10 +1,11 @@
-import type { Settings } from '@/platform/settings/types'
-import type { ComfyApp } from '@/scripts/app'
+import type { Settings } from '@comfyorg/settings-core/types'
+
+import type { ComfySettingsDialog } from '@/scripts/ui/settings'
+import { $el, applyClasses, toggleElement } from '@/scripts/ui/utils'
+import type { ClassList } from '@/scripts/ui/utils'
+import { prop } from '@/scripts/utils'
 
 import type { ComfyComponent } from '.'
-import { prop } from '../../utils'
-import { $el, applyClasses, toggleElement } from '../utils'
-import type { ClassList } from '../utils'
 import type { ComfyPopup } from './popup'
 
 type ComfyButtonProps = {
@@ -17,7 +18,7 @@ type ComfyButtonProps = {
   action?: (e: Event, btn: ComfyButton) => void
   classList?: ClassList
   visibilitySetting?: { id: keyof Settings; showValue: boolean }
-  app?: ComfyApp
+  app?: { ui: { settings: ComfySettingsDialog } }
 }
 
 export class ComfyButton implements ComfyComponent {
@@ -48,7 +49,7 @@ export class ComfyButton implements ComfyComponent {
     classList = 'comfyui-button',
     visibilitySetting,
     app,
-    enabled = true
+    enabled = true,
   }: ComfyButtonProps) {
     this.element = $el(
       'button',
@@ -64,16 +65,16 @@ export class ComfyButton implements ComfyComponent {
           if (this.overIcon) {
             this.updateIcon()
           }
-        }
+        },
       },
-      [this.iconElement, this.contentElement]
+      [this.iconElement, this.contentElement],
     )
 
     this.icon = prop(
       this,
       'icon',
       icon,
-      toggleElement(this.iconElement, { onShow: this.updateIcon })
+      toggleElement(this.iconElement, { onShow: this.updateIcon }),
     )
     this.overIcon = prop(this, 'overIcon', overIcon, () => {
       if (this.isOver) {
@@ -92,8 +93,8 @@ export class ComfyButton implements ComfyComponent {
           } else {
             el.replaceChildren(v)
           }
-        }
-      })
+        },
+      }),
     )
 
     this.tooltip = prop(this, 'tooltip', tooltip, (v) => {
@@ -131,7 +132,7 @@ export class ComfyButton implements ComfyComponent {
       }
       app.ui.settings.addEventListener(
         visibilitySetting.id + '.change',
-        settingUpdated
+        settingUpdated,
       )
       settingUpdated()
     }

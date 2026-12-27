@@ -1,7 +1,30 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+
+const testWithOpener = test.extend<{
+  openerNodeType: string
+  openerNode: VueNodeFixture
+}>({
+  openerNodeType: ['CheckpointLoaderSimple', { option: true }],
+  openerNode: async ({ comfyPage, openerNodeType }, use) => {
+    const refs = await comfyPage.nodeOps.getNodeRefsByType(openerNodeType)
+    expect(refs, `one ${openerNodeType} in the graph`).toHaveLength(1)
+    const [ref] = refs
+    await comfyPage.page.evaluate((id) => {
+      const node = window.app!.graph.getNodeById(id)!
+      let opened = 0
+      node.onDblClick = () => {
+        node.title = `Opened ${++opened}`
+      }
+    }, ref.id)
+    await use(
+      new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(String(ref.id))),
+    )
+  },
+})
 
 test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
   test('should display node title', async ({ comfyPage }) => {
@@ -10,7 +33,7 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
   })
 
   test('should allow title renaming by double clicking on the node header', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     // Test renaming with Enter
@@ -29,16 +52,66 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
     await expect(vueNode.title).toHaveText('My Custom Sampler')
   })
 
-  test('Double click node body does not trigger edit', async ({
-    comfyPage
-  }) => {
-    const loadCheckpointNode = comfyPage.vueNodes
-      .getNodeByTitle('Load Checkpoint')
-      .first()
-    const nodeBbox = await loadCheckpointNode.boundingBox()
-    if (!nodeBbox) throw new Error('Node not found')
-    await loadCheckpointNode.dblclick()
+  testWithOpener(
+    'Double click node body calls the node onDblClick without editing the title, and a widget double click does not',
+    async ({ comfyPage, openerNode }) => {
+      await testWithOpener.step('Double click the node body', async () => {
+        await openerNode.doubleClickBody()
+        await comfyPage.titleEditor.expectHidden()
+        await expect(openerNode.title).toHaveText('Opened 1')
+      })
 
-    await comfyPage.titleEditor.expectHidden()
+      await testWithOpener.step('Double click a widget', async () => {
+        await openerNode.widgets.first().dblclick()
+        await comfyPage.nextFrame()
+        await expect(openerNode.title).toHaveText('Opened 1')
+      })
+    },
+  )
+
+  testWithOpener.describe('on a node with inputs', () => {
+    testWithOpener.use({ openerNodeType: 'KSampler' })
+
+    testWithOpener(
+      'Double click an input slot label renames the slot without reaching the node onDblClick or a bubbling listener a pack adds to the node element',
+      async ({ openerNode }) => {
+        await openerNode.root.evaluate((element: HTMLElement) => {
+          function record(event: MouseEvent) {
+            if (event.detail < 2) return
+            element.dataset.repeatClicks = String(
+              Number(element.dataset.repeatClicks ?? 0) + 1,
+            )
+          }
+          element.addEventListener('click', record)
+          element.addEventListener('dblclick', record)
+        })
+
+        await testWithOpener.step(
+          'Rename the slot from its label',
+          async () => {
+            await openerNode.renameInputSlot('model', 'base model')
+            await expect(
+              openerNode.root.getByText('base model', { exact: true }),
+            ).toBeVisible()
+            await expect(openerNode.root).not.toHaveAttribute(
+              'data-repeat-clicks',
+            )
+            await expect(openerNode.title).toHaveText('KSampler')
+          },
+        )
+
+        await testWithOpener.step(
+          'Double click the node body reaches the listener',
+          async () => {
+            await openerNode.doubleClickBody()
+            await expect(openerNode.root).toHaveAttribute(
+              'data-repeat-clicks',
+              '2',
+            )
+            await expect(openerNode.title).toHaveText('Opened 1')
+          },
+        )
+      },
+    )
   })
 })

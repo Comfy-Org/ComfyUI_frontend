@@ -6,18 +6,18 @@ import { api } from '@/scripts/api'
 
 const mockDistribution = vi.hoisted(() => ({
   isCloud: true,
-  isNightly: false
+  isNightly: false,
 }))
 vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
 
 const mockCurrentUser = vi.hoisted(() => ({
-  value: null as { email: string | null; emailVerified: boolean } | null
+  value: null as { email: string | null; emailVerified: boolean } | null,
 }))
 vi.mock<unknown>(import('@/platform/auth/firebaseIdentity'), () => ({
   firebaseIdentity: {
     currentUser: () =>
-      mockCurrentUser.value && fromPartial<User>(mockCurrentUser.value)
-  }
+      mockCurrentUser.value && fromPartial<User>(mockCurrentUser.value),
+  },
 }))
 
 /**

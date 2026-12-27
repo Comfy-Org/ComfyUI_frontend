@@ -1,4 +1,4 @@
-import { createScriptLoader } from './loadExternalScript.js'
+import { createScriptLoader } from './loadExternalScript'
 
 const TURNSTILE_SRC =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
@@ -14,7 +14,7 @@ export interface TurnstileRenderOptions {
 export interface TurnstileApi {
   render: (
     container: string | HTMLElement,
-    options: TurnstileRenderOptions
+    options: TurnstileRenderOptions,
   ) => string
   reset: (widgetId?: string) => void
   remove: (widgetId: string) => void
@@ -28,7 +28,7 @@ declare global {
 
 const loadTurnstileScript = createScriptLoader(
   TURNSTILE_SRC,
-  () => window.turnstile ?? null
+  () => window.turnstile ?? null,
 )
 
 export function loadTurnstile(): Promise<TurnstileApi> {

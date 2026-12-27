@@ -4,7 +4,7 @@ import {
   RENDER_SCALE_FACTOR,
   getGraphRenderAnchor,
   unprojectBounds,
-  unprojectPoint
+  unprojectPoint,
 } from './graphRenderTransform'
 
 const anchor = { x: 100, y: 100 }
@@ -52,7 +52,7 @@ describe('graphRenderTransform', () => {
             },
             get boundingRect() {
               return [this.pos[0], this.pos[1], this.size[0], this.size[1]]
-            }
+            },
           },
           {
             pos: [300, 400],
@@ -62,9 +62,9 @@ describe('graphRenderTransform', () => {
             },
             get boundingRect() {
               return [this.pos[0], this.pos[1], this.size[0], this.size[1]]
-            }
-          }
-        ]
+            },
+          },
+        ],
       }
 
       const anchor1 = getGraphRenderAnchor(mockGraph as never)

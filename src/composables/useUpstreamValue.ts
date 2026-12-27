@@ -1,19 +1,26 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetState } from '@comfyorg/graph-model/widgetState'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { Bounds } from '@/renderer/core/layout/types'
-import type { LinkedUpstreamInfo, WidgetValue } from '@/types/simplifiedWidget'
-import type { WidgetState } from '@/types/widgetState'
+
+export interface LinkedUpstreamInfo {
+  nodeId: NodeId
+  outputName?: string
+}
 
 type ValueExtractor<T = unknown> = (
   widgets: WidgetState[],
-  outputName: string | undefined
+  outputName: string | undefined,
 ) => T | undefined
 
 export function useUpstreamValue<T>(
   getLinkedUpstream: () => LinkedUpstreamInfo | undefined,
-  extractValue: ValueExtractor<T>
+  extractValue: ValueExtractor<T>,
 ) {
   const canvasStore = useCanvasStore()
   const widgetValueStore = useWidgetValueStore()
@@ -29,7 +36,7 @@ export function useUpstreamValue<T>(
 }
 
 export function singleValueExtractor<T extends WidgetValue>(
-  isValid: (value: unknown) => value is T
+  isValid: (value: unknown) => value is T,
 ): ValueExtractor<T> {
   return (widgets, outputName) => {
     if (outputName) {
@@ -39,17 +46,6 @@ export function singleValueExtractor<T extends WidgetValue>(
     const validValues = widgets.map((w) => w.value).filter(isValid)
     return validValues.length === 1 ? validValues[0] : undefined
   }
-}
-
-function isBoundsObject(value: unknown): value is Bounds {
-  if (typeof value !== 'object' || value === null) return false
-  const v = value as Record<string, unknown>
-  return (
-    typeof v.x === 'number' &&
-    typeof v.y === 'number' &&
-    typeof v.width === 'number' &&
-    typeof v.height === 'number'
-  )
 }
 
 export function boundsExtractor(): ValueExtractor<Bounds> {

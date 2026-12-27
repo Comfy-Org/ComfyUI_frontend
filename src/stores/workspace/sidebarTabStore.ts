@@ -2,11 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { t, te } from '@/i18n'
-import { useCommandStore } from '@/stores/commandStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 
 export const useSidebarTabStore = defineStore('sidebarTab', () => {
   const sidebarTabs = ref<SidebarTabExtension[]>([])
+  const sourceExtensionNames = ref<Record<string, string>>({})
   const activeSidebarTabId = ref<string | null>(null)
 
   const activeSidebarTab = computed<SidebarTabExtension | null>(() => {
@@ -20,10 +21,34 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
     activeSidebarTabId.value = activeSidebarTabId.value === tabId ? null : tabId
   }
 
+  let registeringExtensionName: string | undefined
+
+  /**
+   * Attributes tabs registered synchronously inside `run` to `extensionName`,
+   * whichever `app` reference the extension registers them through.
+   */
+  const attributeRegistrationsTo = <T>(
+    extensionName: string,
+    run: () => T,
+  ): T => {
+    const previous = registeringExtensionName
+    registeringExtensionName = extensionName
+    try {
+      return run()
+    } finally {
+      registeringExtensionName = previous
+    }
+  }
+
   const registerSidebarTab = (
     tab: SidebarTabExtension,
-    options?: { prepend?: boolean }
+    options?: { prepend?: boolean },
+    sourceExtensionName?: string,
   ) => {
+    const source = sourceExtensionName ?? registeringExtensionName
+    if (source) {
+      sourceExtensionNames.value[tab.id] = source
+    }
     sidebarTabs.value = options?.prepend
       ? [tab, ...sidebarTabs.value]
       : [...sidebarTabs.value, tab]
@@ -45,7 +70,7 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
         'model-library': 'sideToolbar.modelLibrary',
         workflows: 'sideToolbar.workflows',
         assets: 'sideToolbar.assets',
-        'job-history': 'queue.jobHistory'
+        'job-history': 'queue.jobHistory',
       }
 
       const key = menubarLabelKeys[tab.id]
@@ -69,7 +94,7 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
         toggleSidebarTab(tab.id)
       },
       active: () => activeSidebarTab.value?.id === tab.id,
-      source: 'System'
+      source: 'System',
     })
   }
 
@@ -86,15 +111,20 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
       if (activeSidebarTabId.value === id) {
         activeSidebarTabId.value = null
       }
+      delete sourceExtensionNames.value[id]
     }
   }
+
+  const getSourceExtensionName = (id: string) => sourceExtensionNames.value[id]
 
   return {
     sidebarTabs,
     activeSidebarTabId,
     activeSidebarTab,
     toggleSidebarTab,
+    attributeRegistrationsTo,
+    getSourceExtensionName,
     registerSidebarTab,
-    unregisterSidebarTab
+    unregisterSidebarTab,
   }
 })

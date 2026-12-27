@@ -1,12 +1,12 @@
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useApp } from '@/scripts/appInstance'
 
-import { app } from '../app'
 import { $el } from './utils'
 
 export function calculateImageGrid(
   imgs: Pick<HTMLImageElement, 'naturalWidth' | 'naturalHeight'>[],
   dw: number,
-  dh: number
+  dh: number,
 ): {
   cellWidth: number
   cellHeight: number
@@ -74,7 +74,7 @@ export function createImageHost(node: LGraphNode) {
       const { cellWidth, cellHeight } = calculateImageGrid(
         currentImgs,
         nw - 20,
-        elH
+        elH,
       )
       el.style.setProperty('--comfy-img-preview-width', `${cellWidth}px`)
       el.style.setProperty('--comfy-img-preview-height', `${cellHeight}px`)
@@ -105,8 +105,8 @@ export function createImageHost(node: LGraphNode) {
       // Element from point uses a hittest find elements so we need to toggle pointer events
       el.style.pointerEvents = 'all'
       const over = document.elementFromPoint(
-        app.canvas.mouse[0],
-        app.canvas.mouse[1]
+        useApp().canvas.mouse[0],
+        useApp().canvas.mouse[1],
       )
       el.style.pointerEvents = 'none'
 
@@ -117,6 +117,6 @@ export function createImageHost(node: LGraphNode) {
           ? (currentImgs?.indexOf(over) ?? -1)
           : -1
       node.overIndex = idx
-    }
+    },
   }
 }

@@ -1,9 +1,9 @@
 import { nextTick } from 'vue'
 
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { app } from '@/scripts/app'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useApp } from '@/scripts/appInstance'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
@@ -48,20 +48,20 @@ export function useFocusNode() {
       return
     }
     activeCanvas.animateToBounds(node.boundingRect, {
-      viewport: visibleCanvasViewport(activeCanvas)
+      viewport: visibleCanvasViewport(activeCanvas),
     })
   }
 
   /* Locate and focus a node on the canvas by its execution ID. */
   async function focusNode(
     nodeId: string,
-    executionIdMap?: Map<string, LGraphNode>
+    executionIdMap?: Map<string, LGraphNode>,
   ) {
     if (!canvasStore.canvas) return
 
     const graphNode = executionIdMap
       ? executionIdMap.get(nodeId)
-      : getNodeByExecutionId(app.rootGraph, nodeId)
+      : getNodeByExecutionId(useApp().rootGraph, nodeId)
     if (!graphNode?.graph) return
 
     await focusNodeInstance(graphNode)
@@ -69,6 +69,6 @@ export function useFocusNode() {
 
   return {
     focusNode,
-    focusNodeInstance
+    focusNodeInstance,
   }
 }

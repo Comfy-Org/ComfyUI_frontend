@@ -28,8 +28,8 @@
  */
 import { computed, useId } from 'vue'
 
-import CheckoutInviteEmails from './CheckoutInviteEmails.vue'
 import type { CheckoutInviteCopy } from './checkoutCopy'
+import CheckoutInviteEmails from './CheckoutInviteEmails.vue'
 
 const {
   emails,
@@ -38,7 +38,7 @@ const {
   invalidCount,
   alreadyInvitedCount,
   maxSeats,
-  seatOverage
+  seatOverage,
 } = defineProps<{
   emails: readonly string[]
   copy: CheckoutInviteCopy
@@ -54,7 +54,7 @@ const emit = defineEmits<{
 }>()
 
 const ids = { invalid: useId(), pending: useId(), seats: useId() }
-const ERROR = 'm-0 text-xs text-destructive-background'
+const ERROR = 'm-0 text-xs text-destructive'
 
 const hints = computed(() => [
   ...(invalidCount > 0
@@ -63,8 +63,8 @@ const hints = computed(() => [
           id: ids.invalid,
           role: 'alert',
           class: ERROR,
-          text: copy.invalidEmailCount(invalidCount)
-        }
+          text: copy.invalidEmailCount(invalidCount),
+        },
       ]
     : []),
   ...(alreadyInvitedCount > 0
@@ -72,12 +72,12 @@ const hints = computed(() => [
         {
           id: ids.pending,
           role: undefined,
-          class: 'm-0 text-xs text-warning-background',
+          class: 'm-0 text-xs text-warning',
           text:
             alreadyInvitedCount === 1
               ? copy.pendingInviteSingle
-              : copy.pendingInviteCount(alreadyInvitedCount)
-        }
+              : copy.pendingInviteCount(alreadyInvitedCount),
+        },
       ]
     : []),
   ...(seatOverage > 0
@@ -86,13 +86,13 @@ const hints = computed(() => [
           id: ids.seats,
           role: 'alert',
           class: ERROR,
-          text: copy.seatLimitExceeded(maxSeats ?? 0, seatOverage)
-        }
+          text: copy.seatLimitExceeded(maxSeats ?? 0, seatOverage),
+        },
       ]
-    : [])
+    : []),
 ])
 
 const describedBy = computed(
-  () => hints.value.map((hint) => hint.id).join(' ') || undefined
+  () => hints.value.map((hint) => hint.id).join(' ') || undefined,
 )
 </script>

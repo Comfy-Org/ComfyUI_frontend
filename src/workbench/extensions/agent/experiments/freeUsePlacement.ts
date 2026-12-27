@@ -1,61 +1,30 @@
-import { computed, ref, watch } from 'vue'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
+import { computed } from 'vue'
 
-import {
-  isAuthenticatedConfigLoaded,
-  remoteConfig,
-  remoteConfigRevision
-} from '@/platform/remoteConfig/remoteConfig'
-import { useTelemetry } from '@/platform/telemetry'
-import type { AgentFreeUsePlacement } from '@/platform/telemetry/types'
-import { getDevOverride } from '@/utils/devFeatureFlagOverride'
-import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-export const FREE_USE_PLACEMENT_FLAG = 'agent-free-use-message-placement'
+export const LOCAL_FREE_USE_PLACEMENT = 'near-composer' as const
 
-export const FREE_USE_PLACEMENTS = [
-  'control',
-  'top-banner',
-  'near-composer',
-  'above-input',
-  'inside-input'
-] as const satisfies readonly ['control', ...AgentFreeUsePlacement[]]
+export const FREE_USE_VARIANTS = ['control', LOCAL_FREE_USE_PLACEMENT] as const
 
-export type FreeUseVariant = (typeof FREE_USE_PLACEMENTS)[number]
+export type FreeUseVariant = (typeof FREE_USE_VARIANTS)[number]
 
-function isFreeUseVariant(value: string | undefined): value is FreeUseVariant {
-  return FREE_USE_PLACEMENTS.some((variant) => variant === value)
-}
+export function useFreeUsePlacement(isCloudDistribution: boolean) {
+  const panelStore = useAgentPanelStore()
+  const variant = computed<FreeUseVariant>(() => LOCAL_FREE_USE_PLACEMENT)
 
-export function useFreeUsePlacement() {
-  const assigned = ref<FreeUseVariant>()
-  const variant = computed(() => assigned.value ?? 'control')
-
-  const assign = () => {
-    const override =
-      getSessionOverride<string>(FREE_USE_PLACEMENT_FLAG) ??
-      getDevOverride<string>(FREE_USE_PLACEMENT_FLAG)
-    const value = override ?? remoteConfig.value[FREE_USE_PLACEMENT_FLAG]
-    assigned.value = isFreeUseVariant(value) ? value : 'control'
-    if (override !== undefined) return
-
-    useTelemetry()?.trackAgentFreeUseExposure({
-      placement: assigned.value,
-      [`$feature/${FREE_USE_PLACEMENT_FLAG}`]: assigned.value
+  function reportNotice(metadata: AgentFreeUseNoticeMetadata): void {
+    if (metadata.action === 'shown' && panelStore.reportedFreeUseImpression)
+      return
+    const telemetry = useTelemetry()
+    if (!telemetry) return
+    if (metadata.action === 'shown') panelStore.reportedFreeUseImpression = true
+    telemetry.trackAgentFreeUseNotice({
+      ...metadata,
+      deployment: isCloudDistribution ? 'cloud' : 'local',
     })
   }
 
-  if (isAuthenticatedConfigLoaded.value) {
-    assign()
-  } else {
-    const stop = watch(
-      [isAuthenticatedConfigLoaded, remoteConfigRevision],
-      ([authenticated]) => {
-        if (!authenticated) return
-        assign()
-        stop()
-      }
-    )
-  }
-
-  return { variant }
+  return { variant, reportNotice }
 }

@@ -1,13 +1,13 @@
 import {
   createSharedComposable,
   tryOnScopeDispose,
-  useThrottleFn
+  useThrottleFn,
 } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { reduceAllNodes } from '@/utils/graphTraversalUtil'
 
@@ -22,21 +22,21 @@ export interface PartnerNodeInfo {
  * queue decision see the current graph, not a throttled snapshot.
  */
 export function scanPartnerNodesInGraph(): PartnerNodeInfo[] {
-  if (!app.isGraphReady) return []
+  if (!useApp().isGraphReady) return []
   const nodeDefStore = useNodeDefStore()
   const partnerNodesByName = reduceAllNodes<Map<string, PartnerNodeInfo>>(
-    app.rootGraph,
+    useApp().rootGraph,
     (found, node) => {
       const nodeDef = nodeDefStore.fromLGraphNode(node)
       if (nodeDef?.api_node) {
         found.set(nodeDef.name, {
           nodeName: nodeDef.name,
-          displayName: nodeDef.display_name || nodeDef.name
+          displayName: nodeDef.display_name || nodeDef.name,
         })
       }
       return found
     },
-    new Map()
+    new Map(),
   )
   return [...partnerNodesByName.values()]
 }
@@ -57,7 +57,7 @@ export const usePartnerNodesInGraph = createSharedComposable(() => {
     },
     200,
     true,
-    true
+    true,
   )
 
   const onGraphChanged = () => {
@@ -71,7 +71,7 @@ export const usePartnerNodesInGraph = createSharedComposable(() => {
     () => workflowStore.activeWorkflow,
     () => {
       void bumpGraphVersion()
-    }
+    },
   )
 
   const partnerNodes = computed<PartnerNodeInfo[]>(() => {

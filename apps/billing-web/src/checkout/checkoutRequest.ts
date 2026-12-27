@@ -1,13 +1,13 @@
 import type {
   BillingPlansData,
   SubscribeInput,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import {
   TIER_CATALOG,
   getStopDiscountedMonthlyUsd,
   mapApiTeamCreditStops,
-  toCatalogTierKey
+  toCatalogTierKey,
 } from '@comfyorg/account-ui/billing/catalog'
 import type { CheckoutPlan } from '@comfyorg/account-ui/billing/checkout'
 import { isAnnualDuration } from '@comfyorg/account-ui/billing/checkout'
@@ -22,7 +22,7 @@ export function teamCheckoutPlan(
   quoted: SubscriptionPreview,
   stops: TeamCreditStops | undefined,
   stopId: string,
-  name: string
+  name: string,
 ): CheckoutPlan {
   const cycle = isAnnualDuration(quoted.new_plan.duration)
     ? 'yearly'
@@ -31,25 +31,31 @@ export function teamCheckoutPlan(
     (stops?.stops ?? []).map((candidate) => ({
       id: candidate.id,
       credits: Number(candidate.credits),
+      monthly: {
+        price_cents: Number(candidate.monthly.price_cents),
+        period_charge_cents: Number(candidate.monthly.period_charge_cents),
+      },
       yearly: {
         list_price_cents: Number(candidate.yearly.list_price_cents),
-        price_cents: Number(candidate.yearly.price_cents)
-      }
-    }))
+        price_cents: Number(candidate.yearly.price_cents),
+        period_charge_cents: Number(candidate.yearly.period_charge_cents),
+      },
+    })),
   ).find((candidate) => candidate.id === stopId)
   const monthlyUsd = stop ? getStopDiscountedMonthlyUsd(stop, cycle) : 0
   return {
     name,
     monthlyPriceUsd: { monthly: monthlyUsd, yearly: monthlyUsd },
     monthlyCredits: stop?.credits ?? 0,
-    pricedByQuote: false
+    yearlyChargeUsd: stop?.periodChargeUsd.yearly,
+    pricedByQuote: false,
   }
 }
 
 /** A tier plan reads its grant from the shared catalog; the quote prices it. */
 export function tierCheckoutPlan(
   quoted: SubscriptionPreview,
-  name: string
+  name: string,
 ): CheckoutPlan {
   const tierKey = toCatalogTierKey(quoted.new_plan.tier)
   const tier = tierKey && TIER_CATALOG[tierKey]
@@ -57,7 +63,7 @@ export function tierCheckoutPlan(
     name,
     monthlyPriceUsd: { monthly: tier?.monthly ?? 0, yearly: tier?.yearly ?? 0 },
     monthlyCredits: tier?.credits ?? 0,
-    pricedByQuote: true
+    pricedByQuote: true,
   }
 }
 
@@ -81,7 +87,7 @@ export interface SubscribeContext {
 
 function present<Key extends keyof SubscribeInput>(
   key: Key,
-  value: SubscribeInput[Key] | undefined
+  value: SubscribeInput[Key] | undefined,
 ): Partial<SubscribeInput> {
   return value === undefined ? {} : { [key]: value }
 }
@@ -96,7 +102,7 @@ function present<Key extends keyof SubscribeInput>(
 export function buildSubscribeRequest(
   context: SubscribeContext,
   quoted: SubscriptionPreview,
-  choice: PaymentChoice
+  choice: PaymentChoice,
 ): SubscribeInput {
   return {
     plan_slug: context.planSlug,
@@ -108,9 +114,9 @@ export function buildSubscribeRequest(
     ...present('promotion_code', quoted.promotion_code || undefined),
     ...present(
       'proration_at',
-      quoted.is_immediate ? quoted.proration_at : undefined
+      quoted.is_immediate ? quoted.proration_at : undefined,
     ),
     ...present('return_url', context.returnUrl),
-    ...present('confirm_reactivation', choice.confirmReactivation || undefined)
+    ...present('confirm_reactivation', choice.confirmReactivation || undefined),
   }
 }

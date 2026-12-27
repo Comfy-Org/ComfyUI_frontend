@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
 import {
   getMediaType,
-  mediaTypes
+  mediaTypes,
 } from '@/renderer/extensions/linearMode/mediaTypes'
-import type { AugmentedResultItem } from '@/utils/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import VideoPlayOverlay from '@/platform/assets/components/VideoPlayOverlay.vue'
 
 const { output } = defineProps<{
   output: AugmentedResultItem
@@ -21,7 +20,7 @@ const src = computed(() => resultItemUrl(output))
   <img
     v-if="getMediaType(output) === 'images'"
     data-testid="linear-image-output"
-    class="block size-10 rounded-sm bg-secondary-background object-cover"
+    class="block size-10 rounded-sm bg-secondary object-cover"
     loading="lazy"
     width="40"
     height="40"
@@ -30,7 +29,7 @@ const src = computed(() => resultItemUrl(output))
   <template v-else-if="getMediaType(output) === 'video'">
     <video
       data-testid="linear-video-output"
-      class="pointer-events-none block size-10 rounded-sm bg-secondary-background object-cover"
+      class="pointer-events-none block size-10 rounded-sm bg-secondary object-cover"
       preload="metadata"
       width="40"
       height="40"

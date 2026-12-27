@@ -1,8 +1,8 @@
+import type { LinkDirection } from '@comfyorg/graph-model/globalEnums'
+import type { SlotLayout } from '@comfyorg/graph-model/layout'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { reactive, readonly } from 'vue'
-
-import type { LinkDirection } from '@/lib/litegraph/src/types/globalEnums'
-import type { Point, SlotLayout } from '@/renderer/core/layout/types'
-import type { NodeId } from '@/types/nodeId'
 
 /**
  * Slot link drag UI state
@@ -49,17 +49,17 @@ const state = reactive<SlotDragState>({
   source: null,
   pointer: {
     client: { x: 0, y: 0 },
-    canvas: { x: 0, y: 0 }
+    canvas: { x: 0, y: 0 },
   },
   candidate: null,
-  compatible: new Map<string, boolean>()
+  compatible: new Map<string, boolean>(),
 })
 
 function updatePointerPosition(
   clientX: number,
   clientY: number,
   canvasX: number,
-  canvasY: number
+  canvasY: number,
 ) {
   state.pointer.client.x = clientX
   state.pointer.client.y = clientY
@@ -105,6 +105,6 @@ export function useSlotLinkDragUIState() {
     setCompatibleForKey: (key: string, value: boolean) => {
       state.compatible.set(key, value)
     },
-    clearCompatible: () => state.compatible.clear()
+    clearCompatible: () => state.compatible.clear(),
   }
 }

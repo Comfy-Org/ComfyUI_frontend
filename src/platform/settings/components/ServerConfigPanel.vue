@@ -30,7 +30,7 @@
           :aria-label="$t('g.copyToClipboard')"
           @click="copyCommandLineArgs"
         >
-          <i class="pi pi-clipboard" />
+          <i class="icon-[lucide--clipboard]" />
         </Button>
       </div>
     </Message>
@@ -38,7 +38,7 @@
       v-for="([label, items], i) in Object.entries(serverConfigsByCategory)"
       :key="label"
     >
-      <div v-if="i > 0" class="my-4 border-t border-interface-stroke" />
+      <div v-if="i > 0" class="my-4 border-t" />
       <h3>{{ $t(`serverConfigCategories.${label}`, label) }}</h3>
       <div v-for="item in items" :key="item.name" class="mb-4">
         <FormItem
@@ -46,7 +46,7 @@
           v-model:form-value="item.value"
           :item="translateItem(item)"
           :label-class="{
-            'text-highlight': item.initialValue !== item.value
+            'text-primary': item.initialValue !== item.value,
           }"
         />
       </div>
@@ -55,18 +55,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
+import type {
+  FormItem as FormItemType,
+  ServerConfigValue,
+} from '@comfyorg/settings-core/types'
 import { storeToRefs } from 'pinia'
 import { onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import FormItem from '@/components/common/FormItem.vue'
-import Button from '@/components/ui/button/Button.vue'
-import Message from '@/components/ui/message/Message.vue'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
-import type { ServerConfig, ServerConfigValue } from '@/constants/serverConfig'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import type { FormItem as FormItemType } from '@/platform/settings/types'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import type { ServerConfig } from '@/constants/serverConfig'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useServerConfigStore } from '@/stores/serverConfigStore'
 import { electronAPI } from '@/utils/envUtil'
 
@@ -78,7 +81,7 @@ const {
   serverConfigValues,
   launchArgs,
   commandLineArgs,
-  modifiedConfigs
+  modifiedConfigs,
 } = storeToRefs(serverConfigStore)
 
 let restartTriggered = false
@@ -118,7 +121,7 @@ onBeforeUnmount(() => {
 
   toast.warning(t('serverConfig.restartRequiredToastSummary'), {
     description: t('serverConfig.restartRequiredToastDetail'),
-    duration: 10_000
+    duration: 10_000,
   })
 })
 
@@ -128,7 +131,7 @@ const translateItem = (item: ServerConfig<ServerConfigValue>): FormItemType => {
     name: t(`serverConfigItems.${item.id}.name`, item.name),
     tooltip: item.tooltip
       ? t(`serverConfigItems.${item.id}.tooltip`, item.tooltip)
-      : undefined
+      : undefined,
   }
 }
 </script>

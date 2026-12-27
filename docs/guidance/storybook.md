@@ -12,8 +12,8 @@ value.
 
 ## Scope
 
-Write stories for shared presentational components: `src/components/ui/**`,
-design-system pieces, widgets, cards, banners. Skip containers that own data
+Write stories for shared presentational components:
+`packages/design-system/src/components/**`, widgets, cards, banners. Skip containers that own data
 fetching or orchestration; story their presentational child instead. Skip
 PrimeVue wrappers that add no visual behavior.
 
@@ -41,8 +41,8 @@ const meta: Meta<typeof ComponentName> = {
   tags: ['autodocs'],
   args: { size: 'md', bordered: true, onDismiss: fn() },
   argTypes: {
-    size: { control: 'select', options: ['sm', 'md', 'lg', 'xl'] }
-  }
+    size: { control: 'select', options: ['sm', 'md', 'lg', 'xl'] },
+  },
 }
 
 export default meta
@@ -125,8 +125,8 @@ const meta: Meta<typeof TextInput> = {
       const value = ref('Hello world')
       return { value, ...toRefs(args) }
     },
-    template: '<TextInput v-model="value" :disabled="disabled" :size="size" />'
-  })
+    template: '<TextInput v-model="value" :disabled="disabled" :size="size" />',
+  }),
 }
 
 export const Default: Story = {}
@@ -142,7 +142,8 @@ render it through `v-bind="args"`; type `meta` as
   `.storybook/main.ts`. Set their state in the story's `beforeEach`, as
   `BillingStatusBanner.stories.ts` does.
 - Cloud-only components render empty unless Storybook runs with
-  `DISTRIBUTION=cloud pnpm storybook`; say so in the file's doc comment.
+  `DISTRIBUTION=cloud pnpm storybook`; say so in a one-line JSDoc on the
+  default export.
 - Use semantic theme tokens (`bg-base-background`) in decorators. Theme is a
   toolbar global; never a story.
 
@@ -157,7 +158,7 @@ export const MenuOpen: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Open' }))
     await expect(canvas.getByRole('menu')).toBeVisible()
-  }
+  },
 }
 ```
 

@@ -1,10 +1,10 @@
 import type {
   WebEntryBounceReason,
-  WebEntryBounceTarget
+  WebEntryBounceTarget,
 } from '@comfyorg/account-core/billing'
 import type {
   BillingEntry,
-  BillingEntryErrorCode
+  BillingEntryErrorCode,
 } from '@comfyorg/billing-contract'
 
 import { trackOncePerTab } from '@/telemetry/trackOncePerTab'
@@ -27,7 +27,7 @@ export function reportEntryReceived(entry: BillingEntry): void {
       : { payment_intent_source: entry.source }),
     ...(entry.correlationId === undefined
       ? {}
-      : { correlation_id: entry.correlationId })
+      : { correlation_id: entry.correlationId }),
   })
 }
 
@@ -36,7 +36,7 @@ export function reportEntryRejected(code: BillingEntryErrorCode): void {
     operation: 'web_entry',
     stage: 'rejected',
     outcome: 'pending',
-    error_code: code
+    error_code: code,
   })
 }
 
@@ -46,6 +46,6 @@ export function reportEntryBounced({ reason, to }: EntryBounce): void {
     stage: 'bounced',
     outcome: 'pending',
     reason,
-    to
+    to,
   })
 }

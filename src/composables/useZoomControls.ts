@@ -22,6 +22,6 @@ export function useZoomControls() {
     showModal,
     hideModal,
     toggleModal,
-    hasActivePopup
+    hasActivePopup,
   }
 }

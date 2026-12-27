@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { onScopeDispose, ref, watch } from 'vue'
 
 it('disposes its Pinia even when the active instance is cleared', ({
-  onTestFinished
+  onTestFinished,
 }) => {
   const value = ref(0)
   const changed = vi.fn()

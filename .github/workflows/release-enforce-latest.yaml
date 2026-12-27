@@ -10,11 +10,15 @@ on:
     secrets:
       PR_GH_TOKEN:
         required: true
+      RELEASE_APP_PRIVATE_KEY:
+        required: false
   schedule:
     - cron: '0 4 * * *'
 
 concurrency:
   group: enforce-latest-release
+
+permissions: {}
 
 jobs:
   enforce-latest:
@@ -25,14 +29,24 @@ jobs:
       contents: write
     steps:
       # workflow_call inherits the caller's refs/pull/N/merge, gone once it closes.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          sparse-checkout: scripts/cicd/reconcile-latest-release.sh
+          sparse-checkout: tools/ci/src/cicd/reconcile-latest-release.sh
           sparse-checkout-cone-mode: false
+
+      - name: Create release token
+        id: release_token
+        if: vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
 
       - name: Reconcile Latest to the highest stable semver release
         env:
-          GH_TOKEN: ${{ secrets.PR_GH_TOKEN }}
+          GH_TOKEN: ${{ steps.release_token.outputs.token || secrets.PR_GH_TOKEN }}
           REPO: ${{ github.repository }}
-        run: ./scripts/cicd/reconcile-latest-release.sh
+        run: ./tools/ci/src/cicd/reconcile-latest-release.sh

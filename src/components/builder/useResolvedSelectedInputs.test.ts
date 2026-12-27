@@ -1,32 +1,52 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { INodeInputSlot } from '@/lib/litegraph/src/types/slots'
 import { app } from '@/scripts/app'
 import { useAppModeStore } from '@/stores/appModeStore'
-import { toNodeId } from '@/types/nodeId'
-import type { WidgetId } from '@/types/widgetId'
-import { widgetId } from '@/types/widgetId'
 
 import { useResolvedSelectedInputs } from './useResolvedSelectedInputs'
 
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: {
-    rootGraph: {
+const { rootGraphRef } = await vi.hoisted(async () => {
+  const { shallowRef } = await import('vue')
+  return {
+    rootGraphRef: shallowRef({
       id: '11111111-1111-4111-8111-111111111111',
       nodes: [] as LGraphNode[],
       events: new EventTarget(),
-      getNodeById: vi.fn() as (id: number) => LGraphNode | null
+      getNodeById: vi.fn() as (id: number) => LGraphNode | null,
+    }),
+  }
+})
+
+vi.mock<unknown>(import('@/scripts/app'), () => ({
+  app: {
+    get rootGraph() {
+      return rootGraphRef.value
     },
     get rootGraphOrUndefined() {
-      return this.rootGraph
-    }
-  }
+      return rootGraphRef.value
+    },
+  },
 }))
 
 const rootGraphId = '11111111-1111-4111-8111-111111111111'
 const entitySeed = `${rootGraphId}:1:seed` as WidgetId
+
+function makeRootGraph(nodes: LGraphNode[]): typeof rootGraphRef.value {
+  return fromAny<typeof rootGraphRef.value, unknown>({
+    id: '22222222-2222-4222-8222-222222222222',
+    nodes,
+    events: new EventTarget(),
+    getNodeById: (id: number) =>
+      nodes.find((n) => String(n.id) === String(id)) ?? null,
+  })
+}
 
 function makeNode(id: number, widgetNames: string[]): LGraphNode {
   return fromAny<LGraphNode, unknown>({
@@ -35,8 +55,8 @@ function makeNode(id: number, widgetNames: string[]): LGraphNode {
     isSubgraphNode: () => false,
     widgets: widgetNames.map((name) => ({
       name,
-      widgetId: `${rootGraphId}:${id}:${name}` as WidgetId
-    }))
+      widgetId: `${rootGraphId}:${id}:${name}` as WidgetId,
+    })),
   })
 }
 
@@ -45,26 +65,32 @@ function makeSubgraphNode(id: number, inputs: INodeInputSlot[]): LGraphNode {
     id,
     inputs,
     isSubgraphNode: () => true,
-    widgets: []
+    widgets: [],
   })
 }
 
 function setRootGraphNodes(nodes: LGraphNode[]) {
   vi.mocked(app.rootGraph).nodes = nodes
   vi.mocked(app.rootGraph).getNodeById = vi.fn(
-    (id) => nodes.find((n) => String(n.id) === String(id)) ?? null
+    (id) => nodes.find((n) => String(n.id) === String(id)) ?? null,
   )
 }
 
 function dispatchRootGraphEvent(type: string) {
   ;(app.rootGraph.events as unknown as EventTarget).dispatchEvent(
-    new Event(type)
+    new Event(type),
   )
 }
 
 describe('useResolvedSelectedInputs', () => {
+  const initialRootGraph = rootGraphRef.value
+
   beforeEach(() => {
     setRootGraphNodes([])
+  })
+
+  afterEach(() => {
+    rootGraphRef.value = initialRootGraph
   })
 
   it('re-resolves selections after a convert-to-subgraph event removes nodes from the root graph', () => {
@@ -99,13 +125,31 @@ describe('useResolvedSelectedInputs', () => {
     expect(resolved.value[0]?.status).toBe('unknown')
   })
 
+  it('re-resolves selections against the new root after the active root graph changes', async () => {
+    setRootGraphNodes([])
+    useAppModeStore().selectedInputs = [[entitySeed, 'seed']]
+
+    const resolved = useResolvedSelectedInputs()
+    expect(resolved.value[0]?.status).toBe('unknown')
+
+    rootGraphRef.value = makeRootGraph([makeNode(1, ['seed'])])
+    await nextTick()
+
+    expect(resolved.value[0]?.status).toBe('resolved')
+
+    setRootGraphNodes([])
+    dispatchRootGraphEvent('configured')
+
+    expect(resolved.value[0]?.status).toBe('unknown')
+  })
+
   it('resolves promoted subgraph inputs from their host input widgetId', () => {
     const node = makeSubgraphNode(1, [
       fromPartial<INodeInputSlot>({
         name: 'seed',
         label: 'renamed_seed',
-        widgetId: entitySeed
-      })
+        widgetId: entitySeed,
+      }),
     ])
     setRootGraphNodes([node])
 
@@ -118,7 +162,7 @@ describe('useResolvedSelectedInputs', () => {
       status: 'resolved',
       node,
       displayName: 'seed',
-      widget: { name: 'seed', label: 'renamed_seed', widgetId: entitySeed }
+      widget: { name: 'seed', label: 'renamed_seed', widgetId: entitySeed },
     })
   })
 
@@ -131,8 +175,8 @@ describe('useResolvedSelectedInputs', () => {
       isSubgraphNode: () => false,
       widgets: [
         { name: 'duplicate', widgetId: firstId },
-        { name: 'duplicate', widgetId: secondId }
-      ]
+        { name: 'duplicate', widgetId: secondId },
+      ],
     })
     setRootGraphNodes([node])
     useAppModeStore().selectedInputs = [[secondId, 'second']]
@@ -141,7 +185,7 @@ describe('useResolvedSelectedInputs', () => {
 
     expect(resolved.value[0]).toMatchObject({
       status: 'resolved',
-      widget: { widgetId: secondId }
+      widget: { widgetId: secondId },
     })
   })
 })

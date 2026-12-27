@@ -1,8 +1,7 @@
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
-import type { NodeCategoryId } from '@/types/nodeOrganizationTypes'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import type { InjectionKey, ModelRef, Ref } from 'vue'
 
-import type { MenuItem } from '@/components/ui/menu/types'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 export interface TreeNode<T = unknown> {
   key: string
@@ -11,12 +10,6 @@ export interface TreeNode<T = unknown> {
   data?: T
   icon?: string
   leaf?: boolean
-}
-
-export interface NodeLibrarySection<T = unknown> {
-  category?: NodeCategoryId
-  title?: string
-  root: RenderedTreeExplorerNode<T>
 }
 
 export interface TreeExplorerNode<T = unknown> extends TreeNode<T> {
@@ -44,36 +37,36 @@ export interface TreeExplorerNode<T = unknown> extends TreeNode<T> {
   /** Function to handle adding a folder */
   handleAddFolder?: (
     this: TreeExplorerNode<T>,
-    folderName: string
+    folderName: string,
   ) => void | Promise<void>
   /** Function to handle clicking a node */
   handleClick?: (
     this: TreeExplorerNode<T>,
-    event: MouseEvent
+    event: MouseEvent,
   ) => void | Promise<void>
   /** Function to handle deleting the node */
   handleDelete?: (this: TreeExplorerNode<T>) => void | Promise<void>
   /** Function to handle dropping a node */
   handleDrop?: (
     this: TreeExplorerNode<T>,
-    data: TreeExplorerDragAndDropData<T>
+    data: TreeExplorerDragAndDropData<T>,
   ) => void | Promise<void>
   /** Function to handle errors */
   handleError?: (this: TreeExplorerNode<T>, error: unknown) => void
   /** Function to handle renaming the node */
   handleRename?: (
     this: TreeExplorerNode<T>,
-    newName: string
+    newName: string,
   ) => void | Promise<void>
   /** Function to render a drag preview */
   renderDragPreview?: (
     this: TreeExplorerNode<T>,
-    container: HTMLElement
+    container: HTMLElement,
   ) => void | (() => void)
 }
 
 export interface RenderedTreeExplorerNode<
-  T = unknown
+  T = unknown,
 > extends TreeExplorerNode<T> {
   icon: string
   /** Total number of leaves in the subtree */

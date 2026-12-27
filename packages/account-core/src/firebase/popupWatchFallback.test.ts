@@ -4,18 +4,18 @@ import { describe, expect, it, vi } from 'vitest'
 const sdk = vi.hoisted(() => ({ browserPopupRedirectResolver: {} }))
 
 vi.mock<unknown>(import('firebase/auth'), () => ({
-  browserPopupRedirectResolver: sdk.browserPopupRedirectResolver
+  browserPopupRedirectResolver: sdk.browserPopupRedirectResolver,
 }))
 
 describe('the popup watch on a resolver it cannot extend', () => {
   it('uses Firebase’s own resolver and runs sign-in unwatched, instead of failing to load', async () => {
     const { runWatchedPopup, watchedPopupRedirectResolver } =
-      await import('./popupWatch.js')
+      await import('./popupWatch')
     const onAbandoned = vi.fn()
 
     expect(watchedPopupRedirectResolver).toBe(sdk.browserPopupRedirectResolver)
     await expect(
-      runWatchedPopup({}, async () => 'signed-in', { onAbandoned })
+      runWatchedPopup({}, async () => 'signed-in', { onAbandoned }),
     ).resolves.toBe('signed-in')
     expect(onAbandoned).not.toHaveBeenCalled()
   })

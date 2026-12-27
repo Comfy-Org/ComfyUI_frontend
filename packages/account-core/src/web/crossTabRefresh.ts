@@ -1,5 +1,5 @@
-import type { AccountCredential, CrossTabRefreshPort } from '../core/session.js'
-import type { VisibilityPort } from '../core/webSessionIdentity.js'
+import type { AccountCredential, CrossTabRefreshPort } from '#/core/session'
+import type { VisibilityPort } from '#/core/webSessionIdentity'
 
 /**
  * Web Locks + BroadcastChannel implementation of the cross-tab refresh port.
@@ -116,7 +116,7 @@ export function createWebCrossTabRefreshPort<Message = AccountCredential>():
           if (channels.get(key) === subscribed) channels.delete(key)
         }
       }
-    }
+    },
   }
 }
 
@@ -129,6 +129,6 @@ export function createWebVisibilityPort(): VisibilityPort | undefined {
       const handler = () => listener(isVisible())
       document.addEventListener('visibilitychange', handler)
       return () => document.removeEventListener('visibilitychange', handler)
-    }
+    },
   }
 }

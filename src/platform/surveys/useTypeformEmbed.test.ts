@@ -29,7 +29,7 @@ describe('useTypeformEmbed', () => {
   it('marks ids with non-alphanumeric characters as invalid', () => {
     const containerRef = ref<HTMLElement | null>(null)
     const result = runInScope(() =>
-      useTypeformEmbed(containerRef, 'bad id with spaces!')
+      useTypeformEmbed(containerRef, 'bad id with spaces!'),
     )
 
     expect(result.isValidTypeformId.value).toBe(false)

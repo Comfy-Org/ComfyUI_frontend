@@ -1,4 +1,4 @@
-import type { ISlotType } from './litegraph'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 
 export function parseSlotTypes(type: ISlotType): string[] {
   return type == '' || type == '0'
@@ -18,7 +18,7 @@ export function parseSlotTypes(type: ISlotType): string[] {
  */
 export function nextUniqueName(
   name: string,
-  existingNames: string[] = []
+  existingNames: string[] = [],
 ): string {
   let i = 1
   const baseName = name

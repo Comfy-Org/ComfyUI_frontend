@@ -4,16 +4,16 @@ import {
   BALANCE_WATCH_LIFETIME_MS,
   BALANCE_WATCH_MAX_SCHEDULED_RUNS,
   BALANCE_WATCH_RETRY_GAPS_MS,
-  createBalanceWatch
-} from './balanceWatch.js'
-import type { BillingResult } from './billingContracts.js'
-import type { CreditsSnapshot } from './credits.js'
+  createBalanceWatch,
+} from './balanceWatch'
+import type { BillingResult } from './billingContracts'
+import type { CreditsSnapshot } from './credits'
 
 const NOW = 1_000_000
 const SCOPE = { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' } as const
 const FULL_RUN_MS = BALANCE_WATCH_RETRY_GAPS_MS.reduce<number>(
   (sum, gap) => sum + gap,
-  0
+  0,
 )
 
 /** Answers are consumed in order; the last one repeats. */
@@ -28,8 +28,8 @@ function fakeCredits(answers: (number | 'error')[]) {
       value: {
         balance: { amount_micros: answer, currency: 'USD' },
         scope: SCOPE,
-        readAt: Date.now()
-      }
+        readAt: Date.now(),
+      },
     }
   })
   return { credits: { read }, read, readAt }
@@ -103,7 +103,7 @@ describe('createBalanceWatch', () => {
     await runSchedule()
 
     expect(scheduledReads).toBe(
-      BALANCE_WATCH_MAX_SCHEDULED_RUNS * BALANCE_WATCH_RETRY_GAPS_MS.length
+      BALANCE_WATCH_MAX_SCHEDULED_RUNS * BALANCE_WATCH_RETRY_GAPS_MS.length,
     )
     expect(read).toHaveBeenCalledTimes(scheduledReads + 1)
   })

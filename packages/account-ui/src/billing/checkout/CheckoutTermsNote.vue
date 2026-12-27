@@ -8,7 +8,7 @@
           :href="LINKS[segment.key]"
           target="_blank"
           rel="noopener noreferrer"
-          class="underline hover:text-base-foreground"
+          class="underline hover:text-foreground"
         >
           {{ segment.key === 'terms' ? copy.terms : copy.privacyPolicy }}
         </a>
@@ -27,10 +27,10 @@ const { copy } = defineProps<{ copy: CheckoutTermsCopy }>()
 
 const LINKS = {
   terms: 'https://comfy.org/terms-of-service/',
-  privacy: 'https://comfy.org/privacy-policy/'
+  privacy: 'https://comfy.org/privacy-policy/',
 } as const
 
 const segments = computed(() =>
-  splitPlaceholders(copy.agreement, ['terms', 'privacy'] as const)
+  splitPlaceholders(copy.agreement, ['terms', 'privacy'] as const),
 )
 </script>

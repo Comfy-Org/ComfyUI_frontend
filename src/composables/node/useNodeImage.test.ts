@@ -1,22 +1,30 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { describe, expect, it, vi } from 'vitest'
 
-import { useNodeImage, useNodeVideo } from '@/composables/node/useNodeImage'
-import { useTelemetry } from '@/platform/telemetry'
+import {
+  useNodeImage,
+  useNodeVideo,
+  videoFailureMessageKey,
+} from '@/composables/node/useNodeImage'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { createMockMediaNode } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 
+const createDOMWidgetNode = useDOMWidgetTestNodes()
+
+vi.mock(import('@/scripts/app'))
 vi.mock(import('@/renderer/core/canvas/useCanvasInteractions'))
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/telemetry/imageFailureDiagnostics'), () => ({
   describeImageLoadFailure: vi.fn(async () => ({
     source: 'node_image_preview' as const,
     probe_outcome: 'probed' as const,
-    status: 404
-  }))
+    status: 404,
+  })),
 }))
 vi.mock(import('@/utils/imageUtil'), () => ({
-  fitDimensionsToNodeWidth: () => ({ minHeight: 256, minWidth: 256 })
+  fitDimensionsToNodeWidth: () => ({ minHeight: 256, minWidth: 256 }),
 }))
 
 describe('useNodeVideo', () => {
@@ -24,11 +32,11 @@ describe('useNodeVideo', () => {
     vi.clearAllMocks()
 
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      'http://video/1.mp4'
+      'http://video/1.mp4',
     ])
-    const node = createMockMediaNode({
+    const node = createDOMWidgetNode({
       size: [400, 400],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: new LGraph(),
     })
 
     const createdVideos: HTMLVideoElement[] = []
@@ -36,23 +44,17 @@ describe('useNodeVideo', () => {
     vi.spyOn(document, 'createElement').mockImplementation(
       (tag: string, opts?: ElementCreationOptions) => {
         const el = realCreateElement(tag, opts)
-        if (tag === 'video') createdVideos.push(el as HTMLVideoElement)
+        if (el instanceof HTMLVideoElement) createdVideos.push(el)
         return el
-      }
+      },
     )
 
     const { showPreview } = useNodeVideo(node)
     showPreview()
 
-    // happy-dom does not auto-fire onloadeddata for src assignment, so we
-    // manually trigger it, then drain the resulting promise chain.
     const video = createdVideos[0]
     video.onloadeddata?.(new Event('loadeddata'))
     await vi.runAllTimersAsync()
-
-    onTestFinished(() => {
-      node.widgets[0]?.onRemove?.()
-    })
 
     return { node, video }
   }
@@ -60,7 +62,7 @@ describe('useNodeVideo', () => {
   it('creates a video-preview widget and forwards canvas events while alive', async () => {
     const { node, video } = await setup()
 
-    expect(node.widgets[0]?.name).toBe('video-preview')
+    expect(node.widgets?.[0]?.name).toBe('video-preview')
 
     video.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
     video.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
@@ -74,7 +76,7 @@ describe('useNodeVideo', () => {
   it('detaches every listener when the widget is removed', async () => {
     const { node, video } = await setup()
 
-    node.widgets[0]?.onRemove?.()
+    node.widgets?.[0]?.onRemove?.()
 
     video.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
     video.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
@@ -91,20 +93,12 @@ describe('canvas node media failure telemetry', () => {
     const created: HTMLImageElement[] = []
     vi.stubGlobal(
       'Image',
-      class {
-        onload: (() => void) | null = null
-        onerror: (() => void) | null = null
-        private srcValue = ''
-        get src() {
-          return this.srcValue
+      class extends Image {
+        constructor() {
+          super()
+          created.push(this)
         }
-        // Setting `src` is what starts a load in the real DOM, so recording the
-        // instance here is what lets a case fire onload/onerror per attempt.
-        set src(value: string) {
-          this.srcValue = value
-          created.push(this as unknown as HTMLImageElement)
-        }
-      }
+      },
     )
     return created
   }
@@ -115,12 +109,12 @@ describe('canvas node media failure telemetry', () => {
 
   it('reports one failure per url after retries are spent, not one per attempt', async () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=gone.png&type=output'
+      '/api/view?filename=gone.png&type=output',
     ])
     const created = stubImages()
-    const node = createMockMediaNode({
+    const node = createDOMWidgetNode({
       size: [400, 400],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: new LGraph(),
     })
 
     const { showPreview } = useNodeImage(node)
@@ -132,45 +126,44 @@ describe('canvas node media failure telemetry', () => {
     created[1].onerror?.(new Event('error'))
     await flush()
 
-    expect(created.length).toBe(2) // initial attempt + one retry
+    expect(created.length).toBe(2)
     expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledTimes(1)
     expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledWith(
       expect.objectContaining({
         source: 'canvas_node_image',
         attempts: 2,
-        timed_out: false
-      })
+        timed_out: false,
+      }),
     )
   })
 
   it('distinguishes a stalled load from a rejected one', async () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=slow.png&type=output'
+      '/api/view?filename=slow.png&type=output',
     ])
     stubImages()
-    const node = createMockMediaNode({
+    const node = createDOMWidgetNode({
       size: [400, 400],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: new LGraph(),
     })
 
     const { showPreview } = useNodeImage(node)
     showPreview()
-    // Never fire onerror — let the media timeout win both attempts.
     await vi.runAllTimersAsync()
 
     expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'canvas_node_image', timed_out: true })
+      expect.objectContaining({ source: 'canvas_node_image', timed_out: true }),
     )
   })
 
   it('stays silent when the image loads', async () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=ok.png&type=output'
+      '/api/view?filename=ok.png&type=output',
     ])
     const created = stubImages()
-    const node = createMockMediaNode({
+    const node = createDOMWidgetNode({
       size: [400, 400],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: new LGraph(),
     })
 
     const { showPreview } = useNodeImage(node)
@@ -180,5 +173,12 @@ describe('canvas node media failure telemetry', () => {
     await flush()
 
     expect(useTelemetry()?.trackImageLoadFailed).not.toHaveBeenCalled()
+  })
+})
+
+describe('videoFailureMessageKey', () => {
+  it('says the browser cannot play the video only when an attempt reported an unsupported source', () => {
+    expect(videoFailureMessageKey([2, 4])).toBe('g.videoFormatNotSupported')
+    expect(videoFailureMessageKey([2, undefined])).toBe('g.videoFailedToLoad')
   })
 })

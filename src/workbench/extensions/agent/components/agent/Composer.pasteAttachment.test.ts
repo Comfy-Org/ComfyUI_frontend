@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
+
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
@@ -17,11 +18,11 @@ function clipboardOf(...files: File[]): DataTransfer {
 function mount() {
   return render(Composer, {
     props: { hasWorkflowTarget: true },
-    global: { plugins: [i18n], directives: { tooltip: () => {} } }
+    global: { plugins: [i18n] },
   })
 }
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 describe('pasting files into the composer', () => {
   it('hands a pasted screenshot to the host as an attachment', async () => {
     const user = userEvent.setup()
@@ -34,7 +35,7 @@ describe('pasting files into the composer', () => {
     expect(view.emitted().attachFiles).toEqual([[[screenshot]]])
   })
 
-  it('attaches every attachable file in one paste', async () => {
+  it('forwards every pasted file, leaving the accept decision to the composer', async () => {
     const user = userEvent.setup()
     const view = mount()
 
@@ -43,12 +44,16 @@ describe('pasting files into the composer', () => {
       clipboardOf(
         new File(['x'], 'first.png', { type: 'image/png' }),
         new File(['x'], 'notes.md', { type: '' }),
-        new File(['x'], 'archive.zip', { type: 'application/zip' })
-      )
+        new File(['x'], 'archive.zip', { type: 'application/zip' }),
+      ),
     )
 
     const [[attached]] = view.emitted<[File[]]>().attachFiles
-    expect(attached.map((file) => file.name)).toEqual(['first.png', 'notes.md'])
+    expect(attached.map((file) => file.name)).toEqual([
+      'first.png',
+      'notes.md',
+      'archive.zip',
+    ])
   })
 
   it('attaches the file and still pastes the text a mixed clipboard carries', async () => {
@@ -56,7 +61,7 @@ describe('pasting files into the composer', () => {
     const view = mount()
     const editor = screen.getByRole('textbox')
     const clipboard = clipboardOf(
-      new File(['x'], 'chart.png', { type: 'image/png' })
+      new File(['x'], 'chart.png', { type: 'image/png' }),
     )
     clipboard.setData('text/plain', 'Quarterly revenue')
 
@@ -76,26 +81,10 @@ describe('pasting files into the composer', () => {
     await user.paste('keep me')
     await user.keyboard('{Control>}a{/Control}')
     await user.paste(
-      clipboardOf(new File(['x'], 'image.png', { type: 'image/png' }))
+      clipboardOf(new File(['x'], 'image.png', { type: 'image/png' })),
     )
 
     expect(view.emitted().attachFiles).toHaveLength(1)
-    expect(editor).toHaveTextContent('keep me')
-  })
-
-  it('keeps the selected text when only an unattachable file is pasted', async () => {
-    const user = userEvent.setup()
-    const view = mount()
-    const editor = screen.getByRole('textbox')
-
-    await user.click(editor)
-    await user.paste('keep me')
-    await user.keyboard('{Control>}a{/Control}')
-    await user.paste(
-      clipboardOf(new File(['x'], 'archive.zip', { type: 'application/zip' }))
-    )
-
-    expect(view.emitted().attachFiles).toBeUndefined()
     expect(editor).toHaveTextContent('keep me')
   })
 
@@ -111,21 +100,6 @@ describe('pasting files into the composer', () => {
 
       expect(view.emitted().attachFiles).toBeUndefined()
       expect(editor).toHaveTextContent(text)
-    }
+    },
   )
-
-  it('leaves the paste to the editor when no clipboard file is attachable', async () => {
-    const user = userEvent.setup()
-    const view = mount()
-    const clipboard = clipboardOf(
-      new File(['x'], 'archive.zip', { type: 'application/zip' })
-    )
-    clipboard.setData('text/plain', 'fallback text')
-
-    await user.click(screen.getByRole('textbox'))
-    await user.paste(clipboard)
-
-    expect(view.emitted().attachFiles).toBeUndefined()
-    expect(screen.getByRole('textbox')).toHaveTextContent('fallback text')
-  })
 })

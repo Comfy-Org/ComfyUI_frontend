@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import type { Reactivation } from '@/checkout/checkoutPage'
 import type { KeepSubscriptionCopy } from '@/checkout/keepSubscription'
@@ -32,22 +31,19 @@ watch(
   (state) => {
     if (state === 'invalid') box.value?.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 </script>
 
 <template>
   <div
-    class="flex flex-col gap-2 rounded-lg bg-tertiary-background p-4"
+    class="flex flex-col gap-2 rounded-lg bg-muted p-4"
     data-testid="keep-subscription-notice"
   >
     <p
-      class="m-0 flex items-center gap-2 text-sm/5 font-medium text-base-foreground"
+      class="m-0 flex items-center gap-2 text-sm/5 font-medium text-foreground"
     >
-      <i
-        class="icon-[lucide--circle-alert] size-4 shrink-0 text-warning-background"
-        aria-hidden="true"
-      />
+      <i class="icon-[lucide--circle-alert] text-warning" aria-hidden="true" />
       {{ consent.copy.title }}
     </p>
     <p class="m-0 text-sm/5 text-muted-foreground">{{ consent.copy.body }}</p>
@@ -55,7 +51,7 @@ watch(
       :class="
         cn(
           'flex items-start gap-2 py-0.5',
-          locked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+          locked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         )
       "
     >
@@ -73,9 +69,9 @@ watch(
         :class="
           cn(
             'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground text-transparent transition-colors',
-            'peer-focus-visible:ring-2 peer-focus-visible:ring-base-foreground peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-tertiary-background',
-            'peer-checked:border-base-foreground peer-checked:bg-base-foreground peer-checked:text-base-background',
-            'peer-aria-invalid:border-coral-500 peer-aria-invalid:ring-3 peer-aria-invalid:ring-coral-500/40'
+            'peer-focus-visible:ring-2 peer-focus-visible:ring-foreground peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-muted',
+            'peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background',
+            'peer-aria-invalid:border-coral-500 peer-aria-invalid:ring-3 peer-aria-invalid:ring-coral-500/40',
           )
         "
         aria-hidden="true"
@@ -83,9 +79,7 @@ watch(
       >
         <i class="icon-[lucide--check] size-3.5" />
       </span>
-      <span
-        class="text-sm/5 text-base-foreground peer-aria-invalid:text-coral-500"
-      >
+      <span class="text-sm/5 text-foreground peer-aria-invalid:text-coral-500">
         {{ t('checkout.fullPage.keepSubscription.checkbox') }}
       </span>
     </label>

@@ -26,7 +26,7 @@ interface PostHogEventLike {
 
 export function createPostHogBeforeSend() {
   return function beforeSend<E extends PostHogEventLike>(
-    event: E | null
+    event: E | null,
   ): E | null {
     if (!event) return null
     stripPiiKeys(event.properties)
@@ -51,7 +51,7 @@ function stripUrlQueries(bag?: Record<string, unknown>): void {
  */
 export function createPostHogUrlQueryScrub() {
   return function beforeSend<E extends PostHogEventLike>(
-    event: E | null
+    event: E | null,
   ): E | null {
     if (!event) return null
     stripUrlQueries(event.properties)

@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type { BillingReturn } from '@comfyorg/billing-contract'
 import { buildReturnUrl } from '@comfyorg/billing-contract'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useHostedCopy } from '@/composables/useHostedCopy'
@@ -28,7 +27,7 @@ const title = computed(() => coded('title', entry.value?.intent))
 const workspaceLabel = computed(() =>
   session.value
     ? t('hosted.workspace.current', { name: session.value.workspace.name })
-    : undefined
+    : undefined,
 )
 
 const returnLink = computed(() => {
@@ -38,14 +37,14 @@ const returnLink = computed(() => {
     target: arrival.returnTo,
     environment: BILLING_WEB_ENV,
     workspace: billedWorkspace(),
-    ...returnResult
+    ...returnResult,
   })
   if (!url) return undefined
   return {
     href: url.href,
     label: t('hosted.returnTo', {
-      product: coded('product', arrival.product)
-    })
+      product: coded('product', arrival.product),
+    }),
   }
 })
 
@@ -57,12 +56,12 @@ function leaveForHost(href: string) {
 
 <template>
   <main
-    class="dark-theme fixed inset-0 overflow-auto bg-charcoal-950 px-4 py-6 font-inter sm:px-6 sm:py-10"
+    class="fixed inset-0 overflow-auto bg-charcoal-950 px-4 py-6 font-inter sm:px-6 sm:py-10"
   >
     <div class="mx-auto flex max-w-3xl flex-col gap-6">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col gap-1">
-          <h1 class="m-0 text-xl font-semibold text-base-foreground">
+          <h1 class="m-0 text-xl font-semibold text-foreground">
             {{ title }}
           </h1>
           <p v-if="workspaceLabel" class="m-0 text-xs text-muted-foreground">
@@ -72,7 +71,7 @@ function leaveForHost(href: string) {
         <a
           v-if="returnLink"
           :href="returnLink.href"
-          class="text-sm text-muted-foreground underline underline-offset-4 hover:text-base-foreground"
+          class="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
           @click.prevent="leaveForHost(returnLink.href)"
         >
           {{ returnLink.label }}
@@ -81,9 +80,9 @@ function leaveForHost(href: string) {
 
       <section
         v-if="error"
-        class="rounded-xl border border-border-subtle bg-secondary-background p-6"
+        class="rounded-xl border border-border/50 bg-secondary p-6"
       >
-        <h2 class="m-0 text-base font-semibold text-base-foreground">
+        <h2 class="m-0 text-base font-semibold text-foreground">
           {{ t('hosted.entryError.title') }}
         </h2>
         <p class="mt-2 mb-0 text-sm text-muted-foreground">

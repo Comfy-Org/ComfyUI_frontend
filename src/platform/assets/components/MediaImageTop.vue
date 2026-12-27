@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="relative size-full overflow-hidden rounded-sm bg-modal-card-placeholder-background"
-  >
+  <div class="relative size-full overflow-hidden rounded-sm bg-muted">
     <img
       v-if="!error"
       :src="asset.src"
@@ -11,19 +9,21 @@
     />
     <div
       v-else
-      class="flex size-full items-center justify-center bg-modal-card-placeholder-background"
+      role="img"
+      :aria-label="$t('g.imageFailedToLoad')"
+      class="flex size-full items-center justify-center bg-muted"
     >
-      <i class="pi pi-image text-3xl text-muted-foreground" />
+      <i class="icon-[lucide--image] size-7.5 text-muted-foreground" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
+import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import { whenever } from '@vueuse/core'
 
 import { useImageQuiet } from '@/composables/useImageQuiet'
-import type { AssetMeta } from '../schemas/mediaAssetSchema'
-import { getAssetDisplayName } from '../utils/assetMetadataUtils'
 
 const { asset } = defineProps<{
   asset: AssetMeta
@@ -35,13 +35,13 @@ const emit = defineEmits<{
 
 const { state, error, isReady } = useImageQuiet({
   src: asset.src ?? '',
-  alt: getAssetDisplayName(asset)
+  alt: getAssetDisplayName(asset),
 })
 
 whenever(
   () =>
     isReady.value && state.value?.naturalWidth && state.value?.naturalHeight,
   () =>
-    emit('image-loaded', state.value!.naturalWidth, state.value!.naturalHeight)
+    emit('image-loaded', state.value!.naturalWidth, state.value!.naturalHeight),
 )
 </script>

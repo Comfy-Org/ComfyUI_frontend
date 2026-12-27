@@ -1,32 +1,31 @@
-import type { Page, WebSocketRoute } from '@playwright/test'
-import { expect } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type {
   DocResetFrame,
-  WorkflowListResponse
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
-import type { UserDataFullInfo } from '@/platform/remote/comfyui/types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { parseServerDocFrame } from '@/workbench/extensions/agent/crdt/docFrameClient'
-import {
-  STALE_AFTER_MS,
-  SUBSCRIBE_CATCHUP_GRACE_MS
-} from '@/workbench/extensions/agent/crdt/agentCrdtDocLifecycle'
-
-import {
-  agentTest as test,
-  bootAgentApp
-} from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import {
+  agentTest as test,
+  bootAgentApp,
+} from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import {
+  STALE_AFTER_MS,
+  SUBSCRIBE_CATCHUP_GRACE_MS,
+} from '@/workbench/extensions/agent/crdt/lifecycleTiming'
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 /**
  * Regression coverage for the Jo Zhang / PM-1406-shaped report (nightly,
@@ -63,10 +62,9 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 const WORKFLOW_ID = 'b7e2f1a4-9c3d-4e5f-8a6b-1d2c3e4f5a6b'
 const THREAD_ID = 'd4c5b6a7-8e9f-4a1b-9c2d-3e4f5a6b7c8d'
 const MESSAGE_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5e'
-const SOCKET_SID = '9f8e7d6c-5b4a-4c3d-8e1f-2a3b4c5d6e7f'
 
 const CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 const RESET_LINEAGE_NODE_ID = 3
 const SEED: WorkflowJSON = {
@@ -82,7 +80,7 @@ const SEED: WorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['first node']
+      widgets_values: ['first node'],
     },
     {
       id: 2,
@@ -95,49 +93,13 @@ const SEED: WorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['second node']
-    }
+      widgets_values: ['second node'],
+    },
   ],
-  links: []
+  links: [],
 }
 
 const SEND_LABEL = enMessages.agent.send
-
-/**
- * Parses a raw `/ws` message down to its `doc_subscribe` payload, or `null`
- * if the frame is malformed or is some other frame type. Extracted from the
- * mock's `onMessage` handler to keep that handler's branching to the
- * post-parse decisions (reset-gating, catch-up dropping).
- */
-function parseDocSubscribeData(
-  raw: Buffer | string
-): Record<string, unknown> | null {
-  const frame: unknown = JSON.parse(raw.toString())
-  if (typeof frame !== 'object' || frame === null) return null
-  const { type, data } = frame as { type?: unknown; data?: unknown }
-  if (type !== 'doc_subscribe' || typeof data !== 'object' || data === null)
-    return null
-  return data as Record<string, unknown>
-}
-
-/**
- * Validates a parsed `doc_subscribe` payload against the workflow under
- * test and extracts the state vector the mock needs to build a catch-up
- * frame. Returns `null` for any other workflow's subscribe (there are
- * none in this suite, but the guard mirrors the shape a real backend would
- * check).
- */
-function parseDocSubscribeFields(
-  data: Record<string, unknown>
-): { stateVectorB64: string } | null {
-  const { workflow_id, state_vector_b64 } = data as {
-    workflow_id?: unknown
-    state_vector_b64?: unknown
-  }
-  if (workflow_id !== WORKFLOW_ID || typeof state_vector_b64 !== 'string')
-    return null
-  return { stateVectorB64: state_vector_b64 }
-}
 
 /**
  * The node carries a stamp written before the reset, on an attribute Vue does
@@ -148,7 +110,7 @@ function parseDocSubscribeFields(
  */
 async function expectNodeSurvivedReset(page: Page): Promise<void> {
   await expect(
-    page.locator('[data-node-id="1"][data-identity-probe="before-reset"]')
+    page.locator('[data-node-id="1"][data-identity-probe="before-reset"]'),
   ).toBeVisible()
 }
 
@@ -162,31 +124,13 @@ async function expectNodeSurvivedReset(page: Page): Promise<void> {
  */
 async function expectNodeSurvivedReplacement(page: Page): Promise<void> {
   await expect(
-    page.locator('[data-node-id="1"][data-identity-probe="before-reset"]')
+    page.locator('[data-node-id="1"][data-identity-probe="before-reset"]'),
   ).toBeVisible()
 }
 
-/**
- * Drives a plain "run the workflow" turn up through a mid-turn `doc_reset`
- * whose post-reset resubscribes have their catch-up withheld per
- * `dropCatchUpAfterReset`, and asserts the canvas keeps its two nodes the
- * moment the reset lands. The host doc gains `RESET_LINEAGE_NODE_ID` right
- * after the reset, so only a delivered catch-up can put a third node on the
- * canvas. Shared by the permanent-drop run (`driveRunTurnThroughRun`) and
- * the transient one-off-drop recovery proof
- * (`driveRunTurnThroughTransientCatchUpDrop`) below -- they differ only in
- * how many of the resubscribes that follow the reset get their catch-up
- * withheld.
- *
- * `dropCatchUpAfterReset` is asked, for each `doc_subscribe` the mock
- * receives AFTER the reset, whether that resubscribe (1-indexed, in receipt
- * order) should have its catch-up withheld. The subscribe sent before the
- * reset (the initial workflow-picker subscribe) always gets its catch-up --
- * matching the baseline "two nodes visible" assertion below.
- */
 async function driveThroughDocReset(
   page: Page,
-  dropCatchUpAfterReset: (resubscribeCountAfterReset: number) => boolean
+  dropCatchUpAfterReset: (resubscribeCountAfterReset: number) => boolean,
 ): Promise<{
   vueNodes: VueNodeHelpers
   send: (frame: AgentWsEvent | HostFrame) => void
@@ -194,22 +138,21 @@ async function driveThroughDocReset(
   const host = new HostDoc(WORKFLOW_ID, SEED, CATALOG)
   const vueNodes = new VueNodeHelpers(page)
 
-  let socket: WebSocketRoute | null = null
   let resetSent = false
   let resubscribeCountAfterReset = 0
 
-  const send = (frame: AgentWsEvent | HostFrame): void => {
-    if (
-      (frame.type.startsWith('doc_') || frame.type === 'awareness') &&
-      parseServerDocFrame(frame) === null
-    )
-      throw new Error(`frame ${frame.type} is not a valid doc frame`)
-    if (!socket) throw new Error('the app has not opened /ws yet')
-    socket.send(JSON.stringify(frame))
-  }
+  const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
+  hostSocket.answerSubscribesWith((stateVector) => {
+    if (!resetSent) return [host.subscribed(), host.catchUp(stateVector)]
+    resubscribeCountAfterReset += 1
+    return dropCatchUpAfterReset(resubscribeCountAfterReset)
+      ? [host.subscribed()]
+      : [host.subscribed(), host.catchUp(stateVector)]
+  })
+  const send = (frame: AgentWsEvent | HostFrame): void => hostSocket.send(frame)
 
-  await page.route('**/api/agent/threads', (route) =>
-    route.fulfill(jsonRoute({ threads: [] }))
+  await page.route('**/api/agent/threads?*', (route) =>
+    route.fulfill(jsonRoute(emptyAgentThreadList())),
   )
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() === 'POST') {
@@ -219,47 +162,22 @@ async function driveThroughDocReset(
         body: JSON.stringify({
           thread_id: THREAD_ID,
           message_id: MESSAGE_ID,
-          workflow_id: WORKFLOW_ID
-        })
+          workflow_id: WORKFLOW_ID,
+        }),
       })
     }
     return route.fulfill(jsonRoute([]))
   })
   await page.route('**/api/agent/threads/*/asks/*/answer', (route) =>
-    route.fulfill(jsonRoute({ ok: true }))
+    route.fulfill(jsonRoute({ ok: true })),
   )
-  await page.routeWebSocket(/\/ws/, (ws) => {
-    socket = ws
-    ws.send(
-      JSON.stringify({
-        type: 'status',
-        data: {
-          status: { exec_info: { queue_remaining: 0 } },
-          sid: SOCKET_SID
-        }
-      })
-    )
-    ws.onMessage((raw) => {
-      const data = parseDocSubscribeData(raw)
-      if (data === null) return
-      const fields = parseDocSubscribeFields(data)
-      if (fields === null) return
-      send(host.subscribed())
-      if (!resetSent) {
-        send(host.catchUp(fields.stateVectorB64))
-        return
-      }
-      resubscribeCountAfterReset += 1
-      if (!dropCatchUpAfterReset(resubscribeCountAfterReset))
-        send(host.catchUp(fields.stateVectorB64))
-    })
-  })
+  await hostSocket.install()
 
   await bootAgentApp(page, true, {
     settings: {
       'Comfy.VueNodes.Enabled': true,
-      'Comfy.Graph.CanvasInfo': false
-    }
+      'Comfy.Graph.CanvasInfo': false,
+    },
   })
   await loadSeedIntoActiveTab(page, SEED)
 
@@ -270,7 +188,7 @@ async function driveThroughDocReset(
   await page.route('**/api/userdata/*', (route) => {
     const request = route.request()
     const path = decodeURIComponent(
-      new URL(request.url()).pathname.split('/userdata/')[1]
+      new URL(request.url()).pathname.split('/userdata/')[1],
     )
     if (request.method() !== 'POST' || !path.startsWith('workflows/'))
       return route.fallback()
@@ -278,7 +196,7 @@ async function driveThroughDocReset(
     const saved: UserDataFullInfo = {
       path,
       modified: Date.now(),
-      size: request.postDataBuffer()?.length ?? 0
+      size: request.postDataBuffer()?.length ?? 0,
     }
     return route.fulfill(jsonRoute(saved))
   })
@@ -294,54 +212,36 @@ async function driveThroughDocReset(
                 created_at: '2026-09-01T00:00:00Z',
                 updated_at: '2026-09-01T00:00:00Z',
                 created_by: 'test-user-e2e',
-                latest_version: 1
-              }
+                latest_version: 1,
+              },
             ],
       pagination: {
         has_more: false,
         limit: 100,
         offset: 0,
-        total: savedName === undefined ? 0 : 1
-      }
+        total: savedName === undefined ? 0 : 1,
+      },
     }
     return route.fulfill(jsonRoute(workflows))
   })
 
-  const picker = panel.getByRole('button', {
-    name: enMessages.agent.switchWorkflow
-  })
-  await picker.click()
-  await page
-    .getByRole('menuitemradio', { name: 'Unsaved Workflow', exact: true })
-    .click()
-  await expect(picker).toHaveText('Unsaved Workflow')
-
-  await expect.poll(() => socket !== null).toBe(true)
+  await expect.poll(() => hostSocket.connectionCount()).toBeGreaterThan(0)
 
   const composer = panel.getByRole('textbox', { name: AGENT_COMPOSER_LABEL })
   await composer.fill('Run the workflow.')
   await panel.getByRole('button', { name: SEND_LABEL }).click()
   await expect(panel.getByText('Run the workflow.').first()).toBeVisible()
 
-  // The panel doesn't bind (and so doesn't subscribe) the CRDT doc merely
-  // from selecting a workflow as the agent's target -- `boundWorkflowId`
-  // (`useAgentSession.ts`) only changes via `bindWorkflow`, which fires from
-  // this `agent_active_tab` push (`AgentPanelRoot.vue`'s `onAgentActiveTab`).
-  // The first real subscribe -- and so the seed's two nodes -- can only
-  // appear after this frame, not merely after picking the workflow tab.
   send({
     type: 'agent_active_tab',
     data: {
       workflow_id: WORKFLOW_ID,
       name: 'Unsaved Workflow',
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
 
-  // Baseline: the healthy first subscribe delivers the seed's two nodes,
-  // matching the user's report that the canvas held the workflow's nodes
-  // before the agent started working on the run.
   await expect(vueNodes.getNodeLocator('1')).toBeVisible()
   await expect(vueNodes.getNodeLocator('2')).toBeVisible()
 
@@ -353,8 +253,8 @@ async function driveThroughDocReset(
       status: 'success',
       duration_ms: 40,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
   send({
     type: 'agent_tool_call',
@@ -364,21 +264,10 @@ async function driveThroughDocReset(
       status: 'success',
       duration_ms: 220,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
 
-  // "The moment the agent started working": a lineage break for the active
-  // document right as the run-only turn gets going. This used to be the one
-  // frame able to sweep already-rendered nodes off the canvas; now it only
-  // arms the next frame to replace the graph. From here on the resubscribe's
-  // catch-up is governed by `dropCatchUpAfterReset`.
-  //
-  // Stamped on the live element before the reset so the assertion below can
-  // tell a node that was never unmounted from one that was torn down and
-  // rebuilt. `toBeVisible` cannot: a remounted node is equally visible, and a
-  // remount is what restarts media playback (PM-1790). Vue does not manage
-  // this dataset key, so only a fresh element loses it.
   await page.evaluate((nodeId) => {
     const el = document.querySelector(`[data-node-id="${nodeId}"]`)
     if (el instanceof HTMLElement) el.dataset.identityProbe = 'before-reset'
@@ -392,8 +281,8 @@ async function driveThroughDocReset(
       workflow_id: WORKFLOW_ID,
       seq: 2,
       lineage_seq: 2,
-      actor: 'system:mint'
-    }
+      actor: 'system:mint',
+    },
   } satisfies DocResetFrame)
   host.apply([
     {
@@ -410,21 +299,16 @@ async function driveThroughDocReset(
         inputs: [],
         outputs: [],
         properties: {},
-        widgets_values: ['added after the reset']
+        widgets_values: ['added after the reset'],
       },
       node_id: RESET_LINEAGE_NODE_ID,
-      class_type: 'MarkdownNote'
-    }
+      class_type: 'MarkdownNote',
+    },
   ])
 
   await expect(vueNodes.getNodeLocator('1')).toBeVisible()
   await expect(vueNodes.getNodeLocator('2')).toBeVisible()
 
-  // The same element, not merely an equivalent one: a reset that went back to
-  // clearing would drop this node and its stamp with it. It does NOT yet say
-  // anything about `GraphCanvas`'s key -- nothing re-renders between the
-  // reset and here, so the stamp survives a randomised key too. That is what
-  // `expectNodeSurvivedReplacement` covers, once content actually lands.
   await expectNodeSurvivedReset(page)
 
   return { vueNodes, send }
@@ -458,8 +342,8 @@ async function driveRunTurnThroughRun(page: Page): Promise<{
       status: 'success',
       duration_ms: 180,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
 
   // The run itself is healthy throughout -- wait_for_job takes the 15386ms
@@ -475,8 +359,8 @@ async function driveRunTurnThroughRun(page: Page): Promise<{
       status: 'success',
       duration_ms: 15_386,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
   send({
     type: 'agent_tool_call',
@@ -486,16 +370,16 @@ async function driveRunTurnThroughRun(page: Page): Promise<{
       status: 'success',
       duration_ms: 90,
       thread_id: THREAD_ID,
-      message_id: MESSAGE_ID
-    }
+      message_id: MESSAGE_ID,
+    },
   })
   send({
     type: 'agent_message_delta',
-    data: { delta: 'Done.', thread_id: THREAD_ID, message_id: MESSAGE_ID }
+    data: { delta: 'Done.', thread_id: THREAD_ID, message_id: MESSAGE_ID },
   })
   send({
     type: 'agent_message_done',
-    data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null }
+    data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
   })
 
   const panel = page.locator('#agent-panel-root')
@@ -505,7 +389,7 @@ async function driveRunTurnThroughRun(page: Page): Promise<{
     vueNodes,
     setDropCatchUp: (value: boolean) => {
       dropCatchUp = value
-    }
+    },
   }
 }
 
@@ -526,7 +410,7 @@ async function driveRunTurnThroughTransientCatchUpDrop(page: Page): Promise<{
 }> {
   const { vueNodes } = await driveThroughDocReset(
     page,
-    (resubscribeCountAfterReset) => resubscribeCountAfterReset === 1
+    (resubscribeCountAfterReset) => resubscribeCountAfterReset === 1,
   )
   return { vueNodes }
 }
@@ -538,19 +422,19 @@ test.describe(
     test.describe.configure({ timeout: 60_000 })
 
     test('keeps the two-node canvas through a run whose post-reset catch-up never arrives', async ({
-      page
+      page,
     }) => {
       const { vueNodes } = await driveRunTurnThroughRun(page)
 
       await expect(vueNodes.getNodeLocator('1')).toBeVisible()
       await expect(vueNodes.getNodeLocator('2')).toBeVisible()
       await expect(
-        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID))
+        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID)),
       ).toHaveCount(0)
     })
 
     test('recovers once the passive stale-probe forces a real resubscribe', async ({
-      page
+      page,
     }) => {
       const { vueNodes, setDropCatchUp } = await driveRunTurnThroughRun(page)
 
@@ -560,7 +444,7 @@ test.describe(
       setDropCatchUp(false)
       await page.clock.fastForward(STALE_AFTER_MS - 15_386 + 1_000)
       await expect(
-        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID))
+        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID)),
       ).toBeVisible()
       await expect(vueNodes.getNodeLocator('1')).toBeVisible()
       await expect(vueNodes.getNodeLocator('2')).toBeVisible()
@@ -568,7 +452,7 @@ test.describe(
     })
 
     test('PM-1406 fix: a one-off dropped catch-up recovers via the active probe, well before the run completes', async ({
-      page
+      page,
     }) => {
       const { vueNodes } = await driveRunTurnThroughTransientCatchUpDrop(page)
 
@@ -584,11 +468,11 @@ test.describe(
       await page.clock.fastForward(SUBSCRIBE_CATCHUP_GRACE_MS + 1_000)
 
       await expect(
-        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID))
+        vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID)),
       ).toBeVisible()
       await expect(vueNodes.getNodeLocator('1')).toBeVisible()
       await expect(vueNodes.getNodeLocator('2')).toBeVisible()
       await expectNodeSurvivedReplacement(page)
     })
-  }
+  },
 )

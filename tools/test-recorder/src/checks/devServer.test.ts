@@ -25,7 +25,7 @@ describe('checkDevServer', () => {
 
   it('fails when nothing answers', async () => {
     vi.mocked(fetch).mockImplementation(() =>
-      Promise.reject(new Error('ECONNREFUSED'))
+      Promise.reject(new Error('ECONNREFUSED')),
     )
     const result = await checkDevServer()
     expect(result.ok).toBe(false)
@@ -50,7 +50,7 @@ describe('checkDevServer', () => {
     stubFetch((url) =>
       url.includes('/@fs')
         ? new Response('forbidden', { status: 403 })
-        : new Response(VITE_PAGE)
+        : new Response(VITE_PAGE),
     )
     const result = await checkDevServer(undefined, '/repo/mine')
     expect(result.ok).toBe(false)
@@ -59,7 +59,7 @@ describe('checkDevServer', () => {
 
   it('passes when the server serves this checkout', async () => {
     stubFetch((url) =>
-      url.includes('/@fs') ? new Response('ok') : new Response(VITE_PAGE)
+      url.includes('/@fs') ? new Response('ok') : new Response(VITE_PAGE),
     )
     expect((await checkDevServer(undefined, '/repo/mine')).ok).toBe(true)
   })
@@ -68,7 +68,7 @@ describe('checkDevServer', () => {
     stubFetch((url) =>
       url.includes('/@fs')
         ? new Response('boom', { status: 500 })
-        : new Response(VITE_PAGE)
+        : new Response(VITE_PAGE),
     )
     expect((await checkDevServer(undefined, '/repo/mine')).ok).toBe(true)
   })

@@ -25,5 +25,5 @@ function sync(el: HTMLElement, id: CoachId | undefined | null) {
 export const vCoachmark: Directive<HTMLElement, CoachId | undefined | null> = {
   mounted: (el, { value }) => sync(el, value),
   updated: (el, { value }) => sync(el, value),
-  unmounted: (el) => sync(el, null)
+  unmounted: (el) => sync(el, null),
 }

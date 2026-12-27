@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 import { computed, ref } from 'vue'
 
-import type { useAppMode as realUseAppMode } from '../useAppMode'
+import type { useAppMode as realUseAppMode } from '@/composables/useAppMode'
 
 const appMode: ReturnType<typeof realUseAppMode> = {
   mode: computed(() => 'graph'),
@@ -13,7 +13,7 @@ const appMode: ReturnType<typeof realUseAppMode> = {
   isArrangeMode: computed(() => false),
   isAppMode: computed(() => false),
   isGraphMode: computed(() => true),
-  setMode: vi.fn()
+  setMode: vi.fn(),
 }
 
 export const useAppMode = vi.fn(() => appMode)

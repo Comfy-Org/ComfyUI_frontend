@@ -10,7 +10,7 @@ const POLL_INTERVAL_MS = 50
 export function createScriptLoader<T>(
   src: string,
   getReady: () => T | null,
-  timeoutMs = 10_000
+  timeoutMs = 10_000,
 ): () => Promise<T> {
   let scriptPromise: Promise<T> | null = null
 
@@ -34,7 +34,7 @@ export function createScriptLoader<T>(
       }
 
       const existing = document.querySelector<HTMLScriptElement>(
-        `script[src="${src}"]`
+        `script[src="${src}"]`,
       )
 
       function startPoll(onSuccess: () => void): () => void {
@@ -86,7 +86,7 @@ export function createScriptLoader<T>(
             cancelPoll = startPoll(() => window.clearTimeout(timeoutId))
           }
         },
-        { once: true }
+        { once: true },
       )
       scriptEl.addEventListener(
         'error',
@@ -98,7 +98,7 @@ export function createScriptLoader<T>(
             reject(new Error(`Script failed to load: ${src}`))
           })
         },
-        { once: true }
+        { once: true },
       )
 
       scriptEl.src = src

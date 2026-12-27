@@ -15,7 +15,7 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
-  WidgetCatalog
+  WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
@@ -23,7 +23,7 @@ import * as Y from 'yjs'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -34,7 +34,7 @@ class TestComboNode extends LGraphNode {
   constructor() {
     super('Test Combo')
     this.addWidget('combo', 'mode', 'fixed', () => {}, {
-      values: ['fixed', 'increment', 'decrement', 'randomize']
+      values: ['fixed', 'increment', 'decrement', 'randomize'],
     })
     this.serialize_widgets = true
   }
@@ -76,7 +76,7 @@ class TestMultilineNode extends LGraphNode {
       type: 'customtext',
       value: '',
       options: { multiline: true },
-      y: 0
+      y: 0,
     })
     this.serialize_widgets = true
   }
@@ -91,7 +91,7 @@ class TestMultiWidgetNode extends LGraphNode {
     this.addWidget('number', 'steps', 20, () => {})
     this.addWidget('number', 'cfg', 8, () => {})
     this.addWidget('combo', 'sampler_name', 'euler', () => {}, {
-      values: ['euler', 'dpmpp_2m', 'ddim']
+      values: ['euler', 'dpmpp_2m', 'ddim'],
     })
     this.addWidget('toggle', 'add_noise', true, () => {})
     this.serialize_widgets = true
@@ -106,9 +106,9 @@ const CATALOG: WidgetCatalog = {
     TestToggle: { widget_order: ['enabled'] },
     TestMultiline: { widget_order: ['prompt'] },
     TestMultiWidget: {
-      widget_order: ['seed', 'steps', 'cfg', 'sampler_name', 'add_noise']
-    }
-  }
+      widget_order: ['seed', 'steps', 'cfg', 'sampler_name', 'add_noise'],
+    },
+  },
 }
 
 function registerAll(): void {
@@ -123,7 +123,7 @@ function registerAll(): void {
 let opSeq = 0
 function insertOp(
   workflow: InsertWorkflowOp['workflow'],
-  opId?: string
+  opId?: string,
 ): InsertWorkflowOp {
   opSeq += 1
   return {
@@ -132,7 +132,7 @@ function insertOp(
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
-    workflow
+    workflow,
   }
 }
 
@@ -153,7 +153,7 @@ function bindProjection(workflowId: string, graph: LGraph) {
       seq: ++seq,
       update,
       actor: 'agent:test',
-      opIds
+      opIds,
     }).applied
     return committed
   }
@@ -178,7 +178,7 @@ function insertSingleNode(
   workflowId: string,
   nodeId: number,
   type: string,
-  widgetsValues: unknown[]
+  widgetsValues: unknown[],
 ): LGraphNode {
   const host = mint({ nodes: [], links: [] }, CATALOG)
   onTestFinished(() => host.destroy())
@@ -187,11 +187,11 @@ function insertSingleNode(
 
   const op = insertOp({
     nodes: [{ id: nodeId, type, widgets_values: widgetsValues }],
-    links: []
+    links: [],
   })
   const vector = Y.encodeStateVector(host)
   expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-    { op_id: op.op_id, outcome: 'applied' }
+    { op_id: op.op_id, outcome: 'applied' },
   ])
   expect(deliver(Y.encodeStateAsUpdate(host, vector), [op.op_id])).toBe(true)
 
@@ -207,53 +207,53 @@ describe('insert_workflow materializes every widget type with the correct value'
   it('renders a combo widget with its selected value', () => {
     const graph = new LGraph()
     const node = insertSingleNode(graph, 'wf-combo', 1, 'TestCombo', [
-      'randomize'
+      'randomize',
     ])
     expect(renderedWidgets(graph.rootGraph.id, String(node.id))).toEqual([
-      { name: 'mode', value: 'randomize' }
+      { name: 'mode', value: 'randomize' },
     ])
   })
 
   it('renders a combo widget carrying a value outside its declared options', () => {
     const graph = new LGraph()
     const node = insertSingleNode(graph, 'wf-combo-custom', 1, 'TestCombo', [
-      'not-a-listed-option'
+      'not-a-listed-option',
     ])
     expect(renderedWidgets(graph.rootGraph.id, String(node.id))).toEqual([
-      { name: 'mode', value: 'not-a-listed-option' }
+      { name: 'mode', value: 'not-a-listed-option' },
     ])
   })
 
   it.for([
     { name: 'positive', value: 42 },
     { name: 'zero', value: 0 },
-    { name: 'negative', value: -7 }
+    { name: 'negative', value: -7 },
   ])('renders a number widget with a $name value', ({ value }) => {
     const graph = new LGraph()
     const node = insertSingleNode(graph, 'wf-number', 1, 'TestNumber', [value])
     expect(renderedWidgets(graph.rootGraph.id, String(node.id))).toEqual([
-      { name: 'steps', value }
+      { name: 'steps', value },
     ])
   })
 
   it('renders a text widget with its string value', () => {
     const graph = new LGraph()
     const node = insertSingleNode(graph, 'wf-text', 1, 'TestText', [
-      'my_custom_prefix'
+      'my_custom_prefix',
     ])
     expect(renderedWidgets(graph.rootGraph.id, String(node.id))).toEqual([
-      { name: 'filename_prefix', value: 'my_custom_prefix' }
+      { name: 'filename_prefix', value: 'my_custom_prefix' },
     ])
   })
 
   it.for([
     { name: 'true', value: true },
-    { name: 'false', value: false }
+    { name: 'false', value: false },
   ])('renders a toggle widget set to $name', ({ value }) => {
     const graph = new LGraph()
     const node = insertSingleNode(graph, 'wf-toggle', 1, 'TestToggle', [value])
     expect(renderedWidgets(graph.rootGraph.id, String(node.id))).toEqual([
-      { name: 'enabled', value }
+      { name: 'enabled', value },
     ])
   })
 
@@ -261,10 +261,10 @@ describe('insert_workflow materializes every widget type with the correct value'
     const graph = new LGraph()
     const prompt = 'a glorious spooky duck\nin a cathedral\nat dusk'
     const node = insertSingleNode(graph, 'wf-multiline', 1, 'TestMultiline', [
-      prompt
+      prompt,
     ])
     expect(renderedWidgets(graph.rootGraph.id, String(node.id))).toEqual([
-      { name: 'prompt', value: prompt }
+      { name: 'prompt', value: prompt },
     ])
   })
 
@@ -275,14 +275,14 @@ describe('insert_workflow materializes every widget type with the correct value'
       30,
       6.5,
       'dpmpp_2m',
-      false
+      false,
     ])
     expect(renderedWidgets(graph.rootGraph.id, String(node.id))).toEqual([
       { name: 'seed', value: 12345 },
       { name: 'steps', value: 30 },
       { name: 'cfg', value: 6.5 },
       { name: 'sampler_name', value: 'dpmpp_2m' },
-      { name: 'add_noise', value: false }
+      { name: 'add_noise', value: false },
     ])
   })
 
@@ -293,7 +293,7 @@ describe('insert_workflow materializes every widget type with the correct value'
       'wf-partial',
       1,
       'TestMultiWidget',
-      [999, 15]
+      [999, 15],
     )
     const rendered = renderedWidgets(graph.rootGraph.id, String(node.id))
     expect(rendered).toEqual([
@@ -301,7 +301,7 @@ describe('insert_workflow materializes every widget type with the correct value'
       { name: 'steps', value: 15 },
       { name: 'cfg', value: 8 },
       { name: 'sampler_name', value: 'euler' },
-      { name: 'add_noise', value: true }
+      { name: 'add_noise', value: true },
     ])
   })
 
@@ -309,17 +309,17 @@ describe('insert_workflow materializes every widget type with the correct value'
     const graphA = new LGraph()
     const graphB = new LGraph()
     const nodeA = insertSingleNode(graphA, 'wf-cross-graph-a', 9, 'TestText', [
-      'value-in-graph-a'
+      'value-in-graph-a',
     ])
     const nodeB = insertSingleNode(graphB, 'wf-cross-graph-b', 9, 'TestText', [
-      'value-in-graph-b'
+      'value-in-graph-b',
     ])
 
     expect(renderedWidgets(graphA.rootGraph.id, String(nodeA.id))).toEqual([
-      { name: 'filename_prefix', value: 'value-in-graph-a' }
+      { name: 'filename_prefix', value: 'value-in-graph-a' },
     ])
     expect(renderedWidgets(graphB.rootGraph.id, String(nodeB.id))).toEqual([
-      { name: 'filename_prefix', value: 'value-in-graph-b' }
+      { name: 'filename_prefix', value: 'value-in-graph-b' },
     ])
   })
 
@@ -334,12 +334,12 @@ describe('insert_workflow materializes every widget type with the correct value'
     for (const value of values) {
       const op = insertOp({
         nodes: [{ id: 3, type: 'TestText', widgets_values: [value] }],
-        links: []
+        links: [],
       })
       const vector = Y.encodeStateVector(host)
       expect(applyOps(host, [op], CATALOG).outcomes[0]?.outcome).toBe('applied')
       expect(deliver(Y.encodeStateAsUpdate(host, vector), [op.op_id])).toBe(
-        true
+        true,
       )
     }
 
@@ -349,7 +349,7 @@ describe('insert_workflow materializes every widget type with the correct value'
     expect(ids.size).toBe(3)
 
     const renderedValues = nodes.map(
-      (n) => renderedWidgets(graph.rootGraph.id, String(n.id))[0]?.value
+      (n) => renderedWidgets(graph.rootGraph.id, String(n.id))[0]?.value,
     )
     expect(new Set(renderedValues)).toEqual(new Set(values))
   })

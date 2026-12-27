@@ -8,19 +8,10 @@ import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumb
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/renderer/core/thumbnail/graphThumbnailRenderer'), () => ({
-  createGraphThumbnail: vi.fn()
+  createGraphThumbnail: vi.fn(),
 }))
 
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    moveUserData: vi.fn(),
-    listUserDataFullInfo: vi.fn(),
-    addEventListener: vi.fn(),
-    getUserData: vi.fn(),
-    storeUserData: vi.fn(),
-    apiURL: vi.fn((path: string) => `/api${path}`)
-  }
-}))
+vi.mock(import('@/scripts/api'))
 
 describe('useWorkflowThumbnail', () => {
   let workflowStore: ReturnType<typeof useWorkflowStore>
@@ -44,7 +35,7 @@ describe('useWorkflowThumbnail', () => {
 
     // Default createGraphThumbnail to return test value
     vi.mocked(createGraphThumbnail).mockReturnValue(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
   })
 
@@ -80,7 +71,7 @@ describe('useWorkflowThumbnail', () => {
     clearThumbnail('test-workflow-key')
 
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
     expect(getThumbnail('test-workflow-key')).toBeUndefined()
   })
@@ -147,7 +138,7 @@ describe('useWorkflowThumbnail', () => {
     vi.clearAllMocks()
     global.URL.createObjectURL = vi.fn(() => 'data:image/png;base64,test2')
     vi.mocked(createGraphThumbnail).mockReturnValue(
-      'data:image/png;base64,test2'
+      'data:image/png;base64,test2',
     )
 
     // Store second thumbnail for same workflow - should revoke the first URL
@@ -157,7 +148,7 @@ describe('useWorkflowThumbnail', () => {
 
     // URL.revokeObjectURL should have been called for the first thumbnail
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
   })
@@ -180,7 +171,7 @@ describe('useWorkflowThumbnail', () => {
     expect(getThumbnail(workflow.key)).toBeUndefined()
     expect(workflowThumbnails.value.size).toBe(0)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
   })
 
@@ -202,7 +193,7 @@ describe('useWorkflowThumbnail', () => {
     expect(getThumbnail(workflow.key)).toBeUndefined()
     expect(workflowThumbnails.value.size).toBe(0)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
   })
 
@@ -243,7 +234,7 @@ describe('useWorkflowThumbnail', () => {
       getThumbnail,
       clearThumbnail,
       moveWorkflowThumbnail,
-      workflowThumbnails
+      workflowThumbnails,
     } = useWorkflowThumbnail()
 
     // Test getting non-existent thumbnail

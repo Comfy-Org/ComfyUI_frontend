@@ -1,12 +1,12 @@
+import Button from '@comfyorg/design-system/button/Button'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { ref, toRefs } from 'vue'
-
-import Button from '@/components/ui/button/Button.vue'
-import Popover from '@/components/ui/Popover.vue'
 
 import ScrubableNumberInput from './ScrubableNumberInput.vue'
 
@@ -22,21 +22,21 @@ const meta: Meta<StoryArgs> = {
     max: { control: 'number' },
     step: { control: 'number' },
     disabled: { control: 'boolean' },
-    hideButtons: { control: 'boolean' }
+    hideButtons: { control: 'boolean' },
   },
   args: {
     min: 0,
     max: 100,
     step: 1,
     disabled: false,
-    hideButtons: false
+    hideButtons: false,
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-60"><story /></div>'
-    })
-  ]
+      template: '<div class="w-60"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -51,8 +51,8 @@ export const Default: Story = {
       return { value, min, max, step, disabled, hideButtons }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min :max :step :disabled :hideButtons />'
-  })
+      '<ScrubableNumberInput v-model="value" :min :max :step :disabled :hideButtons />',
+  }),
 }
 
 export const Disabled: Story = {
@@ -65,8 +65,8 @@ export const Disabled: Story = {
       return { value, disabled }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" :disabled />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" :disabled />',
+  }),
 }
 
 export const AtMinimum: Story = {
@@ -77,8 +77,8 @@ export const AtMinimum: Story = {
       return { value }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" />',
+  }),
 }
 
 export const AtMaximum: Story = {
@@ -89,8 +89,8 @@ export const AtMaximum: Story = {
       return { value }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" />',
+  }),
 }
 
 export const FloatPrecision: Story = {
@@ -103,8 +103,8 @@ export const FloatPrecision: Story = {
       return { value, min, max, step }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min :max :step display-value="0.75" />'
-  })
+      '<ScrubableNumberInput v-model="value" :min :max :step display-value="0.75" />',
+  }),
 }
 
 export const LargeNumber: Story = {
@@ -115,8 +115,8 @@ export const LargeNumber: Story = {
       return { value }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="Number.MAX_SAFE_INTEGER" :step="1" />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="Number.MAX_SAFE_INTEGER" :step="1" />',
+  }),
 }
 
 export const HiddenButtons: Story = {
@@ -129,32 +129,40 @@ export const HiddenButtons: Story = {
       return { value, hideButtons }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" :hideButtons />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" :hideButtons />',
+  }),
 }
 
 export const WithControlButton: Story = {
   render: () => ({
-    components: { ScrubableNumberInput, Button, Popover },
+    components: {
+      ScrubableNumberInput,
+      Button,
+      PopoverContent,
+      PopoverRoot,
+      PopoverTrigger,
+    },
     setup() {
       const value = ref(1809000312992)
       return { value }
     },
     template: `
       <ScrubableNumberInput v-model="value" :min="0" :max="Number.MAX_SAFE_INTEGER" :step="1">
-        <Popover>
-          <template #button>
+        <PopoverRoot>
+          <PopoverTrigger as-child>
             <Button
               variant="textonly"
               size="sm"
-              class="h-4 w-7 self-center rounded-xl bg-primary-background/30 p-0 hover:bg-primary-background-hover/30"
+              class="h-4 w-7 self-center rounded-xl bg-primary/30 p-0 hover:bg-primary/27"
             >
-              <i class="icon-[lucide--shuffle] w-full text-xs text-primary-background" />
+              <i class="icon-[lucide--shuffle] w-full text-xs text-primary" />
             </Button>
-          </template>
-          <div class="p-4 text-sm">Control popover content</div>
-        </Popover>
+          </PopoverTrigger>
+          <PopoverContent class="w-auto p-2">
+            <div class="p-4 text-sm">Control popover content</div>
+          </PopoverContent>
+        </PopoverRoot>
       </ScrubableNumberInput>
-    `
-  })
+    `,
+  }),
 }

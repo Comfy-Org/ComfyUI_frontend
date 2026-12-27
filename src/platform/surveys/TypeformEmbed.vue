@@ -8,7 +8,7 @@ const {
   typeformId,
   hiddenFields,
   autoResize = false,
-  redirectTarget
+  redirectTarget,
 } = defineProps<{
   typeformId: string
   /** Comma-separated `key=value` tags passed to Typeform via `data-tf-hidden`. */
@@ -23,14 +23,14 @@ const { t } = useI18n()
 const typeformRef = useTemplateRef<HTMLDivElement>('typeformRef')
 const { typeformError, isValidTypeformId } = useTypeformEmbed(
   typeformRef,
-  () => typeformId
+  () => typeformId,
 )
 </script>
 
 <template>
   <div
     v-if="typeformError || !isValidTypeformId"
-    class="flex h-full items-center text-sm text-destructive-background"
+    class="flex h-full items-center text-sm text-destructive"
   >
     {{ t('typeform.loadError') }}
   </div>

@@ -1,6 +1,5 @@
-import { isPlainObject } from 'es-toolkit'
-
 import type { ErrorResponse } from '@comfyorg/ingest-types'
+import { isPlainObject } from 'es-toolkit'
 
 /** Code reported when an error payload carries no machine-readable code. */
 export const UNKNOWN_ERROR_CODE = 'UNKNOWN_ERROR'
@@ -22,17 +21,6 @@ const MAX_RAW_MESSAGE_LENGTH = 500
 const MARKUP_DOCUMENT = /^<[a-z!/]/i
 
 const CODE_SHAPE = /^[A-Z][A-Z0-9_]*$/
-
-/** Refusal of a legacy `/customers/*` call for a workspace not on the legacy rail. */
-export function isWorkspaceBillingRequiredError(err: unknown): boolean {
-  return (
-    err instanceof Error &&
-    'status' in err &&
-    err.status === 409 &&
-    'code' in err &&
-    err.code === 'WORKSPACE_BILLING_REQUIRED'
-  )
-}
 
 /**
  * Flat `{ error, message }` bodies (the /customers/* shape) carry the code in
@@ -71,12 +59,12 @@ function usableText(body: string, fallbackMessage: string): string {
  */
 export function errorResponseFromBody(
   body: unknown,
-  fallbackMessage: string
+  fallbackMessage: string,
 ): ErrorResponse {
   if (typeof body === 'string') {
     return {
       code: UNKNOWN_ERROR_CODE,
-      message: usableText(body, fallbackMessage)
+      message: usableText(body, fallbackMessage),
     }
   }
   const record: Record<PropertyKey, unknown> = isPlainObject(body) ? body : {}
@@ -113,7 +101,7 @@ function parseJsonOrText(text: string): unknown {
  * `UNKNOWN_ERROR` code.
  */
 export async function parseErrorResponse(
-  response: Response
+  response: Response,
 ): Promise<ErrorResponse> {
   const fallbackMessage = response.statusText || `HTTP ${response.status}`
   const text = await response.text().catch((err: unknown) => {

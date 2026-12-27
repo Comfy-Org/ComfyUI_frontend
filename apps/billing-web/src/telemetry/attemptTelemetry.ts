@@ -3,8 +3,8 @@ import type {
   BillingTelemetryEvent,
   BillingTelemetryFailure,
   SubscriptionCommandFailure,
-  SubscriptionCommandOutcome,
-  SubscriptionCommandResult
+  SubscriptionCommandResult,
+  TerminalBillingOperation,
 } from '@comfyorg/account-core/billing'
 
 /** How one command call ended, read the way the attempt's lifecycle needs it. */
@@ -28,16 +28,16 @@ type RefusalCode = Exclude<
 const CONTINUED: AttemptOutcome = { kind: 'continued' }
 
 const UNKNOWN_FAILURE: BillingTelemetryFailure = {
-  failure_category: 'unknown'
+  failure_category: 'unknown',
 }
 
 const UNEXPECTED_FAILURE: SettledOutcome = {
   kind: 'failed',
-  failure: UNKNOWN_FAILURE
+  failure: UNKNOWN_FAILURE,
 }
 
 const API_REJECTED: BillingTelemetryFailure = {
-  failure_category: 'api_rejected'
+  failure_category: 'api_rejected',
 }
 
 /** Undefined: the category depends on whether the request reached the server. */
@@ -47,24 +47,24 @@ const FAILURE_BY_REFUSAL: Record<
 > = {
   INVALID_REQUEST: {
     failure_category: 'validation',
-    error_code: 'invalid_request'
+    error_code: 'invalid_request',
   },
   CONFLICTING_PAYMENT_METHOD: {
     failure_category: 'validation',
-    error_code: 'conflicting_payment_method'
+    error_code: 'conflicting_payment_method',
   },
   MISSING_PAYMENT_METHOD_URL: {
     failure_category: 'redirect',
-    error_code: 'missing_payment_method_url'
+    error_code: 'missing_payment_method_url',
   },
   QUOTE_STALE: { failure_category: 'api_rejected', error_code: 'quote_stale' },
   OPERATION_ALREADY_PENDING: {
     failure_category: 'api_rejected',
-    error_code: 'operation_already_pending'
+    error_code: 'operation_already_pending',
   },
   MALFORMED_RESPONSE: {
     failure_category: 'unknown',
-    error_code: 'missing_checkout_response'
+    error_code: 'missing_checkout_response',
   },
   SUPERSEDED: { failure_category: 'stale_operation' },
   NO_ACTIVE_SUBSCRIPTION: API_REJECTED,
@@ -72,16 +72,16 @@ const FAILURE_BY_REFUSAL: Record<
   NOT_FOUND: API_REJECTED,
   CONFLICT: API_REJECTED,
   REQUEST_FAILED: undefined,
-  NOT_AUTHENTICATED: undefined
+  NOT_AUTHENTICATED: undefined,
 }
 
 function failureOfRefusal(
   code: RefusalCode,
-  httpStatus: number | undefined
+  httpStatus: number | undefined,
 ): BillingTelemetryFailure {
   return (
     FAILURE_BY_REFUSAL[code] ?? {
-      failure_category: httpStatus === undefined ? 'network' : 'api_rejected'
+      failure_category: httpStatus === undefined ? 'network' : 'api_rejected',
     }
   )
 }
@@ -93,17 +93,17 @@ function isRefusalCode(code: string): code is RefusalCode {
 /** The failure a refusal code names, whichever flow it reached this tab through; a code the SDK does not refuse with is unknown. */
 export function failureOfCode(
   code: string,
-  httpStatus?: number
+  httpStatus?: number,
 ): BillingTelemetryFailure {
   return isRefusalCode(code)
     ? failureOfRefusal(code, httpStatus)
     : UNKNOWN_FAILURE
 }
 
-function outcomeOfOperation({
-  operation
-}: SubscriptionCommandOutcome): SettledOutcome {
-  if (operation === undefined) return { kind: 'succeeded' }
+/** How a settled operation ends its attempt, wherever this tab learned of it. */
+export function outcomeOfOperation(
+  operation: TerminalBillingOperation,
+): SettledOutcome {
   const billingOpId = operation.id
   switch (operation.phase) {
     case 'succeeded':
@@ -113,25 +113,25 @@ function outcomeOfOperation({
         kind: 'failed',
         failure: { failure_category: 'provider_decline' },
         billingOpId,
-        declineReason: operation.declineReason
+        declineReason: operation.declineReason,
       }
     case 'timed_out':
       return {
         kind: 'failed',
         failure: { failure_category: 'poll_timeout' },
-        billingOpId
+        billingOpId,
       }
     case 'reconciliation_needed':
       return {
         kind: 'failed',
         failure: { failure_category: 'reconciliation_needed' },
-        billingOpId
+        billingOpId,
       }
     case 'superseded':
       return {
         kind: 'failed',
         failure: { failure_category: 'stale_operation' },
-        billingOpId
+        billingOpId,
       }
   }
 }
@@ -141,16 +141,19 @@ function outcomeOfOperation({
  * on, not failing: the page asks and sends the same attempt again.
  */
 export function outcomeOfCommandResult(
-  result: SubscriptionCommandResult
+  result: SubscriptionCommandResult,
 ): AttemptOutcome {
-  if (result.status === 'ok') return outcomeOfOperation(result.value)
+  if (result.status === 'ok')
+    return result.value.operation === undefined
+      ? { kind: 'succeeded' }
+      : outcomeOfOperation(result.value.operation)
   if (result.code === 'REACTIVATION_CONFIRMATION_REQUIRED') return CONTINUED
   return {
     kind: 'failed',
     failure: failureOfRefusal(
       result.code,
-      'httpStatus' in result ? result.httpStatus : undefined
-    )
+      'httpStatus' in result ? result.httpStatus : undefined,
+    ),
   }
 }
 
@@ -159,7 +162,7 @@ export interface AttemptEvents<Context> {
   readonly end: (
     context: Context,
     outcome: SettledOutcome,
-    durationMs: number
+    durationMs: number,
   ) => BillingTelemetryEvent
 }
 
@@ -177,7 +180,7 @@ interface OpenAttempt<Context> {
 export function createAttemptTelemetry<Context>({
   events,
   track,
-  now = Date.now
+  now = Date.now,
 }: {
   readonly events: AttemptEvents<Context>
   readonly track: (event: BillingTelemetryEvent) => void
@@ -200,7 +203,7 @@ export function createAttemptTelemetry<Context>({
 
   async function run(
     context: Context,
-    command: () => Promise<SubscriptionCommandResult>
+    command: () => Promise<SubscriptionCommandResult>,
   ): Promise<SubscriptionCommandResult> {
     const attempt = open ?? begin(context)
     let result: SubscriptionCommandResult

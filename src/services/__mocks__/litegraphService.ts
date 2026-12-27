@@ -1,12 +1,10 @@
 import { vi } from 'vitest'
 
+import { provideLitegraphService } from '@/core/graph/litegraphServiceAccess'
 import type {
   getExtraOptionsForWidget as realGetExtraOptionsForWidget,
-  useLitegraphService as realUseLitegraphService
-} from '../litegraphService'
-
-export const CONFIG = Symbol()
-export const GET_CONFIG = Symbol()
+  useLitegraphService as realUseLitegraphService,
+} from '@/services/litegraphService'
 
 export const getExtraOptionsForWidget = vi.fn<
   typeof realGetExtraOptionsForWidget
@@ -22,7 +20,9 @@ const litegraphService: ReturnType<typeof realUseLitegraphService> = {
   goToNode: vi.fn(),
   resetView: vi.fn(),
   fitView: vi.fn(),
-  updatePreviews: vi.fn()
+  updatePreviews: vi.fn(),
 }
 
 export const useLitegraphService = vi.fn(() => litegraphService)
+
+provideLitegraphService(useLitegraphService)

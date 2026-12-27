@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvasElement
+  createTestCanvasElement,
 } from '@/utils/__tests__/canvasTestUtils'
 
 import { createVideoThumbnail } from './videoThumbnail'
@@ -14,7 +14,7 @@ function mediaPlatform(canvas = document.createElement('canvas')) {
   vi.when(createElement).calledWith('canvas').thenReturn(canvas)
   Object.defineProperties(video, {
     videoWidth: { value: 1920 },
-    videoHeight: { value: 1080 }
+    videoHeight: { value: 1080 },
   })
   vi.spyOn(video, 'pause').mockImplementation(() => {})
   vi.spyOn(video, 'load').mockImplementation(() => {})
@@ -29,14 +29,14 @@ describe('video thumbnail capture platform boundary', () => {
   it('captures a bounded first frame without playback, then releases the decoder', async () => {
     const context = createMockCanvasRenderingContext2D({ drawImage: vi.fn() })
     const { video, canvas } = mediaPlatform(
-      createTestCanvasElement({ ctx: context })
+      createTestCanvasElement({ ctx: context }),
     )
     vi.spyOn(canvas, 'toBlob').mockImplementation((callback) =>
-      callback(new Blob(['frame'], { type: 'image/jpeg' }))
+      callback(new Blob(['frame'], { type: 'image/jpeg' })),
     )
     const result = createVideoThumbnail(
       '/clip.mp4',
-      new AbortController().signal
+      new AbortController().signal,
     )
     expect(video.src).toContain('/clip.mp4')
     expect(video.crossOrigin).toBe('anonymous')
@@ -54,8 +54,8 @@ describe('video thumbnail capture platform boundary', () => {
   it('does not allocate a poster after cancellation during image encoding', async () => {
     const { video, canvas } = mediaPlatform(
       createTestCanvasElement({
-        ctx: createMockCanvasRenderingContext2D({ drawImage: vi.fn() })
-      })
+        ctx: createMockCanvasRenderingContext2D({ drawImage: vi.fn() }),
+      }),
     )
     let complete!: BlobCallback
     vi.spyOn(canvas, 'toBlob').mockImplementation((callback) => {
@@ -74,22 +74,22 @@ describe('video thumbnail capture platform boundary', () => {
   it.for([
     {
       event: 'a decoding error',
-      act: (video: HTMLVideoElement) => video.dispatchEvent(new Event('error'))
+      act: (video: HTMLVideoElement) => video.dispatchEvent(new Event('error')),
     },
     {
       event: 'a timeout',
-      act: () => vi.advanceTimersByTime(15_000)
+      act: () => vi.advanceTimersByTime(15_000),
     },
     {
       event: 'cancellation',
       act: (_video: HTMLVideoElement, controller: AbortController) =>
-        controller.abort()
+        controller.abort(),
     },
     {
       event: 'an unavailable canvas context',
       act: (video: HTMLVideoElement) =>
-        video.dispatchEvent(new Event('loadeddata'))
-    }
+        video.dispatchEvent(new Event('loadeddata')),
+    },
   ])(
     'resolves to a fallback and releases the decoder after $event',
     async ({ act }) => {
@@ -102,6 +102,6 @@ describe('video thumbnail capture platform boundary', () => {
       expect(video.pause).toHaveBeenCalled()
       video.dispatchEvent(new Event('loadeddata'))
       expect(URL.createObjectURL).not.toHaveBeenCalled()
-    }
+    },
   )
 })

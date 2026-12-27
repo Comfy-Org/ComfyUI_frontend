@@ -3,20 +3,20 @@ const REDUNDANT_CLEANUP_METHODS = new Set([
   'resetAllMocks',
   'restoreAllMocks',
   'unstubAllEnvs',
-  'unstubAllGlobals'
+  'unstubAllGlobals',
 ])
 const REDUNDANT_MOCK_INSTANCE_CLEANUP_METHODS = new Set([
   'mockClear',
   'mockReset',
-  'mockRestore'
+  'mockRestore',
 ])
 const REDUNDANT_TIMER_CLEANUP_METHODS = new Set([
   'clearAllTimers',
-  'useRealTimers'
+  'useRealTimers',
 ])
 const REDUNDANT_LITEGRAPH_CLEANUP_METHODS = new Set([
   'clearRegisteredTypes',
-  'unregisterNodeType'
+  'unregisterNodeType',
 ])
 
 const GLOBALLY_SPIED_CONSOLE_METHODS = new Set([
@@ -24,7 +24,7 @@ const GLOBALLY_SPIED_CONSOLE_METHODS = new Set([
   'error',
   'info',
   'log',
-  'warn'
+  'warn',
 ])
 const CONSOLE_GLOBAL = new Set(['console'])
 const CONSOLE_OWNERS = new Set(['globalThis', 'window'])
@@ -43,7 +43,7 @@ const SUITE_CALLBACK_MODIFIERS = new Set([
   'sequential',
   'shuffle',
   'skip',
-  'todo'
+  'todo',
 ])
 const SUITE_CALLBACK_FACTORIES = new Set(['each', 'for', 'runIf', 'skipIf'])
 const TEARDOWN_IMPORTS = new Set(['afterAll', 'afterEach', 'onTestFinished'])
@@ -51,7 +51,7 @@ const HOOK_IMPORTS = new Set([
   'afterAll',
   'afterEach',
   'beforeAll',
-  'beforeEach'
+  'beforeEach',
 ])
 const VI_IMPORTS = new Set(['vi'])
 const VITEST_GLOBALS = new Set([...HOOK_IMPORTS, ...BEFORE_TEST_IMPORTS, 'vi'])
@@ -156,7 +156,7 @@ function staticModuleName(node: Node | undefined): string | undefined {
 }
 
 function isFunctionExpression(
-  node: Node | undefined
+  node: Node | undefined,
 ): node is FunctionExpression {
   return (
     node?.type === 'ArrowFunctionExpression' ||
@@ -225,7 +225,7 @@ function staticMemberName(member: MemberExpression): string | undefined {
 }
 
 function asMemberExpression(
-  expression: Expression
+  expression: Expression,
 ): MemberExpression | undefined {
   const unwrapped = unwrapChain(expression)
   return unwrapped.type === 'MemberExpression'
@@ -240,12 +240,12 @@ function asIdentifier(expression: Expression): Identifier | undefined {
 
 function resolvedVariable(
   context: RuleContext,
-  identifier: Identifier
+  identifier: Identifier,
 ): ScopeVariable | undefined {
   let scope: Scope | undefined = context.sourceCode.getScope(identifier)
   while (scope) {
     const reference = scope.references.find(
-      (candidate) => candidate.identifier === identifier
+      (candidate) => candidate.identifier === identifier,
     )
     if (reference) return reference.resolved
     scope = scope.upper
@@ -254,7 +254,7 @@ function resolvedVariable(
 
 function mockFactory(
   context: RuleContext,
-  expression: Expression | undefined
+  expression: Expression | undefined,
 ): FunctionExpression | undefined {
   if (isFunctionExpression(expression)) return expression
   const identifier = expression && asIdentifier(expression)
@@ -264,7 +264,7 @@ function mockFactory(
   const definition = variable?.defs.find(
     ({ node }) =>
       isFunctionExpression(node) ||
-      (node.type === 'VariableDeclarator' && isFunctionExpression(node.init))
+      (node.type === 'VariableDeclarator' && isFunctionExpression(node.init)),
   )?.node
   if (isFunctionExpression(definition)) return definition
   if (
@@ -278,7 +278,7 @@ function mockFactory(
 function isVitestImport(
   context: RuleContext,
   expression: Expression,
-  importedNames?: ReadonlySet<string>
+  importedNames?: ReadonlySet<string>,
 ): boolean {
   const identifier = asIdentifier(expression)
   if (!identifier) return false
@@ -306,7 +306,7 @@ function isVitestImport(
 
 function isLiteGraphSingleton(
   context: RuleContext,
-  expression: Expression
+  expression: Expression,
 ): boolean {
   const identifier = asIdentifier(expression)
   if (!identifier) return false
@@ -328,7 +328,7 @@ function isLiteGraphSingleton(
 function isVitestNamespaceMember(
   context: RuleContext,
   expression: Expression,
-  memberName: string
+  memberName: string,
 ): boolean {
   const member = asMemberExpression(expression)
   return (
@@ -340,7 +340,7 @@ function isVitestNamespaceMember(
 
 function vitestMethodName(
   context: RuleContext,
-  call: CallExpression
+  call: CallExpression,
 ): string | undefined {
   const member = asMemberExpression(call.callee)
   if (!member) return
@@ -355,7 +355,7 @@ function vitestMethodName(
 
 function liteGraphMethodName(
   context: RuleContext,
-  call: CallExpression
+  call: CallExpression,
 ): string | undefined {
   const member = asMemberExpression(call.callee)
   if (!member || !isLiteGraphSingleton(context, member.object)) return
@@ -384,7 +384,7 @@ function enclosingExecutionBoundaryIndex(ancestors: readonly Node[]): number {
 function isSuiteFactoryCallback(
   context: RuleContext,
   expression: Expression,
-  callbackImports: ReadonlySet<string>
+  callbackImports: ReadonlySet<string>,
 ): boolean {
   const unwrapped = unwrapChain(expression)
   if (unwrapped.type !== 'CallExpression') return false
@@ -402,12 +402,12 @@ function isSuiteFactoryCallback(
 function isVitestCallback(
   context: RuleContext,
   expression: Expression,
-  callbackImports: ReadonlySet<string>
+  callbackImports: ReadonlySet<string>,
 ): boolean {
   if (
     isVitestImport(context, expression, callbackImports) ||
     [...callbackImports].some((callback) =>
-      isVitestNamespaceMember(context, expression, callback)
+      isVitestNamespaceMember(context, expression, callback),
     )
   ) {
     return true
@@ -428,7 +428,7 @@ function isVitestCallback(
 function isVitestCallbackCall(
   context: RuleContext,
   node: Node | undefined,
-  callbackImports: ReadonlySet<string> = HOOK_IMPORTS
+  callbackImports: ReadonlySet<string> = HOOK_IMPORTS,
 ): node is CallExpression {
   if (node?.type !== 'CallExpression') return false
   const call = node as CallExpression
@@ -438,7 +438,7 @@ function isVitestCallbackCall(
 function runsDirectlyInVitestCallback(
   context: RuleContext,
   node: CallExpression,
-  callbackImports: ReadonlySet<string> = HOOK_IMPORTS
+  callbackImports: ReadonlySet<string> = HOOK_IMPORTS,
 ): boolean {
   const ancestors = context.sourceCode.getAncestors(node)
   const boundaryIndex = enclosingExecutionBoundaryIndex(ancestors)
@@ -455,7 +455,7 @@ function runsDirectlyInVitestCallback(
 
 function runsAtModuleScope(
   context: RuleContext,
-  node: CallExpression
+  node: CallExpression,
 ): boolean {
   return (
     enclosingExecutionBoundaryIndex(context.sourceCode.getAncestors(node)) < 0
@@ -478,7 +478,7 @@ function calledMemberName(node: Node | undefined): string | undefined {
 function isMockInstanceCleanup(statement: Node): boolean {
   if (statement.type !== 'ExpressionStatement') return false
   const methodName = calledMemberName(
-    unwrapChain((statement as ExpressionStatement).expression)
+    unwrapChain((statement as ExpressionStatement).expression),
   )
   return (
     methodName !== undefined &&
@@ -499,19 +499,19 @@ function continuesReceiverChain(parent: Node, child: Node): boolean {
 function headsExpression(
   ancestors: readonly Node[],
   rootIndex: number,
-  node: CallExpression
+  node: CallExpression,
 ): boolean {
   return ancestors
     .slice(rootIndex + 1)
     .every((parent, offset, chain) =>
-      continuesReceiverChain(parent, chain.at(offset + 1) ?? node)
+      continuesReceiverChain(parent, chain.at(offset + 1) ?? node),
     )
 }
 
 function leadsHookBody(
   ancestors: readonly Node[],
   boundaryIndex: number,
-  node: CallExpression
+  node: CallExpression,
 ) {
   const body = ancestors.at(boundaryIndex + 1)
   if (body?.type !== 'BlockStatement') {
@@ -536,14 +536,14 @@ function isBeforeEachStatement(context: RuleContext, statement: Node) {
     isVitestCallbackCall(
       context,
       unwrapChain((statement as ExpressionStatement).expression),
-      BEFORE_EACH_IMPORTS
+      BEFORE_EACH_IMPORTS,
     )
   )
 }
 
 function runsFirstAmongBeforeEachHooks(
   context: RuleContext,
-  hookAncestors: readonly Node[]
+  hookAncestors: readonly Node[],
 ): boolean {
   let innermost = true
   for (let index = hookAncestors.length - 2; index >= 0; index--) {
@@ -556,7 +556,7 @@ function runsFirstAmongBeforeEachHooks(
       : statements.filter((statement) => statement !== ownStatement)
     if (
       earlierHooks.some((statement) =>
-        isBeforeEachStatement(context, statement)
+        isBeforeEachStatement(context, statement),
       )
     ) {
       return false
@@ -568,7 +568,7 @@ function runsFirstAmongBeforeEachHooks(
 
 function precedesBeforeEachSetup(
   context: RuleContext,
-  node: CallExpression
+  node: CallExpression,
 ): boolean {
   const ancestors = context.sourceCode.getAncestors(node)
   const boundaryIndex = enclosingExecutionBoundaryIndex(ancestors)
@@ -576,14 +576,14 @@ function precedesBeforeEachSetup(
     leadsHookBody(ancestors, boundaryIndex, node) &&
     runsFirstAmongBeforeEachHooks(
       context,
-      ancestors.slice(0, boundaryIndex - 1)
+      ancestors.slice(0, boundaryIndex - 1),
     )
   )
 }
 
 function isRedundantMockInstanceCleanup(
   context: RuleContext,
-  node: CallExpression
+  node: CallExpression,
 ): boolean {
   return (
     runsDirectlyInVitestCallback(context, node, NON_BEFORE_EACH_HOOKS) ||
@@ -604,7 +604,7 @@ export const noRedundantVitestCleanup = {
         ) {
           context.report({
             node,
-            message: `.${mockMethodName}() is redundant in a Vitest hook because the project test setup resets and restores every mock before each test.`
+            message: `.${mockMethodName}() is redundant in a Vitest hook because the project test setup resets and restores every mock before each test.`,
           })
           return
         }
@@ -623,11 +623,11 @@ export const noRedundantVitestCleanup = {
         }
         context.report({
           node,
-          message: `vi.${methodName}() is redundant in a Vitest hook because the project test setup performs this cleanup automatically.`
+          message: `vi.${methodName}() is redundant in a Vitest hook because the project test setup performs this cleanup automatically.`,
         })
-      }
+      },
     }
-  }
+  },
 }
 
 export const noModuleScopeVitestMocks = {
@@ -644,17 +644,17 @@ export const noModuleScopeVitestMocks = {
         }
         context.report({
           node,
-          message: `Install vi.${methodName}() in beforeEach or a test because automatic Vitest cleanup removes earlier mock installations before assertions run.`
+          message: `Install vi.${methodName}() in beforeEach or a test because automatic Vitest cleanup removes earlier mock installations before assertions run.`,
         })
-      }
+      },
     }
-  }
+  },
 }
 
 function isGlobalIdentifier(
   context: RuleContext,
   expression: Expression,
-  names: ReadonlySet<string>
+  names: ReadonlySet<string>,
 ): boolean {
   const identifier = asIdentifier(expression)
   return (
@@ -697,11 +697,11 @@ export const noRedundantConsoleSpy = {
         }
         context.report({
           node,
-          message: `console.${methodName} is already spied before every test by vitest.console.setup.ts, and output from passing tests is silenced. Assert with expect(console.${methodName}) and replace its implementation with vi.mocked(console.${methodName}).`
+          message: `console.${methodName} is already spied before every test by vitest.console.setup.ts, and output from passing tests is silenced. Assert with expect(console.${methodName}) and replace its implementation with vi.mocked(console.${methodName}).`,
         })
-      }
+      },
     }
-  }
+  },
 }
 
 const FETCH_STUB_MESSAGE =
@@ -738,9 +738,9 @@ export const noRedundantFetchStub = {
         if (stubsFetch || spiesOnFetch) {
           context.report({ node, message: FETCH_STUB_MESSAGE })
         }
-      }
+      },
     }
-  }
+  },
 }
 
 interface ObjectPattern extends Node {
@@ -752,7 +752,7 @@ function destructuresExpect(param: Node): boolean {
   return (
     param.type === 'ObjectPattern' &&
     (param as ObjectPattern).properties.some(
-      ({ key }) => key !== undefined && asIdentifier(key)?.name === 'expect'
+      ({ key }) => key !== undefined && asIdentifier(key)?.name === 'expect',
     )
   )
 }
@@ -766,7 +766,7 @@ function isVitestExpect(context: RuleContext, identifier: Identifier) {
         definition.parent.source?.value === 'vitest') ||
       (definition.type === 'Parameter' &&
         isFunctionExpression(definition.node) &&
-        definition.node.params.some(destructuresExpect))
+        definition.node.params.some(destructuresExpect)),
   )
 }
 
@@ -783,12 +783,12 @@ const PARENTHESIS_FREE_SUBJECTS = new Set([
   'CallExpression',
   'Identifier',
   'MemberExpression',
-  'TSNonNullExpression'
+  'TSNonNullExpression',
 ])
 
 function mockedRootOfSubject(
   context: RuleContext,
-  subject: Expression
+  subject: Expression,
 ): CallExpression | undefined {
   let current = unwrapChain(subject)
   while (
@@ -801,7 +801,7 @@ function mockedRootOfSubject(
       current = unwrapChain(member.object)
     } else {
       current = unwrapChain(
-        (current as Node & { expression: Expression }).expression
+        (current as Node & { expression: Expression }).expression,
       )
     }
   }
@@ -832,11 +832,11 @@ export const noMockedInExpect = {
           node: mocked,
           message:
             'vi.mocked() only changes the type, and expect() accepts the function directly. Pass the function to expect() without vi.mocked().',
-          fix: (fixer) => fixer.replaceText(mocked, replacement)
+          fix: (fixer) => fixer.replaceText(mocked, replacement),
         })
-      }
+      },
     }
-  }
+  },
 }
 
 export const noImportActual = {
@@ -871,7 +871,7 @@ export const noImportActual = {
         context.report({
           node,
           message:
-            'Avoid importOriginal() and vi.importActual(). Import the module normally and use vi.spyOn(), vi.mock(..., { spy: true }), or a focused full mock.'
+            'Avoid importOriginal() and vi.importActual(). Import the module normally and use vi.spyOn(), vi.mock(..., { spy: true }), or a focused full mock.',
         })
       },
       ImportExpression(node: ImportExpression) {
@@ -889,12 +889,12 @@ export const noImportActual = {
           context.report({
             node,
             message:
-              'Do not dynamically import the original module in a vi.mock() factory. Delete the mock, use vi.mock(..., { spy: true }), or provide a focused full mock.'
+              'Do not dynamically import the original module in a vi.mock() factory. Delete the mock, use vi.mock(..., { spy: true }), or provide a focused full mock.',
           })
         }
-      }
+      },
     }
-  }
+  },
 }
 
 export const noPersistentLiteGraphRegistration = {
@@ -910,11 +910,11 @@ export const noPersistentLiteGraphRegistration = {
         context.report({
           node,
           message:
-            'Register LiteGraph node types in beforeEach or a test because automatic cleanup clears the registry after every test.'
+            'Register LiteGraph node types in beforeEach or a test because automatic cleanup clears the registry after every test.',
         })
-      }
+      },
     }
-  }
+  },
 }
 
 export const noRedundantLiteGraphCleanup = {
@@ -931,9 +931,9 @@ export const noRedundantLiteGraphCleanup = {
         }
         context.report({
           node,
-          message: `LiteGraph.${methodName}() is redundant because the project test setup clears registered node types after every test.`
+          message: `LiteGraph.${methodName}() is redundant because the project test setup clears registered node types after every test.`,
         })
-      }
+      },
     }
-  }
+  },
 }

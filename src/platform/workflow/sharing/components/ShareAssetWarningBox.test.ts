@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
 import type { ComponentProps } from 'vue-component-type-helpers'
+import { createI18n } from 'vue-i18n'
 
 import ShareAssetWarningBox from '@/platform/workflow/sharing/components/ShareAssetWarningBox.vue'
 
@@ -17,15 +16,15 @@ const i18n = createI18n({
           'Your workflow contains private models and/or media files',
         mediaLabel: '{count} Media File | {count} Media Files',
         modelsLabel: '{count} Model | {count} Models',
-        acknowledgeCheckbox: 'I understand these assets...'
-      }
-    }
-  }
+        acknowledgeCheckbox: 'I understand these assets...',
+      },
+    },
+  },
 })
 
 describe(ShareAssetWarningBox, () => {
   function renderComponent(
-    props: Partial<ComponentProps<typeof ShareAssetWarningBox>> = {}
+    props: Partial<ComponentProps<typeof ShareAssetWarningBox>> = {},
   ) {
     return render(ShareAssetWarningBox, {
       props: {
@@ -37,7 +36,7 @@ describe(ShareAssetWarningBox, () => {
             preview_url: 'https://example.com/a.jpg',
             model: false,
             public: false,
-            in_library: false
+            in_library: false,
           },
           {
             id: 'model-default',
@@ -46,23 +45,23 @@ describe(ShareAssetWarningBox, () => {
             preview_url: '',
             model: true,
             public: false,
-            in_library: false
-          }
+            in_library: false,
+          },
         ],
         acknowledged: false,
         'onUpdate:acknowledged': props['onUpdate:acknowledged'],
-        ...props
+        ...props,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
   }
 
   it('renders warning text', () => {
     const { container } = renderComponent()
     expect(container.textContent).toContain(
-      'Your workflow contains private models and/or media files'
+      'Your workflow contains private models and/or media files',
     )
   })
 
@@ -84,11 +83,11 @@ describe(ShareAssetWarningBox, () => {
     expect(modelsHeader).toHaveAttribute('aria-expanded', 'false')
     expect(mediaHeader).toHaveAttribute(
       'aria-controls',
-      'section-content-media'
+      'section-content-media',
     )
     expect(modelsHeader).toHaveAttribute(
       'aria-controls',
-      'section-content-models'
+      'section-content-models',
     )
 
     await user.click(modelsHeader)
@@ -127,9 +126,9 @@ describe(ShareAssetWarningBox, () => {
           preview_url: '',
           model: true,
           public: false,
-          in_library: false
-        }
-      ]
+          in_library: false,
+        },
+      ],
     })
 
     expect(container.textContent).toContain('1 Model')
@@ -149,9 +148,9 @@ describe(ShareAssetWarningBox, () => {
           preview_url: 'https://example.com/a.jpg',
           model: false,
           public: false,
-          in_library: false
-        }
-      ]
+          in_library: false,
+        },
+      ],
     })
 
     const mediaHeader = screen.getByTestId('section-header-media')
@@ -199,7 +198,7 @@ describe(ShareAssetWarningBox, () => {
           preview_url: '',
           model: false,
           public: false,
-          in_library: false
+          in_library: false,
         },
         {
           id: 'model-default',
@@ -208,14 +207,14 @@ describe(ShareAssetWarningBox, () => {
           preview_url: '',
           model: true,
           public: false,
-          in_library: false
-        }
-      ]
+          in_library: false,
+        },
+      ],
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const fallbackIcons = Array.from(container.querySelectorAll('i')).filter(
-      (i) => i.classList.contains('icon-[lucide--image]')
+      (i) => i.classList.contains('icon-[lucide--image]'),
     )
 
     expect(fallbackIcons).toHaveLength(1)
@@ -231,9 +230,9 @@ describe(ShareAssetWarningBox, () => {
           preview_url: '',
           model: true,
           public: false,
-          in_library: false
-        }
-      ]
+          in_library: false,
+        },
+      ],
     })
 
     expect(container.textContent).not.toContain('Media File')
@@ -249,9 +248,9 @@ describe(ShareAssetWarningBox, () => {
           preview_url: '',
           model: false,
           public: false,
-          in_library: false
-        }
-      ]
+          in_library: false,
+        },
+      ],
     })
 
     expect(container.textContent).not.toContain('Model')

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   mockFileReaderAbort,
-  mockFileReaderError
+  mockFileReaderError,
 } from './__fixtures__/helpers'
 import { getFromPngBuffer, getFromPngFile } from './png'
 
@@ -17,13 +17,13 @@ function createPngWithChunk(
     compressionMethod?: number
     languageTag?: string
     translatedKeyword?: string
-  } = {}
+  } = {},
 ): ArrayBuffer {
   const {
     compressionFlag = 0,
     compressionMethod = 0,
     languageTag = '',
-    translatedKeyword = ''
+    translatedKeyword = '',
   } = options
 
   const signature = new Uint8Array(PNG_SIGNATURE)
@@ -100,6 +100,25 @@ function createPngWithChunk(
   return result.buffer
 }
 
+function encode(text: string): Uint8Array {
+  return new TextEncoder().encode(text)
+}
+
+function rawChunk(
+  chunkType: string,
+  data: Uint8Array,
+  declaredLength = data.length,
+): Uint8Array {
+  const header = new Uint8Array(8)
+  new DataView(header.buffer).setUint32(0, declaredLength)
+  header.set(encode(chunkType), 4)
+  return concatBytes(header, data, [0, 0, 0, 0])
+}
+
+function concatBytes(...parts: ArrayLike<number>[]): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(parts.flatMap((part) => Array.from(part)))
+}
+
 describe('getFromPngBuffer', () => {
   it('returns empty object for invalid PNG', async () => {
     const invalidData = new ArrayBuffer(8)
@@ -125,7 +144,7 @@ describe('getFromPngBuffer', () => {
     const workflow = '{"nodes":[{"id":1}]}'
     const buffer = createPngWithChunk('iTXt', 'workflow', workflow, {
       compressionFlag: 0,
-      compressionMethod: 0
+      compressionMethod: 0,
     })
     const result = await getFromPngBuffer(buffer)
     expect(result['workflow']).toBe(workflow)
@@ -136,7 +155,7 @@ describe('getFromPngBuffer', () => {
     const buffer = createPngWithChunk('iTXt', 'workflow', workflow, {
       compressionFlag: 0,
       languageTag: 'en',
-      translatedKeyword: 'Workflow'
+      translatedKeyword: 'Workflow',
     })
     const result = await getFromPngBuffer(buffer)
     expect(result['workflow']).toBe(workflow)
@@ -145,14 +164,14 @@ describe('getFromPngBuffer', () => {
   it('logs warning and skips iTXt chunk with unsupported compression method', async () => {
     const buffer = createPngWithChunk('iTXt', 'workflow', 'data', {
       compressionFlag: 1,
-      compressionMethod: 99
+      compressionMethod: 99,
     })
 
     const result = await getFromPngBuffer(buffer)
 
     expect(result['workflow']).toBeUndefined()
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('Unsupported compression method 99')
+      expect.stringContaining('Unsupported compression method 99'),
     )
   })
 
@@ -173,7 +192,7 @@ describe('getFromPngBuffer', () => {
       chunks.push(value)
     }
     const compressedBytes = new Uint8Array(
-      chunks.reduce((acc, c) => acc + c.length, 0)
+      chunks.reduce((acc, c) => acc + c.length, 0),
     )
     let pos = 0
     for (const chunk of chunks) {
@@ -183,11 +202,81 @@ describe('getFromPngBuffer', () => {
 
     const buffer = createPngWithChunk('iTXt', 'workflow', compressedBytes, {
       compressionFlag: 1,
-      compressionMethod: 0
+      compressionMethod: 0,
     })
     const result = await getFromPngBuffer(buffer)
     expect(result['workflow']).toBe(workflow)
   })
+
+  it('skips corrupt compressed iTXt metadata', async () => {
+    const corruptCompressedBytes = Uint8Array.from([
+      0x78, 0x9c, 0x43, 0x4c, 0x4a, 0x4e, 0x49, 0x4d, 0x1c, 0x25, 0x46, 0x12,
+      0x01, 0x00, 0x3d, 0xa5, 0xc1, 0x5d,
+    ])
+    const buffer = createPngWithChunk(
+      'iTXt',
+      'workflow',
+      corruptCompressedBytes,
+      {
+        compressionFlag: 1,
+        compressionMethod: 0,
+      },
+    )
+
+    const result = await getFromPngBuffer(buffer)
+
+    expect(result).toEqual({})
+    expect(console.error).toHaveBeenCalledWith(
+      'Failed to decompress iTXt chunk "workflow":',
+      expect.any(Error),
+    )
+  })
+
+  it.for(['tEXt', 'comf', 'iTXt'])(
+    'skips a %s chunk whose keyword is not terminated inside the chunk and reads the next chunk',
+    async (chunkType) => {
+      const workflow = '{"nodes":[]}'
+      const buffer = concatBytes(
+        PNG_SIGNATURE,
+        rawChunk(chunkType, encode('abc')),
+        rawChunk('tEXt', encode(`workflow\0${workflow}`)),
+      ).buffer
+
+      const result = await getFromPngBuffer(buffer)
+
+      expect(result).toEqual({ workflow })
+    },
+  )
+
+  it('stops at a text chunk whose declared length runs past the end of the file', async () => {
+    const workflow = '{"nodes":[]}'
+    const buffer = concatBytes(
+      PNG_SIGNATURE,
+      rawChunk('tEXt', encode(`workflow\0${workflow}`)),
+      rawChunk('tEXt', encode('abc\0def'), 0x7fffffff),
+    ).buffer
+
+    const result = await getFromPngBuffer(buffer)
+
+    expect(result).toEqual({ workflow })
+  })
+
+  it.for([1, 2, 3])(
+    'keeps the metadata when a %i-byte tail follows the IEND chunk',
+    async (trailingByteCount) => {
+      const workflow = '{"nodes":[]}'
+      const buffer = concatBytes(
+        PNG_SIGNATURE,
+        rawChunk('tEXt', encode(`workflow\0${workflow}`)),
+        rawChunk('IEND', new Uint8Array()),
+        new Uint8Array(trailingByteCount).fill(0x74),
+      ).buffer
+
+      const result = await getFromPngBuffer(buffer)
+
+      expect(result).toEqual({ workflow })
+    },
+  )
 })
 
 describe('getFromPngFile', () => {
@@ -203,7 +292,7 @@ describe('getFromPngFile', () => {
 
   it('returns empty for an invalid PNG File', async () => {
     const file = new File([new ArrayBuffer(8)], 'bad.png', {
-      type: 'image/png'
+      type: 'image/png',
     })
 
     const result = await getFromPngFile(file)
@@ -224,5 +313,15 @@ describe('getFromPngFile', () => {
       mockFileReaderAbort('readAsArrayBuffer')
       await expect(getFromPngFile(file)).rejects.toThrow('FileReader aborted')
     })
+  })
+
+  it('rejects rather than never settling when a chunk header is truncated', async () => {
+    const signature = new Uint8Array(PNG_SIGNATURE)
+    const truncated = new Uint8Array(signature.length + 1)
+    truncated.set(signature)
+
+    await expect(
+      getFromPngFile(new File([truncated], 'truncated.png')),
+    ).rejects.toThrow(RangeError)
   })
 })

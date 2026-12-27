@@ -1,8 +1,8 @@
 import type {
   BillingDeclineReason,
   BillingOperationKind,
-  BillingPresentation
-} from '../operationState.js'
+  BillingPresentation,
+} from '#/core/billing/operationState'
 
 /**
  * Payment friction inside one operation: a bank challenge the customer must

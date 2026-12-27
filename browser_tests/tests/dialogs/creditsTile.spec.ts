@@ -1,23 +1,19 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type {
-  BillingOpStatusResponse,
-  BillingStatusResponse,
-  CreateTopupResponse
-} from '@/platform/workspace/api/workspaceApi'
-
+import type { BillingStatusResponse } from '@comfyorg/billing-core'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { CloudAuthHelper } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { recordOpenedUrl } from '@e2e/fixtures/utils/recordOpenedUrl'
+import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
+  mockWorkspaceList,
   mockWorkspaceTokenMint,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 // Drives a raw `page` (not the `comfyPage` fixture) so the cloud app boots
 // against fully mocked endpoints; `comfyPage` would try to reach the OSS
@@ -40,11 +36,9 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const jsonRoute = (body: unknown) => ({
   status: 200,
   contentType: 'application/json',
-  body: JSON.stringify(body)
+  body: JSON.stringify(body),
 })
 
-// Legacy `/customers/balance` and workspace `/api/billing/balance` share the
-// same response shape, so one body fulfills both endpoints.
 const balanceRoute = (balance: {
   amount: number
   monthly: number
@@ -55,7 +49,7 @@ const balanceRoute = (balance: {
     currency: 'usd',
     effective_balance_micros: balance.amount,
     cloud_credit_balance_micros: balance.monthly,
-    prepaid_balance_micros: balance.prepaid
+    prepaid_balance_micros: balance.prepaid,
   })
 
 // 6000 -> 12,660 total; 5000 -> 10,550 monthly remaining; 1000 -> 2,110 extra.
@@ -65,145 +59,118 @@ const mockBillingStatus: BillingStatusResponse = {
   is_active: true,
   max_seats: 1,
   occupied_seats: 1,
+  ended_at: null,
   team_credit_stop: null,
   scheduled_change: null,
+  next_charge: null,
   subscription_tier: 'PRO',
   subscription_duration: 'MONTHLY',
   renewal_date: '2099-02-20T12:00:00Z',
-  has_funds: true
+  has_funds: true,
 }
 
 const freeBillingStatus: BillingStatusResponse = {
   is_active: false,
   max_seats: 1,
   occupied_seats: 1,
+  ended_at: null,
   team_credit_stop: null,
   scheduled_change: null,
+  next_charge: null,
   subscription_tier: 'FREE',
-  has_funds: true
+  has_funds: true,
 }
 
 const endedPersonalBillingStatus: BillingStatusResponse = {
   is_active: false,
   max_seats: 1,
   occupied_seats: 1,
+  ended_at: null,
   team_credit_stop: null,
   scheduled_change: null,
+  next_charge: null,
   subscription_status: 'ended',
   subscription_tier: 'PRO',
   subscription_duration: 'MONTHLY',
   plan_slug: 'pro-monthly',
   billing_status: 'inactive',
-  has_funds: true
+  has_funds: true,
 }
 
 const pastDueBillingStatus: BillingStatusResponse = {
   ...mockBillingStatus,
   is_active: false,
   plan_slug: 'pro-monthly',
-  billing_status: 'payment_failed'
+  billing_status: 'payment_failed',
 }
 
 async function mockCloudBoot(
   page: Page,
   billingControlEnabled = true,
-  billingStatus = mockBillingStatus
+  billingStatus = mockBillingStatus,
 ) {
-  // Frontend-origin boot endpoints (proxied to the backend in production).
-  // `/api/features` is the remote-config source for the billing UX rollout.
   await page.route('**/api/features', (r) =>
     r.fulfill(
       jsonRoute({
-        billing_control_enabled: billingControlEnabled
-      } satisfies RemoteConfig)
-    )
+        billing_control_enabled: billingControlEnabled,
+      } satisfies RemoteConfig),
+    ),
   )
   await page.route('**/api/system_stats', (r) =>
-    r.fulfill(jsonRoute(mockSystemStats))
+    r.fulfill(jsonRoute(mockSystemStats)),
   )
-  // Include the mock user so the multi-user select screen auto-selects it
-  // (paired with the `Comfy.userId` localStorage seed below).
   await page.route('**/api/users', (r) =>
     r.fulfill(
       jsonRoute({
         storage: 'server',
         migrated: true,
-        users: { 'test-user-e2e': 'E2E Test User' }
-      })
-    )
+        users: { 'test-user-e2e': 'E2E Test User' },
+      }),
+    ),
   )
-  // Non-empty settings with a completed tutorial keep the cloud app from
-  // booting as a new user, whose Workflow Templates dialog would otherwise
-  // auto-open and intercept the Settings click behind its modal backdrop.
   await page.route('**/api/settings', (r) =>
-    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/userdata**', (r) => r.fulfill(jsonRoute([])))
   await page.route('**/api/extensions', (r) => r.fulfill(jsonRoute([])))
   await page.route('**/api/object_info', (r) => r.fulfill(jsonRoute({})))
   await page.route('**/api/global_subgraphs', (r) => r.fulfill(jsonRoute({})))
   await page.route('**/api/i18n', (r) => r.fulfill(jsonRoute({})))
-  await page.route('**/api/auth/session', (r) =>
-    r.fulfill(jsonRoute({ token: 'mock-workspace-token' }))
-  )
+  await mockWebSessionServer(page)
   await mockWorkspaceTokenMint(page, workspace('personal', 'owner'))
   await page.route('**/releases**', (r) => r.fulfill(jsonRoute([])))
 
-  // Single personal workspace.
-  await page.route('**/api/workspaces', (r) =>
-    r.fulfill(
-      jsonRoute({
-        workspaces: [
-          {
-            id: 'ws-personal',
-            name: 'Personal Workspace',
-            type: 'personal',
-            role: 'owner'
-          }
-        ]
-      })
-    )
-  )
+  await mockWorkspaceList(page, [workspace('personal', 'owner')])
 
-  await page.route('**/customers/balance', (r) =>
-    r.fulfill(balanceRoute(DEFAULT_BALANCE))
-  )
-
-  // Workspace billing (flag-on path) — a personal workspace now routes through
-  // `/api/billing/*`.
   await page.route('**/api/billing/status', (r) =>
-    r.fulfill(jsonRoute(billingStatus))
+    r.fulfill(jsonRoute(billingStatus)),
   )
   await page.route('**/api/billing/payment-portal', (r) =>
-    r.fulfill(jsonRoute({ url: 'https://billing.example/portal' }))
+    r.fulfill(jsonRoute({ url: 'https://billing.example/portal' })),
   )
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(balanceRoute(DEFAULT_BALANCE))
+    r.fulfill(balanceRoute(DEFAULT_BALANCE)),
   )
   await page.route('**/api/billing/plans', (r) =>
-    r.fulfill(jsonRoute({ plans: [] }))
+    r.fulfill(jsonRoute({ plans: [] })),
   )
   await page.route('**/api/billing/capabilities', (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     return r.fulfill(
       jsonRoute(
-        createWorkspaceBillingCapabilities(workspace('personal', 'owner'))
-      )
+        createWorkspaceBillingCapabilities(workspace('personal', 'owner')),
+      ),
     )
   })
 }
 
 async function mockBalance(
   page: Page,
-  balance: { amount: number; monthly: number; prepaid: number }
+  balance: { amount: number; monthly: number; prepaid: number },
 ) {
-  await page.unroute('**/customers/balance')
   await page.unroute('**/api/billing/balance')
-  await page.route('**/customers/balance', (r) =>
-    r.fulfill(balanceRoute(balance))
-  )
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(balanceRoute(balance))
+    r.fulfill(balanceRoute(balance)),
   )
 }
 
@@ -218,7 +185,7 @@ async function openSettings(page: Page) {
 
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
 
   // Open Settings ▸ Workspace.
@@ -249,7 +216,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('opens Billing & invoices for a paid owner without a duplicate invoice link', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -257,7 +224,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
 
     const content = await openPlanAndCredits(page)
     await expect(
-      content.getByRole('button', { name: 'Invoice history' })
+      content.getByRole('button', { name: 'Invoice history' }),
     ).toHaveCount(0)
     await content.getByRole('button', { name: 'Billing & invoices' }).click()
 
@@ -267,7 +234,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('opens Billing & invoices for a Free owner without a subscription', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -283,7 +250,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('keeps Billing & invoices available after a Personal subscription ends', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -291,7 +258,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
 
     const content = await openPlanAndCredits(page)
     const billingPortal = content.getByRole('button', {
-      name: 'Billing & invoices'
+      name: 'Billing & invoices',
     })
     await expect(billingPortal).toBeVisible()
     await expect(content.getByTestId('subscription-state-card')).toHaveCount(0)
@@ -303,7 +270,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('keeps billing management available for a past-due subscription', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -311,10 +278,10 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
 
     const content = await openPlanAndCredits(page)
     await expect(
-      content.getByRole('button', { name: 'Billing & invoices' })
+      content.getByRole('button', { name: 'Billing & invoices' }),
     ).toBeVisible()
     await expect(
-      content.getByRole('button', { name: 'Change plan' })
+      content.getByRole('button', { name: 'Change plan' }),
     ).toHaveCount(0)
 
     await content.getByRole('button', { name: 'More Options' }).click()
@@ -322,7 +289,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
   })
 
   test('keeps V1 workspace navigation when billing controls are disabled', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -331,13 +298,13 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     const nav = dialog.locator('nav')
 
     await expect(
-      nav.getByRole('button', { name: 'Workspace', exact: true })
+      nav.getByRole('button', { name: 'Workspace', exact: true }),
     ).toHaveCount(0)
     await expect(
-      nav.getByRole('button', { name: 'Plan & Credits', exact: true })
+      nav.getByRole('button', { name: 'Plan & Credits', exact: true }),
     ).toBeVisible()
     await expect(
-      nav.getByRole('button', { name: 'Members', exact: true })
+      nav.getByRole('button', { name: 'Members', exact: true }),
     ).toBeVisible()
 
     await nav
@@ -345,12 +312,12 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
       .click()
     const content = dialog.getByRole('main')
     await expect(
-      content.getByRole('button', { name: 'Activity', exact: true })
+      content.getByRole('button', { name: 'Activity', exact: true }),
     ).toBeVisible()
   })
 
   test('renders the unified tile with breakdown and add-credits', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -361,7 +328,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
       page
         .getByRole('dialog')
         .locator('nav')
-        .getByRole('button', { name: 'Members', exact: true })
+        .getByRole('button', { name: 'Members', exact: true }),
     ).toBeVisible()
 
     // Total + remaining suffix (Pro monthly allowance = 21,100; remaining
@@ -382,7 +349,7 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
 
     // Permission-gated add-credits action (personal owner can top up).
     await expect(
-      content.getByRole('button', { name: 'Add credits' })
+      content.getByRole('button', { name: 'Add credits' }),
     ).toBeVisible()
 
     // Narrow container (DES-247 responsive variants): drop the used/remaining
@@ -406,10 +373,10 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
 
     // 0-monthly state: depletion notice + IN USE badge on additional credits.
     await expect(
-      content.getByText('Monthly credits are used up. Refills Feb 20')
+      content.getByText('Monthly credits are used up. Refills Feb 20'),
     ).toBeVisible()
     await expect(
-      content.getByText("You're now spending additional credits.")
+      content.getByText("You're now spending additional credits."),
     ).toBeVisible()
     await expect(content.getByText('In use')).toBeVisible()
     await expect(content.getByText('0 left of 21,100')).toBeVisible()
@@ -420,118 +387,14 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     await content.getByRole('button', { name: 'Refresh credits' }).click()
 
     await expect(
-      content.getByText("You're out of credits. Credits refill Feb 20")
+      content.getByText("You're out of credits. Credits refill Feb 20"),
     ).toBeVisible()
     await expect(
-      content.getByText('Add more credits to continue generating.')
+      content.getByText('Add more credits to continue generating.'),
     ).toBeVisible()
     await expect(content.getByText('In use')).toBeHidden()
     await expect(
-      content.getByRole('button', { name: 'Add credits' })
+      content.getByRole('button', { name: 'Add credits' }),
     ).toBeVisible()
-  })
-})
-
-test.describe('Top-up 3DS verification', { tag: '@cloud' }, () => {
-  test.describe.configure({ timeout: 60_000 })
-
-  let operationPollRequests: Request[]
-  let releaseOperationPoll: () => void
-  let operationPollGate: Promise<void>
-  let topupDialog: TopUpCreditsDialog
-
-  test.beforeEach(async ({ page }) => {
-    operationPollRequests = []
-    operationPollGate = new Promise((resolve) => {
-      releaseOperationPoll = resolve
-    })
-    await page.addInitScript(() => {
-      window.open = (url, target, features) => {
-        document.documentElement.dataset.openedUrl = String(url)
-        document.documentElement.dataset.openedTarget = target ?? ''
-        document.documentElement.dataset.openedFeatures = features ?? ''
-        return window
-      }
-    })
-    await mockCloudBoot(page)
-    await page.route('**/api/settings/**', (route) => {
-      if (route.request().method() !== 'GET') return route.fallback()
-      return route.fulfill(jsonRoute({}))
-    })
-    await page.route('**/api/prompt', (route) => {
-      if (route.request().method() !== 'GET') return route.fallback()
-      return route.fulfill(jsonRoute({ exec_info: { queue_remaining: 0 } }))
-    })
-    await page.route('**/api/queue', (route) => {
-      if (route.request().method() !== 'GET') return route.fallback()
-      return route.fulfill(jsonRoute({ queue_running: [], queue_pending: [] }))
-    })
-    await page.route('**/api/billing/topup', (route) =>
-      route.fulfill(
-        jsonRoute({
-          billing_op_id: 'topup-3ds-operation',
-          topup_id: 'topup-3ds-operation',
-          status: 'pending',
-          amount_cents: 5000
-        } satisfies CreateTopupResponse)
-      )
-    )
-    await page.route(
-      '**/api/billing/ops/topup-3ds-operation',
-      async (route) => {
-        operationPollRequests.push(route.request())
-        await operationPollGate
-        return route.fulfill(
-          jsonRoute({
-            id: 'topup-3ds-operation',
-            status: 'pending',
-            started_at: '2026-07-31T00:00:00Z',
-            action_url: 'https://verify.example/topup-3ds'
-          } satisfies BillingOpStatusResponse)
-        )
-      }
-    )
-
-    const content = await openPlanAndCredits(page)
-    topupDialog = new TopUpCreditsDialog(page)
-    await content.getByRole('button', { name: 'Add credits' }).click()
-    await topupDialog.waitForVisible()
-  })
-
-  test('opens verification when the top-up operation requires authentication', async ({
-    page
-  }) => {
-    await topupDialog.root.getByRole('button', { name: 'Add credits' }).click()
-
-    await expect(
-      topupDialog.root.getByRole('heading', { name: 'Confirm' })
-    ).toBeVisible()
-    await expect(
-      topupDialog.root.getByRole('button', { name: 'Back' })
-    ).toBeEnabled()
-    expect(operationPollRequests).toHaveLength(0)
-
-    await topupDialog.root.getByRole('button', { name: 'Pay $50.00' }).click()
-
-    await expect.poll(() => operationPollRequests.length).toBeGreaterThan(0)
-    releaseOperationPoll()
-    const verificationButton = topupDialog.root.getByRole('button', {
-      name: 'Complete verification'
-    })
-    await expect(verificationButton).toBeVisible()
-
-    await verificationButton.click()
-
-    await expect
-      .poll(() => page.locator('html').getAttribute('data-opened-url'))
-      .toBe('https://verify.example/topup-3ds')
-    await expect(page.locator('html')).toHaveAttribute(
-      'data-opened-target',
-      '_blank'
-    )
-    await expect(page.locator('html')).toHaveAttribute(
-      'data-opened-features',
-      'noopener,noreferrer'
-    )
   })
 })

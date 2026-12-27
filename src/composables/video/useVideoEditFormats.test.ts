@@ -1,7 +1,7 @@
 import { render } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it } from 'vitest'
 
 import { useVideoEditFormats as useVideoEditFormatsComposable } from './useVideoEditFormats'
 
@@ -16,10 +16,10 @@ const i18n = createI18n({
         fileSizeUnknown: '—',
         fileSizeBytes: '{count} B',
         fileSizeKilobytes: '{count} KB',
-        fileSizeMegabytes: '{count} MB'
-      }
-    }
-  }
+        fileSizeMegabytes: '{count} MB',
+      },
+    },
+  },
 })
 
 function useVideoEditFormats() {
@@ -28,7 +28,7 @@ function useVideoEditFormats() {
     setup() {
       composable = useVideoEditFormatsComposable()
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return composable

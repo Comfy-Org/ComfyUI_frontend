@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   customerProvisioningRequest,
   signUpWithProvisioning,
-  socialSignInWithProvisioning
+  socialSignInWithProvisioning,
 } from './provisioning'
 
 const credentialWith = (deleteFn = vi.fn(async () => {})) => ({
   user: { delete: deleteFn },
-  uid: 'user-1'
+  uid: 'user-1',
 })
 
 describe('signUpWithProvisioning', () => {
@@ -18,7 +18,7 @@ describe('signUpWithProvisioning', () => {
 
     const result = await signUpWithProvisioning({
       createUser: async () => credential,
-      provisionCustomer
+      provisionCustomer,
     })
 
     expect(result).toBe(credential)
@@ -35,13 +35,13 @@ describe('signUpWithProvisioning', () => {
         createUser: async () => credential,
         provisionCustomer: async () => {
           throw failure
-        }
-      })
+        },
+      }),
     ).rejects.toBe(failure)
 
     expect(
       credential.user.delete,
-      'an orphaned Firebase user bricks every retry with email-already-in-use'
+      'an orphaned Firebase user bricks every retry with email-already-in-use',
     ).toHaveBeenCalledOnce()
   })
 
@@ -50,7 +50,7 @@ describe('signUpWithProvisioning', () => {
     const credential = credentialWith(
       vi.fn(async () => {
         throw rollbackFailure
-      })
+      }),
     )
     const failure = new Error('provisioning failed')
     const onRollbackFailure = vi.fn()
@@ -61,8 +61,8 @@ describe('signUpWithProvisioning', () => {
         provisionCustomer: async () => {
           throw failure
         },
-        onRollbackFailure
-      })
+        onRollbackFailure,
+      }),
     ).rejects.toBe(failure)
 
     expect(onRollbackFailure).toHaveBeenCalledWith(rollbackFailure)
@@ -72,7 +72,7 @@ describe('signUpWithProvisioning', () => {
     const credential = credentialWith(
       vi.fn(async () => {
         throw new Error('delete failed')
-      })
+      }),
     )
     const failure = new Error('turnstile rejected')
 
@@ -85,9 +85,9 @@ describe('signUpWithProvisioning', () => {
         // A telemetry sink can throw; it must never displace the original error.
         onRollbackFailure: () => {
           throw new Error('telemetry sink blew up')
-        }
+        },
       }),
-      'the caller must learn why signup failed, not why logging it failed'
+      'the caller must learn why signup failed, not why logging it failed',
     ).rejects.toBe(failure)
   })
 
@@ -106,17 +106,17 @@ describe('signUpWithProvisioning', () => {
         provisionCustomer: async () => {
           throw failure
         },
-        onRollbackFailure
-      })
+        onRollbackFailure,
+      }),
     ).rejects.toBe(failure)
 
     expect(
       deleteFn,
-      'a single transient blip during the delete permanently orphans the account without a retry'
+      'a single transient blip during the delete permanently orphans the account without a retry',
     ).toHaveBeenCalledTimes(2)
     expect(
       onRollbackFailure,
-      'a recovered rollback is not a failure'
+      'a recovered rollback is not a failure',
     ).not.toHaveBeenCalled()
   })
 
@@ -134,8 +134,8 @@ describe('signUpWithProvisioning', () => {
         provisionCustomer: async () => {
           throw failure
         },
-        onRollbackFailure
-      })
+        onRollbackFailure,
+      }),
     ).rejects.toBe(failure)
 
     expect(deleteFn).toHaveBeenCalledTimes(2)
@@ -151,8 +151,8 @@ describe('signUpWithProvisioning', () => {
         createUser: async () => {
           throw failure
         },
-        provisionCustomer
-      })
+        provisionCustomer,
+      }),
     ).rejects.toBe(failure)
 
     expect(provisionCustomer).not.toHaveBeenCalled()
@@ -166,13 +166,13 @@ describe('socialSignInWithProvisioning', () => {
 
     const result = await socialSignInWithProvisioning({
       signIn: async () => credential,
-      provisionCustomer
+      provisionCustomer,
     })
 
     expect(result).toBe(credential)
     expect(
       provisionCustomer,
-      'a social user whose first touch is this host has no customer record without it'
+      'a social user whose first touch is this host has no customer record without it',
     ).toHaveBeenCalledWith(credential)
   })
 
@@ -184,8 +184,8 @@ describe('socialSignInWithProvisioning', () => {
         signIn: async () => ({ uid: 'user-1' }),
         provisionCustomer: async () => {
           throw failure
-        }
-      })
+        },
+      }),
     ).rejects.toBe(failure)
   })
 
@@ -197,8 +197,8 @@ describe('socialSignInWithProvisioning', () => {
         signIn: async () => {
           throw new Error('auth/popup-closed-by-user')
         },
-        provisionCustomer
-      })
+        provisionCustomer,
+      }),
     ).rejects.toThrow()
 
     expect(provisionCustomer).not.toHaveBeenCalled()
@@ -210,24 +210,24 @@ describe('customerProvisioningRequest', () => {
     const request = customerProvisioningRequest({
       authHeaders: { Authorization: 'Bearer id-token' },
       signupSource: 'comfy-workshop',
-      turnstileToken: 'cf-token'
+      turnstileToken: 'cf-token',
     })
 
     expect(request.method).toBe('POST')
     expect(request.headers).toEqual({
       Authorization: 'Bearer id-token',
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
     })
     expect(JSON.parse(String(request.body))).toEqual({
       signup_source: 'comfy-workshop',
-      turnstile_token: 'cf-token'
+      turnstile_token: 'cf-token',
     })
   })
 
   it('omits the Turnstile field entirely when there is no token', () => {
     const request = customerProvisioningRequest({
       authHeaders: {},
-      signupSource: 'cloud'
+      signupSource: 'cloud',
     })
 
     expect(JSON.parse(String(request.body))).toEqual({ signup_source: 'cloud' })
@@ -236,18 +236,18 @@ describe('customerProvisioningRequest', () => {
   it('carries only the signal the caller brings, never a bound of its own', () => {
     const unbounded = customerProvisioningRequest({
       authHeaders: {},
-      signupSource: 'cloud'
+      signupSource: 'cloud',
     })
     expect(
       'signal' in unbounded,
-      'the cloud app sends this request without a timeout; the helper must not add one'
+      'the cloud app sends this request without a timeout; the helper must not add one',
     ).toBe(false)
 
     const controller = new AbortController()
     const own = customerProvisioningRequest({
       authHeaders: {},
       signupSource: 'cloud',
-      signal: controller.signal
+      signal: controller.signal,
     })
     expect(own.signal).toBe(controller.signal)
   })

@@ -8,12 +8,12 @@ import { useSettingsUrlLoader } from './useSettingsUrlLoader'
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
-  mergePreservedQueryIntoQuery: vi.fn()
+  mergePreservedQueryIntoQuery: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 
 vi.mock(import('vue-router'))
@@ -32,20 +32,25 @@ describe('useSettingsUrlLoader', () => {
     expect(useRouter().replace).not.toHaveBeenCalled()
   })
 
-  it('opens the Plans & Credits panel and strips the param', async () => {
-    useRoute().query.settings = 'plan-credits'
+  it.for([
+    ['plan-credits', 'workspace'],
+    ['members', 'workspace-members'],
+    ['account', 'user'],
+  ] as const)(
+    'opens the panel for ?settings=%s and strips the param',
+    async ([param, panel]) => {
+      useRoute().query.settings = param
 
-    const { loadSettingsFromUrl } = useSettingsUrlLoader()
-    await loadSettingsFromUrl()
+      const { loadSettingsFromUrl } = useSettingsUrlLoader()
+      await loadSettingsFromUrl()
 
-    expect(useSettingsDialog().show).toHaveBeenCalledExactlyOnceWith(
-      'workspace'
-    )
-    expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
-    expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'settings'
-    )
-  })
+      expect(useSettingsDialog().show).toHaveBeenCalledExactlyOnceWith(panel)
+      expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
+      expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
+        'settings',
+      )
+    },
+  )
 
   it('preserves unrelated params when stripping', async () => {
     useRoute().query.settings = 'plan-credits'
@@ -55,7 +60,7 @@ describe('useSettingsUrlLoader', () => {
     await loadSettingsFromUrl()
 
     expect(useRouter().replace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
   })
 
@@ -68,7 +73,7 @@ describe('useSettingsUrlLoader', () => {
     expect(useSettingsDialog().show).not.toHaveBeenCalled()
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'settings'
+      'settings',
     )
   })
 
@@ -94,17 +99,17 @@ describe('useSettingsUrlLoader', () => {
 
   it('restores preserved query and opens the panel', async () => {
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
-      settings: 'plan-credits'
+      settings: 'plan-credits',
     })
 
     const { loadSettingsFromUrl } = useSettingsUrlLoader()
     await loadSettingsFromUrl()
 
     expect(preservedQueryMocks.hydratePreservedQuery).toHaveBeenCalledWith(
-      'settings'
+      'settings',
     )
     expect(useSettingsDialog().show).toHaveBeenCalledExactlyOnceWith(
-      'workspace'
+      'workspace',
     )
   })
 })

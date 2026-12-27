@@ -6,7 +6,7 @@ import {
   NOW,
   SAVED_CARDS,
   createBillingHarness,
-  httpOk
+  httpOk,
 } from './__fixtures__/billingHarness'
 import { usePaymentMethods } from './usePaymentMethods'
 
@@ -15,7 +15,7 @@ const ADDED_CARD = {
   id: 'pm_3',
   is_default: true,
   last4: '0005',
-  type: 'card'
+  type: 'card',
 }
 
 beforeEach(() => {
@@ -32,7 +32,7 @@ describe('usePaymentMethods', () => {
 
     expect(paymentMethods.methods.value).toEqual(SAVED_CARDS)
     expect(paymentMethods.defaultMethod.value).toEqual(
-      SAVED_CARDS.find((card) => card.id === 'pm_2')
+      SAVED_CARDS.find((card) => card.id === 'pm_2'),
     )
     expect(paymentMethods.loading.value).toBe(false)
   })
@@ -47,17 +47,17 @@ describe('usePaymentMethods', () => {
     moveToWorkspace('ws-2')
     await expect(superseded).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
 
     expect(
       paymentMethods.methods.value,
-      'the workspace the host moved to cannot charge these cards'
+      'the workspace the host moved to cannot charge these cards',
     ).toBeUndefined()
     expect(paymentMethods.defaultMethod.value).toBeUndefined()
     expect(
       paymentMethods.failure.value,
-      'the user did not cause the switch and has nothing to retry'
+      'the user did not cause the switch and has nothing to retry',
     ).toBeUndefined()
   })
 
@@ -71,15 +71,15 @@ describe('usePaymentMethods', () => {
 
     expect(
       paymentMethods.methods.value,
-      'the portal may have removed a card the published list still names'
+      'the portal may have removed a card the published list still names',
     ).toBeUndefined()
     expect(
-      usePaymentMethods({ client, immediate: false }).methods.value
+      usePaymentMethods({ client, immediate: false }).methods.value,
     ).toBeUndefined()
     await reread
     expect(paymentMethods.methods.value).toEqual([ADDED_CARD])
     expect(
-      routes().filter((route) => route.endsWith(PAYMENT_METHODS_ROUTE))
+      routes().filter((route) => route.endsWith(PAYMENT_METHODS_ROUTE)),
     ).toHaveLength(2)
   })
 
@@ -99,7 +99,7 @@ describe('usePaymentMethods', () => {
 
     await expect(stale).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
     expect(paymentMethods.methods.value).toEqual([ADDED_CARD])
   })

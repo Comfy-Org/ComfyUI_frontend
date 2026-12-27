@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { buttonVariants } from '@comfyorg/design-system/button.variants'
 
 /** Why the session was refused: the SSO step that fixes it, or the plain reason. */
 const { ssoOffered, email, signOutFailed, message } = defineProps<{
@@ -20,15 +19,15 @@ const { t } = useI18n()
 const ssoBody = computed(() =>
   email
     ? t('auth.sso.required.bodyWithEmail', { email })
-    : t('auth.sso.required.body')
+    : t('auth.sso.required.body'),
 )
 
-const alertClass = 'rounded-lg bg-base-background p-3 text-sm'
+const alertClass = 'rounded-lg bg-background p-3 text-sm'
 </script>
 
 <template>
   <template v-if="ssoOffered">
-    <div role="alert" :class="cn(alertClass, 'text-base-foreground')">
+    <div role="alert" :class="cn(alertClass, 'text-foreground')">
       <p class="m-0 font-semibold">{{ t('auth.sso.required.title') }}</p>
       <p class="mt-1 mb-0 text-muted-foreground">{{ ssoBody }}</p>
     </div>
@@ -42,16 +41,12 @@ const alertClass = 'rounded-lg bg-base-background p-3 text-sm'
     <div
       v-if="signOutFailed"
       role="alert"
-      :class="cn(alertClass, 'text-destructive-background')"
+      :class="cn(alertClass, 'text-destructive')"
     >
       {{ t('auth.errors.generic') }}
     </div>
   </template>
-  <div
-    v-else
-    role="alert"
-    :class="cn(alertClass, 'text-destructive-background')"
-  >
+  <div v-else role="alert" :class="cn(alertClass, 'text-destructive')">
     {{ message }}
   </div>
 </template>

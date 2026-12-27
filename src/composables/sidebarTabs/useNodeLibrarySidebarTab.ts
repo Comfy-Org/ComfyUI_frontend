@@ -10,7 +10,7 @@ export function useNodeLibrarySidebarTab(): SidebarTabExtension {
   const component = computed(() =>
     settingStore.get('Comfy.NodeLibrary.NewDesign')
       ? markRaw(NodeLibrarySidebarTabV2)
-      : markRaw(NodeLibrarySidebarTab)
+      : markRaw(NodeLibrarySidebarTab),
   )
 
   return reactive({
@@ -20,6 +20,6 @@ export function useNodeLibrarySidebarTab(): SidebarTabExtension {
     tooltip: 'sideToolbar.nodeLibrary',
     label: 'sideToolbar.labels.nodes',
     component,
-    type: 'vue' as const
+    type: 'vue' as const,
   })
 }
