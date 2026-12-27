@@ -116,6 +116,21 @@ export function useCoreCommands(): ComfyCommand[] {
     useSelectedLiteGraphItems()
   const getTracker = () => workflowStore.activeWorkflow?.changeTracker
 
+  const warnIfExportPending = () => {
+    const workflow = workflowStore.activeWorkflow
+    if (!workflow) return false
+    const bindings = useAgentWorkflowTabBindingStore()
+    const id = bindings.workflowIdFor(workflow.path)
+    if (
+      !id ||
+      !hasPendingHumanOps(id) ||
+      !bindings.matchesWorkflow(id, workflow)
+    )
+      return false
+    toast.warning(t('workflowService.pendingAgentExport'))
+    return true
+  }
+
   const moveSelectedNodes = (
     positionUpdater: (pos: Point, gridSize: number) => Point,
   ) => {
@@ -242,19 +257,7 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Export',
       category: 'essentials' as const,
       function: async () => {
-        const workflow = workflowStore.activeWorkflow
-        if (workflow) {
-          const bindings = useAgentWorkflowTabBindingStore()
-          const id = bindings.workflowIdFor(workflow.path)
-          if (
-            id &&
-            hasPendingHumanOps(id) &&
-            bindings.matchesWorkflow(id, workflow)
-          ) {
-            toast.warning(t('workflowService.pendingAgentExport'))
-            return
-          }
-        }
+        if (warnIfExportPending()) return
         await workflowService.exportWorkflow('workflow', 'workflow')
       },
     },
@@ -264,6 +267,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Export Workflow (API Format)',
       menubarLabel: 'Export (API)',
       function: async () => {
+        if (warnIfExportPending()) return
         await workflowService.exportWorkflow('workflow_api', 'output')
       },
     },
@@ -273,6 +277,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Export Workflow Image',
       menubarLabel: 'Export (Workflow Image)',
       function: async (metadata?: Record<string, unknown>) => {
+        if (metadata?.embedWorkflow !== false && warnIfExportPending()) return
         await workflowService.exportWorkflowImage({
           filename: 'workflow',
           renderImage: () => renderWorkflowImage(useApp().canvas),

@@ -23,6 +23,7 @@ import {
   runApprovalAsk,
   askResolved,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
+import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import {
   createRouteMockJob,
   JobsRouteMocker,
@@ -39,6 +40,7 @@ import { expect, mergeTests } from '@playwright/test'
 import type { Locator, Page, WebSocketRoute } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { getFromPngBuffer } from '@/scripts/metadata/png'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -292,14 +294,18 @@ interface WidgetEditHandles extends DuplicateInsertHandles {
 const scenarios = ['ordinary', 'decline', 'decline then Stop'] as const
 type Scenario = (typeof scenarios)[number]
 
-async function exportGraph(page: Page, name: string) {
+async function exportGraph(page: Page, name: string, image = false) {
   const download = page.waitForEvent('download')
-  await new Topbar(page).exportWorkflow(name)
-  const file = test.info().outputPath(name + '.json')
+  const topbar = new Topbar(page)
+  if (image) await topbar.exportWorkflowImage(name)
+  else await topbar.exportWorkflow(name)
+  const file = test.info().outputPath(name + (image ? '.png' : '.json'))
   await (await download).saveAs(file)
-  const workflow = zComfyWorkflow.parse(
-    JSON.parse(await readFile(file, 'utf8')),
-  )
+  const bytes = await readFile(file)
+  const json = image
+    ? (await getFromPngBuffer(new Uint8Array(bytes).buffer)).workflow
+    : bytes.toString('utf8')
+  const workflow = zComfyWorkflow.parse(JSON.parse(json))
   expect(workflow.id).toBeDefined()
   // Fit View changes the viewport. Import creates a new workflow UUID,
   // but refusal in the original tab must preserve it.
@@ -434,6 +440,8 @@ async function driveThroughWidgetEdit(
   turn?: { scenario: Scenario; getWebSocket: () => Promise<WebSocketRoute> },
   delayed?: {
     getWebSocket: () => Promise<WebSocketRoute>
+    toast: ToastHelper
+    command: 'Export' | 'Export (API)' | 'Export (Workflow Image)'
     outcome: 'accept' | 'refuse'
   },
 ): Promise<WidgetEditHandles> {
@@ -502,30 +510,35 @@ async function driveThroughWidgetEdit(
     const topbar = new Topbar(page)
     const downloads: string[] = []
     page.on('download', (file) => downloads.push(file.suggestedFilename()))
-    await topbar.triggerTopbarCommand(['File', 'Export'])
+    await topbar.triggerTopbarCommand(['File', delayed.command])
     await expect(
-      page
-        .getByTestId('toast')
-        .getByText('Wait for Agent to confirm your edits, then export again.'),
+      delayed.toast.withText(enMessages.workflowService.pendingAgentExport),
     ).toBeVisible()
     await expect(topbar.getSaveDialog()).toBeHidden()
     expect(downloads).toEqual([])
     pending()
   }
 
-  await expect
-    .poll(() => outboundFrames.slice(framesBeforeEdit))
-    .toContainEqual(expect.stringContaining('"op":"set_widget"'))
-  const opsFrame = outboundFrames
-    .slice(framesBeforeEdit)
-    .map(
-      (frame) =>
-        JSON.parse(frame) as {
-          type: string
-          data: { ops: Parameters<HostDoc['applyWire']>[0] }
-        },
-    )
-    .find((frame) => frame.type === 'doc_ops')
+  // Ignore retries of the held prompt while waiting for the seed edit.
+  const seedFrame = () =>
+    outboundFrames
+      .slice(framesBeforeEdit)
+      .map(
+        (frame) => JSON.parse(frame) as { type: string; data: { ops: Op[] } },
+      )
+      .find(
+        (frame) =>
+          frame.type === 'doc_ops' &&
+          frame.data.ops.some(
+            (op) =>
+              op.op === 'set_widget' &&
+              String(op.node_id) === copyBNodeId &&
+              op.widget === 'seed' &&
+              op.value === EDITED_SEED_VALUE,
+          ),
+      )
+  await expect.poll(seedFrame).toBeDefined()
+  const opsFrame = seedFrame()
   if (!opsFrame) throw new Error('expected a doc_ops frame for the widget edit')
   if (delayed) {
     const { result, update } = handles.host.applyWire(opsFrame.data.ops)
@@ -578,8 +591,68 @@ test.describe(
     test.use({ connectWebSocketToServer: false })
     test.describe.configure({ timeout: 60_000 })
 
+    // https://linear.app/comfyorg/issue/FRONT-5440
+    for (const [outcome, seed] of [
+      ['accept', EDITED_SEED_VALUE],
+      ['refuse', SEED_VALUE],
+    ] as const) {
+      test(`FRONT-5440 PNG export reopens confirmed seed (${outcome})`, async ({
+        page,
+        getAgentSocket,
+        getWebSocket,
+        toast,
+      }) => {
+        test.setTimeout(300_000)
+        const prompts = await capturePromptSubmissions(page)
+        const files: string[] = []
+        page.on('download', (file) => files.push(file.suggestedFilename()))
+        const handles = await driveThroughWidgetEdit(
+          page,
+          getAgentSocket,
+          undefined,
+          { getWebSocket, toast, command: 'Export (Workflow Image)', outcome },
+        )
+        await expect(handles.seedInput).toHaveValue(String(seed))
+        const retry = await exportGraph(page, 'retry', true)
+        await reopenExport(page, handles, retry, seed)
+        expect(files).toEqual(['retry.png'])
+        expect(prompts).toEqual([])
+      })
+
+      test(`FRONT-5440 API export waits for confirmation (${outcome})`, async ({
+        page,
+        getAgentSocket,
+        getWebSocket,
+        toast,
+      }) => {
+        test.setTimeout(300_000)
+        const prompts = await capturePromptSubmissions(page)
+        const files: string[] = []
+        page.on('download', (file) => files.push(file.suggestedFilename()))
+        const { seedInput, copyBNodeId } = await driveThroughWidgetEdit(
+          page,
+          getAgentSocket,
+          undefined,
+          { getWebSocket, toast, command: 'Export (API)', outcome },
+        )
+        await expect(seedInput).toHaveValue(String(seed))
+        const download = page.waitForEvent('download')
+        await new Topbar(page).exportWorkflowApi('confirmed')
+        const api = JSON.parse(
+          await readFile(await (await download).path(), 'utf8'),
+        )
+        expect(api[copyBNodeId]).toMatchObject({
+          class_type: 'KSampler',
+          inputs: { seed },
+        })
+        expect(files).toEqual(['confirmed.json'])
+        expect(prompts).toEqual([])
+      })
+    }
+
     test(`FRONT-5440 waits after Stop and reopens the confirmed seed (accept)`, async ({
       page,
+      toast,
       getAgentSocket,
       getWebSocket,
     }) => {
@@ -597,6 +670,8 @@ test.describe(
         undefined,
         {
           getWebSocket,
+          toast,
+          command: 'Export',
           outcome: 'accept',
         },
       )
@@ -627,6 +702,8 @@ test.describe(
         undefined,
         {
           getWebSocket,
+          toast,
+          command: 'Export',
           outcome: 'refuse',
         },
       )
