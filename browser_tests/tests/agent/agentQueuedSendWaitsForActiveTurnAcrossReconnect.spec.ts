@@ -1,4 +1,5 @@
 import { agentConsentAccountSwitchTest } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -319,6 +320,122 @@ test.describe(
         await edit(QUEUED_PROMPT)
         await expect(agentPanel.composer).toHaveText(QUEUED_PROMPT)
         expect(postedContents(postedMessages)).toEqual(sent)
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26128
+    reconnectTest(
+      'an edited retry withdrawn by Skip is never resent after reconnect and reload',
+      async ({
+        agentPanel,
+        comfyPage,
+        page,
+        postedMessages,
+        reconnect,
+        getAgentSocket,
+        nextAgentSocket,
+      }) => {
+        const signedIn = await page.evaluate(() =>
+          Object.entries(localStorage).find(([k]) =>
+            k.startsWith('firebase:authUser:'),
+          ),
+        )
+        expect(signedIn).toBeDefined()
+        const { complete } = await reconnect(false)
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const rows = queue.locator('[data-status]')
+        const held = queue.getByText(enMessages.agent.queue.held)
+        const middle = 'Change the lighting'
+        const edited = 'Then add a face detailer instead'
+        const draft = 'Keep this draft'
+        const next = 'Now render it at 1024 pixels'
+        const editedText = agentPanel.root.getByText(edited)
+
+        await test.step('the held prompt is edited, sent again and withdrawn by Skip', async () => {
+          await agentPanel.composer.fill(middle)
+          await agentPanel.sendButton.click()
+          await agentPanel.composer.fill(draft)
+          await expect(rows).toContainText([QUEUED_PROMPT, middle])
+          await complete()
+          await agentPanel.consentRejectButton.click()
+          await expect(held).toHaveCount(1)
+          await consentCanBeGivenLater(page)
+          await rows
+            .filter({ hasText: QUEUED_PROMPT })
+            .getByRole('button', { name: enMessages.agent.queue.edit })
+            .click()
+          await expect(agentPanel.composer).toHaveText(QUEUED_PROMPT)
+          await agentPanel.composer.fill(edited)
+          await agentPanel.sendButton.click()
+          await agentPanel.consentRejectButton.click({ timeout: 5000 })
+          // The queue then offers the waiting prompt, which is skipped too.
+          await agentPanel.consentRejectButton.click({ timeout: 5000 })
+          await expect(held).toHaveCount(2)
+          await expect(rows).toHaveText([
+            new RegExp(edited),
+            new RegExp(middle),
+          ])
+          await expect(agentPanel.composer).toHaveText(draft)
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+        })
+
+        await test.step('a socket reconnect keeps both held and sends nothing', async () => {
+          const connected = nextAgentSocket()
+          await (await getAgentSocket()).close()
+          await connected
+          await expect(held).toHaveCount(2)
+          await expect(rows).toHaveText([
+            new RegExp(edited),
+            new RegExp(middle),
+          ])
+          await expect(agentPanel.composer).toHaveText(draft)
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+        })
+
+        await test.step('after a reload the withdrawn text is not restored', async () => {
+          await page.evaluate(([k, v]) => localStorage.setItem(k, v), signedIn!)
+          await page.reload()
+          await waitForCloudApp(page)
+          await comfyPage.featureFlags.setServerFlagsPersistent({
+            agent: { state: 'ready' },
+          })
+          await agentPanel.open()
+          await expect(
+            agentPanel.userMessageBubbles.filter({ hasText: RUNNING_PROMPT }),
+          ).toHaveCount(1)
+          await expect(agentPanel.composer).toHaveText(draft)
+          await expect(queue).toHaveCount(0)
+          await expect(editedText).toHaveCount(0)
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+        })
+
+        // The reloaded chat keeps restoring its unsaved workflow under these
+        // mocks, so its composer stays disabled; the next prompt goes to a new chat.
+        await test.step('the next prompt accepted at consent in a new chat is the only one sent', async () => {
+          await agentPanel.root
+            .getByRole('button', { name: enMessages.agent.newChat })
+            .click()
+          await expect(agentPanel.composer).toHaveText('')
+          await expect(editedText).toHaveCount(0)
+          await agentPanel.composer.fill(next)
+          await expect(agentPanel.composer).toHaveText(next)
+          await agentPanel.sendButton.click()
+          await agentPanel.consentAcceptButton.click({ timeout: 5000 })
+          await expect
+            .poll(() => postedContents(postedMessages))
+            .toEqual([RUNNING_PROMPT, next])
+          await expect(
+            agentPanel.userMessageBubbles.filter({ hasText: next }),
+          ).toHaveCount(1)
+          await expect(agentPanel.composer).not.toContainText(next)
+          const settledAt = Date.now()
+          await expect
+            .poll(() => Date.now() - settledAt)
+            .toBeGreaterThanOrEqual(1500)
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT, next])
+          await expect(editedText).toHaveCount(0)
+          await expect(agentPanel.composer).not.toContainText(edited)
+        })
       },
     )
 
