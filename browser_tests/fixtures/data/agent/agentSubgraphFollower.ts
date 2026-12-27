@@ -3,6 +3,8 @@ import type {
   WidgetCatalog,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -22,7 +24,7 @@ export const AGENT_SUBGRAPH_EDITED_SEED = 42
 const AGENT_SUBGRAPH_DRIFT_TEXT = 'must not reach the canvas'
 const AGENT_SUBGRAPH_DRIFT_SEED = 99
 export const AGENT_NESTED_SUBGRAPH_ID = '52e51d98-aaac-44d3-bab1-61eae17b9869'
-const AGENT_OUTER_SUBGRAPH_ID = '1e10c33b-b40d-4af5-bac8-953551c21d0e'
+export const AGENT_OUTER_SUBGRAPH_ID = '1e10c33b-b40d-4af5-bac8-953551c21d0e'
 export const AGENT_INNER_HOST_ID = 30
 
 export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
@@ -260,7 +262,11 @@ export function agentSubgraphHideFrames(): {
   return { initial, hide, show }
 }
 
-export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
+/**
+ * Root host 11 of an outer definition whose only node is host 30 of the
+ * asset's definition, so deleting host 30 releases the inner definition.
+ */
+export function agentNestedHostWorkflow() {
   const inner = structuredClone(subgraphWorkflow.definitions.subgraphs[0])
   const innerHost = structuredClone(subgraphWorkflow.nodes[0])
   innerHost.id = AGENT_INNER_HOST_ID
@@ -284,13 +290,17 @@ export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
     pos: [400, 300],
     widgets_values: [],
   }
+  return {
+    nodes: [outerHost],
+    links: [],
+    definitions: { subgraphs: [outer, inner] },
+  }
+}
+
+export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
   const host = new HostDoc(
     AGENT_SUBGRAPH_WORKFLOW_ID,
-    {
-      nodes: [outerHost],
-      links: [],
-      definitions: { subgraphs: [outer, inner] },
-    },
+    agentNestedHostWorkflow(),
     catalog,
   )
   return host.initialSync()
@@ -494,10 +504,18 @@ export function agentSubgraphWidgetlessSinksWorkflow(): typeof subgraphWorkflow 
 }
 
 export function agentSubgraphHostDocFor(
-  workflow: typeof subgraphWorkflow,
-  widgetCatalog: WidgetCatalog = catalog,
+  workflow: WorkflowJSON,
+  {
+    widgetCatalog = catalog,
+    lineageSeq,
+  }: { widgetCatalog?: WidgetCatalog; lineageSeq?: number } = {},
 ): HostDoc {
-  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, widgetCatalog)
+  return new HostDoc(
+    AGENT_SUBGRAPH_WORKFLOW_ID,
+    workflow,
+    widgetCatalog,
+    lineageSeq,
+  )
 }
 
 /**
@@ -527,6 +545,35 @@ export function agentSubgraphPositionalSaversWorkflow(): typeof subgraphWorkflow
   for (const node of [...workflow.nodes, ...definition.nodes])
     if ('widgets_values_named' in node) delete node.widgets_values_named
   return workflow
+}
+
+/**
+ * The asset with one unlinked `AgentClipSource` root node beside the host,
+ * checked against the workflow schema the app loads.
+ */
+export function agentSubgraphWorkflowWithSource() {
+  const source: ComfyNode = {
+    id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+    type: 'AgentClipSource',
+    title: 'Clip Source',
+    pos: [40, 40],
+    size: [210, 168],
+    flags: {},
+    order: 1,
+    mode: 0,
+    inputs: [],
+    outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+    properties: {},
+    widgets_values: [],
+  }
+  const workflow = structuredClone(subgraphWorkflow)
+  const next = {
+    ...workflow,
+    last_node_id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+    nodes: [...workflow.nodes, source],
+  }
+  zComfyWorkflow.parse(next)
+  return next
 }
 
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {

@@ -229,6 +229,7 @@ import { SubgraphInputNode } from './subgraph/SubgraphInputNode'
 import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
 import { SubgraphNode } from './subgraph/SubgraphNode'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
+import { prepareSubgraphRemoval } from './subgraph/subgraphRemovalViews'
 import { isSubgraphInput, isSubgraphOutput } from './subgraph/subgraphUtils'
 import type {
   IContextMenuOptions,
@@ -4363,14 +4364,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.deselectAll()
   }
 
-  deleteSelected(): void {
+  deleteSelected(): boolean {
     const { graph } = this
     if (!graph) throw new NullGraphError()
+
+    const toDelete = [...this.selectedItems]
+    const nodes = toDelete.filter(
+      (item): item is LGraphNode =>
+        item instanceof LGraphNode && !item.block_delete,
+    )
+    if (
+      nodes.some((node) => node.ignore_remove) ||
+      !prepareSubgraphRemoval(graph, nodes)
+    )
+      return false
 
     this.emitBeforeChange()
     graph.beforeChange()
 
-    const toDelete = [...this.selectedItems]
     this.withSelectionNotificationsSuppressed(() => {
       for (const item of toDelete) {
         if (item instanceof LGraphNode) {
@@ -4394,6 +4405,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.setDirty(true)
     graph.afterChange()
     this.emitAfterChange()
+    return true
   }
 
   /**

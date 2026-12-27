@@ -214,7 +214,9 @@ function hostWithAddedSavers(...ids: number[]): HostDoc {
   const minted = structuredClone(seed)
   const definition = minted.definitions.subgraphs[0]
   definition.nodes = definition.nodes.filter((n) => !ids.includes(n.id))
-  const host = agentSubgraphHostDocFor(minted, AGENT_EMPTY_WIDGET_CATALOG)
+  const host = agentSubgraphHostDocFor(minted, {
+    widgetCatalog: AGENT_EMPTY_WIDGET_CATALOG,
+  })
   for (const id of ids) host.apply([addSaver(id)])
   return host
 }
