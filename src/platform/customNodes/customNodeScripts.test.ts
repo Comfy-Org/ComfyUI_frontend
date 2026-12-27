@@ -159,6 +159,15 @@ describe('shouldLoadCustomNodeScript', () => {
     ).toBe(true)
   })
 
+  it('accepts a precomputed disabled path set', () => {
+    expect(
+      shouldLoadCustomNodeScript('/extensions/agent-cushions/main.js', {
+        isCloudBuild: false,
+        disabledExtensionPaths: new Set(['/extensions/agent-cushions/']),
+      }),
+    ).toBe(false)
+  })
+
   it.for([
     { extension: '/extensions/agent-cushions/main.js', expected: false },
     {

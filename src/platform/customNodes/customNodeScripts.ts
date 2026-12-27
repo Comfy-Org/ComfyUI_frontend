@@ -64,18 +64,27 @@ export function shouldLoadCustomNodeScript(
     disableAllCustomExtensions = false,
   }: {
     isCloudBuild: boolean
-    disabledExtensionPaths?: readonly string[]
+    disabledExtensionPaths?: readonly string[] | Set<string>
     disableAllCustomExtensions?: boolean
   },
 ): boolean {
   if (script.includes('extensions/core')) return false
   if (isCloudBuild && isInlinedCloudExtension(script)) return false
   if (disableAllCustomExtensions) return false
+  if (
+    disabledExtensionPaths instanceof Set
+      ? disabledExtensionPaths.size === 0
+      : disabledExtensionPaths.length === 0
+  )
+    return true
 
   const extensionPath =
     getExtensionPath(script) ?? getExtensionSourcePath(script)
-  const disabledPaths = normalizeDisabledExtensionPaths(disabledExtensionPaths)
-  return extensionPath === undefined || !disabledPaths.includes(extensionPath)
+  const disabledPaths =
+    disabledExtensionPaths instanceof Set
+      ? disabledExtensionPaths
+      : new Set(normalizeDisabledExtensionPaths(disabledExtensionPaths))
+  return extensionPath === undefined || !disabledPaths.has(extensionPath)
 }
 
 const MAX_CUSTOM_NODE_PATH_LENGTH = 512
@@ -182,10 +191,13 @@ export async function loadCustomNodeScripts(
     disableAllCustomExtensions?: boolean
   } = {},
 ) {
+  const disabledPaths = new Set(
+    normalizeDisabledExtensionPaths(disabledExtensionPaths),
+  )
   const scripts = servedScripts.filter((script) =>
     shouldLoadCustomNodeScript(script, {
       isCloudBuild: __DISTRIBUTION__ === 'cloud',
-      disabledExtensionPaths,
+      disabledExtensionPaths: disabledPaths,
       disableAllCustomExtensions,
     }),
   )
