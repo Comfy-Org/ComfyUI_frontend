@@ -176,6 +176,18 @@ export class HostDoc {
     return this.updateFrame(update, HOST_ACTOR, [])
   }
 
+  /** Whether `apply(operations)` would apply every op, leaving this doc unchanged. */
+  wouldApply(operations: RecordedGraphOperation[]): boolean {
+    const probe = new Y.Doc()
+    try {
+      Y.applyUpdate(probe, Y.encodeStateAsUpdate(this.doc))
+      const { outcomes } = applyOps(probe, this.mint(operations), this.catalog)
+      return outcomes.every(({ outcome }) => outcome === 'applied')
+    } finally {
+      probe.destroy()
+    }
+  }
+
   /**
    * Applies `operations` only if every op would apply, judging and applying
    * the same minted ops so the op ids that order them cannot differ.
@@ -291,6 +303,30 @@ export class HostDoc {
         `Host definition ${definitionId} has no interior link ${linkId}`,
       )
     links.delete(String(linkId))
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  /**
+   * A peer's deletion of interior node `nodeId` from definition
+   * `definitionId`, as the host stores it. `delete_node` addresses root
+   * nodes only, so the fixture writes the deletion directly.
+   */
+  deleteInteriorNode(definitionId: string, nodeId: number): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const nodes = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('nodes')
+    if (!(nodes instanceof Y.Map) || !nodes.has(String(nodeId)))
+      throw new Error(
+        `Host definition ${definitionId} has no interior node ${nodeId}`,
+      )
+    nodes.delete(String(nodeId))
     this.seq += 1
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),

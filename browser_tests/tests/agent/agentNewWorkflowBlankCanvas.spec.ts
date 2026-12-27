@@ -541,6 +541,63 @@ test.describe(
       expect(bodies.get(originalPath)).toBe(stored)
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096
+    test('keeps a restored blank tab clear across two reconnects with a pending background node', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, socket, nodes } = await followSubgraphWorkflow(
+        page,
+        agentFlagEnabled,
+        persistUnderDistinctIds,
+      )
+      const topbar = new Topbar(page)
+      await saveTab(page, topbar, 0, ORIGINAL_NAME)
+      const pending = addNode(host, AWAY_NODE_ID, 'background only')
+      await topbar.newWorkflowButton.click()
+      await expect(topbar.tabs).toHaveCount(2)
+      await saveBlankTab(page, topbar, 1)
+      const blank = 'blank1617-1'
+      const expectEmpty = async () => {
+        await expect(topbar.getActiveTab()).toContainText(blank)
+        await expect.poll(() => tabContents(page)).toEqual(BLANK)
+        await expect.poll(() => nodes.getNodeCount()).toBe(0)
+      }
+
+      const beforeReload = socket.connectionCount()
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(topbar.tabs).toHaveCount(2, { timeout: 30000 })
+      await expectEmpty()
+      await expect
+        .poll(() => socket.connectionCount())
+        .toBeGreaterThan(beforeReload)
+      const reconnectAndReplay = async () => {
+        const before = socket.connectionCount()
+        await socket.disconnect()
+        await expect
+          .poll(() => socket.connectionCount(), { timeout: 15000 })
+          .toBeGreaterThan(before)
+        const received = await page.evaluate(
+          () => window.__agentFramesReceived ?? 0,
+        )
+        socket.send(pending)
+        await page.waitForFunction(
+          (before) => (window.__agentFramesReceived ?? 0) > before,
+          received,
+        )
+        await expectEmpty()
+      }
+      await reconnectAndReplay()
+      await reconnectAndReplay()
+      await showTab(topbar, ORIGINAL_NAME)
+      await expectFollowedTab(page, topbar, {
+        [AWAY_NODE_ID]: 'background only',
+      })
+      await showTab(topbar, blank)
+      await expectEmpty()
+    })
+
     // A followed workflow's document must never be projected onto the blank
     // tab New Workflow opens, while edits the agent makes in the meantime
     // still reach the followed workflow when the user returns to it.

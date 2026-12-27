@@ -6,6 +6,9 @@ import { computed, defineComponent, nextTick, ref } from 'vue'
 import { i18n } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import * as workflowService from '@/platform/workflow/core/services/workflowService'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { blankGraph } from '@/scripts/defaultGraph'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
@@ -69,6 +72,16 @@ function crdtStatus(overrides: Partial<AgentCrdtStatus> = {}): AgentCrdtStatus {
   }
 }
 
+const SOURCE_GRAPH_ID = '3d4d7f1e-3c8b-4a0a-9a3c-1d2e3f4a5b6c'
+const COPY_GRAPH_ID = '9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
+const SECOND_GRAPH_ID = '5c4b3a29-1807-4f6e-9d5c-4b3a29180716'
+
+function savedTab(path: string, graphId: string): ComfyWorkflow {
+  const tab = new ComfyWorkflow({ path, modified: 1, size: 1 })
+  tab.originalContent = JSON.stringify({ ...blankGraph, id: graphId })
+  return tab
+}
+
 function setup({
   bound = 'wf-1',
   active = true,
@@ -76,10 +89,14 @@ function setup({
   openWorkflowsHoldingNode = () => [],
   hasCanvas = false,
   boundOrOpenWorkflowFor = () => null,
+  lineage = new Map(),
+  realBindings = false,
 }: {
   bound?: string | null
   hasCanvas?: boolean
   boundOrOpenWorkflowFor?: Options['boundOrOpenWorkflowFor']
+  lineage?: Map<string, { workflowId: string; lineageSeq: number }>
+  realBindings?: boolean
   openWorkflowsHoldingNode?: Options['openWorkflowsHoldingNode']
   active?: boolean
   status?: AgentCrdtStatus
@@ -97,7 +114,6 @@ function setup({
     deliverHeldRestores,
     defersLinkIntent: () => false,
   })
-  const lineage = new Map<string, { workflowId: string; lineageSeq: number }>()
   vi.mocked(workflowService.readWorkflowDraftLineage).mockImplementation(
     (path) => lineage.get(path) ?? null,
   )
@@ -111,9 +127,10 @@ function setup({
   const boundActive = ref(active)
   const userId = ref<string | null>('user-1')
   const bindingStore = useAgentWorkflowTabBindingStore()
-  vi.spyOn(bindingStore, 'tabPathFor').mockImplementation((workflowId) =>
-    workflowId === 'wf-1' ? 'workflows/one.json' : undefined,
-  )
+  if (!realBindings)
+    vi.spyOn(bindingStore, 'tabPathFor').mockImplementation((workflowId) =>
+      workflowId === 'wf-1' ? 'workflows/one.json' : undefined,
+    )
   const conversationStore = useAgentConversationStore()
   const setCanvasSyncGate = vi.spyOn(conversationStore, 'setCanvasSyncGate')
 
@@ -282,6 +299,60 @@ describe(useAgentDocumentSync, () => {
     lineage.set('workflows/one.json', { workflowId: 'wf-other', lineageSeq: 3 })
     expect(followerOptions.knownLineageFor?.('wf-1')).toBeNull()
     expect(followerOptions.knownLineageFor?.('wf-unbound')).toBeNull()
+  })
+
+  it('stores and reads a confirmed lineage for a Save As copy reached by its routed id', async () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#pullrequestreview-6522274630
+    const sourcePath = 'workflows/Source.json'
+    const copyPath = 'workflows/Source copy.json'
+    const secondPath = 'workflows/Source second.json'
+    const workflows = useWorkflowStore()
+    const source = savedTab(sourcePath, SOURCE_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    let bindings = useAgentWorkflowTabBindingStore()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, COPY_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    bindings.routeSaveAsCopy(copy, 'wf-copy')
+    await nextTick()
+    const first = setup({ bound: 'wf-copy', realBindings: true })
+
+    first.followerOptions.events?.onLineageConfirmed?.({
+      workflowId: 'wf-copy',
+      lineageSeq: 9,
+    })
+    expect(first.lineage.get(copyPath)).toEqual({
+      workflowId: 'wf-copy',
+      lineageSeq: 9,
+    })
+    expect(first.followerOptions.knownLineageFor?.('wf-copy')).toBe(9)
+    expect(bindings.tabPathFor('wf-copy')).toBeUndefined()
+    expect(bindings.workflowIdFor(copyPath)).toBe('wf-source')
+
+    // A second Save As takes the chat, then the page reloads.
+    const second = savedTab(secondPath, SECOND_GRAPH_ID)
+    workflows.attachWorkflow(second, 2)
+    await nextTick()
+    workflows.reportSavedAs(copy, second)
+    await nextTick()
+    first.unmount()
+    bindings.$dispose()
+    bindings = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    const reloaded = setup({
+      bound: 'wf-copy',
+      lineage: first.lineage,
+      realBindings: true,
+    })
+
+    expect(reloaded.followerOptions.knownLineageFor?.('wf-copy')).toBe(9)
+    expect(bindings.workflowIdFor(secondPath)).toBe('wf-source')
+    expect(bindings.workflowIdFor(copyPath)).toBe('wf-copy')
+    expect(reloaded.followerOptions.knownLineageFor?.('wf-source')).toBeNull()
   })
 
   it('ignores a lineage confirmation for a workflow with no bound tab', () => {

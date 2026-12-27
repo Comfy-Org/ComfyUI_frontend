@@ -94,6 +94,13 @@ export function useAgentDocumentSync({
     return boundOrOpenWorkflowFor(followed)?.graph === root ? root : null
   }
 
+  function documentPathFor(workflowId: string): string | undefined {
+    return (
+      bindingStore.tabPathFor(workflowId) ??
+      bindingStore.saveAsCopyTabFor(workflowId)?.path
+    )
+  }
+
   const {
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
@@ -123,7 +130,7 @@ export function useAgentDocumentSync({
       },
       onReset: graphActivity.resetWorkflow,
       onLineageConfirmed({ workflowId, lineageSeq }) {
-        const path = bindingStore.tabPathFor(workflowId)
+        const path = documentPathFor(workflowId)
         if (path) writeWorkflowDraftLineage(path, { workflowId, lineageSeq })
       },
       onSyncError: (message, code, catalog) => {
@@ -161,7 +168,7 @@ export function useAgentDocumentSync({
     },
     canvasFor,
     knownLineageFor(workflowId) {
-      const path = bindingStore.tabPathFor(workflowId)
+      const path = documentPathFor(workflowId)
       const lineage = path ? readWorkflowDraftLineage(path) : null
       return lineage?.workflowId === workflowId ? lineage.lineageSeq : null
     },
