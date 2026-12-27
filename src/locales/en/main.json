@@ -7732,6 +7732,7 @@
     "helpful": "Helpful",
     "notHelpful": "Not helpful",
     "worked": "Worked",
+    "canvasConfirmed": "Confirmed on your canvas",
     "workedNotConfirmedOnCanvas": "Changes not confirmed on your canvas",
     "toolNotConfirmedOnCanvas": "{tool} — not confirmed on your canvas",
     "toolOutcomeUnknown": "{tool} — outcome unknown",

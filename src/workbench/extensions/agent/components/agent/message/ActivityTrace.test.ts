@@ -54,6 +54,46 @@ describe('ActivityTrace', () => {
     expect(screen.queryByTestId('agent-thinking-shortened')).toBeNull()
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5065566959
+  describe('canvas confirmation', () => {
+    const confirmedTitle = 'Confirmed on your canvas'
+
+    function deletion(outcome: Partial<ToolPart> = {}): ToolPart {
+      return {
+        type: 'tool',
+        callId: 'delete-1',
+        name: 'remove_node',
+        state: 'done',
+        ok: true,
+        canvasConfirmed: true,
+        ...outcome,
+      }
+    }
+
+    it('marks a single confirmed call as confirmed on the canvas', () => {
+      renderTrace([deletion()])
+      expect(screen.getByTitle(confirmedTitle)).toBeTruthy()
+    })
+
+    it.for([
+      { name: 'still running', outcome: { state: 'streaming' as const } },
+      { name: 'without a verdict', outcome: { canvasConfirmed: undefined } },
+      { name: 'failed', outcome: { ok: false } },
+    ])('makes no confirmation claim for a call $name', ({ outcome }) => {
+      renderTrace([deletion(outcome)])
+      expect(screen.queryByTitle(confirmedTitle)).toBeNull()
+    })
+
+    it('makes no confirmation claim for a group mixing a confirmed and an unknown call', () => {
+      renderTrace([
+        deletion(),
+        deletion({ callId: 'delete-2', canvasConfirmed: undefined }),
+      ])
+      expect(screen.getByText('×2')).toBeTruthy()
+      expect(screen.queryByTitle(confirmedTitle)).toBeNull()
+    })
+  })
+
   describe('download progress', () => {
     function downloading(
       progress: { downloadBytes?: number; downloadTotalBytes?: number } = {},

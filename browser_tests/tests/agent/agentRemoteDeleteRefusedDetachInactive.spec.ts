@@ -805,8 +805,7 @@ test.describe(
       agentFlagEnabled,
     }) => {
       test.setTimeout(120_000)
-      // The server copy carries no canvas verdict and reads as worked, so the
-      // stale timer is what tells a confirmed deletion from a swallowed one.
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5065566959
       const held = await pruneHeldTurn(
         page,
         agentFlagEnabled,
@@ -837,6 +836,16 @@ test.describe(
         await page.clock.fastForward(STALE_AFTER_MS + 1)
         await expect(held.worked).toBeVisible()
         await expect(held.notConfirmed).toHaveCount(0)
+      })
+
+      await test.step('a second history reopen retains the canvas confirmation', async () => {
+        await held.agentPanel.newChatButton.click()
+        await expect(held.worked).toHaveCount(0)
+        await held.agentPanel.openChatFromHistory(PRUNED_CHAT_TITLE)
+        await held.worked.click()
+        await expect(
+          page.getByTitle(enMessages.agent.canvasConfirmed, { exact: true }),
+        ).toBeVisible()
       })
     })
 
@@ -869,6 +878,13 @@ test.describe(
         await expect(held.worked).toBeVisible({ timeout: 10_000 })
         await expect(held.notConfirmed).toHaveCount(0)
       })
+
+      await held.worked.click()
+      const trace = page.getByTestId('agent-activity-trace')
+      await expect(trace).toBeVisible()
+      await expect(
+        trace.getByTitle(enMessages.agent.canvasConfirmed, { exact: true }),
+      ).toHaveCount(0)
 
       await test.step('once the wait goes stale the same row reads not confirmed', async () => {
         await page.clock.fastForward(STALE_AFTER_MS + 1)

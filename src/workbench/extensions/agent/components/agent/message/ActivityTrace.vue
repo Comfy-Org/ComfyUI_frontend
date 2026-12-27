@@ -121,6 +121,14 @@ function toolLabelClass(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 function titleOf(
   row: Extract<ActivityRow, { kind: 'tool' }>,
 ): string | undefined {
+  // A grouped row can include calls for which history has no verdict.
+  if (
+    row.count === 1 &&
+    row.state === 'done' &&
+    row.ok === true &&
+    row.canvasConfirmed === true
+  )
+    return t('agent.canvasConfirmed')
   return row.download ? labelOf(row) : undefined
 }
 
