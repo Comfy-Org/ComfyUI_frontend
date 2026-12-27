@@ -24,7 +24,7 @@ import {
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { Browser, Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -143,14 +143,15 @@ interface Tab {
 }
 
 async function openTwoTabs(
-  browser: Pick<Browser, 'newContext'>,
+  /** Opens each tab's context under the test's network policy. */
+  newContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   host: HostDoc,
   /** One workflow for both tabs, or each tab's own saved workflow. */
   saved: typeof seed | readonly [typeof seed, typeof seed] = seed,
 ) {
   const perTab = Array.isArray(saved) ? saved : [saved, saved]
-  const contexts = [await browser.newContext(), await browser.newContext()]
+  const contexts = [await newContext(), await newContext()]
   const sockets: AgentFollowerHostSocket[] = []
   const broadcast = (frame: AgentWsEvent | HostFrame) => {
     for (const socket of sockets) socket.send(frame)
@@ -679,7 +680,7 @@ test.describe(
     }
 
     test('reopening a renumbered canvas adds both unseen peer prompts once', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(120000)
@@ -688,7 +689,7 @@ test.describe(
         at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
         at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
       ]
-      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      const live = await openTwoTabs(newIsolatedContext, agentFlagEnabled, host)
       let saved: typeof seed
       try {
         await expectEveryTab(live.tabs, original)
@@ -703,7 +704,12 @@ test.describe(
       addOlderAndRestoreSeed(host)
       const later = [1300, 1300]
       host.apply([addPrompt(laterId, later, 'later peer')])
-      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const reopened = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       try {
         await expectEveryTab(reopened.tabs, [
           ...original,
@@ -732,7 +738,7 @@ test.describe(
     }
 
     test('reopening a renumbered canvas keeps an acknowledged deletion and adds the later peer prompt once', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(120000)
@@ -743,7 +749,7 @@ test.describe(
         at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
       ]
       const before = [...original, at(REPLACEMENT_POS, 'older peer')]
-      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      const live = await openTwoTabs(newIsolatedContext, agentFlagEnabled, host)
       let saved: typeof seed
       try {
         await expectEveryTab(live.tabs, before)
@@ -764,7 +770,12 @@ test.describe(
 
       const later = [1300, 1300]
       host.apply([addPrompt(laterId, later, 'later peer')])
-      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const reopened = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       try {
         await expectEveryTab(reopened.tabs, [
           ...original,
@@ -777,7 +788,7 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
     test('an export captured before acknowledgement keeps the deletion on import and reopen', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(240000)
@@ -789,7 +800,7 @@ test.describe(
       ]
       const before = [...original, at(REPLACEMENT_POS, 'older peer')]
       const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
-      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      const live = await openTwoTabs(newIsolatedContext, agentFlagEnabled, host)
       let saved: typeof seed
       let exported: typeof seed
       try {
@@ -823,7 +834,7 @@ test.describe(
       const independent = agentSubgraphHostDocFor(exported)
       independent.apply([addPrompt(laterId, later, 'import peer')])
       const imported = await openTwoTabs(
-        browser,
+        newIsolatedContext,
         agentFlagEnabled,
         independent,
         exported,
@@ -839,7 +850,7 @@ test.describe(
 
       host.apply([addPrompt(laterId, later, 'reopen peer')])
       const reopened = await openTwoTabs(
-        browser,
+        newIsolatedContext,
         agentFlagEnabled,
         host,
         exported,
@@ -859,7 +870,7 @@ test.describe(
     // Offline the IndexedDB draft decides the canvas; once the tab reattaches
     // it must resend the deletion rather than accept the host's catch-up.
     test('a reloaded tab resends a held deletion when it reattaches', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(240000)
@@ -871,7 +882,7 @@ test.describe(
       ]
       const before = [...original, at(REPLACEMENT_POS, 'older peer')]
       const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
-      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      const live = await openTwoTabs(newIsolatedContext, agentFlagEnabled, host)
       try {
         await expectEveryTab(live.tabs, before)
         const [local, peer] = live.tabs
@@ -938,9 +949,102 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429273
+    // The reloaded page finds its held deletion stored without a stamp. It
+    // must refuse that entry instead of throwing while it confirms the
+    // subscription, and the next edit still reaches the host and the peer.
+    test('a reloaded tab with a stamp-less held deletion still sends its next edit', async ({
+      newIsolatedContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const live = await openTwoTabs(newIsolatedContext, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        await local.nodes.deleteNode(String(olderId))
+        await expectEveryTab([local], original)
+        const [held] = socket.heldClientOps()
+        expect(held).toMatchObject({ op: 'delete_node' })
+        const subscribesBefore = socket.subscribeCount()
+
+        // Synthetic corruption: whatever the last page stored loses its stamps.
+        await local.page.context().addInitScript(() => {
+          const key = 'Comfy.Agent.HeldHumanOps'
+          const stored = JSON.parse(sessionStorage.getItem(key) ?? '{}')
+          for (const entries of Object.values(stored) as {
+            ops: Record<string, unknown>[]
+          }[][])
+            for (const entry of entries)
+              for (const op of entry.ops) delete op.stamp
+          sessionStorage.setItem(key, JSON.stringify(stored))
+        })
+        const pageErrors: string[] = []
+        local.page.on('pageerror', (error) => pageErrors.push(error.message))
+        await socket.beginAgentOutage()
+        socket.dropHeldClientOps()
+        await local.page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(local.page)
+        await expect
+          .poll(() => openGraphIsSubgraph(local.page), { timeout: 30_000 })
+          .toBe(true)
+
+        const connectionsBefore = socket.connectionCount()
+        socket.endAgentOutage()
+        await expect
+          .poll(() => socket.connectionCount(), { timeout: 60_000 })
+          .toBeGreaterThan(connectionsBefore)
+        const panel = new AgentPanel(local.page)
+        await panel.open()
+        const composer = local.page.getByRole('textbox', {
+          name: 'Describe what you want to create',
+        })
+        const send = local.page.getByRole('button', { name: 'Send' })
+        await local.page.getByRole('button', { name: 'New chat' }).click()
+        await expect(async () => {
+          await composer.fill('Edit inside the subgraph again')
+          await expect(send).toBeEnabled({ timeout: 2_000 })
+        }).toPass({ timeout: 30_000 })
+        await send.click()
+        await expect
+          .poll(() => socket.subscribeCount(), { timeout: 30_000 })
+          .toBeGreaterThan(subscribesBefore)
+
+        // The refused entry is not resent; the host's catch-up decides.
+        await expectEveryTab([local], before)
+        expect(pageErrors).toEqual([])
+        expect(socket.heldClientOps().map((op) => op.op_id)).not.toContain(
+          held.op_id,
+        )
+        await panel.close()
+        await local.nodes.deleteNode(String(olderId))
+        await expect
+          .poll(() => socket.heldClientOps().map((op) => op.op), {
+            timeout: 30_000,
+          })
+          .toContain('delete_node')
+        socket.releaseEveryHeldClientOp()
+        await expectEveryTab([local, peer], original)
+        expect(promptTexts(host.projection())).toEqual([
+          AGENT_SUBGRAPH_INITIAL_TEXT,
+          AGENT_SUBGRAPH_TWIN_TEXT,
+        ])
+      } finally {
+        await live.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261798
     test('dropping a nested definition preserves its sibling and local additions', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
@@ -964,7 +1068,12 @@ test.describe(
         ...seed,
         definitions: { subgraphs: [nested([definition, sibling])] },
       })
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       try {
         await Promise.all(
           fresh.tabs.map(({ page }) =>
@@ -1022,7 +1131,7 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261764
     test('remapped prompts retain their edits with identical text', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
@@ -1032,7 +1141,12 @@ test.describe(
       )!
       second.widgets_values = structuredClone(record(10).widgets_values)
       const host = agentSubgraphHostDocFor(saved)
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       try {
         fresh.broadcast(setText(host, 12, 'edited second'))
         await expectEveryTab(fresh.tabs, [
@@ -1046,14 +1160,18 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261771
     test('remapped prompts retain their edits with a peer ID collision', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
       const host = agentSubgraphHostDocFor(seed)
       // Load remaps sampler 11 to 13 and the first prompt 10 to 14.
       host.apply([addPrompt(14, REPLACEMENT_POS, 'peer')])
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+      )
       try {
         fresh.broadcast(setText(host, 12, 'edited second'))
         fresh.broadcast(setText(host, 14, 'edited peer'))
@@ -1072,7 +1190,7 @@ test.describe(
       { label: ' when the document restored it', prepare: restoreFirstPrompt },
     ])
       test(`an undo that re-appends one of two same-type prompts keeps later edits on the intended prompt${label}`, async ({
-        browser,
+        newIsolatedContext,
         agentFlagEnabled,
       }) => {
         test.setTimeout(90000)
@@ -1084,7 +1202,12 @@ test.describe(
         const nodes = saved.definitions.subgraphs[0].nodes
         nodes.push(...nodes.splice(1, 1))
         expect(nodes.map((n) => n.id)).toEqual([11, 12, 10])
-        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const fresh = await openTwoTabs(
+          newIsolatedContext,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
         try {
           fresh.broadcast(setText(host, 12, 'edited second prompt'))
           await expectEveryTab(fresh.tabs, [
@@ -1117,12 +1240,16 @@ test.describe(
     }
 
     test('a peer replacement of the same type keeps its own links and widget values', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
       const host = hostWithPeerReplacement()
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+      )
       try {
         // Whether the deleted second prompt is gone is the separate known gap below.
         const expected = (text: string) =>
@@ -1143,13 +1270,13 @@ test.describe(
     // the reopen. Removing a node absent from the document needs a durable
     // seed mapping. When this starts passing, drop `test.fail`.
     test('a reopened tab drops the prompt a peer deleted before the reopen', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.fail()
       test.setTimeout(60000)
       const fresh = await openTwoTabs(
-        browser,
+        newIsolatedContext,
         agentFlagEnabled,
         hostWithPeerReplacement(),
       )
@@ -1173,12 +1300,16 @@ test.describe(
     // Root nodes hold ids 10 and 12, so load renumbers both prompts. The
     // replacement names the dropped prompt by its document id only.
     test('a peer replacement that drops a renumbered prompt removes it from every reopened tab', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
       const host = agentSubgraphHostDocFor(seed)
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+      )
       try {
         await expectEveryTab(fresh.tabs, [
           at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
@@ -1198,12 +1329,16 @@ test.describe(
     // `applyDefineSubgraph` when a higher digest wins). A prompt it adds must
     // be built even though it carries no order stamp.
     test('a peer replacement that adds a prompt builds it in every reopened tab', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
       const host = agentSubgraphHostDocFor(seed)
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+      )
       try {
         await expectEveryTab(fresh.tabs, [
           at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
@@ -1229,13 +1364,17 @@ test.describe(
     // position. No path moves an existing interior node, so this is tracked as
     // a follow-up. When this starts passing, drop `test.fail`.
     test('a peer replacement that moves a prompt moves it in every reopened tab', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.fail()
       test.setTimeout(90000)
       const host = agentSubgraphHostDocFor(seed)
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+      )
       try {
         await expectEveryTab(fresh.tabs, [
           at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
@@ -1255,13 +1394,18 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
     test('a peer removes a renumbered boundary input in both tabs', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
       const saved = seedWithCollidingLinkId(true)
       const host = agentSubgraphHostDocFor(saved)
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       try {
         await expectEveryTabLinks(fresh.tabs, {
           renumbered: true,
@@ -1283,13 +1427,18 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
     test('a peer link deletion removes the intended link after load renumbers it', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
       const saved = seedWithCollidingLinkId()
       const host = agentSubgraphHostDocFor(saved)
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       try {
         await expectEveryTab(fresh.tabs, [
           at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
@@ -1316,13 +1465,18 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053518707
     test('reconnected boundary output survives two saves without stale IDs', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(150000)
       const saved = seedWithTwoOutputsAndFanOut()
       const host = agentSubgraphHostDocFor(saved)
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       try {
         const page = fresh.tabs[0].page
         const targets = [FIRST_OUTPUT_ID, SECOND_OUTPUT_ID]
@@ -1445,14 +1599,18 @@ test.describe(
     ]
     for (const { mode, reshape, prepare = async () => {} } of reshapes) {
       test(`boundary delete with ${mode} after save and reopen`, async ({
-        browser,
-        agentFlagEnabled,
         newIsolatedContext,
+        agentFlagEnabled,
       }) => {
         test.setTimeout(150000)
         const saved = seedWithTwoOutputsAndFanOut()
         const host = agentSubgraphHostDocFor(saved)
-        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const fresh = await openTwoTabs(
+          newIsolatedContext,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
         const retained: SlotState = {
           outputLinkIds: {
             [FIRST_OUTPUT_ID]: [],
@@ -1567,7 +1725,6 @@ test.describe(
       agentFlagEnabled,
     }) => {
       test.setTimeout(240000)
-      const browser = { newContext: newIsolatedContext }
       const saved = seedWithTwoOutputsAndFanOut()
       const host = agentSubgraphHostDocFor(saved)
       const onSecond: SlotState = {
@@ -1593,7 +1750,12 @@ test.describe(
         boundaryLinks: 1,
       }
 
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       let persisted: [typeof seed, typeof seed]
       try {
         await expectEvery(fresh.tabs, {
@@ -1625,7 +1787,7 @@ test.describe(
 
       // Each tab reopens its own saved workflow against the current document.
       const reopened = await openTwoTabs(
-        browser,
+        newIsolatedContext,
         agentFlagEnabled,
         host,
         persisted,
