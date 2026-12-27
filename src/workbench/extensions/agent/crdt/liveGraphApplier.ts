@@ -2199,6 +2199,70 @@ export class LiveGraphApplier {
     )
     this.registerDefinitions(graph, doc)
     this.applyDefinitionNames(graph, doc, changes.definitionNames, context)
+    this.applyDefinitionInputAdditions(
+      graph,
+      doc,
+      changes.interiorDefinitions,
+      context,
+    )
+  }
+
+  /**
+   * Declares on an already-live definition the boundary inputs the document
+   * appended to it, through `Subgraph.addInput`, and connects each one's
+   * document boundary link at once, so every host instance promotes the new
+   * control before the frame places host values. Only an append is applied:
+   * each live input must match the document declaration at its index, by id
+   * or by name. A reopened canvas already holds the input, so nothing is
+   * declared twice. Any other divergence is left to the existing paths.
+   * https://linear.app/comfyorg/issue/FRONT-5168
+   */
+  private applyDefinitionInputAdditions(
+    graph: LGraph,
+    doc: Y.Doc,
+    ids: ReadonlySet<string> | undefined,
+    context: RemoteApplyContext,
+  ): void {
+    if (!ids?.size || context.rollback === true) return
+    const boundaries = readBoundaryDeclarations(doc)
+    const rootGraph = graph.rootGraph
+    for (const id of ids) {
+      const subgraph = rootGraph.subgraphs.get(id)
+      const declared = boundaries.get(id)
+      if (!subgraph || !declared) continue
+      const appended = appendedBoundaryInputs(declared, subgraph.inputs)
+      if (appended.length === 0) continue
+      const docLinks = readSubgraphInteriorLinks(doc).get(id)
+      const boundaryLinks = [...(docLinks ?? [])].filter(
+        ([, link]) =>
+          link.origin === String(SUBGRAPH_INPUT_ID) &&
+          appended.some(({ index }) => index === link.originSlot),
+      )
+      this.pairExistingInteriors(graph, doc, {
+        interiorLinkAdds: new Map([
+          [id, new Set(boundaryLinks.map(([key]) => key))],
+        ]),
+      })
+      const slotNames = readSubgraphInteriorSlotNames(doc).get(id)
+      for (const { index, name, type } of appended) {
+        this.try(context, () => {
+          subgraph.addInput(name, type)
+          for (const [key, link] of boundaryLinks) {
+            if (link.originSlot !== index) continue
+            this.buildInteriorInputLink({
+              boundaries,
+              subgraph,
+              definitionId: id,
+              key,
+              link,
+              slotNames,
+              rollback: false,
+              reselected: false,
+            })
+          }
+        })
+      }
+    }
   }
 
   private applyNodeChanges(
@@ -5316,6 +5380,47 @@ interface InteriorAdd<T> {
   definitionId: string
   key: string
   entry: T
+}
+
+interface AppendedBoundaryInput {
+  index: number
+  name: string
+  type: string
+}
+
+/**
+ * The document boundary declarations past the live inputs, when the first
+ * `live.length` declarations are exactly the live inputs, each matched once by
+ * id or else by name; otherwise none. Live inputs are sorted widgetless-first,
+ * so the match ignores order. A later declaration without a name or a string
+ * type, or one a live input already holds by name, stops the append.
+ */
+function appendedBoundaryInputs(
+  declared: readonly { id?: string; name?: string; type?: unknown }[],
+  live: readonly { id: string; name: string }[],
+): AppendedBoundaryInput[] {
+  if (declared.length <= live.length) return []
+  const prefix = declared.slice(0, live.length)
+  const unmatched = new Set(prefix.keys())
+  const take = (index: number) => index >= 0 && unmatched.delete(index)
+  for (const input of live) {
+    const byId = prefix.findIndex(({ id }) => id === input.id)
+    if (take(byId)) continue
+    const byName = prefix.findIndex(
+      ({ name }, index) => unmatched.has(index) && name === input.name,
+    )
+    if (!take(byName)) return []
+  }
+  const liveNames = new Set(live.map(({ name }) => name))
+  const appended: AppendedBoundaryInput[] = []
+  for (let index = live.length; index < declared.length; index++) {
+    const { name, type } = declared[index]
+    if (typeof name !== 'string' || typeof type !== 'string') return []
+    if (liveNames.has(name)) return []
+    liveNames.add(name)
+    appended.push({ index, name, type })
+  }
+  return appended
 }
 
 interface InteriorLinkBuild {

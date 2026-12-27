@@ -256,6 +256,91 @@ export class HostDoc {
     )
   }
 
+  /**
+   * A writer's promotion of an interior widget on an already-live
+   * definition, as the host stores it: one appended definition input, its
+   * boundary link (appended to the link order) and backing slot, the host's
+   * input, and optionally the
+   * host's value array, in one frame. This is the document shape of
+   * comfy-multi-player's `promoted.repair.plan` write (ADR-OPS-WIDGET-0041),
+   * which the pinned library does not apply yet, so the fixture writes it.
+   */
+  appendPromotedInput(promotion: {
+    definitionId: string
+    hostId: number
+    input: { id: string; name: string; type: string }
+    linkId: number
+    backingNodeId: number
+    hostValues?: unknown[]
+  }): HostFrame {
+    const { definitionId, hostId, input, linkId, backingNodeId } = promotion
+    const before = Y.encodeStateVector(this.doc)
+    const definition = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+    const links = definition?.get('links')
+    const backing = definition?.get('nodes')
+    const backingNode =
+      backing instanceof Y.Map ? backing.get(String(backingNodeId)) : undefined
+    const hostNode = nodesMap(this.doc).get(String(hostId))
+    const declared = definition?.get('inputs')
+    if (
+      !definition ||
+      !(links instanceof Y.Map) ||
+      !(backingNode instanceof Y.Map) ||
+      !hostNode ||
+      !Array.isArray(declared)
+    )
+      throw new Error(`Host definition ${definitionId} cannot promote`)
+    const slotArray = (node: Y.Map<unknown>) => {
+      const slots = node.get('inputs')
+      if (!(slots instanceof Y.Array))
+        throw new Error('Host node inputs are not stored as an array')
+      return slots
+    }
+    const slot = (link: number | null) => {
+      const entry = new Y.Map<unknown>()
+      entry.set('name', input.name)
+      entry.set('type', input.type)
+      entry.set('widget', { name: input.name })
+      entry.set('link', link)
+      return entry
+    }
+    this.doc.transact(() => {
+      definition.set('inputs', [
+        ...structuredClone(declared),
+        { ...input, label: input.name, linkIds: [linkId] },
+      ])
+      links.set(String(linkId), {
+        id: linkId,
+        origin_id: -10,
+        origin_slot: declared.length,
+        target_id: backingNodeId,
+        target_slot: slotArray(backingNode).length,
+        type: input.type,
+      })
+      const order = definition.get('link_order')
+      if (Array.isArray(order))
+        definition.set('link_order', [...order, String(linkId)])
+      slotArray(backingNode).push([slot(linkId)])
+      slotArray(hostNode).push([slot(null)])
+      const state = definition.get('state')
+      if (typeof state === 'object' && state !== null)
+        definition.set('state', {
+          ...structuredClone(state),
+          lastLinkId: linkId,
+        })
+      if (promotion.hostValues)
+        hostNode.set(OPAQUE_WIDGETS_KEY, [...promotion.hostValues])
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   /** Moves the same node ID from a subgraph to the root and connects its link in one frame. */
   transferInteriorNodeToRoot(
     definitionId: string,
