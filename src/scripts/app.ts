@@ -367,6 +367,64 @@ function deleteOriginalMissingTypeMarker(target: object): void {
     Reflect.deleteProperty(extensions, originalMissingTypeField)
 }
 
+function sanitizeMissingPlaceholder(live: LGraphNode, original: string): void {
+  const serial = live.last_serialization
+  if (!serial || live.constructor !== LGraphNode) return
+  const sanitized = sanitizeNodeName(original)
+  if (live.type !== sanitized) live.type = sanitized
+  if (
+    !serial.title &&
+    (live.title === '' || live.title === live.constructor.title)
+  )
+    live.title = original
+}
+
+function sanitizeMissingPlaceholders(graph: LGraph): void {
+  for (const owner of [graph, ...graph.subgraphs.values()]) {
+    for (const live of owner.nodes) {
+      const serial = live.last_serialization
+      if (!serial || live.constructor !== LGraphNode) continue
+      if (typeof serial.type === 'string')
+        sanitizeMissingPlaceholder(live, serial.type)
+    }
+  }
+}
+
+function configureGraphBeforeCallbacks(
+  graph: LGraph,
+  configure: () => void,
+  beforeCallbacks: () => void,
+): void {
+  const hasOwnOnConfigure = Object.hasOwn(graph, 'onConfigure')
+  const originalOnConfigure = graph.onConfigure
+  let ranBeforeCallbacks = false
+  const restoreOnConfigure = () => {
+    if (graph.onConfigure !== wrappedOnConfigure) return
+    if (hasOwnOnConfigure) graph.onConfigure = originalOnConfigure
+    else delete graph.onConfigure
+  }
+  const runBeforeCallbacks = () => {
+    if (ranBeforeCallbacks) return
+    ranBeforeCallbacks = true
+    beforeCallbacks()
+  }
+  const wrappedOnConfigure: NonNullable<LGraph['onConfigure']> = function (
+    this: LGraph,
+    ...args
+  ) {
+    restoreOnConfigure()
+    runBeforeCallbacks()
+    return originalOnConfigure?.apply(this, args)
+  }
+  graph.onConfigure = wrappedOnConfigure
+  try {
+    configure()
+  } finally {
+    restoreOnConfigure()
+    runBeforeCallbacks()
+  }
+}
+
 function restoreOriginalMissingTypes(
   graph: LGraph,
   originalMissingTypes: ReadonlyMap<FlattenableWorkflowNode, string>,
@@ -387,14 +445,7 @@ function restoreOriginalMissingTypes(
           : missingOriginals.has(serial.type)
             ? serial.type
             : undefined
-      if (original === undefined || live.constructor !== LGraphNode) continue
-      const sanitized = sanitizeNodeName(original)
-      if (live.type !== sanitized) live.type = sanitized
-      if (
-        !serial.title &&
-        (live.title === '' || live.title === live.constructor.title)
-      )
-        live.title = original
+      if (original !== undefined) sanitizeMissingPlaceholder(live, original)
     }
   }
   for (const [node, originalType] of originalMissingTypes) {
@@ -1633,7 +1684,11 @@ export class ComfyApp implements IComfyApp {
       if (!contentsBeforeReload) return
       try {
         withGraphIntentSource('load', () =>
-          graph.configure(contentsBeforeReload),
+          configureGraphBeforeCallbacks(
+            graph,
+            () => graph.configure(contentsBeforeReload),
+            () => sanitizeMissingPlaceholders(graph),
+          ),
         )
       } catch (error) {
         reportError(error, {
@@ -1884,15 +1939,19 @@ export class ComfyApp implements IComfyApp {
           return { loaded: false }
         }
         try {
-          graph.configure(
-            (contentsBeforeReload &&
-            isHeldByAnotherLiveRoot(graphData.id, graph)
+          const graphToConfigure = (
+            contentsBeforeReload && isHeldByAnotherLiveRoot(graphData.id, graph)
               ? { ...graphData, id: contentsBeforeReload.id }
-              : graphData) as ISerialisedGraph,
-            undefined,
-            { preserveMountedNodeSizes: options.restoreHistory },
+              : graphData
+          ) as ISerialisedGraph
+          configureGraphBeforeCallbacks(
+            graph,
+            () =>
+              graph.configure(graphToConfigure, undefined, {
+                preserveMountedNodeSizes: options.restoreHistory,
+              }),
+            () => restoreOriginalMissingTypes(graph, originalMissingTypes),
           )
-          restoreOriginalMissingTypes(graph, originalMissingTypes)
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion
 

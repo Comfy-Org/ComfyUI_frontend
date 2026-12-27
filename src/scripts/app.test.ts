@@ -1241,6 +1241,157 @@ describe('ComfyApp', () => {
       expect(placeholders[0]?.last_serialization?.type).toBe(type)
     })
 
+    it('restores original missing node serialization before onGraphConfigured and onAfterGraphConfigured run', async () => {
+      const observerType = 'TestConfigureObserver'
+      const missingType = 'A&B'
+      const snapshots: Partial<
+        Record<
+          'onGraphConfigured' | 'onAfterGraphConfigured',
+          ReturnType<LGraph['serialize']>
+        >
+      > = {}
+      const liveTypesDuringCallbacks: Record<string, string | undefined> = {}
+
+      class ObserverNode extends LGraphNode {
+        override onGraphConfigured(): void {
+          const root = this.graph?.rootGraph
+          if (!root) return
+          snapshots.onGraphConfigured = root.serialize()
+          liveTypesDuringCallbacks.onGraphConfigured = root.getNodeById(
+            toNodeId(2),
+          )?.type
+        }
+        override onAfterGraphConfigured(): void {
+          const root = this.graph?.rootGraph
+          if (!root) return
+          snapshots.onAfterGraphConfigured = root.serialize()
+          liveTypesDuringCallbacks.onAfterGraphConfigured = root.getNodeById(
+            toNodeId(2),
+          )?.type
+        }
+      }
+
+      LiteGraph.registerNodeType(observerType, ObserverNode)
+      onTestFinished(() => {
+        delete LiteGraph.registered_node_types[observerType]
+      })
+
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', app.createRootGraph())
+      const workflow = {
+        ...createWorkflowGraphData(),
+        last_node_id: 2,
+        nodes: [
+          {
+            id: 1,
+            type: observerType,
+            pos: [0, 0],
+            size: [200, 100],
+            flags: {},
+            order: 0,
+            mode: 0,
+            properties: {},
+          },
+          {
+            id: 2,
+            type: missingType,
+            pos: [240, 0],
+            size: [200, 100],
+            flags: {},
+            order: 1,
+            mode: 0,
+            properties: {},
+            widgets_values: [0.5],
+          },
+        ],
+      } satisfies ComfyWorkflowJSON
+
+      await app.loadGraphData(workflow, false, true, null)
+
+      expect(
+        snapshots.onGraphConfigured?.nodes.find((node) => node.id === 2)?.type,
+      ).toBe(missingType)
+      expect(JSON.stringify(snapshots.onGraphConfigured)).not.toContain(
+        'comfyOriginalMissingType',
+      )
+      expect(liveTypesDuringCallbacks.onGraphConfigured).toBe(
+        sanitizeNodeName(missingType),
+      )
+
+      expect(
+        snapshots.onAfterGraphConfigured?.nodes.find((node) => node.id === 2)
+          ?.type,
+      ).toBe(missingType)
+      expect(JSON.stringify(snapshots.onAfterGraphConfigured)).not.toContain(
+        'comfyOriginalMissingType',
+      )
+      expect(liveTypesDuringCallbacks.onAfterGraphConfigured).toBe(
+        sanitizeNodeName(missingType),
+      )
+    })
+
+    it('sanitizes restored missing placeholder live types after a failed clean reload rollback', async () => {
+      const missingType = 'A&B'
+      app.canvasElRef.value = document.createElement('canvas')
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/owned-missing.json',
+          modified: 0,
+          size: 0,
+        }),
+      )
+      const graph = app.createRootGraph()
+      workflow.adoptGraph(graph)
+      useWorkflowStore().attachWorkflow(workflow)
+      Reflect.set(app, 'rootGraphInternal', graph)
+
+      const initialWorkflow = {
+        ...createWorkflowGraphData(),
+        last_node_id: 1,
+        nodes: [
+          {
+            id: 1,
+            type: missingType,
+            pos: [0, 0],
+            size: [300, 120],
+            flags: {},
+            order: 0,
+            mode: 0,
+            properties: {},
+            widgets_values: [0.5],
+          },
+        ],
+      } satisfies ComfyWorkflowJSON
+
+      await app.loadGraphData(initialWorkflow, false, true, workflow)
+
+      const beforeRollback = graph.getNodeById(toNodeId(1))
+      expect(beforeRollback?.type).toBe(sanitizeNodeName(missingType))
+      expect(beforeRollback?.title).toBe(missingType)
+
+      vi.when(mockExtensionService.invokeExtensionsAsync)
+        .calledWith(
+          'beforeConfigureGraph',
+          expect.anything(),
+          expect.anything(),
+          expect.anything(),
+        )
+        .thenRejectOnce(new Error('beforeConfigureGraph failed'))
+
+      await expect(
+        app.loadGraphData(createWorkflowGraphData(), true, true, workflow),
+      ).resolves.toBe(false)
+
+      const afterRollback = graph.getNodeById(toNodeId(1))
+      expect(afterRollback?.constructor).toBe(LGraphNode)
+      expect(afterRollback?.type).toBe(sanitizeNodeName(missingType))
+      expect(afterRollback?.title).toBe(missingType)
+      const saved = graph.serialize()
+      expect(saved.nodes.map((node) => node.type)).toEqual([missingType])
+      expect(saved.nodes[0]).not.toHaveProperty('title')
+      expect(JSON.stringify(saved)).not.toContain('comfyOriginalMissingType')
+    })
+
     it('sends one workflow import event to the Desktop bridge per load', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
