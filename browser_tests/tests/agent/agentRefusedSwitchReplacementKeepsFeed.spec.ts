@@ -10,6 +10,7 @@
  * A kept cable that ran through reroutes must come back through them, not
  * straight, and must leave no reroute or second cable once replaced.
  * https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077#discussion_r5058747717
+ * Putting that route back must not leave an Undo step that changes nothing.
  */
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -204,6 +205,100 @@ function bendSwitchInput(page: Page, slot: number) {
     },
     [toNodeId(SWITCH_NODE), slot, ROUTE] as const,
   )
+}
+
+/**
+ * Bends the cable into Switch input `slot` the way a user does: Alt-press
+ * on the cable and drag the new reroute to `to` (graph space). `segment`
+ * picks the part of the cable pressed: the last segment, into the input, or
+ * the first one, out of the source.
+ */
+async function altDragCable(
+  page: Page,
+  slot: number,
+  segment: 'input side' | 'origin side',
+  to: [number, number],
+) {
+  const from = await page.evaluate(
+    ([switchId, inputSlot, pressOriginSide]) => {
+      const app = window.app!
+      const { canvas, graph } = app
+      canvas.setDirty(true, true)
+      canvas.draw(true, true)
+      const link = graph.links.get(
+        graph.getNodeById(switchId)!.inputs[inputSlot].link!,
+      )!
+      let target: { _pos: Float32Array | number[]; path?: Path2D } = link
+      if (pressOriginSide) {
+        let reroute = graph.reroutes.get(link.parentId!)!
+        while (reroute.parentId !== undefined)
+          reroute = graph.reroutes.get(reroute.parentId)!
+        target = reroute
+      }
+      // The same stroke test the canvas uses to hit a cable.
+      const { ctx, dpr } = canvas
+      const lineWidth = ctx.lineWidth
+      ctx.lineWidth = canvas.connections_width + 7
+      try {
+        const [cx, cy] = target._pos
+        for (let radius = 24; radius <= 72; radius += 4) {
+          for (let step = 0; step < 36; step++) {
+            const angle = (step * Math.PI) / 18
+            const x = cx + radius * Math.cos(angle)
+            const y = cy + radius * Math.sin(angle)
+            const clear =
+              !graph.getNodeOnPos(x, y) &&
+              [...graph.reroutes.values()].every(
+                ({ pos }) => Math.hypot(pos[0] - x, pos[1] - y) > 24,
+              )
+            if (
+              clear &&
+              target.path &&
+              ctx.isPointInStroke(target.path, x * dpr, y * dpr)
+            )
+              return app.canvasPosToClientPos([x, y])
+          }
+        }
+      } finally {
+        ctx.lineWidth = lineWidth
+      }
+      return null
+    },
+    [toNodeId(SWITCH_NODE), slot, segment === 'origin side'] as const,
+  )
+  expect(
+    from,
+    `a pressable point on the ${segment} of the cable`,
+  ).not.toBeNull()
+  const end = await page.evaluate(
+    (point) => window.app!.canvasPosToClientPos(point),
+    to,
+  )
+  await page.keyboard.down('Alt')
+  await page.mouse.move(from![0], from![1])
+  await page.mouse.down()
+  await page.mouse.move(end[0], end[1], { steps: 8 })
+  // Hold still until the new reroute stops moving, so the release records
+  // where the user let go and not a point along the way.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const graph = window.app!.graph
+        const read = () => {
+          const reroutes = [...graph.reroutes.values()]
+          const dragged = reroutes.reduce((a, b) => (b.id > a.id ? b : a))
+          return `${dragged.pos[0]},${dragged.pos[1]}`
+        }
+        const before = read()
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        )
+        return read() === before
+      }),
+    )
+    .toBe(true)
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
 }
 
 /** The points the cable into Switch input `slot` runs through, live. */
@@ -637,6 +732,80 @@ test.describe(
         await check(reopened)
       })
     }
+
+    // A refusal puts the kept cable's reroutes back origin side first. The
+    // user bent this cable input side first, so that changes only the order
+    // the reroutes are listed in, and Undo must not count it as an edit.
+    test('after a refused replacement, Undo and Redo take one press per bend', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180_000)
+      const { host, hostSocket, connectedInputs } = await openFollower(
+        page,
+        agentFlagEnabled,
+      )
+      // Click empty canvas so the loaded graph is its own Undo step.
+      await waitForApplied(page, hostSocket)
+      const empty = await page.evaluate(() =>
+        window.app!.canvasPosToClientPos([900, 700]),
+      )
+      await page.mouse.click(empty[0], empty[1])
+
+      // Bend the cable, then bend it again nearer the source.
+      await altDragCable(page, 1, 'input side', ROUTE[1])
+      await expect.poll(async () => (await switchRoute(page, 1)).length).toBe(1)
+      await altDragCable(page, 1, 'origin side', ROUTE[0])
+      await expect.poll(async () => (await switchRoute(page, 1)).length).toBe(2)
+      const bent = await switchRoute(page, 1)
+
+      hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      expect(savedFeeds(host.projection())).toEqual([1, 4])
+      await expect.poll(() => switchFeeds(page)).toEqual([1, 2])
+      await expect.poll(() => switchRoute(page, 1)).toEqual(bent)
+
+      // Each press takes back one bend, and the cable stays plugged in.
+      const bends = async () => (await switchRoute(page, 1)).length
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(bends).toBe(1)
+      await expect.poll(() => switchFeeds(page)).toEqual([1, 2])
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(bends).toBe(0)
+      await expect.poll(() => switchFeeds(page)).toEqual([1, 2])
+      await expect(connectedInputs).toHaveCount(SWITCH_INPUTS.length)
+      await page.keyboard.press('ControlOrMeta+y')
+      await expect.poll(bends).toBe(1)
+      await page.keyboard.press('ControlOrMeta+y')
+      await expect.poll(() => switchRoute(page, 1)).toEqual(bent)
+      await expect.poll(() => switchFeeds(page)).toEqual([1, 2])
+
+      // An accepted replacement still takes the bent cable and its reroutes.
+      hostSocket.send(host.apply([connect(34, 3, 0)]))
+      await waitForApplied(page, hostSocket)
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([3, 4])
+      expect(await liveLinksAndReroutes(page)).toEqual({
+        links: [
+          [3, SWITCH_NODE],
+          [4, SWITCH_NODE],
+        ],
+        reroutes: 0,
+      })
+      await expect(connectedInputs).toHaveCount(SWITCH_INPUTS.length)
+
+      const { saved, reopened } = await saveAndReopen(
+        page,
+        agentFlagEnabled,
+        'agent-refused-bend-undo',
+      )
+      expect(saved.links).toHaveLength(2)
+      expect(savedFeeds(saved)).toEqual([3, 4])
+      expect(saved.extra?.reroutes ?? []).toHaveLength(0)
+      await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])
+      expect((await liveLinksAndReroutes(reopened)).reroutes).toBe(0)
+    })
 
     for (const edits of [
       [connect(32, 4, 1)],

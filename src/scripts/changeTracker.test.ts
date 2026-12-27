@@ -2586,6 +2586,29 @@ describe('ChangeTracker', () => {
       expect(ChangeTracker.graphEqual(state, raised)).toBe(true)
     })
 
+    it('ignores reroute insertion order without ignoring a moved reroute', () => {
+      // FRONT-5426: a kept cable's reroutes come back origin side first.
+      const state = createState(1)
+      state.extra = {
+        reroutes: [
+          { id: 1, parentId: 2, pos: [420, 240], linkIds: [22] },
+          { id: 2, pos: [380, 180], linkIds: [22] },
+        ],
+        linkExtensions: [
+          { id: 22, parentId: 1 },
+          { id: 23, parentId: 2 },
+        ],
+      }
+      const reordered = structuredClone(state)
+      reordered.extra!.reroutes!.reverse()
+      ;(reordered.extra!.linkExtensions as unknown[]).reverse()
+      const moved = structuredClone(state)
+      moved.extra!.reroutes![0].pos = [421, 240]
+
+      expect(ChangeTracker.graphEqual(state, reordered)).toBe(true)
+      expect(ChangeTracker.graphEqual(state, moved)).toBe(false)
+    })
+
     it('ignores link insertion order in the root and subgraphs without ignoring changed endpoints', async () => {
       const state = await createSubgraphState()
       state.links = [
