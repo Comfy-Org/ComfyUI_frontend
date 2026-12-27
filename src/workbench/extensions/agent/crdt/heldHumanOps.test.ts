@@ -126,11 +126,24 @@ describe('heldHumanOps', () => {
     ])
   })
 
+  it('holds a stored op that carries its whole envelope', async () => {
+    sessionStorage.setItem(
+      'Comfy.Agent.HeldHumanOps',
+      JSON.stringify({ 'wf-a': [{ lineageSeq: 3, ops: [op('a1')] }] }),
+    )
+    expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([
+      { lineageSeq: 3, ops: [op('a1')] },
+    ])
+  })
+
   it.for([
     'not json',
     'null',
     '{ "wf-a": { "lineageSeq": 3, "ops": [{ "op_id": "a1" }] } }',
     '{ "wf-a": { "lineageSeq": "3", "ops": [] } }',
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437835
+    '{ "wf-a": [{ "lineageSeq": 3, "ops": [{ "op": "delete_node", "op_id": "a1", "actor": "human:user:tab-0", "base_version": 4 }] }] }',
+    '{ "wf-a": [{ "lineageSeq": 3, "ops": [{ "op": "delete_node", "op_id": "a1", "actor": "human:user:tab-0", "base_version": 4, "stamp": [4] }] }] }',
   ])('holds nothing for a stored %s', async (stored) => {
     sessionStorage.setItem('Comfy.Agent.HeldHumanOps', stored)
     expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([])

@@ -23,6 +23,19 @@ const heldByRecorder = new Map<
   ReadonlyMap<string, readonly HeldHumanOps[]>
 >()
 
+function isStoredStamp(stamp: unknown): boolean {
+  return (
+    Array.isArray(stamp) &&
+    stamp.length === 2 &&
+    Number.isSafeInteger(stamp[0]) &&
+    typeof stamp[1] === 'string'
+  )
+}
+
+/**
+ * Whether `value` carries the whole envelope the sender measures and resends
+ * by. An op missing any of it could not be resent, so it must not be held.
+ */
 function isStoredOp(value: unknown): value is Op {
   if (typeof value !== 'object' || value === null) return false
   const op = value as Partial<Record<keyof Op, unknown>>
@@ -30,7 +43,8 @@ function isStoredOp(value: unknown): value is Op {
     typeof op.op === 'string' &&
     typeof op.op_id === 'string' &&
     typeof op.actor === 'string' &&
-    Number.isSafeInteger(op.base_version)
+    Number.isSafeInteger(op.base_version) &&
+    isStoredStamp(op.stamp)
   )
 }
 
