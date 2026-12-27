@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, toRaw } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -647,6 +647,136 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(reloaded.followsSaveAs('wf-source')).toBe(false)
     expect(storedBindings()).not.toHaveProperty('wf-source')
     expect(reloaded.workflowIdFor(copyPath)).toBe('wf-copy')
+  })
+
+  it('routes the copy id to the Save As copy without moving the chat', async () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5065152296
+    const sourcePath = 'workflows/Source.json'
+    const copyPath = 'workflows/Source copy.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    expect(bindings.saveAsCopyTabFor('wf-copy')).toBeUndefined()
+    bindings.routeSaveAsCopy(copy, 'wf-copy')
+    bindings.routeSaveAsCopy(source, 'wf-elsewhere')
+    await nextTick()
+
+    expect(toRaw(bindings.saveAsCopyTabFor('wf-copy'))).toBe(copy)
+    expect(bindings.saveAsCopyTabFor('wf-elsewhere')).toBeUndefined()
+    expect(bindings.tabPathFor('wf-copy')).toBeUndefined()
+    expect(bindings.workflowIdFor(copyPath)).toBe('wf-source')
+    expect(bindings.followsSaveAs('wf-source')).toBe(true)
+    expect(storedBindings()).toEqual({
+      'wf-source': {
+        tabPath: copyPath,
+        graphId: OTHER_GRAPH_ID,
+        confirmedAt: expect.any(Number),
+        followsSaveAs: true,
+        saveAsSource: { tabPath: sourcePath, graphId: DRAFT_GRAPH_ID },
+        copyId: 'wf-copy',
+      },
+    })
+
+    bindings.$dispose()
+    const reloaded = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    expect(toRaw(reloaded.saveAsCopyTabFor('wf-copy'))).toBe(copy)
+
+    // Rebinding the same document keeps the route.
+    reloaded.bind('wf-source', copyPath)
+    await nextTick()
+    expect(toRaw(reloaded.saveAsCopyTabFor('wf-copy'))).toBe(copy)
+    expect(storedBindings()).toMatchObject({
+      'wf-source': { copyId: 'wf-copy' },
+    })
+
+    copy.originalContent = JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })
+    expect(reloaded.saveAsCopyTabFor('wf-copy')).toBeUndefined()
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5066093775
+    // Rebinding the tab after its document changed must not carry the old
+    // copy's route onto the replacement document.
+    reloaded.bind('wf-source', copyPath)
+    await nextTick()
+    expect(reloaded.saveAsCopyTabFor('wf-copy')).toBeUndefined()
+    expect(storedBindings()).toEqual({
+      'wf-source': {
+        tabPath: copyPath,
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: expect.any(Number),
+        followsSaveAs: true,
+        saveAsSource: { tabPath: sourcePath, graphId: DRAFT_GRAPH_ID },
+      },
+    })
+
+    reloaded.$dispose()
+    const again = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    expect(again.saveAsCopyTabFor('wf-copy')).toBeUndefined()
+  })
+
+  it('binds the routed copy id to the copy once a second Save As takes the chat', async () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5065152296
+    const sourcePath = 'workflows/Source.json'
+    const copyPath = 'workflows/Source copy.json'
+    const secondPath = 'workflows/Source second.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    bindings.routeSaveAsCopy(copy, 'wf-copy')
+    const second = savedTab(secondPath, '5c4b3a29-1807-4f6e-9d5c-4b3a29180716')
+    workflows.attachWorkflow(second, 2)
+    await nextTick()
+    workflows.reportSavedAs(copy, second)
+    await nextTick()
+
+    expect(bindings.workflowIdFor(secondPath)).toBe('wf-source')
+    expect(bindings.workflowIdFor(copyPath)).toBe('wf-copy')
+    expect(bindings.tabPathFor('wf-copy')).toBe(copyPath)
+    expect(bindings.saveAsCopyTabFor('wf-copy')).toBeUndefined()
+    expect(storedBindings()).toEqual({
+      'wf-source': {
+        tabPath: secondPath,
+        graphId: '5c4b3a29-1807-4f6e-9d5c-4b3a29180716',
+        confirmedAt: expect.any(Number),
+        followsSaveAs: true,
+        saveAsSource: { tabPath: sourcePath, graphId: DRAFT_GRAPH_ID },
+      },
+      'wf-copy': {
+        tabPath: copyPath,
+        graphId: OTHER_GRAPH_ID,
+        confirmedAt: expect.any(Number),
+      },
+    })
+
+    // A different document at the copy's path shares only its label.
+    bindings.$dispose()
+    copy.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: '0f1e2d3c-4b5a-4968-8776-655443322110',
+    })
+    const reloaded = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    expect(reloaded.tabPathFor('wf-copy')).toBeUndefined()
+    expect(reloaded.workflowIdFor(copyPath)).toBeUndefined()
+    expect(reloaded.workflowIdFor(secondPath)).toBe('wf-source')
   })
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5061645063
