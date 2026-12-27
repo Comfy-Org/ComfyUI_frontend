@@ -2,6 +2,8 @@ import type { Op } from '@comfyorg/comfy-multi-player'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 
+import { isStamp } from './opEnvelope'
+
 const STORAGE_KEY = 'Comfy.Agent.HeldHumanOps'
 
 /**
@@ -27,7 +29,9 @@ function isStoredOp(value: unknown): value is Op {
     typeof op.op === 'string' &&
     typeof op.op_id === 'string' &&
     typeof op.actor === 'string' &&
-    Number.isSafeInteger(op.base_version)
+    Number.isSafeInteger(op.base_version) &&
+    // Restoration measures the stamp; a stored op without one cannot resend.
+    isStamp(op.stamp)
   )
 }
 

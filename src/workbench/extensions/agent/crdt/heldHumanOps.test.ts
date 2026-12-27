@@ -126,6 +126,38 @@ describe('heldHumanOps', () => {
     ])
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429273
+  // Restoration measures each op's stamp; a stored op without a well-formed
+  // one must be refused here, before the entry is taken out of storage.
+  const { stamp: _stamp, ...unstamped } = op('a2') as unknown as Record<
+    string,
+    unknown
+  >
+  it.for([
+    ['a missing stamp', unstamped],
+    ['a null stamp', { ...unstamped, stamp: null }],
+    ['a one-element stamp', { ...unstamped, stamp: [4] }],
+    ['a string counter', { ...unstamped, stamp: ['4', 'human:user:tab-0'] }],
+    ['a numeric actor', { ...unstamped, stamp: [4, 7] }],
+  ] as const)(
+    'drops a stored entry whose op has %s and keeps the others',
+    async ([, malformed]) => {
+      sessionStorage.setItem(
+        'Comfy.Agent.HeldHumanOps',
+        JSON.stringify({
+          'wf-a': [{ lineageSeq: 3, ops: [op('a1'), malformed] }],
+          'wf-b': [{ lineageSeq: 3, ops: [op('b1')] }],
+        }),
+      )
+
+      const page = await loadPage()
+      expect(page.takeHeldHumanOpsAtLoad('wf-a')).toEqual([])
+      expect(page.takeHeldHumanOpsAtLoad('wf-b')).toEqual([
+        { lineageSeq: 3, ops: [op('b1')] },
+      ])
+    },
+  )
+
   it.for([
     'not json',
     'null',

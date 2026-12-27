@@ -94,7 +94,8 @@ const WIRE_SCALAR_FIELDS = {
   base_version: 'number',
 } as const
 
-function isStamp(value: unknown): value is Stamp {
+/** The `[counter, actor]` total-order stamp a minted op carries. */
+export function isStamp(value: unknown): value is Stamp {
   return (
     Array.isArray(value) &&
     value.length === 2 &&
