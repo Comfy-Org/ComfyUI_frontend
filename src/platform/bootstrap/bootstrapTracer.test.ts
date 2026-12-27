@@ -632,6 +632,39 @@ describe('bootstrapTracer', () => {
     expect(setViewLoadingTime).not.toHaveBeenCalled()
   })
 
+  it.for([
+    [0, '0', 'parallel'],
+    [1, '1-5', 'deadline'],
+    [5, '1-5', 'deadline'],
+    [6, '6-20', 'deadline'],
+    [20, '6-20', 'deadline'],
+    [21, '21+', 'deadline'],
+  ] as const)(
+    'buckets %i filtered scripts on timeout and completion',
+    async ([count, bucket, mode]) => {
+      const telemetry = sharedUseTelemetry()
+      assert.exists(telemetry)
+      const tracer = new BootstrapTracer()
+      tracer.recordCustomLoad(mode, count)
+      tracer.armWatchdog(30_000)
+      await vi.advanceTimersByTimeAsync(30_000)
+      tracer.complete()
+
+      expect(
+        vi
+          .mocked(telemetry.trackBootstrapComplete)
+          .mock.calls.map(([row]) => [
+            row.outcome,
+            row.custom_load_mode,
+            row.custom_script_count_bucket,
+          ]),
+      ).toEqual([
+        ['timed_out', mode, bucket],
+        ['completed', mode, bucket],
+      ])
+    },
+  )
+
   it('still reports the terminal row after a watchdog row', async () => {
     const telemetry = sharedUseTelemetry()
     assert.exists(telemetry, 'Expected telemetry mock')

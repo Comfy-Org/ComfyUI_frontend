@@ -229,7 +229,18 @@ export interface BootstrapPhaseTiming {
   durationMs: number
 }
 
+function customScriptBucket(count: number) {
+  if (count === 0) return '0'
+  if (count <= 5) return '1-5'
+  if (count <= 20) return '6-20'
+  return '21+'
+}
+
 export class BootstrapTracer {
+  private _customLoad?: Pick<
+    BootstrapCompleteMetadata,
+    'custom_load_mode' | 'custom_script_count_bucket'
+  >
   private _spans = new Map<BootstrapPhase, PerfSpan>()
   private _timings: BootstrapPhaseTiming[] = []
   private _completed = false
@@ -238,6 +249,13 @@ export class BootstrapTracer {
   private _watchdog: ReturnType<typeof setTimeout> | undefined
   private _hidden = new HiddenTimeMeter()
   private _failurePhases = new Map<unknown, BootstrapPhase>()
+
+  recordCustomLoad(mode: 'deadline' | 'parallel', count: number): void {
+    this._customLoad = {
+      custom_load_mode: mode,
+      custom_script_count_bucket: customScriptBucket(count),
+    }
+  }
 
   /**
    * Start timing a phase. Returns a handle; call `.stop()` when complete.
@@ -454,6 +472,7 @@ export class BootstrapTracer {
         hidden_ms: hiddenMs,
         visible_ms: totalMs - hiddenMs,
         phases: Object.fromEntries(rows.map((r) => [r.name, r.durationMs])),
+        ...this._customLoad,
         ...(pending?.length ? { pending } : {}),
         ...failure,
       }

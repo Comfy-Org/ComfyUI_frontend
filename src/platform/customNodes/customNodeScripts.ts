@@ -167,6 +167,10 @@ export async function loadCustomNodeScripts(
       disableAllCustomExtensions,
     }),
   )
+  bootstrapTracer.recordCustomLoad(
+    firstCpuServerReading ? 'deadline' : 'parallel',
+    scripts.length,
+  )
   if (firstCpuServerReading) {
     await bootstrapTracer.settle('bootstrap/extensions-load-custom', () =>
       loadCustomNodesWithDeadline(
