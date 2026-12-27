@@ -565,7 +565,6 @@ export function findOrphanedSubgraphs(
       collectSubgraphsPostOrder(node.subgraph, visited, subtree)
   }
   if (!subtree.length) return []
-  // Several selected instances can jointly remove the last reference.
   const liveIds = findLiveSubgraphIds(rootGraph, removed)
   return subtree.filter((subgraph) => !liveIds.has(subgraph.id))
 }
