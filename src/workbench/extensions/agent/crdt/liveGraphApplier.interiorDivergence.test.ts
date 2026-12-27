@@ -490,13 +490,13 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
       definition: string,
       id: LinkId,
     ) => FrameChanges['interiorLinkDeleteRecords'],
+    changed = vi.fn(),
   ) {
     const { graph, subgraph } = rootWithHost()
     const pipe = addInterior(subgraph, 1, 'Pipe')
     subgraph.addOutput('out', 'INT')
     subgraph.outputs[0].connect(pipe.outputs[0], pipe)
     const live = subgraph.links.get(subgraph.outputs[0].linkIds[0])!
-    const changed = vi.fn()
     pipe.onConnectionsChange = changed
     // Loading normalizes duplicates; a repeated live reference arises only at runtime.
     subgraph.outputs[0].linkIds.push(
@@ -548,6 +548,19 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
     },
   )
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429289
+  it('clears the output slot when the origin callback throws', () => {
+    const throwing = vi.fn(() => {
+      throw new Error('extension callback failed')
+    })
+    const { subgraph, live } = deleteBoundaryOutput(1, undefined, throwing)
+
+    expect(throwing).toHaveBeenCalledOnce()
+    expect(subgraph.links.has(live.id)).toBe(false)
+    expect(subgraph.outputs[0].linkIds).toEqual([])
+    expect(subgraph.outputs[0].isConnected).toBe(false)
+  })
+
   it('leaves an output link alone when its delete record does not resolve', () => {
     const { subgraph, live, changed } = deleteBoundaryOutput(
       1,
@@ -559,7 +572,10 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
           target: '-20',
           targetSlot: 0,
         }
-        return new Map([[definition, new Map([[String(id), record]])]])
+        const io = { inputs: [], outputs: ['out'] }
+        return new Map([
+          [definition, new Map([[String(id), [{ link: record, io }]]])],
+        ])
       },
     )
 
@@ -629,19 +645,21 @@ describe('LiveGraphApplier.applyChanges over a dropped renumbered output link', 
               new Map([
                 [
                   key,
-                  {
-                    id: 99,
-                    origin: '1',
-                    originSlot: 0,
-                    target: '-20',
-                    targetSlot: 0,
-                  },
+                  [
+                    {
+                      link: {
+                        id: 99,
+                        origin: '1',
+                        originSlot: 0,
+                        target: '-20',
+                        targetSlot: 0,
+                      },
+                      io: { inputs: [], outputs: ['first', 'second'] },
+                    },
+                  ],
                 ],
               ]),
             ],
-          ]),
-          interiorLinkDeleteIoNames: new Map([
-            [subgraph.id, { inputs: [], outputs: ['first', 'second'] }],
           ]),
         },
         { actor: 'peer', opIds: [] },

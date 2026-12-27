@@ -243,6 +243,26 @@ function runsByActor(ops: readonly SizedOp[]): SizedOp[][] {
   return runs
 }
 
+/**
+ * The wire object each admitted op was measured as. Only an admitted op has
+ * one: an op refused at admission is never replayable.
+ */
+const admittedWires = new WeakMap<Op, DocOp>()
+
+/**
+ * The JSON-safe wire snapshot `op` was admitted as, with any later counter
+ * lift applied, or undefined if admission refused it. A held op is persisted
+ * and resent as this snapshot, never re-serialized from the semantic op,
+ * whose values may have changed or whose `toJSON` may answer differently.
+ */
+export function admittedWire(op: Op): DocOp | undefined {
+  return admittedWires.get(op)
+}
+
+function noteAdmitted(sized: readonly SizedOp[]): void {
+  for (const { op, wire } of sized) admittedWires.set(op, wire)
+}
+
 function liftCounter(op: Op, shift: number): Op {
   const counter = op.base_version + shift
   return { ...op, base_version: counter, stamp: [counter, op.actor] }
@@ -456,6 +476,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         base_version: batch.ops[index].base_version,
         stamp: batch.ops[index].stamp,
       }))
+      batch.ops.forEach((op, index) => admittedWires.set(op, batch.wire[index]))
     }
   }
 
@@ -633,10 +654,12 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   } {
     const measured = minted.map(measureWireOp)
     const rejections = measured.filter((result) => !result.admitted)
+    const admitted = measured.flatMap((result) =>
+      result.admitted ? [result.sized] : [],
+    )
+    noteAdmitted(admitted)
     return {
-      admitted: measured.flatMap((result) =>
-        result.admitted ? [result.sized] : [],
-      ),
+      admitted,
       rejected: rejections.map((rejection) => rejection.op),
       cause: rejections[0]?.cause,
     }
@@ -874,6 +897,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         const measured = measureWireOp(op)
         return measured.admitted ? [measured.sized] : []
       })
+      noteAdmitted(sized)
       const batches = runsByActor(sized).flatMap((run) =>
         chunkWireOps(run).map((chunk): WireBatch => ({
           ...toWireBatch(workflowId, chunk),

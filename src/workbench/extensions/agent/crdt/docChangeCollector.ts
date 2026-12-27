@@ -15,6 +15,7 @@ import {
 import type { InteriorLink } from './agentSubgraphDefinitions'
 import type {
   DefinitionIoNames,
+  DroppedInteriorLink,
   FrameChanges,
   NodeChange,
 } from './liveGraphApplier'
@@ -38,6 +39,7 @@ export class DocChangeCollector {
     Map<string, Set<string> | 'all'>
   >()
   private readonly interiorDefinitions = new Set<string>()
+  private readonly definitionNames = new Set<string>()
   private readonly interiorDeletes = new Map<string, Set<string>>()
   private readonly interiorDeletedTypes = new Map<
     string,
@@ -50,11 +52,7 @@ export class DocChangeCollector {
   private readonly interiorLinkDeletes = new Map<string, Set<string>>()
   private readonly interiorLinkDeleteRecords = new Map<
     string,
-    Map<string, InteriorLink>
-  >()
-  private readonly interiorLinkDeleteIoNames = new Map<
-    string,
-    DefinitionIoNames
+    Map<string, DroppedInteriorLink[]>
   >()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
@@ -66,6 +64,7 @@ export class DocChangeCollector {
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
   private readonly stamps: Y.Map<unknown>
+  private readonly restamped = new Set<string>()
   private readonly doc: Y.Doc
   /**
    * Interior node types per definition as of the last definitions event. A
@@ -95,6 +94,7 @@ export class DocChangeCollector {
     this.linksMap.observe(this.onLinksChanged)
     this.definitionsMap.observeDeep(this.onDefinitionsChanged)
     this.metaMap.observe(this.onMetaChanged)
+    this.stamps.observe(this.onStampsChanged)
   }
 
   /** Returns everything collected so far without clearing it. */
@@ -113,6 +113,7 @@ export class DocChangeCollector {
         ]),
       ),
       interiorDefinitions: new Set(this.interiorDefinitions),
+      definitionNames: new Set(this.definitionNames),
       interiorDeletes: new Map(
         [...this.interiorDeletes].map(([definitionId, nodeIds]) => [
           definitionId,
@@ -135,10 +136,9 @@ export class DocChangeCollector {
       interiorLinkDeleteRecords: new Map(
         [...this.interiorLinkDeleteRecords].map(([definitionId, links]) => [
           definitionId,
-          new Map(links),
+          new Map([...links].map(([key, dropped]) => [key, [...dropped]])),
         ]),
       ),
-      interiorLinkDeleteIoNames: new Map(this.interiorLinkDeleteIoNames),
       interiorAdds: copyKeyed(this.interiorAdds),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
       interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
@@ -161,12 +161,12 @@ export class DocChangeCollector {
     this.links.clear()
     this.interiors.clear()
     this.interiorDefinitions.clear()
+    this.definitionNames.clear()
     this.interiorDeletes.clear()
     this.interiorDeletedTypes.clear()
     this.interiorDeletedLinks.clear()
     this.interiorLinkDeletes.clear()
     this.interiorLinkDeleteRecords.clear()
-    this.interiorLinkDeleteIoNames.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
     this.interiorRecoveredAdds.clear()
@@ -179,6 +179,7 @@ export class DocChangeCollector {
     this.linksMap.unobserve(this.onLinksChanged)
     this.definitionsMap.unobserveDeep(this.onDefinitionsChanged)
     this.metaMap.unobserve(this.onMetaChanged)
+    this.stamps.unobserve(this.onStampsChanged)
     this.discard()
   }
 
@@ -202,6 +203,10 @@ export class DocChangeCollector {
     nodes.set(nodeId, merged)
   }
 
+  private readonly onStampsChanged = (event: Y.YMapEvent<unknown>): void => {
+    for (const key of event.keysChanged) this.restamped.add(key)
+  }
+
   private readonly onDefinitionsChanged = (
     events: Y.YEvent<Y.AbstractType<unknown>>[],
   ): void => {
@@ -220,6 +225,7 @@ export class DocChangeCollector {
       this.collectReplacedKeys(id)
     }
     this.known = current
+    this.restamped.clear()
   }
 
   private collectDefinitionEvent(
@@ -260,6 +266,12 @@ export class DocChangeCollector {
     if (definitionId) {
       this.interiorDefinitions.add(definitionId)
       this.collectInteriorKeys(event, definitionId, path.at(-1))
+      if (
+        path.at(-1) === definitionId &&
+        event instanceof Y.YMapEvent &&
+        event.keysChanged.has('name')
+      )
+        this.definitionNames.add(definitionId)
     }
     if (event instanceof Y.YMapEvent) this.collectDefinitionKeys(event, path)
   }
@@ -279,7 +291,8 @@ export class DocChangeCollector {
     for (const [key, change] of event.changes.keys) {
       if (holdsDefinitions) this.interiorDefinitions.add(key)
       if (change.action === 'delete') continue
-      const replaced = change.action === 'update'
+      const replaced =
+        change.action === 'update' ? event.transaction : undefined
       if (holdsDefinitions)
         this.collectInitialAdditions(key, target.get(key), replaced)
       else {
@@ -291,7 +304,7 @@ export class DocChangeCollector {
 
   private collectNestedAdditions(
     definitions: Y.Map<unknown>,
-    replaced: boolean,
+    replaced: Y.Transaction | undefined,
   ): void {
     const nested = definitions.get('subgraphs')
     if (nested instanceof Y.Map)
@@ -303,18 +316,35 @@ export class DocChangeCollector {
   private collectInitialAdditions(
     id: string,
     definition: unknown,
-    replaced = false,
+    replaced?: Y.Transaction,
   ): void {
     if (!(definition instanceof Y.Map)) return
     this.interiorDefinitions.add(id)
     const definitions = definition.get('definitions')
     if (definitions instanceof Y.Map)
       this.collectNestedAdditions(definitions, replaced)
-    if (replaced) this.collectReplacedKeys(id, definition)
+    if (replaced) {
+      this.definitionNames.add(id)
+      this.collectReplacedKeys(id, definition)
+    }
     // Stamps are candidates. The applier pairs already-present nodes first.
     // A stamp does not prove this canvas never held the key, so these are
     // also reported as recovered; the applier drops them on a canvas that
     // already holds the definition's additions.
+    this.collectStampedKeys(id, definition, {
+      held: replaced ? this.known.get(id) : undefined,
+      stampedNow: stampedIn(replaced),
+    })
+  }
+
+  private collectStampedKeys(
+    id: string,
+    definition: Y.Map<unknown>,
+    replacing: {
+      held: InteriorKeys | undefined
+      stampedNow: ReadonlySet<string> | undefined
+    },
+  ): void {
     for (const [container, stamp, into, recovered] of [
       [
         'nodes',
@@ -332,11 +362,25 @@ export class DocChangeCollector {
       const entries = definition.get(container)
       if (!(entries instanceof Y.Map)) continue
       for (const key of entries.keys()) {
-        if (!this.stamps.has(JSON.stringify([stamp, id, key]))) continue
-        addKeyed(into, id, key)
-        addKeyed(recovered, id, key)
+        const added = this.additionOf(
+          JSON.stringify([stamp, id, key]),
+          replacing.stampedNow,
+          replacing.held?.[container].has(key) ?? false,
+        )
+        if (added !== 'none') addKeyed(into, id, key)
+        if (added === 'recovered') addKeyed(recovered, id, key)
       }
     }
+  }
+
+  private additionOf(
+    stampKey: string,
+    stampedNow: ReadonlySet<string> | undefined,
+    heldBefore: boolean,
+  ): 'none' | 'new' | 'recovered' {
+    if (!this.stamps.has(stampKey)) return 'none'
+    if (stampedNow?.has(stampKey)) return 'new'
+    return heldBefore && !this.restamped.has(stampKey) ? 'none' : 'recovered'
   }
 
   private collectReplacedKeys(id: string, definition?: Y.Map<unknown>): void {
@@ -350,12 +394,12 @@ export class DocChangeCollector {
       if (after?.links.has(key)) continue
       addKeyed(this.interiorLinkDeletes, id, key)
       if (!link) continue
+      // A key can be dropped, reused and dropped again before take(); the
+      // canvas may still hold any of those links, so every record is kept
+      // with the slot names its indexes refer to.
       const records = this.interiorLinkDeleteRecords.get(id) ?? new Map()
-      records.set(key, link)
+      records.set(key, [...(records.get(key) ?? []), { link, io: before.io }])
       this.interiorLinkDeleteRecords.set(id, records)
-      // The canvas still holds the slots of the first replacement's base.
-      if (!this.interiorLinkDeleteIoNames.has(id))
-        this.interiorLinkDeleteIoNames.set(id, before.io)
     }
   }
 
@@ -584,4 +628,14 @@ function copyKeyed(
   source: ReadonlyMap<string, ReadonlySet<string>>,
 ): Map<string, Set<string>> {
   return new Map([...source].map(([key, values]) => [key, new Set(values)]))
+}
+
+function stampedIn(
+  transaction: Y.Transaction | undefined,
+): ReadonlySet<string> | undefined {
+  const stamps = transaction?.doc.share.get('__stamps')
+  const changed = stamps && transaction?.changed.get(stamps)
+  return changed
+    ? new Set([...changed].filter((key) => key !== null))
+    : undefined
 }
