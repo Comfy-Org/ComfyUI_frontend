@@ -1766,8 +1766,24 @@ export class LiveGraphApplier {
       link.targetSlot,
     )
     const occupant = target.inputs[targetSlot]?.link
-    if (occupant == null || String(occupant) === key) return false
-    if (!graph.links.has(occupant)) return false
+    if (occupant == null) return false
+    const live = graph.links.get(occupant)
+    if (!live) return false
+    // The input holds this link's id from another origin or output: a live
+    // connection that reuses the id, not the document's link. Keep it.
+    if (String(occupant) === key) {
+      const origin = graph.getNodeById(toNodeId(link.origin))
+      return (
+        !origin ||
+        live.origin_id !== origin.id ||
+        live.origin_slot !==
+          liveOutputSlot(
+            origin,
+            readDocSlotNames(doc, link.origin, 'outputs'),
+            link.originSlot,
+          )
+      )
+    }
     const docLinks = linksMap(doc)
     const occupantKey = String(occupant)
     return !docLinks.has(occupantKey) && !removedKeys(docLinks).has(occupantKey)

@@ -556,6 +556,61 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
   })
 
+  // Same class, same input, but the live input holds a different connection
+  // under the document link's id. That connection is live-only: the repair
+  // must not replace it with the document's link.
+  it('does not replay a retained link over a live link that reuses its id from another origin', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)!.id
+    const other = createRegisteredNode('TestSource', TestSource)
+    graph.add(other)
+    graph.removeLink(linkId)
+    expect(
+      other.connect(0, note, 0, undefined, { requestedId: linkId })?.id,
+    ).toBe(linkId)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)).toMatchObject({
+      id: linkId,
+      origin_id: other.id,
+    })
+    expect(source.outputs[0].links ?? []).toEqual([])
+    expect(graph.links.size).toBe(1)
+  })
+
+  // Same origin node, but another output feeds the input under the document
+  // link's id: still a different connection, so the repair keeps it too.
+  it('does not replay a retained link over a live link that reuses its id from another output', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)!.id
+    source.addOutput('preview', 'IMAGE')
+    graph.removeLink(linkId)
+    expect(
+      source.connect(1, note, 0, undefined, { requestedId: linkId })?.id,
+    ).toBe(linkId)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)).toMatchObject({
+      id: linkId,
+      origin_id: source.id,
+      origin_slot: 1,
+    })
+    expect(source.outputs[0].links ?? []).toEqual([])
+    expect(graph.links.size).toBe(1)
+  })
+
   it('does not reapply matching links or an unreadable document', () => {
     const { graph, note } = buildLiveGraph()
     const { host, hostEdit, projection, destroy } = bindAndCatchUp(
