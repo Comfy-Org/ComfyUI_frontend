@@ -344,6 +344,19 @@ export function useAgentWorkflowSelection({
       savingReferenceDraftKey.value = to
   }
 
+  /**
+   * A Save As copy carries its source's chat under the source's ID until it is
+   * confirmed. Rebinding its path to its own ID would drop that record.
+   */
+  function carriesSourceChat(tab: ComfyWorkflow, workflowId: string): boolean {
+    const carried = bindingStore.workflowIdFor(tab.path)
+    return (
+      carried !== undefined &&
+      carried !== workflowId &&
+      bindingStore.followsSaveAs(carried)
+    )
+  }
+
   async function onSelectWorkflowReference(
     option: WorkflowReferenceOption,
     draftKey: string,
@@ -372,7 +385,8 @@ export function useAgentWorkflowSelection({
         workflowReferences.value.some(({ id }) => id === workflowId)
       )
         return undefined
-      bindingStore.bind(workflowId, tab.path)
+      if (!carriesSourceChat(tab, workflowId))
+        bindingStore.bind(workflowId, tab.path)
       return {
         id: workflowId,
         name: cloudWorkflowName(tab),

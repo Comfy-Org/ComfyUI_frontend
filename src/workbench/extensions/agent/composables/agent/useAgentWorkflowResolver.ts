@@ -674,10 +674,29 @@ export function useAgentWorkflowResolver({
     }
   }
 
-  function workflowLocation(path: string): string {
-    return path.startsWith('workflows/')
+  /** The folder holding a saved workflow, or undefined at the root. */
+  function workflowFolder(path: string): string | undefined {
+    const relative = path.startsWith('workflows/')
       ? path.slice('workflows/'.length)
       : path
+    const slash = relative.lastIndexOf('/')
+    return slash > 0 ? relative.slice(0, slash) : undefined
+  }
+
+  /**
+   * The listed ID that can only be this saved copy's own: the sole listed entry
+   * under its name, not the source ID it carries, and no other saved workflow
+   * shares the name.
+   */
+  function listedOwnIdFor(
+    workflow: ComfyWorkflow,
+    name: string,
+    carried: string,
+  ): string | undefined {
+    if (ambiguousCloudNames.value.has(name)) return undefined
+    const listed = cloudIndex.value.filter((entry) => entry.name === name)
+    if (listed.length !== 1 || listed[0].id === carried) return undefined
+    return isSoleSavedMatch(workflow, name) ? listed[0].id : undefined
   }
 
   function openWorkflowFor(workflowId: string): ComfyWorkflow | null {
@@ -688,6 +707,35 @@ export function useAgentWorkflowResolver({
     )
   }
 
+  /**
+   * The row for an open tab without its own ID: an unsaved tab, or a saved
+   * Save As copy that still carries its source's ID. Undefined for any other.
+   */
+  function pathReferenceFor(
+    workflow: ComfyWorkflow,
+    name: string,
+    seenIds: Set<string>,
+  ): WorkflowReferenceOption | undefined {
+    if (workflow.isTemporary) return { tabPath: workflow.path, name }
+    const bound = boundCloudIdFor(workflow)
+    if (!bound || !bindings.followsSaveAs(bound)) return undefined
+    // The listing may already hold the copy without confirming its name, so
+    // keep the path row and drop the duplicate listed row.
+    const listedOwnId = listedOwnIdFor(workflow, name, bound)
+    if (listedOwnId !== undefined) seenIds.add(listedOwnId)
+    return { tabPath: workflow.path, name, saved: true }
+  }
+
+  function withFolder(
+    option: WorkflowReferenceOption,
+    names: string[],
+  ): WorkflowReferenceOption {
+    if (option.id !== undefined || !option.saved) return option
+    if (names.filter((name) => name === option.name).length < 2) return option
+    const location = workflowFolder(option.tabPath)
+    return location === undefined ? option : { ...option, location }
+  }
+
   const availableWorkflowReferences = computed<WorkflowReferenceOption[]>(
     () => {
       const seenIds = new Set<string>()
@@ -695,22 +743,12 @@ export function useAgentWorkflowResolver({
       for (const workflow of workflows.openWorkflows) {
         const id = ownCloudIdFor(workflow)
         const name = cloudWorkflowName(workflow)
-        if (id !== undefined) {
-          if (seenIds.has(id)) continue
+        if (id === undefined) {
+          const option = pathReferenceFor(workflow, name, seenIds)
+          if (option) open.push(option)
+        } else if (!seenIds.has(id)) {
           seenIds.add(id)
           open.push({ id, name })
-        } else {
-          const bound = boundCloudIdFor(workflow)
-          if (
-            !workflow.isTemporary &&
-            !(bound && bindings.followsSaveAs(bound))
-          )
-            continue
-          open.push(
-            workflow.isTemporary
-              ? { tabPath: workflow.path, name }
-              : { tabPath: workflow.path, name, saved: true },
-          )
         }
       }
       const saved = cloudIndex.value.filter(({ id }) => {
@@ -719,15 +757,10 @@ export function useAgentWorkflowResolver({
         return true
       })
       const names = [...open, ...saved].map(({ name }) => name)
-      const withLocation = open.map((option) =>
-        option.id === undefined &&
-        option.saved &&
-        names.filter((name) => name === option.name).length > 1
-          ? { ...option, location: workflowLocation(option.tabPath) }
-          : option,
-      )
       return [
-        ...withLocation.sort((a, b) => a.name.localeCompare(b.name)),
+        ...open
+          .map((option) => withFolder(option, names))
+          .sort((a, b) => a.name.localeCompare(b.name)),
         ...[...saved].sort((a, b) => a.name.localeCompare(b.name)),
       ]
     },

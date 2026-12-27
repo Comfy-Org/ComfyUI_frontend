@@ -48,10 +48,10 @@ describe('MentionMenuItem workflow rows', () => {
       tabPath: 'workflows/sub/Portrait.json',
       name: 'Portrait',
       saved: true,
-      location: 'sub/Portrait.json',
+      location: 'sub',
     })
 
-    expect(screen.getByText('sub/Portrait.json')).toBeVisible()
+    expect(screen.getByText('sub', { exact: true })).toBeVisible()
     expect(screen.queryByText('Unsaved')).toBeNull()
   })
 })

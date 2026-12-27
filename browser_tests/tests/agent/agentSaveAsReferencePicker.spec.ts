@@ -22,6 +22,7 @@ import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/age
 const ORIGINAL = 'Landscape Study'
 const COPY = 'Portrait Study'
 const PROMPT = 'Help me refine this workflow'
+const FOLLOW_UP = 'Now brighten the portrait'
 
 // FRONT-5462 https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102
 const listing = /\/api\/workflows\?/
@@ -198,5 +199,74 @@ test(
     await row(COPY).click()
     await open(COPY).click()
     await expect(topbar.getActiveTab()).toHaveText(COPY)
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063785704
+async function expectCopyKeepsChat(page: Page, copyId: string | undefined) {
+  const { panel, topbar } = picker(page)
+  assert(copyId, 'the copy was never listed')
+  await topbar.getWorkflowTab(COPY).click()
+  await expect(topbar.getActiveTab()).toHaveText(COPY)
+  await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  await panel.close()
+  await panel.open()
+  await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  const posted = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      /\/api\/agent\/threads\/[^/]+\/messages$/.test(
+        new URL(request.url()).pathname,
+      ),
+  )
+  await panel.sendMessage(FOLLOW_UP)
+  const body = zAgentPostMessageRequest.parse((await posted).postDataJSON())
+  expect(body.content).toBe(FOLLOW_UP)
+  expect(body.workflow_id).toBe(copyId)
+}
+
+test(
+  'keeps the copy chat when the copy is picked before its delayed listing arrives',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page, workflowSelection }) => {
+    const { topbar, showPicker, row, open } = picker(page)
+    await topbar.newWorkflowButton.click()
+    await showPicker()
+    await expect(row(COPY)).toBeVisible()
+    await page.unroute(listing)
+    await row(COPY).click()
+    await expect(open(COPY)).toBeVisible()
+    const copyId = workflowSelection.savedWorkflowId(COPY)
+    expect(copyId).not.toBe(workflowSelection.savedWorkflowId(ORIGINAL))
+    await expectCopyKeepsChat(page, copyId)
+  },
+)
+
+test(
+  'lists the copy once and keeps its chat when an incomplete listing omits its name',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page, workflowSelection }) => {
+    const { panel, topbar, showPicker, row, open } = picker(page)
+    await topbar.newWorkflowButton.click()
+    // Only the listing can show this row, so its arrival means the copy's
+    // listed entry has been read too.
+    const listedOnly = 'Listed Sketch'
+    workflowSelection.addListedWorkflow({
+      id: '0b5d7c8e-3f1a-4e2b-9c6d-7a8b9c0d1e2f',
+      name: listedOnly,
+    })
+    workflowSelection.stopListingShort()
+    await page.unroute(listing)
+    await showPicker()
+    await expect(row(listedOnly)).toBeVisible()
+    await expect(row(ORIGINAL)).toBeVisible()
+    await expect(panel.root.getByRole('menuitem', { name: COPY })).toHaveCount(
+      1,
+    )
+    await row(COPY).click()
+    await expect(open(COPY)).toBeVisible()
+    const copyId = workflowSelection.savedWorkflowId(COPY)
+    expect(copyId).not.toBe(workflowSelection.savedWorkflowId(ORIGINAL))
+    await expectCopyKeepsChat(page, copyId)
   },
 )
