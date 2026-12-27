@@ -22,6 +22,10 @@ import {
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  canCaptureCanvas,
+  isCanvasCaptureBlocked,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
@@ -174,11 +178,20 @@ export function useWorkflowPersistenceV2() {
     reportedPersistenceFailurePaths.delete(cacheKey)
   }
 
+  function canPersistWorkflowCanvas(workflow: {
+    changeTracker?: object | null
+  }): boolean {
+    return workflow.changeTracker
+      ? canCaptureCanvas(workflow.changeTracker)
+      : !isCanvasCaptureBlocked()
+  }
+
   const persistCurrentWorkflow = () => {
     if (!workflowPersistenceEnabled.value) return
     if (isWorkflowStorageTransitioning() || isProjectSwitching()) return
     const activeWorkflow = workflowStore.activeWorkflow
     if (!activeWorkflow) return
+    if (!canPersistWorkflowCanvas(activeWorkflow)) return
 
     const workflowPath = activeWorkflow.path
     const draftKey = projectWorkflowDraftKey(activeWorkflow)
@@ -214,6 +227,7 @@ export function useWorkflowPersistenceV2() {
       const isCurrent = () =>
         !disposed &&
         authTransitionVersion === transitionVersion &&
+        canPersistWorkflowCanvas(activeWorkflow) &&
         workflowStore.activeWorkflow === activeWorkflow &&
         workflowStore.getWorkflowByPath(workflowPath) === activeWorkflow &&
         activeWorkflow.path === workflowPath &&
@@ -501,9 +515,15 @@ export function useWorkflowPersistenceV2() {
 
   // Setup watchers
   watch(
-    () => workflowStore.activeWorkflow?.key,
+    () => {
+      const active = workflowStore.activeWorkflow
+      return active?.key && canPersistWorkflowCanvas(active) ? active.key : null
+    },
     (activeWorkflowKey) => {
-      if (!activeWorkflowKey) return
+      if (!activeWorkflowKey) {
+        debouncedPersist.cancel()
+        return
+      }
       // Flush any pending persistence from the previous workflow
       debouncedPersist.flush()
       // Persist the new workflow immediately

@@ -17,6 +17,11 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  bindCanvasTracker,
+  invalidateCanvasTracker,
+  resetCanvasTrackerForTest,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
 import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -437,6 +442,14 @@ describe('useWorkflowPersistenceV2', () => {
           const [mounted] = mountedApps.splice(-1)
           mounted.app.unmount()
           mounted.container.remove()
+          await nextTick()
+        },
+      },
+      {
+        name: 'canvas ownership invalidation',
+        invalidate: async () => {
+          onTestFinished(resetCanvasTrackerForTest)
+          invalidateCanvasTracker()
           await nextTick()
         },
       },
@@ -2167,6 +2180,77 @@ describe('useWorkflowPersistenceV2', () => {
 
     expect(JSON.parse(draftStore.getDraft(workflow.path)!.data)).toEqual(
       nextEditGraph,
+    )
+  })
+
+  it('does not overwrite the previous workflow draft when autosave fires while canvas ownership is invalidated during import', async () => {
+    onTestFinished(resetCanvasTrackerForTest)
+    const workflowStore = useWorkflowStore()
+    const draftStore = useWorkflowDraftStoreV2()
+    const originalGraph = {
+      ...blankGraph,
+      extra: { marker: 'original-note' },
+    }
+    const editedOriginalGraph = {
+      ...blankGraph,
+      extra: { marker: 'edited-original-note' },
+    }
+    const importedGraph = {
+      ...blankGraph,
+      extra: { marker: 'imported-note' },
+    }
+
+    const workflowA = await workflowStore
+      .createTemporary('Original.json')
+      .load()
+    const workflowB = await workflowStore
+      .createTemporary('Imported.json')
+      .load()
+    mocks.state.currentGraph = originalGraph
+    workflowStore.activeWorkflow = workflowA
+    bindCanvasTracker(workflowA.changeTracker)
+    mountWorkflowPersistence()
+    await nextTick()
+
+    // Save initial state, then edit workflow A so a 512ms debounced autosave is pending.
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+    mocks.state.currentGraph = editedOriginalGraph
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+
+    // Simulate beforeLoadNewGraph() saving workflow A's edited draft and invalidating canvas ownership,
+    // followed by graph.configure() replacing rootGraph while workflow A is still active.
+    draftStore.saveDraft(workflowA.path, JSON.stringify(editedOriginalGraph), {
+      name: workflowA.key,
+      isTemporary: true,
+    })
+    invalidateCanvasTracker()
+    mocks.state.currentGraph = importedGraph
+
+    await vi.advanceTimersByTimeAsync(600)
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    window.dispatchEvent(new Event('pagehide'))
+    await vi.advanceTimersByTimeAsync(600)
+
+    expect(JSON.parse(draftStore.getDraft(workflowA.path)!.data)).toEqual(
+      editedOriginalGraph,
+    )
+
+    // Simulate bindToCanvas(workflowB): activeWorkflow updates before bindCanvasTracker.
+    workflowStore.activeWorkflow = workflowB
+    await nextTick()
+    expect(draftStore.getDraft(workflowB.path)).toBeNull()
+    expect(JSON.parse(draftStore.getDraft(workflowA.path)!.data)).toEqual(
+      editedOriginalGraph,
+    )
+
+    bindCanvasTracker(workflowB.changeTracker)
+    await nextTick()
+    expect(JSON.parse(draftStore.getDraft(workflowB.path)!.data)).toEqual(
+      importedGraph,
+    )
+    expect(JSON.parse(draftStore.getDraft(workflowA.path)!.data)).toEqual(
+      editedOriginalGraph,
     )
   })
 })
