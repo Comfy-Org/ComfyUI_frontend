@@ -2,7 +2,10 @@ import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { AccountUser } from '@comfyorg/account-core/session'
 import type { Ref } from 'vue'
 
-import { useSignInController } from '@/auth/useSignInController'
+import {
+  sessionClientPort,
+  useSignInController,
+} from '@/auth/useSignInController'
 import { bindEntryWorkspace } from '@/entry/workspaceBinding'
 
 const h = vi.hoisted(() => ({
@@ -109,6 +112,30 @@ describe('mint workspace targeting', () => {
 
     await vi.waitFor(() => expect(controller.state.value.step).toBe('signedIn'))
     expect(h.ensureFresh).toHaveBeenCalledWith(undefined, {
+      workspaceId: 'ws-b',
+    })
+  })
+
+  it('re-establishes a binding that changes during an interactive mint', async () => {
+    let finishFirst!: (result: { status: 'ok' }) => void
+    h.ensureFresh
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = resolve)),
+      )
+      .mockResolvedValueOnce({ status: 'ok' })
+    bindEntryWorkspace('ws-a')
+    const user = (await makeIdentity().signInWithGoogle()).user
+
+    const establishing = sessionClientPort().establish(user)
+    await vi.waitFor(() => expect(h.ensureFresh).toHaveBeenCalledOnce())
+    bindEntryWorkspace('ws-b')
+    finishFirst({ status: 'ok' })
+
+    await expect(establishing).resolves.toEqual({ status: 'ok' })
+    expect(h.ensureFresh).toHaveBeenNthCalledWith(1, user, {
+      workspaceId: 'ws-a',
+    })
+    expect(h.ensureFresh).toHaveBeenNthCalledWith(2, user, {
       workspaceId: 'ws-b',
     })
   })
