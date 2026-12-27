@@ -22,7 +22,7 @@ import {
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { Browser, Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -108,12 +108,13 @@ function expectEveryTab(tabs: Tab[], value: unknown): Promise<unknown> {
 }
 
 async function openTwoTabs(
-  browser: Browser,
+  /** Opens each tab's context under the test's network policy. */
+  newContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   host: HostDoc,
   saved: typeof seed,
 ) {
-  const contexts = [await browser.newContext(), await browser.newContext()]
+  const contexts = [await newContext(), await newContext()]
   const sockets: AgentFollowerHostSocket[] = []
   const broadcast = (frame: AgentWsEvent | HostFrame) => {
     for (const socket of sockets) socket.send(frame)
@@ -459,7 +460,7 @@ test.describe(
   () => {
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027639623
     test('a replacement at the same position receives the link without the deleted title', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(150000)
@@ -514,7 +515,12 @@ test.describe(
             expect.poll(() => sinks(page), { timeout: 15_000 }).toEqual(value),
           ),
         )
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        doc,
+        saved,
+      )
       try {
         await expectSinks(fresh.tabs, layout(false))
         fresh.broadcast(feedSink(doc, 50, 42))
@@ -524,7 +530,12 @@ test.describe(
       }
       // Reopen both tabs from the same stale autosave. The document now
       // holds link 42, so the reopened tabs must pair it with the same sink.
-      const reopened = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      const reopened = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        doc,
+        saved,
+      )
       try {
         await expectSinks(reopened.tabs, layout(true))
       } finally {
@@ -540,12 +551,17 @@ test.describe(
       },
     ])
       test(`a remapped widgetless sink ${label} is not duplicated and takes later edits`, async ({
-        browser,
+        newIsolatedContext,
         agentFlagEnabled,
       }) => {
         test.setTimeout(90000)
         const doc = host()
-        const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, seed)
+        const fresh = await openTwoTabs(
+          newIsolatedContext,
+          agentFlagEnabled,
+          doc,
+          seed,
+        )
         try {
           await expectEveryTab(
             fresh.tabs,
@@ -568,7 +584,7 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057807002
     test('a renumbered seed keeps its links beside a peer sink added at its position after the colliding root node is deleted', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
@@ -589,7 +605,12 @@ test.describe(
       doc.apply([
         { ...added, node_id: PEER_ID, node: { ...added.node, id: PEER_ID } },
       ])
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        doc,
+        saved,
+      )
       const sinks = (page: Page) =>
         page.evaluate((renumberedId) => {
           const graph = window.app!.canvas.graph!
@@ -628,7 +649,7 @@ test.describe(
     })
 
     test('two added widgetless sinks of one type keep edits on the intended sink after an undo reorders them', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
@@ -639,7 +660,12 @@ test.describe(
       const nodes = saved.definitions.subgraphs[0].nodes
       nodes.push(...nodes.splice(2, 1))
       expect(nodes.map((n) => n.id)).toEqual([10, 11, LOWER_ID, UPPER_ID])
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        doc,
+        saved,
+      )
       try {
         await expectEveryTab(
           fresh.tabs,
@@ -661,12 +687,17 @@ test.describe(
       'unstamped seeds',
     ])
       test(`three sinks with ${mode} keep their wires after reorder`, async ({
-        browser,
+        newIsolatedContext,
         agentFlagEnabled,
       }) => {
         test.setTimeout(120000)
         const { host, saved } = wiredTriple(mode)
-        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const fresh = await openTwoTabs(
+          newIsolatedContext,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
         const a = Math.round(record(11).pos[1])
         const y = Math.round(UPPER_POS[1])
         const check = async (...pairs: number[][]) => {
@@ -706,12 +737,17 @@ test.describe(
       { count: 3, unique: true, collide: true, reorder: true },
     ])
       test(`seed sinks ${JSON.stringify(shape)} take the first rewire`, async ({
-        browser,
+        newIsolatedContext,
         agentFlagEnabled,
       }) => {
         test.setTimeout(120000)
         const { host, saved, sinkIds, samplerIds } = seedSinks(shape)
-        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const fresh = await openTwoTabs(
+          newIsolatedContext,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
         const a = Math.round(record(11).pos[1])
         const y = Math.round(UPPER_POS[1])
         const feeds = (links: number[], from: number[]) =>
@@ -769,7 +805,7 @@ test.describe(
     // Two unfed seed sinks at one position, both renumbered on load: nothing
     // tells them apart, so the rewire must not pick one.
     test('indistinguishable seed sinks leave the first rewire unresolved', async ({
-      browser,
+      newIsolatedContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(120000)
@@ -780,7 +816,12 @@ test.describe(
         reorder: false,
         wired: false,
       })
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const fresh = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
       const y = Math.round(UPPER_POS[1])
       const unfed = {
         sinks: 2,
