@@ -20,6 +20,7 @@ import {
 import {
   COMFY_POSTHOG_OPTIONS,
   DEFAULT_POSTHOG_API_HOST,
+  redactInviteToken,
 } from '@comfyorg/shared-frontend-utils/telemetry'
 import type {
   AddCreditsClickMetadata,
@@ -152,7 +153,7 @@ import {
   OnboardingTourEvents,
   TelemetryEvents,
 } from '@comfyorg/telemetry/types'
-import type { CaptureResult, PostHog } from 'posthog-js'
+import type { CapturedNetworkRequest, CaptureResult, PostHog } from 'posthog-js'
 import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
@@ -198,6 +199,18 @@ function filterProactiveGreetingExposure(
   )
     return null
   return event
+}
+
+function redactReplayUrl(
+  request: CapturedNetworkRequest,
+): CapturedNetworkRequest {
+  return {
+    ...request,
+    name: redactInviteToken(request.name).replace(
+      /(\/invites\/)[^/?#]+(?=\/accept)/,
+      '$1[redacted]',
+    ),
+  }
 }
 
 const IN_APP_SURVEY_EVENTS: Record<InAppSurveyStage, TelemetryEventName> = {
@@ -330,6 +343,11 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
               // automatically when persistence includes 'cookie' (the default).
               // Explicit override interacts badly with posthog-js#3578 where reset() fails
               // to clear localStorage on other subdomains, causing identity bleed on logout.
+              session_recording: {
+                ...serverConfig.session_recording,
+                recordBody: false,
+                maskCapturedNetworkRequestFn: redactReplayUrl,
+              },
               before_send: [
                 stampPlatformAxes,
                 stripRetiredStarterPromptFlag,
