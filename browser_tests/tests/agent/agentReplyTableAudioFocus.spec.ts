@@ -110,6 +110,24 @@ function playingAnywhere(page: Page) {
   )
 }
 
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26053
+async function expectContinuity(
+  scope: Locator,
+  original: ElementHandle<HTMLAudioElement>,
+) {
+  await expect(
+    scope.getByRole('button', { name: 'Pause tone1.wav' }),
+  ).toBeFocused()
+  const before = await original.evaluate((el) => el.currentTime)
+  await expect
+    .poll(() =>
+      original.evaluate((el) =>
+        el.isConnected && !el.paused ? el.currentTime : 0,
+      ),
+    )
+    .toBeGreaterThan(before)
+}
+
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26044
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26046
 test.describe(
@@ -156,9 +174,10 @@ test.describe(
       await expect(
         agentPanel.root.getByRole('button', { name: 'Play tone3.wav' }),
       ).toBeVisible()
-      await expectOrphanSilent(original)
-
+      await expectContinuity(agentPanel.root, original)
+      await page.keyboard.press('Enter')
       await expect(play).toBeFocused()
+      expect(await playingCount(page)).toBe(0)
       await page.keyboard.press('Enter')
       await startPlayback(agentPanel.root, 'tone1')
       expect(await playingCount(page)).toBe(1)
@@ -215,7 +234,7 @@ test.describe(
     )
 
     for (const updates of [1, 2]) {
-      test(`Enter replays the focused take after ${updates} streamed update(s), Escape silences it`, async ({
+      test(`Enter pauses the focused take after ${updates} streamed update(s), Escape silences it`, async ({
         agentPanel,
         getAgentSocket,
         page,
@@ -238,8 +257,10 @@ test.describe(
         await expect(
           dialog.getByRole('button', { name: `Play tone${2 + updates}.wav` }),
         ).toBeVisible()
-        await expectOrphanSilent(original)
-        expect(await playingAnywhere(page)).toBe(0)
+        await expectContinuity(dialog, original)
+        expect(await playingAnywhere(page)).toBe(1)
+        await page.keyboard.press('Enter')
+        await expect.poll(() => playingAnywhere(page)).toBe(0)
 
         await expect(play).toBeFocused()
         await page.keyboard.press('Enter')

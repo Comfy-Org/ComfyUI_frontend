@@ -45,8 +45,8 @@ function slotKey(slot: AudioSlot, index: number): string {
   return `${index}:${slot.asset.url}`
 }
 
-// A streamed update re-renders the table HTML, which unmounts every player.
-// Remember which player had keyboard focus so its replacement can take it.
+// Replacing the table HTML detaches the Teleport targets and can drop focus.
+// Restore focus only if the same keyed player survives the scan.
 let focusedKey: string | null = null
 let scanToken = 0
 
@@ -94,7 +94,7 @@ watch(
   () => {
     scanToken++
     rememberFocus()
-    slots.value = []
+    // Keep keyed players mounted until scan moves them or drops changed sources.
   },
   { flush: 'pre' },
 )
