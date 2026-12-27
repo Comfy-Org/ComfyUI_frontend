@@ -22,7 +22,7 @@ test.describe(
   'Versioned extension pack setting',
   { tag: ['@settings', '@ui'] },
   () => {
-    test('saves both canonical and active scoped paths for rollback compatibility', async ({
+    test('saves the active scoped path for rollback compatibility', async ({
       comfyPage,
     }) => {
       const dialog = comfyPage.settingDialog
@@ -39,7 +39,7 @@ test.describe(
             'Comfy.Extension.DisabledPacks',
           ),
         )
-        .toEqual(['/extensions/agent-cushions/', CONTENT_PATH])
+        .toEqual([CONTENT_PATH])
     })
   },
 )

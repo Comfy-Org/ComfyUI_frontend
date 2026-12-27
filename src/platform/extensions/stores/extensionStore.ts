@@ -8,6 +8,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   canonicalExtensionPackPath,
   normalizeDisabledExtensionPaths,
+  validateDisabledExtensionPaths,
 } from '@/platform/settings/utils/extensionPath'
 import type { ComfyExtension } from '@/types/comfy'
 
@@ -254,6 +255,44 @@ export const useExtensionStore = defineStore('extension', () => {
     }
   }
 
+  async function refreshDisabledExtensionPathAliases() {
+    const settingStore = useSettingStore()
+    const previousDisabledPaths = validateDisabledExtensionPaths(
+      settingStore.get('Comfy.Extension.DisabledPacks'),
+    )
+    const disabledCanonicalPaths = new Set(
+      normalizeDisabledExtensionPaths(previousDisabledPaths),
+    )
+    const discoveredCanonicalPaths = new Set(
+      extensionPathState.value.sourcePathsByCanonical.keys(),
+    )
+    const nextDisabledPaths = previousDisabledPaths.filter(
+      (path) =>
+        !discoveredCanonicalPaths.has(canonicalExtensionPackPath(path) ?? path),
+    )
+
+    for (const [canonicalPath, sourcePaths] of extensionPathState.value
+      .sourcePathsByCanonical) {
+      if (disabledCanonicalPaths.has(canonicalPath)) {
+        nextDisabledPaths.push(...sourcePaths)
+      }
+    }
+
+    const deduplicatedPaths = [...new Set(nextDisabledPaths)]
+    if (isEqual(deduplicatedPaths, previousDisabledPaths)) return 'unchanged'
+
+    const result = await settingStore.setWithOutcome(
+      'Comfy.Extension.DisabledPacks',
+      deduplicatedPaths,
+    )
+    reportUnsavedSetting(
+      result,
+      'disabled extension path aliases',
+      'failure_refreshing_extension_path_aliases',
+    )
+    return result.status
+  }
+
   function isExtensionPathEnabledAtBoot(path: string) {
     return !extensionPathState.value.disabledAtBoot.has(path)
   }
@@ -299,11 +338,6 @@ export const useExtensionStore = defineStore('extension', () => {
         (canonicalExtensionPackPath(disabledPath) ?? disabledPath) !==
         canonicalPath,
     )
-    const storedAliases = previousDisabledPaths.filter(
-      (disabledPath) =>
-        (canonicalExtensionPackPath(disabledPath) ?? disabledPath) ===
-        canonicalPath,
-    )
     const rollbackAliases =
       extensionPathState.value.sourcePathsByCanonical.get(canonicalPath) ?? []
     const nextDisabledPaths = enabled
@@ -311,9 +345,7 @@ export const useExtensionStore = defineStore('extension', () => {
       : [
           ...new Set([
             ...unrelatedDisabledPaths,
-            canonicalPath,
-            ...rollbackAliases,
-            ...storedAliases,
+            ...(rollbackAliases.length > 0 ? rollbackAliases : [canonicalPath]),
           ]),
         ]
     isSavingExtensionPaths.value = true
@@ -396,6 +428,7 @@ export const useExtensionStore = defineStore('extension', () => {
     changedExtensions,
     setExtensionsEnabled,
     loadExtensionPaths,
+    refreshDisabledExtensionPathAliases,
     isExtensionPathEnabledAtBoot,
     getCurrentDisabledExtensionPaths,
     enabledByPath,

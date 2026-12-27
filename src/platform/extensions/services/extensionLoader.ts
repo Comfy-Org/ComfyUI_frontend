@@ -47,6 +47,7 @@ export async function loadExtensions(
       }),
     disabledExtensionPaths,
   )
+  await extensionStore.refreshDisabledExtensionPathAliases()
 
   installErrorNodeWidgets()
   installTouchPointerGuards()
