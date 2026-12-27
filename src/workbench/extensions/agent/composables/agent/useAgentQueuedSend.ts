@@ -117,11 +117,10 @@ export function useAgentQueuedSend({
             promptQueueStore.runningId === item.id &&
             chatDrafts.draftGeneration.value === startGeneration,
         )
-        if (
-          outcome === 'withdrawn' &&
-          chatDrafts.draftGeneration.value !== startGeneration
-        )
-          return 'deferred'
+        if (outcome === 'withdrawn')
+          return chatDrafts.draftGeneration.value === startGeneration
+            ? 'withdrawn'
+            : 'deferred'
         return outcome === 'sent'
       } finally {
         drafts.releasePendingSendUnlessHeld(clientMessageId)

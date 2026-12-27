@@ -7708,7 +7708,8 @@
       "collapse": "Hide queued messages",
       "edit": "Edit queued message",
       "delete": "Delete queued message",
-      "cancelEdit": "Cancel"
+      "cancelEdit": "Cancel",
+      "held": "Not sent. Edit it to send it."
     },
     "send": "Send",
     "sendBlockedByInvalidAttachments": "{count} files can’t be sent. Remove them to send.",
@@ -7836,7 +7837,7 @@
       "body2": "To build your workflows, Comfy Agent processes some of your data. Please rest assured, your data is never used for AI model training. By clicking Start, you agree to its usage.",
       "readDocs": "Read the docs",
       "reject": "Skip for now",
-      "skippedQueuedSend": "Your queued message wasn’t sent. The Agent needs your OK before it can reply.",
+      "skippedQueuedSend": "Your queued message wasn’t sent, so it was kept for you. The Agent needs your OK before it can reply.",
       "skippedSend": "The Agent needs your OK before it can reply. Send again to choose.",
       "accept": "Start using Comfy Agent",
       "agreeAndContinue": "Agree and continue with sign in",

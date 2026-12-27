@@ -124,7 +124,10 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
 
   function applyToRunningQueue(
     id: string,
-    event: Extract<PromptQueueEvent, { type: 'finished' | 'released' }>,
+    event: Extract<
+      PromptQueueEvent,
+      { type: 'finished' | 'released' | 'withdrawn' }
+    >,
   ): void {
     if (state.value.runningId === id) {
       dispatch(event)
@@ -146,6 +149,33 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
 
   function finish(id: string): void {
     applyToRunningQueue(id, { type: 'finished', id })
+  }
+
+  /**
+   * Keeps a prompt whose send was withdrawn before it reached the Agent. An
+   * empty composer gets it back; otherwise it stays queued but held, so it
+   * is never sent without the user sending it again.
+   */
+  function withdraw(id: string): void {
+    const item =
+      state.value.runningId === id
+        ? state.value.items.find((queued) => queued.id === id)
+        : undefined
+    if (
+      item &&
+      state.value.editingId === null &&
+      !composer.hasDraft &&
+      composer.gateHold === null
+    ) {
+      composer.restorePrompt(
+        item.prompt,
+        item.attachments,
+        item.removedSlots ?? new Map(),
+      )
+      dispatch({ type: 'finished', id })
+      return
+    }
+    applyToRunningQueue(id, { type: 'withdrawn', id })
   }
 
   function startEdit(id: string): boolean {
@@ -267,6 +297,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     begin,
     release,
     finish,
+    withdraw,
     startEdit,
     submitEdit,
     cancelEdit,

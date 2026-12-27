@@ -1,4 +1,5 @@
 import { agentConsentAccountSwitchTest } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -42,6 +43,33 @@ async function readsGoQuiet(reads: number[], quietMs = 1000): Promise<void> {
       { timeout: 15_000 },
     )
     .toBe(true)
+}
+
+/** Serves the unset consent setting until the user accepts, then the accept. */
+async function consentCanBeGivenLater(page: Page): Promise<void> {
+  const saved: boolean[] = []
+  await page.route('**/api/global-settings', async (route) => {
+    const body = route.request().postDataJSON() as { value: boolean } | null
+    if (body) saved.push(body.value)
+    await route.fallback()
+  })
+  await page.route(`**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`, (r) =>
+    r.fulfill(
+      saved.length === 0
+        ? {
+            ...jsonRoute({
+              code: 'NOT_FOUND',
+              message: 'Setting is not set for this user and workspace',
+            }),
+            status: 404,
+          }
+        : jsonRoute({
+            key: AGENT_CONSENT_SETTING_ID,
+            value: saved.at(-1),
+            updated_at: '2026-09-09T00:00:00Z',
+          }),
+    ),
+  )
 }
 
 async function answerSocketHandshakes(page: Page): Promise<void> {
@@ -213,7 +241,7 @@ test.describe(
         await agentPanel.composer.fill(draft)
         await complete()
         await agentPanel.consentRejectButton.click()
-        await expect(queue).toHaveCount(0)
+        await expect(queue).toContainText(QUEUED_PROMPT)
         await expect(queuedBubble).toHaveCount(0)
         await expect(agentPanel.composer).toHaveText(draft)
         await expect(
@@ -224,6 +252,162 @@ test.describe(
             hasText: enMessages.agent.consent.skippedQueuedSend,
           }),
         ).toBeVisible()
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5066234258
+    reconnectTest(
+      'a queued prompt withdrawn by Skip returns to an empty composer and sends once after consent',
+      async ({ agentPanel, page, postedMessages, reconnect }) => {
+        const { complete } = await reconnect(false)
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        await complete()
+        await agentPanel.consentRejectButton.click()
+        await expect(agentPanel.consentDialog).toBeHidden()
+        await expect(agentPanel.composer).toHaveText(QUEUED_PROMPT)
+        await expect(queue).toHaveCount(0)
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+        await consentCanBeGivenLater(page)
+        await agentPanel.sendButton.click()
+        await agentPanel.consentAcceptButton.click()
+        await expect
+          .poll(() => postedContents(postedMessages))
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+        await expect(agentPanel.composer).toHaveText('')
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5066234258
+    reconnectTest(
+      'a queued prompt withdrawn by Skip keeps a newer draft and is not resent after a later consent',
+      async ({
+        agentPanel,
+        postedMessages,
+        acceptedTurns,
+        getAgentSocket,
+        page,
+        reconnect,
+      }) => {
+        const { complete } = await reconnect(false)
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const draft = 'Explain a different workflow'
+        await agentPanel.composer.fill(draft)
+        await complete()
+        await agentPanel.consentRejectButton.click()
+        await expect(agentPanel.consentDialog).toBeHidden()
+        await expect(agentPanel.composer).toHaveText(draft)
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+        await consentCanBeGivenLater(page)
+        await agentPanel.sendButton.click()
+        await agentPanel.consentAcceptButton.click()
+        await expect
+          .poll(() => postedContents(postedMessages))
+          .toEqual([RUNNING_PROMPT, draft])
+        await expect.poll(() => acceptedTurns.length).toBe(2)
+        pushAgentEvent(await getAgentSocket(), {
+          type: 'agent_message_done',
+          data: {
+            message_id: acceptedTurns[1].message_id,
+            thread_id: acceptedTurns[1].thread_id,
+          },
+        })
+        await expect(agentPanel.stopButton).toBeHidden()
+        const settledAt = Date.now()
+        await expect
+          .poll(() => Date.now() - settledAt)
+          .toBeGreaterThanOrEqual(1500)
+        expect(queuedSends(postedMessages)).toBe(0)
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        await expect(
+          queue.getByText(enMessages.agent.queue.held),
+        ).toBeAttached()
+
+        await test.step('editing and sending the held prompt sends it once', async () => {
+          await queue
+            .getByRole('button', { name: enMessages.agent.queue.edit })
+            .click()
+          await expect(agentPanel.composer).toHaveText(QUEUED_PROMPT)
+          await agentPanel.sendButton.click()
+          await expect
+            .poll(() => postedContents(postedMessages))
+            .toEqual([RUNNING_PROMPT, draft, QUEUED_PROMPT])
+          await expect(queue).toHaveCount(0)
+        })
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5066234258
+    reconnectTest(
+      'a queued prompt withdrawn by Skip stays with its own workflow tab',
+      async ({ agentPanel, page, postedMessages, reconnect }) => {
+        const { complete } = await reconnect(false)
+        const topbar = new Topbar(page)
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const draft = 'Explain a different workflow'
+        await agentPanel.composer.fill(draft)
+        await complete()
+        await agentPanel.consentRejectButton.click()
+        await expect(agentPanel.consentDialog).toBeHidden()
+        await expect(queue).toContainText(QUEUED_PROMPT)
+
+        await test.step('another workflow tab has neither the held prompt nor the draft', async () => {
+          await topbar.newWorkflowButton.click()
+          await expect(topbar.tabs).toHaveCount(2)
+          await expect(
+            topbar.getTab(1).and(topbar.getActiveTab()),
+          ).toBeVisible()
+          await expect(queue).toHaveCount(0)
+          await expect(agentPanel.composer).not.toContainText(QUEUED_PROMPT)
+          await expect(agentPanel.composer).not.toContainText(draft)
+        })
+
+        await test.step('the first tab still holds both, and nothing was sent', async () => {
+          await topbar.getTab(0).click()
+          await expect(
+            topbar.getTab(0).and(topbar.getActiveTab()),
+          ).toBeVisible()
+          await expect(queue).toContainText(QUEUED_PROMPT)
+          await expect(agentPanel.composer).toHaveText(draft)
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+        })
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5066234258
+    reconnectTest(
+      'a queued prompt withdrawn by Skip does not follow the user into another account',
+      async ({
+        agentPanel,
+        page,
+        postedMessages,
+        accountSwitch,
+        reconnect,
+      }) => {
+        const signedIn = await page.evaluate(() =>
+          Object.entries(localStorage).find(([k]) =>
+            k.startsWith('firebase:authUser:'),
+          ),
+        )
+        expect(signedIn).toBeDefined()
+        const { complete } = await reconnect(false)
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const draft = 'Explain a different workflow'
+        await agentPanel.composer.fill(draft)
+        await complete()
+        await agentPanel.consentRejectButton.click()
+        await expect(queue).toContainText(QUEUED_PROMPT)
+
+        await inAnotherTab(page, (otherTab) =>
+          otherTab.evaluate(([k, v]) => localStorage.setItem(k, v), signedIn!),
+        )
+        await accountSwitch.signInInAnotherTab('B')
+        await expect(queue).toHaveCount(0)
+        await expect(agentPanel.composer).not.toContainText(QUEUED_PROMPT)
+        await expect(agentPanel.composer).not.toContainText(draft)
         expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
       },
     )

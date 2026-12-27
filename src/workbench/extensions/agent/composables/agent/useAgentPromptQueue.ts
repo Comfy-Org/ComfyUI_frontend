@@ -11,7 +11,8 @@ type QueueSendResult =
   | void
   | boolean
   | 'deferred'
-  | Promise<void | boolean | 'deferred'>
+  | 'withdrawn'
+  | Promise<void | boolean | 'deferred' | 'withdrawn'>
 
 export function useAgentPromptQueue(options: {
   isBusy: () => boolean
@@ -32,7 +33,7 @@ export function useAgentPromptQueue(options: {
     id: string,
     submitted: QueueSendResult,
   ): Promise<string | null> {
-    let sent: void | boolean | 'deferred'
+    let sent: void | boolean | 'deferred' | 'withdrawn'
     try {
       sent = await submitted
     } catch (error) {
@@ -49,6 +50,10 @@ export function useAgentPromptQueue(options: {
     if (sent === 'deferred') {
       queue.release(id)
       return id
+    }
+    if (sent === 'withdrawn') {
+      queue.withdraw(id)
+      return null
     }
     if (sent === false) {
       const wasActive = queue.runningId === id
