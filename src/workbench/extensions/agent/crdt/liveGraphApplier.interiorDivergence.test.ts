@@ -675,3 +675,85 @@ describe('LiveGraphApplier.applyChanges over a dropped renumbered output link', 
     },
   )
 })
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043 (oploop1635-inbound-1):
+// a document link from an interior node into a boundary output was skipped,
+// so a host-added output wire never reached an open canvas.
+describe('LiveGraphApplier.applyChanges over an added boundary output link', () => {
+  beforeEach(() => {
+    LiteGraph.registerNodeType('Pipe', PipeNode)
+  })
+
+  function addBoundaryOutput(targetSlot = 0) {
+    const { graph, subgraph } = rootWithHost()
+    const pipe = addInterior(subgraph, 1, 'Pipe')
+    subgraph.addOutput('first', 'INT')
+    subgraph.addOutput('second', 'INT')
+    subgraph.outputs[1].connect(pipe.outputs[0], pipe)
+    const kept = subgraph.outputs[1].linkIds[0]
+    const definition = subgraph.asSerialisable()
+    definition.links = [
+      ...(definition.links ?? []),
+      {
+        id: 50,
+        origin_id: pipe.id,
+        origin_slot: 0,
+        target_id: -20,
+        target_slot: targetSlot,
+        type: 'INT',
+      },
+    ]
+    const doc = docWith(subgraph.id, [definition])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    const apply = () =>
+      applier.applyChanges(
+        doc,
+        {
+          nodes: new Map(),
+          widgets: new Map(),
+          resyncNodes: new Map(),
+          links: new Set(),
+          interiorLinkAdds: new Map([[subgraph.id, new Set(['50'])]]),
+        },
+        { actor: 'peer', opIds: [] },
+        'merge',
+      )
+    return { subgraph, pipe, kept, apply }
+  }
+
+  it('connects the declared output and keeps the sibling', () => {
+    const { subgraph, pipe, kept, apply } = addBoundaryOutput()
+
+    apply()
+
+    const [added] = subgraph.outputs[0].linkIds
+    expect(subgraph.links.get(added)).toMatchObject({
+      origin_id: pipe.id,
+      origin_slot: 0,
+      target_slot: 0,
+    })
+    expect(subgraph.outputs[1].linkIds).toEqual([kept])
+  })
+
+  it('leaves the output alone when the frame replays', () => {
+    const { subgraph, apply } = addBoundaryOutput()
+    apply()
+    const first = [...subgraph.outputs[0].linkIds]
+    const linkCount = subgraph.links.size
+
+    apply()
+
+    expect(subgraph.outputs[0].linkIds).toEqual(first)
+    expect(subgraph.links.size).toBe(linkCount)
+  })
+
+  it('builds nothing for an output the definition does not declare', () => {
+    const { subgraph, apply } = addBoundaryOutput(5)
+    const linkCount = subgraph.links.size
+
+    apply()
+
+    expect(subgraph.links.size).toBe(linkCount)
+    expect(subgraph.outputs[0].linkIds).toEqual([])
+  })
+})
