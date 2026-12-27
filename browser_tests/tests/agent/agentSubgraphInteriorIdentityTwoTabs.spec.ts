@@ -14,6 +14,7 @@ import {
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INITIAL_TEXT,
@@ -23,11 +24,12 @@ import {
   agentSubgraphNodeDefs,
   agentSubgraphTwinPromptsWorkflow,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import { toastSelector } from '@e2e/fixtures/helpers/ToastHelper'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { WorkspaceStore } from '@e2e/types/globals'
-import type { Browser, Page } from '@playwright/test'
+import type { Browser, Page, Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -557,6 +559,150 @@ function positiveLinkId(page: Page): Promise<number | null> {
     const id = sampler?.inputs.find((i) => i.name === 'positive')?.link
     return id == null ? null : Number(id)
   })
+}
+
+/** Undo and redo depth of the active workflow, with each entry serialized. */
+function historyOf(page: Page): Promise<{ undo: string[]; redo: string[] }> {
+  return page.evaluate(() => {
+    const workspace = window.app!.extensionManager as unknown as {
+      workflow: {
+        activeWorkflow?: {
+          changeTracker?: { undoQueue: unknown[]; redoQueue: unknown[] }
+        }
+      }
+    }
+    const tracker = workspace.workflow.activeWorkflow?.changeTracker
+    return {
+      undo: (tracker?.undoQueue ?? []).map((s) => JSON.stringify(s)),
+      redo: (tracker?.redoQueue ?? []).map((s) => JSON.stringify(s)),
+    }
+  })
+}
+
+/** Whether two consecutive undo entries hold the same graph state. */
+function hasAdjacentDuplicate(states: string[]): boolean {
+  return states.some((state, index) => index > 0 && state === states[index - 1])
+}
+
+interface LinkRow {
+  id: number
+  origin: string
+  target: string
+  slot: number
+}
+
+/**
+ * Every link in the first subgraph definition of the open workflow, with
+ * the sampler's live id written as `sampler` since loading may renumber it.
+ */
+function liveSubgraphLinks(page: Page): Promise<LinkRow[]> {
+  return page.evaluate(() => {
+    const subgraph = [...window.app!.graph.subgraphs.values()].at(0)
+    const sampler = String(
+      subgraph?.nodes.find((n) => n.type === 'KSampler')?.id,
+    )
+    return [...(subgraph?.links.values() ?? [])]
+      .map((link) => ({
+        id: Number(link.id),
+        origin: String(link.origin_id),
+        target:
+          String(link.target_id) === sampler
+            ? 'sampler'
+            : String(link.target_id),
+        slot: link.target_slot,
+      }))
+      .sort((a, b) => a.id - b.id)
+  })
+}
+
+/** Every link in a saved workflow's first subgraph definition, as above. */
+function savedSubgraphLinks(saved: unknown): LinkRow[] {
+  const definition = (
+    saved as {
+      definitions?: {
+        subgraphs?: {
+          nodes?: { id: unknown; type?: string }[]
+          links?: {
+            id: number
+            origin_id: unknown
+            target_id: unknown
+            target_slot: number
+          }[]
+        }[]
+      }
+    }
+  ).definitions?.subgraphs?.[0]
+  const sampler = String(
+    definition?.nodes?.find((n) => n.type === 'KSampler')?.id,
+  )
+  return (definition?.links ?? [])
+    .map((link) => ({
+      id: link.id,
+      origin: String(link.origin_id),
+      target:
+        String(link.target_id) === sampler ? 'sampler' : String(link.target_id),
+      slot: link.target_slot,
+    }))
+    .sort((a, b) => a.id - b.id)
+}
+
+/**
+ * Serves one saved workflow file to `page`: listed under the workflows
+ * directory and in the cloud workflow list, and its exact saved bytes on GET.
+ */
+async function serveSavedWorkflow(
+  page: Page,
+  path: string,
+  body: string,
+  onGet: () => void,
+): Promise<void> {
+  const name = path.slice('workflows/'.length, -'.json'.length)
+  await page.route('**/api/userdata?*', (route) => {
+    const url = new URL(route.request().url())
+    if (
+      route.request().method() !== 'GET' ||
+      url.searchParams.get('dir') !== 'workflows'
+    )
+      return route.fallback()
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { path: `${name}.json`, modified: Date.now(), size: body.length },
+      ]),
+    })
+  })
+  await page.route('**/api/userdata/*', (route) => {
+    const requested = decodeURIComponent(
+      new URL(route.request().url()).pathname.split('/userdata/')[1],
+    )
+    if (route.request().method() !== 'GET' || requested !== path)
+      return route.fallback()
+    onGet()
+    return route.fulfill({ contentType: 'application/json', body })
+  })
+  await mockAgentSavedWorkflowSidebarFile(page, AGENT_SUBGRAPH_WORKFLOW_ID, {
+    savedName: () => name,
+    savedContent: () => body,
+  })
+  const list = (route: Route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          {
+            id: AGENT_SUBGRAPH_WORKFLOW_ID,
+            name,
+            created_at: '2026-09-01T00:00:00Z',
+            updated_at: '2026-09-01T00:00:00Z',
+            created_by: 'test-user-e2e',
+            latest_version: 1,
+          },
+        ],
+        pagination: { has_more: false, limit: 100, offset: 0, total: 1 },
+      }),
+    })
+  await page.route('**/api/workflows?*', list)
+  await page.route('**/api/workflows', list)
 }
 
 /** Whether the root graph still feeds the subgraph host's CLIP input. */
@@ -1513,6 +1659,280 @@ test.describe(
           expect(ids[0]).toEqual(ids[1])
         } finally {
           await reopened.close()
+        }
+      })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+    // As above through Redo, then the refused tab saves, is closed and comes
+    // back as a fresh tab of the same browser, and the peer reconnects. The
+    // fresh tab must show what was saved: the replacement under its document
+    // id with the peer's latest text and cable, the redone title, no trace of
+    // the cable the replacement superseded, and no history entry twice.
+    const ORIGINAL_POSITIVE_LINK_ID = 13
+    for (const { variant, pos: replacedPos, replaceOn } of peerReplacements)
+      test(`a save after redo keeps a peer replacement, the redone title and its cable in a fresh tab after the peer reconnects (${variant})`, async ({
+        browser,
+        agentFlagEnabled,
+      }, testInfo) => {
+        test.setTimeout(420000)
+        const note = async (name: string, value: unknown) => {
+          await testInfo.attach(`${name}.json`, {
+            body: JSON.stringify(value, null, 2),
+            contentType: 'application/json',
+          })
+        }
+        const host = agentSubgraphHostDocFor(seed)
+        addOlderAndRestoreSeed(host)
+        const original = [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ]
+        const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+        const replaced = [...original, at(replacedPos, 'peer replacement')]
+        const latest = [...original, at(replacedPos, LATEST_TEXT, true)]
+        const documentId = String(olderId)
+        const marker = 'Local history marker'
+        const expectLatestCable = (links: LinkRow[]) => {
+          expect(links.map((l) => l.id)).not.toContain(
+            ORIGINAL_POSITIVE_LINK_ID,
+          )
+          expect(
+            links.filter((l) => l.target === 'sampler' && l.slot === 1),
+          ).toEqual([
+            {
+              id: LATEST_LINK_ID,
+              origin: documentId,
+              target: 'sampler',
+              slot: 1,
+            },
+          ])
+        }
+        const live = await openTwoTabs(browser, agentFlagEnabled, host)
+        try {
+          await expectEveryTab(live.tabs, before)
+          const [local, peer] = live.tabs
+          const [socket, peerSocket] = live.sockets
+          const heldOpId = await deleteThenReloadOffline(local, socket, olderId)
+          await expectEveryTab([local], original)
+
+          replaceOn(host, peerSocket)
+          await expectEveryTab([peer], replaced)
+          peerSocket.send(setText(host, olderId, LATEST_TEXT))
+          peerSocket.send(
+            host.apply([
+              {
+                op: 'connect',
+                path: [HOST_ID],
+                link_id: LATEST_LINK_ID,
+                from_node: olderId,
+                from_slot: 0,
+                to_node: 11,
+                to_slot: 1,
+                link_type: 'CONDITIONING',
+              },
+            ]),
+          )
+          await expectEveryTab([peer], latest)
+
+          socket.rejectHumanBatches(1, { held: true })
+          const framesBefore = socket.clientDocFrames().length
+          await reattach(local, socket)
+          await expect
+            .poll(() => socket.heldRejectionCount(), { timeout: 30_000 })
+            .toBe(1)
+          expect(sendsOf(socket, heldOpId, framesBefore)).toBe(1)
+          socket.releaseRejections()
+          await expect(
+            local.page
+              .locator(toastSelector('error'))
+              .filter({ hasText: enMessages.agent.editRejected.generic }),
+          ).toBeVisible({ timeout: 15_000 })
+          await expectEveryTab([local, peer], latest)
+          const ids = await promptIdsByText(local.page)
+          expect(ids[LATEST_TEXT]).toBe(documentId)
+          const sibling = ids[AGENT_SUBGRAPH_INITIAL_TEXT]
+          const title = local.nodes
+            .getNodeLocator(sibling)
+            .getByTestId('node-title')
+
+          // Rename, Undo, Redo with the keyboard.
+          await local.nodes.renameNode(sibling, marker)
+          await expect(title).toHaveText(marker)
+          const afterRename = await historyOf(local.page)
+          await local.page.keyboard.press('Control+z')
+          await expect(title).not.toHaveText(marker)
+          await local.page.keyboard.press('Control+y')
+          await expect(title).toHaveText(marker)
+          await expectEveryTab([local], latest)
+          const afterRedo = await historyOf(local.page)
+          await note('history-local', {
+            afterRename: afterRename.undo.length,
+            afterRedo: afterRedo.undo.length,
+            redo: afterRedo.redo.length,
+          })
+          // Redo puts back the one rename entry Undo took, and no other.
+          expect(afterRedo.redo).toEqual([])
+          expect(afterRedo.undo).toEqual(afterRename.undo)
+          expect(hasAdjacentDuplicate(afterRedo.undo)).toBe(false)
+          expectLatestCable(await liveSubgraphLinks(local.page))
+
+          // Save the redone state, then take the peer offline.
+          const canvas = local.page.locator('#graph-canvas')
+          await canvas.focus()
+          const saveResponse = local.page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              /\/api\/userdata\/workflows(%2F|\/)/i.test(response.url()),
+            { timeout: 15_000 },
+          )
+          await canvas.press('ControlOrMeta+s')
+          const dialog = local.page.getByRole('dialog')
+          await expect(dialog).toBeVisible()
+          await dialog.getByRole('textbox').press('Enter')
+          const response = await saveResponse
+          expect(response.ok()).toBe(true)
+          const saved = response.request().postDataJSON() as typeof seed
+          const savedBody = response.request().postData() ?? '{}'
+          const savedPath = decodeURIComponent(
+            new URL(response.url()).pathname.split('/userdata/')[1],
+          )
+          const savedName = savedPath.slice(
+            'workflows/'.length,
+            -'.json'.length,
+          )
+          await note('saved-links', savedSubgraphLinks(saved))
+          const savedNodes = saved.definitions.subgraphs[0].nodes as DraftNode[]
+          expect(savedNodes.find((n) => String(n.id) === sibling)?.title).toBe(
+            marker,
+          )
+          expect(
+            savedNodes
+              .filter((n) => n.type === 'CLIPTextEncode')
+              .map((n) => String(n.id)),
+          ).toEqual(expect.arrayContaining([documentId]))
+          expect(
+            (
+              savedNodes.find((n) => String(n.id) === documentId)
+                ?.widgets_values as unknown[] | undefined
+            )?.[0],
+          ).toBe(LATEST_TEXT)
+          expect(promptTexts(saved)).toEqual(
+            [
+              AGENT_SUBGRAPH_INITIAL_TEXT,
+              AGENT_SUBGRAPH_TWIN_TEXT,
+              LATEST_TEXT,
+            ].sort((a, b) => a.localeCompare(b)),
+          )
+          expectLatestCable(savedSubgraphLinks(saved))
+          await peerSocket.beginAgentOutage()
+
+          // Close the refused tab and open a fresh one in the same browser.
+          const context = local.page.context()
+          live.sockets.splice(live.sockets.indexOf(socket), 1)
+          await local.page.close()
+          let servedGets = 0
+          const freshPage = await context.newPage()
+          const freshSocket = new AgentFollowerHostSocket(
+            freshPage,
+            AGENT_SUBGRAPH_WORKFLOW_ID,
+            host,
+            'hold',
+            live.broadcast,
+          )
+          live.sockets.push(freshSocket)
+          await freshSocket.install()
+          await freshPage.setViewportSize({ width: 1920, height: 1280 })
+          await bootAgentApp(freshPage, agentFlagEnabled, {
+            onboardingCompleted: true,
+            settings: { 'Comfy.VueNodes.Enabled': true },
+            objectInfo: agentSubgraphNodeDefs,
+            beforeNavigate: async (page) => {
+              await mockAgentTurnApi(page, {
+                message_id: '25905557-0000-4000-8000-000000000009',
+                thread_id: '25905557-0000-4000-8000-000000000019',
+                workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+              })
+              await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
+              await serveSavedWorkflow(page, savedPath, savedBody, () => {
+                servedGets += 1
+              })
+            },
+          })
+          const fresh: Tab = {
+            page: freshPage,
+            nodes: new VueNodeHelpers(freshPage),
+          }
+          // Open the saved file from the Workflows sidebar; save removed
+          // the draft, so only the server copy can restore it.
+          const workflows = new WorkflowsSidebarTab(freshPage)
+          await workflows.open()
+          await workflows.root
+            .locator('.comfyui-workflows-browse .node-label')
+            .getByText(savedName, { exact: true })
+            .click()
+          await expect.poll(() => servedGets).toBeGreaterThan(0)
+          await workflows.tabButton.click()
+          // The saved file opens at the root graph.
+          await expect.poll(() => openGraphIsSubgraph(freshPage)).toBe(false)
+          await expect(fresh.nodes.getNodeLocator(HOST_ID)).toBeVisible()
+          await fresh.nodes.enterSubgraph(HOST_ID)
+          await expectEveryTab([fresh], latest)
+          const freshPanel = new AgentPanel(freshPage)
+          await freshPanel.open()
+          const freshComposer = freshPage.getByRole('textbox', {
+            name: 'Describe what you want to create',
+          })
+          const freshSend = freshPage.getByRole('button', { name: 'Send' })
+          // The closed tab's thread is restored from shared storage and stays
+          // in restoration under this harness, as in `reattach`; a new chat
+          // follows the visible workflow instead.
+          await freshPage.getByRole('button', { name: 'New chat' }).click()
+          await expect(async () => {
+            await freshComposer.fill('Edit inside the subgraph after reload')
+            await expect(freshSend).toBeEnabled({ timeout: 2_000 })
+          }).toPass({ timeout: 30_000 })
+          await freshSend.click()
+          await freshSocket.waitForSubscribe()
+
+          // The peer reconnects.
+          await reattach(peer, peerSocket)
+          await expectEveryTab([fresh, peer], latest)
+
+          const freshIds = await promptIdsByText(freshPage)
+          await note('fresh-ids', freshIds)
+          expect(freshIds[LATEST_TEXT]).toBe(documentId)
+          expect(freshIds).toEqual(await promptIdsByText(peer.page))
+          await expect(
+            fresh.nodes
+              .getNodeLocator(freshIds[AGENT_SUBGRAPH_INITIAL_TEXT])
+              .getByTestId('node-title'),
+          ).toHaveText(marker)
+          expect(await positiveLinkId(freshPage)).toBe(LATEST_LINK_ID)
+          expect(await positiveLinkId(peer.page)).toBe(LATEST_LINK_ID)
+          const freshLinks = await liveSubgraphLinks(freshPage)
+          await note('fresh-links', freshLinks)
+          expectLatestCable(freshLinks)
+          expectLatestCable(await liveSubgraphLinks(peer.page))
+          const freshHistory = await historyOf(freshPage)
+          await note('history-fresh', {
+            undo: freshHistory.undo.length,
+            redo: freshHistory.redo.length,
+          })
+          expect(hasAdjacentDuplicate(freshHistory.undo)).toBe(false)
+          expect(freshHistory.redo).toEqual([])
+          // Nothing the fresh tab restored is a local edit it can undo.
+          await freshPage.locator('#graph-canvas').focus()
+          await freshPage.keyboard.press('Control+z')
+          await expect(
+            fresh.nodes
+              .getNodeLocator(freshIds[AGENT_SUBGRAPH_INITIAL_TEXT])
+              .getByTestId('node-title'),
+          ).toHaveText(marker)
+          await expectEveryTab([fresh], latest)
+          expect(await promptIdsByText(freshPage)).toEqual(freshIds)
+          expectLatestCable(await liveSubgraphLinks(freshPage))
+        } finally {
+          await live.close()
         }
       })
 
