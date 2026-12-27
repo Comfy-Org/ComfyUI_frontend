@@ -971,6 +971,10 @@ describe('AssetsSidebarTab deleting a job whose files are partly loaded', () => 
   it('deletes an imported file while a job page never finishes loading', async () => {
     distribution.isCloud = true
     enableFlags('asset_deletion_enabled')
+    vi.spyOn(api, 'getJobAssets').mockResolvedValue({
+      assets: [],
+      complete: true,
+    })
     const outputAssets = listPages([partOfJob])
     vi.mocked(outputAssets.loadMore).mockReturnValue(new Promise(() => {}))
     const importedFile = { ...folderAsset, id: 'imported', tags: ['input'] }
