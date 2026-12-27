@@ -41,7 +41,8 @@ export class DocChangeCollector {
   private readonly definitionNames = new Set<string>()
   /**
    * Each definition's boundary declarations before the first change since the
-   * last `take()`; `undefined` when the document did not declare it then.
+   * last `take()`; `undefined` when the document did not declare it then,
+   * until a later change records its first concrete declarations.
    */
   private readonly inputBaselines = new Map<
     string,
@@ -250,8 +251,13 @@ export class DocChangeCollector {
       ...current.keys(),
     ])) {
       const before = this.knownBoundaries.get(id)
-      if (this.inputBaselines.has(id) || isEqual(before, current.get(id)))
-        continue
+      if (isEqual(before, current.get(id))) continue
+      // A definition first declared since the last take() has no baseline,
+      // so that delivery alone is never an append. Its first concrete
+      // declarations become the baseline for a later extension, as when a
+      // catch-up and an append both arrive before the graph loads
+      // (https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5066579264).
+      if (this.inputBaselines.get(id) !== undefined) continue
       this.inputBaselines.set(id, before)
     }
     this.knownBoundaries = current

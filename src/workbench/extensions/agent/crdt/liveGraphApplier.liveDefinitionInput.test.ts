@@ -90,9 +90,12 @@ function appendCfg(
   host: SubgraphNode,
   interior: LGraphNode,
   declared?: (inputs: unknown[]) => unknown[],
+  { afterCatchUp = false }: { afterCatchUp?: boolean } = {},
 ) {
   const { doc, collector } = minted
-  collector.take()
+  // `afterCatchUp` keeps the catch-up frame collected, as when both arrive
+  // before the graph loads and one take() sees them together.
+  if (!afterCatchUp) collector.take()
   const definition = doc
     .getMap<Y.Map<unknown>>('definitions')
     .get(host.subgraph.id)
@@ -391,5 +394,87 @@ describe('LiveGraphApplier input appended to a live definition', () => {
     expect(cfg?.linkIds).toHaveLength(1)
     expect(guidance.inputs[0]?.link).toBe(cfg?.linkIds[0])
     expect(host.widgets.find(({ name }) => name === 'cfg')?.value).toBe(7)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126#discussion_r5066579264
+  describe('when the catch-up frame and an append both arrive before the graph loads', () => {
+    it('adds the appended input once the graph takes both frames together', () => {
+      const { graph, host, interior } = buildHost()
+      const minted = followHost(host)
+      const changes = appendCfg(minted, host, interior, undefined, {
+        afterCatchUp: true,
+      })
+
+      const outcome = new LiveGraphApplier({
+        getGraph: () => graph,
+      }).applyChanges(minted.doc, changes, context)
+
+      expect(outcome).toMatchObject({ failureCount: 0 })
+      expect(names(host)).toEqual(['seed', 'steps', 'cfg'])
+      const cfg = host.subgraph.inputs.find(({ name }) => name === 'cfg')
+      expect(cfg?.linkIds).toHaveLength(1)
+      expect(interior.inputs.find(({ name }) => name === 'cfg')?.link).toBe(
+        cfg?.linkIds[0],
+      )
+      expect(host.widgets.find(({ name }) => name === 'cfg')?.value).toBe(7)
+    })
+
+    it('treats the catch-up frame alone as no append', () => {
+      const { graph, host } = buildHost()
+      const minted = followHost(host)
+      const changes = minted.collector.peek()
+
+      expect(changes.definitionInputAppends?.size ?? 0).toBe(0)
+      new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+        minted.doc,
+        minted.collector.take(),
+        context,
+      )
+      expect(names(host)).toEqual(['seed', 'steps'])
+    })
+
+    it('appends nothing when a later frame demotes a declared input', () => {
+      const { graph, host } = buildHost()
+      const minted = followHost(host)
+      const definition = definitionOf(minted.doc, host)
+      const inputs = definition.get('inputs')
+      assert(Array.isArray(inputs))
+      minted.doc.transact(() =>
+        definition.set(
+          'inputs',
+          structuredClone(inputs).filter(
+            (input: { name?: string }) => input.name !== 'steps',
+          ),
+        ),
+      )
+      const changes = minted.collector.take()
+
+      expect(changes.definitionInputAppends?.size ?? 0).toBe(0)
+      new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+        minted.doc,
+        changes,
+        context,
+      )
+      expect(names(host)).toEqual(['seed', 'steps'])
+    })
+
+    it('does not restore a trailing input removed locally', () => {
+      const { graph, host, interior } = buildHost()
+      const minted = followHost(host)
+      const steps = host.subgraph.inputs.find(({ name }) => name === 'steps')
+      assert(steps)
+      host.subgraph.removeInput(steps)
+      const changes = appendCfg(minted, host, interior, undefined, {
+        afterCatchUp: true,
+      })
+
+      new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+        minted.doc,
+        changes,
+        context,
+      )
+
+      expect(names(host)).toEqual(['seed'])
+    })
   })
 })
