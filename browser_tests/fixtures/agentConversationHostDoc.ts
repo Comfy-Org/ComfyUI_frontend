@@ -311,6 +311,30 @@ export class HostDoc {
     )
   }
 
+  /**
+   * A peer's deletion of interior node `nodeId` from definition
+   * `definitionId`, as the host stores it. `delete_node` addresses root
+   * nodes only, so the fixture writes the deletion directly.
+   */
+  deleteInteriorNode(definitionId: string, nodeId: number): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const nodes = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('nodes')
+    if (!(nodes instanceof Y.Map) || !nodes.has(String(nodeId)))
+      throw new Error(
+        `Host definition ${definitionId} has no interior node ${nodeId}`,
+      )
+    nodes.delete(String(nodeId))
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   replaceLink(link: HostLinkTuple): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const replacement = new Y.Array<unknown>()
