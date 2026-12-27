@@ -322,7 +322,7 @@ async function openFollower(page: Page, agentFlagEnabled: boolean) {
 async function saveAndReopen(
   page: Page,
   agentFlagEnabled: boolean,
-  name: string,
+  name?: string,
 ) {
   const savedRequest = page.waitForRequest(
     (request) =>
@@ -331,7 +331,11 @@ async function saveAndReopen(
         '/api/userdata/workflows/',
       ),
   )
-  await new Topbar(page).saveWorkflowAs(name)
+  if (name === undefined) {
+    await page.keyboard.press('ControlOrMeta+s')
+  } else {
+    await new Topbar(page).saveWorkflowAs(name)
+  }
   const saved = (await savedRequest).postDataJSON() as WorkflowJSON
 
   const reopened = await page.context().newPage()
@@ -350,6 +354,49 @@ test.describe(
   'Agent replacement of a Switch input',
   { tag: ['@cloud', '@agent', '@canvas', '@vue-nodes'] },
   () => {
+    // FRONT-5426 https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077
+    test('saved Switch restores the accepted cable on Undo and reopen', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, hostSocket, connectedInputs } = await openFollower(
+        page,
+        agentFlagEnabled,
+      )
+      const original = await saveAndReopen(
+        page,
+        agentFlagEnabled,
+        'switch-original',
+      )
+      expect(savedFeeds(original.saved)).toEqual([1, 2])
+      await expect.poll(() => switchFeeds(original.reopened)).toEqual([1, 2])
+      await original.reopened.close()
+
+      hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      await expect(connectedInputs).toHaveCount(2)
+      await expect.poll(() => switchFeeds(page)).toEqual([1, 2])
+      hostSocket.send(host.apply([connect(34, 3, 0)]))
+      await waitForApplied(page, hostSocket)
+      await expect.poll(() => switchFeeds(page)).toEqual([3, 4])
+
+      const replacement = page.locator('[data-node-id="4"]')
+      await replacement.getByTestId('node-title').click()
+      await page.keyboard.press('Delete')
+      await expect(replacement).toHaveCount(0)
+      await expect.poll(() => switchFeeds(page)).toEqual([3, null])
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect(replacement).toBeVisible()
+      await expect(connectedInputs).toHaveCount(2)
+      await expect.poll(() => switchFeeds(page)).toEqual([3, 4])
+
+      const { saved, reopened } = await saveAndReopen(page, agentFlagEnabled)
+      expect(saved.links).toHaveLength(2)
+      expect(savedFeeds(saved)).toEqual([3, 4])
+      await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])
+    })
+
     test('a refused replacement keeps the cable the input had, through save and reopen', async ({
       page,
       agentFlagEnabled,
