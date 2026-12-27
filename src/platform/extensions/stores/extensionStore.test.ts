@@ -187,6 +187,49 @@ describe('extensionStore', () => {
       )
     })
 
+    it('does not rewrite an identical alias set in a different order', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const first = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const second = '/extensions/b@v1-fedcba9876543210fedcba9876543210/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
+        second,
+        first,
+      ]
+      store.loadExtensionPaths([first, second], [second, first])
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+
+      expect(await store.refreshDisabledExtensionPathAliases()).toBe(
+        'unchanged',
+      )
+      expect(api.storeSetting).not.toHaveBeenCalled()
+    })
+
+    it('serializes alias refresh with an interactive path toggle', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const previous = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const current = '/extensions/a@v1-fedcba9876543210fedcba9876543210/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [previous]
+      store.loadExtensionPaths([current], [previous])
+      let finishWrite!: (response: Response) => void
+      vi.spyOn(api, 'storeSetting').mockImplementation(
+        () => new Promise((resolve) => (finishWrite = resolve)),
+      )
+
+      const refreshing = store.refreshDisabledExtensionPathAliases()
+      expect(store.isSavingExtensionPaths).toBe(true)
+      expect(
+        await store.setExtensionPathEnabled('/extensions/a/', true),
+      ).toBeUndefined()
+
+      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledOnce())
+      finishWrite(new Response())
+      await refreshing
+      expect(store.isSavingExtensionPaths).toBe(false)
+      expect(api.storeSetting).toHaveBeenCalledOnce()
+    })
+
     it('keeps a pack enabled after a rolled-back frontend removes its active alias', async () => {
       const settingStore = useSettingStore()
       const store = useExtensionStore()

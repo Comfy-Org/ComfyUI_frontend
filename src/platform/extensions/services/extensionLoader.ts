@@ -47,8 +47,6 @@ export async function loadExtensions(
       }),
     disabledExtensionPaths,
   )
-  await extensionStore.refreshDisabledExtensionPathAliases()
-
   installErrorNodeWidgets()
   installTouchPointerGuards()
   await bootstrapTracer.settle('bootstrap/extensions-load-core', async () => {
@@ -61,4 +59,7 @@ export async function loadExtensions(
     disabledExtensionPaths,
     disableAllCustomExtensions,
   })
+  // Alias persistence is rollback bookkeeping for a later boot. Never hold
+  // startup open on the settings endpoint just to refresh those aliases.
+  void extensionStore.refreshDisabledExtensionPathAliases()
 }

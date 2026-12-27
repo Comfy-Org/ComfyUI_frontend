@@ -11,6 +11,7 @@ import {
   loadCustomNodeScripts,
   reportCustomNodeLoadFailures,
   shouldLoadCustomNodeScript,
+  toNormalizedDisabledExtensionPathSet,
 } from './customNodeScripts'
 
 describe('getExtensionPath', () => {
@@ -163,7 +164,9 @@ describe('shouldLoadCustomNodeScript', () => {
     expect(
       shouldLoadCustomNodeScript('/extensions/agent-cushions/main.js', {
         isCloudBuild: false,
-        disabledExtensionPaths: new Set(['/extensions/agent-cushions/']),
+        disabledExtensionPaths: toNormalizedDisabledExtensionPathSet([
+          '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/',
+        ]),
       }),
     ).toBe(false)
   })

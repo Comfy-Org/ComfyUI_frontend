@@ -59,6 +59,12 @@ function reportUnsavedSetting(
   }
 }
 
+function hasSameStrings(left: readonly string[], right: readonly string[]) {
+  if (left.length !== right.length) return false
+  const rightSet = new Set(right)
+  return left.every((value) => rightSet.has(value))
+}
+
 type Registration =
   | { mode: 'immediate' }
   | { mode: 'holding'; held: readonly ComfyExtension[] }
@@ -256,41 +262,52 @@ export const useExtensionStore = defineStore('extension', () => {
   }
 
   async function refreshDisabledExtensionPathAliases() {
+    if (isSavingExtensionPaths.value) return
+    isSavingExtensionPaths.value = true
+
     const settingStore = useSettingStore()
-    const previousDisabledPaths = validateDisabledExtensionPaths(
-      settingStore.get('Comfy.Extension.DisabledPacks'),
-    )
-    const disabledCanonicalPaths = new Set(
-      normalizeDisabledExtensionPaths(previousDisabledPaths),
-    )
-    const discoveredCanonicalPaths = new Set(
-      extensionPathState.value.sourcePathsByCanonical.keys(),
-    )
-    const nextDisabledPaths = previousDisabledPaths.filter(
-      (path) =>
-        !discoveredCanonicalPaths.has(canonicalExtensionPackPath(path) ?? path),
-    )
+    try {
+      const previousDisabledPaths = validateDisabledExtensionPaths(
+        settingStore.get('Comfy.Extension.DisabledPacks'),
+      )
+      const disabledCanonicalPaths = new Set(
+        normalizeDisabledExtensionPaths(previousDisabledPaths),
+      )
+      const discoveredCanonicalPaths = new Set(
+        extensionPathState.value.sourcePathsByCanonical.keys(),
+      )
+      const nextDisabledPaths = previousDisabledPaths.filter(
+        (path) =>
+          !discoveredCanonicalPaths.has(
+            canonicalExtensionPackPath(path) ?? path,
+          ),
+      )
 
-    for (const [canonicalPath, sourcePaths] of extensionPathState.value
-      .sourcePathsByCanonical) {
-      if (disabledCanonicalPaths.has(canonicalPath)) {
-        nextDisabledPaths.push(...sourcePaths)
+      for (const [canonicalPath, sourcePaths] of extensionPathState.value
+        .sourcePathsByCanonical) {
+        if (disabledCanonicalPaths.has(canonicalPath)) {
+          nextDisabledPaths.push(...sourcePaths)
+        }
       }
+
+      const deduplicatedPaths = [...new Set(nextDisabledPaths)]
+      if (hasSameStrings(deduplicatedPaths, previousDisabledPaths)) {
+        return 'unchanged'
+      }
+
+      const result = await settingStore.setWithOutcome(
+        'Comfy.Extension.DisabledPacks',
+        deduplicatedPaths,
+      )
+      reportUnsavedSetting(
+        result,
+        'disabled extension path aliases',
+        'failure_refreshing_extension_path_aliases',
+      )
+      return result.status
+    } finally {
+      isSavingExtensionPaths.value = false
     }
-
-    const deduplicatedPaths = [...new Set(nextDisabledPaths)]
-    if (isEqual(deduplicatedPaths, previousDisabledPaths)) return 'unchanged'
-
-    const result = await settingStore.setWithOutcome(
-      'Comfy.Extension.DisabledPacks',
-      deduplicatedPaths,
-    )
-    reportUnsavedSetting(
-      result,
-      'disabled extension path aliases',
-      'failure_refreshing_extension_path_aliases',
-    )
-    return result.status
   }
 
   function isExtensionPathEnabledAtBoot(path: string) {

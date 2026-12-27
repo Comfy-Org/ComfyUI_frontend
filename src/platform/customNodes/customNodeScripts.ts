@@ -25,6 +25,19 @@ import { api } from '@/scripts/api'
 
 const INLINED_CLOUD_EXTENSIONS = new Set(['rum.js', 'sentry.js'])
 
+declare const normalizedDisabledPathSet: unique symbol
+export type NormalizedDisabledExtensionPathSet = Set<string> & {
+  readonly [normalizedDisabledPathSet]: true
+}
+
+export function toNormalizedDisabledExtensionPathSet(
+  paths: readonly string[],
+): NormalizedDisabledExtensionPathSet {
+  return new Set(
+    normalizeDisabledExtensionPaths(paths),
+  ) as unknown as NormalizedDisabledExtensionPathSet
+}
+
 export function getExtensionPath(script: string): string | undefined {
   try {
     const pathname = new URL(script, window.location.href).pathname
@@ -64,7 +77,9 @@ export function shouldLoadCustomNodeScript(
     disableAllCustomExtensions = false,
   }: {
     isCloudBuild: boolean
-    disabledExtensionPaths?: readonly string[] | Set<string>
+    disabledExtensionPaths?:
+      | readonly string[]
+      | NormalizedDisabledExtensionPathSet
     disableAllCustomExtensions?: boolean
   },
 ): boolean {
@@ -83,7 +98,7 @@ export function shouldLoadCustomNodeScript(
   const disabledPaths =
     disabledExtensionPaths instanceof Set
       ? disabledExtensionPaths
-      : new Set(normalizeDisabledExtensionPaths(disabledExtensionPaths))
+      : toNormalizedDisabledExtensionPathSet(disabledExtensionPaths)
   return extensionPath === undefined || !disabledPaths.has(extensionPath)
 }
 
@@ -191,8 +206,8 @@ export async function loadCustomNodeScripts(
     disableAllCustomExtensions?: boolean
   } = {},
 ) {
-  const disabledPaths = new Set(
-    normalizeDisabledExtensionPaths(disabledExtensionPaths),
+  const disabledPaths = toNormalizedDisabledExtensionPathSet(
+    disabledExtensionPaths,
   )
   const scripts = servedScripts.filter((script) =>
     shouldLoadCustomNodeScript(script, {
