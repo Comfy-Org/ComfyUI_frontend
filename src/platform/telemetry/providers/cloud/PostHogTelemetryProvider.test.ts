@@ -3079,6 +3079,25 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('keeps remote replay options but never records request bodies, which the replay mask leaves unscrubbed', async () => {
+      useRemoteConfigStore().acceptConfig(
+        {
+          posthog_project_token: 'phc_test_token',
+          posthog_config: {
+            session_recording: { maskAllInputs: true, recordBody: true },
+          },
+        },
+        false,
+      )
+
+      createProvider()
+      await vi.dynamicImportSettled()
+
+      expect(
+        hoisted.mockInit.mock.calls[0][1]?.session_recording,
+      ).toMatchObject({ maskAllInputs: true, recordBody: false })
+    })
+
     it('remoteConfig.posthog_config cannot override before_send (PII stripping)', async () => {
       const remoteBefore_send = vi.fn()
       useRemoteConfigStore().acceptConfig(

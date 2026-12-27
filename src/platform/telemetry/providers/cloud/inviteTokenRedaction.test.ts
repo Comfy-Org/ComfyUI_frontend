@@ -1,16 +1,29 @@
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { InAppPlugin } from '@customerio/cdp-analytics-browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DetachedWindowAPI } from 'happy-dom'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { nextTick, ref, watch } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import { CustomerIoTelemetryProvider } from './CustomerIoTelemetryProvider'
 import { MixpanelTelemetryProvider } from './MixpanelTelemetryProvider'
+import { PostHogTelemetryProvider } from './PostHogTelemetryProvider'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@customerio/cdp-analytics-browser'), { spy: true })
 
+const UNTYPED_POSTHOG_RECORDER: string = 'posthog-js/dist/posthog-recorder.js'
 const TOKEN = 'ab%2Fcd'
 const REDACTED_SEARCH = '?utm_source=google&invite=[redacted]'
 const REDACTED_URL = `${window.location.origin}/cloud/login${REDACTED_SEARCH}`
@@ -48,6 +61,56 @@ function captureMixpanelRequests() {
       }
     },
   )
+  return sent
+}
+
+function setPageUrl(url: string) {
+  const { happyDOM } = window as unknown as { happyDOM: DetachedWindowAPI }
+  happyDOM.setURL(url)
+}
+
+function navigationAndAcceptInviteRequests() {
+  const accept = 'https://cloud.comfy.org/api/invites'
+  return [
+    { entryType: 'navigation', name: window.location.href },
+    {
+      entryType: 'resource',
+      initiatorType: 'xmlhttprequest',
+      name: `${accept}/${TOKEN}/accept`,
+    },
+    {
+      entryType: 'resource',
+      initiatorType: 'xmlhttprequest',
+      name: `${accept}/invite-1/resend`,
+    },
+  ].map((entry) => ({
+    ...entry,
+    startTime: 0,
+    duration: 1,
+    toJSON: () => entry,
+  }))
+}
+
+function capturePostHogReplay() {
+  const sent: unknown[] = []
+  vi.stubGlobal('DOMTokenList', class {})
+  vi.stubGlobal('_POSTHOG_REMOTE_CONFIG', {
+    'phc-token': {
+      config: {
+        sessionRecording: {
+          endpoint: '/s/',
+          networkPayloadCapture: { capturePerformance: true },
+        },
+      },
+    },
+  })
+  vi.spyOn(performance, 'getEntries').mockReturnValue(
+    navigationAndAcceptInviteRequests(),
+  )
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    if (String(input).includes('/s/')) sent.push(JSON.parse(String(init?.body)))
+    return Response.json({})
+  })
   return sent
 }
 
@@ -190,5 +253,41 @@ describe('invite token in the page URL', () => {
       ]),
     )
     expect(JSON.stringify(sent)).not.toContain(TOKEN)
+  })
+
+  it('is redacted in every PostHog session replay URL while the rest of the query stays', async () => {
+    const localUrl = window.location.href
+    onTestFinished(() => setPageUrl(localUrl))
+    setPageUrl(
+      `https://cloud.comfy.org/cloud/login?utm_source=google&invite=${TOKEN}`,
+    )
+    useRemoteConfigStore().acceptConfig(
+      {
+        posthog_project_token: 'phc-token',
+        posthog_config: {
+          disable_compression: true,
+          opt_out_useragent_filter: true,
+          session_recording: { compress_events: false },
+        },
+      },
+      false,
+    )
+    const sent = capturePostHogReplay()
+    await import(UNTYPED_POSTHOG_RECORDER)
+
+    new PostHogTelemetryProvider()
+    await vi.dynamicImportSettled()
+    await vi.advanceTimersByTimeAsync(3_000)
+    window.dispatchEvent(new Event('beforeunload'))
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    const replay = JSON.stringify(sent)
+    const pageUrl = `https://cloud.comfy.org/cloud/login${REDACTED_SEARCH}`
+    expect(replay).toContain(`"type":4,"data":{"href":"${pageUrl}"`)
+    expect(replay).toContain(`"tag":"$pageview","payload":{"href":"${pageUrl}"`)
+    expect(replay).toContain(`"entryType":"navigation","name":"${pageUrl}"`)
+    expect(replay).toContain('/api/invites/[redacted]/accept"')
+    expect(replay).toContain('/api/invites/invite-1/resend"')
+    expect(replay).not.toContain(TOKEN)
   })
 })
