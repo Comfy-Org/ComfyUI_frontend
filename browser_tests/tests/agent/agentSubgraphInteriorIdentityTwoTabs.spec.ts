@@ -143,11 +143,13 @@ interface Tab {
 }
 
 async function openTwoTabs(
-  browser: Browser,
+  browser: Pick<Browser, 'newContext'>,
   agentFlagEnabled: boolean,
   host: HostDoc,
-  saved: typeof seed = seed,
+  /** One workflow for both tabs, or each tab's own saved workflow. */
+  saved: typeof seed | readonly [typeof seed, typeof seed] = seed,
 ) {
+  const perTab = Array.isArray(saved) ? saved : [saved, saved]
   const contexts = [await browser.newContext(), await browser.newContext()]
   const sockets: AgentFollowerHostSocket[] = []
   const broadcast = (frame: AgentWsEvent | HostFrame) => {
@@ -179,7 +181,7 @@ async function openTwoTabs(
         await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
       },
     })
-    await loadSeedIntoActiveTab(page, saved)
+    await loadSeedIntoActiveTab(page, perTab[index])
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
     await agentPanel.sendMessage('Edit inside the subgraph')
@@ -583,6 +585,78 @@ function slotState(page: Page): Promise<SlotState> {
       rootClip: clip != null && root.links.get(clip) !== undefined,
     }
   }, AGENT_SUBGRAPH_HOST_ID)
+}
+
+interface OutputDefinition {
+  outputs: MutableOutputSlot[]
+  links: {
+    id: number
+    origin_id: number
+    target_id: number
+    target_slot: number
+  }[]
+  nodes: MutableNode[]
+}
+
+/**
+ * The definition after a peer dropped output link 30 and then reused key 30
+ * for the sampler's link into `second`, in place of link 31.
+ */
+function withReusedKeyOnSecond(saved: typeof seed): ExportedSubgraph {
+  const next = structuredClone(
+    withoutPeerOutputLink(saved),
+  ) as unknown as OutputDefinition
+  const retained = next.links.find((l) => l.id === RETAINED_LINK_ID)
+  const sampler = next.nodes.find((n) => n.id === 11)
+  if (!retained || !sampler) throw new Error('Missing retained output link')
+  retained.id = PEER_LINK_ID
+  next.outputs[1].linkIds = [PEER_LINK_ID]
+  sampler.outputs[0].links = [PEER_LINK_ID]
+  return next as unknown as ExportedSubgraph
+}
+
+/** `definition` with no link into the boundary outputs. */
+function withoutOutputLinks(definition: ExportedSubgraph): ExportedSubgraph {
+  const next = structuredClone(definition) as unknown as OutputDefinition
+  next.links = next.links.filter((l) => l.target_id !== -20)
+  for (const output of next.outputs) output.linkIds = []
+  const sampler = next.nodes.find((n) => n.id === 11)
+  if (!sampler) throw new Error('Missing interior sampler')
+  sampler.outputs[0].links = []
+  return next as unknown as ExportedSubgraph
+}
+
+/** Saves the active workflow in `page` and returns the JSON it posted. */
+async function saveAndCapture(page: Page, name: string): Promise<typeof seed> {
+  const request = page.waitForRequest(
+    (r) =>
+      r.method() === 'POST' &&
+      decodeURIComponent(r.url()).includes('/userdata/workflows/'),
+  )
+  await new Topbar(page).saveWorkflow(name)
+  return (await request).postDataJSON() as typeof seed
+}
+
+/** Each persisted boundary output's interior sources, by output name. */
+function persistedSinks(workflow: typeof seed) {
+  const def = workflow.definitions.subgraphs[0] as unknown as OutputDefinition
+  const byId = new Map(def.links.map((l) => [l.id, l]))
+  // Load renumbers interior node ids, so name each source by its type.
+  const types = new Map(
+    def.nodes.map((n) => [n.id, (n as unknown as { type: string }).type]),
+  )
+  return {
+    outputs: Object.fromEntries(
+      def.outputs.map((o) => [
+        o.name,
+        o.linkIds.map((id) => {
+          const link = byId.get(id)
+          return link && [types.get(link.origin_id), link.target_slot]
+        }),
+      ]),
+    ),
+    boundaryLinks: def.links.filter((l) => l.target_id === -20).length,
+  }
 }
 
 test.describe(
@@ -1484,5 +1558,103 @@ test.describe(
         }
       })
     }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5063236101
+    // Each frame reaches the canvas on its own here: a bound tab with a graph
+    // takes every frame, so several snapshots never wait for one take().
+    test('a reused boundary link key reaches the new sink after both tabs save and reopen', async ({
+      newIsolatedContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const browser = { newContext: newIsolatedContext }
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const onSecond: SlotState = {
+        outputLinkIds: {
+          [FIRST_OUTPUT_ID]: [],
+          [SECOND_OUTPUT_ID]: [expect.any(Number) as unknown as number],
+        },
+        samplerTargets: [SECOND_OUTPUT_ID],
+        rootFanOut: [20, 21],
+        rootClip: true,
+        dangling: [],
+      }
+      const expectEvery = (tabs: Tab[], expected: SlotState) =>
+        Promise.all(
+          tabs.map(({ page }) =>
+            expect
+              .poll(() => slotState(page), { timeout: 15_000 })
+              .toEqual(expected),
+          ),
+        )
+      const reusedSinks = {
+        outputs: { first: [], second: [['KSampler', 1]] },
+        boundaryLinks: 1,
+      }
+
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      let persisted: [typeof seed, typeof seed]
+      try {
+        await expectEvery(fresh.tabs, {
+          ...onSecond,
+          outputLinkIds: {
+            [FIRST_OUTPUT_ID]: [expect.any(Number) as unknown as number],
+            [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+          },
+          samplerTargets: [FIRST_OUTPUT_ID, SECOND_OUTPUT_ID],
+        })
+        fresh.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        await expectEvery(fresh.tabs, {
+          ...onSecond,
+          outputLinkIds: {
+            [FIRST_OUTPUT_ID]: [],
+            [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+          },
+        })
+        fresh.broadcast(host.seedDefinition(withReusedKeyOnSecond(saved)))
+        await expectEvery(fresh.tabs, onSecond)
+        persisted = [
+          await saveAndCapture(fresh.tabs[0].page, 'reused-key-a'),
+          await saveAndCapture(fresh.tabs[1].page, 'reused-key-b'),
+        ]
+      } finally {
+        await fresh.close()
+      }
+      expect(persisted.map(persistedSinks)).toEqual([reusedSinks, reusedSinks])
+
+      // Each tab reopens its own saved workflow against the current document.
+      const reopened = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        persisted,
+      )
+      try {
+        await expectEvery(reopened.tabs, onSecond)
+        // The peer now drops the reused key: the reopened cable into `second` goes.
+        reopened.broadcast(
+          host.seedDefinition(withoutOutputLinks(withReusedKeyOnSecond(saved))),
+        )
+        const unlinked: SlotState = {
+          ...onSecond,
+          outputLinkIds: { [FIRST_OUTPUT_ID]: [], [SECOND_OUTPUT_ID]: [] },
+          samplerTargets: [],
+        }
+        await expectEvery(reopened.tabs, unlinked)
+        const final = [
+          await saveAndCapture(reopened.tabs[0].page, 'reused-key-a'),
+          await saveAndCapture(reopened.tabs[1].page, 'reused-key-b'),
+        ]
+        expect(final.map(persistedSinks)).toEqual(
+          final.map(() => ({
+            outputs: { first: [], second: [] },
+            boundaryLinks: 0,
+          })),
+        )
+      } finally {
+        await reopened.close()
+      }
+    })
   },
 )
