@@ -1297,6 +1297,60 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
     })
   })
 
+  describe('updateAssetTags reserved category tags', () => {
+    it('never removes server-owned category tags', async () => {
+      const store = useAssetsStore()
+      const asset = createMockAsset('tags-reserved', [
+        'output',
+        'models',
+        'loras',
+      ])
+
+      vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
+        makePage([asset]),
+      )
+      await store.updateModelsForNodeType('LoraLoader')
+
+      vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
+        removed: ['loras'],
+        total_tags: ['output', 'models'],
+      })
+      vi.mocked(assetService.addAssetTags).mockResolvedValueOnce({
+        added: ['checkpoints'],
+        total_tags: ['output', 'models', 'checkpoints'],
+      })
+
+      await store.updateAssetTags(
+        asset,
+        ['models', 'checkpoints'],
+        'LoraLoader',
+      )
+
+      expect(assetService.removeAssetTags).toHaveBeenCalledWith(
+        'tags-reserved',
+        ['loras'],
+      )
+      expect(assetService.addAssetTags).toHaveBeenCalledWith('tags-reserved', [
+        'checkpoints',
+      ])
+    })
+
+    it('skips both endpoints when only reserved tags would be removed', async () => {
+      const store = useAssetsStore()
+      const asset = createMockAsset('tags-reserved-only', ['output', 'models'])
+
+      vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
+        makePage([asset]),
+      )
+      await store.updateModelsForNodeType('LoraLoader')
+
+      await store.updateAssetTags(asset, ['models'], 'LoraLoader')
+
+      expect(assetService.removeAssetTags).not.toHaveBeenCalled()
+      expect(assetService.addAssetTags).not.toHaveBeenCalled()
+    })
+  })
+
   describe('updateAssetTags partial-failure compensation', () => {
     it('re-adds removed tags when add fails so cache and server converge', async () => {
       const store = useAssetsStore()
@@ -1335,6 +1389,42 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         ['loras'],
       )
       expect(store.getAssets('LoraLoader')[0].tags).toEqual(['models', 'loras'])
+    })
+
+    it('applies the server tags returned by a successful compensation', async () => {
+      const store = useAssetsStore()
+      const asset = createMockAsset('tags-compensation-total', [
+        'models',
+        'loras',
+      ])
+
+      vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
+        makePage([asset]),
+      )
+      await store.updateModelsForNodeType('LoraLoader')
+
+      vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
+        removed: ['loras'],
+        total_tags: ['models'],
+      })
+      vi.mocked(assetService.addAssetTags)
+        .mockRejectedValueOnce(new Error('unparseable add response'))
+        .mockResolvedValueOnce({
+          added: ['loras'],
+          total_tags: ['models', 'checkpoints', 'loras'],
+        })
+
+      await store.updateAssetTags(
+        asset,
+        ['models', 'checkpoints'],
+        'LoraLoader',
+      )
+
+      expect(store.getAssets('LoraLoader')[0].tags).toEqual([
+        'models',
+        'checkpoints',
+        'loras',
+      ])
     })
 
     it('invalidates the category cache when compensation also fails', async () => {

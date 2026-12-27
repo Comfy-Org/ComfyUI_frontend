@@ -4,6 +4,19 @@ import type { GraphOperation } from './graphOperations'
 
 type SetWidgetOp = Extract<GraphOperation, { op: 'set_widget' }>
 
+/**
+ * The node fields held like widget registers. A replayed frame rewrites a
+ * live title from the document, so a rename still on its way to the host
+ * would be undone, and its own echo is skipped.
+ */
+const HELD_NODE_FIELDS: ReadonlySet<string> = new Set(['title'])
+
+/** One pending node field register, such as a root node's title. */
+interface FieldRegister {
+  nodeId: string
+  field: string
+}
+
 /** A live interior node: its subgraph definition and its id there. */
 export interface InteriorAddress {
   definitionId: string
@@ -21,8 +34,8 @@ export type ResolveInterior = (
 ) => InteriorAddress | null
 
 /**
- * Widget registers the live graph has written but the document has not yet
- * caught up on. A register is one last-writer-wins value: a remote frame that
+ * Widget registers, and the node fields in `HELD_NODE_FIELDS`, the live
+ * graph has written but the document has not yet caught up on. A register is one last-writer-wins value: a remote frame that
  * writes it while a local write is still in flight holds the value the host
  * built before that write reached it, so applying the frame would rewind the
  * widget and lose what was typed since. Such a frame is held back until the
@@ -36,6 +49,7 @@ export type ResolveInterior = (
 export class LocalWidgetWrites {
   private readonly pending = new Map<string, unknown>()
   private readonly interiors = new Map<string, InteriorRegister>()
+  private readonly fields = new Map<string, FieldRegister>()
   private readonly routes = new Map<string, string>()
   private readonly routeDefinitions = new Map<string, string>()
   private readonly turnedAway = new Set<string>()
@@ -49,6 +63,14 @@ export class LocalWidgetWrites {
     resolveInterior?: ResolveInterior,
   ): void {
     for (const op of operations) {
+      if (op.op === 'set_node_field') {
+        if (!HELD_NODE_FIELDS.has(op.field)) continue
+        const register = { nodeId: String(op.node_id), field: op.field }
+        const key = fieldKey(register)
+        this.pending.set(key, op.value)
+        this.fields.set(key, register)
+        continue
+      }
       if (op.op !== 'set_widget') continue
       if (op.path == null) {
         this.pending.set(registerKey(op.node_id, op.widget), op.value)
@@ -68,6 +90,14 @@ export class LocalWidgetWrites {
   /** Lifts settled holds; returns the ops whose register turned a frame away. */
   settle<T extends GraphOperation>(operations: readonly T[]): T[] {
     return operations.filter((op) => {
+      if (op.op === 'set_node_field') {
+        const key = fieldKey({ nodeId: String(op.node_id), field: op.field })
+        return (
+          this.fields.has(key) &&
+          this.lift(key, op.value) &&
+          this.turnedAway.delete(key)
+        )
+      }
       if (op.op !== 'set_widget') return false
       const key =
         op.path == null
@@ -84,8 +114,15 @@ export class LocalWidgetWrites {
   settleAgainst(
     docValue: (nodeId: string, widget: string) => unknown,
     interiorValue?: (register: InteriorRegister) => unknown,
+    fieldValue?: (nodeId: string, field: string) => unknown,
   ): void {
     for (const key of Array.from(this.pending.keys())) {
+      const field = this.fields.get(key)
+      if (field) {
+        if (fieldValue && this.lift(key, fieldValue(field.nodeId, field.field)))
+          this.turnedAway.delete(key)
+        continue
+      }
       const interior = this.interiors.get(key)
       if (interior) {
         if (interiorValue && this.lift(key, interiorValue(interior)))
@@ -103,6 +140,11 @@ export class LocalWidgetWrites {
    */
   holds(nodeId: string, widget: string, docValue: unknown): boolean {
     return this.holdsKey(registerKey(nodeId, widget), docValue)
+  }
+
+  /** `holds` for node field `field` of root node `nodeId`, such as its title. */
+  holdsField(nodeId: string, field: string, docValue: unknown): boolean {
+    return this.holdsKey(fieldKey({ nodeId, field }), docValue)
   }
 
   /** `holds` for the interior widget `widget` of live interior `address`. */
@@ -140,6 +182,7 @@ export class LocalWidgetWrites {
   clear(): void {
     this.pending.clear()
     this.interiors.clear()
+    this.fields.clear()
     this.routes.clear()
     this.routeDefinitions.clear()
     this.turnedAway.clear()
@@ -159,6 +202,7 @@ export class LocalWidgetWrites {
     if (!this.pending.has(key) || !isEqual(this.pending.get(key), value))
       return false
     this.pending.delete(key)
+    this.fields.delete(key)
     if (this.interiors.delete(key)) {
       for (const [route, register] of Array.from(this.routes))
         if (register === key) this.routes.delete(route)
@@ -169,6 +213,10 @@ export class LocalWidgetWrites {
 
 function interiorKey({ definitionId, nodeId, widget }: InteriorRegister) {
   return JSON.stringify(['interior', definitionId, nodeId, widget])
+}
+
+function fieldKey({ nodeId, field }: FieldRegister) {
+  return JSON.stringify(['field', nodeId, field])
 }
 
 function routeKey(op: Extract<SetWidgetOp, { inner_widget: string }>) {

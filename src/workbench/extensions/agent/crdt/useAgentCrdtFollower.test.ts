@@ -31,12 +31,16 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
-import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
+import type {
+  DocNodeDelta,
+  FrameOutcome,
+  RetryOutcome,
+} from './agentCrdtProjection'
 import type { DocFrameTransport, DocOpsResult } from './docFrameClient'
 import type { DeferredLinkInput } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
-import type { DocumentAbsence } from './liveGraphApplier'
+import type { DocumentAbsence, RemoteApplyContext } from './liveGraphApplier'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
 import {
   documentMayHaveMissedFrames,
@@ -138,10 +142,20 @@ const projectionState = vi.hoisted(() => {
     failureCount,
     failureKinds: {},
   })
+  const retried = (
+    failureCount = 0,
+    recovered: readonly RemoteApplyContext[] = [],
+  ): RetryOutcome => ({
+    applied: true,
+    createdNodeIds: [],
+    failureCount,
+    recovered,
+  })
   return {
     NO_NODES,
     notApplied,
     applied,
+    retried,
     bind: vi.fn(),
     unbind: vi.fn(),
     applyFrame: vi.fn((_update: unknown): FrameOutcome => applied()),
@@ -149,10 +163,7 @@ const projectionState = vi.hoisted(() => {
     reconcileLinks: vi.fn(
       (_workflowId: string, _ownsInput?: unknown): FrameOutcome => applied(),
     ),
-    retryFailed: vi.fn(
-      (_workflowId: string): Extract<FrameOutcome, { applied: true }> | null =>
-        null,
-    ),
+    retryFailed: vi.fn((_workflowId: string): RetryOutcome | null => null),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
     hasFailedRepair: vi.fn((_workflowId: string) => false),
     canvasAbsenceFromDocument: vi.fn(
@@ -1009,7 +1020,7 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().canvasMayBeStale).toBe(true)
 
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 3,
@@ -1098,14 +1109,14 @@ describe('useAgentCrdtFollower', () => {
       expect(status().canvasMayBeStale).toBe(true)
 
       projectionState.retryFailed.mockReturnValueOnce(
-        projectionState.applied([], projectionState.NO_NODES, 1),
+        projectionState.retried(1),
       )
       dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 3 })
 
       expect(status().canvasMayBeStale).toBe(true)
 
       projectionState.hasPendingFailure.mockReturnValue(false)
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 4 })
 
       expect(status().canvasMayBeStale).toBe(false)
@@ -1501,7 +1512,7 @@ describe('useAgentCrdtFollower', () => {
       agentSocket.open()
       bridge().isSubscribeBaselineIntegrated = true
       projectionState.retryFailed.mockReturnValueOnce(
-        projectionState.applied([], projectionState.NO_NODES, 1),
+        projectionState.retried(1),
       )
 
       dispatchFrame('doc_subscribed', {
@@ -1517,7 +1528,7 @@ describe('useAgentCrdtFollower', () => {
       agentSocket.drop()
       expect(status().canvasStaleCause).toBe('socket_closed')
       agentSocket.open()
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_subscribed', {
         ok: true,
         workflow_id: 'wf-1',
@@ -1570,7 +1581,7 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().canvasMayBeStale).toBe(true)
 
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 2,
@@ -2574,6 +2585,36 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  it('reports a failed frame applied once, when a later retry recovers it', () => {
+    const onAppliedUpdate = vi.fn()
+    const { unmount } = mountFollower('wf-1', true, () => null, {
+      onAppliedUpdate,
+    })
+    projectionState.applyFrame.mockReturnValueOnce(
+      projectionState.applied([], projectionState.NO_NODES, 1),
+    )
+    dispatchFrame('doc_update', {
+      workflowId: 'wf-1',
+      seq: 7,
+      opIds: ['op-delete'],
+    })
+    expect(onAppliedUpdate).not.toHaveBeenCalled()
+
+    projectionState.retryFailed.mockReturnValueOnce(
+      projectionState.retried(0, [
+        { actor: 'agent:revert', opIds: ['op-rejected'], rollback: true },
+        { actor: 'agent:comfy:host', opIds: ['op-delete'], catchUp: false },
+      ]),
+    )
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 8, opIds: [] })
+
+    expect(onAppliedUpdate.mock.calls).toEqual([
+      [{ workflowId: 'wf-1', opIds: ['op-delete'], isLive: true }],
+      [{ workflowId: 'wf-1', opIds: [], isLive: true }],
+    ])
+    unmount()
+  })
+
   describe('s5-metrics-1: per-outcome counters', () => {
     it('counts received and applied for a frame that passes the filter', () => {
       const { unmount, status } = mountFollower('wf-1')
@@ -3039,7 +3080,7 @@ describe('useAgentCrdtFollower', () => {
       expect(onAppliedUpdate).not.toHaveBeenCalled()
 
       projectionState.hasPendingFailure.mockReturnValue(false)
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 11,
@@ -3088,7 +3129,7 @@ describe('useAgentCrdtFollower', () => {
       await nextTick()
 
       projectionState.retryFailed.mockReturnValueOnce(
-        projectionState.applied([], projectionState.NO_NODES, 1),
+        projectionState.retried(1),
       )
       projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
       dispatchFrame('doc_update', {
@@ -3100,7 +3141,7 @@ describe('useAgentCrdtFollower', () => {
       expect(deferredAcks()).toEqual([])
 
       projectionState.hasPendingFailure.mockReturnValue(false)
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
