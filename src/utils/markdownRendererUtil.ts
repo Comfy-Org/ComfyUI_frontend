@@ -1,4 +1,5 @@
 import { default as DOMPurify } from 'dompurify'
+import { trim } from 'es-toolkit'
 import { Renderer, marked } from 'marked'
 import type { Tokenizer, Tokens } from 'marked'
 
@@ -33,7 +34,7 @@ function escapeHtml(value: string): string {
 // javascript, data, ...) must keep their original form for sanitizing.
 const NON_REBASEABLE_HREF = /^(?:[/#?]|[a-z][a-z0-9+.-]*:)/i
 const COMFY_ORG_HOST = /(?:^|\.)comfy\.org$/
-const ASCII_WHITESPACE = '\t\n\f\r '
+const ASCII_WHITESPACE = ['\t', '\n', '\f', '\r', ' ']
 
 export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   if (!baseUrl) return href
@@ -51,20 +52,10 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   return href
 }
 
-// Index scan: an end-anchored whitespace regex backtracks quadratically on a
-// long run of inner whitespace.
-function trimAsciiWhitespace(value: string): string {
-  let start = 0
-  let end = value.length
-  while (start < end && ASCII_WHITESPACE.includes(value[start])) start++
-  while (end > start && ASCII_WHITESPACE.includes(value[end - 1])) end--
-  return value.slice(start, end)
-}
-
 function rebaseMediaSources(html: string, baseUrl: string): string {
   const { body } = new DOMParser().parseFromString(html, 'text/html')
   for (const media of body.querySelectorAll('img, source, video')) {
-    const src = trimAsciiWhitespace(media.getAttribute('src') ?? '')
+    const src = trim(media.getAttribute('src') ?? '', ASCII_WHITESPACE)
     if (src && !NON_REBASEABLE_HREF.test(src)) {
       media.setAttribute('src', `${baseUrl}/${src}`)
     }
