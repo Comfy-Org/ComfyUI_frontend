@@ -273,6 +273,57 @@ test.describe(
       await expect(notConfirmed).toHaveCount(0)
     })
 
+    // Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084
+    test('returning with the refusing view still open, then closing it, replays the deletion', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const host = agentSubgraphHostDoc()
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+        'hold',
+      )
+      await socket.install()
+      const nodes = new VueNodeHelpers(page)
+      const hostNode = nodes.getNodeLocator(HOST_ID)
+      const topbar = new Topbar(page)
+
+      await test.step('a view inside the definition refuses the agent delete', async () => {
+        await openBoundWorkflow(page, agentFlagEnabled, socket)
+        await expect(hostNode).toBeVisible()
+        await openStuckView(page)
+        socket.send(host.apply([deleteNode(AGENT_SUBGRAPH_HOST_ID)]))
+        await expect.poll(() => leaveAttempts(page)).toBe(2)
+        await expect(hostNode).toBeVisible()
+      })
+
+      await test.step('switching away and back retries while the view still refuses', async () => {
+        await topbar.newWorkflowButton.click()
+        await expect(topbar.tabs).toHaveCount(2)
+        await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        const attemptsBefore = await leaveAttempts(page)
+        const subscribesBefore = socket.subscribeCount()
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect
+          .poll(() => socket.subscribeCount())
+          .toBeGreaterThan(subscribesBefore)
+        await expect
+          .poll(() => leaveAttempts(page))
+          .toBeGreaterThan(attemptsBefore)
+        await expect(hostNode).toBeVisible()
+      })
+
+      await test.step('closing the view replays the deletion', async () => {
+        await closeStuckView(page)
+        await expect(hostNode).toBeHidden()
+        await expect(nodes.nodes).toHaveCount(0)
+      })
+    })
+
     test('two background detaches keep a node pasted while a replacement waits', async ({
       page,
       agentFlagEnabled,
