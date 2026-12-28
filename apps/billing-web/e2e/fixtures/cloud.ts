@@ -43,6 +43,8 @@ export interface MockCloud {
   readonly scenario: CloudScenario
   /** Every billing and token request the app made, oldest first. */
   readonly requests: RecordedRequest[]
+  /** Drops the next matching request before any scripted/default reply. */
+  dropOnce: (method: string, path: string) => void
   /** Overrides the built-in answer for one method and path. */
   reply: (method: string, path: string, handler: ReplyHandler) => void
 }
@@ -278,6 +280,7 @@ export async function installMockCloud(
   const scenario = defaultScenario()
   const requests: RecordedRequest[] = []
   const overrides = new Map<string, ReplyHandler>()
+  const oneShotDrops = new Set<string>()
   const issued = new Set<string>()
 
   await context.route('**/*', (route) => {
@@ -310,7 +313,9 @@ export async function installMockCloud(
       body: parseBody(request),
     }
     requests.push(recorded)
-    const handler = overrides.get(`${recorded.method} ${recorded.path}`)
+    const routeKey = `${recorded.method} ${recorded.path}`
+    if (oneShotDrops.delete(routeKey)) return route.abort('connectionreset')
+    const handler = overrides.get(routeKey)
     const reply =
       handler?.(recorded) ?? builtInReply(scenario, recorded, issued)
     const operationId = issuedOperationId(reply)
@@ -349,6 +354,9 @@ export async function installMockCloud(
   return {
     scenario,
     requests,
+    dropOnce: (method, path) => {
+      oneShotDrops.add(`${method} ${path}`)
+    },
     reply: (method, path, handler) => {
       overrides.set(`${method} ${path}`, handler)
     },

@@ -3,6 +3,7 @@ import { computed, effectScope, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import { assert } from '@/base/assert'
+import { agentSocketAuthParams } from '@/platform/auth/agentAuth'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 
@@ -10,7 +11,6 @@ import { destroyAgentPageOpMinters } from './agentPageOpMinter'
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
 import { createAgentDocFrameTransport } from './crdt/agentDocFrameTransport'
 import { destroyAgentFollowerSessions } from './crdt/useAgentCrdtFollower'
-import { agentSocketAuthParams } from './services/agent/agentAuth'
 import type { AgentEventSocket } from './services/agent/agentEventSource'
 import { createAgentEventSource } from './services/agent/agentEventSource'
 import type {

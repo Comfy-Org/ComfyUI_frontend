@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
@@ -17,6 +17,24 @@ function renderTrace(parts: ActivityPart[]) {
 }
 
 describe('ActivityTrace', () => {
+  it('updates a mounted failed script as partial evidence arrives', async () => {
+    const part: ToolPart = {
+      type: 'tool',
+      callId: 'script',
+      name: 'run_script',
+      state: 'done',
+      ok: false,
+    }
+    const { rerender } = renderTrace([part])
+    expect(screen.getByText('Run script')).toBeTruthy()
+    await rerender({ parts: [{ ...part, partialEdits: true }] })
+    expect(
+      screen.getByText(
+        'Script edits partially applied. Some edits were applied and others were not.',
+      ),
+    ).toBeTruthy()
+  })
+
   it('BE-24672: says the reasoning was shortened where the stored thinking stops being whole', () => {
     renderTrace([
       { type: 'thinking', text: 'Round one.', state: 'done' },
@@ -34,6 +52,49 @@ describe('ActivityTrace', () => {
     renderTrace([{ type: 'thinking', text: 'Round one.', state: 'done' }])
 
     expect(screen.queryByTestId('agent-thinking-shortened')).toBeNull()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5065566959
+  describe('canvas confirmation', () => {
+    const confirmed = 'Confirmed on your canvas'
+
+    function deletion(outcome: Partial<ToolPart> = {}): ToolPart {
+      return {
+        type: 'tool',
+        callId: 'delete-1',
+        name: 'remove_node',
+        state: 'done',
+        ok: true,
+        canvasConfirmed: true,
+        ...outcome,
+      }
+    }
+
+    it('marks a single confirmed call as confirmed on the canvas', () => {
+      renderTrace([deletion()])
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066221704
+      const item = screen.getByRole('listitem')
+      expect(within(item).getByText(confirmed)).toBeTruthy()
+      expect(screen.queryByTitle(confirmed)).toBeNull()
+    })
+
+    it.for([
+      { name: 'still running', outcome: { state: 'streaming' as const } },
+      { name: 'without a verdict', outcome: { canvasConfirmed: undefined } },
+      { name: 'failed', outcome: { ok: false } },
+    ])('makes no confirmation claim for a call $name', ({ outcome }) => {
+      renderTrace([deletion(outcome)])
+      expect(screen.queryByText(confirmed)).toBeNull()
+    })
+
+    it('makes no confirmation claim for a group mixing a confirmed and an unknown call', () => {
+      renderTrace([
+        deletion(),
+        deletion({ callId: 'delete-2', canvasConfirmed: undefined }),
+      ])
+      expect(screen.getByText('×2')).toBeTruthy()
+      expect(screen.queryByText(confirmed)).toBeNull()
+    })
   })
 
   describe('download progress', () => {
