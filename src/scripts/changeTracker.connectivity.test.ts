@@ -571,3 +571,16 @@ test('rebinding the owner during a callback invalidates its earlier edit', async
 
   expect(tracker.undoQueue).toEqual([])
 })
+
+test('a force reload keeps capturing connectivity on the owned graph', async () => {
+  const { source, sink, tracker, workflow } = await trackedGraph()
+  useWorkflowStore().provideChangeTracker(ChangeTracker)
+  workflow.originalContent = JSON.stringify(tracker.activeState)
+
+  const reloaded = await workflow.load({ force: true })
+  source.connect(0, sink, 0)
+
+  expect(reloaded.changeTracker).not.toBe(tracker)
+  expect(reloaded.changeTracker.undoQueue).toHaveLength(1)
+  expect(reloaded.changeTracker.activeState.links).toHaveLength(1)
+})

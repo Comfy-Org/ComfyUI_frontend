@@ -582,6 +582,8 @@ export class ComfyWorkflow extends UserFile {
       )
       if (previousTracker && isCanvasOwner(previousTracker))
         bindCanvasTracker(this.changeTracker)
+      const ownedGraph = ownedGraphOf(this).value
+      if (ownedGraph) this.changeTracker.bindGraph(ownedGraph)
       applyLoadedDraft(this, runtime, initialState, draft)
       return this as this & LoadedComfyWorkflow
     })()
