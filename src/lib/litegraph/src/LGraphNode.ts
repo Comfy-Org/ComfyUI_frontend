@@ -242,17 +242,30 @@ function writeKeepingHoles<T>(target: T[], next: readonly T[]): boolean {
   return accepted
 }
 
-function replaceKeepingHoles<T>(target: T[], source: readonly T[]) {
+function replaceKeepingHoles<T>(target: T[], source: readonly T[]): boolean {
   const previous = target.slice()
   const next = source.slice()
+  let accepted = false
   try {
-    if (writeKeepingHoles(target, next)) return
-  } catch (error) {
-    writeKeepingHoles(target, previous)
-    throw error
+    accepted = writeKeepingHoles(target, next)
+  } finally {
+    if (!accepted) writeKeepingHoles(target, previous)
   }
-  writeKeepingHoles(target, previous)
-  throw new TypeError('Slot array replacement refused an entry')
+  return accepted
+}
+
+function reportRefusedSlotReplacement(
+  node: LGraphNode,
+  field: 'inputs' | 'outputs',
+): void {
+  reportError(new TypeError('Slot array replacement refused an entry'), {
+    surface: 'graph',
+    errorType: 'failure_replacing_node_slots',
+    level: 'warning',
+    sentryMode: 'once_per_page',
+    tags: { field },
+    context: { nodeType: node.type },
+  })
 }
 
 function isNodePropertyInfo(value: unknown): value is INodePropertyInfo {
@@ -696,7 +709,8 @@ export class LGraphNode
   }
 
   set inputs(value: INodeInputSlot[] | null | undefined) {
-    replaceKeepingHoles(this._inputs, value ?? [])
+    if (!replaceKeepingHoles(this._inputs, value ?? []))
+      reportRefusedSlotReplacement(this, 'inputs')
   }
 
   /** @see {@link inputs} */
@@ -705,7 +719,8 @@ export class LGraphNode
   }
 
   set outputs(value: INodeOutputSlot[] | null | undefined) {
-    replaceKeepingHoles(this._outputs, value ?? [])
+    if (!replaceKeepingHoles(this._outputs, value ?? []))
+      reportRefusedSlotReplacement(this, 'outputs')
   }
 
   private readonly _inputs: INodeInputSlot[]
