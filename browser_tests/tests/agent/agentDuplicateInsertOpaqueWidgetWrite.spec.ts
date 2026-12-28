@@ -775,7 +775,6 @@ test.describe(
         description:
           'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#discussion_r5066963997',
       })
-      await page.clock.install()
       const prompts = await capturePromptSubmissions(page)
       const topbar = new Topbar(page)
       test.setTimeout(180_000)
@@ -795,17 +794,32 @@ test.describe(
           )
           .find((frame) => frame.type === 'doc_subscribe')
       await expect.poll(resubscribe).toBeDefined()
+      const vector = resubscribe()?.data.state_vector_b64
+      expect(vector, 'doc_subscribe requires state_vector_b64').toBeTruthy()
+      expect(Buffer.from(vector!, 'base64').length).toBeGreaterThan(0)
       handles.socket.send(JSON.stringify(handles.host.subscribed()))
-      handles.socket.send(
-        JSON.stringify(
-          handles.host.catchUp(resubscribe()!.data.state_vector_b64 ?? ''),
-        ),
-      )
+      handles.socket.send(JSON.stringify(handles.host.catchUp(vector!)))
       const start = handles.outboundFrames.length
       const seedInput = handles.vueNodes
         .getNodeLocator(handles.copyBNodeId)
         .getByRole('spinbutton', { name: 'seed', exact: true })
-      const started = await page.evaluate(() => Date.now())
+      // Date controls export expiry, but the sender also retires the edit
+      // after two 10s result timeouts. Defer that timeout past the test
+      // budget only while sending the edit. Leave UI timers running.
+      const started = Date.now()
+      await page.clock.setFixedTime(started)
+      const restoreTimeout = await page.evaluateHandle((budget) => {
+        const original = window.setTimeout
+        window.setTimeout = new Proxy(original, {
+          apply(target, receiver, args) {
+            if (args[1] === 10_000) args[1] = budget
+            return Reflect.apply(target, receiver, args)
+          },
+        })
+        return () => {
+          window.setTimeout = original
+        }
+      }, test.info().timeout)
       await seedInput.fill(String(EDITED_SEED_VALUE))
       await seedInput.blur()
       const seedFrame = () =>
@@ -824,6 +838,7 @@ test.describe(
               ),
           )
       await expect.poll(seedFrame).toBeDefined()
+      await restoreTimeout.evaluate((restore) => restore())
 
       await expect(seedInput).toHaveValue(String(EDITED_SEED_VALUE))
       const saveCopy = async (name: string) => {
@@ -852,6 +867,8 @@ test.describe(
       await expect(held).toBeHidden()
       const sidebar = new WorkflowsSidebarTab(page)
       await sidebar.open()
+      // Advance past the sidebar mount so Vue accepts the context-menu event.
+      await page.clock.setFixedTime(started + 500)
       await sidebar.renameWorkflow(
         sidebar.getPersistedItem('Original'),
         'Renamed',
@@ -869,7 +886,7 @@ test.describe(
       const original = await exportGraph(page, 'confirmed-owner')
       // The pending hold also clears on expiry, so check browser time after download.
       const finished = await page.evaluate(() => Date.now())
-      expect(finished - started).toBeLessThan(30_000)
+      expect(finished - started).toBe(500)
       await expect(held).toBeHidden()
       const verify = async (file: typeof original) => {
         await reopenExport(
