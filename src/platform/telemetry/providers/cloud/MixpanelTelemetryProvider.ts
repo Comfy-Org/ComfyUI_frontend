@@ -146,7 +146,6 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
 
     if (token) {
       try {
-        // Dynamic import to avoid bundling mixpanel in OSS builds
         void import('mixpanel-browser')
           .then((mixpanelModule) => {
             this.mixpanel = mixpanelModule.default
@@ -159,7 +158,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
               hooks: createInviteTokenRedactionHooks(this.mixpanel),
               loaded: () => {
                 this.isInitialized = true
-                this.flushEventQueue() // flush events that were queued while initializing
+                this.flushEventQueue()
                 void whenStoresReady()
                   .then(() => {
                     useCurrentUser().onUserResolved((user) => {
