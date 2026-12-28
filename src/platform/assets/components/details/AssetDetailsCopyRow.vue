@@ -58,7 +58,7 @@ const copied = refAutoReset(false, 1500)
 const copyFailed = ref(false)
 
 const shortValue = computed(() =>
-  value.replace(/^(\w+:)?(.{6}).{2,}(.{4})$/, '$1$2…$3'),
+  value.replace(/^(\w+:)?(.{8}).{2,}(.{12})$/, '$1$2…$3'),
 )
 
 async function copy() {

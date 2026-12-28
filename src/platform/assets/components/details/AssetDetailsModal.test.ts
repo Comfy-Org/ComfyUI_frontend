@@ -1522,11 +1522,13 @@ describe('AssetDetailsModal', () => {
         const open = asset('a.png', { id, hash })
         await renderModal(open, [open])
 
-        expect(info().getByText('0f8fad…950e')).toHaveAttribute('title', id)
-        expect(info().getByText('blake3:ababab…abab')).toHaveAttribute(
+        expect(info().getByText('0f8fad5b…70867728950e')).toHaveAttribute(
           'title',
-          hash,
+          id,
         )
+        expect(
+          info().getByText('blake3:abababab…abababababab'),
+        ).toHaveAttribute('title', hash)
       })
 
       it('leaves out the hash until the asset has one', async () => {
