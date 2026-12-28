@@ -119,6 +119,8 @@ export interface DocOpMinterDeps {
    * flight, or no document is subscribed).
    */
   docInputNames(nodeId: NodeId): readonly (string | undefined)[] | null
+  /** The document endpoint of a grow, once that exact link has arrived. */
+  docGrowSlot?(nodeId: NodeId, linkId: string): number | undefined
   /**
    * The bound document's value for a node's widget. The dynamic-combo
    * selection gate cannot tell a stale document from one that lacks the
@@ -359,11 +361,11 @@ interface PendingPromotedWrite {
 }
 
 interface PendingGrownSlot {
+  key: string
   rootGraphId: string
   nodeId: NodeId
   inputName: string
-  /** The grown input's live index. */
-  inputSlot: number
+  input: INodeInputSlot
   /** How many inputs the document held when the grow was minted. */
   documentInputCount: number
   growLinkId: WireNodeId
@@ -771,6 +773,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   } | null = null
   const pendingAdds = new Map<string, LGraphNode>()
   const pendingGrownSlots = new Map<string, PendingGrownSlot>()
+  const confirmedBlankSlots = new WeakMap<PendingLinkOp, number>()
   const releasedLinkOps = new WeakMap<PendingLinkOp, DeferredLinkInput>()
   const pendingWidgetValues = new Map<string, PendingWidgetValue>()
   const reported = new Set<string>()
@@ -784,19 +787,36 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   let flushScheduled = false
   let detached = false
 
-  // A name is an input's identity, except the empty name: a custom node's
-  // unnamed inputs all read as '', so the live index tells them apart.
+  // A blank name can repeat, and a live index can be reused before the
+  // host confirms the grow. Keep the key stable across both changes.
+  const blankInputIds = new WeakMap<Pick<INodeInputSlot, 'name'>, number>()
+  let nextBlankInputId = 0
+
   function grownSlotKey(
     rootGraphId: string,
     nodeId: NodeId,
-    inputName: string,
-    inputSlot: number,
+    input: Pick<INodeInputSlot, 'name'>,
   ): string {
-    return JSON.stringify(
-      inputName === ''
-        ? [rootGraphId, String(nodeId), inputName, inputSlot]
-        : [rootGraphId, String(nodeId), inputName],
-    )
+    const key = [rootGraphId, String(nodeId), input.name]
+    if (input.name !== '') return JSON.stringify(key)
+    let id = blankInputIds.get(input)
+    if (id === undefined) {
+      id = nextBlankInputId++
+      blankInputIds.set(input, id)
+    }
+    return JSON.stringify([...key, id])
+  }
+
+  function uniqueBlankSlot(
+    node: LGraphNode | undefined | null,
+    input: Pick<INodeInputSlot, 'name'> | undefined,
+  ): number | undefined {
+    if (!node || input?.name !== '') return undefined
+    const inputs = node.inputs
+    const slot = inputs.indexOf(input as INodeInputSlot)
+    return slot >= 0 && inputs.lastIndexOf(input as INodeInputSlot) === slot
+      ? slot
+      : undefined
   }
 
   function addressesGrownInput(
@@ -804,23 +824,27 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     inputName: string,
     inputSlot: number,
   ): boolean {
-    return (
-      state.inputName === inputName &&
-      (inputName !== '' || state.inputSlot === inputSlot)
-    )
+    if (state.inputName !== inputName) return false
+    if (inputName !== '') return true
+    const node = deps.getGraph()?.getNodeById(state.nodeId)
+    return uniqueBlankSlot(node, state.input) === inputSlot
   }
 
-  /**
-   * Whether the bound document has learned the grown input. An empty-named
-   * input counts only once the document gains one past the inputs it held
-   * at the grow, so an existing '' input is not mistaken for it.
-   */
-  function documentHasGrownInput(state: PendingGrownSlot): boolean {
+  // Several blank grows can be in flight. A new blank alone cannot
+  // identify which one arrived, or its document index after a live shift.
+  function confirmedGrowSlot(state: PendingGrownSlot): number | undefined {
     const names = deps.docInputNames(state.nodeId)
-    if (!names) return false
-    return state.inputName === ''
-      ? names.slice(state.documentInputCount).includes('')
-      : names.includes(state.inputName)
+    if (!names) return undefined
+    if (state.inputName !== '') {
+      const slot = names.indexOf(state.inputName)
+      return slot < 0 ? undefined : slot
+    }
+    const slot = deps.docGrowSlot?.(state.nodeId, String(state.growLinkId))
+    return slot !== undefined &&
+      slot >= state.documentInputCount &&
+      names[slot] === ''
+      ? slot
+      : undefined
   }
 
   function widgetValueKey(nodeId: NodeId, widgetName: string): string {
@@ -872,9 +896,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function releaseGrownSlot(state: PendingGrownSlot): boolean {
-    if (!documentHasGrownInput(state)) return false
-    pendingGrownSlots.delete(pendingSlotKey(state))
+    const slot = confirmedGrowSlot(state)
+    if (slot === undefined) return false
+    pendingGrownSlots.delete(state.key)
     for (const deferred of state.deferred) {
+      if (state.inputName === '') confirmedBlankSlots.set(deferred, slot)
       releasedLinkOps.set(deferred, deferredLinkInput(state))
       schedule(deferred)
     }
@@ -899,21 +925,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onWorkflowEditsDropped?.(state.workflowId, deferredLinkInput(state))
   }
 
-  function pendingSlotKey(state: PendingGrownSlot): string {
-    return grownSlotKey(
-      state.rootGraphId,
-      state.nodeId,
-      state.inputName,
-      state.inputSlot,
-    )
-  }
-
   function dropRetargetedGrownSlot(state: PendingGrownSlot): boolean {
     const boundRootGraphId =
       deps.boundRootGraphId() ?? deps.getGraph()?.rootGraph.id ?? null
     if (boundRootGraphId === null || boundRootGraphId === state.rootGraphId)
       return false
-    const key = pendingSlotKey(state)
+    const key = state.key
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
     const sameWorkflow =
@@ -944,7 +961,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function dropExpiredGrownSlot(state: PendingGrownSlot): boolean {
     if (performance.now() - state.since < PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
       return false
-    const key = pendingSlotKey(state)
+    const key = state.key
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
     noteDroppedEdits(state)
@@ -1982,6 +1999,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     )
   }
 
+  function addressConfirmedBlank(
+    entry: PendingLinkOp,
+    confirmed: number,
+    names: DocumentSlotNames | null,
+  ): GraphOperation[] {
+    const { node, input } = entry.target
+    if (names?.[confirmed] !== '' || uniqueBlankSlot(node, input) === undefined)
+      return []
+    return [{ ...entry.operation, to_slot: confirmed }]
+  }
+
   function addressLinkOperation(entry: PendingLinkOp): GraphOperation[] {
     if (entry.kind === 'connect' && entry.interior) {
       const { path, toSlot, link, sourcePending, targetPending } =
@@ -1997,8 +2025,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         },
       ]
     }
+    return addressRootLinkOperation(entry)
+  }
+
+  function addressRootLinkOperation(entry: PendingLinkOp): GraphOperation[] {
     const { target } = entry
     const docNames = deps.docInputNames(target.nodeId)
+    const confirmed = confirmedBlankSlots.get(entry)
+    if (confirmed !== undefined)
+      return addressConfirmedBlank(entry, confirmed, docNames)
     if (entry.kind === 'disconnect') {
       const slot = documentInputIndex(
         docNames,
@@ -2034,12 +2069,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): PendingGrownSlot | undefined {
     if (!target.input) return undefined
     const state = pendingGrownSlots.get(
-      grownSlotKey(
-        rootGraphId,
-        target.nodeId,
-        target.input.name,
-        target.liveSlot,
-      ),
+      grownSlotKey(rootGraphId, target.nodeId, target.input),
     )
     return state && !releaseGrownSlot(state) ? state : undefined
   }
@@ -2059,6 +2089,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): boolean {
     const { target, operation } = entry
     const state = pendingGrownSlotOf(rootGraphId, entry)
+    // A shift can make a pending blank look like an existing document slot.
+    if (state?.inputName === '') return deferToGrownSlot(state, entry)
     const address = addressConnectInput(
       target,
       deps.docInputNames(target.nodeId),
@@ -2073,30 +2105,24 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
     if (state) return deferToGrownSlot(state, entry)
     schedule(entry)
-    pendingGrownSlots.set(
-      grownSlotKey(
-        rootGraphId,
-        target.nodeId,
-        target.input.name,
-        target.liveSlot,
-      ),
-      {
-        rootGraphId,
-        nodeId: target.nodeId,
-        inputName: target.input.name,
-        inputSlot: target.liveSlot,
-        documentInputCount: deps.docInputNames(target.nodeId)?.length ?? 0,
-        growLinkId: operation.link_id,
-        sourceNodeId: toNodeId(String(operation.from_node)),
-        since: performance.now(),
-        sent: false,
-        deferred: [],
-        workflowId:
-          deps.boundRootGraphId() === rootGraphId
-            ? (deps.boundWorkflowId?.() ?? null)
-            : null,
-      },
-    )
+    const key = grownSlotKey(rootGraphId, target.nodeId, target.input)
+    pendingGrownSlots.set(key, {
+      key,
+      rootGraphId,
+      nodeId: target.nodeId,
+      inputName: target.input.name,
+      input: target.input,
+      documentInputCount: deps.docInputNames(target.nodeId)?.length ?? 0,
+      growLinkId: operation.link_id,
+      sourceNodeId: toNodeId(String(operation.from_node)),
+      since: performance.now(),
+      sent: false,
+      deferred: [],
+      workflowId:
+        deps.boundRootGraphId() === rootGraphId
+          ? (deps.boundWorkflowId?.() ?? null)
+          : null,
+    })
     retryGrownSlotsSoon()
     return true
   }
@@ -2111,7 +2137,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (state.sent || state.growLinkId !== linkId)
       return deferToGrownSlot(state, entry)
     pending = pending.filter((queued) => !isQueuedConnect(queued, linkId))
-    pendingGrownSlots.delete(pendingSlotKey(state))
+    pendingGrownSlots.delete(state.key)
     return true
   }
 

@@ -197,8 +197,70 @@ test.describe(
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085
-    test.describe('Duplicate followed by Save As', () => {
+    test.describe('Pending local replacements', () => {
       test.use({ humanOpsHost: 'hold' })
+
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060180966
+      test('keeps the shifted blank replacement through catch-up and clears the unrelated cable', async ({
+        agentConversation: agent,
+        page,
+      }) => {
+        const { saves } = await rebuildTarget(agent, page)
+        agent.pushHostOps([CATCH_UP_BARRIER])
+        await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+        const held = agent.heldHumanOpCount()
+        await page.evaluate(() => {
+          const nodes = window.app!.graph.nodes
+          const sink = nodes.find((n) => Number(n.id) === 2)!
+          if (sink.isSubgraphNode()) throw new Error('unexpected subgraph')
+          sink.addInput('', '*', { widget: { name: '' } })
+          nodes.find((n) => Number(n.id) === 1)!.connect(0, sink, 2)
+        })
+        await expect.poll(() => agent.heldHumanOpCount()).toBeGreaterThan(held)
+        await page.evaluate(() => {
+          const nodes = window.app!.graph.nodes
+          const sink = nodes.find((n) => Number(n.id) === 2)!
+          if (sink.isSubgraphNode()) throw new Error('unexpected subgraph')
+          nodes.find((n) => Number(n.id) === 90)!.connect(0, sink, 2)
+          sink.removeInput(0)
+          sink.addInput('', '*')
+          nodes.find((n) => Number(n.id) === 1)!.connect(0, sink, 2)
+        })
+        const edited = await canvas(page)
+        const replacement = edited.inputLinks[1]
+        expect(edited.inputLinks).toEqual([
+          1,
+          expect.any(Number),
+          expect.any(Number),
+        ])
+        // A reset projects the full document and removes absent cables.
+        const before = agent.subscribeCount()
+        agent.applyOpsOnHostUnsent([
+          {
+            ...CATCH_UP_BARRIER,
+            node_id: 91,
+            node: { ...CATCH_UP_BARRIER.node, id: 91 },
+          },
+        ])
+        agent.sendDocumentReset(agent.conversation.workflow.id)
+        await expect.poll(() => agent.subscribeCount()).toBeGreaterThan(before)
+        await expect.poll(() => canvasHasNode(page, 91)).toBe(true)
+        const expected = [
+          [1, 1, 0, 2, 0],
+          [replacement, 90, 0, 2, 1],
+        ]
+        await expect
+          .poll(() => canvas(page))
+          .toEqual({
+            node2: true,
+            inputLinks: [1, replacement, null],
+            links: expected,
+          })
+        const saved = zComfyWorkflow.parse(
+          JSON.parse(await saveWorkflow(page, saves)),
+        )
+        expect(saved.links.map((link) => link.slice(0, 5))).toEqual(expected)
+      })
 
       test('keeps a deferred replacement on input 1 in both reopened tabs', async ({
         agentConversation: agent,

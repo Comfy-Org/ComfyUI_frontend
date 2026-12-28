@@ -136,6 +136,7 @@ export function retainDocOpMinterForPage(
         !holders.some((workflow) => owner.inputs.isBoundWorkflow(workflow))
       )
     },
+    docGrowSlot: (nodeId, linkId) => session()?.docGrowSlot(nodeId, linkId),
     docInputNames: (nodeId: NodeId) => session()?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
       session()?.docWidgetValue(nodeId, widgetName),
