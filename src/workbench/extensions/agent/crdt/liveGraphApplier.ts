@@ -5930,10 +5930,19 @@ function disconnectInteriorLink(subgraph: Subgraph, live: LLink): void {
       output.disconnect()
     } else subgraph.removeLink(live.id)
   } finally {
-    if (output) prune(output.linkIds)
+    if (output) {
+      prune(output.linkIds)
+      if (!subgraph.links.has(live.id)) subgraph.incrementVersion()
+    }
     if (live.origin_id === SUBGRAPH_INPUT_ID) {
       const input = subgraph.inputs.at(live.origin_slot)
-      if (input) prune(input.linkIds)
+      if (input) {
+        prune(input.linkIds)
+        if (output && !subgraph.links.has(live.id)) {
+          if (!input.linkIds.length) input.disconnect()
+          else input.events.dispatch('input-disconnected', { input })
+        }
+      }
     }
   }
 }

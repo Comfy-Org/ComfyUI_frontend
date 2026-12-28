@@ -3,13 +3,23 @@
 // subgraph interiors, resolved through the document-to-live id pairing.
 import { mint } from '@comfyorg/comfy-multi-player'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
+import {
+  LGraph,
+  LGraphNode,
+  LiteGraph,
+  LLink,
+} from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -484,6 +494,63 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
     LiteGraph.registerNodeType('Pipe', PipeNode)
   })
 
+  function applyDelete(
+    graph: LGraph,
+    subgraph: Subgraph,
+    live: LLink,
+    interiorLinkDeleteRecords?: FrameChanges['interiorLinkDeleteRecords'],
+  ) {
+    const emptied = subgraph.asSerialisable()
+    emptied.links = []
+    const doc = docWith(subgraph.id, [emptied])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    applier.applyChanges(
+      doc,
+      {
+        nodes: new Map(),
+        widgets: new Map(),
+        resyncNodes: new Map(),
+        links: new Set(),
+        interiorDefinitions: new Set([subgraph.id]),
+        interiorLinkDeleteRecords,
+        interiorLinkDeletes: new Map([
+          [subgraph.id, new Set([String(live.id)])],
+        ]),
+      },
+      { actor: 'peer', opIds: [] },
+      'merge',
+    )
+  }
+
+  it('notifies the input when its pass-through link is deleted', () => {
+    const { graph, subgraph } = rootWithHost()
+    subgraph.addInput('in', 'INT')
+    subgraph.addOutput('out', 'INT')
+    const input = subgraph.inputs[0]
+    const live = new LLink(
+      toLinkId(32),
+      'INT',
+      SUBGRAPH_INPUT_ID,
+      0,
+      SUBGRAPH_OUTPUT_ID,
+      0,
+    )
+    subgraph._addLink(live)
+    input.linkIds.push(live.id)
+    subgraph.outputs[0].linkIds.push(live.id)
+    const disconnected = vi.fn()
+    input.events.addEventListener('input-disconnected', disconnected)
+    const version = subgraph._version
+
+    applyDelete(graph, subgraph, live)
+
+    expect(subgraph._version).toBeGreaterThan(version)
+    expect(input.linkIds).toEqual([])
+    expect(subgraph.outputs[0].linkIds).toEqual([])
+    expect(disconnected).toHaveBeenCalledOnce()
+  })
+
   function deleteBoundaryOutput(
     references: number,
     records?: (
@@ -502,27 +569,7 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
     subgraph.outputs[0].linkIds.push(
       ...Array<LinkId>(references - 1).fill(live.id),
     )
-    const emptied = subgraph.asSerialisable()
-    emptied.links = []
-    const doc = docWith(subgraph.id, [emptied])
-    const applier = new LiveGraphApplier({ getGraph: () => graph })
-
-    applier.applyChanges(
-      doc,
-      {
-        nodes: new Map(),
-        widgets: new Map(),
-        resyncNodes: new Map(),
-        links: new Set(),
-        interiorDefinitions: new Set([subgraph.id]),
-        interiorLinkDeleteRecords: records?.(subgraph.id, live.id),
-        interiorLinkDeletes: new Map([
-          [subgraph.id, new Set([String(live.id)])],
-        ]),
-      },
-      { actor: 'peer', opIds: [] },
-      'merge',
-    )
+    applyDelete(graph, subgraph, live, records?.(subgraph.id, live.id))
     return { subgraph, live, changed }
   }
 
