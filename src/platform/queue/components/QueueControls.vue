@@ -6,6 +6,7 @@
     :variant="canInterrupt ? 'destructive' : 'secondary'"
     size="icon"
     :disabled="!canInterrupt"
+    :class="{ 'max-sm:hidden': !canInterrupt }"
     :aria-label="t('menu.interrupt')"
     @click="cancelCurrentJob"
   >
@@ -22,13 +23,20 @@
           ? activeSidebarTabId === 'job-history'
           : queueOverlayExpanded
       "
-      class="px-3"
+      class="px-3 max-sm:gap-1 max-sm:px-1.5"
       data-testid="queue-overlay-toggle"
       @click="toggleQueueOverlay"
       @contextmenu.stop
     >
-      <span class="text-sm font-normal tabular-nums">
+      <i class="icon-[lucide--list] sm:hidden" aria-hidden="true" />
+      <span class="text-sm font-normal tabular-nums max-sm:sr-only">
         {{ activeJobsLabel }}
+      </span>
+      <span
+        class="hidden text-sm font-normal tabular-nums max-sm:inline"
+        aria-hidden="true"
+      >
+        {{ n(activeJobsCount) }}
       </span>
       <Badge
         v-if="activeJobsCount > 0"

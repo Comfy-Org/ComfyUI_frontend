@@ -8,6 +8,7 @@
           cn(
             'workflow-tab group/tab relative h-full min-w-22.5 motion-safe:transition-[flex-shrink] motion-safe:duration-200 motion-safe:ease-out',
             isActiveTab ? 'shrink-0' : 'shrink',
+            isCompactLayout && 'max-w-full',
           )
         "
         v-bind="$attrs"
@@ -101,7 +102,7 @@ import ContextMenuContent from '@comfyorg/design-system/menu/ContextMenuContent'
 import MenuItems from '@comfyorg/design-system/menu/MenuItems'
 import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { ContextMenuRoot, ContextMenuTrigger } from 'reka-ui'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -158,6 +159,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const isCompactLayout = useMediaQuery(
+  '(max-width: 639px), (max-height: 500px) and (pointer: coarse)',
+)
 
 const workspaceStore = useWorkspaceStore()
 const workflowStore = useWorkflowStore()

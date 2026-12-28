@@ -76,6 +76,17 @@ describe('QueueControls', () => {
     expect(sidebarStore.activeSidebarTabId).toBeNull()
   })
 
+  it('keeps the localized active-jobs label accessible on mobile', () => {
+    Object.assign(useQueueStore(), { activeJobsCount: 1234 })
+    renderControls()
+
+    const button = screen.getByTestId('queue-overlay-toggle')
+    expect(button).toHaveAccessibleName(/1,234 active/)
+    expect(
+      screen.getByText('1,234', { selector: '[aria-hidden="true"]' }),
+    ).toBeInTheDocument()
+  })
+
   it('toggles the legacy overlay and reflects its expanded prop', async () => {
     useSettingStore().settingValues['Comfy.Queue.QPOV2'] = false
     const execute = vi

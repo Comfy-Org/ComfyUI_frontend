@@ -199,7 +199,7 @@ onMounted(async () => {
                 cn(
                   'flex h-8 gap-0 rounded-lg font-normal transition-[background-color,color,transform] duration-200',
                   seg.displayActive
-                    ? 'bg-secondary pr-2 pl-2.5 group-data-[state=open]:bg-secondary/80 group-data-[state=open]:shadow-md hover:bg-secondary'
+                    ? 'bg-secondary pr-2 pl-2.5 group-data-[state=open]:bg-secondary/80 group-data-[state=open]:shadow-md hover:bg-secondary max-sm:pr-1.5 max-sm:pl-1.5'
                     : 'w-8 text-muted-foreground hover:bg-secondary hover:text-foreground',
                 )
               "
@@ -212,7 +212,7 @@ onMounted(async () => {
                   cn(
                     'grid transition-[grid-template-columns,opacity] duration-200',
                     seg.displayActive
-                      ? 'ml-1.5 grid-cols-[1fr] opacity-100'
+                      ? 'ml-1.5 grid-cols-[1fr] opacity-100 max-sm:ml-1'
                       : 'grid-cols-[0fr] opacity-0',
                   )
                 "
@@ -222,7 +222,7 @@ onMounted(async () => {
                 >
                   {{ seg.label }}
                   <i
-                    class="ml-1 icon-[lucide--chevron-down] text-muted-foreground"
+                    class="ml-1 icon-[lucide--chevron-down] text-muted-foreground max-sm:hidden"
                     aria-hidden="true"
                   />
                 </span>

@@ -2,7 +2,12 @@
   <ButtonGroup
     class="queue-button-group h-8 rounded-lg bg-secondary group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0"
   >
-    <BatchCountEdit />
+    <div
+      :class="cn('h-full', hasInterruptibleJob && 'max-sm:hidden')"
+      data-testid="batch-count-wrapper"
+    >
+      <BatchCountEdit />
+    </div>
     <Button
       :tooltip="queueButtonTooltip"
       tooltip-side="bottom"
@@ -10,7 +15,8 @@
       size="unset"
       :class="
         cn(
-          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4 group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:shrink group-data-narrow/docked-actionbar:overflow-hidden group-data-narrow/docked-actionbar:px-2',
+          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4 group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:shrink group-data-narrow/docked-actionbar:overflow-hidden group-data-narrow/docked-actionbar:px-2 max-sm:gap-1 max-sm:px-1',
+          hasInterruptibleJob && 'max-sm:rounded-r-lg',
           !paymentRecoveryLock && 'font-light',
           blockedBy && 'opacity-50',
         )
@@ -32,6 +38,7 @@
             cn(
               queueMenuTriggerClass,
               queueMenuTriggerVariantClass[queueMenuTriggerVariant],
+              hasInterruptibleJob && 'max-sm:hidden',
               blockedBy && 'opacity-50',
               'group-data-narrow/docked-actionbar:shrink-0',
             )
@@ -66,6 +73,7 @@ import { useI18n } from 'vue-i18n'
 import { isCloud } from '@/platform/distribution/types'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import BatchCountEdit from '@/platform/queue/components/run/BatchCountEdit.vue'
+import { useInterruptibleJob } from '@/platform/queue/composables/useInterruptibleJob'
 import {
   isInstantMode,
   isInstantRunningMode,
@@ -78,6 +86,8 @@ import { useWorkspaceStore } from '@/stores/workspaceStore'
 
 const workspaceStore = useWorkspaceStore()
 const { mode: queueMode, batchCount } = storeToRefs(useQueueSettingsStore())
+const { interruptibleJobId } = useInterruptibleJob()
+const hasInterruptibleJob = computed(() => interruptibleJobId.value != null)
 const executionErrorStore = useExecutionErrorStore()
 const hasMissingError = computed(
   () => !!executionErrorStore.viewedDiagnostics?.hasMissingError,

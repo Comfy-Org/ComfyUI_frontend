@@ -5,7 +5,9 @@
         class="batch-count h-full group-data-narrow/docked-actionbar:shrink-0"
         :aria-label="t('menu.batchCount')"
       >
-        <div class="flex h-full w-14 overflow-hidden rounded-l-lg bg-secondary">
+        <div
+          class="flex h-full w-14 overflow-hidden rounded-l-lg bg-secondary max-sm:w-7"
+        >
           <input
             ref="batchCountInputRef"
             v-model="batchCountInput"
@@ -18,7 +20,7 @@
             @blur="onInputBlur"
             @keydown.enter.prevent="onInputEnter"
           />
-          <div class="flex h-full w-6 flex-col">
+          <div class="flex h-full w-6 flex-col max-sm:hidden">
             <Button
               variant="secondary"
               size="unset"

@@ -440,6 +440,23 @@ describe('ComfyQueueButton', () => {
     )
   })
 
+  it('hides the batch count and run options on phones while a job can be interrupted', async () => {
+    renderQueueButton()
+    const queueStore = useQueueStore()
+    queueStore.runningTasks = [createTask('run-1', 'in_progress')]
+    await nextTick()
+
+    expect(screen.getByTestId('batch-count-wrapper')).toHaveClass(
+      'max-sm:hidden',
+    )
+    expect(screen.getByTestId('queue-button')).toHaveClass(
+      'max-sm:rounded-r-lg',
+    )
+    expect(screen.getByTestId('queue-mode-menu-trigger')).toHaveClass(
+      'max-sm:hidden',
+    )
+  })
+
   it('disarms instant mode without interrupting even when jobs are active', async () => {
     const { user } = renderQueueButton()
     const queueSettingsStore = useQueueSettingsStore()
