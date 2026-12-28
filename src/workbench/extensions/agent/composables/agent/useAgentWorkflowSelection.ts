@@ -19,8 +19,8 @@ import { useI18n } from 'vue-i18n'
 import { z } from 'zod'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import type { OpenWorkflowFailure } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { CloudWorkflowRecord } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -257,7 +257,7 @@ export function useAgentWorkflowSelection({
   const toast = useToast()
   const {
     refreshCloudWorkflowIds,
-    cloudIdFor,
+    ownCloudIdFor,
     lookUpSavedCloudId,
     cloudWorkflowName,
     nextSaveFilename,
@@ -271,7 +271,7 @@ export function useAgentWorkflowSelection({
     serverWorkflowContent,
   } = resolver
   const editableWorkflowId = computed(() =>
-    selectedTarget.value ? cloudIdFor(selectedTarget.value) : undefined,
+    selectedTarget.value ? ownCloudIdFor(selectedTarget.value) : undefined,
   )
   let composerContextGeneration = 0
 
@@ -299,7 +299,7 @@ export function useAgentWorkflowSelection({
       if (isCurrent()) warnWorkflowSelectionFailed(detail)
       return undefined
     }
-    const needsSave = () => tab.isTemporary && cloudIdFor(tab) === undefined
+    const needsSave = () => tab.isTemporary && ownCloudIdFor(tab) === undefined
     try {
       if (needsSave()) {
         if (!(await refreshCloudWorkflowIds())) return fail()
@@ -315,11 +315,11 @@ export function useAgentWorkflowSelection({
         }
       }
       if (!isCurrent()) return
-      let workflowId = cloudIdFor(tab)
+      let workflowId = ownCloudIdFor(tab)
       if (workflowId === undefined) {
         if (!(await refreshCloudWorkflowIds())) return fail()
         if (!isCurrent()) return
-        workflowId = cloudIdFor(tab) ?? (await lookUpSavedCloudId(tab))
+        workflowId = ownCloudIdFor(tab) ?? (await lookUpSavedCloudId(tab))
         if (!isCurrent()) return
       }
       if (workflowId === undefined) warnWorkflowUnavailable()
@@ -342,6 +342,19 @@ export function useAgentWorkflowSelection({
   function rekeySavingReference(from: string, to: string): void {
     if (savingReferenceDraftKey.value === from)
       savingReferenceDraftKey.value = to
+  }
+
+  /**
+   * A Save As copy carries its source's chat under the source's ID until it is
+   * confirmed. Rebinding its path to its own ID would drop that record.
+   */
+  function carriesSourceChat(tab: ComfyWorkflow, workflowId: string): boolean {
+    const carried = bindingStore.workflowIdFor(tab.path)
+    return (
+      carried !== undefined &&
+      carried !== workflowId &&
+      bindingStore.followsSaveAs(carried)
+    )
   }
 
   async function onSelectWorkflowReference(
@@ -372,7 +385,8 @@ export function useAgentWorkflowSelection({
         workflowReferences.value.some(({ id }) => id === workflowId)
       )
         return undefined
-      bindingStore.bind(workflowId, tab.path)
+      if (!carriesSourceChat(tab, workflowId))
+        bindingStore.bind(workflowId, tab.path)
       return {
         id: workflowId,
         name: cloudWorkflowName(tab),

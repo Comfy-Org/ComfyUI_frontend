@@ -36,11 +36,11 @@ const PARTIAL_LABEL = enMessages.agent.toolPartialScript
 
 async function expectLabelWithinRow(
   row: Locator,
+  text: string,
   minLines: number,
 ): Promise<void> {
   const layout = await row
-    .locator('span')
-    .first()
+    .getByText(text, { exact: true })
     .evaluate((label) => {
       const style = getComputedStyle(label)
       const box = label.getBoundingClientRect()
@@ -85,7 +85,11 @@ test.describe('partial script edits (BE-28327)', { tag: '@cloud' }, () => {
     await test.step('inspect the script outcome', async () => {
       await agentPanel.openWorkSummary()
       await expect(agentPanel.activityRows).toHaveText([PARTIAL_LABEL])
-      await expectLabelWithinRow(agentPanel.activityRows.first(), 2)
+      await expectLabelWithinRow(
+        agentPanel.activityRows.first(),
+        PARTIAL_LABEL,
+        2,
+      )
     })
   })
 

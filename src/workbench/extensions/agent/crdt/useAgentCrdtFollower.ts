@@ -1094,6 +1094,10 @@ function startAgentCrdtFollower(
     const pendingWorkflowIds = [...senders].flatMap(([workflowId, sender]) =>
       workflowId !== null && sender.pending() > 0 ? [workflowId] : [],
     )
+    const pendingBatchWorkflowIds = [...senders].flatMap(
+      ([workflowId, sender]) =>
+        workflowId === null ? [] : Array(sender.pending()).fill(workflowId),
+    )
     const waitingWorkflowIds = pendingWorkflowIds.filter(
       (id) => id !== rebindingWorkflowId,
     )
@@ -1102,7 +1106,11 @@ function startAgentCrdtFollower(
       ...workflowsWithUnsentIntent.keys(),
       ...unresolvedEdits.keys(),
     ])
-    recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
+    recordUnsyncedHumanOps(
+      tabId,
+      workflowsWithUnsyncedOps,
+      pendingBatchWorkflowIds,
+    )
   }
   let rebindTimer: ReturnType<typeof setTimeout> | undefined
   function finishRebind() {
@@ -2035,7 +2043,9 @@ function startAgentCrdtFollower(
     const current = subscribedWorkflowId.value
     pausePreviousSender(null)
     const hasWorkAwaitingReturn = (workflowId: string): boolean =>
-      heldSenders.has(workflowId) || projection.hasPendingFailure(workflowId)
+      heldSenders.has(workflowId) ||
+      projection.hasPendingFailure(workflowId) ||
+      pendingProjectionFrames.has(workflowId)
     if (
       current !== null &&
       ((next === previousWorkflowId && next === current) ||
