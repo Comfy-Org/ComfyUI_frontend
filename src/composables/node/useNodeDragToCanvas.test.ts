@@ -339,6 +339,7 @@ describe('useNodeDragToCanvas', () => {
           level: 'error'
         }
       )
+      expect(mockReportError).toHaveBeenCalledTimes(1)
     })
 
     it('bounds node and widget identifiers independently', () => {
@@ -427,8 +428,18 @@ describe('useNodeDragToCanvas', () => {
         }
       )
       expect(mockReportError).toHaveBeenCalledTimes(1)
+    })
 
-      mockReportError.mockClear()
+    it('reports one add failure when the drag includes widget values', () => {
+      mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
+        left: 0,
+        right: 500,
+        top: 0,
+        bottom: 500
+      })
+      mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
+
+      const { startDrag } = useNodeDragToCanvas()
       startDrag(mockNodeDef, { widgetValues: { ckpt_name: 'model' } })
       document.dispatchEvent(
         new PointerEvent('pointerup', { clientX: 250, clientY: 250 })
@@ -439,6 +450,7 @@ describe('useNodeDragToCanvas', () => {
           context: expect.objectContaining({ has_widget_values: true })
         })
       )
+      expect(mockReportError).toHaveBeenCalledTimes(1)
     })
 
     it('should not call selectItems when graph returns no node', () => {
@@ -639,6 +651,7 @@ describe('useNodeDragToCanvas', () => {
       startDrag(mockNodeDef, { mode: 'native' })
 
       fireDrag(250, 250)
+      expect(mockReportError).not.toHaveBeenCalled()
       // dragend supplies a bad position (the Firefox bug); the tracked one
       // from the last drag event should win.
       handleNativeDrop(1505, 102)
