@@ -22,6 +22,7 @@ import { cloneDeep } from 'es-toolkit/compat'
 
 import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { noteGraphEdit } from '@/lib/litegraph/src/graphEdits'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -148,6 +149,7 @@ export function insertItems(
   const { graph } = canvas
   if (!graph) throw new NullGraphError()
   const previousSelection = [...canvas.selectedItems]
+  noteGraphEdit(graph)
   graph.beforeChange()
   canvas.emitBeforeChange()
 

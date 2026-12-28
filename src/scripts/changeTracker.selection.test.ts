@@ -175,6 +175,19 @@ test.for(['pasteSelection', 'duplicateSelection'] as const)(
   },
 )
 
+test('duplicating only non-clonable nodes records a callback property change', async () => {
+  const { first, second, tracker } = await selectionGraph()
+  first.clonable = second.clonable = false
+  first.onGraphConfigured = () => first.setProperty('touched', true)
+
+  useSelectionOperations().duplicateSelection()
+
+  expect(tracker.undoQueue).toHaveLength(1)
+  expect(tracker.activeState.nodes[0].properties).toMatchObject({
+    touched: true,
+  })
+})
+
 test('a group whose insertion throws is rolled back', async () => {
   const { graph, canvas } = await selectionGraph()
   const group = new LGraphGroup('Copied group')
