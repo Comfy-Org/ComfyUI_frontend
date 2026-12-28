@@ -2,7 +2,7 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -223,6 +223,55 @@ describe('MediaLightbox', () => {
     await user.click(screen.getByLabelText('Close'))
 
     expect(screen.queryByText('Text failed to load')).not.toBeInTheDocument()
+  })
+
+  it('steps from an image to the model slot and then to the next image', async () => {
+    const user = userEvent.setup()
+    const allGalleryItems: AugmentedResultItem[] = [
+      mockGalleryItems[0],
+      {
+        ...mockGalleryItems[1],
+        filename: 'robot.glb',
+        mediaType: '3D',
+        url: 'robot.glb',
+      },
+      mockGalleryItems[2],
+    ]
+    render(
+      defineComponent({
+        setup() {
+          const activeIndex = ref(0)
+          return () =>
+            h(
+              MediaLightbox,
+              {
+                allGalleryItems,
+                activeIndex: activeIndex.value,
+                'onUpdate:activeIndex': (index: number) =>
+                  (activeIndex.value = index),
+              },
+              {
+                model: ({ item }: { item: AugmentedResultItem }) =>
+                  h('canvas', { role: 'img', 'aria-label': item.filename }),
+              },
+            )
+        },
+      }),
+      { global: { plugins: [i18n] } },
+    )
+
+    expect(screen.getByRole('img', { name: 'image1.jpg' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.queryByRole('img', { name: 'robot.glb' })).toBeVisible()
+    expect(
+      screen.queryByRole('img', { name: 'image1.jpg' }),
+    ).not.toBeInTheDocument()
+
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('img', { name: 'image3.jpg' })).toBeVisible()
+    expect(
+      screen.queryByRole('img', { name: 'robot.glb' }),
+    ).not.toBeInTheDocument()
   })
 
   describe('media routing', () => {

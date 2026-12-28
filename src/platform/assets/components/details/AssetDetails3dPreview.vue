@@ -18,8 +18,9 @@ import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
 import { useLoad3dViewer } from '@/extensions/core/load3d/composables/useLoad3dViewer'
 
-const { src } = defineProps<{
+const { src, saveThumbnail = true } = defineProps<{
   src: string
+  saveThumbnail?: boolean
 }>()
 
 const viewer = useLoad3dViewer()
@@ -29,7 +30,7 @@ useResizeObserver(container, () => viewer.handleResize())
 
 onMounted(() => {
   if (container.value)
-    void viewer.initializeStandaloneViewer(container.value, src)
+    void viewer.initializeStandaloneViewer(container.value, src, saveThumbnail)
 })
 
 onBeforeUnmount(() => viewer.cleanup())

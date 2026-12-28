@@ -61,6 +61,11 @@
               v-else-if="isTextResult(activeItem)"
               :result="activeItem"
             />
+            <slot
+              v-else-if="is3DResult(activeItem) && $slots.model"
+              name="model"
+              :item="activeItem"
+            />
           </KeepAlive>
         </template>
       </div>
@@ -83,6 +88,7 @@
 <script setup lang="ts">
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
+  is3DResult,
   isAudioResult,
   isImageResult,
   isTextResult,

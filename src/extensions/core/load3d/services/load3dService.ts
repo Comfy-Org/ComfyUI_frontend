@@ -53,6 +53,7 @@ type UseLoad3dViewerFn = (node?: LGraphNode) => {
   initializeStandaloneViewer: (
     containerRef: HTMLElement,
     modelUrl: string,
+    saveThumbnail?: boolean,
   ) => Promise<void>
   cleanup: () => void
   handleResize: () => void

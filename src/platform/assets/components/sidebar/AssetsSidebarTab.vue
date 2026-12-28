@@ -125,7 +125,17 @@
   <MediaLightbox
     v-model:active-index="galleryActiveIndex"
     :all-gallery-items="galleryItems"
-  />
+  >
+    <template #model="{ item }">
+      <div class="h-[calc(100dvh-8rem)] w-[calc(100vw-8rem)]">
+        <AssetDetails3dPreview
+          :key="resultItemUrl(item)"
+          :src="resultItemUrl(item)"
+          :save-thumbnail="false"
+        />
+      </div>
+    </template>
+  </MediaLightbox>
   <AssetDetailsModal
     :asset="assetDetails.asset.value"
     :assets="detailsAssets"
@@ -168,6 +178,7 @@ import {
 } from '@vueuse/core'
 import {
   computed,
+  defineAsyncComponent,
   onMounted,
   onUnmounted,
   ref,
@@ -215,7 +226,10 @@ import { openDedicatedViewer } from '@/platform/assets/integration/openDedicated
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { getAssetContentId } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getAssetContentId,
+  getAssetViewUrl,
+} from '@/platform/assets/utils/assetUrlUtil'
 import {
   assetToResultItem,
   isHostedInDetailsModal,
@@ -233,6 +247,7 @@ import {
   isPreviewableMediaType,
 } from '@/utils/formatUtil'
 import { WrappedList } from '@/utils/pagedList'
+import { resultItemUrl } from '@/utils/resultItemUrl'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
 const { t } = useI18n()
@@ -589,8 +604,18 @@ watch(galleryActiveIndex, (index) => {
   }
 })
 
+const AssetDetails3dPreview = defineAsyncComponent(
+  () =>
+    import('@/platform/assets/components/details/AssetDetails3dPreview.vue'),
+)
+
 const galleryItems = computed<AugmentedResultItem[]>(() =>
-  previewableVisibleAssets.value.map(assetToResultItem),
+  previewableVisibleAssets.value.map((asset) => {
+    const item = assetToResultItem(asset)
+    return item.mediaType === '3D'
+      ? { ...item, url: getAssetViewUrl(asset) }
+      : item
+  }),
 )
 
 function opensInDetailsModal(asset: AssetItem): boolean {
@@ -812,7 +837,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         visible:
           isPreviewableMediaType(getMediaTypeFromFilename(asset.name)) ||
           isHdrImageFilename(asset.name),
-        command: () => handleZoomClick(asset),
+        command: () => handleInspectAsset(asset),
       },
       {
         label: t('mediaAsset.actions.insertAsNodeInWorkflow'),
@@ -936,7 +961,11 @@ const handleZoomClick = async (asset: AssetItem) => {
     return
   }
 
-  if (openDedicatedViewer(asset)) return
+  if (
+    getMediaTypeFromFilename(asset.name) !== '3D' &&
+    openDedicatedViewer(asset)
+  )
+    return
 
   const mediaType = getMediaTypeFromFilename(asset.name)
   if (!isPreviewableMediaType(mediaType)) {
@@ -950,6 +979,17 @@ const handleZoomClick = async (asset: AssetItem) => {
   if (index !== -1) {
     galleryActiveIndex.value = index
   }
+}
+
+const handleInspectAsset = async (asset: AssetItem) => {
+  if (
+    getMediaTypeFromFilename(asset.name) === '3D' &&
+    !opensInDetailsModal(asset)
+  ) {
+    if (await ensureProjectAssetAvailable(asset)) openDedicatedViewer(asset)
+    return
+  }
+  await handleZoomClick(asset)
 }
 
 const enterFolderView = async (asset: AssetItem) => {
