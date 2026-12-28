@@ -417,9 +417,11 @@ describe('TabErrors.vue', () => {
 
     const card = screen.getByTestId('error-card-ask-agent')
     expect(card).toHaveTextContent('Ask agent')
+    expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
     await user.click(card)
 
-    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledTimes(1)
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenLastCalledWith({
       button_id: 'error_tab_ask_agent_card_clicked',
       element_group: 'errors_panel',
     })
@@ -427,6 +429,12 @@ describe('TabErrors.vue', () => {
     const footer = screen.getByTestId('errors-footer-ask-agent')
     expect(footer).toHaveTextContent('Ask agent about 1 issue')
     await user.click(footer)
+
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledTimes(2)
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenLastCalledWith({
+      button_id: 'error_tab_ask_agent_all_clicked',
+      element_group: 'errors_panel',
+    })
 
     expect(askAgentMock.askAgentAboutIssues).toHaveBeenCalledTimes(2)
     expect(askAgentMock.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
@@ -474,8 +482,11 @@ describe('TabErrors.vue', () => {
     expect(screen.getByTestId('errors-footer-ask-agent')).toHaveTextContent(
       'Ask agent about all 2 issues',
     )
+    expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
     await user.click(screen.getByTestId('errors-footer-ask-agent'))
-    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
+    expect(
+      useTelemetry()?.trackUiButtonClicked,
+    ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'error_tab_ask_agent_all_clicked',
       element_group: 'errors_panel',
     })
@@ -578,7 +589,9 @@ describe('TabErrors.vue', () => {
     )
     vi.spyOn(api, 'getLogs').mockResolvedValue('')
     const mockCopy = vi.fn()
-    vi.mocked(useCopyToClipboard).mockReturnValue({ copyToClipboard: mockCopy })
+    vi.mocked(useCopyToClipboard).mockReturnValue({
+      copyToClipboard: mockCopy,
+    })
 
     const { user } = renderComponent((pinia) => {
       useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
