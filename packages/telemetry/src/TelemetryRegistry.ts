@@ -755,6 +755,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackAgentWorkflowApplied?.(metadata))
   }
 
+  trackCmpSchemaMismatch(): void {
+    this.dispatch((provider) => provider.trackCmpSchemaMismatch?.())
+  }
+
   trackAgentGraphProjection(metadata: AgentGraphProjectionMetadata): void {
     this.dispatch((provider) => provider.trackAgentGraphProjection?.(metadata))
   }

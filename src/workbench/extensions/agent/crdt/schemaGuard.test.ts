@@ -6,6 +6,11 @@ import { setAssertReporter } from '@/base/assert'
 
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
+const trackCmpSchemaMismatch = vi.hoisted(() => vi.fn())
+vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
+  useTelemetry: () => ({ trackCmpSchemaMismatch }),
+}))
+
 function docAtVersion(version: unknown): Y.Doc {
   const doc = new Y.Doc()
   // Simulating the HOST side of the wire: a foreign writer sets meta through
@@ -15,6 +20,25 @@ function docAtVersion(version: unknown): Y.Doc {
 }
 
 describe('assertReadableSchema (KA-11, fail-closed on read)', () => {
+  it('reports a refusal without passing the rejected value to telemetry', () => {
+    trackCmpSchemaMismatch.mockClear()
+    assertReadableSchema(docAtVersion(SCHEMA_VERSION))
+    expect(trackCmpSchemaMismatch).not.toHaveBeenCalled()
+    expect(() => assertReadableSchema(docAtVersion('unexpected'))).toThrow(
+      FollowerSchemaError,
+    )
+    expect(trackCmpSchemaMismatch.mock.calls).toEqual([[]])
+  })
+
+  it('preserves the refusal if telemetry fails', () => {
+    trackCmpSchemaMismatch.mockImplementationOnce(() => {
+      throw new Error('observer')
+    })
+    expect(() => assertReadableSchema(docAtVersion(99))).toThrow(
+      FollowerSchemaError,
+    )
+  })
+
   it('accepts a doc the shared package minted at the build version', () => {
     const doc = mint({ nodes: [], links: [] }, { types: {} })
     expect(() => assertReadableSchema(doc)).not.toThrow()
