@@ -68,8 +68,20 @@ interface MetricDef {
 }
 
 const REPORTED_METRICS: MetricDef[] = [
-  { key: 'frameDurationMs', label: 'avg frame time', unit: 'ms' },
-  { key: 'p95FrameDurationMs', label: 'p95 frame time', unit: 'ms' },
+  // Frame times sit at the 16.7ms vsync cap with near-zero history variance,
+  // so sub-millisecond shifts would otherwise flag at huge z-scores.
+  {
+    key: 'frameDurationMs',
+    label: 'avg frame time',
+    unit: 'ms',
+    minAbsDelta: 1,
+  },
+  {
+    key: 'p95FrameDurationMs',
+    label: 'p95 frame time',
+    unit: 'ms',
+    minAbsDelta: 1,
+  },
   { key: 'layoutDurationMs', label: 'layout duration', unit: 'ms' },
   {
     key: 'styleRecalcDurationMs',
