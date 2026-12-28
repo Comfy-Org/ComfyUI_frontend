@@ -21,13 +21,13 @@ class MediaCacheService {
   private readonly maxAge: number
   private cleanupInterval: number | null = null
   private urlRefCount = new Map<string, number>()
+  private readonly destroyOnUnload = () => this.destroy()
 
   constructor(options: MediaCacheOptions = {}) {
     this.maxSize = options.maxSize ?? 100
-    this.maxAge = options.maxAge ?? 30 * 60 * 1000 // 30 minutes
-
-    // Start cleanup interval
+    this.maxAge = options.maxAge ?? 30 * 60 * 1000
     this.startCleanupInterval()
+    window.addEventListener('beforeunload', this.destroyOnUnload)
   }
 
   private startCleanupInterval() {
@@ -36,7 +36,7 @@ class MediaCacheService {
       () => {
         this.cleanup()
       },
-      5 * 60 * 1000
+      5 * 60 * 1000,
     )
   }
 
@@ -105,7 +105,7 @@ class MediaCacheService {
     entry = {
       src,
       isLoading: true,
-      lastAccessed: Date.now()
+      lastAccessed: Date.now(),
     }
 
     // Update cache with loading entry
@@ -120,7 +120,7 @@ class MediaCacheService {
           src,
           error: true,
           isLoading: false,
-          lastAccessed: Date.now()
+          lastAccessed: Date.now(),
         }
         this.cache.set(src, errorEntry)
         return errorEntry
@@ -135,7 +135,7 @@ class MediaCacheService {
         blob,
         objectUrl,
         isLoading: false,
-        lastAccessed: Date.now()
+        lastAccessed: Date.now(),
       }
 
       this.cache.set(src, updatedEntry)
@@ -148,7 +148,7 @@ class MediaCacheService {
         src,
         error: true,
         isLoading: false,
-        lastAccessed: Date.now()
+        lastAccessed: Date.now(),
       }
 
       this.cache.set(src, errorEntry)
@@ -193,6 +193,7 @@ class MediaCacheService {
   }
 
   destroy() {
+    window.removeEventListener('beforeunload', this.destroyOnUnload)
     if (this.cleanupInterval) {
       clearInterval(this.cleanupInterval)
       this.cleanupInterval = null
@@ -201,8 +202,15 @@ class MediaCacheService {
   }
 }
 
-// Global instance
 let mediaCacheInstance: MediaCacheService | null = null
+
+/** Destroys the shared media cache, releasing its unload listener and cleanup interval. */
+export function disposeMediaCache() {
+  mediaCacheInstance?.destroy()
+  mediaCacheInstance = null
+}
+
+import.meta.hot?.dispose(disposeMediaCache)
 
 export function useMediaCache(options?: MediaCacheOptions) {
   if (!mediaCacheInstance) {
@@ -220,15 +228,6 @@ export function useMediaCache(options?: MediaCacheOptions) {
     clearCache,
     acquireUrl,
     releaseUrl,
-    cache: mediaCacheInstance.cache
+    cache: mediaCacheInstance.cache,
   }
-}
-
-// Cleanup on page unload
-if (typeof window !== 'undefined') {
-  window.addEventListener('beforeunload', () => {
-    if (mediaCacheInstance) {
-      mediaCacheInstance.destroy()
-    }
-  })
 }

@@ -2,9 +2,10 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
-import type { ComponentProps } from 'vue-component-type-helpers'
+import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 
 import VideoEditPanel from './VideoEditPanel.vue'
 
@@ -42,28 +43,46 @@ const i18n = createI18n({
         fileSizeBytes: '{count} B',
         fileSizeKilobytes: '{count} KB',
         fileSizeMegabytes: '{count} MB',
-        noVideoSource: 'Select or connect a video to preview and edit'
+        noVideoSource: 'Select or connect a video to preview and edit',
       },
       imageCrop: {
         ratio: 'Ratio',
         custom: 'Custom',
         lockRatio: 'Lock ratio',
-        unlockRatio: 'Unlock ratio'
-      }
-    }
-  }
+        unlockRatio: 'Unlock ratio',
+      },
+    },
+  },
 })
 
 function stub(testId: string) {
   return defineComponent({
-    setup: () => () => h('div', { 'data-testid': testId })
+    setup: () => () => h('div', { 'data-testid': testId }),
+  })
+}
+
+function emitter(testId: string, event: string, payload?: unknown) {
+  return defineComponent({
+    emits: [event],
+    setup:
+      (_, { emit }) =>
+      () =>
+        h('button', {
+          'data-testid': testId,
+          onClick: () => emit(event, payload),
+        }),
   })
 }
 
 type PanelProps = ComponentProps<typeof VideoEditPanel>
 
-function renderPanel(props: Partial<PanelProps> = {}) {
+function renderPanel(
+  props: Partial<PanelProps> = {},
+  stubs: Record<string, ReturnType<typeof defineComponent>> = {},
+  slots: Record<string, () => ReturnType<typeof h>> = {},
+) {
   return render(VideoEditPanel, {
+    slots,
     props: {
       features: ['trim', 'crop'],
       videoUrl: '/api/view?filename=clip.mp4',
@@ -76,23 +95,90 @@ function renderPanel(props: Partial<PanelProps> = {}) {
       width: 1920,
       height: 1080,
       loading: false,
-      ...props
+      ...props,
     } as PanelProps,
     global: {
       plugins: [i18n],
-      directives: { tooltip: {} },
       stubs: {
         VideoFilmstripTrim: stub('stub-filmstrip'),
         VideoCropOverlay: stub('stub-crop-overlay'),
-        WidgetInputNumberInput: stub('stub-number-input'),
+        ScrubableNumberInput: stub('stub-number-input'),
         WidgetBoundingBox: stub('stub-bounding-box'),
-        Loader: stub('stub-loader')
-      }
-    }
+        Loader: stub('stub-loader'),
+        ...stubs,
+      },
+    },
   })
 }
 
 describe('VideoEditPanel', () => {
+  it.for([
+    {
+      stub: 'VideoCropOverlay',
+      component: emitter('edit', 'editEnd'),
+      expected: [],
+    },
+    {
+      stub: 'VideoFilmstripTrim',
+      component: emitter('edit', 'editEnd'),
+      expected: [],
+    },
+    {
+      stub: 'WidgetBoundingBox',
+      component: emitter('edit', 'editEnd', 'width'),
+      expected: ['crop:width'],
+    },
+  ])(
+    'forwards the end of a $stub edit as editEnd $expected',
+    async ({ stub, component, expected }) => {
+      const { emitted } = renderPanel({}, { [stub]: component })
+
+      await userEvent.click(screen.getByTestId('edit'))
+
+      expect(emitted('editEnd')).toEqual([expected])
+    },
+  )
+
+  it('reports trim frame inputs with a merge key per frame', async () => {
+    const { emitted } = renderPanel(
+      { features: ['trim'] },
+      { ScrubableNumberInput: emitter('frame-input', 'update:modelValue', 5) },
+    )
+    const [start, end] = screen.getAllByTestId('frame-input')
+
+    await userEvent.click(start)
+    await userEvent.click(end)
+
+    expect(emitted('editEnd')).toEqual([['trim:start'], ['trim:end']])
+  })
+
+  it('edits the trim window through its labelled frame inputs, evaluating math', async () => {
+    const { emitted } = renderPanel(
+      { features: ['trim'], startFrame: 10, endFrame: 90 },
+      { ScrubableNumberInput: ScrubableNumberInput },
+    )
+
+    const start = screen.getByRole('spinbutton', { name: 'Start Frame' })
+    await userEvent.clear(start)
+    await userEvent.type(start, '20+5{Enter}')
+
+    expect(screen.getByRole('spinbutton', { name: 'End Frame' })).toHaveValue(
+      '90',
+    )
+    expect(emitted('update:startFrame')).toEqual([[25]])
+    expect(emitted('editEnd')).toEqual([['trim:start']])
+  })
+
+  it('renders the history slot in the playback controls', () => {
+    renderPanel(
+      {},
+      {},
+      { history: () => h('div', { 'data-testid': 'history' }) },
+    )
+
+    expect(screen.getByTestId('history')).toBeTruthy()
+  })
+
   it('shows an empty state without a video source', () => {
     renderPanel({ videoUrl: undefined, hasSource: false })
 
@@ -128,7 +214,7 @@ describe('VideoEditPanel', () => {
     const retries: number[] = []
     renderPanel({
       error: 'load-failed',
-      onRetry: () => retries.push(1)
+      onRetry: () => retries.push(1),
     } as Partial<PanelProps>)
 
     expect(screen.getByTestId('video-preview-error')).toBeTruthy()
@@ -165,7 +251,7 @@ describe('VideoEditPanel', () => {
     renderPanel({
       features: ['trim'],
       startFrame: 0,
-      endFrame: 99
+      endFrame: 99,
     })
 
     expect(screen.getByText('10s / 10s')).toBeTruthy()
@@ -194,7 +280,7 @@ describe('VideoEditPanel', () => {
 
     expect(screen.getByTestId('video-playback-controls')).toBeTruthy()
     expect(screen.getByTestId('playback-timecode').textContent.trim()).toBe(
-      '0:00 / 0:10'
+      '0:00 / 0:10',
     )
     expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
   })
@@ -206,7 +292,7 @@ describe('VideoEditPanel', () => {
       startFrame: 30,
       endFrame: 60,
       playheadFrame: 89,
-      'onUpdate:playheadFrame': (value: number) => updates.push(value)
+      'onUpdate:playheadFrame': (value: number) => updates.push(value),
     } as Partial<PanelProps>)
 
     const slider = await screen.findByRole('slider')
@@ -222,7 +308,7 @@ describe('VideoEditPanel', () => {
     renderPanel({
       features: ['crop'],
       playheadFrame: 89,
-      'onUpdate:playheadFrame': (value: number) => updates.push(value)
+      'onUpdate:playheadFrame': (value: number) => updates.push(value),
     } as Partial<PanelProps>)
 
     const slider = await screen.findByRole('slider')
@@ -235,7 +321,7 @@ describe('VideoEditPanel', () => {
   it('requests native fullscreen on the video element', async () => {
     renderPanel()
 
-    const video = screen.getByTestId('video-preview') as HTMLVideoElement
+    const video = screen.getByTestId<HTMLVideoElement>('video-preview')
     video.requestFullscreen = vi.fn().mockResolvedValue(undefined)
 
     await userEvent.click(screen.getByTestId('playback-fullscreen'))

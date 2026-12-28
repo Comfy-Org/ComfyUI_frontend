@@ -1,0 +1,48 @@
+import Badge from '@comfyorg/design-system/badge/Badge'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+
+describe('Badge', () => {
+  it('requires a remove label only when removable', () => {
+    type Props = InstanceType<typeof Badge>['$props']
+
+    expectTypeOf<Record<string, never>>().toExtend<Props>()
+    expectTypeOf<{ removable: false }>().toExtend<Props>()
+    expectTypeOf<{
+      removable: true
+      removeLabel: string
+    }>().toExtend<Props>()
+    expectTypeOf<{ removable: true }>().not.toExtend<Props>()
+  })
+
+  it('renders its content', () => {
+    render(Badge, {
+      props: { variant: 'badge' },
+      slots: { default: '12' },
+    })
+
+    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('emits remove from a removable chip', async () => {
+    const user = userEvent.setup()
+    const onRemove = vi.fn()
+    render(Badge, {
+      props: {
+        variant: 'chip',
+        removable: true,
+        onRemove,
+        removeLabel: 'Remove',
+      },
+      slots: { default: 'Filter' },
+    })
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Remove' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(onRemove).toHaveBeenCalledOnce()
+  })
+})

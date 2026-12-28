@@ -8,7 +8,7 @@ describe('distributeSpace', () => {
     const requests: SpaceRequest[] = [
       { minSize: 100 },
       { minSize: 100 },
-      { minSize: 100 }
+      { minSize: 100 },
     ]
     expect(distributeSpace(300, requests)).toEqual([100, 100, 100])
   })
@@ -21,7 +21,7 @@ describe('distributeSpace', () => {
   it('should respect maximum sizes', () => {
     const requests: SpaceRequest[] = [
       { minSize: 100, maxSize: 150 },
-      { minSize: 100 }
+      { minSize: 100 },
     ]
     expect(distributeSpace(400, requests)).toEqual([150, 250])
   })

@@ -1,6 +1,8 @@
+import assert from 'node:assert/strict'
+
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
@@ -9,37 +11,37 @@ test.describe('Vue Node Selection', { tag: '@vue-nodes' }, () => {
   const modifiers = [
     { key: 'Control', name: 'ctrl' },
     { key: 'Shift', name: 'shift' },
-    { key: 'Meta', name: 'meta' }
+    { key: 'Meta', name: 'meta' },
   ] as const
 
   for (const { key: modifier, name } of modifiers) {
     test(`should allow selecting multiple nodes with ${name}+click`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.getByText('Load Checkpoint').click()
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(1)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
       await comfyPage.page.getByText('Empty Latent Image').click({
-        modifiers: [modifier]
+        modifiers: [modifier],
       })
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(2)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(2)
 
       await comfyPage.page.getByText('KSampler').click({
-        modifiers: [modifier]
+        modifiers: [modifier],
       })
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(3)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(3)
     })
 
     test(`should allow de-selecting nodes with ${name}+click`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.getByText('Load Checkpoint').click()
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(1)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
       await comfyPage.page.getByText('Load Checkpoint').click({
-        modifiers: [modifier]
+        modifiers: [modifier],
       })
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(0)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
     })
   }
 
@@ -51,7 +53,7 @@ test.describe('Vue Node Selection', { tag: '@vue-nodes' }, () => {
 
     await comfyPage.canvas.press('Control+a')
 
-    await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(initialCount)
+    await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(initialCount)
   })
 
   test('should select pinned node without dragging', async ({ comfyPage }) => {
@@ -67,20 +69,20 @@ test.describe('Vue Node Selection', { tag: '@vue-nodes' }, () => {
     const pinIndicator = checkpointNode.locator(PIN_INDICATOR)
     await expect(pinIndicator).toBeVisible()
 
-    await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(1)
+    await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
     const initialPos = await checkpointNodeHeader.boundingBox()
-    if (!initialPos) throw new Error('Failed to get header position')
+    assert(initialPos, 'Failed to get header position')
 
     await comfyPage.canvasOps.dragAndDrop(
       { x: initialPos.x + 10, y: initialPos.y + 10 },
-      { x: initialPos.x + 100, y: initialPos.y + 100 }
+      { x: initialPos.x + 100, y: initialPos.y + 100 },
     )
 
     await expect
       .poll(async () => await checkpointNodeHeader.boundingBox())
       .toEqual(initialPos)
 
-    await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(1)
+    await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
   })
 })

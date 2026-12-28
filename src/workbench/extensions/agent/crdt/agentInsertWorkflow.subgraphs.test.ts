@@ -13,31 +13,35 @@ import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
   Op,
-  WidgetCatalog
+  WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest'
 import * as Y from 'yjs'
 
 import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toNodeId } from '@/types/nodeId'
-import type { WidgetValue } from '@/types/simplifiedWidget'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
-import { inertPlacementPort } from './__fixtures__/inertPlacementPort'
 import { FollowerDoc } from './followerDoc'
-import { createGraphMutations } from './graphMutations'
 
 class NumberWidgetNode extends LGraphNode {
   constructor() {
@@ -54,7 +58,7 @@ class ComboWidgetNode extends LGraphNode {
     const input = this.addInput('mode', 'STRING')
     input.widget = { name: 'mode' }
     this.addWidget('combo', 'mode', 'fixed', () => {}, {
-      values: ['fixed', 'randomize']
+      values: ['fixed', 'randomize'],
     })
   }
 }
@@ -75,7 +79,7 @@ class DualWidgetNode extends LGraphNode {
     const modeInput = this.addInput('mode', 'STRING')
     modeInput.widget = { name: 'mode' }
     this.addWidget('combo', 'mode', 'fixed', () => {}, {
-      values: ['fixed', 'randomize']
+      values: ['fixed', 'randomize'],
     })
     const stepsInput = this.addInput('steps', 'NUMBER')
     stepsInput.widget = { name: 'steps' }
@@ -88,8 +92,8 @@ const CATALOG: WidgetCatalog = {
     'number-widget': { widget_order: ['value'] },
     'combo-widget': { widget_order: ['mode'] },
     'toggle-widget': { widget_order: ['enabled'] },
-    'dual-widget': { widget_order: ['mode', 'steps'] }
-  }
+    'dual-widget': { widget_order: ['mode', 'steps'] },
+  },
 }
 
 beforeEach(() => {
@@ -102,7 +106,7 @@ beforeEach(() => {
 let opSeq = 0
 function insertOp(
   workflow: InsertWorkflowOp['workflow'],
-  opId?: string
+  opId?: string,
 ): InsertWorkflowOp {
   opSeq += 1
   return {
@@ -111,7 +115,7 @@ function insertOp(
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
-    workflow
+    workflow,
   }
 }
 
@@ -121,7 +125,7 @@ function setWidgetOp(
   nodeId: string | number,
   widget: string,
   value: unknown,
-  valueIndex: number
+  valueIndex: number,
 ): Op {
   return {
     op_id: opId.padEnd(32, '0'),
@@ -132,21 +136,13 @@ function setWidgetOp(
     node_id: nodeId,
     widget,
     value,
-    promoted: { value_index: valueIndex, host_widgets_values: [value] }
+    promoted: { value_index: valueIndex, host_widgets_values: [value] },
   } as unknown as Op
 }
 
 function bindProjection(workflowId: string, graph: LGraph) {
   const follower = new FollowerDoc()
-  const projection = new AgentCrdtProjection(
-    createGraphMutations({
-      getScope: () => graphScopeOf(graph),
-      layout: { createNode: () => {}, deleteNodes: () => {} },
-      placement: inertPlacementPort
-    }),
-    () => graph,
-    () => follower.doc
-  )
+  const projection = new AgentCrdtProjection(() => graph)
   projection.bind(workflowId, follower)
   onTestFinished(() => {
     projection.destroy()
@@ -161,9 +157,8 @@ function bindProjection(workflowId: string, graph: LGraph) {
       seq: ++seq,
       update,
       actor: 'agent:test',
-      opIds
-    })
-    projection.reconcileLiveGraph(workflowId)
+      opIds,
+    }).applied
     return committed
   }
   return deliver
@@ -171,24 +166,21 @@ function bindProjection(workflowId: string, graph: LGraph) {
 
 function findSubgraphInstances(graph: LGraph): SubgraphNode[] {
   return graph._nodes.filter(
-    (node): node is SubgraphNode => node instanceof SubgraphNode
+    (node): node is SubgraphNode => node instanceof SubgraphNode,
   )
 }
 
 function serializeBlueprint(graph: LGraph): InsertWorkflowOp['workflow'] {
   return JSON.parse(
-    JSON.stringify(graph.serialize())
+    JSON.stringify(graph.serialize()),
   ) as InsertWorkflowOp['workflow']
 }
 
-/**
- * A subgraph host's `widgets_values` is a named record when it promotes
- * named widgets, even though `LGraphNode`'s general type only declares the
- * positional-array shape `ISerialisedNode` uses. Read it through this one
- * narrow accessor rather than asserting at every call site.
- */
+/** The host's live promoted widgets, by name. */
 function promotedWidgetValues(node: SubgraphNode): Record<string, unknown> {
-  return node.widgets_values as unknown as Record<string, unknown>
+  return Object.fromEntries(
+    node.widgets.map((widget) => [widget.name, widget.value]),
+  )
 }
 
 describe('insert_workflow materializes subgraphs correctly', () => {
@@ -205,7 +197,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const blueprintGraph = new LGraph()
     const subgraphA = createTestSubgraph({
       rootGraph: blueprintGraph,
-      inputs: [{ name: 'value', type: 'NUMBER' }]
+      inputs: [{ name: 'value', type: 'NUMBER' }],
     })
     blueprintGraph.subgraphs.set(subgraphA.id, subgraphA)
     const leafA = LiteGraph.createNode('number-widget')!
@@ -218,7 +210,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
 
     const subgraphB = createTestSubgraph({
       rootGraph: blueprintGraph,
-      inputs: [{ name: 'value', type: 'NUMBER' }]
+      inputs: [{ name: 'value', type: 'NUMBER' }],
     })
     blueprintGraph.subgraphs.set(subgraphB.id, subgraphB)
     const leafB = LiteGraph.createNode('number-widget')!
@@ -235,7 +227,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     onTestFinished(() => hostDoc.destroy())
     const op = insertOp(workflow)
     expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-nested-definitions', graph)
@@ -244,7 +236,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const instances = findSubgraphInstances(graph)
     expect(instances).toHaveLength(2)
     expect(
-      new Set(instances.map((i) => promotedWidgetValues(i).value))
+      new Set(instances.map((i) => promotedWidgetValues(i).value)),
     ).toEqual(new Set([11, 22]))
     // Each instance resolved to its OWN definition, not a shared/confused one.
     expect(instances[0].subgraph).not.toBe(instances[1].subgraph)
@@ -257,7 +249,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const blueprintGraph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph: blueprintGraph,
-      inputs: [{ name: 'value', type: 'NUMBER' }]
+      inputs: [{ name: 'value', type: 'NUMBER' }],
     })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
     const interior = LiteGraph.createNode('number-widget')!
@@ -277,10 +269,10 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const insert = insertOp(workflow)
     let vector = Y.encodeStateVector(hostDoc)
     expect(applyOps(hostDoc, [insert], CATALOG).outcomes).toEqual([
-      { op_id: insert.op_id, outcome: 'applied' }
+      { op_id: insert.op_id, outcome: 'applied' },
     ])
     expect(
-      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [insert.op_id])
+      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [insert.op_id]),
     ).toBe(true)
 
     const [instance] = findSubgraphInstances(graph)
@@ -296,13 +288,13 @@ describe('insert_workflow materializes subgraphs correctly', () => {
       String(instance.id),
       'value',
       42,
-      0
+      0,
     )
     expect(applyOps(hostDoc, [write], CATALOG).outcomes).toEqual([
-      { op_id: write.op_id, outcome: 'applied' }
+      { op_id: write.op_id, outcome: 'applied' },
     ])
     expect(deliver(Y.encodeStateAsUpdate(hostDoc, vector), [write.op_id])).toBe(
-      true
+      true,
     )
 
     expect(graph._nodes.find((n) => n.id === instance.id)).toBe(instance)
@@ -321,28 +313,31 @@ describe('insert_workflow materializes subgraphs correctly', () => {
       rootGraph: blueprintGraph,
       inputs: [
         { name: 'mode', type: 'STRING' },
-        { name: 'steps', type: 'NUMBER' }
-      ]
+        { name: 'steps', type: 'NUMBER' },
+      ],
     })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
+    const [modeInput, stepsInput] = subgraph.inputs
     const comboInterior = LiteGraph.createNode('combo-widget')!
     comboInterior.id = toNodeId(8)
     subgraph.add(comboInterior)
-    subgraph.inputNode.slots[0].connect(comboInterior.inputs[0], comboInterior)
+    modeInput.connect(comboInterior.inputs[0], comboInterior)
     const numberInterior = LiteGraph.createNode('number-widget')!
     numberInterior.id = toNodeId(9)
     subgraph.add(numberInterior)
-    subgraph.inputNode.slots[1].connect(
-      numberInterior.inputs[0],
-      numberInterior
-    )
+    stepsInput.connect(numberInterior.inputs[0], numberInterior)
     const host = createTestSubgraphNode(subgraph, { id: 1 })
     blueprintGraph.add(host)
     const modeWidget = host.widgets.find((w) => w.name === 'mode')
     const stepsWidget = host.widgets.find((w) => w.name === 'steps')
-    if (!modeWidget || !stepsWidget) {
-      throw new Error('blueprint host missing an expected promoted widget')
-    }
+    assert.exists(
+      modeWidget,
+      'blueprint host missing an expected promoted widget',
+    )
+    assert.exists(
+      stepsWidget,
+      'blueprint host missing an expected promoted widget',
+    )
     modeWidget.value = 'randomize'
     stepsWidget.value = 77
 
@@ -351,7 +346,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     onTestFinished(() => hostDoc.destroy())
     const op = insertOp(workflow)
     expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-dual-promoted', graph)
@@ -359,11 +354,9 @@ describe('insert_workflow materializes subgraphs correctly', () => {
 
     const [instance] = findSubgraphInstances(graph)
     expect(instance).toBeDefined()
-    // Read through the host's keyed `widgets_values` rather than the live
-    // `widgets` array: both promoted values land here correctly.
     expect(promotedWidgetValues(instance)).toEqual({
       mode: 'randomize',
-      steps: 77
+      steps: 77,
     })
   })
 
@@ -375,7 +368,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
       const blueprintGraph = new LGraph()
       const subgraph = createTestSubgraph({
         rootGraph: blueprintGraph,
-        inputs: [{ name: 'value', type: 'NUMBER' }]
+        inputs: [{ name: 'value', type: 'NUMBER' }],
       })
       blueprintGraph.subgraphs.set(subgraph.id, subgraph)
       const interior = LiteGraph.createNode('number-widget')!
@@ -396,19 +389,19 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const opA = insertOp(makeWorkflow(1), 'insert-subgraph-collision-a')
     let vector = Y.encodeStateVector(hostDoc)
     expect(applyOps(hostDoc, [opA], CATALOG).outcomes[0]?.outcome).toBe(
-      'applied'
+      'applied',
     )
     expect(deliver(Y.encodeStateAsUpdate(hostDoc, vector), [opA.op_id])).toBe(
-      true
+      true,
     )
 
     const opB = insertOp(makeWorkflow(2), 'insert-subgraph-collision-b')
     vector = Y.encodeStateVector(hostDoc)
     expect(applyOps(hostDoc, [opB], CATALOG).outcomes[0]?.outcome).toBe(
-      'applied'
+      'applied',
     )
     expect(deliver(Y.encodeStateAsUpdate(hostDoc, vector), [opB.op_id])).toBe(
-      true
+      true,
     )
 
     const instances = findSubgraphInstances(graph)
@@ -416,7 +409,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const [first, second] = instances
     expect(first.id).not.toBe(second.id)
     expect(
-      new Set([first.widgets[0]?.value, second.widgets[0]?.value])
+      new Set([first.widgets[0]?.value, second.widgets[0]?.value]),
     ).toEqual(new Set([1, 2]))
   })
 
@@ -427,7 +420,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const blueprintGraph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph: blueprintGraph,
-      inputs: [{ name: 'value', type: 'NUMBER' }]
+      inputs: [{ name: 'value', type: 'NUMBER' }],
     })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
     const interior = LiteGraph.createNode('number-widget')!
@@ -447,7 +440,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     onTestFinished(() => hostDoc.destroy())
     const op = insertOp(workflow)
     expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-multi-instance', graph)
@@ -456,7 +449,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const instances = findSubgraphInstances(graph)
     expect(instances).toHaveLength(2)
     expect(
-      new Set(instances.map((instance) => instance.widgets[0]?.value))
+      new Set(instances.map((instance) => instance.widgets[0]?.value)),
     ).toEqual(new Set([100, 200]))
   })
 
@@ -467,12 +460,12 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     function makeWorkflow(
       nodeType: string,
       hostId: number,
-      value: WidgetValue
+      value: WidgetValue,
     ) {
       const blueprintGraph = new LGraph()
       const subgraph = createTestSubgraph({
         rootGraph: blueprintGraph,
-        inputs: [{ name: 'v', type: '*' }]
+        inputs: [{ name: 'v', type: '*' }],
       })
       blueprintGraph.subgraphs.set(subgraph.id, subgraph)
       const interior = LiteGraph.createNode(nodeType)!
@@ -492,28 +485,28 @@ describe('insert_workflow materializes subgraphs correctly', () => {
 
     const firstOp = insertOp(
       makeWorkflow('toggle-widget', 1, true),
-      'insert-coexist-first'
+      'insert-coexist-first',
     )
     let vector = Y.encodeStateVector(hostDoc)
     expect(applyOps(hostDoc, [firstOp], CATALOG).outcomes[0]?.outcome).toBe(
-      'applied'
+      'applied',
     )
     expect(
-      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [firstOp.op_id])
+      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [firstOp.op_id]),
     ).toBe(true)
     const [firstInstance] = findSubgraphInstances(graph)
     expect(promotedWidgetValues(firstInstance)).toEqual({ v: true })
 
     const secondOp = insertOp(
       makeWorkflow('combo-widget', 2, 'randomize'),
-      'insert-coexist-second'
+      'insert-coexist-second',
     )
     vector = Y.encodeStateVector(hostDoc)
     expect(applyOps(hostDoc, [secondOp], CATALOG).outcomes[0]?.outcome).toBe(
-      'applied'
+      'applied',
     )
     expect(
-      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [secondOp.op_id])
+      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [secondOp.op_id]),
     ).toBe(true)
 
     const instances = findSubgraphInstances(graph)
@@ -522,7 +515,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const stillFirst = instances.find((i) => i.id === firstInstance.id)
     const other = instances.find((i) => i.id !== firstInstance.id)
     expect(stillFirst && promotedWidgetValues(stillFirst)).toEqual({
-      v: true
+      v: true,
     })
     expect(other && promotedWidgetValues(other)).toEqual({ v: 'randomize' })
   })
@@ -534,7 +527,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const blueprintGraph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph: blueprintGraph,
-      inputs: [{ name: 'value', type: 'NUMBER' }]
+      inputs: [{ name: 'value', type: 'NUMBER' }],
     })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
     const interior = LiteGraph.createNode('number-widget')!
@@ -554,10 +547,10 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const insert = insertOp(workflow)
     let vector = Y.encodeStateVector(hostDoc)
     expect(applyOps(hostDoc, [insert], CATALOG).outcomes).toEqual([
-      { op_id: insert.op_id, outcome: 'applied' }
+      { op_id: insert.op_id, outcome: 'applied' },
     ])
     expect(
-      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [insert.op_id])
+      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [insert.op_id]),
     ).toBe(true)
 
     const [instance] = findSubgraphInstances(graph)
@@ -574,13 +567,13 @@ describe('insert_workflow materializes subgraphs correctly', () => {
       String(instance.id),
       'value',
       42,
-      0
+      0,
     )
     expect(applyOps(hostDoc, [toB], CATALOG).outcomes).toEqual([
-      { op_id: toB.op_id, outcome: 'applied' }
+      { op_id: toB.op_id, outcome: 'applied' },
     ])
     expect(deliver(Y.encodeStateAsUpdate(hostDoc, vector), [toB.op_id])).toBe(
-      true
+      true,
     )
     expect(instance.widgets[0]?.value).toBe(42)
     if (promotedWidgetId) {
@@ -595,13 +588,13 @@ describe('insert_workflow materializes subgraphs correctly', () => {
       String(instance.id),
       'value',
       5,
-      0
+      0,
     )
     expect(applyOps(hostDoc, [backToA], CATALOG).outcomes).toEqual([
-      { op_id: backToA.op_id, outcome: 'applied' }
+      { op_id: backToA.op_id, outcome: 'applied' },
     ])
     expect(
-      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [backToA.op_id])
+      deliver(Y.encodeStateAsUpdate(hostDoc, vector), [backToA.op_id]),
     ).toBe(true)
     expect(graph._nodes.find((n) => n.id === instance.id)).toBe(instance)
     expect(instance.widgets[0]?.value).toBe(5)
@@ -617,7 +610,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const blueprintGraph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph: blueprintGraph,
-      inputs: [{ name: 'enabled', type: 'BOOLEAN' }]
+      inputs: [{ name: 'enabled', type: 'BOOLEAN' }],
     })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
     const interior = LiteGraph.createNode('toggle-widget')!
@@ -633,7 +626,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     onTestFinished(() => hostDoc.destroy())
     const op = insertOp(workflow)
     expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-toggle-promoted', graph)
@@ -642,7 +635,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const [instance] = findSubgraphInstances(graph)
     expect(instance).toBeDefined()
     expect(promotedWidgetValues(instance)).toEqual({
-      enabled: true
+      enabled: true,
     })
   })
 
@@ -653,11 +646,11 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const blueprintGraph = new LGraph()
     const subgraphB = createTestSubgraph({
       rootGraph: blueprintGraph,
-      inputs: [{ name: 'value', type: 'NUMBER' }]
+      inputs: [{ name: 'value', type: 'NUMBER' }],
     })
     blueprintGraph.subgraphs.set(subgraphB.id, subgraphB)
     const leafB = LiteGraph.createNode('number-widget')
-    if (!leafB) throw new Error('Failed to create number-widget node')
+    assert.exists(leafB, 'Failed to create number-widget node')
     leafB.id = toNodeId(90)
     subgraphB.add(leafB)
     subgraphB.inputNode.slots[0].connect(leafB.inputs[0], leafB)
@@ -666,7 +659,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     blueprintGraph.subgraphs.set(subgraphA.id, subgraphA)
     const interiorHostB = createTestSubgraphNode(subgraphB, {
       parentGraph: subgraphA,
-      id: 91
+      id: 91,
     })
     interiorHostB.widgets[0].value = 42
     subgraphA.add(interiorHostB)
@@ -681,7 +674,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     onTestFinished(() => hostDoc.destroy())
     const op = insertOp(workflow)
     expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-nested-subgraph-instance', graph)
@@ -692,13 +685,13 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const [rootInstance] = rootInstances
 
     const interiorInstances = rootInstance.subgraph.nodes.filter(
-      (node): node is SubgraphNode => node instanceof SubgraphNode
+      (node): node is SubgraphNode => node instanceof SubgraphNode,
     )
     expect(interiorInstances).toHaveLength(1)
     const [interiorInstance] = interiorInstances
     expect(interiorInstance.has_errors).not.toBe(true)
     expect(interiorInstance.widgets.map((widget) => widget.name)).toEqual([
-      'value'
+      'value',
     ])
     expect(interiorInstance.widgets[0]?.value).toBe(42)
   })

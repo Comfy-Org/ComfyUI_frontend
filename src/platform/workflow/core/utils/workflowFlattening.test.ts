@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import type { FlattenableWorkflowNode } from '@/platform/workflow/core/utils/workflowFlattening'
+import type {
+  FlattenableSubgraphDefinition,
+  FlattenableWorkflowNode,
+} from '@/platform/workflow/core/utils/workflowFlattening'
 import {
   buildSubgraphExecutionPaths,
+  collectReachableSubgraphDefinitions,
   collectSubgraphDefinitions,
-  flattenWorkflowNodes
+  flattenWorkflowNodes,
+  parseFlattenableSubgraphDefinitions,
 } from '@/platform/workflow/core/utils/workflowFlattening'
 
 function node(id: number, type: string): FlattenableWorkflowNode {
@@ -14,15 +19,15 @@ function node(id: number, type: string): FlattenableWorkflowNode {
 function subgraphDef(
   id: string,
   nodes: FlattenableWorkflowNode[],
-  nestedDefs: unknown[] = []
-) {
+  nestedDefs: FlattenableSubgraphDefinition[] = [],
+): FlattenableSubgraphDefinition & { inputNode: object; outputNode: object } {
   return {
     id,
     name: id,
     nodes,
     definitions: { subgraphs: nestedDefs },
     inputNode: {},
-    outputNode: {}
+    outputNode: {},
   }
 }
 
@@ -30,8 +35,8 @@ describe('collectSubgraphDefinitions', () => {
   it('collects mutually cyclic definitions once', () => {
     const defA = subgraphDef('def-A', [])
     const defB = subgraphDef('def-B', [])
-    defA.definitions.subgraphs = [defB]
-    defB.definitions.subgraphs = [defA]
+    defA.definitions = { subgraphs: [defB] }
+    defB.definitions = { subgraphs: [defA] }
 
     const ids = collectSubgraphDefinitions([defA]).map(({ id }) => id)
     expect(ids).toHaveLength(2)
@@ -39,17 +44,65 @@ describe('collectSubgraphDefinitions', () => {
   })
 })
 
+describe('collectReachableSubgraphDefinitions', () => {
+  it('returns only definitions the root graph instantiates', () => {
+    const used = subgraphDef('used', [node(2, 'KSampler')])
+    const orphan = subgraphDef('orphan', [node(3, 'StaleLoader')])
+
+    const ids = collectReachableSubgraphDefinitions(
+      [node(1, 'used')],
+      [used, orphan],
+    ).map(({ id }) => id)
+
+    expect(ids).toEqual(['used'])
+  })
+
+  it('visits a definition reused at every level once', () => {
+    let visits = 0
+    const levels = 24
+    const defs = Array.from({ length: levels }, (_, level) => {
+      const inner =
+        level + 1 < levels
+          ? [node(1, `level-${level + 1}`), node(2, `level-${level + 1}`)]
+          : []
+      return {
+        ...subgraphDef(`level-${level}`, []),
+        get nodes() {
+          visits++
+          return inner
+        },
+      }
+    })
+
+    const reached = collectReachableSubgraphDefinitions(
+      [node(1, 'level-0'), node(2, 'level-0')],
+      defs,
+    )
+
+    expect(reached).toHaveLength(levels)
+    expect(visits).toBeLessThan(levels * 4)
+  })
+
+  it('stops on self-referential definitions', () => {
+    const selfRef = subgraphDef('self', [node(5, 'self')])
+
+    expect(
+      collectReachableSubgraphDefinitions([node(1, 'self')], [selfRef]),
+    ).toHaveLength(1)
+  })
+})
+
 describe('buildSubgraphExecutionPaths', () => {
   it('returns empty map when there are no subgraph definitions', () => {
     expect(buildSubgraphExecutionPaths([node(5, 'SomeNode')], [])).toEqual(
-      new Map()
+      new Map(),
     )
   })
 
   it('returns empty map when no root node matches a subgraph type', () => {
     const def = subgraphDef('def-A', [])
     expect(
-      buildSubgraphExecutionPaths([node(5, 'UnrelatedNode')], [def])
+      buildSubgraphExecutionPaths([node(5, 'UnrelatedNode')], [def]),
     ).toEqual(new Map())
   })
 
@@ -59,11 +112,14 @@ describe('buildSubgraphExecutionPaths', () => {
       name: 'def-A',
       nodes: [null],
       inputNode: {},
-      outputNode: {}
+      outputNode: {},
     }
 
     expect(
-      buildSubgraphExecutionPaths([node(5, 'def-A')], [malformedDef])
+      buildSubgraphExecutionPaths(
+        [node(5, 'def-A')],
+        parseFlattenableSubgraphDefinitions([malformedDef]),
+      ),
     ).toEqual(new Map())
   })
 
@@ -77,7 +133,7 @@ describe('buildSubgraphExecutionPaths', () => {
     const def = subgraphDef('def-A', [])
     const result = buildSubgraphExecutionPaths(
       [node(5, 'def-A'), node(10, 'def-A')],
-      [def]
+      [def],
     )
     expect(result.get('def-A')).toEqual(['5', '10'])
   })
@@ -87,7 +143,7 @@ describe('buildSubgraphExecutionPaths', () => {
     const outerDef = subgraphDef('def-A', [node(70, 'def-B')])
     const result = buildSubgraphExecutionPaths(
       [node(5, 'def-A')],
-      [outerDef, innerDef]
+      [outerDef, innerDef],
     )
     expect(result.get('def-A')).toEqual(['5'])
     expect(result.get('def-B')).toEqual(['5:70'])
@@ -111,7 +167,7 @@ describe('buildSubgraphExecutionPaths', () => {
 describe('flattenWorkflowNodes', () => {
   it('returns root nodes when no subgraphs exist', () => {
     const result = flattenWorkflowNodes({
-      nodes: [node(1, 'KSampler'), node(2, 'CLIPLoader')]
+      nodes: [node(1, 'KSampler'), node(2, 'CLIPLoader')],
     })
 
     expect(result).toHaveLength(2)
@@ -128,9 +184,9 @@ describe('flattenWorkflowNodes', () => {
       nodes: [node(5, 'def-A')],
       definitions: {
         subgraphs: [
-          subgraphDef('def-A', [node(10, 'Inner'), node(20, 'Inner2')])
-        ]
-      }
+          subgraphDef('def-A', [node(10, 'Inner'), node(20, 'Inner2')]),
+        ],
+      },
     })
 
     expect(result).toHaveLength(3)
@@ -147,10 +203,10 @@ describe('flattenWorkflowNodes', () => {
             name: 'def-A',
             nodes: [null],
             inputNode: {},
-            outputNode: {}
-          }
-        ]
-      }
+            outputNode: {},
+          },
+        ],
+      },
     })
 
     expect(result.map((n) => n.id)).toEqual([5])
@@ -159,13 +215,13 @@ describe('flattenWorkflowNodes', () => {
   it('skips malformed nested subgraph definitions', () => {
     const outerDef = {
       ...subgraphDef('def-A', [node(10, 'def-B')]),
-      definitions: { subgraphs: { length: 1 } }
+      definitions: { subgraphs: { length: 1 } },
     }
     const result = flattenWorkflowNodes({
       nodes: [node(5, 'def-A')],
       definitions: {
-        subgraphs: [outerDef]
-      }
+        subgraphs: [outerDef],
+      },
     })
 
     expect(result.map((n) => n.id)).toEqual([5, '5:10'])
@@ -177,8 +233,8 @@ describe('flattenWorkflowNodes', () => {
     const result = flattenWorkflowNodes({
       nodes: [node(5, 'def-A')],
       definitions: {
-        subgraphs: [outerDef]
-      }
+        subgraphs: [outerDef],
+      },
     })
 
     expect(result.map((n) => n.id)).toEqual([5, '5:10', '5:10:3'])
@@ -189,8 +245,8 @@ describe('flattenWorkflowNodes', () => {
     const result = flattenWorkflowNodes({
       nodes: [node(5, 'def-A')],
       definitions: {
-        subgraphs: [cyclicDef]
-      }
+        subgraphs: [cyclicDef],
+      },
     })
 
     expect(result.map((n) => n.id)).toEqual([5, '5:70'])
@@ -202,8 +258,8 @@ describe('flattenWorkflowNodes', () => {
     const result = flattenWorkflowNodes({
       nodes: [node(5, 'def-A')],
       definitions: {
-        subgraphs: [defA, defB]
-      }
+        subgraphs: [defA, defB],
+      },
     })
 
     expect(result.map((n) => n.id)).toEqual([5, '5:70', '5:70:80'])

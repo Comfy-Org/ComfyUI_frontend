@@ -44,14 +44,26 @@
   "Comfy_BrowseTemplates": {
     "label": "Şablonlara Gözat"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Get Düğümlerini Adlandırılmış Bağlantılara Dönüştür"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Kopyala"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Tuval Bağlantı Görünürlüğünü Döngüsel Olarak Değiştir"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Seçili Öğeleri Sil"
   },
+  "Comfy_Canvas_DeleteSelectedLinks": {
+    "label": "Seçili Bağlantıları Sil"
+  },
   "Comfy_Canvas_FitView": {
     "label": "Görünümü seçili düğümlere sığdır"
+  },
+  "Comfy_Canvas_HideSelectedLinks": {
+    "label": "Seçili Bağlantıları Gizle"
   },
   "Comfy_Canvas_Lock": {
     "label": "Tuvali Kilitle"
@@ -83,6 +95,12 @@
   "Comfy_Canvas_SelectAll": {
     "label": "Tümünü Seç"
   },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Seçili Düğümlerin Çıktılarını Adlandırılmış Bağlantılara Dönüştür"
+  },
+  "Comfy_Canvas_ShowSelectedLinks": {
+    "label": "Seçili Bağlantıları Göster"
+  },
   "Comfy_Canvas_ToggleLinkVisibility": {
     "label": "Tuval Bağlantı Görünürlüğünü Aç/Kapat"
   },
@@ -97,6 +115,9 @@
   },
   "Comfy_Canvas_ToggleSelectedNodes_Collapse": {
     "label": "Seçili Düğümleri Daralt/Genişlet"
+  },
+  "Comfy_Canvas_ToggleSelectedNodes_Links": {
+    "label": "Seçili Düğümlerde Bağlantıları Gizle/Göster"
   },
   "Comfy_Canvas_ToggleSelectedNodes_Mute": {
     "label": "Seçili Düğümleri Sessize Al/Sesi Aç"
@@ -136,6 +157,9 @@
   },
   "Comfy_ExportWorkflowAPI": {
     "label": "İş Akışını Dışa Aktar (API Formatı)"
+  },
+  "Comfy_ExportWorkflowImage": {
+    "label": "İş Akışı Görüntüsünü Dışa Aktar"
   },
   "Comfy_Graph_ConvertToSubgraph": {
     "label": "Seçimi Alt Grafiğe Dönüştür"
@@ -229,6 +253,12 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "Yeni Boş İş Akışı"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Başlangıç ekranı aramasına odaklan"
+  },
+  "Comfy_Onboarding_Replay": {
+    "label": "Başlangıç Tanıtımını Yeniden Oynat"
   },
   "Comfy_OpenClipspace": {
     "label": "Clipspace"

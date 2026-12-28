@@ -14,7 +14,7 @@ export function openTypeformDialog({
   typeformId,
   title,
   hiddenFields,
-  key
+  key,
 }: TypeformDialogOptions) {
   useDialogStore().showDialog({
     key: key ?? `typeform-${typeformId}`,
@@ -22,8 +22,7 @@ export function openTypeformDialog({
     component: TypeformDialogContent,
     props: { typeformId, hiddenFields },
     dialogComponentProps: {
-      renderer: 'reka',
-      size: 'lg'
-    }
+      size: 'lg',
+    },
   })
 }

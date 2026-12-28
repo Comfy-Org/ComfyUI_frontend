@@ -1,16 +1,20 @@
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue'
-
 import type { MaybeRefOrGetter, Ref, WatchStopHandle } from 'vue'
-import type { NodeLocatorId } from '@/types/nodeIdentification'
 
 export interface SelectedNode {
   id: string
   locatorId?: NodeLocatorId
+  address?: string
+  hostPath?: readonly string[]
   title: string
 }
 
 export function selectedNodeKey(node: SelectedNode): string {
-  return node.locatorId ?? node.id
+  if (node.hostPath) return JSON.stringify([node.hostPath, node.id])
+  if (node.address !== undefined && node.address !== node.id)
+    return JSON.stringify([node.locatorId ?? node.id, node.address])
+  return JSON.stringify([node.locatorId ?? node.id])
 }
 
 export interface UseCanvasSelectionOptions {
@@ -20,10 +24,11 @@ export interface UseCanvasSelectionOptions {
   isLive: MaybeRefOrGetter<boolean>
   enabled?: MaybeRefOrGetter<boolean>
   isTracking?: MaybeRefOrGetter<boolean>
-  isPaused?: MaybeRefOrGetter<boolean>
   scope?: MaybeRefOrGetter<string | null>
   dismissedSignature?: Ref<string | null>
   retainStagedNode?: (node: SelectedNode) => boolean
+  /** User additions from canvas tracking or a mention, never draft restoration. */
+  onNodesAdded?: () => void
 }
 
 function signature(scope: string | null, nodes: SelectedNode[]): string {
@@ -46,10 +51,17 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
       ...staged.value.filter(
         (node) =>
           options.retainStagedNode?.(node) &&
-          !selectedKeys.has(selectedNodeKey(node))
+          !selectedKeys.has(selectedNodeKey(node)),
       ),
-      ...nodes
+      ...nodes,
     ]
+  }
+
+  function stageUserSelection(nodes: SelectedNode[]): void {
+    const previousKeys = new Set(staged.value.map(selectedNodeKey))
+    if (nodes.some((node) => !previousKeys.has(selectedNodeKey(node))))
+      options.onNodesAdded?.()
+    staged.value = nodes
   }
 
   watch(
@@ -70,12 +82,10 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
           [
             toValue(options.isLive),
             toValue(options.isTracking ?? true),
-            toValue(options.isPaused ?? false),
             toValue(options.scope ?? null),
-            toValue(options.selection)
+            toValue(options.selection),
           ] as const,
-        ([isLive, isTracking, isPaused, scope, nodes]) => {
-          if (isPaused) return
+        ([isLive, isTracking, scope, nodes]) => {
           if (!isLive) {
             if (options.retainWhenNotLive) return
             staged.value = []
@@ -101,12 +111,12 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
           if (sig === consumedSig.value || sig === stagedSig.value) return
           consumedSig.value = null
           stagedSig.value = sig
-          staged.value = projectedNodes
+          stageUserSelection(projectedNodes)
         },
-        { immediate: true, deep: true, flush: 'sync' }
+        { immediate: true, deep: true, flush: 'sync' },
       )
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
 
   if (getCurrentScope()) onScopeDispose(() => stopSelectionWatch?.())
@@ -138,7 +148,7 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
       staged.value.some((tag) => selectedNodeKey(tag) === selectedNodeKey(node))
     )
       return
-    staged.value = [...staged.value, node]
+    stageUserSelection([...staged.value, node])
   }
 
   function replace(nodes: SelectedNode[]): void {

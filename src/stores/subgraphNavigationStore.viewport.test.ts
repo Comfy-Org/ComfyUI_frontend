@@ -1,19 +1,26 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import { useLitegraphService } from '@/services/litegraphService'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import { app } from '@/scripts/app'
+import { useLitegraphService } from '@/services/litegraphService'
 import {
   useSubgraphNavigationStore,
-  VIEWPORT_CACHE_MAX_SIZE
+  VIEWPORT_CACHE_MAX_SIZE,
 } from '@/stores/subgraphNavigationStore'
+import {
+  createTestCanvasElement,
+  setCanvasVisible,
+} from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock<unknown>(import('@/scripts/app'), () => {
   const mockCanvas = {
+    canvas: undefined as unknown,
     subgraph: undefined as unknown,
     graph: undefined as unknown,
     ds: {
@@ -22,13 +29,13 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       state: { scale: 1, offset: [0, 0] },
       fitToBounds: vi.fn(),
       visible_area: [0, 0, 1000, 1000],
-      computeVisibleArea: vi.fn()
+      computeVisibleArea: vi.fn(),
     },
     viewport: [0, 0, 1000, 1000],
     setDirty: vi.fn(),
     get empty() {
       return true
-    }
+    },
   }
 
   const mockGraph = {
@@ -39,7 +46,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
     id: 'root',
     get rootGraph() {
       return mockGraph
-    }
+    },
   }
 
   mockCanvas.graph = mockGraph
@@ -50,8 +57,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       rootGraph: mockGraph,
       rootGraphOrUndefined: mockGraph,
       canvas: mockCanvas,
-      canvasOrUndefined: mockCanvas
-    }
+      canvasOrUndefined: mockCanvas,
+    },
   }
 })
 
@@ -61,17 +68,23 @@ vi.mock(import('@/services/litegraphService'))
 
 const mockCanvas = app.canvas
 
-let rafCallbacks: FrameRequestCallback[] = []
+const mockGraphNodes = app.graph as {
+  nodes: unknown[]
+  _nodes: unknown[]
+}
+
+function setMockGraphNodes(nodes: unknown[]): void {
+  mockGraphNodes.nodes = nodes
+  mockGraphNodes._nodes = nodes
+}
+
+const ONE_NODE = [{ pos: [0, 0], size: [100, 100] }]
 
 describe('useSubgraphNavigationStore - Viewport Persistence', () => {
   beforeEach(() => {
     useCanvasStore().canvas = app.canvas
     vi.mocked(useCanvasStore().getCanvas).mockImplementation(() => app.canvas)
-    rafCallbacks = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
-    })
+    mockCanvas.canvas = createTestCanvasElement({ visible: true })
     mockCanvas.subgraph = undefined
     mockCanvas.graph = app.graph
     mockCanvas.ds.scale = 1
@@ -87,7 +100,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       // Save viewport under workflow A
       workflowStore.activeWorkflow = {
-        path: 'wfA.json'
+        path: 'wfA.json',
       } as typeof workflowStore.activeWorkflow
       mockCanvas.ds.state.scale = 2
       mockCanvas.ds.state.offset = [10, 20]
@@ -95,7 +108,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       // Save different viewport under workflow B
       workflowStore.activeWorkflow = {
-        path: 'wfB.json'
+        path: 'wfB.json',
       } as typeof workflowStore.activeWorkflow
       mockCanvas.ds.state.scale = 5
       mockCanvas.ds.state.offset = [99, 88]
@@ -103,7 +116,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       // Restore under A — should get A's values
       workflowStore.activeWorkflow = {
-        path: 'wfA.json'
+        path: 'wfA.json',
       } as typeof workflowStore.activeWorkflow
       store.restoreViewport('root')
 
@@ -122,7 +135,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       expect(store.viewportCache.get(':root')).toEqual({
         scale: 2,
-        offset: [100, 200]
+        offset: [100, 200],
       })
     })
 
@@ -135,7 +148,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       expect(store.viewportCache.get(':subgraph-123')).toEqual({
         scale: 1.5,
-        offset: [50, 75]
+        offset: [50, 75],
       })
     })
   })
@@ -152,91 +165,113 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       expect(mockCanvas.setDirty).toHaveBeenCalledWith(true, true)
     })
 
-    it('does not mutate canvas synchronously on cache miss', () => {
+    it('queues a cache-miss fit while the canvas is hidden', () => {
       const store = useSubgraphNavigationStore()
+      setCanvasVisible(mockCanvas.canvas, false)
       mockCanvas.ds.scale = 1
       mockCanvas.ds.offset = [0, 0]
       vi.mocked(mockCanvas.setDirty).mockClear()
 
       store.restoreViewport('non-existent')
 
-      // Should not change canvas synchronously
       expect(mockCanvas.ds.scale).toBe(1)
       expect(mockCanvas.ds.offset).toEqual([0, 0])
       expect(mockCanvas.setDirty).not.toHaveBeenCalled()
-      // But should have scheduled a rAF
-      expect(rafCallbacks).toHaveLength(1)
+      expect(useLitegraphService().fitView).not.toHaveBeenCalled()
     })
 
     it('calls fitView on cache miss when graph has nodes', () => {
       const store = useSubgraphNavigationStore()
       store.viewportCache.delete(':root')
-
-      const mockGraph = app.graph as { nodes: unknown[]; _nodes: unknown[] }
-      mockGraph.nodes = [{ pos: [0, 0], size: [100, 100] }]
-      mockGraph._nodes = mockGraph.nodes
+      setMockGraphNodes(ONE_NODE)
+      onTestFinished(() => setMockGraphNodes([]))
 
       store.restoreViewport('root')
 
-      expect(useLitegraphService().fitView).not.toHaveBeenCalled()
-      expect(rafCallbacks).toHaveLength(1)
-
-      rafCallbacks[0](performance.now())
-
       expect(useLitegraphService().fitView).toHaveBeenCalledOnce()
-
-      mockGraph.nodes = []
-      mockGraph._nodes = []
     })
 
     it('does not call fitView on cache miss when graph has no nodes', () => {
       const store = useSubgraphNavigationStore()
       store.viewportCache.delete(':root')
-
-      const mockGraph = app.graph as { nodes: unknown[]; _nodes: unknown[] }
-      mockGraph.nodes = []
-      mockGraph._nodes = []
+      setMockGraphNodes([])
 
       store.restoreViewport('root')
-
-      expect(rafCallbacks).toHaveLength(1)
-      rafCallbacks[0](performance.now())
 
       expect(useLitegraphService().fitView).not.toHaveBeenCalled()
     })
 
-    it('fits the first visit on the next frame', () => {
+    it('fits the first visit synchronously when the canvas is ready', () => {
       const store = useSubgraphNavigationStore()
       store.viewportCache.delete(':root')
-
-      const mockGraph = app.graph as { nodes: unknown[]; _nodes: unknown[] }
-      mockGraph.nodes = [{ pos: [0, 0], size: [100, 100] }]
-      mockGraph._nodes = mockGraph.nodes
+      setMockGraphNodes(ONE_NODE)
+      onTestFinished(() => setMockGraphNodes([]))
 
       store.restoreViewport('root')
-      expect(rafCallbacks).toHaveLength(1)
 
-      rafCallbacks[0](performance.now())
       expect(useLitegraphService().fitView).toHaveBeenCalledOnce()
-      expect(rafCallbacks).toHaveLength(1)
-
-      mockGraph.nodes = []
-      mockGraph._nodes = []
     })
 
-    it('skips fitView if active graph changed before rAF fires', () => {
+    it('does not let a first-visit fit queued for a hidden canvas overwrite a later cache restore', () => {
       const store = useSubgraphNavigationStore()
-      store.viewportCache.delete(':root')
+      const subgraphA = createTestSubgraph()
+      const subgraphB = createTestSubgraph()
+      store.viewportCache.delete(`:${subgraphA.id}`)
+      setCanvasVisible(mockCanvas.canvas, false)
+      setMockGraphNodes(ONE_NODE)
+      onTestFinished(() => setMockGraphNodes([]))
 
-      store.restoreViewport('root')
-      expect(rafCallbacks).toHaveLength(1)
+      mockCanvas.subgraph = subgraphA
+      store.restoreViewport(subgraphA.id)
 
-      // Simulate graph switching away before rAF fires
-      mockCanvas.subgraph = { id: 'different-graph' } as never
+      store.viewportCache.set(`:${subgraphB.id}`, { scale: 1, offset: [0, 0] })
+      mockCanvas.subgraph = subgraphB
+      store.restoreViewport(subgraphB.id)
 
-      rafCallbacks[0](performance.now())
+      mockCanvas.subgraph = subgraphA
+      store.viewportCache.set(`:${subgraphA.id}`, {
+        scale: 3,
+        offset: [11, 22],
+      })
+      store.restoreViewport(subgraphA.id)
+
+      setCanvasVisible(mockCanvas.canvas, true)
+      useCanvasScheduler().flush()
 
       expect(useLitegraphService().fitView).not.toHaveBeenCalled()
+      expect(mockCanvas.ds.scale).toBe(3)
+      expect(mockCanvas.ds.offset).toEqual([11, 22])
+    })
+
+    it('skips a queued fit if the active graph changes while hidden', () => {
+      const store = useSubgraphNavigationStore()
+      store.viewportCache.delete(':root')
+      setCanvasVisible(mockCanvas.canvas, false)
+
+      store.restoreViewport('root')
+
+      mockCanvas.subgraph = createTestSubgraph()
+      setCanvasVisible(mockCanvas.canvas, true)
+      useCanvasScheduler().flush()
+
+      expect(useLitegraphService().fitView).not.toHaveBeenCalled()
+    })
+
+    it('does not cancel the active graph fit for an out-of-order restore', () => {
+      const store = useSubgraphNavigationStore()
+      store.viewportCache.delete(':root')
+      setCanvasVisible(mockCanvas.canvas, false)
+      store.restoreViewport('root')
+
+      mockCanvas.subgraph = createTestSubgraph()
+      store.restoreViewport('root')
+      mockCanvas.subgraph = undefined
+      setMockGraphNodes(ONE_NODE)
+      onTestFinished(() => setMockGraphNodes([]))
+      setCanvasVisible(mockCanvas.canvas, true)
+      useCanvasScheduler().flush()
+
+      expect(useLitegraphService().fitView).toHaveBeenCalledOnce()
     })
   })
 
@@ -249,13 +284,13 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
         _nodes: [],
         nodes: [],
         subgraphs: new Map(),
-        getNodeById: vi.fn()
+        getNodeById: vi.fn(),
       } as Partial<LGraph> as LGraph
       const subgraph1 = {
         id: 'sub1',
         rootGraph: mockRootGraph,
         _nodes: [],
-        nodes: []
+        nodes: [],
       }
 
       mockCanvas.ds.state.scale = 2
@@ -268,7 +303,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       // Root viewport saved
       expect(store.viewportCache.get(':root')).toEqual({
         scale: 2,
-        offset: [100, 100]
+        offset: [100, 100],
       })
 
       // Change viewport in subgraph
@@ -282,7 +317,7 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       // Subgraph viewport saved
       expect(store.viewportCache.get(':sub1')).toEqual({
         scale: 0.5,
-        offset: [-50, -50]
+        offset: [-50, -50],
       })
 
       // Root viewport restored
@@ -317,15 +352,15 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
       navigationStore.viewportCache.set(':root', {
         scale: 1,
-        offset: [0, 0]
+        offset: [0, 0],
       })
       navigationStore.viewportCache.set(':sub-1', {
         scale: 2,
-        offset: [100, 200]
+        offset: [100, 200],
       })
       navigationStore.viewportCache.set(':sub-2', {
         scale: 0.5,
-        offset: [-50, -75]
+        offset: [-50, -75],
       })
 
       navigationStore.restoreViewport('sub-1')
@@ -351,14 +386,14 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       for (let i = 0; i < overflowEntryCount; i++) {
         navigationStore.viewportCache.set(`:sub-${i}`, {
           scale: i + 1,
-          offset: [i * 10, i * 20]
+          offset: [i * 10, i * 20],
         })
       }
 
       expect(navigationStore.viewportCache.has(':sub-0')).toBe(false)
 
       expect(
-        navigationStore.viewportCache.has(`:sub-${overflowEntryCount - 1}`)
+        navigationStore.viewportCache.has(`:sub-${overflowEntryCount - 1}`),
       ).toBe(true)
 
       mockCanvas.ds.scale = 99

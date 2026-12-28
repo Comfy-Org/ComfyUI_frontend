@@ -1,8 +1,9 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
-  WidgetCatalog
+  WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, beforeEach, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
@@ -10,23 +11,19 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toNodeId } from '@/types/nodeId'
-import { inertPlacementPort } from '@/workbench/extensions/agent/crdt/__fixtures__/inertPlacementPort'
 import { AgentCrdtProjection } from '@/workbench/extensions/agent/crdt/agentCrdtProjection'
 import { FollowerDoc } from '@/workbench/extensions/agent/crdt/followerDoc'
-import { createGraphMutations } from '@/workbench/extensions/agent/crdt/graphMutations'
 
 import type { WidgetUiCallbacks } from './processedWidgetRenderModel'
 import { computeProcessedWidgets } from './useProcessedWidgets'
@@ -41,13 +38,13 @@ class InteriorWidgetNode extends LGraphNode {
 
 const catalog: WidgetCatalog = {
   types: {
-    'interior-widget': { widget_order: ['prompt'] }
-  }
+    'interior-widget': { widget_order: ['prompt'] },
+  },
 }
 
 const noopUi: WidgetUiCallbacks = {
-  getTooltipConfig: () => ({}),
-  handleNodeRightClick: () => {}
+  getTooltipText: () => '',
+  handleNodeRightClick: () => {},
 }
 
 beforeEach(() => {
@@ -56,15 +53,7 @@ beforeEach(() => {
 
 function bindProjection(workflowId: string, graph: LGraph) {
   const follower = new FollowerDoc()
-  const projection = new AgentCrdtProjection(
-    createGraphMutations({
-      getScope: () => graphScopeOf(graph),
-      layout: { createNode: () => {}, deleteNodes: () => {} },
-      placement: inertPlacementPort
-    }),
-    () => graph,
-    () => follower.doc
-  )
+  const projection = new AgentCrdtProjection(() => graph)
   projection.bind(workflowId, follower)
   onTestFinished(() => {
     projection.destroy()
@@ -79,16 +68,15 @@ function bindProjection(workflowId: string, graph: LGraph) {
       seq: ++sequence,
       update,
       actor: 'agent:test',
-      opIds
-    })
-    projection.reconcileLiveGraph(workflowId)
+      opIds,
+    }).applied
     return committed
   }
 }
 
 function serializeWorkflow(graph: LGraph): InsertWorkflowOp['workflow'] {
   return JSON.parse(
-    JSON.stringify(graph.serialize())
+    JSON.stringify(graph.serialize()),
   ) as InsertWorkflowOp['workflow']
 }
 
@@ -119,22 +107,22 @@ it('produces a live Vue widget model for an inserted subgraph-interior node', ()
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
-    workflow: serializeWorkflow(blueprint)
+    workflow: serializeWorkflow(blueprint),
   }
   const vector = Y.encodeStateVector(hostDoc)
   expect(applyOps(hostDoc, [operation], catalog).outcomes).toEqual([
-    { op_id: operation.op_id, outcome: 'applied' }
+    { op_id: operation.op_id, outcome: 'applied' },
   ])
   expect(
-    deliver(Y.encodeStateAsUpdate(hostDoc, vector), [operation.op_id])
+    deliver(Y.encodeStateAsUpdate(hostDoc, vector), [operation.op_id]),
   ).toBe(true)
 
   const instance = graph._nodes.find(
-    (node): node is SubgraphNode => node instanceof SubgraphNode
+    (node): node is SubgraphNode => node instanceof SubgraphNode,
   )
   assert(instance)
   const materialized = instance.subgraph._nodes.find(
-    (node) => node.type === 'interior-widget'
+    (node) => node.type === 'interior-widget',
   )
   assert(materialized)
   expect(String(materialized.id)).toContain(':')
@@ -144,7 +132,7 @@ it('produces a live Vue widget model for an inserted subgraph-interior node', ()
   assert(localNodeId)
   const widgetIds = useWidgetValueStore().getNodeWidgetIds(
     rootGraphId,
-    localNodeId
+    localNodeId,
   )
   const processed = computeProcessedWidgets({
     nodeData: materialized._state,
@@ -153,15 +141,15 @@ it('produces a live Vue widget model for an inserted subgraph-interior node', ()
     showAdvanced: false,
     isGraphReady: true,
     rootGraph: graph,
-    ui: noopUi
+    ui: noopUi,
   })
 
   expect(
-    processed.map(({ visible, simplified }) => ({
-      name: simplified.name,
-      value: simplified.value,
-      visible
-    }))
+    processed.map(({ visible, name, value }) => ({
+      name,
+      value,
+      visible,
+    })),
   ).toEqual([{ name: 'prompt', value: 'after insert', visible: true }])
 
   assert(processed[0])

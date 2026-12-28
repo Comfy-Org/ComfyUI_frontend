@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 
+import { isSurveyActive } from './surveyActivity'
 import { getSurveyConfig } from './surveyRegistry'
 import { useFeatureUsageTracker } from './useFeatureUsageTracker'
 
@@ -19,17 +20,19 @@ import { useFeatureUsageTracker } from './useFeatureUsageTracker'
 export function useSurveyFeatureTracking(featureId: string) {
   const config = getSurveyConfig(featureId)
 
-  if (config?.enabled === false || !config) {
+  if (!config || !isSurveyActive(config)) {
     return {
       trackFeatureUsed: () => {},
-      useCount: computed(() => 0)
+      useCount: computed(() => 0),
     }
   }
 
   const { trackUsage, useCount } = useFeatureUsageTracker(featureId)
 
   return {
-    trackFeatureUsed: trackUsage,
-    useCount
+    trackFeatureUsed: () => {
+      if (isSurveyActive(config)) trackUsage()
+    },
+    useCount,
   }
 }

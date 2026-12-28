@@ -1,29 +1,38 @@
-import { shallowReactive } from 'vue'
-
-import { MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LabelPosition, SlotShape, SlotType } from '@/lib/litegraph/src/draw'
+import type {
+  LGraphNode,
+  SubgraphInput,
+  SubgraphOutput,
+} from '@comfyorg/graph-model/entityRegistry'
+import { LinkDirection, RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type {
   CanvasColour,
   DefaultConnectionColors,
+  INodeSlot,
+  OptionalProps,
+} from '@comfyorg/graph-model/interfaces'
+import type {
   INodeInputSlot,
   INodeOutputSlot,
-  INodeSlot,
   ISubgraphInput,
-  OptionalProps,
-  Point
-} from '@/lib/litegraph/src/interfaces'
-import { LiteGraph, Rectangle } from '@/lib/litegraph/src/litegraph'
-import { getCentre } from '@/lib/litegraph/src/measure'
-import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
-import type { SubgraphOutput } from '@/lib/litegraph/src/subgraph/SubgraphOutput'
-import {
-  LinkDirection,
-  RenderShape
-} from '@/lib/litegraph/src/types/globalEnums'
+} from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { shallowReactive } from 'vue'
 
-import { NodeInputSlot } from './NodeInputSlot'
+import { MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
+import { LabelPosition, SlotShape, SlotType } from '@/lib/litegraph/src/draw'
+import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
+import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import { getCenter } from '@/lib/litegraph/src/measure'
+
 import { SlotBase } from './SlotBase'
+
+let isNodeInputSlot: (slot: NodeSlot) => boolean
+
+export function provideNodeInputSlotGuard(
+  guard: (slot: NodeSlot) => boolean,
+): void {
+  isNodeInputSlot = guard
+}
 
 export interface IDrawOptions {
   colorContext: DefaultConnectionColors
@@ -39,7 +48,7 @@ const ROTATION_OFFSET = -Math.PI
 export abstract class NodeSlot extends SlotBase implements INodeSlot {
   pos?: Point
 
-  /** The offset from the parent node to the centre point of this slot. */
+  /** The offset from the parent node to the center point of this slot. */
   private get _centreOffset(): Readonly<Point> {
     const nodePos = this.node.pos
     const { boundingRect } = this
@@ -47,11 +56,11 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     // Use height; widget input slots may be thinner.
     const diameter = boundingRect[3]
 
-    return getCentre([
+    return getCenter([
       boundingRect[0] - nodePos[0],
       boundingRect[1] - nodePos[1],
       diameter,
-      diameter
+      diameter,
     ])
   }
 
@@ -70,17 +79,14 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
   abstract get isWidgetInputSlot(): boolean
 
   constructor(
-    slot: OptionalProps<INodeSlot, 'boundingRect'>,
-    node: LGraphNode
+    slot:
+      | OptionalProps<INodeSlot, 'boundingRect'>
+      | OptionalProps<ISubgraphInput, 'link' | 'boundingRect'>,
+    node: LGraphNode,
   ) {
-    // @ts-expect-error Workaround: Ensure internal properties are not copied to the slot (_listenerController
     // https://github.com/Comfy-Org/litegraph.js/issues/1138
-    const maybeSubgraphSlot: OptionalProps<
-      ISubgraphInput,
-      'link' | 'boundingRect'
-    > = slot
-    const { boundingRect, name, type, _listenerController, ...rest } =
-      maybeSubgraphSlot
+    const { boundingRect, name, type, ...rest } = slot
+    if ('_listenerController' in rest) delete rest._listenerController
     const rectangle = boundingRect
       ? Rectangle.ensureRect(boundingRect)
       : new Rectangle()
@@ -99,7 +105,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
    * @param fromSlot The slot that the link is being connected from.
    */
   abstract isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean
 
   /**
@@ -116,8 +122,8 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       labelPosition = LabelPosition.Right,
       lowQuality = false,
       highlight = false,
-      doStroke = false
-    }: IDrawOptions
+      doStroke = false,
+    }: IDrawOptions,
   ) {
     // Save the current fillStyle and strokeStyle
     const originalFillStyle = ctx.fillStyle
@@ -158,7 +164,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
             pos[0] - 4 + x * spacing,
             pos[1] - 4 + y * spacing,
             cellSize,
-            cellSize
+            cellSize,
           )
         }
       }
@@ -195,7 +201,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
               pos[1],
               radius,
               arcLen * idx + ROTATION_OFFSET,
-              Math.PI * 2 + ROTATION_OFFSET
+              Math.PI * 2 + ROTATION_OFFSET,
             )
             ctx.fill()
             ctx.beginPath()
@@ -276,7 +282,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       dir: this.dir,
       localized_name: this.localized_name,
       pos: this.pos,
-      boundingRect: [...this.boundingRect] as [number, number, number, number]
+      boundingRect: [...this.boundingRect] as [number, number, number, number],
     }
   }
 
@@ -293,7 +299,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       ctx.rect(x - 7 + 0.5, y - 4, 14, 8)
     } else if (this.shape === RenderShape.ARROW) {
       // Adjust arrow direction based on whether this is an input or output slot
-      const isInput = this instanceof NodeInputSlot
+      const isInput = isNodeInputSlot(this)
       if (isInput) {
         ctx.moveTo(x + 8, y)
         ctx.lineTo(x - 4, y - 4)

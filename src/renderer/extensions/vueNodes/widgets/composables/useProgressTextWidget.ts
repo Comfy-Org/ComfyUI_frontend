@@ -1,70 +1,61 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
 import TextPreviewWidget from '@/components/graph/widgets/TextPreviewWidget.vue'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
+import { useApp } from '@/scripts/appInstance'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
-import type { ComponentWidgetStandardProps } from '@/scripts/domWidget'
-import { app } from '@/scripts/app'
-import type { ComfyWidgetConstructorV2 } from '@/scripts/widgets'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@/types/widgetId'
-
-type TextPreviewCustomProps = Omit<
-  InstanceType<typeof TextPreviewWidget>['$props'],
-  ComponentWidgetStandardProps
->
+import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 const PADDING = 16
 
 export function useTextPreviewWidget(
   options: {
     minHeight?: number
-  } = {}
+  } = {},
 ): ComfyWidgetConstructorV2 {
   function widgetConstructor(
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ): IBaseWidget {
-    const widget = new ComponentWidgetImpl<
-      string | object,
-      TextPreviewCustomProps
-    >({
+    function storedWidget() {
+      const graphId = resolveNodeRootGraphId(
+        node,
+        useApp().rootGraphOrUndefined?.id,
+      )
+      return graphId
+        ? useWidgetValueStore().getWidget(
+            widgetId(graphId, node.id, inputSpec.name),
+          )
+        : undefined
+    }
+
+    const widget = new ComponentWidgetImpl<string | object>({
       node,
       name: inputSpec.name,
       component: TextPreviewWidget,
       inputSpec,
-      props: {
-        nodeId: node.id
-      },
       options: {
         getValue: () => {
-          const value =
-            useWidgetValueStore().getWidget(
-              widgetId(
-                resolveNodeRootGraphId(node, app.rootGraph.id),
-                node.id,
-                inputSpec.name
-              )
-            )?.value ?? ''
+          const value = storedWidget()?.value ?? ''
           return typeof value === 'number' || typeof value === 'boolean'
             ? String(value)
             : value
         },
         setValue: (value: string | object) => {
-          const graphId = resolveNodeRootGraphId(node, app.rootGraph.id)
-          const widgetState = useWidgetValueStore().getWidget(
-            widgetId(graphId, node.id, inputSpec.name)
-          )
+          const widgetState = storedWidget()
           if (widgetState)
             widgetState.value =
               typeof value === 'string' ? value : String(value)
         },
         getMinHeight: () => options.minHeight ?? 42 + PADDING,
         serialize: false,
-        read_only: true
+        read_only: true,
       },
-      type: inputSpec.type
+      type: inputSpec.type,
     })
     widget.serialize = false
     addWidget(node, widget)

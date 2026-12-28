@@ -6,8 +6,9 @@ graph edits land on the canvas.
 ## What this proves
 
 Agent turn (backend) -> semantic ops -> doc-host applier -> host Yjs `update_b64`
--> relayed over `/ws` -> FE follower Y.Doc -> `layoutStore` -> canvas moves. The
-follower is read-only: it never writes the shared doc (host is the sole writer).
+-> relayed over `/api/agent/events` -> FE follower Y.Doc -> `layoutStore` ->
+canvas moves. The follower is read-only: it never writes the shared doc (host
+is the sole writer).
 
 ## Prerequisites
 
@@ -24,11 +25,11 @@ follower is read-only: it never writes the shared doc (host is the sole writer).
     DEV_SERVER_COMFYUI_URL=https://pr-6711.testenvs.comfy.org/ pnpm dev
 
 Any `*.comfy.org` `DEV_SERVER_COMFYUI_URL` auto-selects the cloud distribution and
-proxies `/api` + `/ws` to that host, so no other flag is needed to retarget a
-different ephemeral. The follower itself has no dedicated flag: it mounts with the
-agent panel, whose visibility requires the product flag, open intent and saved
-consent for the current user and workspace. Development mode forces the product
-flag on; it does not bypass consent.
+proxies `/api`, `/ws` and the `/api/agent/events` socket to that host, so no
+other flag is needed to retarget a different ephemeral. The follower itself has
+no dedicated flag: it mounts with the agent panel, whose visibility requires the
+product flag, open intent and saved consent for the current user and workspace.
+Development mode forces the product flag on; it does not bypass consent.
 
 ## Verify
 
@@ -37,6 +38,13 @@ flag on; it does not bypass consent.
   If consent cannot load or save, resolve the authentication/API error and
   retry before checking the follower. Skip leaves Agent closed. Consent from
   another user or workspace does not satisfy the current scope.
+- After consent, complete the three-card Agent tour for the panel, composer
+  and chat history. **Next** advances. **Done**, or Escape on the last card,
+  finishes the tour; **Skip**, or Escape on an earlier card, skips it. The last
+  card has no **Skip**. Either way the tour is marked complete for the current
+  user and workspace, in localStorage and in the user settings. The tour
+  waits while App Mode or another onboarding tour is active, then appears once
+  you are back in graph mode with no other onboarding tour running.
 - Open the CRDT debug instrument (`?crdtDebug=1`, rendered above the composer via
   `CrdtDevPanel`); its status row shows connected + the subscribed workflow id.
 - Send a message in the agent chat; as the agent edits, `updatesApplied` increments and

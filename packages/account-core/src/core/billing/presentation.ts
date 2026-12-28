@@ -6,8 +6,8 @@
  * Every rule fails toward hosted, which works on every rail and needs
  * nothing from the host but a way to open a URL.
  */
-import type { BillingPresentation } from './operationState.js'
-import type { BillingStatusData } from './status.js'
+import type { BillingPresentation } from './operationState'
+import type { BillingStatusData } from './status'
 
 export interface PresentationRoutingInput {
   /** The host can drive an in-page challenge: its provider adapter and key are present. */
@@ -20,7 +20,7 @@ export interface PresentationRoutingInput {
 }
 
 export function selectBillingPresentation(
-  input: PresentationRoutingInput
+  input: PresentationRoutingInput,
 ): BillingPresentation {
   // The backend answered with a page and no challenge: it has decided.
   if (input.hostedUrl !== undefined && input.clientSecret === undefined) {

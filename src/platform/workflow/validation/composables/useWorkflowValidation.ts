@@ -1,7 +1,9 @@
-import type { ISerialisedGraph } from '@/lib/litegraph/src/types/serialisation'
-import { useToastStore } from '@/platform/updates/common/toastStore'
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
-import { validateComfyWorkflow } from '@/platform/workflow/validation/schemas/workflowSchema'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import { fixBadLinks } from '@/utils/linkFixer'
 
 interface ValidationResult {
@@ -9,11 +11,11 @@ interface ValidationResult {
 }
 
 export function useWorkflowValidation() {
-  const toastStore = useToastStore()
+  const toast = useToast()
 
   function tryFixLinks(
     graphData: ComfyWorkflowJSON,
-    options: { silent?: boolean } = {}
+    options: { silent?: boolean } = {},
   ) {
     const { silent = false } = options
 
@@ -26,25 +28,24 @@ export function useWorkflowValidation() {
       logger: {
         log: (...args: unknown[]) => {
           logs.push(args.join(' '))
-        }
-      }
+        },
+      },
     })
 
     if (!silent && logs.length > 0) {
-      toastStore.add({
-        severity: 'warn',
-        summary: 'Workflow Validation',
-        detail: logs.join('\n')
+      toast.warning(t('toastMessages.workflowValidationTitle'), {
+        description: logs.join('\n'),
       })
     }
 
     // If links were fixed, notify the user
     if (linkValidation.fixed) {
       if (!silent) {
-        toastStore.add({
-          severity: 'success',
-          summary: 'Workflow Links Fixed',
-          detail: `Fixed ${linkValidation.patched} node connections and removed ${linkValidation.deleted} invalid links.`
+        toast.success(t('toastMessages.workflowLinksFixedTitle'), {
+          description: t('toastMessages.workflowLinksFixed', {
+            patched: linkValidation.patched,
+            deleted: linkValidation.deleted,
+          }),
         })
       }
     }
@@ -59,7 +60,7 @@ export function useWorkflowValidation() {
     graphData: ComfyWorkflowJSON,
     options: {
       silent?: boolean
-    } = {}
+    } = {},
   ): Promise<ValidationResult> {
     const { silent = false } = options
 
@@ -70,15 +71,15 @@ export function useWorkflowValidation() {
       graphData,
       /* onError=*/ (err) => {
         if (!silent) {
-          toastStore.addAlert(err)
+          toast.warning(err)
         }
-      }
+      },
     )
 
     if (validatedGraphData) {
       try {
         validatedData = tryFixLinks(validatedGraphData, {
-          silent
+          silent,
         }) as ComfyWorkflowJSON
       } catch (err) {
         // Link fixer itself is throwing an error
@@ -87,11 +88,11 @@ export function useWorkflowValidation() {
     }
 
     return {
-      graphData: validatedData
+      graphData: validatedData,
     }
   }
 
   return {
-    validateWorkflow
+    validateWorkflow,
   }
 }

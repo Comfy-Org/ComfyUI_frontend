@@ -1,5 +1,5 @@
-import type { INodeInputSlot } from '@/lib/litegraph/src/interfaces'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 
 type SubgraphInputLinkContext = {
   inputNode: LGraphNode
@@ -10,12 +10,12 @@ type SubgraphInputLinkContext = {
 export function resolveSubgraphInputLink<TResult>(
   node: LGraphNode,
   inputName: string,
-  resolve: (context: SubgraphInputLinkContext) => TResult | undefined
+  resolve: (context: SubgraphInputLinkContext) => TResult | undefined,
 ): TResult | undefined {
   if (!node.isSubgraphNode()) return undefined
 
   const inputSlot = node.subgraph.inputNode.slots.find(
-    (slot) => slot.name === inputName
+    (slot) => slot.name === inputName,
   )
   if (!inputSlot) return undefined
 
@@ -42,7 +42,7 @@ export function resolveSubgraphInputLink<TResult>(
           hasCachedTargetWidget = true
         }
         return cachedTargetWidget
-      }
+      },
     })
     if (resolved !== undefined) return resolved
   }

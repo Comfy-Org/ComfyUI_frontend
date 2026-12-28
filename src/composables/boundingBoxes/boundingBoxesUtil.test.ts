@@ -1,14 +1,16 @@
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { describe, expect, it } from 'vitest'
-
-import type { BoundingBox } from '@/types/boundingBoxes'
 
 import type { HitMode, Region } from './boundingBoxesUtil'
 import {
   applyDrag,
   boxesAt,
   fromBoundingBoxes,
+  isRegionList,
+  regionColor,
+  regionTag,
   tagRects,
-  toBoundingBoxes
+  toBoundingBoxes,
 } from './boundingBoxesUtil'
 
 const region = (over: Partial<Region> = {}): Region => ({
@@ -20,7 +22,7 @@ const region = (over: Partial<Region> = {}): Region => ({
   text: '',
   desc: '',
   palette: [],
-  ...over
+  ...over,
 })
 
 describe('applyDrag', () => {
@@ -37,7 +39,7 @@ describe('applyDrag', () => {
       'move',
       region({ x: 0.9, y: 0.9, w: 0.2, h: 0.2 }),
       0.5,
-      0.5
+      0.5,
     )
     expect(out.x).toBeCloseTo(0.8)
     expect(out.y).toBeCloseTo(0.8)
@@ -49,7 +51,7 @@ describe('applyDrag', () => {
         mode,
         region({ x: 0.2, y: 0.2, w: 0.1, h: 0.1 }),
         0.1,
-        0.2
+        0.2,
       )
       expect(out).toMatchObject({ x: 0.2, y: 0.2 })
       expect(out.w).toBeCloseTo(0.2)
@@ -62,7 +64,7 @@ describe('applyDrag', () => {
       'resize-tl',
       region({ x: 0.5, y: 0.5, w: 0.2, h: 0.2 }),
       0.1,
-      0.1
+      0.1,
     )
     expect(out.x).toBeCloseTo(0.6)
     expect(out.y).toBeCloseTo(0.6)
@@ -75,7 +77,7 @@ describe('applyDrag', () => {
       'resize-tl',
       region({ x: 0.5, y: 0.5, w: 0.2, h: 0.2 }),
       0.3,
-      0
+      0,
     )
     expect(out.x).toBeCloseTo(0.7)
     expect(out.w).toBeCloseTo(0.1)
@@ -115,7 +117,7 @@ describe('boxesAt', () => {
   it('brings the active box to the front of overlapping candidates', () => {
     const overlapping: Region[] = [
       region({ x: 0.2, y: 0.2, w: 0.2, h: 0.2 }),
-      region({ x: 0.25, y: 0.25, w: 0.2, h: 0.2 })
+      region({ x: 0.25, y: 0.25, w: 0.2, h: 0.2 }),
     ]
     const hits = boxesAt(overlapping, 0.3, 0.3, 6, 100, 100, 1)
     expect(hits).toHaveLength(2)
@@ -131,7 +133,7 @@ describe('tagRects', () => {
       [region({ x: 0.1, y: 0.1, w: 0.3, h: 0.3 })],
       100,
       100,
-      measure
+      measure,
     )
     expect(rects[0]).toMatchObject({ x: 10, y: 10, tag: '01' })
     expect(rects[0].w).toBe(measure('01') + 8)
@@ -140,7 +142,7 @@ describe('tagRects', () => {
   it('moves a colliding tag to a different corner', () => {
     const boxes = [
       region({ x: 0.1, y: 0.1, w: 0.3, h: 0.3 }),
-      region({ x: 0.1, y: 0.1, w: 0.3, h: 0.3 })
+      region({ x: 0.1, y: 0.1, w: 0.3, h: 0.3 }),
     ]
     const rects = tagRects(boxes, 100, 100, measure)
     const sameSpot = rects[1].x === rects[0].x && rects[1].y === rects[0].y
@@ -156,8 +158,8 @@ describe('fromBoundingBoxes', () => {
         y: 200,
         width: 300,
         height: 400,
-        metadata: { type: 'text', text: 'hi', desc: 'd', palette: ['#ffffff'] }
-      }
+        metadata: { type: 'text', text: 'hi', desc: 'd', palette: ['#ffffff'] },
+      },
     ]
     expect(fromBoundingBoxes(boxes, 1000, 1000)[0]).toEqual({
       x: 0.1,
@@ -167,7 +169,7 @@ describe('fromBoundingBoxes', () => {
       type: 'text',
       text: 'hi',
       desc: 'd',
-      palette: ['#ffffff']
+      palette: ['#ffffff'],
     })
   })
 
@@ -182,13 +184,13 @@ describe('fromBoundingBoxes', () => {
           type: 'obj',
           text: '',
           desc: '',
-          palette: ['#FF0000', '#abc', 'red', '', 123] as unknown as string[]
-        }
-      }
+          palette: ['#FF0000', '#abc', 'red', '', 123] as unknown as string[],
+        },
+      },
     ]
     expect(fromBoundingBoxes(boxes, 100, 100)[0].palette).toEqual([
       '#ff0000',
-      '#aabbcc'
+      '#aabbcc',
     ])
   })
 
@@ -198,13 +200,22 @@ describe('fromBoundingBoxes', () => {
       type: 'obj',
       text: '',
       desc: '',
-      palette: []
+      palette: [],
     })
   })
 
   it('drops entries that are not bounding boxes', () => {
     const boxes = [null, { x: 1 }, undefined] as unknown as BoundingBox[]
     expect(fromBoundingBoxes(boxes, 100, 100)).toEqual([])
+  })
+
+  it.for([
+    ['an object', { x: 0, y: 0, width: 10, height: 10 }],
+    ['a string', '[]'],
+    ['null', null],
+    ['undefined', undefined],
+  ])('returns no regions when the value is %s', ([, value]) => {
+    expect(fromBoundingBoxes(value, 100, 100)).toEqual([])
   })
 
   it('guards against zero dimensions', () => {
@@ -214,15 +225,40 @@ describe('fromBoundingBoxes', () => {
         y: 5,
         width: 5,
         height: 5,
-        metadata: { type: 'obj', text: '', desc: '', palette: [] }
-      }
+        metadata: { type: 'obj', text: '', desc: '', palette: [] },
+      },
     ]
     expect(fromBoundingBoxes(boxes, 0, 0)[0]).toMatchObject({
       x: 5,
       y: 5,
       w: 5,
-      h: 5
+      h: 5,
     })
+  })
+})
+
+describe('isRegionList', () => {
+  it.for([
+    { case: 'an empty list', value: [], expected: true },
+    { case: 'a list of regions', value: [region()], expected: true },
+    { case: 'a non-array', value: region(), expected: false },
+    {
+      case: 'pixel boxes',
+      value: [{ x: 1, y: 1, width: 2, height: 2 }],
+      expected: false,
+    },
+    {
+      case: 'an unknown region type',
+      value: [{ ...region(), type: 'img' }],
+      expected: false,
+    },
+    {
+      case: 'a non-string palette color',
+      value: [{ ...region(), palette: [1] }],
+      expected: false,
+    },
+  ])('returns $expected for $case', ({ value, expected }) => {
+    expect(isRegionList(value)).toBe(expected)
   })
 })
 
@@ -230,7 +266,7 @@ describe('toBoundingBoxes', () => {
   it('rounds normalized regions back to pixels and copies the palette', () => {
     const palette = ['#abc']
     const regions: Region[] = [
-      region({ x: 0.1, y: 0.2, w: 0.3, h: 0.4, palette })
+      region({ x: 0.1, y: 0.2, w: 0.3, h: 0.4, palette }),
     ]
     const [box] = toBoundingBoxes(regions, 1000, 1000)
     expect(box).toMatchObject({ x: 100, y: 200, width: 300, height: 400 })
@@ -245,14 +281,25 @@ describe('toBoundingBoxes', () => {
         y: 200,
         width: 300,
         height: 400,
-        metadata: { type: 'obj', text: '', desc: '', palette: [] }
-      }
+        metadata: { type: 'obj', text: '', desc: '', palette: [] },
+      },
     ]
     const restored = toBoundingBoxes(
       fromBoundingBoxes(boxes, 1000, 1000),
       1000,
-      1000
+      1000,
     )
     expect(restored).toEqual(boxes)
+  })
+})
+
+describe('region labels', () => {
+  it('numbers regions from 01 like the canvas tags', () => {
+    expect([0, 9, 99].map(regionTag)).toEqual(['01', '10', '100'])
+  })
+
+  it('colors a region by its first palette color or a neutral grey', () => {
+    expect(regionColor({ palette: ['', '#ff0000'] })).toBe('#ff0000')
+    expect(regionColor({ palette: [] })).toBe('#8c8c8c')
   })
 })

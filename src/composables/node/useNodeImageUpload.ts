@@ -1,32 +1,36 @@
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useNodeDragAndDrop } from '@/composables/node/useNodeDragAndDrop'
 import { useNodeFileInput } from '@/composables/node/useNodeFileInput'
 import { useNodePaste } from '@/composables/node/useNodePaste'
-import { ServerFeatureFlag } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useToastStore } from '@/platform/updates/common/toastStore'
-import type { ResultItem } from '@/platform/remote/comfyui/execution/types'
-import type { ResultItemType } from '@/schemas/resultItemTypeSchema'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
+import { isCloud } from '@/platform/distribution/types'
+import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { api } from '@/scripts/api'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
-const UPLOAD_TIMEOUT_MS = 120_000
 const BYTES_PER_MB = 1024 * 1024
 
 function buildUploadErrorMessage(resp: Response) {
   if (resp.status === 413) {
     const maxUploadSize = api.getServerFeature<number>(
-      ServerFeatureFlag.MAX_UPLOAD_SIZE
+      ServerFeatureFlag.MAX_UPLOAD_SIZE,
     )
     return typeof maxUploadSize === 'number' && maxUploadSize > 0
       ? t('g.uploadFileTooLargeWithLimit', {
-          limit: Math.round(maxUploadSize / BYTES_PER_MB)
+          limit: Math.round(maxUploadSize / BYTES_PER_MB),
         })
       : t('g.uploadFileTooLarge')
   }
 
   return t('g.uploadFailed', {
-    reason: resp.statusText || `HTTP ${resp.status}`
+    reason: resp.statusText || `HTTP ${resp.status}`,
   })
 }
 
@@ -40,7 +44,8 @@ interface ImageUploadFormFields {
 
 const uploadFile = async (
   file: File,
-  formFields: Partial<ImageUploadFormFields> = {}
+  timeoutMs: number,
+  formFields: Partial<ImageUploadFormFields> = {},
 ) => {
   const body = new FormData()
   body.append('image', file)
@@ -49,11 +54,11 @@ const uploadFile = async (
   const resp = await api.fetchApi('/upload/image', {
     method: 'POST',
     body,
-    timeoutMs: UPLOAD_TIMEOUT_MS
+    timeoutMs,
   })
 
   if (resp.status !== 200) {
-    useToastStore().addAlert(buildUploadErrorMessage(resp))
+    useToast().warning(buildUploadErrorMessage(resp))
     return
   }
 
@@ -83,6 +88,7 @@ interface ImageUploadOptions {
   folder?: ResultItemType
   onUploadStart?: (files: File[]) => void
   onUploadError?: () => void
+  onReject?: (files: File[]) => boolean
 }
 
 /**
@@ -90,29 +96,38 @@ interface ImageUploadOptions {
  */
 export const useNodeImageUpload = (
   node: LGraphNode,
-  options: ImageUploadOptions
+  options: ImageUploadOptions,
 ) => {
   const { fileFilter, onUploadComplete, allow_batch, accept } = options
 
-  const handleUpload = async (file: File) => {
+  const handleUpload = async (
+    file: File,
+    timeoutMs = uploadTimeoutMs([file]),
+  ) => {
+    if (blockForSignUp()) return
     try {
-      const path = await uploadFile(file, {
-        type: options.folder
+      const path = await uploadFile(file, timeoutMs, {
+        type: options.folder,
       })
       if (!path) return
       return path
     } catch (error) {
       if (error instanceof DOMException && error.name === 'TimeoutError') {
-        useToastStore().addAlert(t('g.uploadTimedOut'))
+        useToast().warning(t('g.uploadTimedOut'))
       } else {
-        useToastStore().addAlert(String(error))
+        useToast().warning(
+          t('g.uploadFailed', {
+            reason: getErrorMessage(error) ?? t('g.unknownError'),
+          }),
+        )
       }
     }
   }
 
   const handleUploadBatch = async (files: File[]) => {
+    if (blockForSignUp()) return []
     if (node.isUploading) {
-      useToastStore().addAlert(t('g.uploadAlreadyInProgress'))
+      useToast().warning(t('g.uploadAlreadyInProgress'))
       return []
     }
     node.isUploading = true
@@ -122,7 +137,10 @@ export const useNodeImageUpload = (
       node.graph?.setDirtyCanvas(true)
       options.onUploadStart?.(files)
 
-      const paths = await Promise.all(files.map(handleUpload))
+      const timeoutMs = uploadTimeoutMs(files)
+      const paths = await Promise.all(
+        files.map((file) => handleUpload(file, timeoutMs)),
+      )
       const validPaths = paths.filter((p): p is string => !!p)
       if (validPaths.length) {
         onUploadComplete(validPaths)
@@ -139,24 +157,52 @@ export const useNodeImageUpload = (
   // Handle drag & drop
   useNodeDragAndDrop(node, {
     fileFilter,
+    onReject: options.onReject,
     onDrop: handleUploadBatch,
-    onResultItemDrop: (item) => onUploadComplete([item])
+    async onResultItemDrop(item, uploadFromUri) {
+      if (isCloud && item.type === 'temp' && item.filename) {
+        const query = new URLSearchParams({
+          filename: item.filename,
+          subfolder: item.subfolder ?? '',
+          type: item.type,
+        })
+        const response = await api
+          .fetchApi(`/view?${query}`)
+          .catch(() => undefined)
+        void response?.body?.cancel().catch(() => {})
+        if (response?.status === 404 || response?.status === 410) {
+          if (!(await uploadFromUri())) {
+            useToast().warning(t('toastMessages.assetDropFailed'))
+          }
+          return
+        }
+      }
+      onUploadComplete([item])
+    },
   })
 
   // Handle paste
   useNodePaste(node, {
     fileFilter,
+    onReject: options.onReject,
     allow_batch,
-    onPaste: handleUploadBatch
+    onPaste: handleUploadBatch,
   })
 
   // Handle file input
   const { openFileSelection } = useNodeFileInput(node, {
     fileFilter,
+    onReject: options.onReject,
     allow_batch,
     accept,
-    onSelect: handleUploadBatch
+    onSelect: handleUploadBatch,
   })
 
-  return { openFileSelection, handleUpload }
+  return {
+    openFileSelection: () => {
+      if (blockForSignUp()) return
+      openFileSelection()
+    },
+    handleUpload,
+  }
 }

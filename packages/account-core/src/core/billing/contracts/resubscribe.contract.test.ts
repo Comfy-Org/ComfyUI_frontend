@@ -6,14 +6,14 @@ type ResubscribeBody = z.input<typeof zResubscribeResponse>
 type Resubscribe = z.infer<typeof zResubscribeResponse>
 
 function resubscribeResponse(
-  overrides: Partial<ResubscribeBody> = {}
+  overrides: Partial<ResubscribeBody> = {},
 ): ResubscribeBody {
   return { billing_op_id: 'op-1', status: 'active', ...overrides }
 }
 
 const RESUBSCRIBE_STATUSES = [
   'active',
-  'pending'
+  'pending',
 ] as const satisfies readonly Resubscribe['status'][]
 
 // Compile-time pins: a regen that moves these fails the package typecheck.
@@ -28,8 +28,8 @@ describe('resubscribe contract', () => {
   it('accepts a response carrying only the operation id and its status', () => {
     expect(zResubscribeResponse.safeParse(resubscribeResponse())).toMatchObject(
       {
-        success: true
-      }
+        success: true,
+      },
     )
   })
 
@@ -37,10 +37,10 @@ describe('resubscribe contract', () => {
     'carries the operation id alongside the %s status',
     (status) => {
       const parsed = zResubscribeResponse.safeParse(
-        resubscribeResponse({ status })
+        resubscribeResponse({ status }),
       )
 
       expect(parsed.success && parsed.data.billing_op_id).toBe('op-1')
-    }
+    },
   )
 })

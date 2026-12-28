@@ -17,13 +17,13 @@ interface SystemStatsResponse {
 
 export async function fetchEnvInfo(
   backendUrl: string,
-  timeoutMs = 2500
+  timeoutMs = 2500,
 ): Promise<EnvInfoResult> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(new URL('api/system_stats', backendUrl), {
-      signal: controller.signal
+      signal: controller.signal,
     })
     if (!response.ok) return { ok: false }
     const data: unknown = await response.json()
@@ -40,7 +40,7 @@ export async function fetchEnvInfo(
       ok: true,
       cloudVersion: system.cloud_version,
       comfyuiVersion: system.comfyui_version,
-      deployEnvironment: system.deploy_environment
+      deployEnvironment: system.deploy_environment,
     }
   } catch {
     return { ok: false }

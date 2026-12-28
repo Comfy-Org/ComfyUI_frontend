@@ -1,19 +1,22 @@
-import { expect } from '@playwright/test'
-
 import {
   CORRUPTED_PROMPT,
   SENTINEL_HEIGHT,
   SENTINEL_PROMPT,
   SENTINEL_WIDTH,
-  multiAutogrowRealignTest as test
-} from '@e2e/fixtures/multiAutogrowRealignFixture'
+  agentMultiAutogrowRealignTest as test,
+} from '@e2e/fixtures/agentMultiAutogrowRealignFixture'
+import {
+  SOURCE_NODE_ID,
+  TARGET_ID,
+} from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent CRDT multi-autogrow link realignment',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test('keeps every link and scalar under its named slot across a reconcile and a resubscribe', async ({
-      realign
+      realign,
     }) => {
       test.setTimeout(90_000)
 
@@ -39,7 +42,7 @@ test.describe(
     })
 
     test('serializes and restores named links from the saved workflow response', async ({
-      realign
+      realign,
     }) => {
       test.setTimeout(120_000)
 
@@ -49,7 +52,7 @@ test.describe(
         expect(saved.widgetValues).toEqual([
           SENTINEL_PROMPT,
           SENTINEL_WIDTH,
-          SENTINEL_HEIGHT
+          SENTINEL_HEIGHT,
         ])
         expect(saved.linkTargets).toEqual(realign.expectedSavedLinkTargets())
         realign.corruptSavedContentPrompt(CORRUPTED_PROMPT)
@@ -66,5 +69,34 @@ test.describe(
         await realign.expectSubmittedValuesNamedCorrectly(CORRUPTED_PROMPT)
       })
     })
-  }
+
+    test('applies each remote widget value only to its named field', async ({
+      realign,
+    }) => {
+      realign.applyRemoteWidget('width', SENTINEL_WIDTH)
+
+      await expect(realign.widthInput).toHaveValue(String(SENTINEL_WIDTH))
+      await expect(realign.heightInput).toHaveValue('480')
+      await expect(realign.promptField).toHaveValue('')
+
+      realign.applyRemoteWidget('height', SENTINEL_HEIGHT)
+
+      await expect(realign.heightInput).toHaveValue(String(SENTINEL_HEIGHT))
+      await expect(realign.widthInput).toHaveValue(String(SENTINEL_WIDTH))
+      await expect(realign.promptField).toHaveValue('')
+    })
+
+    test('queues every connected node that is visible on the canvas', async ({
+      realign,
+    }) => {
+      await expect(realign.sourceNode).toBeVisible()
+      await expect(realign.targetNode).toBeVisible()
+
+      const submittedPrompt = await realign.submitAndReadPrompt()
+      expect(Object.keys(submittedPrompt).sort()).toEqual([
+        String(SOURCE_NODE_ID),
+        TARGET_ID,
+      ])
+    })
+  },
 )

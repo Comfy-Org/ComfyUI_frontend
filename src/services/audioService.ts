@@ -1,10 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { register } from 'extendable-media-recorder'
 import { connect } from 'extendable-media-recorder-wav-encoder'
 
-import { useToastStore } from '@/platform/updates/common/toastStore'
-import { api } from '@/scripts/api'
+import { uploadTempFile } from '@/services/uploadTempFile'
 
-export interface AudioRecordingError {
+interface AudioRecordingError {
   type: 'permission' | 'not_supported' | 'encoder' | 'recording' | 'unknown'
   message: string
   originalError?: unknown
@@ -16,7 +16,7 @@ export const useAudioService = () => {
   const handleError = (
     type: AudioRecordingError['type'],
     message: string,
-    originalError?: unknown
+    originalError?: unknown,
   ) => {
     console.error(`Audio Service Error (${type}):`, message, originalError)
   }
@@ -45,6 +45,19 @@ export const useAudioService = () => {
         isEncoderRegistered = true
       } else {
         handleError('encoder', 'Failed to register WAV encoder', err)
+        reportError(err, {
+          surface: 'assets',
+          errorType: 'failure_registering_audio_encoder',
+          tags: {
+            failure_kind: 'caught_unexpected',
+            feature_area: 'assets',
+            operation: 'execute',
+            outcome: 'recovered',
+          },
+          level: 'error',
+          sentryMode: 'once_per_page',
+          logToConsole: false,
+        })
       }
     }
   }
@@ -53,23 +66,10 @@ export const useAudioService = () => {
     const name = `recording-${Date.now()}.wav`
     const file = new File([blob], name, { type: blob.type || 'audio/wav' })
 
-    const body = new FormData()
-    body.append('image', file)
-    body.append('subfolder', 'audio')
-    body.append('type', 'temp')
-
-    const resp = await api.fetchApi('/upload/image', {
-      method: 'POST',
-      body
-    })
-
-    if (resp.status !== 200) {
-      const err = `Error uploading temp file: ${resp.status} - ${resp.statusText}`
-      useToastStore().addAlert(err)
-      throw new Error(err)
-    }
-
-    const tempAudio = await resp.json()
+    const upload = await uploadTempFile(file, 'audio')
+    if (!upload.ok)
+      throw new Error(`Error uploading temp file: ${upload.reason}`)
+    const tempAudio = upload.file
 
     return `audio/${tempAudio.name} [temp]`
   }
@@ -78,6 +78,6 @@ export const useAudioService = () => {
     // Methods
     convertBlobToFileAndSubmit,
     registerWavEncoder,
-    stopAllTracks
+    stopAllTracks,
   }
 }

@@ -12,13 +12,12 @@ import {
   getFilenameDetails,
   getMediaTypeFromFilename,
   getPathDetails,
-  highlightQuery,
   isCivitaiModelUrl,
   isCivitaiUrl,
   isPreviewableMediaType,
   isValidUuid,
   joinFilePath,
-  truncateFilename
+  truncateFilename,
 } from './formatUtil'
 
 describe('formatUtil', () => {
@@ -26,14 +25,14 @@ describe('formatUtil', () => {
     it('converts a download URL to its Hugging Face repository URL', () => {
       expect(
         downloadUrlToHfRepoUrl(
-          'https://huggingface.co/bfl/FLUX.1/resolve/main/model.safetensors'
-        )
+          'https://huggingface.co/bfl/FLUX.1/resolve/main/model.safetensors',
+        ),
       ).toBe('https://huggingface.co/bfl/FLUX.1')
     })
 
     it('returns the Hugging Face root for malformed input', () => {
       expect(downloadUrlToHfRepoUrl('not a url')).toBe(
-        'https://huggingface.co/'
+        'https://huggingface.co/',
       )
     })
   })
@@ -89,14 +88,14 @@ describe('formatUtil', () => {
         { filename: 'web.webp', expected: 'image' },
         { filename: 'bitmap.bmp', expected: 'image' },
         { filename: 'modern.avif', expected: 'image' },
-        { filename: 'logo.svg', expected: 'image' }
+        { filename: 'logo.svg', expected: 'image' },
       ]
 
       it.for(imageTestCases)(
         'should identify $filename as $expected',
         ({ filename, expected }) => {
           expect(getMediaTypeFromFilename(filename)).toBe(expected)
-        }
+        },
       )
 
       it('should handle uppercase extensions', () => {
@@ -203,125 +202,53 @@ describe('formatUtil', () => {
     })
   })
 
-  describe('highlightQuery', () => {
-    it('should return one plain-text part when query is empty', () => {
-      expect(highlightQuery('Hello World', '')).toEqual([
-        { text: 'Hello World', highlighted: false }
-      ])
-    })
-
-    it('should mark matching text for highlighting', () => {
-      expect(highlightQuery('Hello World', 'World')).toEqual([
-        { text: 'Hello ', highlighted: false },
-        { text: 'World', highlighted: true }
-      ])
-    })
-
-    it('should be case-insensitive', () => {
-      expect(highlightQuery('Hello World', 'hello')).toEqual([
-        { text: 'Hello', highlighted: true },
-        { text: ' World', highlighted: false }
-      ])
-    })
-
-    it('should preserve markup as text parts', () => {
-      expect(highlightQuery('<script>alert("xss")</script>', 'alert')).toEqual([
-        { text: '<script>', highlighted: false },
-        { text: 'alert', highlighted: true },
-        { text: '("xss")</script>', highlighted: false }
-      ])
-    })
-
-    it('should escape special regex characters in query', () => {
-      expect(highlightQuery('price is $10.00', '$10')).toEqual([
-        { text: 'price is ', highlighted: false },
-        { text: '$10', highlighted: true },
-        { text: '.00', highlighted: false }
-      ])
-    })
-
-    it('should highlight multiple occurrences', () => {
-      expect(highlightQuery('foo bar foo', 'foo')).toEqual([
-        { text: 'foo', highlighted: true },
-        { text: ' bar ', highlighted: false },
-        { text: 'foo', highlighted: true }
-      ])
-    })
-
-    it('should highlight cross-word matches', () => {
-      expect(highlightQuery('convert image to mask', 'geto')).toEqual([
-        { text: 'convert ima', highlighted: false },
-        { text: 'ge to', highlighted: true },
-        { text: ' mask', highlighted: false }
-      ])
-    })
-
-    it('should not match across line breaks', () => {
-      expect(highlightQuery('ge\nto', 'geto')).toEqual([
-        { text: 'ge\nto', highlighted: false }
-      ])
-    })
-
-    it('should not match across tabs', () => {
-      expect(highlightQuery('ge\tto', 'geto')).toEqual([
-        { text: 'ge\tto', highlighted: false }
-      ])
-    })
-
-    it('should not match across multiple spaces', () => {
-      expect(highlightQuery('ge  to', 'geto')).toEqual([
-        { text: 'ge  to', highlighted: false }
-      ])
-    })
-  })
-
   describe('getFilenameDetails', () => {
     it('splits simple filenames into name and suffix', () => {
       expect(getFilenameDetails('file.txt')).toEqual({
         filename: 'file',
-        suffix: 'txt'
+        suffix: 'txt',
       })
     })
 
     it('handles filenames with multiple dots', () => {
       expect(getFilenameDetails('my.file.name.png')).toEqual({
         filename: 'my.file.name',
-        suffix: 'png'
+        suffix: 'png',
       })
     })
 
     it('handles filenames without extension', () => {
       expect(getFilenameDetails('README')).toEqual({
         filename: 'README',
-        suffix: null
+        suffix: null,
       })
     })
 
     it('recognises .app.json as a compound extension', () => {
       expect(getFilenameDetails('workflow.app.json')).toEqual({
         filename: 'workflow',
-        suffix: 'app.json'
+        suffix: 'app.json',
       })
     })
 
     it('recognises .app.json case-insensitively', () => {
       expect(getFilenameDetails('Workflow.APP.JSON')).toEqual({
         filename: 'Workflow',
-        suffix: 'app.json'
+        suffix: 'app.json',
       })
     })
 
     it('handles regular .json files normally', () => {
       expect(getFilenameDetails('workflow.json')).toEqual({
         filename: 'workflow',
-        suffix: 'json'
+        suffix: 'json',
       })
     })
 
     it('treats bare .app.json as a dotfile without basename', () => {
       expect(getFilenameDetails('.app.json')).toEqual({
         filename: '.app',
-        suffix: 'json'
+        suffix: 'json',
       })
     })
   })
@@ -333,7 +260,7 @@ describe('formatUtil', () => {
         directory: 'workflows',
         fullFilename: 'test.app.json',
         filename: 'test',
-        suffix: 'app.json'
+        suffix: 'app.json',
       })
     })
 
@@ -343,7 +270,7 @@ describe('formatUtil', () => {
         directory: 'workflows',
         fullFilename: 'test.json',
         filename: 'test',
-        suffix: 'json'
+        suffix: 'json',
       })
     })
   })
@@ -351,13 +278,13 @@ describe('formatUtil', () => {
   describe('joinFilePath', () => {
     it('joins subfolder and filename with normalized slash separators', () => {
       expect(joinFilePath('nested\\folder', 'child\\file.png')).toBe(
-        'nested/folder/child/file.png'
+        'nested/folder/child/file.png',
       )
     })
 
     it('trims boundary separators without changing the filename body', () => {
       expect(joinFilePath('/nested/folder/', '/file.png')).toBe(
-        'nested/folder/file.png'
+        'nested/folder/file.png',
       )
     })
 
@@ -375,7 +302,7 @@ describe('formatUtil', () => {
     it('returns slash and backslash variants for nested paths', () => {
       expect(getFilePathSeparatorVariants('nested\\folder/file.png')).toEqual([
         'nested/folder/file.png',
-        'nested\\folder\\file.png'
+        'nested\\folder\\file.png',
       ])
     })
 
@@ -430,13 +357,13 @@ describe('formatUtil', () => {
 
     it('does not double-append compound suffix', () => {
       expect(ensureWorkflowSuffix('file.app.json', 'app.json')).toBe(
-        'file.app.json'
+        'file.app.json',
       )
     })
 
     it('replaces .json with .app.json when suffix is app.json', () => {
       expect(ensureWorkflowSuffix('file.json', 'app.json')).toBe(
-        'file.app.json'
+        'file.app.json',
       )
     })
 
@@ -447,7 +374,7 @@ describe('formatUtil', () => {
     it('handles case-insensitive extension detection', () => {
       expect(ensureWorkflowSuffix('file.JSON', 'json')).toBe('file.json')
       expect(ensureWorkflowSuffix('file.APP.JSON', 'app.json')).toBe(
-        'file.app.json'
+        'file.app.json',
       )
     })
   })
@@ -473,7 +400,7 @@ describe('formatUtil', () => {
       { url: 'https://sub.civitai.com/models/123', expected: true },
       { url: 'https://sub.civitai.red/models/123', expected: true },
       { url: 'https://example.com/model', expected: false },
-      { url: 'not-a-url', expected: false }
+      { url: 'not-a-url', expected: false },
     ])('$url → $expected', ({ url, expected }) => {
       expect(isCivitaiUrl(url)).toBe(expected)
     })
@@ -482,7 +409,7 @@ describe('formatUtil', () => {
   describe('isCivitaiModelUrl', () => {
     it('recognizes civitai.red model URLs', () => {
       expect(
-        isCivitaiModelUrl('https://civitai.red/api/download/models/123456')
+        isCivitaiModelUrl('https://civitai.red/api/download/models/123456'),
       ).toBe(true)
     })
   })
@@ -507,7 +434,7 @@ describe('formatUtil', () => {
   describe('formatLocalizedMediumDate', () => {
     it('formats an ISO date with the medium style', () => {
       expect(formatLocalizedMediumDate('2026-04-19T00:00:00Z', 'en')).toMatch(
-        /Apr \d{1,2}, 2026/
+        /Apr \d{1,2}, 2026/,
       )
     })
 
@@ -523,7 +450,7 @@ describe('formatUtil', () => {
       ['uppercase', '9CEA40BB-B0CF-4B40-A758-8935CFE8D52F'],
       ['nil', '00000000-0000-0000-0000-000000000000'],
       ['arbitrary version and variant', 'ffffffff-ffff-7fff-ffff-ffffffffffff'],
-      ['generated', generateUUID()]
+      ['generated', generateUUID()],
     ])('accepts a %s UUID', ([, value]) => {
       expect(isValidUuid(value)).toBe(true)
     })
@@ -537,7 +464,7 @@ describe('formatUtil', () => {
       ['wrong length', '9cea40bb-b0cf-4b40-a758-8935cfe8d52'],
       ['missing separators', '9cea40bbb0cf4b40a7588935cfe8d52f'],
       ['surrounding whitespace', ' 9cea40bb-b0cf-4b40-a758-8935cfe8d52f'],
-      ['non-hex character', 'gcea40bb-b0cf-4b40-a758-8935cfe8d52f']
+      ['non-hex character', 'gcea40bb-b0cf-4b40-a758-8935cfe8d52f'],
     ])('rejects a %s', ([, value]) => {
       expect(isValidUuid(value)).toBe(false)
     })

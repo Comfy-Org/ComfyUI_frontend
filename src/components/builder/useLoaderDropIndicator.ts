@@ -1,13 +1,17 @@
-import { extractWidgetStringValue } from '@/composables/maskeditor/useMaskEditorLoader'
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import type { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { parseWidgetId } from '@/types/widgetId'
-import type { WidgetId } from '@/types/widgetId'
-import { parseImageWidgetValue } from '@/utils/imageUtil'
+import {
+  extractWidgetStringValue,
+  parseImageWidgetValue,
+} from '@/utils/imageUtil'
 
 type LoaderMediaType = 'image' | 'video' | 'audio'
 
@@ -37,31 +41,37 @@ const LOADER_MEDIA_CONFIG: Partial<Record<string, LoaderMediaConfig>> = {
   LoadImage: {
     widgetName: 'image',
     mediaType: 'image',
-    labelKey: 'linearMode.dragAndDropImage'
+    labelKey: 'linearMode.dragAndDropImage',
   },
   LoadVideo: {
     widgetName: 'file',
     mediaType: 'video',
-    labelKey: 'linearMode.dragAndDropVideo'
+    labelKey: 'linearMode.dragAndDropVideo',
   },
   LoadAudio: {
     widgetName: 'audio',
     mediaType: 'audio',
-    labelKey: 'linearMode.dragAndDropAudio'
-  }
+    labelKey: 'linearMode.dragAndDropAudio',
+  },
 }
 
 function buildMediaUrl(
   mediaType: LoaderMediaType,
   filename: string,
   subfolder: string,
-  type: string
+  type: string,
+  previewRevision?: (filename: string) => number,
 ) {
   if (!filename) return undefined
+  const guestUrl = guestShareFileUrl(filename)
+  if (guestUrl) return guestUrl
 
   const params = new URLSearchParams({ filename, subfolder, type })
   appendCloudResParam(params, filename)
-  const previewParam = mediaType === 'image' ? app.getPreviewFormatParam() : ''
+  const revision = previewRevision?.(filename)
+  if (revision) params.set('template_input_revision', String(revision))
+  const previewParam =
+    mediaType === 'image' ? useApp().getPreviewFormatParam() : ''
   return api.apiURL(`/view?${params}${previewParam}`)
 }
 
@@ -78,20 +88,27 @@ export function getLoaderDropIndicator(
     label: (key: string) => string
     onMaskEdit: (node: LGraphNode) => void
     widgetValueStore: Pick<ReturnType<typeof useWidgetValueStore>, 'getWidget'>
-  }
+    previewRevision?: (filename: string) => number
+  },
 ): LoaderDropIndicator | undefined {
   const config = LOADER_MEDIA_CONFIG[node.type]
   if (!config) return undefined
   if (parseWidgetId(id).name !== config.widgetName) return undefined
 
   const stringValue = extractWidgetStringValue(
-    options.widgetValueStore.getWidget(id)?.value
+    options.widgetValueStore.getWidget(id)?.value,
   )
   const { filename, subfolder, type } = stringValue
     ? parseImageWidgetValue(stringValue)
     : { filename: '', subfolder: '', type: 'input' }
 
-  const mediaUrl = buildMediaUrl(config.mediaType, filename, subfolder, type)
+  const mediaUrl = buildMediaUrl(
+    config.mediaType,
+    filename,
+    subfolder,
+    type,
+    options.previewRevision,
+  )
 
   return {
     iconClass: iconForMediaType(config.mediaType),
@@ -103,6 +120,6 @@ export function getLoaderDropIndicator(
     onMaskEdit:
       config.mediaType === 'image' && mediaUrl
         ? () => options.onMaskEdit(node)
-        : undefined
+        : undefined,
   }
 }

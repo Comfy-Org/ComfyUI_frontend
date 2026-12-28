@@ -1,9 +1,14 @@
+import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getClientCountry, isInChina } from './regionProbe'
 
+const TRACE_URL = 'https://cloud.comfy.org/cdn-cgi/trace'
+const GOOGLE_URL = 'https://www.google.com'
+const BAIDU_URL = 'https://www.baidu.com'
+
 const traceResponse = (body: string, ok = true) =>
-  ({ ok, text: () => Promise.resolve(body) }) as Response
+  new Response(body, { status: ok ? 200 : 503 })
 
 const TRACE_BODY = (loc: string) =>
   `fl=1187f27\nh=cloud.comfy.org\nloc=${loc}\ntls=TLSv1.3\n`
@@ -15,17 +20,13 @@ const neverSettles = () => new Promise<Response>(() => {})
 const settlementOf = <T>(promise: Promise<T>) =>
   Promise.race([promise, Promise.resolve().then(() => 'PENDING' as const)])
 
-const fetchMock = vi.fn()
-
 beforeEach(() => {
-  vi.stubGlobal('fetch', fetchMock)
   vi.stubGlobal('navigator', { language: 'en-US' })
-  fetchMock.mockReset()
 })
 
 describe('getClientCountry', () => {
   it('returns the uppercased loc value from the edge trace', async () => {
-    fetchMock.mockResolvedValue(traceResponse(TRACE_BODY('cn')))
+    respondToFetch(TRACE_URL, () => traceResponse(TRACE_BODY('cn')))
 
     await expect(getClientCountry()).resolves.toBe('CN')
   })
@@ -33,28 +34,28 @@ describe('getClientCountry', () => {
   it.for([
     [
       'a non-200 response',
-      () => Promise.resolve(traceResponse('loc=CN', false))
+      () => Promise.resolve(traceResponse('loc=CN', false)),
     ],
     [
       'a body with no loc line',
-      () => Promise.resolve(traceResponse('h=x\nts=1'))
+      () => Promise.resolve(traceResponse('h=x\nts=1')),
     ],
     ['an empty loc value', () => Promise.resolve(traceResponse('loc=\n'))],
     [
       'an unknown-country sentinel',
-      () => Promise.resolve(traceResponse(TRACE_BODY('XX')))
+      () => Promise.resolve(traceResponse(TRACE_BODY('XX'))),
     ],
     ['a Tor sentinel', () => Promise.resolve(traceResponse(TRACE_BODY('T1')))],
-    ['a network error', () => Promise.reject(new Error('offline'))]
+    ['a network error', () => Promise.reject(new Error('offline'))],
   ] as const)('returns undefined for %s', async ([, respond]) => {
-    fetchMock.mockImplementation(respond)
+    respondToFetch(TRACE_URL, respond)
 
     await expect(getClientCountry()).resolves.toBeUndefined()
   })
 
   it('gives up rather than hanging when the edge never answers', async () => {
     vi.useFakeTimers()
-    fetchMock.mockImplementation(neverSettles)
+    respondToFetch(TRACE_URL, neverSettles)
 
     const country = getClientCountry()
     expect(await settlementOf(country)).toBe('PENDING')
@@ -66,10 +67,10 @@ describe('getClientCountry', () => {
 
   it('gives up when the edge sends headers and then stalls the body', async () => {
     vi.useFakeTimers()
-    fetchMock.mockResolvedValue({
-      ok: true,
-      text: () => new Promise<string>(() => {})
-    })
+    respondToFetch(
+      TRACE_URL,
+      () => new Response(new ReadableStream({ start() {} })),
+    )
 
     const country = getClientCountry()
     expect(await settlementOf(country)).toBe('PENDING')
@@ -82,28 +83,26 @@ describe('getClientCountry', () => {
 
 describe('isInChina', () => {
   it('trusts the edge answer over the reachability heuristic', async () => {
-    fetchMock.mockResolvedValue(traceResponse(TRACE_BODY('CN')))
+    respondToFetch(TRACE_URL, () => traceResponse(TRACE_BODY('CN')))
 
     await expect(isInChina()).resolves.toBe(true)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('reports outside China when the edge names another country', async () => {
-    fetchMock.mockResolvedValue(traceResponse(TRACE_BODY('IN')))
+    respondToFetch(TRACE_URL, () => traceResponse(TRACE_BODY('IN')))
 
     await expect(isInChina()).resolves.toBe(false)
   })
 
   it('reports inside China when only Baidu answers, and fast', async () => {
-    fetchMock.mockImplementation((url: string) =>
-      url.includes('cdn-cgi') || url.includes('google')
-        ? Promise.reject(new Error('blocked'))
-        : Promise.resolve({ ok: true } as Response)
-    )
+    respondToFetch(TRACE_URL, () => Promise.reject(new Error('blocked')))
+    respondToFetch(GOOGLE_URL, () => Promise.reject(new Error('blocked')))
+    respondToFetch(BAIDU_URL, () => new Response())
 
     await expect(
       isInChina(),
-      'a China-routed client on a non-zh locale is only detectable by Baidu latency'
+      'a China-routed client on a non-zh locale is only detectable by Baidu latency',
     ).resolves.toBe(true)
   })
 
@@ -111,54 +110,45 @@ describe('isInChina', () => {
     'falls back to the heuristic when the edge answers %s',
     async (sentinel) => {
       vi.stubGlobal('navigator', { language: 'zh-CN' })
-      fetchMock.mockImplementation((url: string) =>
-        url.includes('cdn-cgi')
-          ? Promise.resolve(traceResponse(TRACE_BODY(sentinel)))
-          : Promise.reject(new Error('blocked'))
-      )
+      respondToFetch({}, () => Promise.reject(new Error('blocked')))
+      respondToFetch(TRACE_URL, () => traceResponse(TRACE_BODY(sentinel)))
 
       await expect(
         isInChina(),
-        'a sentinel names no country, so treating it as "not China" would wave through Tor and unknown-IP clients'
+        'a sentinel names no country, so treating it as "not China" would wave through Tor and unknown-IP clients',
       ).resolves.toBe(true)
-    }
+    },
   )
 
   it('reports outside China when the edge is down but Google answers', async () => {
-    fetchMock.mockImplementation((url: string) =>
-      url.includes('cdn-cgi')
-        ? Promise.reject(new Error('edge down'))
-        : Promise.resolve({ ok: true } as Response)
-    )
+    respondToFetch(TRACE_URL, () => Promise.reject(new Error('edge down')))
+    respondToFetch(GOOGLE_URL, () => new Response())
 
     await expect(isInChina()).resolves.toBe(false)
   })
 
   it('falls back to the locale when neither probe answers', async () => {
-    fetchMock.mockRejectedValue(new Error('blocked'))
+    vi.mocked(fetch).mockRejectedValue(new Error('blocked'))
 
     await expect(isInChina()).resolves.toBe(false)
   })
 
   it('falls back to the reachability heuristic when the edge cannot answer', async () => {
     vi.stubGlobal('navigator', { language: 'zh-CN' })
-    fetchMock.mockImplementation((url: string) =>
-      url.includes('cdn-cgi')
-        ? Promise.reject(new Error('edge down'))
-        : Promise.reject(new Error('blocked'))
-    )
+    respondToFetch({}, () => Promise.reject(new Error('blocked')))
+    respondToFetch(TRACE_URL, () => Promise.reject(new Error('edge down')))
 
     await expect(isInChina()).resolves.toBe(true)
   })
 
   it('settles even when every probe hangs forever', async () => {
     vi.useFakeTimers()
-    fetchMock.mockImplementation(neverSettles)
+    vi.mocked(fetch).mockImplementation(neverSettles)
 
     const verdict = isInChina()
     for (const _ of [0, 1, 2]) await vi.advanceTimersByTimeAsync(2000)
 
     expect(await settlementOf(verdict)).toBe(false)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetch).toHaveBeenCalledTimes(3)
   })
 })

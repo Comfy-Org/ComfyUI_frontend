@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -18,7 +18,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const globalConfig = { plugins: [i18n] }
@@ -32,9 +32,9 @@ async function settle() {
 function renderPlayer(variant: 'compact' | 'expanded' = 'compact') {
   const utils = render(WaveAudioPlayer, {
     props: { src: SRC, variant },
-    global: globalConfig
+    global: globalConfig,
   })
-  // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the media element is hidden and exposes no role
+  // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the media element is hidden and exposes no role
   const audio = utils.container.querySelector('audio')
   if (!audio) throw new Error('audio element missing')
   return { ...utils, audio }
@@ -44,10 +44,18 @@ async function stubPlayback(audio: HTMLAudioElement) {
   await settle()
   Object.defineProperty(audio, 'duration', {
     value: DURATION_SECONDS,
-    configurable: true
+    configurable: true,
   })
-  audio.play = vi.fn(() => Promise.resolve())
-  audio.pause = vi.fn(() => {})
+  let paused = true
+  Object.defineProperty(audio, 'paused', { get: () => paused })
+  audio.play = vi.fn(async () => {
+    paused = false
+    audio.dispatchEvent(new Event('play'))
+  })
+  audio.pause = vi.fn(() => {
+    paused = true
+    audio.dispatchEvent(new Event('pause'))
+  })
   await fireEvent(audio, new Event('durationchange'))
   await settle()
 }
@@ -59,7 +67,7 @@ async function clickSeekSurfaceMidpoint(testId: string) {
   await user.pointer({
     keys: '[MouseLeft]',
     target: surface,
-    coords: { clientX: SEEK_WIDTH_PX / 2, clientY: 16 }
+    coords: { clientX: SEEK_WIDTH_PX / 2, clientY: 16 },
   })
 }
 
@@ -82,6 +90,18 @@ describe('WaveAudioPlayer', () => {
     const { audio } = renderPlayer()
 
     expect(audio).toHaveAttribute('src', SRC)
+  })
+
+  it('pauses from the pause button', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { audio } = renderPlayer()
+    await stubPlayback(audio)
+
+    await user.click(screen.getByRole('button', { name: 'g.play' }))
+    await user.click(screen.getByRole('button', { name: 'g.pause' }))
+
+    expect(audio.pause).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'g.play' })).toBeEnabled()
   })
 
   it('reloads the audio after a load error', async () => {
@@ -133,8 +153,8 @@ describe('WaveAudioPlayer', () => {
     expect(screen.getByRole('button', { name: 'g.skipToEnd' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'g.volume' })).toBeDisabled()
     expect(
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- Reka exposes disabled state as a data attribute on the root
-      container.querySelector('[data-slot="slider"]')
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- Reka exposes disabled state as a data attribute on the root
+      container.querySelector('[data-slot="slider"]'),
     ).toHaveAttribute('data-disabled')
 
     await clickSeekSurfaceMidpoint('wave-audio-progress')

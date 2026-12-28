@@ -21,11 +21,12 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import { z } from 'zod'
 
 import type { PackedPublishable } from './packPublishable'
@@ -35,7 +36,7 @@ import { formatViolations } from './publishableTarball'
 
 const zWorkspaceManifest = z.object({
   name: z.string(),
-  dependencies: z.record(z.string(), z.string()).optional()
+  dependencies: z.record(z.string(), z.string()).optional(),
 })
 
 type WorkspaceManifest = z.infer<typeof zWorkspaceManifest>
@@ -52,14 +53,19 @@ const keep = process.argv.includes('--keep')
  * ESM refuses it with ERR_UNSUPPORTED_DIR_IMPORT. Every host that renders this
  * entry builds through a bundler, and the typed consumer still covers it, so
  * the exclusion is about the provider's packaging rather than ours.
+ * `@comfyorg/account-ui/billing/checkout` renders that same form, so it
+ * inherits the exclusion.
  */
-const BUNDLER_ONLY_ENTRIES = ['@comfyorg/account-ui/billing/stripe']
+const BUNDLER_ONLY_ENTRIES = [
+  '@comfyorg/account-ui/billing/stripe',
+  '@comfyorg/account-ui/billing/checkout',
+]
 
 const PUBLISHED_PACKAGES = [
   'account-core',
   'account-ui',
   'billing-contract',
-  'ingest-types'
+  'ingest-types',
 ]
 
 function readWorkspaceManifest(dir: string): WorkspaceManifest {
@@ -72,25 +78,25 @@ function workspacePackageDirs(): Map<string, string> {
     readdirSync(packagesDir)
       .map((entry) => join(packagesDir, entry))
       .filter((dir) => existsSync(join(dir, 'package.json')))
-      .map((dir) => [readWorkspaceManifest(dir).name, dir])
+      .map((dir) => [readWorkspaceManifest(dir).name, dir]),
   )
 }
 
 function workspaceDependencies(
   dir: string,
-  dirsByName: Map<string, string>
+  dirsByName: Map<string, string>,
 ): Array<[string, string]> {
   return Object.entries(readWorkspaceManifest(dir).dependencies ?? {})
     .filter(([, specifier]) => specifier.startsWith('workspace:'))
     .map(([name]) => [
       name,
-      dirsByName.get(name) ?? fail(`workspace dependency ${name} not found`)
+      dirsByName.get(name) ?? fail(`workspace dependency ${name} not found`),
     ])
 }
 
 function workspaceDependencyClosure(
   dirs: string[],
-  dirsByName: Map<string, string>
+  dirsByName: Map<string, string>,
 ): Map<string, string> {
   const closure = new Map<string, string>()
   const queue = dirs.flatMap((dir) => workspaceDependencies(dir, dirsByName))
@@ -116,7 +122,7 @@ function packOrFail(dir: string, destination: string): PackedPublishable {
     fail(`${packed.manifest.name}\n${formatViolations(packed.violations)}`)
   }
   log(
-    `packed ${packed.manifest.name}: ${packed.files.length} files, specifiers rewritten`
+    `packed ${packed.manifest.name}: ${packed.files.length} files, specifiers rewritten`,
   )
   return packed
 }
@@ -201,6 +207,16 @@ import type { OperationHandle } from '@comfyorg/account-core/boundedOperation'
 import { createBoundedOperation } from '@comfyorg/account-core/boundedOperation'
 import type { AccountUser, SessionSnapshot } from '@comfyorg/account-core/session'
 import { createSessionClient } from '@comfyorg/account-core/session'
+import type { WebSessionResult } from '@comfyorg/account-core/webSession'
+import { readWebSession } from '@comfyorg/account-core/webSession'
+import type { FeaturesReadOptions } from '@comfyorg/account-core/webSessionFlag'
+import { readWebSessionProbe } from '@comfyorg/account-core/webSessionFlag'
+import type { RequestAuthorization } from '@comfyorg/account-core/requestAuth'
+import { createRequestAuthorizer } from '@comfyorg/account-core/requestAuth'
+import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint'
+import { createSessionTokenMint } from '@comfyorg/account-core/sessionTokenMint'
+import type { WebSessionIdentityState } from '@comfyorg/account-core/webSessionIdentity'
+import { createWebSessionIdentity } from '@comfyorg/account-core/webSessionIdentity'
 import type { BillingErrorCode } from '@comfyorg/account-core/billing'
 import { createSessionBillingTransport } from '@comfyorg/account-core/billing'
 import type {
@@ -228,11 +244,15 @@ import type { FirebaseAuthErrorLike } from '@comfyorg/account-core/firebaseAuthE
 import { isFirebaseAuthErrorLike } from '@comfyorg/account-core/firebaseAuthError'
 import { signUpWithProvisioning } from '@comfyorg/account-core/provisioning'
 import { safeInternalPath } from '@comfyorg/account-core/redirect'
+import type { SsoDiscovery } from '@comfyorg/account-core/sso'
+import { discoverSso } from '@comfyorg/account-core/sso'
 import type { WorkspaceLinkRead } from '@comfyorg/account-core/workspaceLink'
 import { readWorkspaceLink } from '@comfyorg/account-core/workspaceLink'
 import type { AuthMethod } from '@comfyorg/account-core/telemetry'
 import { SESSION_TELEMETRY_EVENT } from '@comfyorg/account-core/telemetry'
 import { isEmbeddedWebView } from '@comfyorg/account-core/webviewDetection'
+import type { TokenResult } from '@comfyorg/account-core/oauthPkce'
+import { authorizeUrl } from '@comfyorg/account-core/oauthPkce'
 import type { BillingEntry, ReturnTarget } from '@comfyorg/billing-contract'
 import { buildBillingEntryUrl, parseBillingEntry } from '@comfyorg/billing-contract'
 import type { ExchangeTokenResponse } from '@comfyorg/ingest-types'
@@ -241,6 +261,10 @@ import type { Credits } from '@comfyorg/account-ui/billing'
 import { useCredits } from '@comfyorg/account-ui/billing'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import { StripePaymentForm } from '@comfyorg/account-ui/billing/stripe'
+import type { CheckoutCopy } from '@comfyorg/account-ui/billing/checkout'
+import { CheckoutSubscribeConfirm } from '@comfyorg/account-ui/billing/checkout'
+import type { CatalogTierKey } from '@comfyorg/account-ui/billing/catalog'
+import { TIER_CATALOG } from '@comfyorg/account-ui/billing/catalog'
 import type { PasswordRulesCopy } from '@comfyorg/account-ui/auth/PasswordRules'
 import PasswordRules from '@comfyorg/account-ui/auth/PasswordRules'
 import SocialAuthButtons from '@comfyorg/account-ui/auth/SocialAuthButtons'
@@ -256,9 +280,12 @@ import { useGenerationGuard } from '@comfyorg/account-ui/auth/useGenerationGuard
 export const values = {
   createBoundedOperation,
   createSessionClient,
+  readWebSession,
+  readWebSessionProbe,
+  createRequestAuthorizer,
+  createSessionTokenMint,
+  createWebSessionIdentity,
   createSessionBillingTransport,
-  createFirebaseIdentity,
-  resolveFirebaseIdentity,
   resolveStripePublishableKey,
   createWebCrossTabRefreshPort,
   createTestIdentity,
@@ -269,6 +296,7 @@ export const values = {
   isFirebaseAuthErrorLike,
   signUpWithProvisioning,
   safeInternalPath,
+  discoverSso,
   readWorkspaceLink,
   SESSION_TELEMETRY_EVENT,
   isEmbeddedWebView,
@@ -277,6 +305,8 @@ export const values = {
   zExchangeTokenResponse,
   useCredits,
   StripePaymentForm,
+  CheckoutSubscribeConfirm,
+  TIER_CATALOG,
   PasswordRules,
   SocialAuthButtons,
   TurnstileWidget,
@@ -290,6 +320,11 @@ export const values = {
 export interface Types {
   boundedOperation: OperationHandle
   session: SessionSnapshot
+  webSession: WebSessionResult
+  featuresRead: FeaturesReadOptions
+  requestAuth: RequestAuthorization
+  sessionTokenMint: SessionTokenResult
+  webSessionIdentity: WebSessionIdentityState
   billing: BillingErrorCode
   firebase: FirebaseIdentityAppConfig
   firebaseResolve: ResolveFirebaseIdentityOptions
@@ -303,14 +338,19 @@ export interface Types {
   firebaseAuthError: FirebaseAuthErrorLike
   provisioning: Parameters<typeof signUpWithProvisioning>[0]
   redirect: ReturnType<typeof safeInternalPath>
+  sso: SsoDiscovery
   workspaceLink: WorkspaceLinkRead
   telemetry: AuthMethod
   webviewDetection: ReturnType<typeof isEmbeddedWebView>
+  oauthPkce: TokenResult
+  oauthAuthorizeUrl: ReturnType<typeof authorizeUrl>
   billingContract: BillingEntry
   returnTarget: ReturnTarget
   ingestTypes: ExchangeTokenResponse
   accountUiBilling: Credits
   accountUiStripe: StripePaymentPhase
+  accountUiCheckout: CheckoutCopy
+  accountUiCatalog: CatalogTierKey
   passwordRules: PasswordRulesCopy
   socialAuthButtons: typeof SocialAuthButtons
   turnstileWidget: typeof TurnstileWidget
@@ -332,19 +372,19 @@ export interface RejectedByRealDeclarations {
 `
 
 function assertTypedConsumerCoversEveryExport(
-  manifests: PublishedManifest[]
+  manifests: PublishedManifest[],
 ): void {
   const uncovered = manifests
     .flatMap((manifest) =>
       Object.keys(manifest.exports)
         .filter((subpath) => subpath !== './package.json')
         .map((subpath) => subpath.replace(/^\.$/, '').replace(/^\./, ''))
-        .map((suffix) => `${manifest.name}${suffix}`)
+        .map((suffix) => `${manifest.name}${suffix}`),
     )
     .filter((specifier) => !TYPED_CONSUMER_SOURCE.includes(`'${specifier}'`))
   if (uncovered.length > 0) {
     fail(
-      `TYPED_CONSUMER_SOURCE does not import these exports:\n${uncovered.join('\n')}`
+      `TYPED_CONSUMER_SOURCE does not import these exports:\n${uncovered.join('\n')}`,
     )
   }
 }
@@ -363,8 +403,8 @@ function main(): void {
     const directDependencies = Object.fromEntries(
       manifests.map((manifest, index) => [
         manifest.name,
-        `file:${packedRoots[index].filename}`
-      ])
+        `file:${packedRoots[index].filename}`,
+      ]),
     )
     const siblings = workspaceDependencyClosure(rootDirs, dirsByName)
     const overrides = {
@@ -373,10 +413,10 @@ function main(): void {
           .filter(([name]) => !(name in directDependencies))
           .map(([name, dir]) => [
             name,
-            `file:${packOrFail(dir, tarballDir).filename}`
-          ])
+            `file:${packOrFail(dir, tarballDir).filename}`,
+          ]),
       ),
-      ...directDependencies
+      ...directDependencies,
     }
     writeFileSync(
       join(consumerDir, 'package.json'),
@@ -389,14 +429,14 @@ function main(): void {
             ...directDependencies,
             ...Object.assign(
               {},
-              ...manifests.map((manifest) => manifest.peerDependencies ?? {})
-            )
+              ...manifests.map((manifest) => manifest.peerDependencies ?? {}),
+            ),
           },
-          overrides
+          overrides,
         },
         null,
-        2
-      )
+        2,
+      ),
     )
     log(`installing into ${consumerDir}`)
     run(
@@ -406,9 +446,9 @@ function main(): void {
         '--ignore-scripts',
         '--no-audit',
         '--no-fund',
-        '--loglevel=error'
+        '--loglevel=error',
       ],
-      consumerDir
+      consumerDir,
     )
 
     const packageList = manifests
@@ -418,7 +458,7 @@ function main(): void {
       join(consumerDir, 'consumer.mjs'),
       `const PACKAGES = [${packageList}]\n` +
         `const BUNDLER_ONLY = ${JSON.stringify(BUNDLER_ONLY_ENTRIES)}\n` +
-        NODE_CONSUMER_SOURCE
+        NODE_CONSUMER_SOURCE,
     )
     process.stdout.write(run('node', ['consumer.mjs'], consumerDir))
 
@@ -433,9 +473,9 @@ function main(): void {
         '--moduleResolution',
         'nodenext',
         '--strict',
-        'consumer.ts'
+        'consumer.ts',
       ],
-      { cwd: consumerDir, stdio: 'inherit' }
+      { cwd: consumerDir, stdio: 'inherit' },
     )
     log('tsc (nodenext, strict): a type and a value resolved from every entry')
     log('packed tarball smoke test passed')

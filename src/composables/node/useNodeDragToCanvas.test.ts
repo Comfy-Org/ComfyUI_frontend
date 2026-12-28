@@ -1,15 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
-import { useNodeDragToCanvas } from './useNodeDragToCanvas'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useToastStore } from '@/platform/updates/common/toastStore'
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLitegraphService } from '@/services/litegraphService'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+
+import { startModelLoaderDrag } from './startModelLoaderDrag'
+import { useNodeDragToCanvas } from './useNodeDragToCanvas'
 
 const mockReportError = vi.hoisted(() => vi.fn())
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError,
+}))
 
 const { mockConvertEventToCanvasOffset, mockSelectItems, mockCanvas } =
   vi.hoisted(() => {
@@ -22,26 +29,22 @@ const { mockConvertEventToCanvasOffset, mockSelectItems, mockCanvas } =
         canvas: {
           addEventListener: vi.fn(),
           removeEventListener: vi.fn(),
-          getBoundingClientRect: vi.fn()
+          getBoundingClientRect: vi.fn(),
         },
         convertEventToCanvasOffset: mockConvertEventToCanvasOffset,
-        selectItems: mockSelectItems
-      }
+        selectItems: mockSelectItems,
+      },
     }
   })
 
 vi.mock(import('@/services/litegraphService'))
-
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
-  reportError: mockReportError
-}))
 
 vi.mock(import('@/i18n'))
 
 describe('useNodeDragToCanvas', () => {
   const mockNodeDef = {
     name: 'TestNode',
-    display_name: 'Test Node'
+    display_name: 'Test Node',
   } as ComfyNodeDefImpl
 
   beforeEach(() => {
@@ -92,16 +95,16 @@ describe('useNodeDragToCanvas', () => {
       expect(addEventListenerSpy).toHaveBeenCalledWith(
         'pointerdown',
         expect.any(Function),
-        true
+        true,
       )
       expect(addEventListenerSpy).toHaveBeenCalledWith(
         'pointerup',
         expect.any(Function),
-        true
+        true,
       )
       expect(addEventListenerSpy).toHaveBeenCalledWith(
         'keydown',
-        expect.any(Function)
+        expect.any(Function),
       )
     })
 
@@ -112,11 +115,11 @@ describe('useNodeDragToCanvas', () => {
       expect(addEventListenerSpy).not.toHaveBeenCalledWith(
         'pointerup',
         expect.any(Function),
-        true
+        true,
       )
       expect(addEventListenerSpy).not.toHaveBeenCalledWith(
         'keydown',
-        expect.any(Function)
+        expect.any(Function),
       )
     })
 
@@ -130,12 +133,12 @@ describe('useNodeDragToCanvas', () => {
       expect(removeEventListenerSpy).toHaveBeenCalledWith(
         'pointerdown',
         expect.any(Function),
-        true
+        true,
       )
       expect(removeEventListenerSpy).toHaveBeenCalledWith(
         'pointerup',
         expect.any(Function),
-        true
+        true,
       )
     })
 
@@ -154,16 +157,16 @@ describe('useNodeDragToCanvas', () => {
 
   describe('endDrag behavior', () => {
     it('should add node when pointer is over canvas', () => {
+      vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
+        new LGraphNode('Placed node'),
+      )
       mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
-      vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
-        new LGraphNode('Placed node')
-      )
 
       const { startDrag } = useNodeDragToCanvas()
       startDrag(mockNodeDef)
@@ -171,15 +174,15 @@ describe('useNodeDragToCanvas', () => {
       const pointerEvent = new PointerEvent('pointerup', {
         clientX: 250,
         clientY: 250,
-        bubbles: true
+        bubbles: true,
       })
       document.dispatchEvent(pointerEvent)
 
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
         mockNodeDef,
         {
-          pos: [150, 150]
-        }
+          pos: [150, 150],
+        },
       )
       expect(mockReportError).not.toHaveBeenCalled()
     })
@@ -189,7 +192,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
 
       const { startDrag, isDragging } = useNodeDragToCanvas()
@@ -198,7 +201,7 @@ describe('useNodeDragToCanvas', () => {
       const pointerEvent = new PointerEvent('pointerup', {
         clientX: 600,
         clientY: 250,
-        bubbles: true
+        bubbles: true,
       })
       document.dispatchEvent(pointerEvent)
 
@@ -233,12 +236,12 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
       const placedNode = new LGraphNode('Placed node')
       vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
-        placedNode
+        placedNode,
       )
 
       const { startDrag } = useNodeDragToCanvas()
@@ -248,8 +251,8 @@ describe('useNodeDragToCanvas', () => {
         new PointerEvent('pointerup', {
           clientX: 250,
           clientY: 250,
-          bubbles: true
-        })
+          bubbles: true,
+        }),
       )
 
       expect(mockSelectItems).toHaveBeenCalledWith([placedNode])
@@ -260,128 +263,185 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
       const placedNode = new LGraphNode('Placed node')
       const widget = placedNode.addWidget('text', 'ckpt_name', '', () => {})
       vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
-        placedNode
+        placedNode,
       )
 
       const { startDrag } = useNodeDragToCanvas()
       startDrag(mockNodeDef, {
-        widgetValues: { ckpt_name: 'model.safetensors' }
+        widgetValues: [{ selector: 'ckpt_name', value: 'model.safetensors' }],
       })
 
       document.dispatchEvent(
         new PointerEvent('pointerup', {
           clientX: 250,
           clientY: 250,
-          bubbles: true
-        })
+          bubbles: true,
+        }),
       )
 
       expect(widget.value).toBe('model.safetensors')
     })
 
-    it('should warn but still place the node when a requested widget is missing', () => {
-      mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
-        left: 0,
-        right: 500,
-        top: 0,
-        bottom: 500
-      })
-      mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
-      const placedNode = new LGraphNode('Placed node', 'CheckpointLoaderSimple')
-      vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
-        placedNode
-      )
-
-      const { startDrag } = useNodeDragToCanvas()
-      startDrag(mockNodeDef, {
-        widgetValues: { ckpt_name: 'model.safetensors' }
-      })
-
-      document.dispatchEvent(
-        new PointerEvent('pointerup', {
-          clientX: 250,
-          clientY: 250,
-          bubbles: true
+    it.for(['LoadLoraModel', 'LoadLoraTextEncoder'])(
+      'places a model browser selection in the first matching widget of %s',
+      (nodeType) => {
+        mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
+          left: 0,
+          right: 500,
+          top: 0,
+          bottom: 500,
         })
-      )
-
-      expect(mockSelectItems).toHaveBeenCalledWith([placedNode])
-      expect(useToastStore().add).toHaveBeenCalledWith(
-        expect.objectContaining({
-          severity: 'warn',
-          detail: 'assetBrowser.failedToSetModelValue'
-        })
-      )
-      expect(mockReportError).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message:
-            'Widget "ckpt_name" is missing from added node CheckpointLoaderSimple'
-        }),
-        {
-          errorType: 'failure_setting_dragged_node_widget',
-          tags: {
-            failure_kind: 'bad_state',
-            feature_area: 'nodes',
-            operation: 'configure',
-            outcome: 'failed'
-          },
-          context: {
-            drag_mode: 'click',
-            node_type: 'CheckpointLoaderSimple',
-            widget_name: 'ckpt_name'
-          },
-          level: 'error'
+        mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
+        useNodeDefStore().nodeDefsByName = {
+          [nodeType]: fromPartial<ComfyNodeDefImpl>({ name: nodeType }),
         }
-      )
-      expect(mockReportError).toHaveBeenCalledTimes(1)
-    })
+        const provider = useModelToNodeStore()
+          .getAllNodeProviders('loras')
+          .find(({ nodeDef }) => nodeDef.name === nodeType)
+        assert.exists(provider)
+        const node = new LGraphNode('LoRA stack')
+        const strength = node.addWidget(
+          'number',
+          'loras.3.strength',
+          0.5,
+          () => {},
+        )
+        const first = node.addWidget(
+          'text',
+          'loras.3.lora_name',
+          'A.safetensors',
+          () => {},
+        )
+        const second = node.addWidget(
+          'text',
+          'loras.7.lora_name',
+          'B.safetensors',
+          () => {},
+        )
+        vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(node)
+
+        startModelLoaderDrag(provider, 'C.safetensors')
+        document.dispatchEvent(
+          new PointerEvent('pointerup', {
+            clientX: 250,
+            clientY: 250,
+            bubbles: true,
+          }),
+        )
+
+        expect([strength.value, first.value, second.value]).toEqual([
+          0.5,
+          'C.safetensors',
+          'B.safetensors',
+        ])
+      },
+    )
+
+    it.for(['ckpt_name', /^ckpt_/])(
+      'warns but still places the node when %s matches no widget',
+      (selector) => {
+        mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
+          left: 0,
+          right: 500,
+          top: 0,
+          bottom: 500,
+        })
+        mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
+        const placedNode = new LGraphNode('Placed node')
+        vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
+          placedNode,
+        )
+
+        const { startDrag } = useNodeDragToCanvas()
+        startDrag(mockNodeDef, {
+          widgetValues: [{ selector, value: 'model.safetensors' }],
+        })
+
+        document.dispatchEvent(
+          new PointerEvent('pointerup', {
+            clientX: 250,
+            clientY: 250,
+            bubbles: true,
+          }),
+        )
+
+        expect(mockSelectItems).toHaveBeenCalledWith([placedNode])
+        expect(useToast().warning).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({
+            description: 'assetBrowser.failedToSetModelValue',
+          }),
+        )
+        expect(mockReportError).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: `Widget "${selector}" is missing from added node ${placedNode.type}`,
+          }),
+          {
+            errorType: 'failure_setting_dragged_node_widget',
+            tags: {
+              failure_kind: 'bad_state',
+              feature_area: 'nodes',
+              operation: 'configure',
+              outcome: 'failed',
+            },
+            context: {
+              drag_mode: 'click',
+              node_type: placedNode.type,
+              widget_name: String(selector),
+            },
+            level: 'error',
+          },
+        )
+        expect(mockReportError).toHaveBeenCalledTimes(1)
+      },
+    )
 
     it('bounds node and widget identifiers independently', () => {
       mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       const nodeType = 'n'.repeat(200)
       const widgetName = 'w'.repeat(220)
       vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
-        new LGraphNode('Placed node', nodeType)
+        new LGraphNode('Placed node', nodeType),
       )
 
       useNodeDragToCanvas().startDrag(mockNodeDef, {
-        widgetValues: { [widgetName]: 'value' }
+        widgetValues: [{ selector: widgetName, value: 'value' }],
       })
       document.dispatchEvent(
-        new PointerEvent('pointerup', { clientX: 250, clientY: 250 })
+        new PointerEvent('pointerup', { clientX: 250, clientY: 250 }),
       )
 
       expect(mockReportError).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: `Widget "${'w'.repeat(128)}" is missing from added node ${'n'.repeat(128)}`
+          message: `Widget "${'w'.repeat(128)}" is missing from added node ${'n'.repeat(128)}`,
         }),
         expect.objectContaining({
           context: expect.objectContaining({
             node_type: 'n'.repeat(128),
-            widget_name: 'w'.repeat(128)
-          })
-        })
+            widget_name: 'w'.repeat(128),
+          }),
+        }),
       )
       expect(mockReportError).toHaveBeenCalledTimes(1)
     })
 
-    it('should report and show an error when the graph fails to add the node', () => {
+    it('should show an error toast when the graph fails to add the node', () => {
       mockCanvas.canvas.getBoundingClientRect.mockReturnValue({
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
 
@@ -389,7 +449,7 @@ describe('useNodeDragToCanvas', () => {
       const longNodeName = 'n'.repeat(200)
       const longNodeDef = fromPartial<ComfyNodeDefImpl>({
         name: longNodeName,
-        display_name: 'Long node'
+        display_name: 'Long node',
       })
       startDrag(longNodeDef)
 
@@ -397,19 +457,19 @@ describe('useNodeDragToCanvas', () => {
         new PointerEvent('pointerup', {
           clientX: 250,
           clientY: 250,
-          bubbles: true
-        })
+          bubbles: true,
+        }),
       )
 
-      expect(useToastStore().add).toHaveBeenCalledWith(
+      expect(useToast().error).toHaveBeenCalledWith(
+        expect.any(String),
         expect.objectContaining({
-          severity: 'error',
-          detail: 'assetBrowser.failedToCreateNode'
-        })
+          description: 'assetBrowser.failedToCreateNode',
+        }),
       )
       expect(mockReportError).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: `Failed to add dragged node ${'n'.repeat(128)} to the graph`
+          message: `Failed to add dragged node ${'n'.repeat(128)} to the graph`,
         }),
         {
           errorType: 'failure_adding_dragged_node',
@@ -417,15 +477,15 @@ describe('useNodeDragToCanvas', () => {
             failure_kind: 'bad_state',
             feature_area: 'nodes',
             operation: 'add',
-            outcome: 'failed'
+            outcome: 'failed',
           },
           context: {
             drag_mode: 'click',
             node_type: 'n'.repeat(128),
-            has_widget_values: false
+            has_widget_values: false,
           },
-          level: 'error'
-        }
+          level: 'error',
+        },
       )
       expect(mockReportError).toHaveBeenCalledTimes(1)
     })
@@ -435,20 +495,22 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
 
       const { startDrag } = useNodeDragToCanvas()
-      startDrag(mockNodeDef, { widgetValues: { ckpt_name: 'model' } })
+      startDrag(mockNodeDef, {
+        widgetValues: [{ selector: 'ckpt_name', value: 'model' }],
+      })
       document.dispatchEvent(
-        new PointerEvent('pointerup', { clientX: 250, clientY: 250 })
+        new PointerEvent('pointerup', { clientX: 250, clientY: 250 }),
       )
       expect(mockReportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          context: expect.objectContaining({ has_widget_values: true })
-        })
+          context: expect.objectContaining({ has_widget_values: true }),
+        }),
       )
       expect(mockReportError).toHaveBeenCalledTimes(1)
     })
@@ -458,7 +520,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
 
@@ -469,8 +531,8 @@ describe('useNodeDragToCanvas', () => {
         new PointerEvent('pointerup', {
           clientX: 250,
           clientY: 250,
-          bubbles: true
-        })
+          bubbles: true,
+        }),
       )
 
       expect(mockSelectItems).not.toHaveBeenCalled()
@@ -481,7 +543,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([150, 150])
 
@@ -491,7 +553,7 @@ describe('useNodeDragToCanvas', () => {
       const pointerEvent = new PointerEvent('pointerup', {
         clientX: 250,
         clientY: 250,
-        bubbles: true
+        bubbles: true,
       })
       document.dispatchEvent(pointerEvent)
 
@@ -506,7 +568,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([200, 200])
 
@@ -518,8 +580,8 @@ describe('useNodeDragToCanvas', () => {
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
         mockNodeDef,
         {
-          pos: [200, 200]
-        }
+          pos: [200, 200],
+        },
       )
     })
 
@@ -528,7 +590,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
 
       const { startDrag, handleNativeDrop, isDragging } = useNodeDragToCanvas()
@@ -545,7 +607,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([200, 200])
 
@@ -562,7 +624,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([200, 200])
 
@@ -581,7 +643,7 @@ describe('useNodeDragToCanvas', () => {
         clientX: x,
         clientY: y,
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       const stopSpy = vi.spyOn(event, 'stopImmediatePropagation')
       document.dispatchEvent(event)
@@ -593,7 +655,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
     })
 
@@ -633,7 +695,7 @@ describe('useNodeDragToCanvas', () => {
         left: 0,
         right: 500,
         top: 0,
-        bottom: 500
+        bottom: 500,
       })
       mockConvertEventToCanvasOffset.mockReturnValue([300, 300])
     })
@@ -642,7 +704,7 @@ describe('useNodeDragToCanvas', () => {
     // handler only reads clientX/clientY.
     function fireDrag(x: number, y: number) {
       document.dispatchEvent(
-        new MouseEvent('dragover', { clientX: x, clientY: y, bubbles: true })
+        new MouseEvent('dragover', { clientX: x, clientY: y, bubbles: true }),
       )
     }
 
@@ -658,7 +720,7 @@ describe('useNodeDragToCanvas', () => {
 
       expect(mockConvertEventToCanvasOffset).toHaveBeenCalledWith({
         clientX: 250,
-        clientY: 250
+        clientY: 250,
       })
     })
 
@@ -672,7 +734,7 @@ describe('useNodeDragToCanvas', () => {
 
       expect(mockConvertEventToCanvasOffset).toHaveBeenCalledWith({
         clientX: 250,
-        clientY: 250
+        clientY: 250,
       })
     })
 
@@ -684,7 +746,7 @@ describe('useNodeDragToCanvas', () => {
 
       expect(mockConvertEventToCanvasOffset).toHaveBeenCalledWith({
         clientX: 250,
-        clientY: 250
+        clientY: 250,
       })
     })
 
@@ -700,7 +762,7 @@ describe('useNodeDragToCanvas', () => {
 
       expect(mockConvertEventToCanvasOffset).toHaveBeenLastCalledWith({
         clientX: 300,
-        clientY: 300
+        clientY: 300,
       })
     })
   })

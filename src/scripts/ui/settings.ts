@@ -1,27 +1,34 @@
+import type { SettingParams, Settings } from '@comfyorg/settings-core/types'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SettingParams, Settings } from '@/platform/settings/types'
-import { useToastStore } from '@/platform/updates/common/toastStore'
-import type { ComfyApp } from '@/scripts/app'
 
 import { ComfyDialog } from './dialog'
 
+function saveSetting<K extends keyof Settings>(id: K, value: Settings[K]) {
+  useSettingStore()
+    .set(id, value)
+    .catch((err) => {
+      useToast().warning(
+        t('toastMessages.errorSaveSetting', {
+          err: getErrorMessage(err) ?? t('g.unknownError'),
+          id,
+        }),
+      )
+    })
+}
+
 export class ComfySettingsDialog extends ComfyDialog<HTMLDialogElement> {
-  app: ComfyApp
-
-  constructor(app: ComfyApp) {
-    super()
-    this.app = app
-  }
-
   dispatchChange<T>(id: string, value: T, oldValue?: T) {
     this.dispatchEvent(
       new CustomEvent(id + '.change', {
         detail: {
           value,
-          oldValue
-        }
-      })
+          oldValue,
+        },
+      }),
     )
   }
 
@@ -51,11 +58,11 @@ export class ComfySettingsDialog extends ComfyDialog<HTMLDialogElement> {
    */
   getSettingValue<K extends keyof Settings>(
     id: K,
-    defaultValue?: Settings[K]
+    defaultValue?: Settings[K],
   ): Settings[K] {
     if (defaultValue !== undefined) {
       console.warn(
-        `Parameter defaultValue is deprecated. The default value in settings definition will be used instead.`
+        `Parameter defaultValue is deprecated. The default value in settings definition will be used instead.`,
       )
     }
     return useSettingStore().get(id)
@@ -65,7 +72,7 @@ export class ComfySettingsDialog extends ComfyDialog<HTMLDialogElement> {
    * @deprecated Use `settingStore.getDefaultValue` instead.
    */
   getSettingDefaultValue<K extends keyof Settings>(
-    id: K
+    id: K,
   ): Settings[K] | undefined {
     return useSettingStore().getDefaultValue(id)
   }
@@ -75,7 +82,7 @@ export class ComfySettingsDialog extends ComfyDialog<HTMLDialogElement> {
    */
   async setSettingValueAsync<K extends keyof Settings>(
     id: K,
-    value: Settings[K]
+    value: Settings[K],
   ) {
     await useSettingStore().set(id, value)
   }
@@ -84,13 +91,7 @@ export class ComfySettingsDialog extends ComfyDialog<HTMLDialogElement> {
    * @deprecated Use `settingStore.set` instead.
    */
   setSettingValue<K extends keyof Settings>(id: K, value: Settings[K]) {
-    useSettingStore()
-      .set(id, value)
-      .catch((err) => {
-        useToastStore().addAlert(
-          t('toastMessages.errorSaveSetting', { id, err })
-        )
-      })
+    saveSetting(id, value)
   }
 
   /**
@@ -113,18 +114,18 @@ export class ComfySettingsDialog extends ComfyDialog<HTMLDialogElement> {
    * ```
    */
   addSetting<K extends keyof Settings>(
-    params: SettingParams<Settings[K]> & { id: K }
+    params: SettingParams<Settings[K]> & { id: K },
   ) {
     const settingStore = useSettingStore()
-    settingStore.addSetting(params)
+    settingStore.addExtensionSetting(params)
 
     return {
       get value() {
         return settingStore.get(params.id)
       },
       set value(v) {
-        void settingStore.set(params.id, v)
-      }
+        saveSetting(params.id, v)
+      },
     }
   }
 }

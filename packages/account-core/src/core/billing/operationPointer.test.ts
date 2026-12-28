@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BillingOperationPointerStorage } from './operationPointer.js'
+import type { BillingOperationPointerStorage } from './operationPointer'
 import {
   OPERATION_POINTER_MAX_AGE_MS,
   createOperationPointerStore,
-  operationPointerKey
-} from './operationPointer.js'
-import type { BillingOperationState } from './operationState.js'
+  operationPointerKey,
+} from './operationPointer'
+import type { BillingOperationState } from './operationState'
 
 const SCOPE = { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' } as const
 const OTHER_WORKSPACE = { ...SCOPE, workspaceId: 'ws-2' } as const
@@ -15,7 +15,7 @@ const POINTER = {
   operationId: 'op-1',
   kind: 'topup',
   presentation: 'embedded',
-  attemptStartedAt: 10_000
+  attemptStartedAt: 10_000,
 } as const
 
 function memoryStorage(): BillingOperationPointerStorage & {
@@ -26,13 +26,13 @@ function memoryStorage(): BillingOperationPointerStorage & {
     entries,
     getItem: (key) => entries.get(key) ?? null,
     setItem: (key, value) => void entries.set(key, value),
-    removeItem: (key) => void entries.delete(key)
+    removeItem: (key) => void entries.delete(key),
   }
 }
 
 function terminal(
   phase: BillingOperationState['phase'],
-  operationId = 'op-1'
+  operationId = 'op-1',
 ): BillingOperationState {
   const identity = {
     id: operationId,
@@ -40,7 +40,7 @@ function terminal(
     scope: SCOPE,
     presentation: 'embedded',
     observedAt: 10_000,
-    attemptStartedAt: 10_000
+    attemptStartedAt: 10_000,
   } as const
   if (phase === 'pending') {
     return { ...identity, phase, customerActionSeen: false }
@@ -77,7 +77,7 @@ describe('createOperationPointerStore', () => {
 
     storage.setItem(
       key,
-      JSON.stringify({ ...POINTER, attemptStartedAt: 30_000 })
+      JSON.stringify({ ...POINTER, attemptStartedAt: 30_000 }),
     )
     expect(store.read(SCOPE)).toBeUndefined()
 
@@ -85,8 +85,8 @@ describe('createOperationPointerStore', () => {
       key,
       JSON.stringify({
         ...POINTER,
-        attemptStartedAt: 20_000 - OPERATION_POINTER_MAX_AGE_MS - 1
-      })
+        attemptStartedAt: 20_000 - OPERATION_POINTER_MAX_AGE_MS - 1,
+      }),
     )
     expect(store.read(SCOPE)).toBeUndefined()
     expect(storage.entries.size).toBe(0)
@@ -108,23 +108,49 @@ describe('createOperationPointerStore', () => {
 
     for (const phase of ['pending', 'timed_out', 'superseded'] as const) {
       store.write(SCOPE, POINTER)
-      store.clearIfTerminal(terminal(phase))
+      store.settle(terminal(phase))
       expect(store.read(SCOPE)).toEqual(POINTER)
     }
 
     for (const phase of [
       'succeeded',
       'failed',
-      'reconciliation_needed'
+      'reconciliation_needed',
     ] as const) {
       store.write(SCOPE, POINTER)
-      store.clearIfTerminal(terminal(phase))
+      store.settle(terminal(phase))
       expect(store.read(SCOPE)).toBeUndefined()
     }
 
     store.write(SCOPE, POINTER)
-    store.clearIfTerminal(terminal('succeeded', 'op-2'))
+    store.settle(terminal('succeeded', 'op-2'))
     expect(store.read(SCOPE)).toEqual(POINTER)
+  })
+
+  it('keeps a settled pointer, marked, when the host retains them', () => {
+    const store = createOperationPointerStore(memoryStorage(), () => 20_000, {
+      retainSettled: true,
+    })
+    const awaited = { ...POINTER, awaited: true } as const
+
+    store.write(SCOPE, awaited)
+    store.settle(terminal('reconciliation_needed'))
+    expect(store.read(SCOPE)).toEqual({
+      ...awaited,
+      settled: 'reconciliation_needed',
+    })
+
+    store.write(SCOPE, awaited)
+    store.settle(terminal('succeeded'))
+    expect(store.read(SCOPE)).toEqual({ ...POINTER, settled: 'succeeded' })
+
+    store.write(SCOPE, awaited)
+    store.settle(terminal('failed'))
+    expect(store.read(SCOPE)).toBeUndefined()
+
+    store.write(SCOPE, awaited)
+    store.settle(terminal('succeeded', 'op-2'))
+    expect(store.read(SCOPE)).toEqual(awaited)
   })
 
   it('treats storage that throws as empty and writes as no-ops', () => {
@@ -137,7 +163,7 @@ describe('createOperationPointerStore', () => {
       },
       removeItem: () => {
         throw new Error('SecurityError')
-      }
+      },
     }
     const store = createOperationPointerStore(throwing, () => 20_000)
 

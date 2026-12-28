@@ -1,3 +1,5 @@
+import type { SkillReference } from './skillReference'
+
 export interface WorkflowReferenceMetadata {
   id: string
   name: string
@@ -12,8 +14,16 @@ export interface WorkflowReference extends WorkflowReferenceMetadata {
 export interface PromptSnapshot {
   text: string
   workflowReferences: WorkflowReference[]
+  skillReference?: SkillReference
 }
 
 export type WorkflowReferenceOption =
   | { id: string; name: string }
-  | { id?: undefined; name: string; tabPath: string }
+  | {
+      id?: undefined
+      name: string
+      tabPath: string
+      saved?: true
+      /** Folder path shown when another option shares this name. */
+      location?: string
+    }

@@ -1,11 +1,11 @@
-import type { Settings } from '@/platform/settings/types'
-import type { ComfyApp } from '@/scripts/app'
+import type { Settings } from '@comfyorg/settings-core/types'
+
+import type { ComfySettingsDialog } from '@/scripts/ui/settings'
+import { $el, applyClasses, toggleElement } from '@/scripts/ui/utils'
+import type { ClassList } from '@/scripts/ui/utils'
+import { prop } from '@/scripts/utils'
 
 import type { ComfyComponent } from '.'
-import { $el } from '../../ui'
-import { prop } from '../../utils'
-import { applyClasses, toggleElement } from '../utils'
-import type { ClassList } from '../utils'
 import type { ComfyPopup } from './popup'
 
 type ComfyButtonProps = {
@@ -18,7 +18,7 @@ type ComfyButtonProps = {
   action?: (e: Event, btn: ComfyButton) => void
   classList?: ClassList
   visibilitySetting?: { id: keyof Settings; showValue: boolean }
-  app?: ComfyApp
+  app?: { ui: { settings: ComfySettingsDialog } }
 }
 
 export class ComfyButton implements ComfyComponent {
@@ -29,11 +29,11 @@ export class ComfyButton implements ComfyComponent {
   contentElement = $el('span')
   popup?: ComfyPopup
   element: HTMLElement
-  overIcon: string
-  iconSize: number
-  content: string | HTMLElement
-  icon: string
-  tooltip: string
+  overIcon?: string
+  iconSize?: number
+  content?: string | HTMLElement
+  icon?: string
+  tooltip?: string
   classList: ClassList
   hidden: boolean
   enabled: boolean
@@ -49,7 +49,7 @@ export class ComfyButton implements ComfyComponent {
     classList = 'comfyui-button',
     visibilitySetting,
     app,
-    enabled = true
+    enabled = true,
   }: ComfyButtonProps) {
     this.element = $el(
       'button',
@@ -65,27 +65,23 @@ export class ComfyButton implements ComfyComponent {
           if (this.overIcon) {
             this.updateIcon()
           }
-        }
+        },
       },
-      [this.iconElement, this.contentElement]
+      [this.iconElement, this.contentElement],
     )
 
-    // @ts-expect-error fixme ts strict error
     this.icon = prop(
       this,
       'icon',
       icon,
-      toggleElement(this.iconElement, { onShow: this.updateIcon })
+      toggleElement(this.iconElement, { onShow: this.updateIcon }),
     )
-    // @ts-expect-error fixme ts strict error
     this.overIcon = prop(this, 'overIcon', overIcon, () => {
       if (this.isOver) {
         this.updateIcon()
       }
     })
-    // @ts-expect-error fixme ts strict error
     this.iconSize = prop(this, 'iconSize', iconSize, this.updateIcon)
-    // @ts-expect-error fixme ts strict error
     this.content = prop(
       this,
       'content',
@@ -97,11 +93,10 @@ export class ComfyButton implements ComfyComponent {
           } else {
             el.replaceChildren(v)
           }
-        }
-      })
+        },
+      }),
     )
 
-    // @ts-expect-error fixme ts strict error
     this.tooltip = prop(this, 'tooltip', tooltip, (v) => {
       if (v) {
         this.element.title = v
@@ -129,17 +124,15 @@ export class ComfyButton implements ComfyComponent {
       this.action?.(e, this)
     })
 
-    if (visibilitySetting?.id) {
+    if (visibilitySetting?.id && app) {
       const settingUpdated = () => {
         this.hidden =
-          // @ts-expect-error fixme ts strict error
           app.ui.settings.getSettingValue(visibilitySetting.id) !==
           visibilitySetting.showValue
       }
-      // @ts-expect-error fixme ts strict error
       app.ui.settings.addEventListener(
         visibilitySetting.id + '.change',
-        settingUpdated
+        settingUpdated,
       )
       settingUpdated()
     }

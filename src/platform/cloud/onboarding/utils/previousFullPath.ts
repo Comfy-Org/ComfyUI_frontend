@@ -1,6 +1,5 @@
-import type { LocationQuery } from 'vue-router'
-
 import { safeInternalPath } from '@comfyorg/account-core/redirect'
+import type { LocationQuery } from 'vue-router'
 
 const decodeQueryParam = (value: string): string | null => {
   try {
@@ -11,7 +10,7 @@ const decodeQueryParam = (value: string): string | null => {
 }
 
 export const getSafePreviousFullPath = (
-  query: LocationQuery
+  query: LocationQuery,
 ): string | null => {
   const raw = query.previousFullPath
   const value = Array.isArray(raw) ? raw[0] : raw

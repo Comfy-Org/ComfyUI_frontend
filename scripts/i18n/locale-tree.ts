@@ -64,7 +64,7 @@ export function pathKey(path: string[]): string {
 export function collectLeaves(
   value: LocaleObject,
   parent: string[] = [],
-  leaves = new Map<string, LocaleLeafEntry>()
+  leaves = new Map<string, LocaleLeafEntry>(),
 ): Map<string, LocaleLeafEntry> {
   for (const [key, child] of Object.entries(value)) {
     const path = [...parent, key]
@@ -79,7 +79,7 @@ export function collectLeaves(
 
 export function getLeaf(
   locale: LocaleObject,
-  path: string[]
+  path: string[],
 ): LocaleTrackedLeaf | undefined {
   let value: LocaleValue | undefined = locale
   for (const segment of path) {
@@ -100,7 +100,7 @@ export function getLeaf(
 
 export function diffLocaleSources(
   previous: LocaleObject,
-  current: LocaleObject
+  current: LocaleObject,
 ): LocaleChanges {
   const previousLeaves = collectLeaves(previous)
   const currentLeaves = collectLeaves(current)
@@ -126,13 +126,13 @@ export function diffLocaleSources(
   return {
     added: added.sort(byPath),
     deleted: deleted.sort(byPath),
-    modified: modified.sort(byPath)
+    modified: modified.sort(byPath),
   }
 }
 
 function leafShapeMatches(
   source: LocaleValue,
-  target: LocaleValue | undefined
+  target: LocaleValue | undefined,
 ): boolean {
   if (typeof source === 'string') return typeof target === 'string'
   if (Array.isArray(source)) {
@@ -151,7 +151,7 @@ export function isTranslatableLeaf(value: LocaleTrackedLeaf): boolean {
     return value.some(
       (element) =>
         (typeof element === 'string' && element.trim().length > 0) ||
-        (Array.isArray(element) && isTranslatableLeaf(element))
+        (Array.isArray(element) && isTranslatableLeaf(element)),
     )
   }
   return false
@@ -163,8 +163,8 @@ export function collectPendingLeaves(
   invalidated: ReadonlySet<string>,
   leafCorrupted?: (
     source: LocaleTrackedLeaf,
-    target: LocaleTrackedLeaf
-  ) => boolean
+    target: LocaleTrackedLeaf,
+  ) => boolean,
 ): LocaleLeafEntry[] {
   const pending: LocaleLeafEntry[] = []
   for (const [key, leaf] of collectLeaves(source)) {
@@ -187,7 +187,8 @@ export function rebuildLocale(
   source: LocaleObject,
   existing: LocaleObject,
   invalidated: ReadonlySet<string>,
-  translations: ReadonlyMap<string, LocaleTrackedLeaf>
+  translations: ReadonlyMap<string, LocaleTrackedLeaf>,
+  omitted: ReadonlySet<string> = new Set(),
 ): LocaleObject {
   function rebuildObject(node: LocaleObject, parent: string[]): LocaleObject {
     // Object.fromEntries defines own data properties, so keys like __proto__
@@ -195,24 +196,26 @@ export function rebuildLocale(
     return Object.fromEntries(
       Object.keys(node)
         .sort()
-        .map((key) => {
+        .flatMap<[string, LocaleValue]>((key) => {
           const child = node[key]
           const path = [...parent, key]
-          return [
-            key,
-            child && typeof child === 'object' && !Array.isArray(child)
-              ? rebuildObject(child, path)
-              : rebuildLeaf(child, path)
-          ]
-        })
+          if (omitted.has(pathKey(path))) return []
+          if (child && typeof child === 'object' && !Array.isArray(child)) {
+            const nested = rebuildObject(child, path)
+            return Object.keys(nested).length || !Object.keys(child).length
+              ? [[key, nested]]
+              : []
+          }
+          return [[key, rebuildLeaf(child, path)]]
+        }),
     )
   }
 
   function rebuildLeaf(leaf: LocaleTrackedLeaf, path: string[]): LocaleValue {
-    if (!isTranslatableLeaf(leaf)) return structuredClone(leaf)
     const key = pathKey(path)
     const translated = translations.get(key)
     if (translated !== undefined) return structuredClone(translated)
+    if (!isTranslatableLeaf(leaf)) return structuredClone(leaf)
     const existingLeaf = getLeaf(existing, path)
     if (
       existingLeaf !== undefined &&

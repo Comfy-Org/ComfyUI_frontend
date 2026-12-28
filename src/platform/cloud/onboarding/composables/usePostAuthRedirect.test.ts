@@ -1,11 +1,8 @@
-import { useToastStore } from '@/platform/updates/common/toastStore'
-beforeEach(() => {
-  vi.mocked(useToastStore().add).mockImplementation(() => undefined)
-})
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { usePostAuthRedirect } from '@/platform/cloud/onboarding/composables/usePostAuthRedirect'
 
 const query = vi.hoisted(() => ({ value: {} as Record<string, string> }))
@@ -13,14 +10,14 @@ const replace = vi.hoisted(() => vi.fn())
 const push = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('vue-router'), () => ({
   useRouter: () => ({ replace, push }),
-  useRoute: () => ({ query: query.value })
+  useRoute: () => ({ query: query.value }),
 }))
 
 const resumeOAuthIfNeeded = vi.hoisted(() =>
-  vi.fn().mockResolvedValue({ kind: 'no-oauth' })
+  vi.fn().mockResolvedValue({ kind: 'no-oauth' }),
 )
 vi.mock(import('@/platform/cloud/oauth/useOAuthPostLoginRedirect'), () => ({
-  useOAuthPostLoginRedirect: () => ({ resumeOAuthIfNeeded })
+  useOAuthPostLoginRedirect: () => ({ resumeOAuthIfNeeded }),
 }))
 
 const DEFAULT_REDIRECT = { name: 'cloud-user-check' }
@@ -35,11 +32,11 @@ function setup() {
         ;({ onAuthSuccess } = usePostAuthRedirect({
           authError,
           successSummary: 'Login Completed',
-          defaultRedirect: () => DEFAULT_REDIRECT
+          defaultRedirect: () => DEFAULT_REDIRECT,
         }))
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(createI18n({ legacy: false, locale: 'en', messages: { en: {} } }))
   app.mount(document.createElement('div'))
@@ -69,12 +66,13 @@ describe('usePostAuthRedirect', () => {
 
     await onAuthSuccess()
 
-    expect(useToastStore().add).toHaveBeenCalledWith(
+    expect(useToast().toasts).toEqual([
       expect.objectContaining({
-        severity: 'success',
-        summary: 'Login Completed'
-      })
-    )
+        duration: 2000,
+        kind: 'success',
+        title: 'Login Completed',
+      }),
+    ])
   })
 
   it('returns a deep-linked user to where they were headed', async () => {
@@ -85,7 +83,7 @@ describe('usePostAuthRedirect', () => {
 
     expect(
       replace,
-      'push would leave the login page in the back stack, where Back bounces the signed-in user into the guard again'
+      'push would leave the login page in the back stack, where Back bounces the signed-in user into the guard again',
     ).toHaveBeenCalledWith('/some/path?x=1')
     expect(push).not.toHaveBeenCalled()
   })
@@ -109,7 +107,7 @@ describe('usePostAuthRedirect', () => {
 
     expect(
       replace,
-      'the OAuth handshake owns the navigation, otherwise the client app that started it never gets its consent screen'
+      'the OAuth handshake owns the navigation, otherwise the client app that started it never gets its consent screen',
     ).not.toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
   })
@@ -118,7 +116,7 @@ describe('usePostAuthRedirect', () => {
     query.value = { previousFullPath: encodeURIComponent('/some/path') }
     resumeOAuthIfNeeded.mockResolvedValue({
       kind: 'error',
-      message: 'Session expired'
+      message: 'Session expired',
     })
     const { authError, onAuthSuccess } = setup()
 
@@ -132,22 +130,19 @@ describe('usePostAuthRedirect', () => {
   it('also toasts an OAuth resume failure, for social sign-in', async () => {
     resumeOAuthIfNeeded.mockResolvedValue({
       kind: 'error',
-      message: 'Session expired'
+      message: 'Session expired',
     })
     const { onAuthSuccess } = setup()
 
     await onAuthSuccess()
 
     expect(
-      useToastStore().add,
-      'authError only renders in email-form mode, so a Google/GitHub user would see the failure nowhere at all'
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({
-        severity: 'error',
-        summary: 'oauth.consent.sessionErrorToastSummary',
-        detail: 'Session expired'
-      })
-    )
+      useToast().error,
+      'authError only renders in email-form mode, so a Google/GitHub user would see the failure nowhere at all',
+    ).toHaveBeenCalledWith('oauth.consent.sessionErrorToastSummary', {
+      description: 'Session expired',
+      duration: 4000,
+    })
   })
 
   it('passes the live query to the OAuth resume check', async () => {
@@ -157,7 +152,7 @@ describe('usePostAuthRedirect', () => {
     await onAuthSuccess()
 
     expect(resumeOAuthIfNeeded).toHaveBeenCalledWith({
-      oauth_request_id: 'abc'
+      oauth_request_id: 'abc',
     })
   })
 })

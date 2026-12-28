@@ -14,11 +14,19 @@ This guide covers patterns and examples for testing Pinia stores in the ComfyUI 
 
 ## Setting Up Store Tests
 
-`vitest.setup.ts` already installs a fresh testing Pinia
+For sequential frontend tests, `vitest.setup.ts` installs a fresh testing Pinia
 (`createTestingPinia({ stubActions: false })`) before every test and disposes it
-afterwards. Do **not** create your own — the `comfy/use-global-pinia` oxlint
+afterwards. Do **not** create your own. The `comfy/use-global-pinia` oxlint
 rule fails any test file that imports `createPinia`/`createTestingPinia` or
-mocks `pinia`/`@pinia/testing`. Just call the store composable:
+mocks `pinia`/`@pinia/testing`.
+
+Audited concurrent store tests use the per-test `pinia` fixture from
+`@/testing/pinia` in the `isolated-stores` project. See
+[selective concurrency](../guidance/vitest.md#own-setup-resources-and-test-teardown)
+for eligibility and migration instructions. That fixture uses real actions,
+without the automatic spies provided by frontend setup.
+
+In sequential frontend tests, call the store composable:
 
 ```typescript
 // Example from a colocated store unit test
@@ -121,13 +129,13 @@ describe('getters', () => {
       checkpoints: [
         {
           name: 'model1.safetensors',
-          path: 'models/checkpoints/model1.safetensors'
+          path: 'models/checkpoints/model1.safetensors',
         },
-        { name: 'model2.ckpt', path: 'models/checkpoints/model2.ckpt' }
+        { name: 'model2.ckpt', path: 'models/checkpoints/model2.ckpt' },
       ],
       loras: [
-        { name: 'lora1.safetensors', path: 'models/loras/lora1.safetensors' }
-      ]
+        { name: 'lora1.safetensors', path: 'models/loras/lora1.safetensors' },
+      ],
     }
 
     // Mock API
@@ -165,15 +173,15 @@ vi.mock(import('@/scripts/api'), () => ({
     storeUserData: vi.fn(),
     listUserDataFullInfo: vi.fn(),
     apiURL: vi.fn(),
-    addEventListener: vi.fn()
-  }
+    addEventListener: vi.fn(),
+  },
 }))
 
 // Mock comfyApp globally for the store setup
 vi.mock(import('@/scripts/app'), () => ({
   app: {
-    canvas: null // Start with canvas potentially undefined or null
-  }
+    canvas: null, // Start with canvas potentially undefined or null
+  },
 }))
 
 describe('syncWorkflows', () => {
@@ -182,8 +190,8 @@ describe('syncWorkflows', () => {
       filenames.map((filename) => ({
         path: filename,
         modified: new Date().getTime(),
-        size: 1 // size !== -1 for remote workflows
-      }))
+        size: 1, // size !== -1 for remote workflows
+      })),
     )
     return await store.syncWorkflows()
   }
@@ -209,7 +217,7 @@ describe('Subgraphs', () => {
     const initialSubgraph = {
       name: 'Initial Subgraph',
       pathToRootGraph: [{ name: 'Root' }, { name: 'Initial Subgraph' }],
-      isRootGraph: false
+      isRootGraph: false,
     }
     vi.mocked(comfyApp.canvas).subgraph = initialSubgraph as any
 
@@ -264,7 +272,7 @@ describe('renameWorkflow', () => {
       async function (this: any, newPath: string) {
         this.path = newPath
         return this
-      } as any
+      } as any,
     )
 
     // Perform rename

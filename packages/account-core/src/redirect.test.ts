@@ -8,7 +8,7 @@ const HOME = '/workshop/'
 describe('safeInternalPath', () => {
   it('keeps a same-origin absolute path with its query and hash', () => {
     expect(
-      safeInternalPath('/workshop/models/x/?tab=api#run', ORIGIN, HOME)
+      safeInternalPath('/workshop/models/x/?tab=api#run', ORIGIN, HOME),
     ).toBe('/workshop/models/x/?tab=api#run')
   })
 
@@ -21,20 +21,24 @@ describe('safeInternalPath', () => {
     ['a tab hiding a protocol-relative URL', '/\t//evil.example'],
     ['an empty string', ''],
     ['null', null],
-    ['undefined', undefined]
+    ['undefined', undefined],
   ] as const)('falls back for %s', ([, raw]) => {
     expect(safeInternalPath(raw, ORIGIN, HOME)).toBe(HOME)
   })
 
   it('normalises the path through the URL parser', () => {
     expect(safeInternalPath('/workshop/../login/', ORIGIN, HOME)).toBe(
-      '/login/'
+      '/login/',
     )
+  })
+
+  it('falls back when normalization leaves an ambiguous path', () => {
+    expect(safeInternalPath('/workshop/..//', ORIGIN, HOME)).toBe(HOME)
   })
 
   it('carries the workspace deep-link parameter through a sign-in redirect', () => {
     expect(
-      safeInternalPath('/v1/pricing?workspace=w-abc&x=1', ORIGIN, HOME)
+      safeInternalPath('/v1/pricing?workspace=w-abc&x=1', ORIGIN, HOME),
     ).toBe('/v1/pricing?workspace=w-abc&x=1')
   })
 })

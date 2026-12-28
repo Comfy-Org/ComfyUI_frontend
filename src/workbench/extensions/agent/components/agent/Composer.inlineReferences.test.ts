@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, ref } from 'vue'
 
 import { i18n } from '@/i18n'
-import type { SelectedNode } from '../../composables/agent/useCanvasSelection'
-import { useCanvasSelection } from '../../composables/agent/useCanvasSelection'
-import { useAgentComposerStore } from '../../stores/agent/agentComposerStore'
+import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import { useCanvasSelection } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
@@ -23,7 +24,7 @@ function renderComposer() {
         staged: computed({ get: () => store.nodes, set: store.setNodes }),
         selection: selected,
         scope: () => store.nodeScope,
-        isLive: true
+        isLive: true,
       })
       return () =>
         h(Composer, {
@@ -32,76 +33,46 @@ function renderComposer() {
           selectWorkflowReference: async ({ name }) => ({ id: 'wf-b', name }),
           selectionTags: selection.staged.value,
           onRemoveTag: selection.remove,
-          onSend: send
+          onSend: send,
         })
-    }
+    },
   })
   const view = render(Host, {
-    global: { plugins: [i18n], directives: { tooltip: () => {} } }
+    global: { plugins: [i18n] },
   })
   return { ...view, store, selected, send, editor: screen.getByRole('textbox') }
 }
 
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 describe('inline node and asset references', () => {
   beforeEach(() => vi.useRealTimers())
 
-  it('keeps upper-row removal and Undo synchronized with inline references', async () => {
+  it('keeps inline node deletion and Undo synchronized with selected context', async () => {
     const { store, selected, editor, send } = renderComposer()
     await userEvent.type(editor, 'Use ')
     selected.value = [{ id: '12', title: 'KSampler' }]
-    await waitFor(() => expect(editor.textContent).toBe('Use KSampler #12 '))
-    await userEvent.keyboard('with ')
+    await screen.findByTestId('node-reference-chip')
+    await userEvent.keyboard('{Backspace}{Backspace}')
+    expect(store.nodes).toEqual([])
+    expect(editor.textContent).toBe('Use ')
+    await userEvent.keyboard('{Control>}z{/Control}')
+    await screen.findByTestId('node-reference-chip')
+    expect(store.nodes).toEqual([{ id: '12', title: 'KSampler' }])
+    expect(
+      screen.queryByTestId('composer-node-section'),
+    ).not.toBeInTheDocument()
+    await userEvent.keyboard(' with ')
     store.addAttachment({
       id: 'image',
       name: 'source.png',
-      ref: 'uploaded.png'
+      ref: 'uploaded.png',
     })
-    await waitFor(() =>
-      expect(editor.textContent).toBe('Use KSampler #12 with source.png ')
-    )
-
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
-    )
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('composer-node-section')
-      ).not.toBeInTheDocument()
-    )
-    expect(editor.textContent).toBe('Use  with source.png ')
-    expect(store.nodes).toEqual([])
-    editor.focus()
-    await userEvent.keyboard('{Control>}z{/Control}')
-    await waitFor(() =>
-      expect(screen.getByTestId('composer-node-section')).toHaveTextContent(
-        'KSampler'
-      )
-    )
-    expect(editor.textContent).toBe('Use KSampler #12 with source.png ')
-
-    await userEvent.click(
-      within(screen.getByTestId('composer-asset-section')).getByRole('button', {
-        name: 'Remove'
-      })
-    )
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('composer-asset-section')
-      ).not.toBeInTheDocument()
-    )
-    expect(editor.textContent).toBe('Use KSampler #12 with  ')
-    editor.focus()
-    await userEvent.keyboard('{Control>}z{/Control}')
-    await waitFor(() =>
-      expect(screen.getByTestId('composer-asset-section')).toHaveTextContent(
-        'source.png'
-      )
-    )
-    expect(editor.textContent).toBe('Use KSampler #12 with source.png ')
+    store.referenceAttachment('image')
+    await screen.findByTestId('asset-reference-chip')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(send).toHaveBeenCalledWith(
       'Use @[Node: KSampler #12] with @[Image: source.png]',
-      [{ id: 'image', name: 'source.png', ref: 'uploaded.png' }]
+      [{ id: 'image', name: 'source.png', ref: 'uploaded.png' }],
     )
   })
 
@@ -112,34 +83,28 @@ describe('inline node and asset references', () => {
       id: 'image',
       name: 'pending.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
+    store.referenceAttachment('image')
     await screen.findByTestId('asset-reference-chip')
     await userEvent.click(
       within(screen.getByTestId('composer-asset-section')).getByRole('button', {
-        name: 'Remove'
-      })
+        name: 'Remove pending.png',
+      }),
     )
     store.updateAttachment('image', { ref: 'complete.png', uploading: false })
     await waitFor(() =>
       expect(
-        screen.queryByTestId('asset-reference-chip')
-      ).not.toBeInTheDocument()
+        screen.queryByTestId('asset-reference-chip'),
+      ).not.toBeInTheDocument(),
     )
     expect(
-      screen.queryByTestId('composer-asset-section')
+      screen.queryByTestId('composer-asset-section'),
     ).not.toBeInTheDocument()
     editor.focus()
     await userEvent.keyboard('{Control>}z{/Control}')
-    await screen.findByTestId('asset-reference-chip')
-    expect(store.attachments).toEqual([
-      {
-        id: 'image',
-        name: 'pending.png',
-        ref: 'complete.png',
-        uploading: false
-      }
-    ])
+    expect(screen.queryByTestId('asset-reference-chip')).not.toBeInTheDocument()
+    expect(store.attachments).toEqual([])
   })
 
   it('deletes a node from the sentence without restaging the selected canvas node', async () => {
@@ -151,7 +116,7 @@ describe('inline node and asset references', () => {
     expect(editor.textContent).toBe('Use ')
     expect(store.nodes).toEqual([])
     expect(
-      screen.queryByTestId('composer-node-section')
+      screen.queryByTestId('composer-node-section'),
     ).not.toBeInTheDocument()
     selected.value = [{ id: '12', title: 'KSampler' }]
     await userEvent.keyboard('another node')
@@ -161,10 +126,12 @@ describe('inline node and asset references', () => {
   it('copies mixed references as readable text and pastes text after a target change', async () => {
     const user = userEvent.setup()
     const { store, selected, editor } = renderComposer()
-    await user.type(editor, '参考 🐈 ')
+    await user.click(editor)
+    await user.paste('参考 🐈 ')
     selected.value = [{ id: '12', title: 'KSampler' }]
     await screen.findByTestId('node-reference-chip')
     store.addAttachment({ id: 'image', name: 'source.png', ref: 'source.png' })
+    store.referenceAttachment('image')
     await screen.findByTestId('asset-reference-chip')
     await user.keyboard('{Control>}a{/Control}')
     const clipboard = await user.copy()
@@ -180,7 +147,7 @@ describe('inline node and asset references', () => {
     expect(store.nodes).toEqual([])
     expect(screen.queryByTestId('node-reference-chip')).not.toBeInTheDocument()
     expect(screen.getByTestId('asset-reference-chip')).toHaveTextContent(
-      'source.png'
+      'source.png',
     )
     store.replaceDraft({ text: '', workflowReferences: [], attachments: [] })
     await waitFor(() => expect(editor.textContent).toBe(''))
@@ -190,10 +157,10 @@ describe('inline node and asset references', () => {
     expect(store.nodeScope).toBe('workflow-B')
     expect(store.prompt.references).toEqual([])
     expect(
-      screen.queryByTestId('composer-asset-section')
+      screen.queryByTestId('composer-asset-section'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('composer-node-section')
+      screen.queryByTestId('composer-node-section'),
     ).not.toBeInTheDocument()
   })
 
@@ -202,13 +169,13 @@ describe('inline node and asset references', () => {
       via: 'the chip remove button',
       remove: () =>
         userEvent.click(
-          screen.getByRole('button', { name: 'Remove Reference B reference' })
-        )
+          screen.getByRole('button', { name: 'Remove Reference B reference' }),
+        ),
     },
     {
       via: 'Backspace beside the chip',
-      remove: () => userEvent.keyboard('{ArrowLeft}{Backspace}')
-    }
+      remove: () => userEvent.keyboard('{ArrowLeft}{Backspace}'),
+    },
   ])(
     'leaves an empty draft after removing the only reference via $via',
     async ({ remove }) => {
@@ -218,14 +185,14 @@ describe('inline node and asset references', () => {
       await userEvent.click(
         within(screen.getByRole('menu', { name: 'Add to prompt' })).getByRole(
           'menuitem',
-          { name: 'Workflows' }
-        )
+          { name: 'Workflows' },
+        ),
       )
       await userEvent.click(
         within(screen.getByRole('menu', { name: 'Add to prompt' })).getByRole(
           'menuitem',
-          { name: 'Reference B' }
-        )
+          { name: 'Reference B' },
+        ),
       )
       await screen.findByTestId('workflow-reference-chip')
       expect(editor.textContent).toBe('Reference B ')
@@ -233,12 +200,12 @@ describe('inline node and asset references', () => {
       await remove()
       await waitFor(() =>
         expect(
-          screen.queryByTestId('workflow-reference-chip')
-        ).not.toBeInTheDocument()
+          screen.queryByTestId('workflow-reference-chip'),
+        ).not.toBeInTheDocument(),
       )
       expect(editor.textContent).toBe('')
       expect(store.prompt).toEqual({ text: '', references: [] })
-    }
+    },
   )
 
   it('keeps a typed leading space when no reference was inserted', async () => {

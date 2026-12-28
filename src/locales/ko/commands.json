@@ -36,7 +36,7 @@
     "label": "재시작"
   },
   "Comfy_3DViewer_Open3DViewer": {
-    "label": "선택한 노드의 3D 뷰어(베타) 열기"
+    "label": "선택한 노드의 3D 뷰어 열기 (베타)"
   },
   "Comfy_BrowseModelAssets": {
     "label": "실험적: 모델 에셋 탐색"
@@ -44,14 +44,26 @@
   "Comfy_BrowseTemplates": {
     "label": "템플릿 탐색"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Get 노드를 이름 있는 링크로 변환"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "복사"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "캔버스 링크 표시 상태 순환"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "선택한 항목 삭제"
   },
+  "Comfy_Canvas_DeleteSelectedLinks": {
+    "label": "선택한 링크 삭제"
+  },
   "Comfy_Canvas_FitView": {
     "label": "선택한 노드에 뷰 맞추기"
+  },
+  "Comfy_Canvas_HideSelectedLinks": {
+    "label": "선택한 링크 숨기기"
   },
   "Comfy_Canvas_Lock": {
     "label": "캔버스 잠금"
@@ -83,6 +95,12 @@
   "Comfy_Canvas_SelectAll": {
     "label": "모두 선택"
   },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "선택한 노드의 출력을 명명된 링크로 변환"
+  },
+  "Comfy_Canvas_ShowSelectedLinks": {
+    "label": "선택한 링크 표시"
+  },
   "Comfy_Canvas_ToggleLinkVisibility": {
     "label": "캔버스 링크 가시성 토글"
   },
@@ -97,6 +115,9 @@
   },
   "Comfy_Canvas_ToggleSelectedNodes_Collapse": {
     "label": "선택한 노드 축소/확장"
+  },
+  "Comfy_Canvas_ToggleSelectedNodes_Links": {
+    "label": "선택한 노드의 링크 숨기기/표시"
   },
   "Comfy_Canvas_ToggleSelectedNodes_Mute": {
     "label": "선택한 노드 음소거/음소거 해제"
@@ -136,6 +157,9 @@
   },
   "Comfy_ExportWorkflowAPI": {
     "label": "워크플로 내보내기 (API 형식)"
+  },
+  "Comfy_ExportWorkflowImage": {
+    "label": "워크플로 이미지 내보내기"
   },
   "Comfy_Graph_ConvertToSubgraph": {
     "label": "선택 영역을 서브그래프로 변환"
@@ -229,6 +253,12 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "새로운 빈 워크플로"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "시작 화면 검색창에 포커스"
+  },
+  "Comfy_Onboarding_Replay": {
+    "label": "온보딩 다시 보기"
   },
   "Comfy_OpenClipspace": {
     "label": "클립스페이스"

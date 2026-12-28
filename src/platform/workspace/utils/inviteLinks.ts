@@ -1,3 +1,6 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { writeClipboardText } from '@/base/common/clipboard'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 
 /**
@@ -21,36 +24,20 @@ export function buildInviteLink(token: string): string {
 
 /** Formats invite links for a bulk copy: one `email<TAB>url` pair per line. */
 export function formatInviteLinksForCopy(
-  rows: ReadonlyArray<{ email: string; url: string }>
+  rows: ReadonlyArray<{ email: string; url: string }>,
 ): string {
   if (rows.length === 1) return rows[0].url
   return rows.map(({ email, url }) => `${email}\t${url}`).join('\n')
 }
 
-/**
- * Copies text to the clipboard without surfacing a toast — invite-link copy
- * affordances give inline feedback (the button label swaps to "Copied")
- * instead. Returns whether the copy succeeded so callers can skip the
- * feedback on failure.
- */
+/** Copies text without user feedback and reports invite-copy failures. */
 export async function copyTextSilently(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    const el = document.createElement('textarea')
-    el.value = text
-    el.style.position = 'fixed'
-    el.style.opacity = '0'
-    document.body.appendChild(el)
-    try {
-      el.select()
-      return document.execCommand('copy')
-    } catch (error) {
-      console.error('Failed to copy invite link to clipboard', error)
-      return false
-    } finally {
-      el.remove()
-    }
+  const copied = await writeClipboardText(text)
+  if (!copied) {
+    reportError(new Error('Clipboard copy reported failure'), {
+      errorType: 'error_copying_invite_link',
+      surface: 'workspace',
+    })
   }
+  return copied
 }

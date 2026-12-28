@@ -1,7 +1,10 @@
+import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+import type {
+  PointTuple as Point,
+  Rect,
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { clamp } from 'es-toolkit/compat'
 
-import type { Point, Rect } from './interfaces'
-import type { LGraphCanvas } from './litegraph'
 import { distance } from './measure'
 
 // used by some widgets to render a curve editor
@@ -43,11 +46,10 @@ export class CurveEditor {
   draw(
     ctx: CanvasRenderingContext2D,
     size: Rect,
-    // @ts-expect-error - LGraphCanvas parameter type needs fixing
-    graphcanvas?: LGraphCanvas,
+    _graphcanvas?: LGraphCanvas,
     background_color?: string,
     line_color?: string,
-    inactive = false
+    inactive = false,
   ): void {
     const points = this.points
 
@@ -133,7 +135,7 @@ export class CurveEditor {
     const y = (localpos[1] - this.margin) / (this.size[1] - this.margin * 2)
     const curvepos: Point = [
       localpos[0] - this.margin,
-      localpos[1] - this.margin
+      localpos[1] - this.margin,
     ]
     const max_dist = 30 / graphcanvas.ds.scale
     this._nearest = this.getCloserPoint(curvepos, max_dist)

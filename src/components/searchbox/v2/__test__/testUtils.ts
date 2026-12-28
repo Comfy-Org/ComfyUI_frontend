@@ -1,12 +1,10 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { DetachedWindowAPI } from 'happy-dom'
-import { createI18n } from 'vue-i18n'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
-import { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 export function createMockNodeDef(
-  overrides: Partial<ComfyNodeDef> = {}
+  overrides: Partial<ComfyNodeDef> = {},
 ): ComfyNodeDefImpl {
   return new ComfyNodeDefImpl({
     name: 'TestNode',
@@ -21,16 +19,9 @@ export function createMockNodeDef(
     output_node: false,
     deprecated: false,
     experimental: false,
-    ...overrides
+    ...overrides,
   })
 }
-
-export const testI18n = createI18n({
-  legacy: false,
-  locale: 'en',
-  escapeParameter: true,
-  messages: { en: enMessages }
-})
 
 export function setViewport(viewport: { width: number; height: number }) {
   const happyDOM = (window as unknown as { happyDOM?: DetachedWindowAPI })

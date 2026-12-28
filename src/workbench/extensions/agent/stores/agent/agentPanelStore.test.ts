@@ -1,9 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, nextTick } from 'vue'
 
-import { useTelemetry } from '@/platform/telemetry'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { api } from '@/scripts/api'
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+
+import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
 
 import { useAgentPanelStore } from './agentPanelStore'
 
@@ -15,10 +20,127 @@ function useConsentedAgentPanelStore() {
   return store
 }
 
+describe('agentPanelStore funds rechecks', () => {
+  it('releases pending recheck owners and timers when the store is disposed', () => {
+    const store = useAgentPanelStore()
+    const release = vi.fn()
+    const initialTimers = vi.getTimerCount()
+    store.beginFundsRecheck('account-a', release)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+
+    store.$dispose()
+
+    expect(release).toHaveBeenCalledOnce()
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+    expect(vi.getTimerCount()).toBe(initialTimers)
+  })
+
+  it('releases a stalled recheck after a bounded hold', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const store = useAgentPanelStore()
+    store.beginFundsRecheck('account-a')
+
+    vi.advanceTimersByTime(9_999)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+
+    vi.advanceTimersByTime(1)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+  })
+
+  it('supports a longer bound for a multi-read recheck', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const store = useAgentPanelStore()
+    store.beginFundsRecheck('account-a', undefined, 30_000)
+
+    vi.advanceTimersByTime(29_999)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+
+    vi.advanceTimersByTime(1)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+  })
+
+  it('stays pending until every admitted recheck for an identity settles', () => {
+    const store = useAgentPanelStore()
+    const first = store.beginFundsRecheck('account-a')
+    const second = store.beginFundsRecheck('account-a')
+
+    store.finishFundsRecheck(second)
+
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+    store.finishFundsRecheck(first)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+  })
+})
+
 describe('agentPanelStore engagement telemetry', () => {
   beforeEach(() => {
     localStorage.clear()
-    vi.useFakeTimers()
+    api.serverFeatureFlagsSettled.value = false
+  })
+
+  it('derives flag settlement directly from the API state', async () => {
+    const store = useAgentPanelStore()
+
+    expect(store.flagsSettled).toBe(false)
+    api.serverFeatureFlagsSettled.value = true
+    await nextTick()
+    expect(store.flagsSettled).toBe(true)
+  })
+
+  it.for([null, false, '', {}, { state: 'unknown' }])(
+    'ignores an agent feature without a known state: %j',
+    (agent) => {
+      onTestFinished(() => {
+        api.serverFeatureFlags.value = {}
+      })
+      api.serverFeatureFlags.value = { agent }
+
+      expect(useAgentPanelStore().comfyAgent).toBeUndefined()
+    },
+  )
+
+  it("leaves the standalone harness on its own agent, not ComfyUI's", () => {
+    onTestFinished(() => {
+      api.serverFeatureFlags.value = {}
+    })
+    vi.stubEnv('VITE_AGENT_STANDALONE', 'true')
+    api.serverFeatureFlags.value = {
+      agent: { state: 'ready' },
+    }
+    const store = useAgentPanelStore()
+
+    expect(store.comfyAgent).toBeUndefined()
+  })
+
+  it.for(['close_button', 'topbar_button'] as const)(
+    'stops the panel opening by itself after the user closes it (%s)',
+    (source) => {
+      localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+      const store = useConsentedAgentPanelStore()
+      store.open('activation')
+
+      store.close(source)
+
+      expect(
+        localStorage.getItem('Comfy.AgentPanel.autoOpenEnded'),
+      ).not.toBeNull()
+    },
+  )
+
+  it('keeps the automatic opens when the page goes away without a close', () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const store = useConsentedAgentPanelStore()
+    store.open('activation')
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBeNull()
   })
 
   it('emits a restored open only once the rehydrated panel actually docks', async () => {
@@ -32,15 +154,36 @@ describe('agentPanelStore engagement telemetry', () => {
     store.enabled = true
     await nextTick()
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
-      source: 'restored'
+      source: 'restored',
+      auth_state: 'signed_out',
     })
 
     vi.advanceTimersByTime(3000)
     store.close('close_button')
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: 3000
+      open_duration_ms: 3000,
     })
+  })
+
+  it('starts a fresh free-use epoch when the panel restores without open()', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useConsentedAgentPanelStore()
+    store.enabled = true
+    await nextTick()
+    store.reportedFreeUseImpression = true
+
+    store.enabled = false
+    await nextTick()
+    store.enabled = true
+    await nextTick()
+
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenLastCalledWith({
+      source: 'restored',
+      auth_state: 'signed_out',
+    })
+    expect(store.isOpen).toBe(true)
+    expect(store.reportedFreeUseImpression).toBe(false)
   })
 
   it('emits exactly one opened event for a user click while the panel is enabled', async () => {
@@ -53,11 +196,12 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledTimes(1)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
-      source: 'topbar_button'
+      source: 'topbar_button',
+      auth_state: 'signed_out',
     })
   })
 
-  it('starts a new visible interval after consent hides and restores the panel', async () => {
+  it('keeps the panel visible while consent changes', async () => {
     const store = useConsentedAgentPanelStore()
     store.enabled = true
     store.open()
@@ -67,6 +211,7 @@ describe('agentPanelStore engagement telemetry', () => {
     store.consentAccepted = false
     await nextTick()
     expect(store.isOpen).toBe(true)
+    expect(store.isVisible).toBe(true)
     vi.advanceTimersByTime(10000)
     store.consentAccepted = true
     await nextTick()
@@ -75,12 +220,9 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: 3000
+      open_duration_ms: 15000,
     })
-    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledTimes(2)
-    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenLastCalledWith({
-      source: 'restored'
-    })
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledOnce()
   })
 
   it('attributes automatic consent to its own source without duplicate opens', async () => {
@@ -93,9 +235,10 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(store.isVisible).toBe(true)
     expect(
-      useTelemetry()!.trackAgentPanelOpened
+      useTelemetry()!.trackAgentPanelOpened,
     ).toHaveBeenCalledExactlyOnceWith({
-      source: 'automatic_consent'
+      source: 'automatic_consent',
+      auth_state: 'signed_out',
     })
   })
 
@@ -107,18 +250,76 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(useTelemetry()!.trackAgentPanelOpened).not.toHaveBeenCalled()
   })
 
-  it('suppresses a restored open intent that has no consent', async () => {
+  it('shows a restored open intent before consent', async () => {
     localStorage.setItem(OPEN_STORAGE_KEY, 'true')
     const store = useAgentPanelStore()
     store.enabled = true
     await nextTick()
 
     expect(store.isOpen).toBe(true)
-    expect(store.isVisible).toBe(false)
-    expect(useTelemetry()!.trackAgentPanelOpened).not.toHaveBeenCalled()
+    expect(store.isVisible).toBe(true)
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
+      source: 'restored',
+      auth_state: 'signed_out',
+    })
 
     store.suppressRestoredOpen()
-    expect(store.isOpen).toBe(false)
+    expect(store.isOpen).toBe(true)
+  })
+
+  it('holds a restored open intent hidden for the page without forgetting it', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useAgentPanelStore()
+    store.holdRestoredOpen()
+    store.enabled = true
+    await nextTick()
+
+    expect(store.isVisible).toBe(false)
+    expect(store.isOpen).toBe(true)
+    expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('true')
+    expect(useTelemetry()!.trackAgentPanelOpened).not.toHaveBeenCalled()
+
+    store.releaseRestoredOpen()
+    await nextTick()
+    expect(store.isVisible).toBe(true)
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
+      source: 'restored',
+      auth_state: 'signed_out',
+    })
+  })
+
+  it('shows a held panel when the user opens it', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useAgentPanelStore()
+    store.holdRestoredOpen()
+    store.enabled = true
+    await nextTick()
+
+    store.suppressRestoredOpen()
+    store.open()
+    await nextTick()
+
+    expect(store.isVisible).toBe(true)
+    expect(
+      useTelemetry()!.trackAgentPanelOpened,
+    ).toHaveBeenCalledExactlyOnceWith({
+      source: 'topbar_button',
+      auth_state: 'signed_out',
+    })
+  })
+
+  it('shows a held panel when the user toggles it', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useAgentPanelStore()
+    store.holdRestoredOpen()
+    store.enabled = true
+    await nextTick()
+
+    store.toggle()
+    await nextTick()
+
+    expect(store.isVisible).toBe(true)
+    expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('true')
   })
 
   it('emits opened on toggle-open and closed with the open duration', () => {
@@ -127,7 +328,8 @@ describe('agentPanelStore engagement telemetry', () => {
     store.toggle()
     expect(store.isOpen).toBe(true)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
-      source: 'topbar_button'
+      source: 'topbar_button',
+      auth_state: 'signed_out',
     })
 
     vi.advanceTimersByTime(5000)
@@ -135,7 +337,7 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(store.isOpen).toBe(false)
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: 5000
+      open_duration_ms: 5000,
     })
   })
 
@@ -147,7 +349,7 @@ describe('agentPanelStore engagement telemetry', () => {
     store.toggle()
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'topbar_button',
-      open_duration_ms: 250
+      open_duration_ms: 250,
     })
   })
 
@@ -158,7 +360,7 @@ describe('agentPanelStore engagement telemetry', () => {
     store.close('close_button')
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: null
+      open_duration_ms: null,
     })
   })
 
@@ -168,6 +370,49 @@ describe('agentPanelStore engagement telemetry', () => {
     store.close('close_button')
     store.close('close_button')
     expect(useTelemetry()!.trackAgentPanelClosed).not.toHaveBeenCalled()
+  })
+})
+
+describe('agentPanelStore opened telemetry auth state', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it.for([
+    { initialized: false, signedIn: false, expected: 'unknown' },
+    { initialized: true, signedIn: false, expected: 'signed_out' },
+    { initialized: true, signedIn: true, expected: 'signed_in' },
+  ] as const)(
+    'reports $expected when the panel opens',
+    async ({ initialized, signedIn, expected }) => {
+      Object.assign(useCurrentUser(), {
+        isAuthInitialized: computed(() => initialized),
+        isLoggedIn: computed(() => signedIn),
+      })
+      const store = useConsentedAgentPanelStore()
+      store.enabled = true
+      await nextTick()
+
+      store.open('topbar_button')
+
+      expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
+        source: 'topbar_button',
+        auth_state: expected,
+      })
+    },
+  )
+
+  it('reports the auth state on a restored open', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useConsentedAgentPanelStore()
+
+    store.enabled = true
+    await nextTick()
+
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
+      source: 'restored',
+      auth_state: 'signed_out',
+    })
   })
 })
 
@@ -187,10 +432,10 @@ describe('agentPanelStore pagehide teardown', () => {
     window.dispatchEvent(new Event('pagehide'))
 
     expect(
-      useTelemetry()!.trackAgentPanelClosed
+      useTelemetry()!.trackAgentPanelClosed,
     ).toHaveBeenCalledExactlyOnceWith({
       source: 'pagehide',
-      open_duration_ms: 4000
+      open_duration_ms: 4000,
     })
     expect(store.isOpen).toBe(true)
     expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('true')
@@ -231,11 +476,11 @@ describe('agentPanelStore pagehide teardown', () => {
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledTimes(2)
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenNthCalledWith(1, {
       source: 'pagehide',
-      open_duration_ms: 4000
+      open_duration_ms: 4000,
     })
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenNthCalledWith(2, {
       source: 'close_button',
-      open_duration_ms: 2000
+      open_duration_ms: 2000,
     })
   })
 
@@ -252,7 +497,7 @@ describe('agentPanelStore pagehide teardown', () => {
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledTimes(2)
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenNthCalledWith(2, {
       source: 'pagehide',
-      open_duration_ms: 1500
+      open_duration_ms: 1500,
     })
   })
 
@@ -270,7 +515,7 @@ describe('agentPanelStore pagehide teardown', () => {
 
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenNthCalledWith(2, {
       source: 'close_button',
-      open_duration_ms: 16000
+      open_duration_ms: 16000,
     })
   })
 
@@ -283,14 +528,17 @@ describe('agentPanelStore pagehide teardown', () => {
     expect(useTelemetry()!.trackAgentPanelClosed).not.toHaveBeenCalled()
   })
 
-  it('does not report a pagehide close for an open panel gated behind consent', () => {
+  it('reports a pagehide close for an open pre-consent panel', () => {
     const store = useAgentPanelStore()
     store.enabled = true
     store.open()
 
     window.dispatchEvent(new Event('pagehide'))
 
-    expect(useTelemetry()!.trackAgentPanelClosed).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
+      source: 'pagehide',
+      open_duration_ms: 0,
+    })
   })
 
   it('can report again for a fresh open session after a prior pagehide report', () => {
@@ -307,12 +555,12 @@ describe('agentPanelStore pagehide teardown', () => {
     const pagehideCalls = vi
       .mocked(useTelemetry())!
       .trackAgentPanelClosed.mock.calls.filter(
-        ([metadata]) => metadata.source === 'pagehide'
+        ([metadata]) => metadata.source === 'pagehide',
       )
     expect(pagehideCalls).toHaveLength(2)
     expect(pagehideCalls[1][0]).toEqual({
       source: 'pagehide',
-      open_duration_ms: 1000
+      open_duration_ms: 1000,
     })
   })
 })
@@ -406,15 +654,94 @@ describe('agentPanelStore open-state persistence', () => {
     expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBeNull()
   })
 
-  it('clamps setWidth to the panel min and max bounds', () => {
-    const store = useAgentPanelStore()
+  it.for([{ screen: 'chat' }, { screen: 'skills' }] as const)(
+    'reopens on the $screen screen after the panel is closed',
+    async (view) => {
+      const store = useAgentPanelStore()
+      store.open('topbar_button')
+      store.view = view
 
-    store.setWidth(100)
-    expect(store.width).toBe(420)
+      store.close('close_button')
+      await nextTick()
+      expect(store.isOpen).toBe(false)
+      store.open('topbar_button')
+      await nextTick()
 
-    store.setWidth(2000)
-    expect(store.width).toBe(960)
+      expect(store.view).toEqual(view)
+    },
+  )
+})
+
+describe('agentPanelStore width', () => {
+  /** Side toolbar rail + sidebar minimum. */
+  const SIDEBAR_OPEN = 368
+  /** Side toolbar rail alone, with no sidebar tab showing. */
+  const SIDEBAR_CLOSED = 56
+
+  function resizeWindowTo(px: number): void {
+    window.innerWidth = px
+    window.dispatchEvent(new Event('resize'))
+  }
+
+  beforeEach(() => {
+    resizeWindowTo(1920)
   })
+
+  it.for([
+    {
+      requested: 100,
+      windowWidth: 1920,
+      reserved: SIDEBAR_OPEN,
+      expected: 420,
+    },
+    {
+      requested: 2000,
+      windowWidth: 1920,
+      reserved: SIDEBAR_OPEN,
+      expected: 960,
+    },
+    {
+      requested: 700,
+      windowWidth: 1920,
+      reserved: SIDEBAR_OPEN,
+      expected: 700,
+    },
+    {
+      requested: 2000,
+      windowWidth: 1200,
+      reserved: SIDEBAR_OPEN,
+      expected: 672,
+    },
+    {
+      requested: 2000,
+      windowWidth: 1200,
+      reserved: SIDEBAR_CLOSED,
+      expected: 960,
+    },
+    {
+      requested: 2000,
+      windowWidth: 900,
+      reserved: SIDEBAR_CLOSED,
+      expected: 684,
+    },
+    {
+      requested: 2000,
+      windowWidth: 700,
+      reserved: SIDEBAR_OPEN,
+      expected: 332,
+    },
+  ] as const)(
+    'clamps a requested $requested to $expected in a $windowWidth window reserving $reserved',
+    ({ requested, windowWidth, reserved, expected }) => {
+      resizeWindowTo(windowWidth)
+      const store = useAgentPanelStore()
+      store.setReservedWorkspaceWidth(reserved)
+
+      store.setWidth(requested)
+
+      expect(store.width).toBe(expected)
+    },
+  )
 
   it('toggleMaximize flips width between the min and max bounds', () => {
     const store = useAgentPanelStore()
@@ -427,5 +754,308 @@ describe('agentPanelStore open-state persistence', () => {
     store.toggleMaximize()
     expect(store.width).toBe(420)
     expect(store.isMaximized).toBe(false)
+  })
+
+  it('shrinks a maximized panel to fit a narrowed window and restores it', () => {
+    const store = useAgentPanelStore()
+    store.toggleMaximize()
+
+    resizeWindowTo(1200)
+    expect(store.width).toBe(672)
+    expect(store.isOverlay).toBe(false)
+    expect(store.isMaximized).toBe(true)
+
+    resizeWindowTo(1920)
+    expect(store.width).toBe(960)
+  })
+
+  it('gives a maximized panel the room back when the sidebar closes', () => {
+    const store = useAgentPanelStore()
+    store.toggleMaximize()
+    resizeWindowTo(1200)
+    expect(store.width).toBe(672)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
+
+    expect(store.width).toBe(960)
+  })
+
+  it('keeps a maximized panel docked in the remaining space when both side panels are open and floats only when 420px cannot fit', () => {
+    resizeWindowTo(1440)
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(610)
+    store.toggleMaximize()
+
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(297)
+    expect(store.width).toBe(960)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(610)
+    resizeWindowTo(1024)
+    expect(store.isOverlay).toBe(true)
+  })
+
+  it('shrinks a panel that the opening sidebar would otherwise meet', () => {
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
+    resizeWindowTo(1200)
+    store.setWidth(900)
+    expect(store.width).toBe(900)
+
+    store.setReservedWorkspaceWidth(SIDEBAR_OPEN)
+
+    expect(store.width).toBe(672)
+    expect(store.isOverlay).toBe(false)
+  })
+
+  it('clamps a wide dragged panel to maxDockedWidth when properties opens and restores it when closed', () => {
+    resizeWindowTo(1440)
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(369)
+    store.setWidth(800)
+    expect(store.width).toBe(800)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(610)
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(369)
+    expect(store.width).toBe(800)
+    expect(store.isOverlay).toBe(false)
+  })
+
+  it('follows a window too narrow for the panel minimum instead of leaving it', () => {
+    const store = useAgentPanelStore()
+    store.toggleMaximize()
+
+    resizeWindowTo(600)
+
+    expect(store.width).toBe(232)
+  })
+
+  it('restores the dragged width once the window has room for it again', () => {
+    const store = useAgentPanelStore()
+    resizeWindowTo(1000)
+
+    store.setWidth(900)
+    expect(store.width).toBe(472)
+
+    resizeWindowTo(1500)
+    expect(store.width).toBe(900)
+  })
+
+  it('keeps the canvas floor when only the rail is visible and restores the dragged width', () => {
+    resizeWindowTo(1440)
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
+    store.setWidth(900)
+    expect(store.width).toBe(900)
+
+    resizeWindowTo(1000)
+    expect(store.width).toBe(1000 - SIDEBAR_CLOSED - 160)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1440)
+    expect(store.width).toBe(900)
+  })
+
+  it('floats a rail-only panel once 420px and the canvas floor cannot both fit', () => {
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
+
+    resizeWindowTo(SIDEBAR_CLOSED + 420 + 160)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(SIDEBAR_CLOSED + 420 + 159)
+    expect(store.isOverlay).toBe(true)
+  })
+
+  it.for([
+    { windowWidth: 600, reserved: SIDEBAR_CLOSED },
+    { windowWidth: 1024, reserved: 610 },
+  ] as const)(
+    'expands a floating maximized panel in a $windowWidth window reserving $reserved',
+    ({ windowWidth, reserved }) => {
+      resizeWindowTo(windowWidth)
+      const store = useAgentPanelStore()
+      store.setReservedWorkspaceWidth(reserved)
+      expect(store.isOverlay).toBe(true)
+
+      store.toggleMaximize()
+
+      expect(store.isOverlay).toBe(true)
+      expect(store.requestedWidth).toBe(960)
+    },
+  )
+
+  it('floats a maximized fixed-workspace panel at full size once the floor cannot fit', () => {
+    resizeWindowTo(1200)
+    const store = useAgentPanelStore()
+    store.setMinimumWorkspaceWidth(938, 842)
+    store.toggleMaximize()
+
+    expect(store.isOverlay).toBe(true)
+    expect(store.requestedWidth).toBe(960)
+  })
+
+  it('drops the maximized state when the user drags the panel', () => {
+    const store = useAgentPanelStore()
+    store.toggleMaximize()
+
+    store.setWidth(600)
+
+    expect(store.isMaximized).toBe(false)
+    expect(store.width).toBe(600)
+  })
+
+  it.for([
+    { windowWidth: 1440, reserved: 610, expected: 670 },
+    { windowWidth: 1440, reserved: 297, expected: 960 },
+    { windowWidth: 1200, reserved: 297, expected: 743 },
+    { windowWidth: 1100, reserved: 610, expected: 420 },
+    { windowWidth: 700, reserved: SIDEBAR_CLOSED, expected: 484 },
+  ] as const)(
+    'caps maxDockedWidth to $expected in a $windowWidth window reserving $reserved',
+    ({ windowWidth, reserved, expected }) => {
+      resizeWindowTo(windowWidth)
+      const store = useAgentPanelStore()
+      store.setReservedWorkspaceWidth(reserved)
+
+      expect(store.maxDockedWidth).toBe(expected)
+    },
+  )
+
+  it('sizes a maximized panel from a fixed app-mode workspace minimum and floats when 420px cannot fit', () => {
+    resizeWindowTo(1440)
+    const store = useAgentPanelStore()
+    store.setMinimumWorkspaceWidth(970)
+    store.toggleMaximize()
+
+    expect(store.maxDockedWidth).toBe(470)
+    expect(store.width).toBe(470)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1280)
+    store.setMinimumWorkspaceWidth(938)
+    expect(store.maxDockedWidth).toBe(420)
+    expect(store.isOverlay).toBe(true)
+
+    store.setMinimumWorkspaceWidth(625)
+    expect(store.maxDockedWidth).toBe(655)
+    expect(store.width).toBe(655)
+    expect(store.isOverlay).toBe(false)
+
+    store.setMinimumWorkspaceWidth(312)
+    expect(store.maxDockedWidth).toBe(960)
+    expect(store.width).toBe(960)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1000)
+    store.setMinimumWorkspaceWidth(256)
+    expect(store.maxDockedWidth).toBe(744)
+    expect(store.width).toBe(744)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1440)
+    store.setReservedWorkspaceWidth(610)
+    expect(store.maxDockedWidth).toBe(670)
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+  })
+
+  it('docks an unmaximized panel down to the app-mode floor while sizing a maximized one from the preferred minimum', () => {
+    resizeWindowTo(1280)
+    const store = useAgentPanelStore()
+    store.setMinimumWorkspaceWidth(938, 842)
+
+    expect(store.width).toBe(420)
+    expect(store.isOverlay).toBe(false)
+
+    store.toggleMaximize()
+    expect(store.maxDockedWidth).toBe(420)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1440)
+    expect(store.width).toBe(1440 - 938)
+
+    resizeWindowTo(1261)
+    expect(store.isOverlay).toBe(true)
+  })
+
+  // `getAgentPanelOpen` powers the agent_panel_open run-attribution flag. It
+  // cannot import this store (platform/ may not import workbench/), so it reads
+  // OPEN_STORAGE_KEY directly. Renaming the key here without updating that util
+  // would silently pin the flag to false, so pin the pairing from this side.
+  it('persists isOpen where the run-attribution flag reads it', async () => {
+    const store = useAgentPanelStore()
+
+    store.open()
+    await nextTick()
+    expect(getAgentPanelOpen()).toBe(true)
+
+    store.close('topbar_button')
+    await nextTick()
+    expect(getAgentPanelOpen()).toBe(false)
+  })
+
+  it('reports a refresh rejection that arrives after the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentPanelStore()
+      const onLateError = vi.fn()
+      let rejectRefresh: ((error: Error) => void) | undefined
+      const refresh = store.refreshBillingStatus(
+        'late-rejection',
+        () =>
+          new Promise<boolean>((_, reject) => {
+            rejectRefresh = reject
+          }),
+        false,
+        onLateError,
+      )
+      await vi.advanceTimersByTimeAsync(15_000)
+      await expect(refresh).resolves.toBe(false)
+
+      const error = new Error('late rejection')
+      rejectRefresh?.(error)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(onLateError).toHaveBeenCalledWith(error)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports an adopted refresh that arrives after the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentPanelStore()
+      const onLateSuccess = vi.fn()
+      let finishRefresh: ((adopted: boolean) => void) | undefined
+      const refresh = store.refreshBillingStatus(
+        'late-success',
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishRefresh = resolve
+          }),
+        false,
+        undefined,
+        onLateSuccess,
+      )
+      await vi.advanceTimersByTimeAsync(15_000)
+      await expect(refresh).resolves.toBe(false)
+
+      finishRefresh?.(true)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(onLateSuccess).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

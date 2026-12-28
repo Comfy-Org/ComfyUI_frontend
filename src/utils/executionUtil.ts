@@ -1,16 +1,19 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
+import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
+
 import type {
   ExecutableLGraphNode,
   ExecutionId,
-  LGraph
+  LGraph,
 } from '@/lib/litegraph/src/litegraph'
 import {
   ExecutableNodeDTO,
-  LGraphEventMode
+  LGraphEventMode,
 } from '@/lib/litegraph/src/litegraph'
-import type {
-  ComfyApiWorkflow,
-  ComfyWorkflowJSON
-} from '@/platform/workflow/validation/schemas/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
 
@@ -20,7 +23,7 @@ type ExportedWidgetValueWrapper = {
 }
 
 function isExportedWidgetValueWrapper(
-  value: unknown
+  value: unknown,
 ): value is ExportedWidgetValueWrapper {
   return (
     typeof value === 'object' &&
@@ -56,7 +59,7 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: { sortNodes?: boolean } = {}
+  options: { sortNodes?: boolean } = {},
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false } = options
 
@@ -92,7 +95,7 @@ export const graphToPrompt = async (
     const dto: ExecutableLGraphNode = new ExecutableNodeDTO(
       node,
       [],
-      nodeDtoMap
+      nodeDtoMap,
     )
 
     nodeDtoMap.set(dto.id, dto)
@@ -129,7 +132,9 @@ export const graphToPrompt = async (
     // widget.serialize controls workflow persistence (checked by LGraphNode).
     if (widgets) {
       for (const [i, widget] of widgets.entries()) {
-        if (!widget.name || widget.options.serialize === false) continue
+        // Custom-node widgets can arrive without an options object.
+        const { options } = widget as Partial<Pick<IBaseWidget, 'options'>>
+        if (!widget.name || options?.serialize === false) continue
 
         const widgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
@@ -160,22 +165,31 @@ export const graphToPrompt = async (
         continue
       }
 
-      inputs[input.name] = [
-        resolvedInput.origin_id,
-        // @ts-expect-error link.origin_slot is already number.
-        parseInt(resolvedInput.origin_slot)
-      ]
+      inputs[input.name] = [resolvedInput.origin_id, resolvedInput.origin_slot]
     }
 
+    const cnrId = zNodePackMetadata.shape.cnr_id.safeParse(
+      node.properties.cnr_id,
+    ).data
+    const auxId = zNodePackMetadata.shape.aux_id.safeParse(
+      node.properties.aux_id,
+    ).data
+    const packVersion = zNodePackMetadata.shape.ver.safeParse(
+      node.properties.ver,
+    ).data
     output[node.id] = {
       inputs,
       // TODO(huchenlei): Filter out all nodes that cannot be mapped to a
       // comfyClass.
       class_type: node.comfyClass!,
-      // Ignored by the backend.
+      // Ignored by the backend. Pack identity rides along so a re-imported
+      // prompt can offer install/locate for missing types.
       _meta: {
-        title: node.title
-      }
+        title: node.title,
+        ...(cnrId && { cnr_id: cnrId }),
+        ...(auxId && { aux_id: auxId }),
+        ...(packVersion && { ver: packVersion }),
+      },
     }
   }
 

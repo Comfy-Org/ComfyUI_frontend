@@ -1,6 +1,5 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { useTelemetry } from '@/platform/telemetry'
 
 import { app } from '@/scripts/app'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
@@ -9,7 +8,7 @@ import { setWorkflowDefaultView } from './builderViewOptions'
 
 vi.mock(import('@/i18n'))
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/scripts/app'))
 
@@ -49,12 +48,12 @@ describe('setWorkflowDefaultView', () => {
     const workflow = createMockLoadedWorkflow()
     setWorkflowDefaultView(workflow, true)
     expect(useTelemetry()?.trackDefaultViewSet).toHaveBeenCalledWith({
-      default_view: 'app'
+      default_view: 'app',
     })
 
     setWorkflowDefaultView(workflow, false)
     expect(useTelemetry()?.trackDefaultViewSet).toHaveBeenCalledWith({
-      default_view: 'graph'
+      default_view: 'graph',
     })
   })
 })

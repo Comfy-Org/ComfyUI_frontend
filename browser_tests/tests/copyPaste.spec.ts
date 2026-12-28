@@ -1,8 +1,17 @@
+import assert from 'node:assert/strict'
+
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
+import {
+  expectElementScreenshot,
+  expectRegionScreenshot,
+  screenshotRegion,
+} from '@e2e/fixtures/utils/screenshotRegion'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
@@ -12,10 +21,6 @@ test.describe(
   () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
-    })
-
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
     })
 
     test('lands at the cursor', async ({ comfyPage }) => {
@@ -35,12 +40,10 @@ test.describe(
       await comfyPage.clipboard.copy(comfyPage.canvas)
       await comfyPage.clipboard.paste(comfyPage.canvas)
 
-      await expect
-        .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-        .toBe(originalGraphNodeCount + 1)
+      await comfyPage.expectNodeCount(originalGraphNodeCount + 1)
       const nodes = await comfyPage.nodeOps.getNodeRefsByType(nodeType)
       const pasted = nodes.find(({ id }) => !originalIds.has(id))
-      if (!pasted) throw new Error('Pasted node not found')
+      assert(pasted, 'Pasted node not found')
       await expect
         .poll(async () => {
           const { x, y } = await pasted.getPosition()
@@ -48,30 +51,37 @@ test.describe(
         })
         .toBeLessThanOrEqual(2)
     })
-  }
+  },
 )
 
 test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
   test('Can copy and paste node', async ({ comfyPage }) => {
     await comfyPage.canvas.click({
-      position: DefaultGraphPositions.emptyLatentWidgetClick
+      position: DefaultGraphPositions.emptyLatentWidgetClick,
     })
     await comfyPage.page.mouse.move(10, 10)
     await comfyPage.nextFrame()
     await comfyPage.clipboard.copy()
     await comfyPage.clipboard.paste()
-    await expect(comfyPage.canvas).toHaveScreenshot('copied-node.png')
+    await expectElementScreenshot(comfyPage.canvas, 'copied-node.png')
   })
 
   test('Can copy and paste node with link', async ({ comfyPage }) => {
     await comfyPage.canvas.click({
-      position: DefaultGraphPositions.textEncodeNode1
+      position: DefaultGraphPositions.textEncodeNode1,
     })
     await comfyPage.nextFrame()
     await comfyPage.page.mouse.move(10, 10)
     await comfyPage.clipboard.copy()
     await comfyPage.page.keyboard.press('Control+Shift+V')
-    await expect(comfyPage.canvas).toHaveScreenshot('copied-node-with-link.png')
+    await expect
+      .poll(() => comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'))
+      .toHaveLength(3)
+    const region = await screenshotRegion(comfyPage.page, [
+      ...(await comfyPage.nodeOps.getNodeRefsByType('CheckpointLoaderSimple')),
+      ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
+    ])
+    await region.expectScreenshot('copied-node-with-link.png')
   })
 
   test('Can copy and paste text', async ({ comfyPage }) => {
@@ -88,35 +98,36 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
   })
 
   test('Can copy and paste widget value', async ({ comfyPage }) => {
-    // Copy width value (512) from empty latent node to KSampler's seed.
-    // KSampler's seed
     await comfyPage.canvas.click({
       position: {
         x: 1005,
-        y: 281
-      }
+        y: 281,
+      },
     })
     await comfyPage.clipboard.copy(null)
-    // Empty latent node's width
     await comfyPage.canvas.click({
       position: {
         x: 718,
-        y: 643
-      }
+        y: 643,
+      },
     })
     await comfyPage.clipboard.paste(null)
     await comfyPage.page.keyboard.press('Enter')
-    await expect(comfyPage.canvas).toHaveScreenshot('copied-widget-value.png')
+    await expectRegionScreenshot(
+      comfyPage.page,
+      await comfyPage.nodeOps.getNodeRefsByType('EmptyLatentImage'),
+      'copied-widget-value.png',
+    )
   })
 
   /**
    * https://github.com/Comfy-Org/ComfyUI_frontend/issues/98
    */
   test('Paste in text area with node previously copied', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.canvas.click({
-      position: DefaultGraphPositions.emptyLatentWidgetClick
+      position: DefaultGraphPositions.emptyLatentWidgetClick,
     })
     await comfyPage.page.mouse.move(10, 10)
     await comfyPage.nextFrame()
@@ -128,8 +139,12 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
     await comfyPage.clipboard.copy(null)
     await comfyPage.clipboard.paste(null)
     await comfyPage.clipboard.paste(null)
-    await expect(comfyPage.canvas).toHaveScreenshot(
-      'paste-in-text-area-with-node-previously-copied.png'
+    const region = await screenshotRegion(comfyPage.page, [
+      ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
+      ...(await comfyPage.nodeOps.getNodeRefsByType('EmptyLatentImage')),
+    ])
+    await region.expectScreenshot(
+      'paste-in-text-area-with-node-previously-copied.png',
     )
   })
 
@@ -139,29 +154,34 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
     await textBox.inputValue()
     await textBox.selectText()
     await comfyPage.clipboard.copy(null)
-    // Unfocus textbox.
-    await comfyPage.page.mouse.click(10, 10)
+    const pastePosition = { x: 10, y: 10 }
+    await comfyPage.page.mouse.click(pastePosition.x, pastePosition.y)
     await comfyPage.clipboard.paste(null)
-    await expect(comfyPage.canvas).toHaveScreenshot('no-node-copied.png')
+    const region = await screenshotRegion(comfyPage.page, [
+      pastePosition,
+      ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
+    ])
+    await region.expectScreenshot('no-node-copied.png')
   })
 
   test('Copy node by dragging + alt', async ({ comfyPage }) => {
-    // TextEncodeNode1
     await comfyPage.page.mouse.move(618, 191)
     await comfyPage.page.keyboard.down('Alt')
     await comfyPage.page.mouse.down()
     await comfyPage.page.mouse.move(100, 100)
     await comfyPage.page.mouse.up()
     await comfyPage.page.keyboard.up('Alt')
-    await expect(comfyPage.canvas).toHaveScreenshot('drag-copy-copied-node.png')
+    await expectRegionScreenshot(
+      comfyPage.page,
+      await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'),
+      'drag-copy-copied-node.png',
+    )
   })
 
   test('Repeated pastes never reuse node instances or IDs', async ({
-    comfyPage
+    comfyPage,
   }) => {
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBeGreaterThan(1)
+    await comfyPage.expectNodeCountMinimum(2)
     const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
 
     await comfyPage.canvas.click()
@@ -172,31 +192,68 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
     const pasteCount = 5
     for (let i = 0; i < pasteCount; i++) {
       await comfyPage.clipboard.paste()
-      await expect
-        .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-        .toBe(initialCount * (i + 2))
+      await comfyPage.expectNodeCount(initialCount * (i + 2))
     }
 
     const uniqueCounts = await comfyPage.page.evaluate(() => {
       const nodes = window.app!.graph.nodes
       return {
         instances: new Set(nodes).size,
-        ids: new Set(nodes.map((node) => node.id)).size
+        ids: new Set(nodes.map((node) => node.id)).size,
       }
     })
     const expectedNodeCount = initialCount * (pasteCount + 1)
     expect(uniqueCounts).toEqual({
       instances: expectedNodeCount,
-      ids: expectedNodeCount
+      ids: expectedNodeCount,
     })
   })
 
-  test('Can undo paste multiple nodes as single action', async ({
-    comfyPage
+  test('Sparse clipboard widget values keep their original indices', async ({
+    comfyPage,
   }) => {
+    const originalNodes = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+    const originalIds = new Set(originalNodes.map(({ id }) => id))
+
+    await comfyPage.page.evaluate(() => {
+      const node = window
+        .app!.graph.serialize()
+        .nodes.find(({ type }) => type === 'KSampler')
+      if (!node) throw new Error('KSampler node not found')
+      const clipboardNode = {
+        ...node,
+        widgets_values_named: undefined,
+        widgets_values: { 0: 123, 2: 47, length: 3 },
+      }
+      const encoded = btoa(JSON.stringify({ nodes: [clipboardNode] }))
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData(
+        'text/html',
+        `<meta charset="utf-8"><div><span data-comfy-metadata="${encoded}"></span></div><span style="white-space:pre-wrap;">Text</span>`,
+      )
+      document.dispatchEvent(
+        new ClipboardEvent('paste', {
+          clipboardData: dataTransfer,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    })
+
     await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBeGreaterThan(1)
+      .poll(async () => {
+        const nodes = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+        const pasted = nodes.find(({ id }) => !originalIds.has(id))
+        if (!pasted) return undefined
+        return await (await pasted.getWidget(2)).getValue()
+      })
+      .toBe(47)
+  })
+
+  test('Can undo paste multiple nodes as single action', async ({
+    comfyPage,
+  }) => {
+    await comfyPage.expectNodeCountMinimum(2)
     const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
     await comfyPage.canvas.click()
     await comfyPage.keyboard.selectAll()
@@ -204,14 +261,10 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
     await comfyPage.clipboard.copy()
     await comfyPage.clipboard.paste()
 
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBe(initialCount * 2)
+    await comfyPage.expectNodeCount(initialCount * 2)
 
     await comfyPage.keyboard.undo()
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBe(initialCount)
+    await comfyPage.expectNodeCount(initialCount)
   })
 
   test(
@@ -219,18 +272,18 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
     { tag: ['@node'] },
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler')
-      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(2)
+      await comfyPage.expectNodeCount(2)
 
       // Step 1: Copy a KSampler node with Ctrl+C and paste with Ctrl+V
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
       await ksamplerNodes[0].copy()
       await comfyPage.canvas.click({
-        position: DefaultGraphPositions.emptyCanvasClick
+        position: DefaultGraphPositions.emptyCanvasClick,
       })
       await comfyPage.nextFrame()
       await comfyPage.clipboard.paste()
-      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(3)
+      await comfyPage.expectNodeCount(3)
 
       // Step 2: Paste image onto selected LoadImage node
       const loadImageNodes =
@@ -239,10 +292,10 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
 
       const uploadPromise = comfyPage.page.waitForResponse(
         (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-        { timeout: 10_000 }
+        { timeout: 10_000 },
       )
       await comfyPage.clipboard.pasteFile(
-        comfyPage.assetPath('image32x32.webp')
+        comfyPage.assetPath('image32x32.webp'),
       )
       await uploadPromise
 
@@ -252,27 +305,68 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
           return fileWidget.getValue()
         })
         .toContain('image32x32')
-      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(3)
+      await comfyPage.expectNodeCount(3)
 
       // Step 3: Click empty canvas area, paste image → creates new LoadImage
       await comfyPage.canvas.click({
-        position: DefaultGraphPositions.emptyCanvasClick
+        position: DefaultGraphPositions.emptyCanvasClick,
       })
       await comfyPage.nextFrame()
 
       const uploadPromise2 = comfyPage.page.waitForResponse(
         (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-        { timeout: 10_000 }
+        { timeout: 10_000 },
       )
       await comfyPage.clipboard.pasteFile(
-        comfyPage.assetPath('image32x32.webp')
+        comfyPage.assetPath('image32x32.webp'),
       )
       await uploadPromise2
 
-      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(4)
+      await comfyPage.expectNodeCount(4)
       const allLoadImageNodes =
         await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
       expect(allLoadImageNodes).toHaveLength(2)
-    }
+    },
   )
 })
+
+async function selectNode(comfyPage: ComfyPage, node: NodeReference) {
+  await node.click('title')
+  await expect
+    .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
+    .toEqual([node.id])
+}
+
+test.describe(
+  'Pasting onto a selected LoadImage node',
+  { tag: ['@node'] },
+  () => {
+    test.use({ permissions: ['clipboard-write'] })
+
+    test('pastes only the latest copy the clipboard still holds', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler')
+      await comfyPage.expectNodeCount(2)
+      const [ksampler] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+      const [loadImage] = await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+
+      await test.step('Ctrl+V after another app replaced the clipboard adds nothing', async () => {
+        await selectNode(comfyPage, ksampler)
+        await comfyPage.clipboard.copy()
+        await comfyPage.clipboard.writeText('copied in another app')
+        await selectNode(comfyPage, loadImage)
+        await comfyPage.clipboard.paste()
+        await comfyPage.expectNodeCount(2)
+      })
+
+      await test.step('Ctrl+V after a fresh Ctrl+C adds one node', async () => {
+        await selectNode(comfyPage, ksampler)
+        await comfyPage.clipboard.copy()
+        await selectNode(comfyPage, loadImage)
+        await comfyPage.clipboard.paste()
+        await comfyPage.expectNodeCount(3)
+      })
+    })
+  },
+)

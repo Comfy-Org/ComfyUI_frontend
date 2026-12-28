@@ -13,7 +13,7 @@
       :class="
         cn(
           'size-full object-cover transition-opacity duration-200',
-          isReady ? 'opacity-100' : 'opacity-0'
+          isReady ? 'opacity-100' : 'opacity-0',
         )
       "
       @error="
@@ -22,17 +22,17 @@
     />
     <i
       v-if="!normalizedPreviewUrl || error"
-      class="icon-[lucide--image] size-4 text-muted-foreground"
+      class="icon-[lucide--image] text-muted-foreground"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
-import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
 import { useImageQuiet } from '@/composables/useImageQuiet'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { name, previewUrl } = defineProps<{
   name: string
@@ -60,7 +60,7 @@ const normalizedPreviewUrl = computed(() => {
 })
 
 const imageOptions = computed(() => ({
-  src: normalizedPreviewUrl.value ?? ''
+  src: normalizedPreviewUrl.value ?? '',
 }))
 
 const { isReady, isLoading, error } = useImageQuiet(imageOptions)

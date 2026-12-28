@@ -1,6 +1,8 @@
+import type {
+  ReadOnlyRect,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { clamp } from 'es-toolkit/compat'
-
-import type { ReadOnlyRect, Size } from '@/lib/litegraph/src/interfaces'
 
 /**
  * Basic width and height, with min/max constraints.

@@ -1,4 +1,3 @@
-// eslint-disable-next-line import-x/no-unresolved -- import is correct at time of test execution
 import { app } from '../../scripts/app.js'
 
 const NODE_TYPE = 'DevToolsNodeWithHiddenAriaDialog'
@@ -59,7 +58,7 @@ app.registerExtension({
         hiddenAncestor,
         cssHiddenAncestor,
         inlineHiddenAncestor,
-        style
+        style,
       )
 
       const onRemoved = this.onRemoved
@@ -73,5 +72,5 @@ app.registerExtension({
         onRemoved?.apply(this, removeArgs)
       }
     }
-  }
+  },
 })

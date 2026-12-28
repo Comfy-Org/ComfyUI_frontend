@@ -1,9 +1,9 @@
-import type { INodeInputSlot } from '@/lib/litegraph/src/interfaces'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { NodeId } from '@/types/nodeId'
-import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 
 import { resolveSubgraphInputTarget } from './resolveSubgraphInputTarget'
 
@@ -24,7 +24,7 @@ export interface PromotedSource {
  */
 export function promotedInputSource(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): PromotedSource | undefined {
   if (!input.widgetId) return undefined
   return resolveSubgraphInputTarget(node, input.name)
@@ -33,7 +33,7 @@ export function promotedInputSource(
 /** The host input slot backing a projected widget, matched by widgetId. */
 export function inputForWidget(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): INodeInputSlot | undefined {
   return node.getSlotFromWidget(widget)
 }
@@ -77,6 +77,9 @@ export function promotedInputWidget(input: INodeInputSlot): IBaseWidget | null {
     get options() {
       return store.getWidget(id)?.options ?? {}
     },
+    set options(next) {
+      store.setOptions(id, next)
+    },
     get value() {
       return store.getWidget(id)?.value
     },
@@ -89,20 +92,13 @@ export function promotedInputWidget(input: INodeInputSlot): IBaseWidget | null {
     // back to the store.
     callback(next) {
       store.setValue(id, next)
-    }
+    },
   }
 }
 
 export function promotedInputWidgets(node: LGraphNode): IBaseWidget[] {
   return node.inputs.flatMap((input) => {
     const widget = promotedInputWidget(input)
-    if (!widget) return []
-    const visibility = input.widgetId
-      ? useWidgetValueStore().getWidgetVisibility(input.widgetId)
-      : undefined
-    return !visibility ||
-      isWidgetVisibleOnSurface(visibility, 'panel', { showAdvanced: true })
-      ? [widget]
-      : []
+    return widget ? [widget] : []
   })
 }

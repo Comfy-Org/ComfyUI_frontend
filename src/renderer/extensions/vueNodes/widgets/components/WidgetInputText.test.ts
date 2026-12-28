@@ -1,57 +1,46 @@
+import Input from '@comfyorg/design-system/input/Input'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import { fireEvent, render, screen } from '@testing-library/vue'
-import PrimeVue from 'primevue/config'
-import InputText from 'primevue/inputtext'
-import type { InputTextProps } from 'primevue/inputtext'
-import Textarea from 'primevue/textarea'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { IWidgetOptions } from '@/lib/litegraph/src/types/widgets'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-
 import WidgetInputText from './WidgetInputText.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { registerTestWidget } from './widgetTestUtils'
 
 describe('WidgetInputText Value Binding', () => {
   const createInputTextWidget = (
     value: string = 'default',
-    options: Partial<InputTextProps> & IWidgetOptions = {},
-    callback?: (value: string) => void
-  ) =>
-    createMockWidget({
-      value,
-      name: 'test_input',
-      options,
-      callback
-    })
+    options: IWidgetOptions = {},
+  ) => registerTestWidget({ value, name: 'test_input', options })
 
   const renderComponent = (
-    widget: SimplifiedWidget<string>,
+    widgetId: WidgetId,
     modelValue: string,
-    extraProps: Record<string, unknown> = {}
+    extraProps: Record<string, unknown> = {},
   ) => {
     return render(WidgetInputText, {
       global: {
-        plugins: [PrimeVue],
-        components: { InputText, Textarea }
+        components: { Input, Textarea },
       },
       props: {
-        widget,
+        widgetId,
         modelValue,
-        ...extraProps
-      }
+        ...extraProps,
+      },
     })
   }
 
   const setInputValueAndTrigger = async (
     input: HTMLElement,
     value: string,
-    trigger: 'blur' | 'enter' = 'blur'
+    trigger: 'blur' | 'enter' = 'blur',
   ) => {
     await fireEvent.update(input, value)
     if (trigger === 'blur') {
       await fireEvent.blur(input)
     } else {
-      // eslint-disable-next-line testing-library/prefer-user-event
+      // oxlint-disable-next-line testing-library/prefer-user-event
       await fireEvent.keyDown(input, { key: 'Enter' })
     }
     return input
@@ -62,7 +51,7 @@ describe('WidgetInputText Value Binding', () => {
       const widget = createInputTextWidget('hello')
       const onUpdateModelValue = vi.fn()
       renderComponent(widget, 'hello', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const input = screen.getByRole('textbox')
@@ -75,7 +64,7 @@ describe('WidgetInputText Value Binding', () => {
       const widget = createInputTextWidget('initial')
       const onUpdateModelValue = vi.fn()
       renderComponent(widget, 'initial', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const input = screen.getByRole('textbox')
@@ -88,7 +77,7 @@ describe('WidgetInputText Value Binding', () => {
       const widget = createInputTextWidget('something')
       const onUpdateModelValue = vi.fn()
       renderComponent(widget, 'something', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const input = screen.getByRole('textbox')
@@ -101,7 +90,7 @@ describe('WidgetInputText Value Binding', () => {
       const widget = createInputTextWidget('normal')
       const onUpdateModelValue = vi.fn()
       renderComponent(widget, 'normal', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const specialText = 'special @#$%^&*()[]{}|\\:";\'<>?,./'
@@ -110,20 +99,6 @@ describe('WidgetInputText Value Binding', () => {
 
       expect(onUpdateModelValue).toHaveBeenCalledWith(specialText)
     })
-
-    it('handles missing callback gracefully', async () => {
-      const widget = createInputTextWidget('test', {}, undefined)
-      const onUpdateModelValue = vi.fn()
-      renderComponent(widget, 'test', {
-        'onUpdate:modelValue': onUpdateModelValue
-      })
-
-      const input = screen.getByRole('textbox')
-      await setInputValueAndTrigger(input, 'new value')
-
-      // Should still emit Vue event
-      expect(onUpdateModelValue).toHaveBeenCalledWith('new value')
-    })
   })
 
   describe('User Interactions', () => {
@@ -131,7 +106,7 @@ describe('WidgetInputText Value Binding', () => {
       const widget = createInputTextWidget('original')
       const onUpdateModelValue = vi.fn()
       renderComponent(widget, 'original', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const input = screen.getByRole('textbox')
@@ -144,7 +119,7 @@ describe('WidgetInputText Value Binding', () => {
       const widget = createInputTextWidget('start')
       const onUpdateModelValue = vi.fn()
       renderComponent(widget, 'start', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const input = screen.getByRole('textbox')
@@ -155,18 +130,13 @@ describe('WidgetInputText Value Binding', () => {
   })
 
   describe('Component Rendering', () => {
-    it('always renders InputText component', () => {
+    it('renders a single-line text input', () => {
       const widget = createInputTextWidget('test value')
-      const { container } = renderComponent(widget, 'test value')
+      renderComponent(widget, 'test value')
 
-      // WidgetInputText always uses InputText, not Textarea
       const input = screen.getByRole('textbox')
       expect(input).toBeInTheDocument()
-
-      // Should not render textarea (that's handled by WidgetTextarea component)
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
-      const textarea = container.querySelector('textarea')
-      expect(textarea).not.toBeInTheDocument()
+      expect(input.tagName).toBe('INPUT')
     })
 
     it('marks the text input as invalid', () => {
@@ -175,7 +145,7 @@ describe('WidgetInputText Value Binding', () => {
 
       expect(screen.getByRole('textbox')).toHaveAttribute(
         'aria-invalid',
-        'true'
+        'true',
       )
     })
 
@@ -188,36 +158,37 @@ describe('WidgetInputText Value Binding', () => {
   })
 
   describe('Locked Field Hover Styling', () => {
-    // Tests assert on the Tailwind class name directly because that's the
-    // mechanism being guarded — a rename would need a baseline update anyway.
-    const HOVER_CLASS = 'hover:bg-component-node-widget-background-hovered'
+    const HOVER_CLASS = 'hover:bg-muted'
 
     it('omits the generic hover background class when the field is locked (read-only)', () => {
       const widget = createInputTextWidget('locked value', {
-        read_only: true
+        read_only: true,
       })
       renderComponent(widget, 'locked value')
 
-      const input = screen.getByRole('textbox')
-      expect(input.className).not.toContain(HOVER_CLASS)
+      expect(screen.getByTestId('widget-text-row').className).not.toContain(
+        HOVER_CLASS,
+      )
     })
 
     it('omits the generic hover background class when the field is disabled by a link', () => {
       const widget = createInputTextWidget('linked value', {
-        disabled: true
+        disabled: true,
       })
       renderComponent(widget, 'linked value')
 
-      const input = screen.getByRole('textbox')
-      expect(input.className).not.toContain(HOVER_CLASS)
+      expect(screen.getByTestId('widget-text-row').className).not.toContain(
+        HOVER_CLASS,
+      )
     })
 
     it('applies the generic hover background class when the field is editable', () => {
       const widget = createInputTextWidget('editable value')
       renderComponent(widget, 'editable value')
 
-      const input = screen.getByRole('textbox')
-      expect(input.className).toContain(HOVER_CLASS)
+      expect(screen.getByTestId('widget-text-row').className).toContain(
+        HOVER_CLASS,
+      )
     })
   })
 
@@ -226,7 +197,7 @@ describe('WidgetInputText Value Binding', () => {
       const widget = createInputTextWidget('short')
       const onUpdateModelValue = vi.fn()
       renderComponent(widget, 'short', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const longString = 'a'.repeat(10000)
@@ -240,7 +211,7 @@ describe('WidgetInputText Value Binding', () => {
       const widget = createInputTextWidget('ascii')
       const onUpdateModelValue = vi.fn()
       renderComponent(widget, 'ascii', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const unicodeText = '🎨 Unicode: αβγ 中文 العربية 🚀'

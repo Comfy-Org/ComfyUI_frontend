@@ -1,7 +1,7 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
+import type { Download, Locator } from '@playwright/test'
 
 export class Load3DHelper {
   constructor(readonly node: Locator) {}
@@ -106,6 +106,27 @@ export class Load3DHelper {
     return this.node.getByTestId(TestIds.load3d.gizmoModeMenu)
   }
 
+  async uploadModel(fileName: string): Promise<void> {
+    const page = this.node.page()
+    const uploaded = page.waitForResponse(
+      (response) =>
+        response.url().includes('/upload/') && response.status() === 200,
+    )
+    const fileChooser = page.waitForEvent('filechooser')
+    await this.getUploadButton('upload 3d model').click()
+    await (await fileChooser).setFiles(assetPath(fileName))
+    await uploaded
+  }
+
+  async exportModel(format: string): Promise<Download> {
+    const download = this.node.page().waitForEvent('download')
+    await this.exportButton.click()
+    await this.menuPanel
+      .getByRole('button', { name: format, exact: true })
+      .click()
+    return download
+  }
+
   async selectGizmoMode(name: string): Promise<void> {
     await this.gizmoModeMenuButton.click()
     await this.menuPanel.getByRole('button', { name, exact: true }).click()
@@ -133,7 +154,7 @@ export class Load3DHelper {
 
   async waitForModelLoaded(): Promise<void> {
     await expect(this.node.getByTestId(TestIds.loading.overlay)).toBeHidden({
-      timeout: 30000
+      timeout: 30000,
     })
   }
 }

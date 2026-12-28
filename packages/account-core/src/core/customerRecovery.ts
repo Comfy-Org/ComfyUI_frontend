@@ -19,7 +19,7 @@
 export const MISSING_CUSTOMER_MESSAGE = 'Failed to find customer'
 
 export async function isMissingCustomerResponse(
-  response: Response
+  response: Response,
 ): Promise<boolean> {
   if (response.status !== 409) return false
   try {
@@ -63,12 +63,12 @@ export interface CustomerRecoveryDeps {
  */
 async function retryAfterCustomerRecovery(
   response: Response,
-  deps: CustomerRecoveryDeps
+  deps: CustomerRecoveryDeps,
 ): Promise<Response> {
   const {
     request,
     recoverMissingCustomer,
-    identityUnchanged = () => true
+    identityUnchanged = () => true,
   } = deps
   if (!(await isMissingCustomerResponse(response)) || !identityUnchanged()) {
     return response
@@ -79,7 +79,7 @@ async function retryAfterCustomerRecovery(
   } catch (error) {
     console.warn(
       'Customer provisioning during 409 recovery failed; returning original response',
-      error
+      error,
     )
     return response
   }
@@ -93,7 +93,7 @@ async function retryAfterCustomerRecovery(
   } catch (error) {
     console.warn(
       'Retry after customer provisioning failed; returning original 409 response',
-      error
+      error,
     )
     return response
   }
@@ -108,7 +108,7 @@ export async function fetchWithCustomerRecovery(
   deps: CustomerRecoveryDeps & {
     /** Resolves a relative `input`; a browser host passes its page href. */
     readonly base?: string
-  }
+  },
 ): Promise<Response> {
   const response = await deps.request()
   if (!isCustomerEndpoint(input, deps.base)) return response

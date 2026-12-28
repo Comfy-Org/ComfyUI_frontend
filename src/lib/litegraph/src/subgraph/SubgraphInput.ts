@@ -1,25 +1,34 @@
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
-import { mintLinkId } from '../idAllocation'
-import { anchorRerouteChain } from '@/lib/litegraph/src/Reroute'
-import type { RerouteId } from '@/lib/litegraph/src/Reroute'
-import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
-import type { SubgraphInputEventMap } from '@/lib/litegraph/src/infrastructure/SubgraphInputEventMap'
+import type {
+  LGraphNode,
+  SubgraphInputNode,
+  SubgraphOutput,
+} from '@comfyorg/graph-model/entityRegistry'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
-  Point,
-  ReadOnlyRect
-} from '@/lib/litegraph/src/interfaces'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { NodeSlotType } from '@/lib/litegraph/src/types/globalEnums'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+} from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type {
+  PointTuple as Point,
+  ReadOnlyRect,
+} from '@comfyorg/shared-frontend-utils/geometry'
 
-import type { SubgraphInputNode } from './SubgraphInputNode'
-import type { SubgraphOutput } from './SubgraphOutput'
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
+import {
+  linkIdReservations,
+  mintLinkId,
+} from '@/lib/litegraph/src/idAllocation'
+import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
+import type { SubgraphInputEventMap } from '@/lib/litegraph/src/infrastructure/SubgraphInputEventMap'
+import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
+import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
+import { anchorRerouteChain } from '@/lib/litegraph/src/Reroute'
+
 import { SubgraphSlot } from './SubgraphSlotBase'
-import { isNodeSlot, isSubgraphOutput } from './subgraphUtils'
+import { isNodeSlot, isSubgraphOutput } from './subgraphTypeGuards'
 
 /**
  * An input "slot" from a parent graph into a subgraph.
@@ -27,7 +36,7 @@ import { isNodeSlot, isSubgraphOutput } from './subgraphUtils'
  * IMPORTANT: A subgraph "input" is both an input AND an output.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
+ * This can be a little confusing, but is easier to visualize when imagining editing a subgraph.
  * You have "Subgraph Inputs", because they are coming into the subgraph, which then connect to "node inputs".
  *
  * Functionally, however, when editing a subgraph, that "subgraph input" is the "origin" or "output side" of a link.
@@ -51,7 +60,7 @@ export class SubgraphInput extends SubgraphSlot {
   override connect(
     slot: INodeInputSlot,
     node: LGraphNode,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
   ): LLink | undefined {
     const { subgraph } = this.parent
 
@@ -63,31 +72,20 @@ export class SubgraphInput extends SubgraphSlot {
     )
       return
 
-    // if (slot instanceof SubgraphOutput) {
-    //   // Subgraph IO nodes have no special handling at present.
-    //   return new LLink(
-    //     ++subgraph.state.lastLinkId,
-    //     this.type,
-    //     this.parent.id,
-    //     this.parent.slots.indexOf(this),
-    //     node.id,
-    //     inputIndex,
-    //     afterRerouteId,
-    //   )
-    // }
-
     const inputWidget = node.getWidgetFromSlot(slot)
     if (inputWidget && !this.matchesWidget(inputWidget)) {
       console.warn('Target input has invalid widget.', slot, node)
       return
     }
 
-    const existingLink = inputLink(subgraph, node.id, node.inputs.indexOf(slot))
-    if (existingLink) {
-      subgraph.beforeChange()
-    }
+    const existingLink = inputLink(subgraph, node.id, inputIndex)
+    if (existingLink) subgraph.beforeChange()
 
-    const linkId = mintLinkId(subgraph.state)
+    const linkId = mintLinkId(
+      subgraph.state,
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph),
+    )
 
     const link = new LLink(
       linkId,
@@ -96,7 +94,7 @@ export class SubgraphInput extends SubgraphSlot {
       this.parent.slots.indexOf(this),
       node.id,
       inputIndex,
-      afterRerouteId
+      afterRerouteId,
     )
 
     if (!replaceLinkTopology(subgraph, existingLink, link)) {
@@ -105,44 +103,37 @@ export class SubgraphInput extends SubgraphSlot {
     }
     subgraph._addLink(link)
 
-    if (existingLink) {
-      this.parent._disconnectNodeInput(node, slot, existingLink)
-      if (subgraph.getLink(link.id) !== link) {
-        subgraph.afterChange()
-        return
+    try {
+      if (existingLink) {
+        this.parent._disconnectNodeInput(node, slot, existingLink)
+        if (subgraph.getLink(link.id) !== link) return
       }
-    }
 
-    this.linkIds.push(link.id)
-    anchorRerouteChain(subgraph, link)
-    subgraph.incrementVersion()
+      this.linkIds.push(link.id)
+      anchorRerouteChain(subgraph, link)
+      subgraph.incrementVersion()
 
-    if (inputWidget) {
-      // Keep the widget reference in sync with the active upstream widget.
-      // Stale references can appear across nested promotion rebinds.
-      this._widget = inputWidget
+      if (inputWidget) this._widget = inputWidget
       this.events.dispatch('input-connected', {
         input: slot,
         widget: inputWidget,
-        node
+        node,
       })
-    } else {
-      this.events.dispatch('input-connected', { input: slot })
-    }
-    if (subgraph.getLink(link.id) !== link) {
+      if (subgraph.getLink(link.id) !== link) return
+
+      node.onConnectionsChange?.(
+        NodeSlotType.INPUT,
+        inputIndex,
+        true,
+        link,
+        slot,
+      )
+      if (subgraph.getLink(link.id) !== link) return
+
+      return link
+    } finally {
       subgraph.afterChange()
-      return
     }
-
-    node.onConnectionsChange?.(NodeSlotType.INPUT, inputIndex, true, link, slot)
-    if (subgraph.getLink(link.id) !== link) {
-      subgraph.afterChange()
-      return
-    }
-
-    subgraph.afterChange()
-
-    return link
   }
 
   get labelPos(): Point {
@@ -174,7 +165,7 @@ export class SubgraphInput extends SubgraphSlot {
         }
 
         const widget = resolved.inputNode.widgets.find(
-          (w) => w.name === widgetNamePojo.name
+          (w) => w.name === widgetNamePojo.name,
         )
         if (!widget) {
           console.warn('Widget not found', widgetNamePojo)
@@ -187,14 +178,7 @@ export class SubgraphInput extends SubgraphSlot {
     return widgets
   }
 
-  /**
-   * Validates that the connection between the new slot and the existing widget is valid.
-   * Used to prevent connections between widgets that are not of the same type.
-   * @param otherWidget The widget to compare to.
-   * @returns `true` if the connection is valid, otherwise `false`.
-   */
-  matchesWidget(otherWidget: IBaseWidget): boolean {
-    const widget = this._widgetRef?.deref()
+  matchesWidget(otherWidget: IBaseWidget, widget = this._widget): boolean {
     if (!widget) return true
 
     if (
@@ -239,7 +223,7 @@ export class SubgraphInput extends SubgraphSlot {
    * the fromSlot should be an input slot.
    */
   override isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean {
     if (isNodeSlot(fromSlot) && 'link' in fromSlot) {
       return LiteGraph.isValidConnection(this.type, fromSlot.type)
@@ -251,4 +235,10 @@ export class SubgraphInput extends SubgraphSlot {
 
     return false
   }
+}
+
+type RegisteredSubgraphInput = SubgraphInput
+
+declare module '@comfyorg/graph-model/entityRegistry' {
+  interface SubgraphInput extends RegisteredSubgraphInput {}
 }

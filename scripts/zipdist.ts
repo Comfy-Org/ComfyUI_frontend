@@ -6,7 +6,7 @@ const outputPath = process.argv[3] || './dist.zip'
 try {
   await zipdir(sourceDir, { saveTo: outputPath })
   process.stdout.write(
-    `Successfully zipped "${sourceDir}" directory to "${outputPath}".\n`
+    `Successfully zipped "${sourceDir}" directory to "${outputPath}".\n`,
   )
 } catch (err) {
   console.error(`Error zipping "${sourceDir}" directory:`, err)

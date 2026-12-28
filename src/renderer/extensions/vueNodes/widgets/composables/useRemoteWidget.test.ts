@@ -1,28 +1,41 @@
-import { useAuthStore } from '@/stores/authStore'
-import axios from 'axios'
-
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { WebSession } from '@comfyorg/account-core/webSession'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import type {
+  WebSessionRequestScope,
+  WebSessionRequests,
+} from '@comfyorg/api-client/webSessionFetch'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { RemoteWidgetConfig } from '@comfyorg/object-info-parser'
+import { fromPartial } from '@total-typescript/shoehorn'
+import axios, { AxiosHeaders } from 'axios'
+import type { AxiosResponse } from 'axios'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { IWidget } from '@/lib/litegraph/src/litegraph'
-import { api } from '@/scripts/api'
+import {
+  LGraph,
+  LGraphNode,
+  isComboWidget,
+} from '@/lib/litegraph/src/litegraph'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useRemoteWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useRemoteWidget'
-import type { RemoteWidgetConfig } from '@/schemas/nodeDefSchema'
+import { api } from '@/scripts/api'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
 
 function createMockWidget(overrides: Partial<IWidget> = {}): IWidget {
-  return {
+  const widget = fromPartial<IWidget>({
     name: 'test_widget',
     type: 'text',
     value: '',
     options: {},
-    ...overrides
-  } as Partial<IWidget> as IWidget
+  })
+  return Object.assign(widget, overrides)
 }
 
 const mockCloudAuth = vi.hoisted(() => ({
   isCloud: false,
-  authHeader: null as { Authorization: `Bearer ${string}` } | null
+  authHeader: null as AuthHeader | null,
 }))
 
 vi.mock(import('axios'), { spy: true })
@@ -31,7 +44,7 @@ vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockCloudAuth.isCloud
-  }
+  },
 }))
 
 const FIRST_BACKOFF = 1000 // backoff is 1s on first retry
@@ -41,7 +54,7 @@ function createMockConfig(overrides = {}): RemoteWidgetConfig {
   return {
     route: `/api/test/${Date.now()}${Math.random().toString(36).substring(2, 15)}`,
     refresh: 0,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -50,13 +63,20 @@ const createMockOptions = (inputOverrides = {}) => ({
   defaultValue: DEFAULT_VALUE,
   node: createMockLGraphNode({
     addWidget: vi.fn(() => createMockWidget()),
-    onRemoved: undefined
+    onRemoved: undefined,
   }),
-  widget: createMockWidget()
+  widget: createMockWidget(),
 })
 
 function mockAxiosResponse(data: unknown, status = 200) {
-  vi.mocked(axios.get).mockResolvedValueOnce({ data, status })
+  const response: AxiosResponse<unknown> = {
+    data,
+    status,
+    statusText: '',
+    headers: new AxiosHeaders(),
+    config: { headers: new AxiosHeaders() },
+  }
+  vi.mocked(axios.get).mockResolvedValueOnce(response)
 }
 
 function mockAxiosError(error: Error | string) {
@@ -88,7 +108,7 @@ async function getResolvedValue(hook: ReturnType<typeof useRemoteWidget>) {
 beforeEach(() => {
   stubFirebaseAuthHarness()
   vi.mocked(useAuthStore().getAuthHeader).mockImplementation(
-    async () => mockCloudAuth.authHeader
+    async () => mockCloudAuth.authHeader,
   )
 })
 
@@ -113,7 +133,7 @@ describe('useRemoteWidget', () => {
       const options = createMockOptions()
       options.widget = createMockWidget({
         value: 'unavailable',
-        callback: vi.fn()
+        callback: vi.fn(),
       })
       const hook = useRemoteWidget(options)
       mockAxiosResponse(['optionA', 'optionB'])
@@ -139,10 +159,10 @@ describe('useRemoteWidget', () => {
 
     it('should handle query params in cache key', () => {
       const hook1 = useRemoteWidget(
-        createMockOptions({ query_params: { a: 1 } })
+        createMockOptions({ query_params: { a: 1 } }),
       )
       const hook2 = useRemoteWidget(
-        createMockOptions({ query_params: { a: 2 } })
+        createMockOptions({ query_params: { a: 2 } }),
       )
       expect(hook1.cacheKey).not.toBe(hook2.cacheKey)
     })
@@ -153,16 +173,16 @@ describe('useRemoteWidget', () => {
       const mockData = ['optionA', 'optionB']
       const { hook, result } = await setupHookWithResponse(mockData)
       expect(result).toEqual(mockData)
-      expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
+      expect(axios.get).toHaveBeenCalledWith(
         hook.cacheKey.split(';')[0], // Get the route part from cache key
-        expect.any(Object)
+        expect.any(Object),
       )
     })
 
     it('should use response_key if provided', async () => {
       const mockResponse = { items: ['optionB', 'optionA', 'optionC'] }
       const { result } = await setupHookWithResponse(mockResponse, {
-        response_key: 'items'
+        response_key: 'items',
       })
       expect(result).toEqual(mockResponse.items)
     })
@@ -230,7 +250,7 @@ describe('useRemoteWidget', () => {
         await getResolvedValue(hook)
         await getResolvedValue(hook)
 
-        expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+        expect(axios.get).toHaveBeenCalledTimes(1)
       })
 
       it('permanent widgets should re-fetch if refreshValue is called', async () => {
@@ -250,7 +270,7 @@ describe('useRemoteWidget', () => {
           expect(hook.getCachedValue()).toEqual(refreshedData)
         })
 
-        expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(2)
+        expect(axios.get).toHaveBeenCalledTimes(2)
       })
 
       it('permanent widgets should still retry if request fails', async () => {
@@ -258,12 +278,12 @@ describe('useRemoteWidget', () => {
 
         const hook = useRemoteWidget(createMockOptions())
         await getResolvedValue(hook)
-        expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+        expect(axios.get).toHaveBeenCalledTimes(1)
 
         vi.advanceTimersByTime(FIRST_BACKOFF)
         const secondData = await getResolvedValue(hook)
         expect(secondData).toBe('Loading...')
-        expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(2)
+        expect(axios.get).toHaveBeenCalledTimes(2)
       })
 
       it('should treat empty refresh field as permanent', async () => {
@@ -272,7 +292,7 @@ describe('useRemoteWidget', () => {
         await getResolvedValue(hook)
         await getResolvedValue(hook)
 
-        expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+        expect(axios.get).toHaveBeenCalledTimes(1)
       })
     })
 
@@ -288,42 +308,42 @@ describe('useRemoteWidget', () => {
       const newData = await getResolvedValue(hook)
 
       expect(newData).toEqual(mockData2)
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(2)
+      expect(axios.get).toHaveBeenCalledTimes(2)
     })
 
     it('should not refresh when data is not stale', async () => {
       const { hook } = await setupHookWithResponse(['option1'], {
-        refresh: 512
+        refresh: 512,
       })
 
       vi.advanceTimersByTime(128)
       await getResolvedValue(hook)
 
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+      expect(axios.get).toHaveBeenCalledTimes(1)
     })
 
     it('should use backoff instead of refresh after error', async () => {
       const refresh = 4096
       const { hook } = await setupHookWithResponse(['first success'], {
-        refresh
+        refresh,
       })
 
       mockAxiosError('Network error')
       vi.advanceTimersByTime(refresh)
       await getResolvedValue(hook)
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(2)
+      expect(axios.get).toHaveBeenCalledTimes(2)
 
       mockAxiosResponse(['second success'])
       vi.advanceTimersByTime(FIRST_BACKOFF)
       const thirdData = await getResolvedValue(hook)
       expect(thirdData).toEqual(['second success'])
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(3)
+      expect(axios.get).toHaveBeenCalledTimes(3)
     })
 
     it('should use last valid value after error', async () => {
       const refresh = 4096
       const { hook } = await setupHookWithResponse(['a valid value'], {
-        refresh
+        refresh,
       })
 
       mockAxiosError('Network error')
@@ -331,7 +351,7 @@ describe('useRemoteWidget', () => {
       const secondData = await getResolvedValue(hook)
 
       expect(secondData).toEqual(['a valid value'])
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(2)
+      expect(axios.get).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -345,15 +365,15 @@ describe('useRemoteWidget', () => {
       expect(entry1?.error).toBeTruthy()
 
       await getResolvedValue(hook)
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+      expect(axios.get).toHaveBeenCalledTimes(1)
 
       vi.advanceTimersByTime(500)
       await getResolvedValue(hook)
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1) // Still backing off
+      expect(axios.get).toHaveBeenCalledTimes(1) // Still backing off
 
       vi.advanceTimersByTime(3000)
       await getResolvedValue(hook)
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(2)
+      expect(axios.get).toHaveBeenCalledTimes(2)
       expect(entry1?.data).toBeDefined()
     })
 
@@ -449,7 +469,7 @@ describe('useRemoteWidget', () => {
       // Both should see the same cached data
       expect(hook.getCachedValue()).toEqual(mockData)
       // Only one axios call should have been made
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+      expect(axios.get).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -461,14 +481,14 @@ describe('useRemoteWidget', () => {
       const hook2 = useRemoteWidget(options)
 
       // Since they have the same route, only one request will be made
-      await Promise.race([getResolvedValue(hook1), getResolvedValue(hook2)])
+      await Promise.all([getResolvedValue(hook1), getResolvedValue(hook2)])
 
       const data1 = hook1.getValue()
       const data2 = hook2.getValue()
 
       expect(data1).toEqual(['shared data'])
       expect(data2).toEqual(['shared data'])
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+      expect(axios.get).toHaveBeenCalledTimes(1)
       expect(hook1.getCachedValue()).toBe(hook2.getCachedValue())
     })
 
@@ -489,7 +509,7 @@ describe('useRemoteWidget', () => {
       expect(data2).toBe(data1)
       expect(data3).toBe(data1)
       expect(data4).toBe(data1)
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+      expect(axios.get).toHaveBeenCalledTimes(1)
       expect(hook1.getCachedValue()).toBe(hook2.getCachedValue())
       expect(hook2.getCachedValue()).toBe(hook3.getCachedValue())
       expect(hook3.getCachedValue()).toBe(hook4.getCachedValue())
@@ -500,7 +520,7 @@ describe('useRemoteWidget', () => {
       const delayedPromise = new Promise<{ data: unknown; status?: number }>(
         (resolve) => {
           resolvePromise = resolve
-        }
+        },
       )
 
       vi.mocked(axios.get).mockImplementationOnce(() => delayedPromise)
@@ -523,7 +543,7 @@ describe('useRemoteWidget', () => {
       const delayedPromise = new Promise<{ data: unknown; status?: number }>(
         (resolve) => {
           resolvePromise = resolve
-        }
+        },
       )
 
       vi.mocked(axios.get).mockImplementationOnce(() => delayedPromise)
@@ -558,12 +578,28 @@ describe('useRemoteWidget', () => {
           const hook = useRemoteWidget(createMockOptions())
           await getResolvedValue(hook)
 
-          expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
+          expect(axios.get).toHaveBeenCalledWith(
             expect.any(String),
             expect.objectContaining({
-              headers: { Authorization: 'Bearer test-token' }
-            })
+              headers: { Authorization: 'Bearer test-token' },
+            }),
           )
+        })
+      })
+
+      it('sends no Cloud credential to a route on another origin', async () => {
+        mockCloudAuth.isCloud = true
+        mockCloudAuth.authHeader = { 'X-API-KEY': 'stored-key' }
+        mockAxiosResponse(['external data'])
+        const route = 'https://example.com/options'
+
+        const hook = useRemoteWidget(createMockOptions({ route }))
+        await getResolvedValue(hook)
+
+        expect(axios.get).toHaveBeenCalledExactlyOnceWith(route, {
+          params: undefined,
+          signal: expect.any(AbortSignal),
+          timeout: 4096,
         })
       })
     })
@@ -583,21 +619,239 @@ describe('useRemoteWidget', () => {
     })
   })
 
+  describe('web session', () => {
+    const sessionScope = (): WebSessionRequestScope | undefined => ({
+      session: fromPartial<WebSession>({}),
+      epoch: 1,
+    })
+    let release: (() => void) | undefined
+    let scope: () => WebSessionRequestScope | undefined
+    let send: ReturnType<
+      typeof vi.fn<(url: string, init: RequestInit) => Promise<Response>>
+    >
+
+    const provideSession = () => {
+      release = provideWebSessionRequests(
+        fromPartial<WebSessionRequests>({
+          scope: async () => scope(),
+          workspaceId: () => undefined,
+          send: (url, init) => send(url, init),
+        }),
+      )
+    }
+
+    beforeEach(() => {
+      scope = sessionScope
+      send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+    })
+
+    afterEach(() => {
+      release?.()
+      release = undefined
+      mockCloudAuth.isCloud = false
+      mockCloudAuth.authHeader = null
+    })
+
+    const jsonBody = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status })
+
+    let routeCount = 0
+    const uniqueRoute = () => `/api/models/${routeCount++}`
+
+    it.for([
+      {
+        name: 'a plain route',
+        suffix: '',
+        params: undefined,
+        responseKey: undefined,
+        body: ['a', 'b'],
+        value: ['a', 'b'],
+      },
+      {
+        name: 'a route that already has a query',
+        suffix: '?a=1',
+        params: { b: '2' },
+        responseKey: undefined,
+        body: ['a'],
+        value: ['a'],
+        query: '?a=1&b=2',
+      },
+      {
+        name: 'query params on a plain route',
+        suffix: '',
+        params: { b: '2' },
+        responseKey: undefined,
+        body: ['a'],
+        value: ['a'],
+        query: '?b=2',
+      },
+      {
+        name: 'a response key',
+        suffix: '',
+        params: undefined,
+        responseKey: 'items',
+        body: { items: ['k'] },
+        value: ['k'],
+      },
+    ])(
+      'fetches on the web session: $name',
+      async ({ suffix, params, responseKey, body, value, query = '' }) => {
+        provideSession()
+        send.mockResolvedValueOnce(jsonBody(body))
+        const route = uniqueRoute()
+        const hook = useRemoteWidget(
+          createMockOptions({
+            route: `${route}${suffix}`,
+            query_params: params,
+            response_key: responseKey,
+          }),
+        )
+
+        await getResolvedValue(hook)
+
+        expect(send).toHaveBeenCalledExactlyOnceWith(
+          `${route}${query || suffix}`,
+          {
+            method: 'GET',
+            signal: expect.any(AbortSignal),
+          },
+        )
+        expect(axios.get).not.toHaveBeenCalled()
+        expect(hook.getCachedValue()).toEqual(value)
+      },
+    )
+
+    it('keeps a body that is not JSON as text', async () => {
+      provideSession()
+      send.mockResolvedValueOnce(new Response('plain'))
+      const hook = useRemoteWidget(createMockOptions())
+
+      await getResolvedValue(hook)
+
+      expect(hook.getCachedValue()).toBe('plain')
+    })
+
+    it('treats a failed status as an error and keeps the default', async () => {
+      provideSession()
+      send.mockResolvedValueOnce(jsonBody({ message: 'no' }, 500))
+      const hook = useRemoteWidget(createMockOptions())
+
+      await getResolvedValue(hook)
+
+      expect(hook.getInventoryStatus()).toBe('error')
+      expect(hook.getCachedValue()).toBe(DEFAULT_VALUE)
+    })
+
+    it('aborts a session request that outlives its timeout', async () => {
+      provideSession()
+      send.mockImplementationOnce(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(new Error('aborted')),
+            )
+          }),
+      )
+      const hook = useRemoteWidget(createMockOptions({ timeout: 50 }))
+
+      const settled = getResolvedValue(hook)
+      await vi.advanceTimersByTimeAsync(50)
+      await settled
+
+      expect(hook.getInventoryStatus()).toBe('error')
+    })
+
+    it.for([
+      {
+        name: 'a cross-origin route, without the Cloud credential',
+        route: 'https://example.com/x',
+        sessionScope: sessionScope,
+        headers: {},
+      },
+      {
+        name: 'a protocol-relative route, without the Cloud credential',
+        route: '//example.com/x',
+        sessionScope: sessionScope,
+        headers: {},
+      },
+      {
+        name: 'a tab that is not on the session',
+        route: uniqueRoute(),
+        sessionScope: () => undefined,
+        headers: { headers: { Authorization: 'Bearer test-token' } },
+      },
+    ])(
+      'stays on axios for $name',
+      async ({ route, sessionScope: nextScope, headers }) => {
+        mockCloudAuth.isCloud = true
+        mockCloudAuth.authHeader = { Authorization: 'Bearer test-token' }
+        scope = nextScope
+        provideSession()
+        mockAxiosResponse(['ax'])
+        const hook = useRemoteWidget(createMockOptions({ route }))
+
+        await getResolvedValue(hook)
+
+        expect(send).not.toHaveBeenCalled()
+        expect(axios.get).toHaveBeenCalledExactlyOnceWith(route, {
+          params: undefined,
+          signal: expect.any(AbortSignal),
+          timeout: 4096,
+          ...headers,
+        })
+        expect(hook.getCachedValue()).toEqual(['ax'])
+      },
+    )
+
+    it.for([
+      { name: 'not cloud', isCloud: false, headers: {} },
+      {
+        name: 'cloud with a token',
+        isCloud: true,
+        headers: { headers: { Authorization: 'Bearer test-token' } },
+      },
+    ])(
+      'sends flag-off traffic through axios only ($name)',
+      async ({ isCloud, headers }) => {
+        mockCloudAuth.isCloud = isCloud
+        mockCloudAuth.authHeader = isCloud
+          ? { Authorization: 'Bearer test-token' }
+          : null
+        mockAxiosResponse(['ax'])
+        const options = createMockOptions({ query_params: { q: '1' } })
+        const hook = useRemoteWidget(options)
+
+        await getResolvedValue(hook)
+
+        expect(axios.get).toHaveBeenCalledExactlyOnceWith(
+          options.remoteConfig.route,
+          {
+            params: { q: '1' },
+            signal: expect.any(AbortSignal),
+            timeout: 4096,
+            ...headers,
+          },
+        )
+        expect(fetch).not.toHaveBeenCalled()
+      },
+    )
+  })
+
   describe('auto-refresh on task completion', () => {
     it('should add auto-refresh toggle widget', () => {
       const mockNode = createMockLGraphNode({
         addWidget: vi.fn(),
-        widgets: []
+        widgets: [],
       })
       const mockWidget = createMockWidget({
-        refresh: vi.fn()
+        refresh: vi.fn(),
       })
 
       useRemoteWidget({
         remoteConfig: createMockConfig(),
         defaultValue: DEFAULT_VALUE,
         node: mockNode,
-        widget: mockWidget
+        widget: mockWidget,
       })
 
       // Should add auto-refresh toggle widget
@@ -607,8 +861,8 @@ describe('useRemoteWidget', () => {
         false,
         expect.any(Function),
         {
-          serialize: false
-        }
+          serialize: false,
+        },
       )
     })
 
@@ -617,23 +871,23 @@ describe('useRemoteWidget', () => {
 
       const mockNode = createMockLGraphNode({
         addWidget: vi.fn(),
-        widgets: []
+        widgets: [],
       })
       const mockWidget = createMockWidget({
-        refresh: vi.fn()
+        refresh: vi.fn(),
       })
 
       useRemoteWidget({
         remoteConfig: createMockConfig(),
         defaultValue: DEFAULT_VALUE,
         node: mockNode,
-        widget: mockWidget
+        widget: mockWidget,
       })
 
       // Event listener should be registered immediately
       expect(addEventListenerSpy).toHaveBeenCalledWith(
         'execution_success',
-        expect.any(Function)
+        expect.any(Function),
       )
     })
 
@@ -648,7 +902,7 @@ describe('useRemoteWidget', () => {
 
       const mockNode = createMockLGraphNode({
         addWidget: vi.fn(),
-        widgets: []
+        widgets: [],
       })
       const mockWidget = createMockWidget({})
 
@@ -656,7 +910,7 @@ describe('useRemoteWidget', () => {
         remoteConfig: createMockConfig(),
         defaultValue: DEFAULT_VALUE,
         node: mockNode,
-        widget: mockWidget
+        widget: mockWidget,
       })
 
       // Spy on the refresh function that was added by useRemoteWidget
@@ -665,7 +919,7 @@ describe('useRemoteWidget', () => {
       // Get the toggle callback and enable auto-refresh
       const addWidgetMock = mockNode.addWidget as ReturnType<typeof vi.fn>
       const toggleCallback = addWidgetMock.mock.calls.find(
-        (call: unknown[]) => call[0] === 'toggle'
+        (call: unknown[]) => call[0] === 'toggle',
       )?.[3]
       toggleCallback?.(true)
 
@@ -686,7 +940,7 @@ describe('useRemoteWidget', () => {
 
       const mockNode = createMockLGraphNode({
         addWidget: vi.fn(),
-        widgets: []
+        widgets: [],
       })
       const mockWidget = createMockWidget({})
 
@@ -694,7 +948,7 @@ describe('useRemoteWidget', () => {
         remoteConfig: createMockConfig(),
         defaultValue: DEFAULT_VALUE,
         node: mockNode,
-        widget: mockWidget
+        widget: mockWidget,
       })
 
       // Spy on the refresh function that was added by useRemoteWidget
@@ -705,6 +959,59 @@ describe('useRemoteWidget', () => {
       executionSuccessHandler?.()
 
       expect(refreshSpy).not.toHaveBeenCalled()
+    })
+
+    it('initializes a remote widget after the same node is removed and re-added', async () => {
+      const graph = new LGraph()
+      const node = new LGraphNode('remote')
+      graph.add(node)
+      const widget = node.addWidget('combo', 'model', DEFAULT_VALUE, () => {}, {
+        values: [],
+      })
+      assert(isComboWidget(widget))
+      const hook = useRemoteWidget({
+        node,
+        widget,
+        remoteConfig: createMockConfig(),
+        defaultValue: DEFAULT_VALUE,
+      })
+
+      try {
+        graph.remove(node)
+        graph.add(node)
+        mockAxiosResponse(['optionA', 'optionB'])
+
+        await getResolvedValue(hook)
+
+        expect(widget.value).toBe('optionA')
+      } finally {
+        graph.remove(node)
+      }
+    })
+
+    it('does not apply a pending response after the owning widget is removed', async () => {
+      let resolveResponse!: (value: AxiosResponse<string[]>) => void
+      const response = new Promise<AxiosResponse<string[]>>((resolve) => {
+        resolveResponse = resolve
+      })
+      vi.mocked(axios.get).mockReturnValueOnce(response)
+      const options = createMockOptions()
+      options.widget.value = 'saved'
+      const cleanup = vi.fn()
+      options.widget.onRemove = cleanup
+      const hook = useRemoteWidget(options)
+      const loaded = getResolvedValue(hook)
+      options.widget.onRemove()
+      resolveResponse({
+        data: ['replacement'],
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config: { headers: new AxiosHeaders() },
+      })
+      await loaded
+      expect(options.widget.value).toBe('saved')
+      expect(cleanup).toHaveBeenCalledOnce()
     })
 
     it('should cleanup event listener on node removal', async () => {
@@ -721,17 +1028,17 @@ describe('useRemoteWidget', () => {
       const mockNode = createMockLGraphNode({
         addWidget: vi.fn(),
         widgets: [],
-        onRemoved: undefined
+        onRemoved: undefined,
       })
       const mockWidget = createMockWidget({
-        refresh: vi.fn()
+        refresh: vi.fn(),
       })
 
       useRemoteWidget({
         remoteConfig: createMockConfig(),
         defaultValue: DEFAULT_VALUE,
         node: mockNode,
-        widget: mockWidget
+        widget: mockWidget,
       })
 
       // Simulate node removal
@@ -739,7 +1046,7 @@ describe('useRemoteWidget', () => {
 
       expect(removeEventListenerSpy).toHaveBeenCalledWith(
         'execution_success',
-        executionSuccessHandler
+        executionSuccessHandler,
       )
     })
   })
@@ -793,7 +1100,7 @@ describe('useRemoteWidget', () => {
       await hook.waitForInventory()
 
       expect(hook.getInventoryStatus()).toBe('ready')
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+      expect(axios.get).toHaveBeenCalledTimes(1)
     })
 
     it('reports error when the request fails', async () => {
@@ -837,14 +1144,13 @@ describe('useRemoteWidget', () => {
 
     it('handles errors thrown by the completion callback', async () => {
       const error = new Error('completion callback failed')
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       const hook = createHookWithData(['option1'])
 
       hook.getValue(() => {
         throw error
       })
 
-      await vi.waitFor(() => expect(errorSpy).toHaveBeenCalledWith(error))
+      await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith(error))
       expect(hook.getInventoryStatus()).toBe('ready')
     })
 
@@ -866,7 +1172,7 @@ describe('useRemoteWidget', () => {
       vi.mocked(axios.get).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveOriginal = resolve
-        })
+        }),
       )
       const hook = useRemoteWidget(createMockOptions())
       const waiting = hook.waitForInventory()
@@ -892,7 +1198,7 @@ describe('useRemoteWidget', () => {
 
       expect(hook.getInventoryStatus()).toBe('ready')
       expect(options.widget.value).toBe('restored')
-      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+      expect(axios.get).toHaveBeenCalledTimes(1)
     })
 
     it('follows a replacement request started by a refresh', async () => {
@@ -900,7 +1206,7 @@ describe('useRemoteWidget', () => {
       vi.mocked(axios.get).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveOriginal = resolve
-        })
+        }),
       )
       const hook = useRemoteWidget(createMockOptions())
       hook.getValue()

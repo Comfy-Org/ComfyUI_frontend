@@ -3,9 +3,13 @@ import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useOAuthPostLoginRedirect } from '@/platform/cloud/oauth/useOAuthPostLoginRedirect'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
-import { useToastStore } from '@/platform/updates/common/toastStore'
+import {
+  canReturnFromHub,
+  rememberHubReturn,
+} from '@/platform/cloud/signedOutPreview/guestReturn'
 
 /**
  * Shared post-authentication redirect logic used by both CloudLoginView and
@@ -20,26 +24,21 @@ export function usePostAuthRedirect(options: {
   const { t } = useI18n()
   const router = useRouter()
   const route = useRoute()
-  const toastStore = useToastStore()
+  const toast = useToast()
   const { resumeOAuthIfNeeded } = useOAuthPostLoginRedirect()
 
-  async function onAuthSuccess() {
-    toastStore.add({
-      severity: 'success',
-      summary: options.successSummary,
-      life: 2000
-    })
+  async function onAuthSuccess(newHubUserId?: string) {
+    toast.success(options.successSummary, { duration: 2000 })
 
+    const startingQuery = route.query
     const oauthResume = await resumeOAuthIfNeeded(route.query)
     if (oauthResume.kind === 'error') {
       // authError renders only in email-form mode; surface the failure via
       // a toast so social-login users (Google / GitHub) can see it too.
       options.authError.value = oauthResume.message
-      toastStore.add({
-        severity: 'error',
-        summary: t('oauth.consent.sessionErrorToastSummary'),
-        detail: oauthResume.message,
-        life: 4000
+      toast.error(t('oauth.consent.sessionErrorToastSummary'), {
+        description: oauthResume.message,
+        duration: 4000,
       })
       return
     }
@@ -47,6 +46,11 @@ export function usePostAuthRedirect(options: {
 
     const previousFullPath = getSafePreviousFullPath(route.query)
     if (previousFullPath) {
+      if (newHubUserId) {
+        const allowed = await canReturnFromHub(startingQuery, previousFullPath)
+        if (route.query !== startingQuery) return
+        if (allowed) rememberHubReturn(newHubUserId)
+      }
       await router.replace(previousFullPath)
       return
     }

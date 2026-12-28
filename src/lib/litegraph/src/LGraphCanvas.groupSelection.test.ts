@@ -1,12 +1,12 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { CanvasPointerEvent } from '@/lib/litegraph/src/types/events'
 import {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
@@ -46,7 +46,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     lineWidth: 1,
     globalAlpha: 1,
     textAlign: 'left' as CanvasTextAlign,
-    textBaseline: 'alphabetic' as CanvasTextBaseline
+    textBaseline: 'alphabetic' as CanvasTextBaseline,
   } satisfies Partial<CanvasRenderingContext2D>
 
   el.getContext = vi
@@ -56,7 +56,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     left: 0,
     top: 0,
     width: 800,
-    height: 600
+    height: 600,
   })
 
   return new LGraphCanvas(el, graph, { skip_render: true })
@@ -287,32 +287,37 @@ describe('LGraphCanvas group selection', () => {
       canvas.groupSelectChildren = true
     })
 
-    it('modifier-click deselects only the group, not its children', () => {
+    it.for<Parameters<LGraphCanvas['processSelect']>[1]>([
+      { shiftKey: true, ctrlKey: false, metaKey: false },
+      { shiftKey: false, ctrlKey: true, metaKey: false },
+    ])(
+      'modifier-click %o deselects the group and its cascaded children',
+      (modifiers) => {
+        canvas.select(group)
+        expect(group.selected).toBe(true)
+        expect(nodeA.selected).toBe(true)
+        expect(nodeB.selected).toBe(true)
+
+        canvas.processSelect(group, modifiers)
+
+        expect(canvas.selectedItems.size).toBe(0)
+        expect(group.selected).toBe(false)
+        expect(nodeA.selected).toBe(false)
+        expect(nodeB.selected).toBe(false)
+      },
+    )
+
+    it('ignores a foreign group with the same id', () => {
       canvas.select(group)
-      expect(group.selected).toBe(true)
-      expect(nodeA.selected).toBe(true)
-      expect(nodeB.selected).toBe(true)
-
-      const shiftEvent = { shiftKey: true } as CanvasPointerEvent
-      canvas.processSelect(group, shiftEvent)
-
-      expect(group.selected).toBe(false)
-      expect(canvas.selectedItems.has(group)).toBe(false)
-      expect(nodeA.selected).toBe(true)
-      expect(nodeB.selected).toBe(true)
-      expect(canvas.selectedItems.has(nodeA)).toBe(true)
-      expect(canvas.selectedItems.has(nodeB)).toBe(true)
-    })
-
-    it('ctrl-click deselects only the group, not its children', () => {
-      canvas.select(group)
+      const foreignGroup = new LGraphGroup('Foreign', group.id)
+      foreignGroup.selected = true
 
       const ctrlEvent = { ctrlKey: true } as CanvasPointerEvent
-      canvas.processSelect(group, ctrlEvent)
+      canvas.processSelect(foreignGroup, ctrlEvent)
 
-      expect(group.selected).toBe(false)
-      expect(nodeA.selected).toBe(true)
-      expect(nodeB.selected).toBe(true)
+      expect(group.selected).toBe(true)
+      expect(canvas.selectedItems.has(group)).toBe(true)
+      expect(foreignGroup.selected).toBe(true)
     })
   })
 

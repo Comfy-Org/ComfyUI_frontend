@@ -1,8 +1,7 @@
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Locator } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 const MASK_CANVAS_INDEX = 2
 const RGB_CANVAS_INDEX = 1
@@ -10,9 +9,13 @@ const RGB_CANVAS_INDEX = 1
 type BrushSliderLabel = 'thickness'
 
 class MaskEditorHelper {
+  public readonly dialog: Locator
   public readonly previewImage: Locator
 
   constructor(private comfyPage: ComfyPage) {
+    this.dialog = comfyPage.page.locator(
+      '[data-dialog-key="global-mask-editor"]',
+    )
     this.previewImage = comfyPage.page.locator('.image-preview img').first()
   }
 
@@ -26,7 +29,7 @@ class MaskEditorHelper {
     const { x, y } = await loadImageNode.getPosition()
 
     await this.comfyPage.dragDrop.dragAndDropFile('image64x64.webp', {
-      dropPosition: { x, y }
+      dropPosition: { x, y },
     })
 
     const imagePreview = this.page.locator('.image-preview')
@@ -36,7 +39,7 @@ class MaskEditorHelper {
 
     return {
       imagePreview,
-      nodeId: String(loadImageNode.id)
+      nodeId: String(loadImageNode.id),
     }
   }
 
@@ -46,10 +49,10 @@ class MaskEditorHelper {
     await imagePreview.getByRole('region').hover()
     await this.page.getByLabel('Edit or mask image').click()
 
-    const dialog = this.page.locator('.mask-editor-dialog')
+    const dialog = this.dialog
     await expect(dialog).toBeVisible()
     await expect(
-      dialog.getByRole('heading', { name: 'Mask Editor' })
+      dialog.getByRole('heading', { name: 'Mask Editor' }),
     ).toBeVisible()
 
     const canvasContainer = dialog.locator('#maskEditorCanvasContainer')
@@ -65,7 +68,7 @@ class MaskEditorHelper {
     await imagePreview.getByRole('region').hover()
     await this.page.getByLabel('Edit or mask image').click()
 
-    const dialog = this.page.locator('.mask-editor-dialog')
+    const dialog = this.dialog
     await expect(dialog).toBeVisible()
     await expect(dialog.getByTestId('pointer-zone')).toBeVisible()
 
@@ -100,7 +103,7 @@ class MaskEditorHelper {
   getCanvasPixelData(canvasIndex: number) {
     return this.page.evaluate((idx) => {
       const canvases = document.querySelectorAll(
-        '#maskEditorCanvasContainer canvas'
+        '#maskEditorCanvasContainer canvas',
       )
       const canvas = canvases[idx] as HTMLCanvasElement | undefined
       if (!canvas) return null
@@ -117,23 +120,56 @@ class MaskEditorHelper {
 
   pollMaskPixelCount(): Promise<number> {
     return this.getCanvasPixelData(MASK_CANVAS_INDEX).then(
-      (d) => d?.nonTransparentPixels ?? 0
+      (d) => d?.nonTransparentPixels ?? 0,
     )
   }
 
   pollRgbPixelCount(): Promise<number> {
     return this.getCanvasPixelData(RGB_CANVAS_INDEX).then(
-      (d) => d?.nonTransparentPixels ?? 0
+      (d) => d?.nonTransparentPixels ?? 0,
     )
   }
 
   getCanvasSnapshot(canvasIndex: number): Promise<string> {
     return this.page.evaluate((idx) => {
       const canvas = document.querySelectorAll(
-        '#maskEditorCanvasContainer canvas'
+        '#maskEditorCanvasContainer canvas',
       )[idx] as HTMLCanvasElement | undefined
       return canvas?.toDataURL() ?? ''
     }, canvasIndex)
+  }
+
+  /** Records the `original_ref` each uploaded layer names, keyed by layer; uploads still reach the backend. */
+  async recordOriginalRefs(
+    comfyFiles: ComfyFiles,
+  ): Promise<ReadonlyMap<string, unknown>> {
+    const originalRefs = new Map<string, unknown>()
+    await this.page.route('**/upload/image', async (route) => {
+      const request = route.request()
+      const form = await new Response(
+        new Uint8Array(request.postDataBuffer() ?? []),
+        {
+          headers: {
+            'content-type': (await request.headerValue('content-type')) ?? '',
+          },
+        },
+      ).formData()
+      const image = form.get('image')
+      const originalRef = form.get('original_ref')
+      if (image instanceof File) {
+        comfyFiles.deleteAfterTest({
+          filename: image.name,
+          subfolder: 'clipspace',
+          type: 'input',
+        })
+        originalRefs.set(
+          image.name.replace(/-\d+\.png$/, ''),
+          typeof originalRef === 'string' ? JSON.parse(originalRef) : null,
+        )
+      }
+      await route.fallback()
+    })
+    return originalRefs
   }
 
   brushInput(dialog: Locator, label: BrushSliderLabel): Locator {
@@ -146,5 +182,5 @@ export const maskEditorTest = comfyPageFixture.extend<{
 }>({
   maskEditor: async ({ comfyPage }, use) => {
     await use(new MaskEditorHelper(comfyPage))
-  }
+  },
 })

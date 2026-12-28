@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useClipboard, useEventListener } from '@vueuse/core'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
+import { useEventListener } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -9,45 +12,49 @@ import {
   ref,
   shallowRef,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { resolveDeployEnv } from '@/platform/telemetry/initDatadogRum'
-import { reportError } from '@/platform/telemetry/reportError'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { collectAllNodes } from '@/utils/graphTraversalUtil'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
-import { useAgentConversationStore } from '../stores/agent/agentConversationStore'
-import type { CrdtLogLevel } from './crdtDebugGate'
-import { CRDT_LOG_LEVELS, crdtLogLevel, setCrdtLogLevel } from './crdtDebugGate'
+import type { AgentCrdtStatus } from './agentCrdtStatus'
 import type {
   CrdtDebugReportInput,
   ReportIdentifiers,
-  ReportSources
+  ReportSources,
 } from './crdtDebugReport'
-import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import {
   DEFAULT_REPORT_SOURCES,
-  collectCrdtDebugReport
+  collectCrdtDebugReport,
 } from './crdtDebugReport'
-import type { CrdtLogScope, DevEvent, DevEventKind } from './devPanelLog'
+import type { CrdtLogScope, DevEvent, DevEventKind } from './crdtLog'
 import {
   DEV_EVENT_KINDS,
   clearDevEvents,
+  devEventReplacer,
   devEvents,
-  stringifyDevEvents
-} from './devPanelLog'
+  stringifyDevEvents,
+} from './crdtLog'
+import type { CrdtLogLevel } from './crdtLogLevel'
+import { CRDT_LOG_LEVELS } from './crdtLogLevel'
+import type { CrdtDebugSnapshot } from './crdtSnapshot'
+import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
 import type { MergeScenario, MergeSimulation } from './mergeScenarios'
 import { getMergeScenarios, runScenario } from './mergeScenarios'
 import type { MergeTraceEntry, NodeLifecycleRow } from './mergeTrace'
 import { MERGE_VOCABULARY, groupByRegister, nodeLifecycle } from './mergeTrace'
-import type { AgentCrdtStatus } from './useAgentCrdtFollower'
 
 /**
  * The CRDT debug instrument.
@@ -103,6 +110,8 @@ const S = {
   copy: 'Copy',
   copyDocumentId: 'Copy document id',
   copyLogDetail: 'Copy log detail',
+  moreNodeIds: (count: number) => `+${count} more`,
+  unserializableDetail: '[unserializable detail]',
   copyLog: 'Copy log',
   copyReport: 'Copy full report',
   copying: 'Collecting…',
@@ -129,7 +138,7 @@ const S = {
   includeSettings: 'Settings',
   includeWorkflow: 'Workflow JSON',
   includeHint:
-    'These can carry prompts, file paths and API keys. Read the report before pasting it anywhere.'
+    'These can carry prompts, file paths and API keys. Read the report before pasting it anywhere.',
 } as const
 
 const REPORT_SOURCE_LABELS: readonly {
@@ -138,7 +147,7 @@ const REPORT_SOURCE_LABELS: readonly {
 }[] = [
   { key: 'serverLogs', label: S.includeLogs },
   { key: 'settings', label: S.includeSettings },
-  { key: 'workflow', label: S.includeWorkflow }
+  { key: 'workflow', label: S.includeWorkflow },
 ]
 
 const STATUS_ROWS = [
@@ -156,21 +165,21 @@ const STATUS_ROWS = [
         o.errored,
         o.gap,
         o.reset,
-        o.dropped
+        o.dropped,
       ].join('/')
-    }
+    },
   ],
-  ['last frame', () => status.lastFrameType ?? S.none]
+  ['last frame', () => status.lastFrameType ?? S.none],
 ] as const
 
 const SCOPES: readonly CrdtLogScope[] = ['wire', 'doc']
 
 const VERDICT_TONE: Record<string, string> = {
-  applied: 'text-success-background border-success-background',
-  'lww-dropped': 'text-muted-foreground border-border-default',
-  'no-op': 'text-muted-foreground border-border-default',
-  rejected: 'text-destructive-background border-destructive-background',
-  'not-reached': 'text-muted-foreground border-component-node-border'
+  applied: 'text-success border-success',
+  'lww-dropped': 'text-muted-foreground border-border',
+  'no-op': 'text-muted-foreground border-border',
+  rejected: 'text-destructive border-destructive',
+  'not-reached': 'text-muted-foreground border-border',
 }
 
 // ── open/close state, persisted ───────────────────────────────────────────
@@ -184,37 +193,21 @@ const chipButton = useTemplateRef<HTMLButtonElement>('chipButton')
 const closeButton = useTemplateRef<HTMLButtonElement>('closeButton')
 
 function readOpen(): boolean {
-  try {
-    return localStorage.getItem(OPEN_KEY) === 'true'
-  } catch {
-    return false
-  }
+  return safeLocalStorage.getItem(OPEN_KEY) === 'true'
 }
 
 function readHidden(): boolean {
-  try {
-    return localStorage.getItem(HIDDEN_KEY) === 'true'
-  } catch {
-    return false
-  }
+  return safeLocalStorage.getItem(HIDDEN_KEY) === 'true'
 }
 
 function setHidden(hidden: boolean): void {
-  try {
-    localStorage.setItem(HIDDEN_KEY, String(hidden))
-  } catch {
-    return
-  }
+  safeLocalStorage.setItem(HIDDEN_KEY, String(hidden))
 }
 
 function setOpen(value: boolean) {
   open.value = value
   if (value) void nextTick(poll)
-  try {
-    localStorage.setItem(OPEN_KEY, String(value))
-  } catch {
-    // Storage unavailable — the panel still toggles in-memory.
-  }
+  safeLocalStorage.setItem(OPEN_KEY, String(value))
 }
 
 function onDocumentKeydown(event: KeyboardEvent): void {
@@ -244,6 +237,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  itemCopyRequest++
   if (pollHandle !== undefined) clearInterval(pollHandle)
   clearTimeout(logCopyReset)
   clearTimeout(reportCopyReset)
@@ -256,14 +250,14 @@ watch(
     const control = value ? closeButton.value : chipButton.value
     control?.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 watch(
   closeButton,
   (button) => {
     if (open.value) button?.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 watch(tab, poll)
 
@@ -278,7 +272,7 @@ const docRows = computed<readonly (readonly [string, string])[]>(() => {
     ['nodes', `${state.nodeIds.length}: ${state.nodeIds.join(', ') || S.none}`],
     ['links', String(state.linkIds.length)],
     ['applied op ids', String(state.appliedOpIds.length)],
-    ['stamped registers', String(Object.keys(state.stamps).length)]
+    ['stamped registers', String(Object.keys(state.stamps).length)],
   ] as const
 })
 
@@ -293,8 +287,8 @@ const matchingEvents = computed<readonly DevEvent[]>(() =>
     (event) =>
       (!scopeFilter.value || event.scope === scopeFilter.value) &&
       (!levelFilter.value || event.level === levelFilter.value) &&
-      (!kindFilter.value || event.kind === kindFilter.value)
-  )
+      (!kindFilter.value || event.kind === kindFilter.value),
+  ),
 )
 
 interface LogRow {
@@ -302,29 +296,33 @@ interface LogRow {
   detail: string
   excerpt: string
   nodeIds: readonly string[]
+  hiddenNodeIdCount: number
 }
+
+const MAX_RETAINED_DETAIL_CODE_POINTS = 20_000
+const MAX_NODE_ID_BUTTONS = 50
 
 const visibleLogRows = computed<readonly LogRow[]>(() =>
   [...matchingEvents.value]
     .reverse()
     .slice(0, 150)
     .map((event) => {
-      const detail = stringifyDetail(event.detail)
+      const detail = truncateDetail(
+        stringifyDetail(event.detail),
+        MAX_RETAINED_DETAIL_CODE_POINTS,
+      )
+      const allNodeIds = eventNodeIds(event)
       return {
         event,
         detail,
         excerpt: truncateDetail(detail),
-        nodeIds: eventNodeIds(event)
+        nodeIds: allNodeIds.slice(0, MAX_NODE_ID_BUTTONS),
+        hiddenNodeIdCount: Math.max(0, allNodeIds.length - MAX_NODE_ID_BUTTONS),
       }
-    })
+    }),
 )
 
-const level = ref<CrdtLogLevel>(crdtLogLevel())
-
-function onLevelChange(next: CrdtLogLevel) {
-  level.value = next
-  setCrdtLogLevel(next)
-}
+const level = defineModel<CrdtLogLevel>('level', { default: 'info' })
 
 // ── merge lab ─────────────────────────────────────────────────────────────
 const mergeScenarios = getMergeScenarios()
@@ -333,21 +331,13 @@ const simulation = shallowRef<MergeSimulation | null>(null)
 const NOTE_KEY = 'Comfy.Agent.CrdtDevPanel.note'
 
 function readNote(): string {
-  try {
-    return localStorage.getItem(NOTE_KEY) ?? ''
-  } catch {
-    return ''
-  }
+  return safeLocalStorage.getItem(NOTE_KEY) ?? ''
 }
 
 const testerNote = ref(readNote())
 
 watch(testerNote, (next) => {
-  try {
-    localStorage.setItem(NOTE_KEY, next)
-  } catch {
-    // Storage unavailable — the note simply does not survive a remount.
-  }
+  safeLocalStorage.setItem(NOTE_KEY, next)
 })
 
 function selectScenario(id: string) {
@@ -362,11 +352,11 @@ function run() {
 }
 
 const registerGroups = computed(() =>
-  simulation.value ? groupByRegister(simulation.value.entries) : []
+  simulation.value ? groupByRegister(simulation.value.entries) : [],
 )
 
 const lifecycle = computed(() =>
-  simulation.value ? nodeLifecycle(simulation.value.entries) : []
+  simulation.value ? nodeLifecycle(simulation.value.entries) : [],
 )
 
 function registerLine(entry: MergeTraceEntry): string {
@@ -393,7 +383,8 @@ const reportCopyState = ref<
 >({ status: 'idle' })
 const itemCopy = ref<{ key: string; state: 'done' | 'failed' } | null>(null)
 const reportSources = ref<ReportSources>({ ...DEFAULT_REPORT_SOURCES })
-const { copy } = useClipboard({ legacy: true })
+const { copyToClipboard } = useCopyToClipboard()
+let itemCopyRequest = 0
 
 const copyReportLabel = computed(() => {
   if (reportCopyState.value.status === 'busy') return S.copying
@@ -410,16 +401,19 @@ const copyLogLabel = computed(() => {
 })
 
 async function writeClipboard(text: string): Promise<boolean> {
-  try {
-    await copy(text)
-    return true
-  } catch {
-    return false
-  }
+  const copied = await copyToClipboard(text, { toastOnSuccess: false })
+  if (!copied)
+    reportError(new Error('Clipboard write failed'), {
+      surface: 'agent',
+      errorType: 'crdt_dev_panel_clipboard_write_failed',
+    })
+  return copied
 }
 
 async function copyItem(key: string, text: string) {
+  const request = ++itemCopyRequest
   const ok = await writeClipboard(text)
+  if (request !== itemCopyRequest) return
   itemCopy.value = { key, state: ok ? 'done' : 'failed' }
   clearTimeout(itemCopyReset)
   itemCopyReset = setTimeout(() => (itemCopy.value = null), 1600)
@@ -439,7 +433,7 @@ function flashLogCopyState(ok: boolean) {
 async function copyLog() {
   try {
     flashLogCopyState(
-      await writeClipboard(stringifyDevEvents(matchingEvents.value))
+      await writeClipboard(stringifyDevEvents(matchingEvents.value)),
     )
   } catch {
     flashLogCopyState(false)
@@ -466,27 +460,50 @@ async function copyReport() {
       identifiers: collectIdentifiers(crdt),
       testerNote: testerNote.value,
       mergeTrace: simulation.value?.entries,
+      mediaUiDiagnostics: collectCurrentMediaUiDiagnostics(),
       sources: reportSources.value,
-      ...(reportSources.value.workflow ? serializeActiveWorkflow() : {})
+      ...(reportSources.value.workflow ? serializeActiveWorkflow() : {}),
     })
     await copyCollectedReport(report)
   } catch (error) {
-    reportError(error, { errorType: 'crdt_dev_panel_report_copy_failed' })
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'crdt_dev_panel_report_copy_failed',
+    })
     reportCopyState.value = { status: 'failed', report: null }
   }
 }
 
-async function copyCollectedReport(report: string): Promise<void> {
+function collectCurrentMediaUiDiagnostics() {
   try {
-    await navigator.clipboard.writeText(report)
-  } catch {
+    const nodeOutputStore = useNodeOutputStore()
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return undefined
+    return collectMediaUiDiagnostics({
+      nodes: collectAllNodes(rootGraph),
+      getNodeOutputs: (node) => nodeOutputStore.getNodeOutputs(node),
+      getNodeImageUrls: (node) => nodeOutputStore.getNodeImageUrls(node),
+      root: document,
+    })
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_crdt_media_ui_diagnostics_failed',
+      level: 'warning',
+    })
+    return undefined
+  }
+}
+
+async function copyCollectedReport(report: string): Promise<void> {
+  if (!(await writeClipboard(report))) {
     reportCopyState.value = { status: 'failed', report }
     return
   }
   reportCopyState.value = { status: 'done' }
   reportCopyReset = setTimeout(
     () => (reportCopyState.value = { status: 'idle' }),
-    1600
+    1600,
   )
 }
 
@@ -500,7 +517,7 @@ function fallbackSnapshot(): CrdtDebugSnapshot {
     nodeIds: [],
     linkIds: [],
     appliedOpIds: [],
-    stamps: {}
+    stamps: {},
   }
 }
 
@@ -508,8 +525,10 @@ function serializeActiveWorkflow(): Pick<
   CrdtDebugReportInput,
   'workflow' | 'workflowError'
 > {
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!rootGraph) return { workflowError: 'No workflow loaded' }
   try {
-    return { workflow: app.rootGraph.serialize() }
+    return { workflow: rootGraph.serialize() }
   } catch (error) {
     return { workflowError: String(error) }
   }
@@ -541,7 +560,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
       return [
         ...queueStore.runningTasks,
         ...queueStore.pendingTasks,
-        ...queueStore.historyTasks
+        ...queueStore.historyTasks,
       ].map((task) => task.jobId)
     }) ?? []
 
@@ -557,7 +576,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
       if (typeof counter !== 'number') return highest
       return highest === null ? counter : Math.max(highest, counter)
     },
-    null
+    null,
   )
   const activeWorkflow = read(() => useWorkflowStore().activeWorkflow)
 
@@ -579,7 +598,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
     crdtLamport,
     clientId: read(() => api.clientId ?? null),
     deployEnv: read(() => resolveDeployEnv() ?? null),
-    backendUrl: read(() => `${api.api_host}${api.api_base}`) ?? 'unknown'
+    backendUrl: read(() => `${api.api_host}${api.api_base}`) ?? 'unknown',
   }
 }
 
@@ -597,33 +616,47 @@ function restore() {
 const proxyTarget = computed(() => api.apiURL(''))
 
 const chipLabel = computed(
-  () => `CRDT ${status.connected ? 'live' : 'off'} · ${status.updatesApplied}`
+  () => `CRDT ${status.connected ? 'live' : 'off'} · ${status.updatesApplied}`,
 )
 
 function stringifyDetail(detail: unknown): string {
   try {
-    const raw = JSON.stringify(detail, (_key, value) =>
-      value instanceof Uint8Array ? `Uint8Array(${value.length})` : value
-    )
-    return raw ?? ''
+    return JSON.stringify(detail, devEventReplacer()) ?? ''
   } catch {
-    return String(detail)
+    return S.unserializableDetail
   }
 }
 
 function truncateDetail(detail: string, limit = 200): string {
-  return detail.length > limit ? `${detail.slice(0, limit)}…` : detail
+  if (detail.length <= limit) return detail
+  let end = 0
+  let count = 0
+  for (const codePoint of detail) {
+    if (count === limit) break
+    end += codePoint.length
+    count++
+  }
+  return end < detail.length ? `${detail.slice(0, end)}…` : detail
+}
+
+function readNodeIdList(detail: object, key: 'added' | 'removed'): unknown[] {
+  const value: unknown = Reflect.get(detail, key)
+  return Array.isArray(value) ? value : []
 }
 
 function eventNodeIds(event: DevEvent): string[] {
   if (event.kind !== 'doc_nodes_changed') return []
-  const detail = event.detail as {
-    added?: unknown[]
-    removed?: unknown[]
-  } | null
-  return [...(detail?.added ?? []), ...(detail?.removed ?? [])].filter(
-    (id): id is string => typeof id === 'string'
-  )
+  const detail = event.detail
+  if (typeof detail !== 'object' || detail === null) return []
+  const added = readNodeIdList(detail, 'added')
+  const removed = readNodeIdList(detail, 'removed')
+  return [
+    ...new Set(
+      [...added, ...removed].filter(
+        (id): id is string => typeof id === 'string',
+      ),
+    ),
+  ]
 }
 
 function fmtTime(at: number): string {
@@ -637,11 +670,11 @@ function fmtTime(at: number): string {
       v-if="dismissed"
       type="button"
       :title="S.restore"
-      class="mr-4 mb-1 flex h-6 cursor-pointer items-center gap-1 self-end rounded-full border border-component-node-border bg-secondary-background px-2 text-muted-foreground transition-colors hover:bg-secondary-background-hover hover:text-base-foreground"
+      class="mr-4 mb-1 flex h-6 cursor-pointer items-center gap-1 self-end rounded-full border bg-secondary px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       data-testid="crdt-dev-panel-restore"
       @click="restore"
     >
-      <span class="icon-[lucide--eye] size-3" />
+      <i aria-hidden="true" class="icon-[lucide--eye] size-3" />
       {{ S.restore }}
     </button>
 
@@ -650,7 +683,7 @@ function fmtTime(at: number): string {
       ref="chipButton"
       type="button"
       :title="S.open"
-      class="mr-4 mb-1 flex h-6 cursor-pointer items-center gap-1 self-end rounded-full border border-component-node-border bg-secondary-background px-2 text-muted-foreground transition-colors hover:bg-secondary-background-hover hover:text-base-foreground"
+      class="mr-4 mb-1 flex h-6 cursor-pointer items-center gap-1 self-end rounded-full border bg-secondary px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       data-testid="crdt-dev-panel-chip"
       @click="setOpen(true)"
     >
@@ -658,9 +691,7 @@ function fmtTime(at: number): string {
         :class="
           cn(
             'size-1.5 rounded-full',
-            status.connected
-              ? 'bg-success-background'
-              : 'bg-destructive-background'
+            status.connected ? 'bg-success' : 'bg-destructive',
           )
         "
       />
@@ -669,20 +700,17 @@ function fmtTime(at: number): string {
 
     <section
       v-else
-      class="flex min-h-0 grow flex-col overflow-hidden border-y border-component-node-border bg-base-background text-base-foreground"
+      class="flex min-h-0 grow flex-col overflow-hidden border-y bg-background text-foreground"
       data-testid="crdt-dev-panel"
     >
-      <header
-        class="flex h-8 shrink-0 items-center gap-2 border-b border-component-node-border px-2"
-      >
+      <header class="flex h-8 shrink-0 items-center gap-2 border-b px-2">
         <span class="font-bold">{{ S.title }}</span>
         <label class="ml-auto flex items-center gap-1 text-muted-foreground">
           {{ S.verbosity }}
           <select
             v-model="level"
-            class="rounded-sm border border-component-node-border bg-secondary-background px-1 py-0.5"
+            class="rounded-sm border bg-secondary px-1 py-0.5"
             data-testid="crdt-dev-panel-verbosity"
-            @change="onLevelChange(level)"
           >
             <option
               v-for="option in CRDT_LOG_LEVELS"
@@ -696,30 +724,30 @@ function fmtTime(at: number): string {
         <button
           type="button"
           :title="S.hide"
-          class="cursor-pointer text-muted-foreground hover:text-destructive-background"
+          class="cursor-pointer text-muted-foreground hover:text-destructive"
           data-testid="crdt-dev-panel-dismiss"
           @click="dismiss"
         >
-          <span class="icon-[lucide--eye-off] size-4" />
+          <i aria-hidden="true" class="icon-[lucide--eye-off]" />
         </button>
         <button
           ref="closeButton"
           type="button"
           :title="S.close"
-          class="cursor-pointer text-muted-foreground hover:text-base-foreground"
+          class="cursor-pointer text-muted-foreground hover:text-foreground"
           data-testid="crdt-dev-panel-close"
           @click="setOpen(false)"
         >
-          <span class="icon-[lucide--x] size-4" />
+          <i aria-hidden="true" class="icon-[lucide--x]" />
         </button>
       </header>
 
-      <nav class="flex shrink-0 border-b border-component-node-border">
+      <nav class="flex shrink-0 border-b">
         <button
           v-for="entry in [
             ['status', S.tabStatus],
             ['log', S.tabLog],
-            ['merge', S.tabMerge]
+            ['merge', S.tabMerge],
           ] as const"
           :key="entry[0]"
           type="button"
@@ -727,8 +755,8 @@ function fmtTime(at: number): string {
             cn(
               'flex-1 cursor-pointer px-2 py-1 transition-colors',
               tab === entry[0]
-                ? 'border-b-2 border-primary-background text-base-foreground'
-                : 'text-muted-foreground hover:text-base-foreground'
+                ? 'border-b-2 border-primary text-foreground'
+                : 'text-muted-foreground hover:text-foreground',
             )
           "
           :data-testid="`crdt-dev-panel-tab-${entry[0]}`"
@@ -752,17 +780,18 @@ function fmtTime(at: number): string {
                   </td>
                   <td class="break-all">
                     {{ row[1]() }}
-                    <button
+                    <Button
                       v-if="row[0] === 'doc id' && status.workflowId"
-                      type="button"
-                      class="ml-1 cursor-pointer rounded-sm border border-component-node-border px-1.5 py-0.5 hover:bg-secondary-background-hover"
+                      variant="outline"
+                      size="sm"
+                      class="ml-1"
                       :aria-label="S.copyDocumentId"
                       @click="
                         copyItem(`doc:${status.workflowId}`, status.workflowId)
                       "
                     >
                       {{ itemCopyLabel(`doc:${status.workflowId}`) }}
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               </tbody>
@@ -785,11 +814,11 @@ function fmtTime(at: number): string {
             </table>
           </section>
 
-          <section>
-            <div class="mb-1 font-bold text-muted-foreground">
+          <section class="text-muted-foreground">
+            <div class="mb-1 font-bold">
               {{ S.sectionProxy }}
             </div>
-            <div class="break-all text-muted-foreground">{{ proxyTarget }}</div>
+            <div class="break-all">{{ proxyTarget }}</div>
           </section>
         </template>
 
@@ -797,7 +826,7 @@ function fmtTime(at: number): string {
           <div class="flex flex-wrap items-center gap-1">
             <select
               v-model="scopeFilter"
-              class="rounded-sm border border-component-node-border bg-secondary-background px-1 py-0.5"
+              class="rounded-sm border bg-secondary px-1 py-0.5"
               data-testid="crdt-dev-panel-scope-filter"
             >
               <option value="">{{ S.allScopes }}</option>
@@ -807,7 +836,7 @@ function fmtTime(at: number): string {
             </select>
             <select
               v-model="levelFilter"
-              class="rounded-sm border border-component-node-border bg-secondary-background px-1 py-0.5"
+              class="rounded-sm border bg-secondary px-1 py-0.5"
             >
               <option value="">{{ S.allLevels }}</option>
               <option
@@ -820,7 +849,7 @@ function fmtTime(at: number): string {
             </select>
             <select
               v-model="kindFilter"
-              class="rounded-sm border border-component-node-border bg-secondary-background px-1 py-0.5"
+              class="rounded-sm border bg-secondary px-1 py-0.5"
               data-testid="crdt-dev-panel-filter"
             >
               <option value="">{{ S.allKinds }}</option>
@@ -831,24 +860,20 @@ function fmtTime(at: number): string {
             <span class="ml-auto text-muted-foreground"
               >{{ matchingEvents.length }} {{ S.events }}</span
             >
-            <button
-              type="button"
-              class="cursor-pointer rounded-sm border border-component-node-border px-1.5 py-0.5 hover:bg-secondary-background-hover"
-              @click="clearDevEvents()"
-            >
+            <Button variant="outline" size="sm" @click="clearDevEvents()">
               {{ S.clear }}
-            </button>
+            </Button>
           </div>
 
           <div class="space-y-1" data-testid="crdt-dev-panel-log">
             <div
               v-for="row in visibleLogRows"
               :key="row.event.seq"
-              class="border-b border-component-node-border pb-1"
+              class="border-b pb-1"
             >
               <button
                 type="button"
-                class="block w-full cursor-pointer text-left hover:bg-secondary-background-hover"
+                class="block w-full cursor-pointer text-left hover:bg-accent"
                 @click="
                   expanded = expanded === row.event.seq ? null : row.event.seq
                 "
@@ -860,9 +885,9 @@ function fmtTime(at: number): string {
                   <span
                     :class="
                       cn(
-                        'rounded-sm border border-component-node-border px-1',
+                        'rounded-sm border px-1',
                         row.event.level === 'warn' &&
-                          'border-destructive-background text-destructive-background'
+                          'border-destructive text-destructive',
                       )
                     "
                     >{{ row.event.scope }}</span
@@ -870,36 +895,38 @@ function fmtTime(at: number): string {
                   <span class="font-bold">{{ row.event.kind }}</span>
                 </div>
                 <div class="break-all text-muted-foreground">
-                  {{
-                    expanded === row.event.seq
-                      ? truncateDetail(row.detail, 20_000)
-                      : row.excerpt
-                  }}
+                  {{ expanded === row.event.seq ? row.detail : row.excerpt }}
                 </div>
               </button>
               <div
                 v-if="row.detail || row.nodeIds.length"
                 class="mt-1 flex flex-wrap gap-1"
               >
-                <button
+                <Button
                   v-if="row.detail"
-                  type="button"
-                  class="cursor-pointer rounded-sm border border-component-node-border px-1.5 py-0.5 hover:bg-secondary-background-hover"
+                  variant="outline"
+                  size="sm"
                   :aria-label="S.copyLogDetail"
                   @click="copyItem(`detail:${row.event.seq}`, row.detail)"
                 >
                   {{ itemCopyLabel(`detail:${row.event.seq}`) }}
-                </button>
-                <button
+                </Button>
+                <Button
                   v-for="nodeId in row.nodeIds"
                   :key="nodeId"
-                  type="button"
-                  class="cursor-pointer rounded-sm border border-component-node-border px-1.5 py-0.5 hover:bg-secondary-background-hover"
+                  variant="outline"
+                  size="sm"
                   :aria-label="`${S.copy} node id ${nodeId}`"
                   @click="copyItem(`node:${row.event.seq}:${nodeId}`, nodeId)"
                 >
                   {{ itemCopyLabel(`node:${row.event.seq}:${nodeId}`, nodeId) }}
-                </button>
+                </Button>
+                <span
+                  v-if="row.hiddenNodeIdCount"
+                  class="px-1.5 py-0.5 text-muted-foreground"
+                >
+                  {{ S.moreNodeIds(row.hiddenNodeIdCount) }}
+                </span>
               </div>
             </div>
           </div>
@@ -907,14 +934,14 @@ function fmtTime(at: number): string {
 
         <template v-else>
           <div
-            class="rounded-sm border border-component-node-border bg-secondary-background px-2 py-1 font-bold text-muted-foreground"
+            class="rounded-sm border bg-secondary px-2 py-1 font-bold text-muted-foreground"
             data-testid="crdt-dev-panel-simulation-label"
           >
             {{ S.simulated }}
           </div>
 
           <select
-            class="w-full rounded-sm border border-component-node-border bg-secondary-background p-1"
+            class="w-full rounded-sm border bg-secondary p-1"
             data-testid="crdt-dev-panel-scenario"
             @change="selectScenario(($event.target as HTMLSelectElement).value)"
           >
@@ -932,14 +959,15 @@ function fmtTime(at: number): string {
             {{ S.question }}: {{ scenario.question }}
           </p>
 
-          <button
-            type="button"
-            class="w-full cursor-pointer rounded-sm border border-primary-background px-2 py-1 text-base-foreground hover:bg-secondary-background-hover"
+          <Button
+            variant="outline"
+            size="sm"
+            class="w-full border-primary"
             data-testid="crdt-dev-panel-run"
             @click="run"
           >
             {{ S.run }}
-          </button>
+          </Button>
 
           <template v-if="simulation">
             <ol
@@ -949,7 +977,7 @@ function fmtTime(at: number): string {
               <li
                 v-for="entry in simulation.entries"
                 :key="entry.index"
-                class="border-l-2 border-component-node-border pl-2"
+                class="border-l-2 pl-2"
               >
                 <div class="flex flex-wrap items-baseline gap-1">
                   <span class="text-muted-foreground"
@@ -961,7 +989,7 @@ function fmtTime(at: number): string {
                     :class="
                       cn(
                         'ml-auto rounded-sm border px-1',
-                        VERDICT_TONE[entry.verdict.kind]
+                        VERDICT_TONE[entry.verdict.kind],
                       )
                     "
                     >{{ verdictLabel(entry) }}</span
@@ -1007,14 +1035,13 @@ function fmtTime(at: number): string {
               </div>
             </section>
 
-            <section v-if="lifecycle.length">
-              <div class="mb-1 font-bold text-muted-foreground">
+            <section v-if="lifecycle.length" class="text-muted-foreground">
+              <div class="mb-1 font-bold">
                 {{ S.sectionLifecycle }}
               </div>
               <div
                 v-for="row in lifecycle"
                 :key="`${row.nodeId}-${row.entry.index}`"
-                class="text-muted-foreground"
               >
                 {{ lifecycleLine(row) }}
               </div>
@@ -1044,14 +1071,14 @@ function fmtTime(at: number): string {
               v-model="testerNote"
               rows="3"
               :placeholder="S.notePlaceholder"
-              class="w-full rounded-sm border border-component-node-border bg-secondary-background p-1 text-base-foreground"
+              class="w-full rounded-sm border bg-secondary p-1"
               data-testid="crdt-dev-panel-note"
             />
           </section>
         </template>
       </div>
 
-      <footer class="shrink-0 border-t border-component-node-border p-2">
+      <footer class="shrink-0 border-t p-2">
         <div class="mb-1 text-muted-foreground">
           {{ t('agent.diagnosticReport.includedSources') }}
         </div>
@@ -1066,20 +1093,21 @@ function fmtTime(at: number): string {
               cn(
                 'flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 transition-colors',
                 reportSources[source.key]
-                  ? 'border-primary-background text-base-foreground'
-                  : 'border-component-node-border text-muted-foreground'
+                  ? 'border-primary text-foreground'
+                  : 'border-border text-muted-foreground',
               )
             "
             :data-testid="`crdt-dev-panel-include-${String(source.key)}`"
             @click="reportSources[source.key] = !reportSources[source.key]"
           >
-            <span
+            <i
+              aria-hidden="true"
               :class="
                 cn(
-                  'size-3 shrink-0',
+                  'size-3',
                   reportSources[source.key]
                     ? 'icon-[lucide--check]'
-                    : 'icon-[lucide--minus] opacity-50'
+                    : 'icon-[lucide--minus] opacity-50',
                 )
               "
             />
@@ -1088,25 +1116,22 @@ function fmtTime(at: number): string {
         </div>
         <p class="mt-0 mb-2 text-muted-foreground">{{ S.includeHint }}</p>
         <div class="flex gap-1">
-          <button
-            type="button"
-            class="flex-1 cursor-pointer rounded-sm border border-component-node-border px-2 py-1 hover:bg-secondary-background-hover"
-            @click="copyLog"
-          >
+          <Button variant="outline" size="sm" class="flex-1" @click="copyLog">
             {{ copyLogLabel }}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             :disabled="reportCopyState.status === 'busy'"
-            class="flex-2 cursor-pointer rounded-sm border border-primary-background px-2 py-1 hover:bg-secondary-background-hover disabled:cursor-default"
+            class="flex-2 border-primary"
             data-testid="crdt-dev-panel-copy-report"
             @click="copyReport"
           >
             {{ copyReportLabel }}
-          </button>
+          </Button>
         </div>
         <div v-if="reportCopyState.status === 'failed'" class="mt-2">
-          <p role="alert" class="m-0 text-destructive-background">
+          <p role="alert" class="m-0 text-destructive">
             {{
               reportCopyState.report === null
                 ? t('agent.diagnosticReport.collectionFailed')
@@ -1119,7 +1144,7 @@ function fmtTime(at: number): string {
             :value="reportCopyState.report"
             readonly
             rows="3"
-            class="mt-1 w-full rounded-sm border border-component-node-border bg-secondary-background p-1 text-base-foreground"
+            class="mt-1 w-full rounded-sm border bg-secondary p-1"
           />
         </div>
       </footer>

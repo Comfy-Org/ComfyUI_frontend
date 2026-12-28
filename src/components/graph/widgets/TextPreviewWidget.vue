@@ -4,22 +4,31 @@
   >
     <div class="flex items-center gap-2">
       <div class="flex flex-1 items-center gap-2 break-all">
-        <SanitizedHtml as="span" :html="formattedText" />
-        <Skeleton v-if="isParentNodeExecuting" class="h-4! flex-1!" />
+        <SanitizedHtml
+          as="span"
+          class="[&_a]:text-primary [&_a]:underline"
+          :html="formattedText"
+        />
+        <Skeleton
+          v-if="isParentNodeExecuting"
+          data-testid="skeleton"
+          class="h-4 flex-1"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { default as DOMPurify } from 'dompurify'
-import Skeleton from 'primevue/skeleton'
 import { computed } from 'vue'
 
-import SanitizedHtml from '@/components/common/SanitizedHtml.vue'
 import { useExecutionStore } from '@/stores/executionStore'
-import type { NodeId } from '@/types/nodeId'
 import { linkifyHtml, nl2br } from '@/utils/formatUtil'
+import { escapeHtml } from '@/utils/htmlEscape'
 
 const modelValue = defineModel<string>({ required: true })
 const props = defineProps<{
@@ -40,17 +49,22 @@ const formattedText = computed(() => {
     (_m, label, url) => {
       tokens.push({ label: String(label), url: String(url) })
       return `__LNK${tokens.length - 1}__`
-    }
+    },
   )
 
-  // Keep current behavior (auto-link bare URLs + \n -> <br>)
-  let html = nl2br(linkifyHtml(holed))
+  // Escape HTML-significant characters BEFORE linkifying so bracket-delimited
+  // text that looks like a tag (e.g. `<lora:my_style_v2:0.8>`) displays
+  // literally instead of being parsed as markup and dropped. linkifyHtml only
+  // matches http(s)/ftp/file/www URLs, none of which contain the escaped
+  // entities, so escaping first doesn't stop real URLs from being linkified.
+  // Keep current behavior otherwise (auto-link bare URLs + \n -> <br>).
+  let html = nl2br(linkifyHtml(escapeHtml(holed)))
 
-  // Restore placeholders as <a>...</a> (minimal escaping + http default)
+  // Restore placeholders as <a>...</a> (escape label/url for safety)
   html = html.replace(/__LNK(\d+)__/g, (_m, i) => {
     const { label, url } = tokens[+i]
-    const safeHref = url.replace(/"/g, '&quot;')
-    const safeLabel = label.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const safeHref = escapeHtml(url)
+    const safeLabel = escapeHtml(label)
     return /^https?:\/\//i.test(url)
       ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${safeLabel}</a>`
       : safeLabel
@@ -61,7 +75,7 @@ const formattedText = computed(() => {
   // tag (img, script, iframe, etc.) to keep the v-html trust boundary tight.
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ['a', 'br'],
-    ALLOWED_ATTR: ['href', 'target', 'rel']
+    ALLOWED_ATTR: ['href', 'target', 'rel'],
   })
 })
 </script>

@@ -1,10 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { useShortcutsTab } from '@/composables/bottomPanelTabs/useShortcutsTab'
-
-import { isDesktop } from '@/platform/distribution/types'
-import { useCommandStore } from '@/stores/commandStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type { ComfyExtension } from '@/types/comfy'
 import type { BottomPanelExtension } from '@/types/extensionTypes'
 
@@ -20,14 +17,14 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
   // Multi-panel state
   const panels = ref<Record<PanelType, PanelState>>({
     terminal: { tabs: [], activeTabId: '', visible: false },
-    shortcuts: { tabs: [], activeTabId: '', visible: false }
+    shortcuts: { tabs: [], activeTabId: '', visible: false },
   })
 
   const activePanel = ref<PanelType | null>(null)
 
   // Computed properties for active panel
   const activePanelState = computed(() =>
-    activePanel.value ? panels.value[activePanel.value] : null
+    activePanel.value ? panels.value[activePanel.value] : null,
   )
 
   const activeBottomPanelTab = computed<BottomPanelExtension | null>(() => {
@@ -42,7 +39,7 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
       if (!visible) {
         activePanel.value = null
       }
-    }
+    },
   })
   const bottomPanelTabs = computed(() => activePanelState.value?.tabs ?? [])
   const activeBottomPanelTabId = computed({
@@ -52,7 +49,7 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
       if (state) {
         state.activeTabId = tabId
       }
-    }
+    },
   })
 
   const togglePanel = (panelType: PanelType) => {
@@ -120,31 +117,12 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
     const tabName = tab.title || tab.titleKey || tab.id
     useCommandStore().registerCommand({
       id: `Workspace.ToggleBottomPanelTab.${tab.id}`,
-      icon: 'pi pi-list',
+      icon: 'icon-[lucide--list]',
       label: `Toggle ${tabName} Bottom Panel`,
       category: 'view-controls' as const,
       function: () => toggleBottomPanelTab(tab.id),
-      source: 'System'
+      source: 'System',
     })
-  }
-
-  const registerCoreBottomPanelTabs = async () => {
-    // Register shortcuts tabs first (synchronous, always available)
-    useShortcutsTab().forEach(registerBottomPanelTab)
-
-    // Use __DISTRIBUTION__ directly for proper dead code elimination
-    if (__DISTRIBUTION__ !== 'cloud') {
-      try {
-        const { useLogsTerminalTab, useCommandTerminalTab } =
-          await import('@/composables/bottomPanelTabs/useTerminalTabs')
-        registerBottomPanelTab(useLogsTerminalTab())
-        if (isDesktop) {
-          registerBottomPanelTab(useCommandTerminalTab())
-        }
-      } catch (error) {
-        console.error('Failed to load terminal tabs:', error)
-      }
-    }
   }
 
   const registerExtensionBottomPanelTabs = (extension: ComfyExtension) => {
@@ -167,7 +145,6 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
     setActiveTab,
     toggleBottomPanelTab,
     registerBottomPanelTab,
-    registerCoreBottomPanelTabs,
-    registerExtensionBottomPanelTabs
+    registerExtensionBottomPanelTabs,
   }
 })

@@ -13,7 +13,7 @@
       show-context-menu
       @node-click="(node) => emit('nodeClick', node)"
     />
-    <div v-else class="px-6 py-2 text-xs text-muted-background">
+    <div v-else class="px-6 py-2 text-xs text-muted-foreground">
       {{ $t('sideToolbar.nodeLibraryTab.noBookmarkedNodes') }}
     </div>
 
@@ -39,18 +39,20 @@
 import { computed } from 'vue'
 
 import TreeExplorerV2 from '@/components/common/TreeExplorerV2.vue'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
 import { NODE_CATEGORY_LABELS } from '@/types/nodeOrganizationTypes'
+import type { NodeLibrarySection } from '@/types/nodeOrganizationTypes'
 import type {
-  NodeLibrarySection,
   RenderedTreeExplorerNode,
-  TreeNode
+  TreeNode,
 } from '@/types/treeExplorerTypes'
 
 const { fillNodeInfo, sortOrder = 'original' } = defineProps<{
+  fillNodeInfo: (
+    node: TreeNode<ComfyNodeDefImpl>,
+  ) => RenderedTreeExplorerNode<ComfyNodeDefImpl>
   sections: NodeLibrarySection<ComfyNodeDefImpl>[]
-  fillNodeInfo: (node: TreeNode) => RenderedTreeExplorerNode<ComfyNodeDefImpl>
   sortOrder?: string
 }>()
 
@@ -63,10 +65,10 @@ const emit = defineEmits<{
 const nodeBookmarkStore = useNodeBookmarkStore()
 
 const hasFavorites = computed(
-  () => (nodeBookmarkStore.bookmarkedRoot.children?.length ?? 0) > 0
+  () => (nodeBookmarkStore.bookmarkedRoot.children?.length ?? 0) > 0,
 )
 
 const favoritesRoot = computed(() =>
-  fillNodeInfo(nodeBookmarkStore.bookmarkedRoot)
+  fillNodeInfo(nodeBookmarkStore.bookmarkedRoot),
 )
 </script>

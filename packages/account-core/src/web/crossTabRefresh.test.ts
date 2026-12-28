@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AccountCredential } from '../core/session.js'
-import { createWebCrossTabRefreshPort } from './crossTabRefresh.js'
+import type { AccountCredential } from '#/core/session'
+
+import {
+  createWebCrossTabRefreshPort,
+  createWebVisibilityPort,
+} from './crossTabRefresh'
 
 class FakeBroadcastChannel {
   static all: FakeBroadcastChannel[] = []
@@ -42,7 +46,7 @@ function testCredential(): AccountCredential {
     uid: 'uid-1',
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
-    permissions: []
+    permissions: [],
   }
 }
 
@@ -55,7 +59,7 @@ function makePort() {
 beforeEach(() => {
   vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel)
   vi.stubGlobal('navigator', {
-    locks: { request: vi.fn(async () => undefined) }
+    locks: { request: vi.fn(async () => undefined) },
   })
 })
 
@@ -74,7 +78,7 @@ describe('createWebCrossTabRefreshPort availability', () => {
 
     expect(
       createWebCrossTabRefreshPort(),
-      'a present-but-unusable BroadcastChannel must fall back to per-tab, not hand out a port that throws mid-commit'
+      'a present-but-unusable BroadcastChannel must fall back to per-tab, not hand out a port that throws mid-commit',
     ).toBeUndefined()
   })
 })
@@ -87,7 +91,7 @@ describe('createWebCrossTabRefreshPort leadership hold', () => {
         request: (
           _key: string,
           _options: unknown,
-          grant: () => Promise<void> | undefined
+          grant: () => Promise<void> | undefined,
         ) =>
           // Grant on a microtask, as the real lock manager does, so the
           // disposer exists by the time onAcquired fires.
@@ -95,8 +99,8 @@ describe('createWebCrossTabRefreshPort leadership hold', () => {
             void Promise.resolve(grant()).then(() => {
               holdSettled = true
             })
-          })
-      }
+          }),
+      },
     })
     const port = makePort()
 
@@ -105,7 +109,7 @@ describe('createWebCrossTabRefreshPort leadership hold', () => {
 
     expect(
       holdSettled,
-      'abort() cannot cancel a granted lock and releaseHeld is not wired yet, so a synchronous release must not pin the lock for the page lifetime'
+      'abort() cannot cancel a granted lock and releaseHeld is not wired yet, so a synchronous release must not pin the lock for the page lifetime',
     ).toBe(true)
   })
 })
@@ -118,7 +122,7 @@ describe('createWebCrossTabRefreshPort channel lifecycle', () => {
 
     expect(
       FakeBroadcastChannel.all.every((channel) => channel.closed),
-      'a publish-only key must not leak a channel nothing will ever close'
+      'a publish-only key must not leak a channel nothing will ever close',
     ).toBe(true)
   })
 
@@ -133,7 +137,7 @@ describe('createWebCrossTabRefreshPort channel lifecycle', () => {
 
     expect(
       first,
-      'a later subscriber must not displace an earlier one'
+      'a later subscriber must not displace an earlier one',
     ).toHaveBeenCalledOnce()
     expect(second).toHaveBeenCalledOnce()
   })
@@ -151,7 +155,7 @@ describe('createWebCrossTabRefreshPort channel lifecycle', () => {
     expect(first).not.toHaveBeenCalled()
     expect(
       second,
-      'closing the shared channel on the FIRST unsubscribe deafens every co-subscriber'
+      'closing the shared channel on the FIRST unsubscribe deafens every co-subscriber',
     ).toHaveBeenCalledOnce()
   })
 
@@ -163,13 +167,35 @@ describe('createWebCrossTabRefreshPort channel lifecycle', () => {
     stopFirst()
     expect(
       FakeBroadcastChannel.all.some(
-        (channel) => channel.name === 'key-1' && !channel.closed
-      )
+        (channel) => channel.name === 'key-1' && !channel.closed,
+      ),
     ).toBe(true)
 
     stopSecond()
     expect(FakeBroadcastChannel.all.every((channel) => channel.closed)).toBe(
-      true
+      true,
     )
+  })
+})
+
+describe('createWebVisibilityPort', () => {
+  it('is absent without a document', () => {
+    expect(createWebVisibilityPort()).toBeUndefined()
+  })
+
+  it('reports the page visibility and each change until stopped', () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: 'hidden' })
+    vi.stubGlobal('document', page)
+    const port = createWebVisibilityPort()
+    const seen: boolean[] = []
+    const stop = port?.onChange((visible) => seen.push(visible))
+
+    page.visibilityState = 'visible'
+    page.dispatchEvent(new Event('visibilitychange'))
+    stop?.()
+    page.dispatchEvent(new Event('visibilitychange'))
+
+    expect(port?.isVisible()).toBe(true)
+    expect(seen).toEqual([true])
   })
 })

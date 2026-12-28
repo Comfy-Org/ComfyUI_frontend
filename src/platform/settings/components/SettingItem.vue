@@ -6,40 +6,43 @@
     @update:form-value="updateSettingValue"
   >
     <template #name-prefix>
-      <Badge
-        v-if="setting.id === 'Comfy.Locale'"
-        severity="primary"
-        class="pi pi-language"
-      />
-      <Badge
-        v-if="setting.experimental"
-        v-tooltip="{
-          value: $t('g.experimental'),
-          showDelay: 600
-        }"
-        severity="primary"
-      >
-        <template #icon>
-          <i-material-symbols:experiment-outline />
-        </template>
+      <Badge v-if="setting.id === 'Comfy.Locale'" severity="primary">
+        <i class="icon-[lucide--languages]" />
       </Badge>
+      <Tooltip v-if="setting.experimental">
+        <TooltipTrigger as-child>
+          <Badge severity="primary">
+            <template #icon>
+              <i-material-symbols:experiment-outline />
+            </template>
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>{{ $t('g.experimental') }}</TooltipContent>
+      </Tooltip>
     </template>
   </FormItem>
 </template>
 
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import type {
+  SettingOption,
+  SettingParams,
+  Settings,
+} from '@comfyorg/settings-core/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import FormItem from '@/components/common/FormItem.vue'
-import Badge from '@/components/ui/badge/Badge.vue'
 import { st } from '@/i18n'
+import {
+  ASK_BEFORE_CLOUD_CHECK,
+  saveAskBeforeCloudCheck,
+} from '@/platform/openOnCloud/cloudCheckConsent'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type {
-  SettingOption,
-  SettingParams,
-  Settings
-} from '@/platform/settings/types'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
 const props = defineProps<{
@@ -48,11 +51,13 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-function translateOptions(options: (SettingOption | string)[]) {
+function translateOptions(
+  options:
+    | (SettingOption | string)[]
+    | ((value: unknown) => (SettingOption | string)[]),
+) {
   if (typeof options === 'function') {
-    // @ts-expect-error: Audit and deprecate usage of legacy options type:
-    // (value) => [string | {text: string, value: string}]
-    return translateOptions(options(props.setting.value ?? ''))
+    return translateOptions(options(settingValue.value))
   }
 
   return options.map((option) => {
@@ -62,9 +67,9 @@ function translateOptions(options: (SettingOption | string)[]) {
     return {
       text: t(
         `settings.${normalizeI18nKey(props.setting.id)}.options.${normalizeI18nKey(optionLabel)}`,
-        optionLabel
+        optionLabel,
       ),
-      value: optionValue
+      value: optionValue,
     }
   })
 }
@@ -79,16 +84,20 @@ const formItem = computed(() => {
       : undefined,
     options: props.setting.options
       ? translateOptions(props.setting.options)
-      : undefined
+      : undefined,
   }
 })
 
 const settingStore = useSettingStore()
 const settingValue = computed(() => settingStore.get(props.setting.id))
 async function updateSettingValue(newValue: unknown) {
+  if (props.setting.id === ASK_BEFORE_CLOUD_CHECK) {
+    await saveAskBeforeCloudCheck(newValue === true)
+    return
+  }
   await settingStore.set(
     props.setting.id,
-    newValue as Settings[typeof props.setting.id]
+    newValue as Settings[typeof props.setting.id],
   )
 }
 </script>

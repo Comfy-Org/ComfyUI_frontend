@@ -1,18 +1,18 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { assert, describe, expect, it, onTestFinished } from 'vitest'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toLinkId } from '@/types/linkId'
-import { UNASSIGNED_NODE_ID } from '@/types/nodeId'
 
 function makeLink(id = 1): LLink {
   return new LLink(toLinkId(id), 'MODEL', 4, 0, 5, 0)
@@ -23,7 +23,7 @@ describe('graph link presentation serialization', () => {
     { version: 0.4, label: 'Backbone' },
     { version: 1, label: 'Backbone' },
     { version: 0.4, label: '' },
-    { version: 1, label: '' }
+    { version: 1, label: '' },
   ])('round-trips $label through schema $version', ({ version, label }) => {
     const graph = new LGraph()
     const link = makeLink()
@@ -39,7 +39,7 @@ describe('graph link presentation serialization', () => {
     expect(restored.getLink(link.id)).toBeDefined()
     expect(store.getPresentation(graphScopeOf(restored), link.id)).toEqual({
       hidden: true,
-      label
+      label,
     })
   })
 
@@ -54,13 +54,36 @@ describe('graph link presentation serialization', () => {
     store.patch(scope, link.id, { hidden: true, label: 'Backbone' })
 
     expect(graph.serialize().extra?.linkPresentation).toEqual({
-      '1': { hidden: true, label: 'Backbone' }
+      '1': { hidden: true, label: 'Backbone' },
     })
     expect(graph.serialize().extra).not.toHaveProperty('linkExtensions')
 
     store.patch(scope, link.id, { hidden: false, label: undefined })
 
     expect(graph.serialize()).toEqual(before)
+  })
+
+  it('keeps live link presentation in a 0.4 save when an onSerialize hook drops the document links', () => {
+    const graph = new LGraph()
+    const link = makeLink()
+    graph._addLink(link)
+    useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
+      hidden: true,
+      label: 'Backbone',
+    })
+    graph.onSerialize = (data) => {
+      data.links = []
+    }
+
+    const restored = new LGraph()
+    restored.configure(structuredClone(graph.serialize()))
+
+    expect(
+      useLinkPresentationStore().getPresentation(
+        graphScopeOf(restored),
+        link.id,
+      ),
+    ).toEqual({ hidden: true, label: 'Backbone' })
   })
 
   it('loads an old workflow without presentation fields', () => {
@@ -73,13 +96,13 @@ describe('graph link presentation serialization', () => {
     restored.configure(structuredClone(serialized))
 
     expect(restored.getLink(link.id)?.asSerialisable()).toEqual(
-      link.asSerialisable()
+      link.asSerialisable(),
     )
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(restored),
-        link.id
-      )
+        link.id,
+      ),
     ).toBeUndefined()
     expect(restored.serialize().extra).not.toHaveProperty('linkPresentation')
   })
@@ -108,26 +131,25 @@ describe('graph link presentation serialization', () => {
     graph.configure(serialized)
 
     expect(
-      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id),
     ).toBeUndefined()
   })
 
   it('a duplicate serialized link cannot overwrite the first link presentation', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     const graph = new LGraph()
     const link = makeLink()
     const serialized = {
       ...graph.asSerialisable(),
       links: [
         { ...link.asSerialisable(), label: 'First' },
-        { ...link.asSerialisable(), label: 'Duplicate' }
-      ]
+        { ...link.asSerialisable(), label: 'Duplicate' },
+      ],
     }
 
     graph.configure(serialized)
 
     expect(
-      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id),
     ).toEqual({ label: 'First' })
   })
 
@@ -138,34 +160,34 @@ describe('graph link presentation serialization', () => {
     const source = createTestNode(subgraph, ['MODEL'], ['MODEL'])
     const target = createTestNode(subgraph, ['MODEL'], ['MODEL'])
     const link = source.connect(0, target, 0)
-    if (!link) throw new Error('Failed to connect link presentation test nodes')
+    assert.exists(link, 'Failed to connect link presentation test nodes')
     const store = useLinkPresentationStore()
     store.patch(graphScopeOf(subgraph), link.id, {
       hidden: true,
-      label: 'Interior'
+      label: 'Interior',
     })
     rootGraph.add(createTestSubgraphNode(subgraph, { parentGraph: rootGraph }))
 
     const serialized = rootGraph.asSerialisable()
     expect(serialized.definitions?.subgraphs?.[0].links?.[0]).toMatchObject({
       hidden: true,
-      label: 'Interior'
+      label: 'Interior',
     })
 
     const restored = createTestRootGraph()
     onTestFinished(enableSubgraphNodeCreation(restored))
     restored.configure(structuredClone(serialized))
     const restoredSubgraph = restored.subgraphs.get(subgraph.id)
-    if (!restoredSubgraph) throw new Error('Expected restored subgraph')
+    assert.exists(restoredSubgraph, 'Expected restored subgraph')
 
     expect(
-      store.getPresentation(graphScopeOf(restoredSubgraph), link.id)
+      store.getPresentation(graphScopeOf(restoredSubgraph), link.id),
     ).toEqual({
       hidden: true,
-      label: 'Interior'
+      label: 'Interior',
     })
     expect(
-      store.getPresentation(graphScopeOf(restored), link.id)
+      store.getPresentation(graphScopeOf(restored), link.id),
     ).toBeUndefined()
   })
 
@@ -181,26 +203,26 @@ describe('graph link presentation serialization', () => {
           target_id: UNASSIGNED_NODE_ID,
           target_slot: -1,
           hidden: true,
-          label: 'Floating'
-        }
-      ]
+          label: 'Floating',
+        },
+      ],
     }
 
     graph.configure(serialized)
 
     const floatingLink = graph.floatingLinks.values().next().value
-    if (!floatingLink) throw new Error('Expected restored floating link')
+    assert.exists(floatingLink, 'Expected restored floating link')
     const store = useLinkPresentationStore()
     const scope = graphScopeOf(graph)
     expect(floatingLink.id).not.toBe(link.id)
     expect(store.getPresentation(scope, link.id)).toBeUndefined()
     expect(store.getPresentation(scope, floatingLink.id)).toEqual({
       hidden: true,
-      label: 'Floating'
+      label: 'Floating',
     })
     expect(graph.asSerialisable().floatingLinks?.[0]).toMatchObject({
       hidden: true,
-      label: 'Floating'
+      label: 'Floating',
     })
   })
 })
@@ -248,7 +270,7 @@ describe('link presentation ownership', () => {
     expect(store.getPresentation(graphScopeOf(graphA), link.id)).toBeUndefined()
     expect(store.getPresentation(graphScopeOf(graphB), link.id)).toEqual({
       hidden: true,
-      label: 'Moved'
+      label: 'Moved',
     })
   })
 
@@ -266,12 +288,11 @@ describe('link presentation ownership', () => {
     graphA._removeLink(linkA.id)
 
     expect(store.getPresentation(graphScopeOf(graphB), linkB.id)).toEqual({
-      label: 'B'
+      label: 'B',
     })
   })
 
   it('rejects a same-id replacement and keeps the incumbent presentation', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const graph = new LGraph()
     const incumbent = makeLink()
     graph._addLink(incumbent)
@@ -283,8 +304,8 @@ describe('link presentation ownership', () => {
 
     expect(store.getPresentation(scope, incumbent.id)).toEqual({
       hidden: true,
-      label: 'Kept'
+      label: 'Kept',
     })
-    expect(error).toHaveBeenCalledOnce()
+    expect(console.error).toHaveBeenCalledOnce()
   })
 })

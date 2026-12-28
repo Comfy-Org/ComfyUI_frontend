@@ -1,19 +1,29 @@
-import { useAssetsStore } from '@/stores/assetsStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { fireEvent, render, screen } from '@testing-library/vue'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
 import type { ComponentProps } from 'vue-component-type-helpers'
+import { createI18n } from 'vue-i18n'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
 import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
-import { unflattenOutputAssets } from '@/platform/assets/composables/media/assetMappers'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import { MIME_ASSET_INFO } from '@/platform/assets/schemas/mediaAssetSchema'
-import { useMediaAssetActions } from '../composables/useMediaAssetActions'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
-vi.mock(import('../composables/useMediaAssetActions'))
+const mockIsCloud = vi.hoisted(() => ({ value: false }))
+
+vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return mockIsCloud.value
+  },
+}))
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -30,10 +40,10 @@ const asset: AssetItem = fromPartial({
         filename: 'a.png',
         subfolder: '',
         type: 'output',
-        display_name: 'Display A'
-      }
-    ]
-  }
+        display_name: 'Display A',
+      },
+    ],
+  },
 })
 
 function groupByJob(flatAsset: AssetItem): AssetItem {
@@ -51,8 +61,8 @@ const jobGroupedVideo = groupByJob(
     job_id: '22222222-2222-4222-a222-222222222222',
     name: 'agent_generated_video.mp4',
     tags: ['output'],
-    created_at: '2026-09-18T00:00:00.000Z'
-  })
+    created_at: '2026-09-18T00:00:00.000Z',
+  }),
 )
 
 const jobGroupedImage = groupByJob(
@@ -62,49 +72,48 @@ const jobGroupedImage = groupByJob(
     name: 'c6cadcee57dd.png',
     tags: ['output'],
     created_at: '2026-09-18T00:00:00.000Z',
-    preview_url: '/api/view?filename=c6cadcee57dd.png'
-  })
+    preview_url: '/api/view?filename=c6cadcee57dd.png',
+  }),
 )
 
 const modelWithThumbnail: AssetItem = fromPartial({
   id: 'model',
   name: 'model.glb',
   tags: ['output'],
-  preview_id: 'model-thumbnail'
+  preview_id: 'model-thumbnail',
 })
 
 const historyImage: AssetItem = fromPartial({
   id: 'history-job',
   name: 'a.png',
   tags: ['output'],
-  preview_url: '/api/view?filename=a.png&type=output&subfolder='
+  preview_url: '/api/view?filename=a.png&type=output&subfolder=',
 })
 
 function renderCard(
-  props: Partial<ComponentProps<typeof MediaAssetCard>> = {}
+  props: Partial<ComponentProps<typeof MediaAssetCard>> = {},
 ) {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
     messages: { en: {} },
     missingWarn: false,
-    fallbackWarn: false
+    fallbackWarn: false,
   })
   return render(MediaAssetCard, {
     props: { asset, loading: true, ...props },
     global: {
       plugins: [i18n],
       stubs: {
-        MediaTitle: true
+        MediaTitle: true,
       },
-      directives: { tooltip: {} }
-    }
+    },
   })
 }
 
 function dispatchDragStart(
   container: Element,
-  init: { ctrlKey?: boolean; metaKey?: boolean; assetId?: string } = {}
+  init: { ctrlKey?: boolean; metaKey?: boolean; assetId?: string } = {},
 ) {
   const dataTransfer = new DataTransfer()
   const add = vi.spyOn(dataTransfer.items, 'add').mockImplementation(() => null)
@@ -113,16 +122,17 @@ function dispatchDragStart(
   Object.defineProperties(event, {
     dataTransfer: { value: dataTransfer, configurable: true },
     ctrlKey: { value: init.ctrlKey ?? false, configurable: true },
-    metaKey: { value: init.metaKey ?? false, configurable: true }
+    metaKey: { value: init.metaKey ?? false, configurable: true },
   })
   const cardSelector = `[data-asset-id="${init.assetId ?? 'a'}"]`
-  // eslint-disable-next-line testing-library/no-node-access -- the draggable card intentionally has no interactive role
+  // oxlint-disable-next-line testing-library/no-node-access -- the draggable card intentionally has no interactive role
   container.querySelector(cardSelector)!.dispatchEvent(event)
   return { event, add }
 }
 
 beforeEach(() => {
   vi.mocked(useAssetsStore().isAssetDeleting).mockImplementation(() => false)
+  mockIsCloud.value = false
 })
 
 describe('MediaAssetCard', () => {
@@ -145,7 +155,9 @@ describe('MediaAssetCard', () => {
     })
 
     it('includes the asset metadata with display_name in the drag payload', () => {
-      const { container } = renderCard()
+      const { container } = renderCard({
+        asset: { ...asset, display_name: 'Display A', tags: ['output'] },
+      })
 
       const { event, add } = dispatchDragStart(container)
 
@@ -160,9 +172,9 @@ describe('MediaAssetCard', () => {
           // The agent composer resolves an attachment from these three.
           attachment_ref: 'a.png',
           media_kind: 'image',
-          preview_url: 'http://localhost:3000/api/preview.png'
+          preview_url: 'http://localhost:3000/api/preview.png',
         }),
-        MIME_ASSET_INFO
+        MIME_ASSET_INFO,
       )
     })
 
@@ -171,27 +183,27 @@ describe('MediaAssetCard', () => {
         kind: 'a job-grouped image with a self-preview',
         assetsEnabled: true,
         item: jobGroupedImage,
-        fileUrl: `http://localhost:3000/api/assets/${imageAssetId}/content`
+        fileUrl: `http://localhost:3000/api/assets/${imageAssetId}/content`,
       },
       {
         kind: 'a job-grouped video with no preview',
         assetsEnabled: true,
         item: jobGroupedVideo,
-        fileUrl: `http://localhost:3000/api/assets/${videoAssetId}/content`
+        fileUrl: `http://localhost:3000/api/assets/${videoAssetId}/content`,
       },
       {
         kind: 'a 3D model with a persisted thumbnail',
         assetsEnabled: true,
         item: modelWithThumbnail,
-        fileUrl: 'http://localhost:3000/api/assets/model/content'
+        fileUrl: 'http://localhost:3000/api/assets/model/content',
       },
       {
         kind: 'a history-backed image with the assets API off',
         assetsEnabled: false,
         item: historyImage,
         fileUrl:
-          'http://localhost:3000/api/view?filename=a.png&type=output&subfolder='
-      }
+          'http://localhost:3000/api/view?filename=a.png&type=output&subfolder=',
+      },
     ])(
       'offers the file URL, not the preview, as the uri-list flavour for $kind',
       ({ assetsEnabled, item, fileUrl }) => {
@@ -201,7 +213,7 @@ describe('MediaAssetCard', () => {
         const { add } = dispatchDragStart(container, { assetId: item.id })
 
         expect(add).toHaveBeenCalledWith(fileUrl, 'text/uri-list')
-      }
+      },
     )
   })
 
@@ -212,7 +224,7 @@ describe('MediaAssetCard', () => {
     await user.hover(await screen.findByRole('img', { name: 'a.png' }))
 
     await user.click(
-      screen.getByRole('button', { name: 'mediaAsset.actions.download' })
+      screen.getByRole('button', { name: 'mediaAsset.actions.download' }),
     )
 
     expect(useMediaAssetActions().downloadAssets).toHaveBeenCalledWith([asset])
@@ -220,7 +232,7 @@ describe('MediaAssetCard', () => {
     expect(emitted()['toggle-selection']).toBeUndefined()
 
     await user.click(
-      screen.getByRole('button', { name: 'mediaAsset.actions.moreOptions' })
+      screen.getByRole('button', { name: 'mediaAsset.actions.moreOptions' }),
     )
     expect(emitted()['context-menu']).toHaveLength(1)
     expect(emitted().select).toBeUndefined()
@@ -231,11 +243,11 @@ describe('MediaAssetCard', () => {
     const user = userEvent.setup()
     const { container, emitted } = renderCard({
       loading: false,
-      selected: true
+      selected: true,
     })
     const preview = await screen.findByRole('img', { name: 'a.png' })
     const outsideClick = vi.fn()
-    // eslint-disable-next-line testing-library/no-container -- verifies the card's event boundary against its rendered parent
+    // oxlint-disable-next-line testing-library/no-container -- verifies the card's event boundary against its rendered parent
     container.addEventListener('click', outsideClick)
 
     await user.click(preview)
@@ -248,13 +260,51 @@ describe('MediaAssetCard', () => {
     expect(emitted().zoom).toEqual([[asset]])
   })
 
+  it('previews an exr asset from its preview_url', async () => {
+    const previewUrl = '/api/assets/exr-preview/content'
+    renderCard({
+      loading: false,
+      asset: { ...asset, name: 'render.exr', preview_url: previewUrl },
+    })
+
+    expect(
+      await screen.findByRole('img', { name: 'render.exr' }),
+    ).toHaveAttribute('src', previewUrl)
+  })
+
+  it('inspects an HDR asset on double click', async () => {
+    const user = userEvent.setup()
+    const hdrAsset = {
+      ...asset,
+      name: 'sky.exr',
+      preview_url: '/api/assets/sky-preview/content',
+    }
+    const { emitted } = renderCard({ loading: false, asset: hdrAsset })
+    const preview = await screen.findByRole('img', { name: 'sky.exr' })
+
+    await user.dblClick(preview)
+
+    expect(emitted().zoom).toEqual([[hdrAsset]])
+  })
+
+  it('inspects a video asset on double click', async () => {
+    const user = userEvent.setup()
+    const videoAsset = { ...asset, name: 'clip.mp4' }
+    const { emitted } = renderCard({ loading: false, asset: videoAsset })
+    const video = await screen.findByTestId('media-asset-video')
+
+    await user.dblClick(video)
+
+    expect(emitted().zoom).toEqual([[videoAsset]])
+  })
+
   it('selects non-video assets from the preview', async () => {
     const user = userEvent.setup()
     const { container, emitted } = renderCard({
       loading: false,
-      asset: { ...asset, name: 'model.glb' }
+      asset: { ...asset, name: 'model.glb' },
     })
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- verifies the preview event boundary independently of its async media component
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- verifies the preview event boundary independently of its async media component
     const preview = container.querySelector('.aspect-square')!
 
     await user.click(preview)
@@ -266,17 +316,17 @@ describe('MediaAssetCard', () => {
   it.for([
     { modifier: 'Shift', keyDown: '{Shift>}', keyUp: '{/Shift}' },
     { modifier: 'Ctrl', keyDown: '{Control>}', keyUp: '{/Control}' },
-    { modifier: 'Meta', keyDown: '{Meta>}', keyUp: '{/Meta}' }
+    { modifier: 'Meta', keyDown: '{Meta>}', keyUp: '{/Meta}' },
   ])(
     '$modifier-clicks a video preview to select without starting playback',
     async ({ keyDown, keyUp }) => {
       const user = userEvent.setup()
       const { container, emitted } = renderCard({
         loading: false,
-        asset: { ...asset, name: 'clip.mp4' }
+        asset: { ...asset, name: 'clip.mp4' },
       })
       const video = await vi.waitFor(() => {
-        // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+        // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
         const element = container.querySelector('video')
         expect(element).toBeInTheDocument()
         return element!
@@ -287,7 +337,7 @@ describe('MediaAssetCard', () => {
 
       Object.defineProperty(video, 'paused', {
         value: true,
-        configurable: true
+        configurable: true,
       })
 
       await user.keyboard(keyDown)
@@ -296,7 +346,98 @@ describe('MediaAssetCard', () => {
 
       expect(playSpy).not.toHaveBeenCalled()
       expect(emitted().select).toHaveLength(1)
+    },
+  )
+
+  it('names the web-session workspace on an image preview served by the assets API', async () => {
+    const release = provideWebSessionRequests(
+      fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-1' }),
+    )
+    try {
+      renderCard({
+        loading: false,
+        asset: {
+          ...asset,
+          name: 'a.png',
+          thumbnail_url: '/api/assets/img-id/content',
+        },
+      })
+
+      expect(await screen.findByRole('img', { name: 'a.png' })).toHaveAttribute(
+        'src',
+        '/api/assets/img-id/content?workspace_id=ws-1',
+      )
+    } finally {
+      release()
     }
+  })
+
+  it('names the web-session workspace on a video preview served by the assets API', async () => {
+    const release = provideWebSessionRequests(
+      fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-1' }),
+    )
+    try {
+      const { container } = renderCard({
+        loading: false,
+        asset: {
+          ...asset,
+          name: 'clip.mp4',
+          preview_url: '/api/assets/clip-id/content',
+        },
+      })
+      const video = await vi.waitFor(() => {
+        // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+        const element = container.querySelector('video')
+        expect(element).toBeInTheDocument()
+        return element!
+      })
+
+      expect(video).toHaveAttribute(
+        'src',
+        '/api/assets/clip-id/content?workspace_id=ws-1',
+      )
+    } finally {
+      release()
+    }
+  })
+
+  it.for([
+    {
+      kind: 'on Cloud by content hash',
+      cloud: true,
+      assetsEnabled: true,
+      url: '/api/view?filename=abc123.txt&type=output',
+    },
+    {
+      kind: 'from the assets API',
+      cloud: false,
+      assetsEnabled: true,
+      url: '/api/assets/text-id/content?disposition=inline',
+    },
+  ])(
+    'shows the text of a text asset with no preview, loading the file $kind',
+    async ({ cloud, assetsEnabled, url }) => {
+      mockIsCloud.value = cloud
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
+      vi.mocked(fetch).mockImplementation(async (input) =>
+        String(input) === url
+          ? new Response('saved text output')
+          : new Response('[]'),
+      )
+
+      renderCard({
+        loading: false,
+        asset: fromPartial<AssetItem>({
+          id: 'text-id',
+          name: 'ComfyUI_00001_.txt',
+          hash: 'abc123.txt',
+          tags: ['output'],
+        }),
+      })
+
+      expect(await screen.findByText('saved text output')).toBeInTheDocument()
+      expect(fetch).toHaveBeenCalledWith(url)
+    },
   )
 
   it('disables native controls for compact video cards', async () => {
@@ -304,10 +445,10 @@ describe('MediaAssetCard', () => {
     const { container } = renderCard({
       loading: false,
       asset: { ...asset, name: 'clip.mp4' },
-      showNativeVideoControls: false
+      showNativeVideoControls: false,
     })
     const video = await vi.waitFor(() => {
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
       const element = container.querySelector('video')
       expect(element).toBeInTheDocument()
       return element!
@@ -316,17 +457,17 @@ describe('MediaAssetCard', () => {
 
     Object.defineProperty(video, 'paused', {
       value: false,
-      configurable: true
+      configurable: true,
     })
 
     await fireEvent.play(video)
-    // eslint-disable-next-line testing-library/no-node-access -- the video hover target has no role
+    // oxlint-disable-next-line testing-library/no-node-access -- the video hover target has no role
     const hoverTarget = video.parentElement!
     await user.hover(hoverTarget)
 
     expect(video.controls).toBe(false)
     expect(
-      screen.getByRole('button', { name: 'mediaAsset.actions.download' })
+      screen.getByRole('button', { name: 'mediaAsset.actions.download' }),
     ).toBeInTheDocument()
 
     await user.click(video)
@@ -339,25 +480,25 @@ describe('MediaAssetCard', () => {
     const { container } = renderCard({
       loading: false,
       asset: { ...asset, name: 'clip.mp4' },
-      showNativeVideoControls: false
+      showNativeVideoControls: false,
     })
     const video = await vi.waitFor(() => {
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
       const element = container.querySelector('video')
       expect(element).toBeInTheDocument()
       return element!
     })
 
-    // eslint-disable-next-line testing-library/no-node-access -- the video hover target has no role
+    // oxlint-disable-next-line testing-library/no-node-access -- the video hover target has no role
     const hoverTarget = video.parentElement!
     const selectionControl = screen.getByRole('button', {
-      name: 'assetBrowser.ariaLabel.assetCard'
+      name: 'assetBrowser.ariaLabel.assetCard',
     })
     await user.tab()
     expect(selectionControl).toHaveFocus()
     await user.tab()
     const downloadButton = screen.getByRole('button', {
-      name: 'mediaAsset.actions.download'
+      name: 'mediaAsset.actions.download',
     })
     expect(downloadButton).toHaveFocus()
 
@@ -377,8 +518,8 @@ describe('MediaAssetCard', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'assetBrowser.ariaLabel.assetCard'
-      })
+        name: 'assetBrowser.ariaLabel.assetCard',
+      }),
     )
     expect(emitted()['toggle-selection']).toHaveLength(1)
   })
@@ -387,12 +528,12 @@ describe('MediaAssetCard', () => {
     renderCard({ loading: false })
 
     const selectionControl = screen.getByRole('button', {
-      name: 'assetBrowser.ariaLabel.assetCard'
+      name: 'assetBrowser.ariaLabel.assetCard',
     })
     expect(selectionControl).toHaveClass(
       'pointer-events-none',
       'group-hover:pointer-events-auto',
-      'focus-visible:pointer-events-auto'
+      'focus-visible:pointer-events-auto',
     )
   })
 
@@ -401,7 +542,7 @@ describe('MediaAssetCard', () => {
     renderCard({ loading: false })
 
     const selectionControl = screen.getByRole('button', {
-      name: 'assetBrowser.ariaLabel.assetCard'
+      name: 'assetBrowser.ariaLabel.assetCard',
     })
     await user.click(selectionControl)
     await user.unhover(selectionControl)
@@ -411,7 +552,7 @@ describe('MediaAssetCard', () => {
     await user.tab()
 
     expect(
-      screen.getByRole('button', { name: 'mediaAsset.actions.download' })
+      screen.getByRole('button', { name: 'mediaAsset.actions.download' }),
     ).toHaveFocus()
   })
 
@@ -420,14 +561,14 @@ describe('MediaAssetCard', () => {
     renderCard({ loading: false })
 
     const selectionControl = screen.getByRole('button', {
-      name: 'assetBrowser.ariaLabel.assetCard'
+      name: 'assetBrowser.ariaLabel.assetCard',
     })
     await user.tab()
 
     expect(selectionControl).toHaveFocus()
 
     const downloadButton = screen.getByRole('button', {
-      name: 'mediaAsset.actions.download'
+      name: 'mediaAsset.actions.download',
     })
     expect(downloadButton).toBeInTheDocument()
 
@@ -435,7 +576,7 @@ describe('MediaAssetCard', () => {
 
     expect(downloadButton).toHaveFocus()
     expect(
-      screen.getByRole('button', { name: 'mediaAsset.actions.moreOptions' })
+      screen.getByRole('button', { name: 'mediaAsset.actions.moreOptions' }),
     ).toBeInTheDocument()
   })
 
@@ -446,8 +587,8 @@ describe('MediaAssetCard', () => {
         ...asset,
         size: 1048576,
         metadata: { width: 1024, height: 768 },
-        user_metadata: { executionTimeInSeconds: 1.25 }
-      }
+        user_metadata: { executionTimeInSeconds: 1.25 },
+      },
     })
 
     expect(screen.getByText('1.25s')).toBeInTheDocument()
@@ -461,8 +602,8 @@ describe('MediaAssetCard', () => {
       asset: {
         ...asset,
         name: 'clip.mp4',
-        size: 1048576
-      }
+        size: 1048576,
+      },
     })
 
     expect(screen.getByText(/^MP4 .*MB$/)).toBeInTheDocument()
@@ -472,13 +613,13 @@ describe('MediaAssetCard', () => {
     {
       kind: 'video',
       name: 'agent_generated_video.mp4',
-      testId: 'media-asset-video'
+      testId: 'media-asset-video',
     },
     {
       kind: 'audio',
       name: 'agent_generated_audio.mp3',
-      testId: 'wave-audio-media'
-    }
+      testId: 'wave-audio-media',
+    },
   ])(
     'plays a $kind asset with no server preview from its inline content url',
     async ({ name, testId }) => {
@@ -491,16 +632,78 @@ describe('MediaAssetCard', () => {
           id: 'agent-media',
           name,
           preview_url: undefined,
-          thumbnail_url: undefined
-        }
+          thumbnail_url: undefined,
+        },
       })
 
       const media = await screen.findByTestId(testId)
 
       expect(media).toHaveAttribute(
         'src',
-        '/api/assets/agent-media/content?disposition=inline'
+        '/api/assets/agent-media/content?disposition=inline',
       )
-    }
+    },
   )
+
+  it.for([
+    {
+      kind: 'video',
+      name: 'cloud_video.mp4',
+      testId: 'media-asset-video',
+    },
+    {
+      kind: 'audio',
+      name: 'cloud_audio.mp3',
+      testId: 'wave-audio-media',
+    },
+  ])(
+    'plays a hashed $kind asset on cloud from a cookie-compatible /view url',
+    async ({ name, testId }) => {
+      mockIsCloud.value = true
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+
+      renderCard({
+        loading: false,
+        asset: {
+          ...asset,
+          id: 'cloud-media',
+          name,
+          hash: 'abc123.mp4',
+          tags: ['output'],
+          preview_url: undefined,
+          thumbnail_url: undefined,
+        },
+      })
+
+      const src = (await screen.findByTestId(testId)).getAttribute('src')
+      const url = new URL(src ?? '', 'http://localhost')
+
+      expect(url.pathname).toBe('/api/view')
+      expect(url.searchParams.get('filename')).toBe('abc123.mp4')
+      expect(url.searchParams.get('type')).toBe('output')
+      expect(src).not.toContain('/content')
+    },
+  )
+
+  it('falls back to the inline content url on cloud when the asset has no hash', async () => {
+    mockIsCloud.value = true
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+
+    renderCard({
+      loading: false,
+      asset: {
+        ...asset,
+        id: 'no-hash',
+        name: 'clip.mp4',
+        hash: undefined,
+        preview_url: undefined,
+        thumbnail_url: undefined,
+      },
+    })
+
+    expect(await screen.findByTestId('media-asset-video')).toHaveAttribute(
+      'src',
+      '/api/assets/no-hash/content?disposition=inline',
+    )
+  })
 })

@@ -1,5 +1,9 @@
 #!/usr/bin/env tsx
 
+// The assembler reaches into src/ for the frame schemas, and that graph reads
+// Vite defines (__DISTRIBUTION__ via reportError). tsx is not Vite, so the shim
+// has to run before those modules evaluate.
+import './vite-define-shim'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -7,19 +11,19 @@ import { pathToFileURL } from 'node:url'
 
 import { z } from 'zod'
 
+import { zAgentTurnAccepted } from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   RecordRefusal,
   assembleConversation,
   parseOrRefuse,
   refuse,
-  zSeedFixture
+  zSeedFixture,
 } from './agentConversationAssemble'
-import { zAgentTurnAccepted } from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   RawCapture,
   RecordedFrame,
   RecordedTurn,
-  SeedFixture
+  SeedFixture,
 } from './agentConversationAssemble'
 import { readRows } from './agentConversationRecord'
 
@@ -28,7 +32,7 @@ const USAGE =
 
 const DEFAULT_ENV_FILE = join(
   process.env.HOME ?? '',
-  '.config/comfy-agent/langfuse.env'
+  '.config/comfy-agent/langfuse.env',
 )
 
 export const zLangfuseEnv = z.object({
@@ -40,14 +44,14 @@ export const zLangfuseEnv = z.object({
       return url.username === '' && url.password === ''
     }, 'must not carry credentials'),
   LANGFUSE_PUBLIC_KEY: z.string().min(1),
-  LANGFUSE_SECRET_KEY: z.string().min(1)
+  LANGFUSE_SECRET_KEY: z.string().min(1),
 })
 export type LangfuseEnv = z.infer<typeof zLangfuseEnv>
 
 const zEnv = z.object({
   AGENT_CLOUD_SHA: z.string().regex(/^[0-9a-f]{7,40}$/),
   AGENT_PG_EXEC: z.string().default('psql -U postgres -d postgres -At -c'),
-  AGENT_ATTEMPT: z.string().default('')
+  AGENT_ATTEMPT: z.string().default(''),
 })
 
 export const zObservation = z
@@ -58,22 +62,17 @@ export const zObservation = z
     name: z.string().nullish(),
     startTime: z.string(),
     endTime: z.string().nullish(),
-    input: z.unknown(),
-    output: z.unknown(),
-    metadata: z.unknown(),
-    parentObservationId: z.string().nullish()
+    input: z.unknown().optional(),
+    output: z.unknown().optional(),
+    metadata: z.unknown().optional(),
+    parentObservationId: z.string().nullish(),
   })
   .passthrough()
 export type Observation = z.infer<typeof zObservation>
 
 const zPage = z.object({
   data: z.array(zObservation),
-  meta: z.object({ totalPages: z.number().optional() }).passthrough().optional()
-})
-
-const zTracePage = z.object({
-  data: z.array(z.object({ id: z.string() }).passthrough()),
-  meta: z.object({ totalPages: z.number().optional() }).passthrough().optional()
+  meta: z.object({ cursor: z.string().nullish() }).passthrough().optional(),
 })
 
 // The values are secrets: never logged, never written into an artifact.
@@ -92,14 +91,14 @@ export function readEnvFile(path: string): LangfuseEnv {
   return parseOrRefuse(
     zLangfuseEnv,
     Object.fromEntries(pairs),
-    `Langfuse env file ${path}`
+    `Langfuse env file ${path}`,
   )
 }
 
-// Langfuse keeps unmapped OTel attributes under metadata.attributes; flattened metadata is the fallback.
+/** An OTel attribute from metadata.attributes, else flattened attributes.<key>, else <key>. */
 export function attributeOf(
   observation: Observation,
-  key: string
+  key: string,
 ): string | undefined {
   const metadata = z
     .record(z.string(), z.unknown())
@@ -108,7 +107,10 @@ export function attributeOf(
   const nested = z
     .record(z.string(), z.unknown())
     .safeParse(metadata.data.attributes)
-  const value = nested.success ? nested.data[key] : metadata.data[key]
+  const value =
+    (nested.success ? nested.data[key] : undefined) ??
+    metadata.data[`attributes.${key}`] ??
+    metadata.data[key]
   if (typeof value === 'string') return value
   if (typeof value === 'boolean' || typeof value === 'number')
     return String(value)
@@ -143,10 +145,10 @@ const atMs = (iso: string): number => Date.parse(iso)
 // Children inherit no attributes, so a tool span finds its turn through parentObservationId.
 function groupTurns(
   observations: Observation[],
-  threadId: string
+  threadId: string,
 ): TurnSpans[] {
   const byId = new Map(
-    observations.map((observation) => [observation.id, observation])
+    observations.map((observation) => [observation.id, observation]),
   )
   const byTurn = new Map<string, TurnSpans>()
   const turnOf = new Map<string, TurnSpans>()
@@ -172,7 +174,7 @@ function groupTurns(
   for (const [turnId, turn] of byTurn)
     if (!isTurnSpan(turn.root))
       refuse(
-        `turn ${turnId} has no span marked gen_ai.operation.name invoke_agent; only its launch or analytics spans were exported`
+        `turn ${turnId} has no span marked gen_ai.operation.name invoke_agent; only its launch or analytics spans were exported`,
       )
   for (const observation of observations) {
     if (attributeOf(observation, 'gen_ai.tool.call.id') === undefined) continue
@@ -185,19 +187,19 @@ function groupTurns(
     }
     if (turn === undefined)
       refuse(
-        `tool span ${observation.id} (${attributeOf(observation, 'gen_ai.tool.name') ?? observation.name}) is not under any turn of thread ${threadId}`
+        `tool span ${observation.id} (${attributeOf(observation, 'gen_ai.tool.name') ?? observation.name}) is not under any turn of thread ${threadId}`,
       )
     turn.tools.push(observation)
   }
   return [...byTurn.values()].sort(
-    (a, b) => atMs(a.root.startTime) - atMs(b.root.startTime)
+    (a, b) => atMs(a.root.startTime) - atMs(b.root.startTime),
   )
 }
 
 function turnFrames(
   turn: TurnSpans,
   threadId: string,
-  turnId: string
+  turnId: string,
 ): RecordedFrame[] {
   const ids = { thread_id: threadId, message_id: turnId }
   const frames: RecordedFrame[] = []
@@ -207,7 +209,7 @@ function turnFrames(
     const ok = attributeOf(tool, 'comfy.tool.ok')
     if ((ok !== 'true' && ok !== 'false') || tool.endTime == null)
       refuse(
-        `tool call ${toolCallId} (${toolName}) in turn ${turnId} has no terminal outcome: comfy.tool.ok=${ok ?? 'missing'}, endTime=${tool.endTime ?? 'missing'}`
+        `tool call ${toolCallId} (${toolName}) in turn ${turnId} has no terminal outcome: comfy.tool.ok=${ok ?? 'missing'}, endTime=${tool.endTime ?? 'missing'}`,
       )
     frames.push({
       type: 'agent_tool_call',
@@ -215,9 +217,9 @@ function turnFrames(
         ...ids,
         tool_call_id: toolCallId,
         tool_name: toolName,
-        status: 'running'
+        status: 'running',
       },
-      at_ms: atMs(tool.startTime)
+      at_ms: atMs(tool.startTime),
     })
     frames.push({
       type: 'agent_tool_call',
@@ -225,9 +227,9 @@ function turnFrames(
         ...ids,
         tool_call_id: toolCallId,
         tool_name: toolName,
-        status: ok === 'true' ? 'success' : 'error'
+        status: ok === 'true' ? 'success' : 'error',
       },
-      at_ms: atMs(tool.endTime)
+      at_ms: atMs(tool.endTime),
     })
   }
   const end = atMs(turn.root.endTime ?? turn.root.startTime)
@@ -236,7 +238,7 @@ function turnFrames(
     frames.push({
       type: 'agent_message_delta',
       data: { ...ids, delta: text },
-      at_ms: end
+      at_ms: end,
     })
   frames.push({ type: 'agent_message_done', data: { ...ids }, at_ms: end })
   return frames.sort((a, b) => (a.at_ms ?? 0) - (b.at_ms ?? 0))
@@ -244,12 +246,12 @@ function turnFrames(
 
 export function captureFromObservations(
   observations: Observation[],
-  options: CaptureOptions
+  options: CaptureOptions,
 ): RawCapture {
   const turns = groupTurns(observations, options.threadId)
   if (turns.length === 0)
     refuse(
-      `no observation carries comfy.thread_id ${options.threadId} with a comfy.turn_id`
+      `no observation carries comfy.thread_id ${options.threadId} with a comfy.turn_id`,
     )
   const recordedTurns: RecordedTurn[] = []
   const frames: RecordedFrame[] = []
@@ -258,18 +260,18 @@ export function captureFromObservations(
     const prompt = options.prompts?.[index] ?? textOf(turn.root.input)
     if (prompt === undefined)
       refuse(
-        `turn ${index + 1} (${turnId}) has no recorded input; content capture was off, pass --prompt for each turn`
+        `turn ${index + 1} (${turnId}) has no recorded input; content capture was off, pass --prompt for each turn`,
       )
     if (textOf(turn.root.output) === undefined)
       refuse(
-        `turn ${index + 1} (${turnId}) has no recorded output; content capture was off on the agent, so the reply text cannot be replayed`
+        `turn ${index + 1} (${turnId}) has no recorded output; content capture was off on the agent, so the reply text cannot be replayed`,
       )
     recordedTurns.push({
       prompt,
       accepted: {
         status: 202,
-        body: { thread_id: options.threadId, message_id: turnId }
-      }
+        body: { thread_id: options.threadId, message_id: turnId },
+      },
     })
     // Langfuse never sees the socket's tab frame, and the assembler binds through it.
     if (index === 0)
@@ -279,9 +281,9 @@ export function captureFromObservations(
           thread_id: options.threadId,
           message_id: turnId,
           workflow_id: options.workflowId,
-          name: options.seed.workflow.name
+          name: options.seed.workflow.name,
         },
-        at_ms: atMs(turn.root.startTime)
+        at_ms: atMs(turn.root.startTime),
       })
     frames.push(...turnFrames(turn, options.threadId, turnId))
   }
@@ -301,7 +303,7 @@ export function captureFromObservations(
     turns: recordedTurns,
     timed_out: false,
     frames,
-    error: null
+    error: null,
   }
 }
 
@@ -315,74 +317,65 @@ export class LangfuseRequestError extends Error {
   }
 }
 
-async function pages<T>(
-  env: LangfuseEnv,
-  path: string,
-  query: Record<string, string>,
-  schema: z.ZodType<{ data: T[]; meta?: { totalPages?: number } }>,
-  fetchImpl: Fetch
-): Promise<T[]> {
-  const auth = Buffer.from(
-    `${env.LANGFUSE_PUBLIC_KEY}:${env.LANGFUSE_SECRET_KEY}`
-  ).toString('base64')
-  const items: T[] = []
-  for (let page = 1; ; page += 1) {
-    const url = new URL(path, env.LANGFUSE_HOST)
-    for (const [key, value] of Object.entries({
-      ...query,
-      page: String(page),
-      limit: '100'
-    }))
-      url.searchParams.set(key, value)
-    const response = await fetchImpl(url.toString(), {
-      headers: { authorization: `Basic ${auth}` }
-    })
-    if (!response.ok)
-      throw new LangfuseRequestError(path, response.status, page)
-    const parsed = parseOrRefuse(
-      schema,
-      await response.json(),
-      `Langfuse ${path} page ${page}`
-    )
-    items.push(...parsed.data)
-    const totalPages = parsed.meta?.totalPages
-    if (
-      parsed.data.length === 0 ||
-      (totalPages !== undefined ? page >= totalPages : parsed.data.length < 100)
-    )
-      return items
+const OBSERVATIONS_PATH = '/api/public/v2/observations'
+
+function parseJsonOrKeepText(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  try {
+    return JSON.parse(value) as unknown
+  } catch {
+    return value
   }
 }
 
 export async function fetchObservations(
   env: LangfuseEnv,
   selector: { traceId?: string; sessionId?: string },
-  fetchImpl: Fetch = (url, init) => fetch(url, init)
+  fetchImpl: Fetch = (url, init) => fetch(url, init),
 ): Promise<Observation[]> {
-  const traceIds =
+  const auth = Buffer.from(
+    `${env.LANGFUSE_PUBLIC_KEY}:${env.LANGFUSE_SECRET_KEY}`,
+  ).toString('base64')
+  const filter =
     selector.traceId !== undefined
-      ? [selector.traceId]
-      : (
-          await pages(
-            env,
-            '/api/public/traces',
-            { sessionId: selector.sessionId ?? '' },
-            zTracePage,
-            fetchImpl
-          )
-        ).map((trace) => trace.id)
+      ? { traceId: selector.traceId }
+      : { sessionId: selector.sessionId ?? '' }
   const observations: Observation[] = []
-  for (const traceId of traceIds)
-    observations.push(
-      ...(await pages(
-        env,
-        '/api/public/observations',
-        { traceId },
-        zPage,
-        fetchImpl
-      ))
+  let cursor: string | undefined
+  for (let page = 1; ; page += 1) {
+    const url = new URL(OBSERVATIONS_PATH, env.LANGFUSE_HOST)
+    for (const [key, value] of Object.entries({
+      ...filter,
+      fields: 'core,basic,io,metadata',
+      limit: '1000',
+      ...(cursor === undefined ? {} : { cursor }),
+    }))
+      url.searchParams.set(key, value)
+    const response = await fetchImpl(url.toString(), {
+      headers: { authorization: `Basic ${auth}` },
+    })
+    if (!response.ok)
+      throw new LangfuseRequestError(OBSERVATIONS_PATH, response.status, page)
+    const parsed = parseOrRefuse(
+      zPage,
+      await response.json(),
+      `Langfuse ${OBSERVATIONS_PATH} page ${page}`,
     )
-  return observations
+    observations.push(
+      ...parsed.data.map((observation) => ({
+        ...observation,
+        input: parseJsonOrKeepText(observation.input),
+        output: parseJsonOrKeepText(observation.output),
+      })),
+    )
+    const next = parsed.meta?.cursor ?? undefined
+    if (next === undefined) return observations
+    if (next === cursor)
+      refuse(
+        `Langfuse ${OBSERVATIONS_PATH} page ${page} repeated cursor ${next}`,
+      )
+    cursor = next
+  }
 }
 
 const sha256 = (bytes: Buffer | string): string =>
@@ -406,7 +399,7 @@ function parseArgs(argv: string[]) {
 
 export async function main(
   argv: string[],
-  fetchImpl: Fetch = (url, init) => fetch(url, init)
+  fetchImpl: Fetch = (url, init) => fetch(url, init),
 ): Promise<void> {
   const { positional, flags, prompts } = parseArgs(argv)
   const [caseId, seedPath] = positional
@@ -431,7 +424,7 @@ export async function main(
   const seed = parseOrRefuse(
     zSeedFixture,
     JSON.parse(readFileSync(seedPath, 'utf8')),
-    `seed fixture ${seedPath}`
+    `seed fixture ${seedPath}`,
   )
   const workDir = flags['--work'] || join(dirname(outPath), 'recordings')
   mkdirSync(workDir, { recursive: true })
@@ -442,17 +435,17 @@ export async function main(
   const observations = await fetchObservations(
     langfuse,
     { traceId, sessionId },
-    fetchImpl
+    fetchImpl,
   )
   const threadIds = new Set(
     observations.flatMap((observation) => {
       const id = attributeOf(observation, 'comfy.thread_id')
       return id === undefined ? [] : [id]
-    })
+    }),
   )
   if (threadIds.size !== 1)
     refuse(
-      `expected exactly one comfy.thread_id across the observations, found ${[...threadIds].join(', ') || 'none'}`
+      `expected exactly one comfy.thread_id across the observations, found ${[...threadIds].join(', ') || 'none'}`,
     )
   const [threadId] = threadIds
   const raw = captureFromObservations(observations, {
@@ -463,7 +456,7 @@ export async function main(
     workflowId,
     seed,
     seedSha256: sha256OfFile(seedPath),
-    prompts: prompts.length > 0 ? prompts : undefined
+    prompts: prompts.length > 0 ? prompts : undefined,
   })
   const rawPath = sidecar('raw.json')
   writeJson(rawPath, raw)
@@ -476,9 +469,9 @@ export async function main(
         {
           threadId,
           messageId: zAgentTurnAccepted.parse(turn.accepted?.body).message_id,
-          workflowId
-        }
-      )
+          workflowId,
+        },
+      ),
     )
     const model =
       observations
@@ -491,21 +484,21 @@ export async function main(
       provenance: {
         cloudSha: env.AGENT_CLOUD_SHA,
         model,
-        exportedAt: new Date().toISOString()
+        exportedAt: new Date().toISOString(),
       },
       rawSha256: sha256OfFile(rawPath),
-      rawPath
+      rawPath,
     })
     writeJson(outPath, conversation)
     writeJson(sidecar('receipt.json'), receipt)
     process.stdout.write(
-      `imported ${outPath} sha256=${sha256OfFile(outPath)} attempt=${attempt} turns=${receipt.turns.length} dropped=${JSON.stringify(receipt.frames_dropped)}\nsidecars in ${workDir}\n`
+      `imported ${outPath} sha256=${sha256OfFile(outPath)} attempt=${attempt} turns=${receipt.turns.length} dropped=${JSON.stringify(receipt.frames_dropped)}\nsidecars in ${workDir}\n`,
     )
   } catch (error) {
     writeFileSync(
       join(workDir, `${caseId}.refused.jsonl`),
       `${JSON.stringify({ at: new Date().toISOString(), attempt, refused: error instanceof Error ? error.message : String(error) })}\n`,
-      { flag: 'a' }
+      { flag: 'a' },
     )
     throw error
   }
@@ -516,7 +509,7 @@ if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
   main(process.argv.slice(2)).catch((error: unknown) => {
     const refused = error instanceof RecordRefusal
     process.stderr.write(
-      `import: ${refused ? 'REFUSED' : 'FAILED'}: ${error instanceof Error ? error.message : String(error)}\n`
+      `import: ${refused ? 'REFUSED' : 'FAILED'}: ${error instanceof Error ? error.message : String(error)}\n`,
     )
     process.exitCode = 1
   })

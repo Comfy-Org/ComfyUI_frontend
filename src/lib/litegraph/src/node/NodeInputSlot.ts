@@ -1,21 +1,28 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { LLink, LinkId } from '@/lib/litegraph/src/LLink'
-import { LabelPosition } from '@/lib/litegraph/src/draw'
+import type {
+  LGraphNode,
+  LLink,
+  SubgraphInput,
+  SubgraphOutput,
+} from '@comfyorg/graph-model/entityRegistry'
+import type { OptionalProps } from '@comfyorg/graph-model/interfaces'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
-  OptionalProps,
-  Point
-} from '@/lib/litegraph/src/interfaces'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { NodeSlot } from '@/lib/litegraph/src/node/NodeSlot'
-import { inputHasLink, inputLink } from '@/lib/litegraph/src/node/slotLinks'
-import { warnDeprecated } from '@/lib/litegraph/src/utils/feedback'
+} from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
+import { LabelPosition } from '@/lib/litegraph/src/draw'
+import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import {
+  NodeSlot,
+  provideNodeInputSlotGuard,
+} from '@/lib/litegraph/src/node/NodeSlot'
 import type { IDrawOptions } from '@/lib/litegraph/src/node/NodeSlot'
-import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
-import type { SubgraphOutput } from '@/lib/litegraph/src/subgraph/SubgraphOutput'
-import { isSubgraphInput } from '@/lib/litegraph/src/subgraph/subgraphUtils'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import { inputHasLink, inputLink } from '@/lib/litegraph/src/node/slotLinks'
+import { isSubgraphInput } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
+import { warnDeprecated } from '@/lib/litegraph/src/utils/feedback'
 
 export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
   alwaysVisible?: boolean
@@ -23,14 +30,14 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
   /** @deprecated Read-only compatibility view of the store-derived link id. */
   get link(): LinkId | null {
     warnDeprecated(
-      'input.link is deprecated. Read connectivity via node.isInputConnected(slot) / node.getInputLink(slot); mutate via node.connect() / node.disconnectInput().'
+      'input.link is deprecated. Read connectivity via node.isInputConnected(slot) / node.getInputLink(slot); mutate via node.connect() / node.disconnectInput().',
     )
     return linkIdOf(this)
   }
 
   set link(value: LinkId | null) {
     warnDeprecated(
-      'Assignment to input.link is deprecated. Use node.connect() / node.disconnectInput().'
+      'Assignment to input.link is deprecated. Use node.connect() / node.disconnectInput().',
     )
     if (value !== null) return
 
@@ -46,7 +53,7 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
 
   private _widgetRef: WeakRef<IBaseWidget> | undefined
 
-  /** Internal use only; API is not finalised and may change at any time. */
+  /** Internal use only; API is not finalized and may change at any time. */
   get _widget(): IBaseWidget | undefined {
     return this._widgetRef?.deref()
   }
@@ -61,7 +68,7 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
 
   constructor(
     slot: OptionalProps<INodeInputSlot, 'boundingRect'>,
-    node: LGraphNode
+    node: LGraphNode,
   ) {
     // Serialized inputs carry a legacy link mirror; strip it so the base
     // ctor's Object.assign does not trip the deprecated setter above.
@@ -76,7 +83,7 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
   }
 
   override isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean {
     if ('links' in fromSlot) {
       return LiteGraph.isValidConnection(fromSlot.type, this.type)
@@ -91,7 +98,7 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
 
   override draw(
     ctx: CanvasRenderingContext2D,
-    options: Omit<IDrawOptions, 'doStroke' | 'labelPosition'>
+    options: Omit<IDrawOptions, 'doStroke' | 'labelPosition'>,
   ) {
     const { textAlign } = ctx
     ctx.textAlign = 'left'
@@ -99,7 +106,7 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
     super.draw(ctx, {
       ...options,
       labelPosition: LabelPosition.Right,
-      doStroke: false
+      doStroke: false,
     })
 
     ctx.textAlign = textAlign
@@ -109,7 +116,7 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
     return {
       ...super.toJSON(),
       link: linkIdOf(this),
-      widget: this.widget
+      widget: this.widget,
     }
   }
 }
@@ -131,3 +138,5 @@ function linkOf(slot: NodeInputSlot): LLink | undefined {
   const { graph } = slot.node
   return graph ? inputLink(graph, slot.node.id, indexOf(slot)) : undefined
 }
+
+provideNodeInputSlotGuard((slot) => slot instanceof NodeInputSlot)

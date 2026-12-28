@@ -1,48 +1,95 @@
-import { whenever } from '@vueuse/core'
+import type {
+  MenuItem,
+  MenuItemAction,
+} from '@comfyorg/design-system/lib/menu/types'
 import { defineStore } from 'pinia'
-import type { MenuItem } from 'primevue/menuitem'
 import { ref } from 'vue'
 
 import { CORE_MENU_COMMANDS } from '@/constants/coreMenuCommands'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { ComfyExtension } from '@/types/comfy'
 
-import { useCommandStore } from './commandStore'
+const SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS = new Set([
+  'Comfy.NewBlankWorkflow',
+  'Comfy.SaveWorkflowAs',
+])
+
+const EXISTING_WORKFLOW_WRITE_COMMANDS = new Set([
+  'Comfy.SaveWorkflow',
+  'Comfy.RenameWorkflow',
+])
+
+export interface CommandMenuItem extends MenuItemAction {
+  commandId: string
+}
+
+export type AppMenuItem = MenuItem | CommandMenuItem
+
+function isMenuItemVisible(item: AppMenuItem): boolean {
+  if (item.visible === undefined) return true
+  return typeof item.visible === 'function' ? item.visible() : item.visible
+}
+
+export function isSeparatorVisible(
+  level: AppMenuItem[],
+  separator: AppMenuItem,
+): boolean {
+  const index = level.indexOf(separator)
+  if (index <= 0 || index >= level.length - 1) return false
+
+  let hasVisibleBefore = false
+  for (let i = index - 1; i >= 0; i--) {
+    const entry = level[i]
+    if (entry.separator) break
+    if (isMenuItemVisible(entry)) {
+      hasVisibleBefore = true
+      break
+    }
+  }
+  if (!hasVisibleBefore) return false
+
+  for (let i = index + 1; i < level.length; i++) {
+    const entry = level[i]
+    if (!entry.separator && isMenuItemVisible(entry)) return true
+  }
+  return false
+}
 
 export const useMenuItemStore = defineStore('menuItem', () => {
-  const canvasStore = useCanvasStore()
   const commandStore = useCommandStore()
-  const menuItems = ref<MenuItem[]>([])
-  const menuItemHasActiveStateChildren = ref<Record<string, boolean>>({})
-  const hasSeenLinear = ref(false)
+  const workflowStore = useWorkflowStore()
+  const { can, canWriteWorkflow, canDuplicateWorkflow } =
+    useProjectPermissions()
+  const menuItems = ref<AppMenuItem[]>([])
 
-  whenever(
-    () => canvasStore.linearMode,
-    () => (hasSeenLinear.value = true),
-    { immediate: true, once: true }
-  )
-
-  const registerMenuGroup = (path: string[], items: MenuItem[]) => {
+  const registerMenuGroup = (path: string[], items: AppMenuItem[]) => {
     let currentLevel = menuItems.value
 
     // Traverse the path, creating nodes if necessary
     for (let i = 0; i < path.length; i++) {
       const segment = path[i]
-      let found = currentLevel.find((item) => item.label === segment)
+      const foundIndex = currentLevel.findIndex(
+        (item) => item.label === segment,
+      )
+      let found = currentLevel[foundIndex]
 
-      if (!found) {
+      if (foundIndex === -1) {
         // Create a new node if it doesn't exist
         found = {
           label: segment,
           key: segment,
-          items: []
+          items: [],
         }
         currentLevel.push(found)
       }
 
-      // Ensure the found item has an 'items' array
       if (!found.items) {
-        found.items = []
+        const { checked, command, radioGroup, separator, ...metadata } = found
+        found = { ...metadata, items: [] }
+        currentLevel[foundIndex] = found
       }
 
       // Move to the next level
@@ -50,35 +97,47 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     }
 
     if (currentLevel.length > 0) {
-      currentLevel.push({
-        separator: true
-      })
+      const separator: AppMenuItem = {
+        separator: true,
+        visible: () =>
+          !useProjectsStore().available ||
+          isSeparatorVisible(currentLevel, separator),
+      }
+      currentLevel.push(separator)
     }
     // Add the new items to the last level
     currentLevel.push(...items)
-
-    // Store if any of the children have active state as we will hide the icon if they do
-    const parentPath = path.join('.')
-    if (!menuItemHasActiveStateChildren.value[parentPath]) {
-      menuItemHasActiveStateChildren.value[parentPath] = items.some(
-        (item) => item.comfyCommand?.active
-      )
-    }
   }
-  function commandIdToMenuItem(commandId: string, path?: string[]): MenuItem {
+  function commandIdToMenuItem(commandId: string): CommandMenuItem {
     const command = commandStore.getCommand(commandId)
     return {
       command: () => commandStore.execute(command.id),
       label: command.menubarLabel,
-      icon: command.icon,
+      icon: command.id === 'Comfy.NewBlankWorkflow' ? undefined : command.icon,
       tooltip: command.tooltip,
-      comfyCommand: command,
-      parentPath: path?.join('.')
+      commandId: command.id,
+      checked: command.active,
+      visible:
+        command.id === 'Comfy.DuplicateWorkflow'
+          ? () => canDuplicateWorkflow(workflowStore.activeWorkflow)
+          : SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS.has(command.id)
+            ? () => can('project.workflow', 'write_own')
+            : EXISTING_WORKFLOW_WRITE_COMMANDS.has(command.id)
+              ? () => canWriteWorkflow(workflowStore.activeWorkflow)
+              : undefined,
+      shortcut: () => command.keybinding?.combo.toString(),
+      pressAndHoldInterval:
+        command.id === 'Comfy.Canvas.ZoomIn' ||
+        command.id === 'Comfy.Canvas.ZoomOut'
+          ? 50
+          : undefined,
+      trailingIcon:
+        command.id === 'Comfy.NewBlankWorkflow' ? command.icon : undefined,
     }
   }
 
   const registerCommands = (path: string[], commandIds: string[]) => {
-    const items = commandIds.map((id) => commandIdToMenuItem(id, path))
+    const items = commandIds.map(commandIdToMenuItem)
     registerMenuGroup(path, items)
   }
 
@@ -88,11 +147,11 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     }
 
     const extensionCommandIds = new Set(
-      extension.commands?.map((command) => command.id) ?? []
+      extension.commands?.map((command) => command.id) ?? [],
     )
     extension.menuCommands.forEach((menuCommand) => {
       const commands = menuCommand.commands.filter((command) =>
-        extensionCommandIds.has(command)
+        extensionCommandIds.has(command),
       )
       if (commands.length) {
         registerCommands(menuCommand.path, commands)
@@ -112,8 +171,6 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     registerCommands,
     loadExtensionMenuCommands,
     registerCoreMenuCommands,
-    menuItemHasActiveStateChildren,
-    hasSeenLinear,
-    commandIdToMenuItem
+    commandIdToMenuItem,
   }
 })

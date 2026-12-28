@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createGraphThumbnail } from '@/renderer/core/thumbnail/graphThumbnailRenderer'
@@ -7,25 +8,18 @@ import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumb
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/renderer/core/thumbnail/graphThumbnailRenderer'), () => ({
-  createGraphThumbnail: vi.fn()
+  createGraphThumbnail: vi.fn(),
 }))
 
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    moveUserData: vi.fn(),
-    listUserDataFullInfo: vi.fn(),
-    addEventListener: vi.fn(),
-    getUserData: vi.fn(),
-    storeUserData: vi.fn(),
-    apiURL: vi.fn((path: string) => `/api${path}`)
-  }
-}))
+vi.mock(import('@/scripts/api'))
 
 describe('useWorkflowThumbnail', () => {
   let workflowStore: ReturnType<typeof useWorkflowStore>
+  let graph: LGraph
 
   beforeEach(() => {
     workflowStore = useWorkflowStore()
+    graph = new LGraph()
 
     // Clear any existing thumbnails from previous tests BEFORE mocking
     const { clearAllThumbnails } = useWorkflowThumbnail()
@@ -41,15 +35,15 @@ describe('useWorkflowThumbnail', () => {
 
     // Default createGraphThumbnail to return test value
     vi.mocked(createGraphThumbnail).mockReturnValue(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
   })
 
   it('should capture minimap thumbnail', async () => {
     const { createMinimapPreview } = useWorkflowThumbnail()
-    const thumbnail = await createMinimapPreview()
+    const thumbnail = await createMinimapPreview(graph)
 
-    expect(createGraphThumbnail).toHaveBeenCalledOnce()
+    expect(createGraphThumbnail).toHaveBeenCalledExactlyOnceWith(graph)
     expect(thumbnail).toBe('data:image/png;base64,test')
   })
 
@@ -58,7 +52,7 @@ describe('useWorkflowThumbnail', () => {
 
     const mockWorkflow = { key: 'test-workflow-key' } as ComfyWorkflow
 
-    await storeThumbnail(mockWorkflow)
+    await storeThumbnail(mockWorkflow, graph)
 
     const thumbnail = getThumbnail('test-workflow-key')
     expect(thumbnail).toBe('data:image/png;base64,test')
@@ -70,14 +64,14 @@ describe('useWorkflowThumbnail', () => {
 
     const mockWorkflow = { key: 'test-workflow-key' } as ComfyWorkflow
 
-    await storeThumbnail(mockWorkflow)
+    await storeThumbnail(mockWorkflow, graph)
 
     expect(getThumbnail('test-workflow-key')).toBeDefined()
 
     clearThumbnail('test-workflow-key')
 
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
     expect(getThumbnail('test-workflow-key')).toBeUndefined()
   })
@@ -89,8 +83,8 @@ describe('useWorkflowThumbnail', () => {
     const mockWorkflow1 = { key: 'workflow-1' } as ComfyWorkflow
     const mockWorkflow2 = { key: 'workflow-2' } as ComfyWorkflow
 
-    await storeThumbnail(mockWorkflow1)
-    await storeThumbnail(mockWorkflow2)
+    await storeThumbnail(mockWorkflow1, graph)
+    await storeThumbnail(mockWorkflow2, graph)
 
     expect(getThumbnail('workflow-1')).toBeDefined()
     expect(getThumbnail('workflow-2')).toBeDefined()
@@ -111,7 +105,7 @@ describe('useWorkflowThumbnail', () => {
     const originalKey = workflow.key
 
     // Store thumbnail for the workflow
-    await storeThumbnail(workflow)
+    await storeThumbnail(workflow, graph)
     expect(getThumbnail(originalKey)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
@@ -136,7 +130,7 @@ describe('useWorkflowThumbnail', () => {
     const mockWorkflow = { key: 'test-workflow' } as ComfyWorkflow
 
     // Store first thumbnail
-    await storeThumbnail(mockWorkflow)
+    await storeThumbnail(mockWorkflow, graph)
     const firstThumbnail = getThumbnail('test-workflow')
     expect(firstThumbnail).toBe('data:image/png;base64,test')
 
@@ -144,17 +138,17 @@ describe('useWorkflowThumbnail', () => {
     vi.clearAllMocks()
     global.URL.createObjectURL = vi.fn(() => 'data:image/png;base64,test2')
     vi.mocked(createGraphThumbnail).mockReturnValue(
-      'data:image/png;base64,test2'
+      'data:image/png;base64,test2',
     )
 
     // Store second thumbnail for same workflow - should revoke the first URL
-    await storeThumbnail(mockWorkflow)
+    await storeThumbnail(mockWorkflow, graph)
     const secondThumbnail = getThumbnail('test-workflow')
     expect(secondThumbnail).toBe('data:image/png;base64,test2')
 
     // URL.revokeObjectURL should have been called for the first thumbnail
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
   })
@@ -165,7 +159,7 @@ describe('useWorkflowThumbnail', () => {
 
     // Create a workflow and store thumbnail
     const workflow = workflowStore.createTemporary('test-delete.json')
-    await storeThumbnail(workflow)
+    await storeThumbnail(workflow, graph)
 
     expect(getThumbnail(workflow.key)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
@@ -177,7 +171,7 @@ describe('useWorkflowThumbnail', () => {
     expect(getThumbnail(workflow.key)).toBeUndefined()
     expect(workflowThumbnails.value.size).toBe(0)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
   })
 
@@ -187,7 +181,7 @@ describe('useWorkflowThumbnail', () => {
 
     // Create a temporary workflow and store thumbnail
     const workflow = workflowStore.createTemporary('temp-workflow.json')
-    await storeThumbnail(workflow)
+    await storeThumbnail(workflow, graph)
 
     expect(getThumbnail(workflow.key)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
@@ -199,7 +193,7 @@ describe('useWorkflowThumbnail', () => {
     expect(getThumbnail(workflow.key)).toBeUndefined()
     expect(workflowThumbnails.value.size).toBe(0)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
-      'data:image/png;base64,test'
+      'data:image/png;base64,test',
     )
   })
 
@@ -209,7 +203,7 @@ describe('useWorkflowThumbnail', () => {
 
     // Create workflow and store thumbnail
     const workflow = workflowStore.createTemporary('original.json')
-    await storeThumbnail(workflow)
+    await storeThumbnail(workflow, graph)
     const originalKey = workflow.key
 
     expect(getThumbnail(originalKey)).toBe('data:image/png;base64,test')
@@ -240,7 +234,7 @@ describe('useWorkflowThumbnail', () => {
       getThumbnail,
       clearThumbnail,
       moveWorkflowThumbnail,
-      workflowThumbnails
+      workflowThumbnails,
     } = useWorkflowThumbnail()
 
     // Test getting non-existent thumbnail
@@ -257,7 +251,7 @@ describe('useWorkflowThumbnail', () => {
     // Test moving to same key (should not cause issues)
     const { storeThumbnail } = useWorkflowThumbnail()
     const mockWorkflow = { key: 'test-key' } as ComfyWorkflow
-    await storeThumbnail(mockWorkflow)
+    await storeThumbnail(mockWorkflow, graph)
 
     expect(workflowThumbnails.value.size).toBe(1)
     moveWorkflowThumbnail('test-key', 'test-key')
@@ -271,7 +265,7 @@ describe('useWorkflowThumbnail', () => {
     })
 
     const { createMinimapPreview } = useWorkflowThumbnail()
-    const result = await createMinimapPreview()
+    const result = await createMinimapPreview(graph)
 
     expect(result).toBeNull()
   })
@@ -284,7 +278,7 @@ describe('useWorkflowThumbnail', () => {
     const { storeThumbnail, getThumbnail } = useWorkflowThumbnail()
     const mockWorkflow = { key: 'error-workflow' } as ComfyWorkflow
 
-    await storeThumbnail(mockWorkflow)
+    await storeThumbnail(mockWorkflow, graph)
 
     expect(getThumbnail('error-workflow')).toBeUndefined()
   })

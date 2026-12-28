@@ -1,30 +1,31 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { useElementSize } from '@vueuse/core'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 
 import FormDropdownMenu from './FormDropdownMenu.vue'
 import type { FormDropdownItem, LayoutMode } from './types'
 
-const VirtualGridStub = {
-  name: 'VirtualGrid',
-  props: [
-    'items',
-    'maxColumns',
-    'itemHeight',
-    'scrollerHeight',
-    'onLoadMore',
-    'canLoadMore'
-  ],
-  template:
-    '<div data-testid="virtual-grid" :data-items="JSON.stringify(items)" :data-max-columns="maxColumns" :data-can-load-more="String(canLoadMore)" @click="onLoadMore && onLoadMore()" />'
-}
+vi.mock(import('@vueuse/core'), { spy: true })
+
+beforeEach(() => {
+  vi.mocked(useElementSize).mockReturnValue({
+    width: ref(400),
+    height: ref(200),
+    stop: vi.fn(),
+  })
+})
 
 function createItem(id: string, name: string): FormDropdownItem {
   return {
     id,
     preview_url: '',
     name,
-    label: name
+    label: name,
   }
 }
 
@@ -34,98 +35,127 @@ describe('FormDropdownMenu', () => {
     isSelected: () => false,
     uploadable: false,
     filterOptions: [],
-    sortOptions: []
+    sortOptions: [],
   }
 
   const globalConfig = {
+    plugins: [
+      createI18n({ legacy: false, locale: 'en', messages: { en: {} } }),
+    ],
     stubs: {
       FormDropdownMenuFilter: true,
       FormDropdownMenuActions: true,
-      VirtualGrid: VirtualGridStub
     },
     mocks: {
-      $t: (key: string) => key
-    }
+      $t: (key: string) => key,
+    },
   }
 
   it('renders empty state when no items', () => {
-    const { container } = render(FormDropdownMenu, {
-      props: {
-        ...defaultProps,
-        items: []
-      },
-      global: globalConfig
-    })
-
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
-    const emptyIcon = container.querySelector('[class*="lucide--circle-off"]')
-    expect(emptyIcon).not.toBeNull()
-  })
-
-  it('renders VirtualGrid when items exist', () => {
-    render(FormDropdownMenu, {
-      props: defaultProps,
-      global: globalConfig
-    })
-
-    expect(screen.getByTestId('virtual-grid')).toBeTruthy()
-  })
-
-  it('transforms items to include key property for VirtualGrid', () => {
-    const items = [createItem('1', 'Item 1'), createItem('2', 'Item 2')]
     render(FormDropdownMenu, {
       props: {
         ...defaultProps,
-        items
+        items: [],
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
-    const virtualGrid = screen.getByTestId('virtual-grid')
-    const virtualItems = JSON.parse(virtualGrid.getAttribute('data-items')!)
-
-    expect(virtualItems).toHaveLength(2)
-    expect(virtualItems[0]).toHaveProperty('key', '1')
-    expect(virtualItems[1]).toHaveProperty('key', '2')
+    expect(screen.getByLabelText('g.noItems')).toBeVisible()
   })
 
-  it('uses single column layout for list modes', () => {
+  it.for(['grid', 'list', 'list-small'] satisfies LayoutMode[])(
+    'selects a rendered item in %s layout',
+    async (layoutMode) => {
+      const { emitted } = render(FormDropdownMenu, {
+        props: { ...defaultProps, layoutMode },
+        global: globalConfig,
+      })
+
+      await userEvent.click(screen.getByText('Item 2'))
+      expect(emitted('item-click')).toEqual([[defaultProps.items[1], 1]])
+    },
+  )
+
+  it('renders later pages loaded by the real grid', async () => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class extends IntersectionObserver {
+        constructor(private callback: IntersectionObserverCallback) {
+          super(callback)
+        }
+
+        override observe(target: Element) {
+          this.callback(
+            [
+              {
+                target,
+                time: 0,
+                isIntersecting: true,
+                intersectionRatio: 1,
+                boundingClientRect: new DOMRect(),
+                intersectionRect: new DOMRect(),
+                rootBounds: null,
+              },
+            ],
+            this,
+          )
+        }
+      },
+    )
+    const items = ref<FormDropdownItem[]>([])
+    const hasMore = ref(true)
     render(FormDropdownMenu, {
       props: {
         ...defaultProps,
-        layoutMode: 'list' as LayoutMode
+        items: mockPagedList({
+          items,
+          hasMore,
+          loadMore: async () => {
+            items.value = [createItem('later', 'Later page')]
+            hasMore.value = false
+            return true
+          },
+        }),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
-    const virtualGrid = screen.getByTestId('virtual-grid')
-    expect(virtualGrid.getAttribute('data-max-columns')).toBe('1')
+    await waitFor(() => expect(screen.getByText('Later page')).toBeVisible())
   })
 
-  it('forwards onLoadMore and canLoadMore to the virtual grid', async () => {
-    const user = userEvent.setup()
-    const onLoadMore = vi.fn()
-    render(FormDropdownMenu, {
-      props: { ...defaultProps, onLoadMore, canLoadMore: true },
-      global: globalConfig
-    })
-
-    const grid = screen.getByTestId('virtual-grid')
-    expect(grid.getAttribute('data-can-load-more')).toBe('true')
-
-    await user.click(grid)
-    expect(onLoadMore).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows the loading-more row only while loadingMore is set', async () => {
+  it('shows the loading-more row only while the paged list is loading', async () => {
     const { rerender } = render(FormDropdownMenu, {
-      props: { ...defaultProps, loadingMore: true },
-      global: globalConfig
+      props: {
+        ...defaultProps,
+        items: mockPagedList<FormDropdownItem>({
+          isLoading: true,
+          hasMore: true,
+        }),
+      },
+      global: globalConfig,
     })
 
     expect(screen.getByTestId('form-dropdown-loading-more')).toBeTruthy()
 
-    await rerender({ ...defaultProps, loadingMore: false })
+    await rerender({
+      ...defaultProps,
+      items: mockPagedList({
+        isLoading: true,
+        hasMore: true,
+        items: defaultProps.items,
+      }),
+    })
+
+    expect(screen.getByText('Item 2')).toBeVisible()
+    expect(screen.getByTestId('form-dropdown-loading-more')).toBeVisible()
+
+    await rerender({
+      ...defaultProps,
+      items: mockPagedList<FormDropdownItem>({
+        isLoading: false,
+        items: defaultProps.items,
+      }),
+    })
 
     expect(screen.queryByTestId('form-dropdown-loading-more')).toBeNull()
   })
@@ -133,37 +163,37 @@ describe('FormDropdownMenu', () => {
   it('has data-capture-wheel="true" on the root element', () => {
     render(FormDropdownMenu, {
       props: defaultProps,
-      global: globalConfig
+      global: globalConfig,
     })
 
     expect(
       screen
         .getByTestId('form-dropdown-menu')
-        .getAttribute('data-capture-wheel')
+        .getAttribute('data-capture-wheel'),
     ).toBe('true')
   })
 
-  /** Regression: PrimeVue Popover teleports the menu to document.body, so
-   *  trackpad pinch-zoom must be guarded on the menu itself — `LGraphNode`
-   *  never sees these events. macOS pinch synthesizes `ctrlKey`; explicit
-   *  `⌘ + wheel` (and Windows/Linux equivalents) come through as `metaKey`. */
   it.for([
     { name: 'ctrlKey', modifier: 'ctrlKey' as const },
-    { name: 'metaKey', modifier: 'metaKey' as const }
-  ])('suppresses browser default for pinch-zoom ($name)', ({ modifier }) => {
-    render(FormDropdownMenu, {
-      props: defaultProps,
-      global: globalConfig
-    })
+    { name: 'metaKey', modifier: 'metaKey' as const },
+  ])(
+    'suppresses browser default for pinch-zoom ($name)',
+    async ({ modifier }) => {
+      render(FormDropdownMenu, {
+        props: defaultProps,
+        global: globalConfig,
+      })
+      await nextTick()
 
-    const root = screen.getByTestId('form-dropdown-menu')
-    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true })
-    Object.defineProperty(event, modifier, { value: true })
-    Object.defineProperty(event, 'deltaY', { value: -10 })
-    root.dispatchEvent(event)
+      const root = screen.getByTestId('form-dropdown-menu')
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, modifier, { value: true })
+      Object.defineProperty(event, 'deltaY', { value: -10 })
+      root.dispatchEvent(event)
 
-    expect(event.defaultPrevented).toBe(true)
-  })
+      expect(event.defaultPrevented).toBe(true)
+    },
+  )
 
   /** Stub that surfaces `uploadable` as a data attribute and exposes a button
    *  that emits `show-picker`, so the parent's prop-forwarding and event
@@ -173,7 +203,7 @@ describe('FormDropdownMenu', () => {
     props: ['uploadable', 'filterOptions'],
     emits: ['show-picker'],
     template:
-      '<button data-testid="filter-stub" :data-uploadable="String(uploadable)" @click="$emit(\'show-picker\')" />'
+      '<button data-testid="filter-stub" :data-uploadable="String(uploadable)" @click="$emit(\'show-picker\')" />',
   }
 
   it('forwards uploadable prop to FormDropdownMenuFilter', () => {
@@ -181,16 +211,16 @@ describe('FormDropdownMenu', () => {
       props: {
         ...defaultProps,
         uploadable: true,
-        filterOptions: [{ name: 'All', value: 'all' }]
+        filterOptions: [{ name: 'All', value: 'all' }],
       },
       global: {
+        plugins: globalConfig.plugins,
         stubs: {
           FormDropdownMenuFilter: FormDropdownMenuFilterStub,
           FormDropdownMenuActions: true,
-          VirtualGrid: VirtualGridStub
         },
-        mocks: { $t: (key: string) => key }
-      }
+        mocks: { $t: (key: string) => key },
+      },
     })
 
     expect(screen.getByTestId('filter-stub').dataset.uploadable).toBe('true')
@@ -201,16 +231,16 @@ describe('FormDropdownMenu', () => {
       props: {
         ...defaultProps,
         uploadable: true,
-        filterOptions: [{ name: 'All', value: 'all' }]
+        filterOptions: [{ name: 'All', value: 'all' }],
       },
       global: {
+        plugins: globalConfig.plugins,
         stubs: {
           FormDropdownMenuFilter: FormDropdownMenuFilterStub,
           FormDropdownMenuActions: true,
-          VirtualGrid: VirtualGridStub
         },
-        mocks: { $t: (key: string) => key }
-      }
+        mocks: { $t: (key: string) => key },
+      },
     })
 
     await userEvent.click(screen.getByTestId('filter-stub'))
@@ -219,7 +249,7 @@ describe('FormDropdownMenu', () => {
 
   /** Regression: slow trackpad vertical scrolls emit small-delta frames with
    *  stray horizontal jitter (`|deltaX| > |deltaY|`). preventDefault-ing those
-   *  cancelled the native scroll and starved the VirtualGrid's `useScroll`,
+   *  canceled the native scroll and starved the VirtualGrid's `useScroll`,
    *  leaving rows blank. Horizontal-swipe-to-navigate is blocked at the page
    *  boundary by `overscroll-behavior: none` on `html, body`, so the local
    *  handler must NOT preventDefault these events. The `pure vertical` case
@@ -228,16 +258,16 @@ describe('FormDropdownMenu', () => {
     { name: 'pure vertical', overrides: { deltaY: 30 } },
     {
       name: 'slow scroll with horizontal jitter',
-      overrides: { deltaX: 1.5, deltaY: 1.2 }
+      overrides: { deltaX: 1.5, deltaY: 1.2 },
     },
     {
       name: 'pronounced horizontal swipe',
-      overrides: { deltaX: 30, deltaY: 5 }
-    }
+      overrides: { deltaX: 30, deltaY: 5 },
+    },
   ])('does not suppress $name wheel', ({ overrides }) => {
     render(FormDropdownMenu, {
       props: defaultProps,
-      global: globalConfig
+      global: globalConfig,
     })
 
     const root = screen.getByTestId('form-dropdown-menu')

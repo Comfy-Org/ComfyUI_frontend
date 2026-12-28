@@ -1,8 +1,7 @@
-import type { Locator } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Position } from '@e2e/fixtures/types'
 import { sleep } from '@e2e/fixtures/utils/timing'
+import type { Locator } from '@playwright/test'
 
 export async function titleCenter(title: Locator): Promise<Position> {
   const box = await title.boundingBox()
@@ -14,12 +13,12 @@ export async function pressMoveRelease(
   comfyPage: ComfyPage,
   origin: Position,
   delta: Position,
-  holdMs = 0
+  holdMs = 0,
 ) {
   await comfyPage.page.mouse.move(origin.x, origin.y)
   await comfyPage.page.mouse.down()
   try {
-    // Deliberate hold tests time-based drag promotion, not rendering readiness.
+    // Deliberate hold proves press duration does not promote a click to a drag.
     if (holdMs) await sleep(holdMs)
     await comfyPage.page.mouse.move(origin.x + delta.x, origin.y + delta.y)
   } finally {
@@ -38,7 +37,7 @@ export async function groupBounds(comfyPage: ComfyPage, title: string) {
       x,
       y,
       width: group.size[0] * app.canvas.ds.scale,
-      height: group.size[1] * app.canvas.ds.scale
+      height: group.size[1] * app.canvas.ds.scale,
     }
   }, title)
 }
@@ -52,18 +51,18 @@ export async function marqueeAround(comfyPage: ComfyPage, nodes: Locator) {
     elements.map((element) => {
       const { left, top, right, bottom } = element.getBoundingClientRect()
       return { left, top, right, bottom }
-    })
+    }),
   )
   if (!boxes.length) throw new Error('Marquee targets must be rendered')
 
   await comfyPage.canvasOps.dragAndDrop(
     {
       x: Math.min(...boxes.map((box) => box.left)) - 20,
-      y: Math.min(...boxes.map((box) => box.top)) - 20
+      y: Math.min(...boxes.map((box) => box.top)) - 20,
     },
     {
       x: Math.max(...boxes.map((box) => box.right)) + 20,
-      y: Math.max(...boxes.map((box) => box.bottom)) + 20
-    }
+      y: Math.max(...boxes.map((box) => box.bottom)) + 20,
+    },
   )
 }

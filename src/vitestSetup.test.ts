@@ -1,22 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
 
-describe.sequential('registered LiteGraph type cleanup', () => {
-  it('tracks a singleton registered after a module reset', async () => {
+describe('registered LiteGraph type cleanup', { concurrent: false }, () => {
+  it('clears registrations from a singleton created after a module reset', async ({
+    onTestFinished,
+  }) => {
     vi.resetModules()
     const { LGraphNode, LiteGraph } =
       await import('@/lib/litegraph/src/litegraph')
     LiteGraph.registerNodeType(
       'test/reset-module',
-      class ResetModuleNode extends LGraphNode {}
+      class ResetModuleNode extends LGraphNode {},
     )
     expect(LiteGraph.registered_node_types['test/reset-module']).toBeDefined()
-  })
 
-  it('clears registrations from the new singleton', async () => {
-    const { litegraph } = await import('@/lib/litegraph/src/litegraphInstance')
-    expect(
-      litegraph().registered_node_types['test/reset-module']
-    ).toBeUndefined()
+    onTestFinished(() => {
+      expect(
+        LiteGraph.registered_node_types['test/reset-module'],
+      ).toBeUndefined()
+    })
   })
 })
 
@@ -31,25 +32,25 @@ describe.sequential('registered LiteGraph type cleanup', () => {
 describe('unit test network guard', () => {
   it('rejects absolute http requests instead of dialling out', async () => {
     await expect(fetch('https://example.com/thing')).rejects.toThrow(
-      /Blocked a real network request/
+      /Blocked a real network request/,
     )
   })
 
   it('rejects relative requests, which resolve against the happy-dom origin', async () => {
     await expect(fetch('/api/system_stats')).rejects.toThrow(
-      /\/api\/system_stats/
+      /\/api\/system_stats/,
     )
   })
 
   it('rejects Request objects too', async () => {
     await expect(
-      fetch(new Request('https://example.com/thing'))
+      fetch(new Request('https://example.com/thing')),
     ).rejects.toThrow(/Blocked a real network request/)
   })
 
   it('rejects window.fetch, which code under test may reach for', async () => {
     await expect(window.fetch('https://example.com/thing')).rejects.toThrow(
-      /Blocked a real network request/
+      /Blocked a real network request/,
     )
   })
 
@@ -61,22 +62,19 @@ describe('unit test network guard', () => {
     expect(await response.text()).toBe('delegated')
   })
 
-  it('lets a test stub its own fetch', async () => {
-    const stub = vi.fn().mockResolvedValue(new Response('ok'))
-    vi.stubGlobal('fetch', stub)
+  it('restores the guard when the automatic reset clears a configured fetch', async () => {
+    vi.mocked(fetch).mockImplementation(async () => new Response('ok'))
 
     await expect(fetch('https://example.com/thing')).resolves.toBeInstanceOf(
-      Response
+      Response,
     )
     await expect(
-      window.fetch('https://example.com/thing')
+      window.fetch('https://example.com/thing'),
     ).resolves.toBeInstanceOf(Response)
 
-    // A test that stubs fetch owns restoring it. Unstubbing here proves the
-    // guard is what sits underneath, rather than having been overwritten.
-    vi.unstubAllGlobals()
+    vi.mocked(fetch).mockReset()
     await expect(fetch('https://example.com/thing')).rejects.toThrow(
-      /Blocked a real network request/
+      /Blocked a real network request/,
     )
   })
 

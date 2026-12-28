@@ -1,17 +1,18 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import MediaAssetFilterButton from '@/platform/assets/components/MediaAssetFilterButton.vue'
-import MediaAssetFilterMenu from '@/platform/assets/components/MediaAssetFilterMenu.vue'
+import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBar.vue'
+
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 interface FilterState {
@@ -21,38 +22,40 @@ interface FilterState {
 
 function renderMenu({
   mediaTypeFilters = [],
-  dateFilter = ''
+  dateFilter = '',
 }: FilterState = {}) {
   const onMediaTypeUpdate = vi.fn()
   const onDateUpdate = vi.fn()
   const TestHost = defineComponent({
-    components: { MediaAssetFilterButton, MediaAssetFilterMenu },
+    components: { MediaAssetFilterBar },
     setup: () => ({
       dateFilter,
       mediaTypeFilters,
       onDateUpdate,
-      onMediaTypeUpdate
+      onMediaTypeUpdate,
     }),
     template: `
-      <MediaAssetFilterButton>
-        <MediaAssetFilterMenu
-          :media-type-filters="mediaTypeFilters"
-          :date-filter="dateFilter"
-          @update:media-type-filters="onMediaTypeUpdate"
-          @update:date-filter="onDateUpdate"
-        />
-      </MediaAssetFilterButton>
-    `
+      <MediaAssetFilterBar
+        search-query=""
+        sort-by="newest"
+        view-mode="grid"
+        show-filters
+        :media-type-filters="mediaTypeFilters"
+        :date-filter="dateFilter"
+        @update:media-type-filters="onMediaTypeUpdate"
+        @update:date-filter="onDateUpdate"
+      />
+    `,
   })
 
   const utils = render(TestHost, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return {
     ...utils,
     onDateUpdate,
     onMediaTypeUpdate,
-    user: userEvent.setup()
+    user: userEvent.setup(),
   }
 }
 
@@ -76,7 +79,7 @@ const dateLabels = [
   'Today',
   'Past 7 days',
   'Past 30 days',
-  'This year'
+  'This year',
 ]
 
 describe('MediaAssetFilterMenu', () => {
@@ -101,7 +104,7 @@ describe('MediaAssetFilterMenu', () => {
 
     expect(screen.queryByRole('menuitem', { name: /Media type/ })).toBeNull()
     const videoResult = screen.getByRole('menuitemcheckbox', {
-      name: 'Video'
+      name: 'Video',
     })
     expect(screen.queryByRole('menuitemcheckbox', { name: 'Image' })).toBeNull()
 
@@ -119,10 +122,10 @@ describe('MediaAssetFilterMenu', () => {
     await user.type(screen.getByRole('textbox', { name: 'Filter by' }), 'past')
 
     expect(
-      screen.getByRole('menuitemradio', { name: 'Past 7 days' })
+      screen.getByRole('menuitemradio', { name: 'Past 7 days' }),
     ).toBeVisible()
     expect(
-      screen.getByRole('menuitemradio', { name: 'Past 30 days' })
+      screen.getByRole('menuitemradio', { name: 'Past 30 days' }),
     ).toBeVisible()
 
     await user.click(screen.getByRole('menuitemradio', { name: 'Past 7 days' }))
@@ -139,7 +142,7 @@ describe('MediaAssetFilterMenu', () => {
     await user.type(searchInput, 'past')
 
     const pastWeek = screen.getByRole('menuitemradio', {
-      name: 'Past 7 days'
+      name: 'Past 7 days',
     })
     expect(pastWeek).toHaveAttribute('aria-checked', 'true')
 
@@ -161,10 +164,10 @@ describe('MediaAssetFilterMenu', () => {
     await user.type(searchInput, 'past')
 
     const pastWeek = screen.getByRole('menuitemradio', {
-      name: 'Past 7 days'
+      name: 'Past 7 days',
     })
     const pastMonth = screen.getByRole('menuitemradio', {
-      name: 'Past 30 days'
+      name: 'Past 30 days',
     })
 
     await user.keyboard('{ArrowDown}')
@@ -194,10 +197,10 @@ describe('MediaAssetFilterMenu', () => {
     await user.type(searchInput, 'past')
 
     const pastWeek = screen.getByRole('menuitemradio', {
-      name: 'Past 7 days'
+      name: 'Past 7 days',
     })
     const pastMonth = screen.getByRole('menuitemradio', {
-      name: 'Past 30 days'
+      name: 'Past 30 days',
     })
 
     await user.keyboard('{ArrowDown}')
@@ -235,13 +238,28 @@ describe('MediaAssetFilterMenu', () => {
     expect(searchInput).toHaveFocus()
   })
 
+  it('divides the media type and date groups when search matches both', async () => {
+    const { user } = renderMenu()
+    await openMenu(user)
+    const searchInput = screen.getByRole('textbox', { name: 'Filter by' })
+
+    await user.type(searchInput, 'e')
+    expect(screen.getByText('Media type')).toBeVisible()
+    expect(screen.getByText('Date')).toBeVisible()
+    expect(screen.getAllByRole('separator')).toHaveLength(2)
+
+    await user.clear(searchInput)
+    await user.type(searchInput, 'past')
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
+  })
+
   it('shows an empty state when no filter options match', async () => {
     const { user } = renderMenu()
     await openMenu(user)
 
     await user.type(
       screen.getByRole('textbox', { name: 'Filter by' }),
-      'not-a-filter'
+      'not-a-filter',
     )
 
     expect(screen.getByText('No matches')).toBeVisible()
@@ -265,7 +283,7 @@ describe('MediaAssetFilterMenu', () => {
 
     for (const label of mediaTypeLabels) {
       expect(
-        screen.getByRole('menuitemcheckbox', { name: label })
+        screen.getByRole('menuitemcheckbox', { name: label }),
       ).toBeVisible()
     }
   })
@@ -275,19 +293,19 @@ describe('MediaAssetFilterMenu', () => {
     await openMediaTypeMenu(user)
 
     expect(
-      screen.getByRole('menuitemcheckbox', { name: 'Image' })
+      screen.getByRole('menuitemcheckbox', { name: 'Image' }),
     ).toHaveAttribute('aria-checked', 'true')
     expect(
-      screen.getByRole('menuitemcheckbox', { name: '3D' })
+      screen.getByRole('menuitemcheckbox', { name: '3D' }),
     ).toHaveAttribute('aria-checked', 'true')
     expect(
-      screen.getByRole('menuitemcheckbox', { name: 'Video' })
+      screen.getByRole('menuitemcheckbox', { name: 'Video' }),
     ).toHaveAttribute('aria-checked', 'false')
   })
 
   it('adds a media type with the keyboard without closing either menu', async () => {
     const { onMediaTypeUpdate, user } = renderMenu({
-      mediaTypeFilters: ['image']
+      mediaTypeFilters: ['image'],
     })
     await openMediaTypeMenu(user)
 
@@ -297,13 +315,13 @@ describe('MediaAssetFilterMenu', () => {
     expect(onMediaTypeUpdate).toHaveBeenCalledWith(['image', 'video'])
     expect(screen.getByRole('menu', { name: 'Filter by' })).toBeVisible()
     expect(
-      screen.getByRole('menuitemcheckbox', { name: 'Video' })
+      screen.getByRole('menuitemcheckbox', { name: 'Video' }),
     ).toBeVisible()
   })
 
   it('removes an already selected media type', async () => {
     const { onMediaTypeUpdate, user } = renderMenu({
-      mediaTypeFilters: ['image', 'audio']
+      mediaTypeFilters: ['image', 'audio'],
     })
     await openMediaTypeMenu(user)
 
@@ -326,10 +344,10 @@ describe('MediaAssetFilterMenu', () => {
     await openDateMenu(user)
 
     expect(
-      screen.getByRole('menuitemradio', { name: 'Past 7 days' })
+      screen.getByRole('menuitemradio', { name: 'Past 7 days' }),
     ).toHaveAttribute('aria-checked', 'true')
     expect(
-      screen.getByRole('menuitemradio', { name: 'Today' })
+      screen.getByRole('menuitemradio', { name: 'Today' }),
     ).toHaveAttribute('aria-checked', 'false')
   })
 

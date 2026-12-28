@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { parsePreviewExposures } from './previewExposureSchema'
 
@@ -8,13 +8,13 @@ describe(parsePreviewExposures, () => {
       {
         name: 'preview',
         sourceNodeId: '5',
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       },
       {
         name: 'preview2',
         sourceNodeId: '7',
-        sourcePreviewName: '$$canvas-image-preview'
-      }
+        sourcePreviewName: '$$canvas-image-preview',
+      },
     ]
     expect(parsePreviewExposures(input)).toEqual(input)
   })
@@ -24,19 +24,16 @@ describe(parsePreviewExposures, () => {
       {
         name: 'preview',
         sourceNodeId: '5',
-        sourcePreviewName: '$$canvas-image-preview'
-      }
+        sourcePreviewName: '$$canvas-image-preview',
+      },
     ]
     expect(parsePreviewExposures(JSON.stringify(input))).toEqual(input)
   })
 
   it('returns empty array for undefined', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-
     expect(parsePreviewExposures(undefined)).toEqual([])
 
-    expect(warnSpy).not.toHaveBeenCalled()
-    warnSpy.mockRestore()
+    expect(console.warn).not.toHaveBeenCalled()
   })
 
   it('returns empty array for malformed JSON string', () => {
@@ -48,20 +45,20 @@ describe(parsePreviewExposures, () => {
       parsePreviewExposures({
         name: 'preview',
         sourceNodeId: '5',
-        sourcePreviewName: '$$canvas-image-preview'
-      })
+        sourcePreviewName: '$$canvas-image-preview',
+      }),
     ).toEqual([])
     expect(parsePreviewExposures(42)).toEqual([])
   })
 
   it('returns empty array when entries are missing required fields', () => {
     expect(
-      parsePreviewExposures([{ name: 'preview', sourceNodeId: '5' }])
+      parsePreviewExposures([{ name: 'preview', sourceNodeId: '5' }]),
     ).toEqual([])
     expect(
       parsePreviewExposures([
-        { sourceNodeId: '5', sourcePreviewName: '$$canvas-image-preview' }
-      ])
+        { sourceNodeId: '5', sourcePreviewName: '$$canvas-image-preview' },
+      ]),
     ).toEqual([])
   })
 
@@ -71,18 +68,18 @@ describe(parsePreviewExposures, () => {
         {
           name: 123,
           sourceNodeId: '5',
-          sourcePreviewName: '$$canvas-image-preview'
-        }
-      ])
+          sourcePreviewName: '$$canvas-image-preview',
+        },
+      ]),
     ).toEqual([])
     expect(
       parsePreviewExposures([
         {
           name: 'preview',
           sourceNodeId: 5,
-          sourcePreviewName: '$$canvas-image-preview'
-        }
-      ])
+          sourcePreviewName: '$$canvas-image-preview',
+        },
+      ]),
     ).toEqual([])
   })
 })

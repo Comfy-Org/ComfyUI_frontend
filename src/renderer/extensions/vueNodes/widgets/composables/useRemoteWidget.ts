@@ -1,13 +1,14 @@
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import type { RemoteWidgetConfig } from '@comfyorg/object-info-parser'
 import axios from 'axios'
 import { shallowReactive } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ComboWidgetInventoryStatus } from '@/core/graph/widgets/comboWidgetInventory'
 import type { IWidget, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { isCloud } from '@/platform/distribution/types'
-import type { RemoteWidgetConfig } from '@/schemas/nodeDefSchema'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
 
 const MAX_RETRIES = 5
 const TIMEOUT = 4096
@@ -28,7 +29,7 @@ async function getAuthHeaders() {
     const authStore = useAuthStore()
     const authHeader = await authStore.getAuthHeader()
     return {
-      ...(authHeader && { headers: authHeader })
+      ...(authHeader && { headers: authHeader }),
     }
   }
   return {}
@@ -69,26 +70,88 @@ const isBackingOff = (entry: CacheEntry<unknown> | undefined) =>
   entry.lastErrorTime &&
   Date.now() - entry.lastErrorTime < getBackoff(entry.retryCount || 0)
 
+class RemoteWidgetRequestError extends Error {}
+
+const isSameOrigin = (route: string) =>
+  new URL(route, location.href).origin === location.origin
+
+const withQuery = (
+  route: string,
+  params: RemoteWidgetConfig['query_params'],
+) => {
+  const query = new URLSearchParams(params).toString()
+  if (!query) return route
+  return `${route}${route.includes('?') ? '&' : '?'}${query}`
+}
+
+const parseBody = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
+const pickKey = (data: unknown, key: string | undefined) => {
+  if (!key) return data
+  return typeof data === 'object' && data !== null
+    ? Reflect.get(data, key)
+    : undefined
+}
+
+const fetchOnSession = async (
+  config: RemoteWidgetConfig,
+  controller: AbortController,
+): Promise<{ data: unknown } | undefined> => {
+  const { route, query_params, timeout = TIMEOUT } = config
+  if (!isSameOrigin(route)) return undefined
+
+  const timeoutController = new AbortController()
+  const timer =
+    timeout > 0 ? setTimeout(() => timeoutController.abort(), timeout) : 0
+  try {
+    const res = await api.fetchOnWebSession(withQuery(route, query_params), {
+      method: 'GET',
+      signal: combineAbortSignals([
+        controller.signal,
+        timeoutController.signal,
+      ]),
+    })
+    if (!res) return undefined
+    if (!res.ok) {
+      throw new RemoteWidgetRequestError(
+        `Request failed with status ${res.status}`,
+      )
+    }
+    return { data: parseBody(await res.text()) }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const fetchData = async (
   config: RemoteWidgetConfig,
-  controller: AbortController
+  controller: AbortController,
 ) => {
   const { route, response_key, query_params, timeout = TIMEOUT } = config
 
-  const authHeaders = await getAuthHeaders()
+  const sessionRes = await fetchOnSession(config, controller)
+  if (sessionRes) return pickKey(sessionRes.data, response_key)
+
+  const authHeaders = isSameOrigin(route) ? await getAuthHeaders() : {}
 
   const res = await axios.get(route, {
     params: query_params,
     signal: controller.signal,
     timeout,
-    ...authHeaders
+    ...authHeaders,
   })
 
   return response_key ? res.data[response_key] : res.data
 }
 
 export function useRemoteWidget<
-  T extends string | number | boolean | object
+  T extends string | number | boolean | object,
 >(options: {
   remoteConfig: RemoteWidgetConfig
   defaultValue: T
@@ -101,6 +164,7 @@ export function useRemoteWidget<
   const cacheKey = createCacheKey(remoteConfig)
   let isLoaded = false
   let refreshQueued = false
+  let removed = false
 
   const setSuccess = (entry: CacheEntry<T>, data: T) => {
     entry.retryCount = 0
@@ -123,7 +187,7 @@ export function useRemoteWidget<
   const setFailed = (entry: CacheEntry<T>) => {
     dataCache.set(cacheKey, {
       data: entry.data,
-      failed: true
+      failed: true,
     })
   }
 
@@ -152,7 +216,7 @@ export function useRemoteWidget<
       return entry!.data as T
 
     const currentEntry: CacheEntry<T> = shallowReactive(
-      (entry as CacheEntry<T> | undefined) || { data: defaultValue }
+      (entry as CacheEntry<T> | undefined) || { data: defaultValue },
     )
     dataCache.set(cacheKey, currentEntry)
 
@@ -160,7 +224,7 @@ export function useRemoteWidget<
       currentEntry.controller = new AbortController()
       currentEntry.fetchPromise = fetchData(
         remoteConfig,
-        currentEntry.controller
+        currentEntry.controller,
       )
       const data = await currentEntry.fetchPromise
 
@@ -241,6 +305,7 @@ export function useRemoteWidget<
   function getValue(onFulfilled?: () => void) {
     void fetchValue()
       .then((data) => {
+        if (removed) return
         if (isFirstLoad()) onFirstLoad(data)
         if (refreshQueued && data !== defaultValue) {
           onRefresh()
@@ -292,17 +357,21 @@ export function useRemoteWidget<
         autoRefreshEnabled = value
       },
       {
-        serialize: false
-      }
+        serialize: false,
+      },
     )
 
     // Register event listener
     api.addEventListener('execution_success', handleExecutionSuccess)
 
-    // Cleanup on node removal
-    node.onRemoved = useChainCallback(node.onRemoved, function () {
+    const cleanup = () => {
       api.removeEventListener('execution_success', handleExecutionSuccess)
+    }
+    widget.onRemove = useChainCallback(widget.onRemove, () => {
+      removed = true
+      cleanup()
     })
+    node.onRemoved = useChainCallback(node.onRemoved, cleanup)
 
     return autoRefreshWidget
   }
@@ -319,6 +388,6 @@ export function useRemoteWidget<
     getInventoryStatus,
     waitForInventory,
 
-    cacheKey
+    cacheKey,
   }
 }

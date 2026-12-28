@@ -1,22 +1,21 @@
-import type { Locator } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator } from '@playwright/test'
 
 export async function openContextMenu(
   comfyPage: ComfyPage,
-  nodeTitle: string
+  nodeTitle: string,
 ): Promise<Locator> {
   await (await comfyPage.nodeOps.getNodeRefByTitle(nodeTitle)).centerOnNode()
   const fixture = await comfyPage.vueNodes.getFixtureByTitle(nodeTitle)
   await comfyPage.contextMenu.openForVueNode(fixture.header)
-  return comfyPage.contextMenu.primeVueMenu
+  return comfyPage.contextMenu.ariaMenu
 }
 
 export async function openMultiNodeContextMenu(
   comfyPage: ComfyPage,
   titles: string[],
-  contextTitle = titles[0]
+  contextTitle = titles[0],
 ): Promise<Locator> {
   if (titles.length === 0) {
     throw new Error('openMultiNodeContextMenu requires at least one title')
@@ -37,12 +36,12 @@ export async function openMultiNodeContextMenu(
     await comfyPage.vueNodes.getFixtureByTitle(contextTitle)
   await comfyPage.contextMenu.openFor(contextFixture.header)
 
-  return comfyPage.contextMenu.primeVueMenu
+  return comfyPage.contextMenu.ariaMenu
 }
 
 export function getNodeWrapper(
   comfyPage: ComfyPage,
-  nodeTitle: string
+  nodeTitle: string,
 ): Locator {
   return comfyPage.vueNodes
     .getNodeByTitle(nodeTitle)

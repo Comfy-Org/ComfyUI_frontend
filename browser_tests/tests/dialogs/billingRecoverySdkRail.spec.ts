@@ -1,35 +1,34 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page, Request, Route } from '@playwright/test'
 import type {
   BillingBalanceResponse,
   BillingEventsResponse,
   BillingOpStatusResponse,
   BillingStatusResponse,
-  CreateTopupResponse,
-  Plan,
   PreviewSubscribeResponse,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
-import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import {
   createBillingCapabilities,
-  createWorkspaceBillingCapabilities
+  createWorkspaceBillingCapabilities,
 } from '@e2e/fixtures/data/billingCapabilities'
+import { createPlan } from '@e2e/fixtures/data/billingPlans'
 import { makeWorkspaceTokenResponse } from '@e2e/fixtures/data/workspaceAuthFixtures'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
-import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
+import { billingClient } from '@e2e/fixtures/utils/billingClient'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import {
   member,
   mockWorkspaceList,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Request, Route } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 /**
  * Recovery on the billing SDK rails with the embedded checkout off: a hosted
@@ -44,9 +43,6 @@ import {
  */
 const RAIL_FEATURES = {
   billing_control_enabled: true,
-  unified_cloud_auth: true,
-  billing_sdk_topup_enabled: true,
-  billing_sdk_subscription_enabled: true
 } satisfies RemoteConfig
 
 const OPERATION_ID = 'op-e2e-recovery'
@@ -57,20 +53,13 @@ const SAVED_CARD = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 } satisfies SavedPaymentMethod
 
 const BALANCE = {
   amount_micros: 10_000_000,
-  currency: 'usd'
+  currency: 'usd',
 } satisfies BillingBalanceResponse
-
-const PENDING_PURCHASE = {
-  billing_op_id: OPERATION_ID,
-  topup_id: OPERATION_ID,
-  status: 'pending',
-  amount_cents: 5_000
-} satisfies CreateTopupResponse
 
 const STARTED_AT = '2026-09-20T00:00:00Z'
 
@@ -80,7 +69,7 @@ const AWAITING_VERIFICATION = {
   status: 'pending',
   phase: 'awaiting_invoice_payment',
   authentication_state: 'requires_action',
-  action_url: HOSTED_URL
+  action_url: HOSTED_URL,
 } satisfies BillingOpStatusResponse
 
 /** The bank accepted the challenge; the provider has not settled yet. */
@@ -89,18 +78,18 @@ const VERIFIED_PROCESSING = {
   started_at: STARTED_AT,
   status: 'pending',
   phase: 'in_progress',
-  authentication_state: 'processing'
+  authentication_state: 'processing',
 } satisfies BillingOpStatusResponse
 
 const SUCCEEDED = {
   id: OPERATION_ID,
   started_at: STARTED_AT,
   status: 'succeeded',
-  completed_at: '2026-09-20T00:01:00Z'
+  completed_at: '2026-09-20T00:01:00Z',
 } satisfies BillingOpStatusResponse
 
 function billingStatus(
-  fields: Partial<BillingStatusResponse> = {}
+  fields: Partial<BillingStatusResponse> = {},
 ): BillingStatusResponse {
   return {
     is_active: true,
@@ -111,9 +100,11 @@ function billingStatus(
     billing_status: 'paid',
     max_seats: 1,
     occupied_seats: 1,
+    ended_at: null,
     team_credit_stop: null,
     scheduled_change: null,
-    ...fields
+    next_charge: null,
+    ...fields,
   }
 }
 
@@ -130,83 +121,59 @@ async function recordHostedOpens(page: Page) {
   })
   return () =>
     page.evaluate(() => [
-      ...(window as unknown as { __hostedOpens: string[] }).__hostedOpens
+      ...(window as unknown as { __hostedOpens: string[] }).__hostedOpens,
     ])
 }
 
-async function enableRails(page: Page) {
-  await new FeatureFlagHelper(page).serveServerFlagsOnHandshake({
-    billing_sdk_topup_enabled: true,
-    billing_sdk_subscription_enabled: true
-  })
-}
-
 interface TopupRoutes {
-  readonly purchaseRequests: Request[]
   readonly pollRequests: Request[]
-  /** What the next poll of the operation answers. */
   setOperation: (next: BillingOpStatusResponse) => void
   hostedOpens: () => Promise<string[]>
 }
 
 async function setupTopUp(page: Page): Promise<TopupRoutes> {
   const ws = workspace('personal', 'owner')
-  const purchaseRequests: Request[] = []
   const pollRequests: Request[] = []
-  let current: BillingOpStatusResponse = AWAITING_VERIFICATION
-  let serverReportsPending = false
+  let current: BillingOpStatusResponse = VERIFIED_PROCESSING
 
   const hostedOpens = await recordHostedOpens(page)
   await setupCloudApp(page, {
     workspace: ws,
     features: RAIL_FEATURES,
-    billingCapabilities: createBillingCapabilities(ws.id)
+    billingCapabilities: createBillingCapabilities(ws.id),
   })
-  // Otherwise the templates dialog opens once the top-up dialog closes.
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
-  await enableRails(page)
 
-  await page.route('**/api/billing/payment-methods', (route) =>
-    route.fulfill(jsonRoute([SAVED_CARD]))
-  )
   await page.route('**/api/billing/balance', (route) =>
-    route.fulfill(jsonRoute(BALANCE))
+    route.fulfill(jsonRoute(BALANCE)),
   )
   await page.route('**/api/billing/status', (route) =>
     route.fulfill(
       jsonRoute(
         billingStatus(
-          serverReportsPending
+          current.status === 'pending'
             ? {
                 pending_billing_op_id: OPERATION_ID,
-                pending_billing_op_type: 'topup'
+                pending_billing_op_type: 'topup',
               }
-            : {}
-        )
-      )
-    )
+            : {},
+        ),
+      ),
+    ),
   )
-  await page.route('**/api/billing/topup', (route) => {
-    if (route.request().method() !== 'POST') return route.fallback()
-    purchaseRequests.push(route.request())
-    serverReportsPending = true
-    return route.fulfill(jsonRoute(PENDING_PURCHASE))
-  })
   await page.route(`**/api/billing/ops/${OPERATION_ID}`, (route) => {
     pollRequests.push(route.request())
-    if (current.status !== 'pending') serverReportsPending = false
     return route.fulfill(jsonRoute(current))
   })
 
   return {
-    purchaseRequests,
     pollRequests,
     setOperation: (next) => {
       current = next
     },
-    hostedOpens
+    hostedOpens,
   }
 }
 
@@ -215,56 +182,24 @@ async function returnToTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 }
 
-async function payAndOpenVerification(page: Page, routes: TopupRoutes) {
-  const dialog = new TopUpCreditsDialog(page)
-  await page.goto(`${APP_URL}/?topup=1`)
-  await expect(dialog.heading).toBeVisible({ timeout: 45_000 })
-  await dialog.root
-    .getByRole('button', { name: 'Add credits', exact: true })
-    .click()
-  await dialog.root.getByRole('button', { name: 'Pay $50.00' }).click()
-  await expect(
-    dialog.root.getByRole('heading', { name: 'Verify your payment' })
-  ).toBeVisible()
-  await completeVerification(dialog).click()
-  await expect.poll(() => routes.hostedOpens()).toEqual([HOSTED_URL])
-  return dialog
-}
-
-const completeVerification = (dialog: TopUpCreditsDialog) =>
-  dialog.root.getByRole('button', { name: 'Complete verification' })
-
-const successToast = (page: Page) =>
-  page
-    .locator('.p-toast-message.p-toast-message-success')
-    .getByText('Credits added successfully')
-
-function transports(requests: Request[]): string[] {
-  return requests.map((request) => request.resourceType())
-}
+const successToast = (toast: ToastHelper) =>
+  toast.toastSuccesses.filter({ hasText: 'Credits added successfully' })
 
 function operationIdsPolled(requests: Request[]): Set<string> {
   return new Set(
     requests.map(
-      (request) => new URL(request.url()).pathname.split('/').at(-1) ?? ''
-    )
+      (request) => new URL(request.url()).pathname.split('/').at(-1) ?? '',
+    ),
   )
 }
 
-const CREATOR_ANNUAL_PLAN = {
+const CREATOR_ANNUAL_PLAN = createPlan({
   slug: 'creator-annual',
   tier: 'CREATOR',
   duration: 'ANNUAL',
-  price_cents: 33_600,
-  credits_cents: 7_400,
-  max_seats: 1,
-  availability: { available: true },
-  seat_summary: {
-    seat_count: 1,
-    total_cost_cents: 33_600,
-    total_credits_cents: 7_400
-  }
-} satisfies Plan
+  priceCents: 33_600,
+  monthlyCredits: 7_400,
+})
 
 const UPGRADE_TO_CREATOR = {
   allowed: true,
@@ -273,16 +208,16 @@ const UPGRADE_TO_CREATOR = {
   is_immediate: true,
   cost_today_cents: 33_600,
   cost_next_period_cents: 33_600,
-  credits_today_cents: 7_400,
-  credits_next_period_cents: 7_400,
-  new_plan: CREATOR_ANNUAL_PLAN
+  credits_today_cents: CREATOR_ANNUAL_PLAN.credits_cents,
+  credits_next_period_cents: CREATOR_ANNUAL_PLAN.credits_cents,
+  new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
 const ACTIVE_STANDARD = billingStatus({
   subscription_tier: 'STANDARD',
   subscription_duration: 'ANNUAL',
   plan_slug: 'standard-annual',
-  renewal_date: '2099-02-20T00:00:00Z'
+  renewal_date: '2099-02-20T00:00:00Z',
 })
 
 interface SubscriptionRoutes {
@@ -294,7 +229,7 @@ interface SubscriptionRoutes {
 
 async function setupSubscription(
   page: Page,
-  features: RemoteConfig = RAIL_FEATURES
+  features: RemoteConfig = RAIL_FEATURES,
 ): Promise<SubscriptionRoutes> {
   const ws = workspace('personal', 'owner')
   const subscribeRequests: Request[] = []
@@ -308,30 +243,29 @@ async function setupSubscription(
       member({
         email: CLOUD_SELF_EMAIL,
         role: 'owner',
-        is_original_owner: true
-      })
+        is_original_owner: true,
+      }),
     ],
     features,
-    billingCapabilities: createWorkspaceBillingCapabilities(ws)
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
   })
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
-  if (features.billing_sdk_subscription_enabled) await enableRails(page)
 
   await page.route('**/api/billing/payment-methods', (route) =>
-    route.fulfill(jsonRoute([SAVED_CARD]))
+    route.fulfill(jsonRoute([SAVED_CARD])),
   )
   await page.route('**/api/billing/plans', (route) =>
     route.fulfill(
       jsonRoute({
         current_plan_slug: 'standard-annual',
-        plans: [CREATOR_ANNUAL_PLAN]
-      })
-    )
+        plans: [CREATOR_ANNUAL_PLAN],
+      }),
+    ),
   )
   await page.route('**/api/billing/preview-subscribe', (route) =>
-    route.fulfill(jsonRoute(UPGRADE_TO_CREATOR))
+    route.fulfill(jsonRoute(UPGRADE_TO_CREATOR)),
   )
   await page.route('**/api/billing/status', (route) =>
     route.fulfill(
@@ -340,11 +274,11 @@ async function setupSubscription(
           ? {
               ...ACTIVE_STANDARD,
               pending_billing_op_id: OPERATION_ID,
-              pending_billing_op_type: 'subscription'
+              pending_billing_op_type: 'subscription',
             }
-          : ACTIVE_STANDARD
-      )
-    )
+          : ACTIVE_STANDARD,
+      ),
+    ),
   )
   await page.route('**/api/billing/subscribe', (route) => {
     subscribeRequests.push(route.request())
@@ -352,8 +286,8 @@ async function setupSubscription(
       jsonRoute({
         billing_op_id: OPERATION_ID,
         status: 'needs_payment_method',
-        payment_method_url: HOSTED_URL
-      })
+        payment_method_url: HOSTED_URL,
+      }),
     )
   })
   await page.route(`**/api/billing/ops/${OPERATION_ID}`, (route) => {
@@ -367,14 +301,14 @@ async function setupSubscription(
     setOperation: (next) => {
       current = next
     },
-    hostedOpens
+    hostedOpens,
   }
 }
 
 async function confirmUpgrade(page: Page) {
   await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
   await expect(
-    page.getByRole('heading', { name: 'Confirm your upgrade' })
+    page.getByRole('heading', { name: 'Confirm your upgrade' }),
   ).toBeVisible({ timeout: 45_000 })
   await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 }
@@ -397,20 +331,20 @@ function eventsPage(apiName: string): BillingEventsResponse {
         event_id: `evt-${apiName}`,
         event_type: 'api_usage_completed',
         createdAt: '2026-09-20T00:00:00Z',
-        params: { api_name: apiName }
-      }
+        params: { api_name: apiName },
+      },
     ],
     page: 1,
     limit: 7,
     total: 1,
-    totalPages: 1
+    totalPages: 1,
   }
 }
 
 async function setupTwoWorkspaces(
   page: Page,
   billing: Map<WorkspaceWithRole, WorkspaceBilling>,
-  { holdFirstEvents = false }: { holdFirstEvents?: boolean } = {}
+  { holdFirstEvents = false }: { holdFirstEvents?: boolean } = {},
 ): Promise<WorkspaceRoutes> {
   const [first] = billing.keys()
   const eventRequests: Request[] = []
@@ -423,12 +357,11 @@ async function setupTwoWorkspaces(
   await setupCloudApp(page, {
     workspace: first,
     features: RAIL_FEATURES,
-    billingCapabilities: createBillingCapabilities(first.id)
+    billingCapabilities: createBillingCapabilities(first.id),
   })
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
-  await enableRails(page)
   await mockWorkspaceList(page, [...billing.keys()])
   await page.route('**/api/auth/token', (route) => {
     const { workspace_id } = route.request().postDataJSON() as {
@@ -437,8 +370,8 @@ async function setupTwoWorkspaces(
     active = [...billing.keys()].find((ws) => ws.id === workspace_id) ?? first
     return route.fulfill(
       jsonRoute(
-        makeWorkspaceTokenResponse(active, `mock-workspace-token-${active.id}`)
-      )
+        makeWorkspaceTokenResponse(active, `mock-workspace-token-${active.id}`),
+      ),
     )
   })
   await page.route('**/api/billing/capabilities', (route) => {
@@ -446,7 +379,7 @@ async function setupTwoWorkspaces(
     return route.fulfill(jsonRoute(createBillingCapabilities(active.id)))
   })
   await page.route('**/api/billing/status', (route) =>
-    route.fulfill(jsonRoute(billing.get(active)!.status))
+    route.fulfill(jsonRoute(billing.get(active)!.status)),
   )
   await page.route('**/api/billing/events**', (route) => {
     eventRequests.push(route.request())
@@ -466,7 +399,7 @@ async function switchWorkspace(page: Page, name: string) {
   await page.getByTestId('workspace-switcher-trigger').click()
   await Promise.all([
     page.waitForEvent('load'),
-    page.getByTestId('workspace-switcher-list').getByText(name).click()
+    page.getByTestId('workspace-switcher-list').getByText(name).click(),
   ])
 }
 
@@ -493,7 +426,7 @@ const TEAM = workspace('team', 'owner')
 
 const SUBSCRIBED_PRO = billingStatus({
   plan_slug: 'pro-monthly',
-  renewal_date: '2099-02-20T10:00:00Z'
+  renewal_date: '2099-02-20T10:00:00Z',
 })
 
 const UNSUBSCRIBED = billingStatus({
@@ -501,22 +434,24 @@ const UNSUBSCRIBED = billingStatus({
   subscription_status: undefined,
   subscription_tier: undefined,
   subscription_duration: undefined,
-  billing_status: undefined
+  billing_status: undefined,
 })
 
 test.describe('Billing recovery on the SDK rails', { tag: '@cloud' }, () => {
+  test.beforeEach(({ page }) => keepPricingTableInApp(page))
+
   test.describe('workspace scoping', () => {
     test('shows only the new workspace usage when a switch lands mid-load', async ({
-      page
+      page,
     }) => {
       test.setTimeout(120_000)
       const routes = await setupTwoWorkspaces(
         page,
         new Map([
           [PERSONAL, { status: SUBSCRIBED_PRO, usageRow: 'usage-in-personal' }],
-          [TEAM, { status: SUBSCRIBED_PRO, usageRow: 'usage-in-team' }]
+          [TEAM, { status: SUBSCRIBED_PRO, usageRow: 'usage-in-team' }],
         ]),
-        { holdFirstEvents: true }
+        { holdFirstEvents: true },
       )
       await page.goto(APP_URL)
 
@@ -535,22 +470,22 @@ test.describe('Billing recovery on the SDK rails', { tag: '@cloud' }, () => {
       await expect(teamContent.getByText('usage-in-team')).toBeVisible()
       await expect(teamContent.getByText('usage-in-personal')).toHaveCount(0)
       const teamRead = routes.eventRequests.at(-1)!
-      expect(teamRead.resourceType()).toBe('fetch')
+      expect(billingClient(teamRead)).toBe('sdk')
       expect(teamRead.headers()['authorization']).toBe(
-        `Bearer mock-workspace-token-${TEAM.id}`
+        `Bearer mock-workspace-token-${TEAM.id}`,
       )
     })
 
     test('shows the unsubscribed state after switching away from a subscribed workspace', async ({
-      page
+      page,
     }) => {
       test.setTimeout(120_000)
       await setupTwoWorkspaces(
         page,
         new Map([
           [PERSONAL, { status: SUBSCRIBED_PRO, usageRow: 'usage-in-personal' }],
-          [TEAM, { status: UNSUBSCRIBED, usageRow: 'usage-in-team' }]
-        ])
+          [TEAM, { status: UNSUBSCRIBED, usageRow: 'usage-in-team' }],
+        ]),
       )
       await page.goto(APP_URL)
 
@@ -561,120 +496,37 @@ test.describe('Billing recovery on the SDK rails', { tag: '@cloud' }, () => {
 
       const teamContent = await openPlanAndCredits(page)
       await expect(
-        teamContent.getByText('This workspace is not on a subscription')
+        teamContent.getByText('This workspace is not on a subscription'),
       ).toBeVisible()
       await expect(
-        teamContent.getByRole('button', { name: 'Subscribe Now' })
+        teamContent.getByRole('button', { name: 'Subscribe', exact: true }),
       ).toBeVisible()
       await expect(teamContent.getByText(/Renews on/)).toHaveCount(0)
     })
   })
 
-  test.describe('hosted bank verification', () => {
-    test('offers the verification again after the customer abandons the hosted page', async ({
-      page
-    }) => {
-      test.setTimeout(90_000)
-      const routes = await setupTopUp(page)
-      const dialog = await payAndOpenVerification(page, routes)
+  test('reports the outcome of a verified top-up adopted at boot', async ({
+    page,
+    toast,
+  }) => {
+    test.setTimeout(120_000)
+    const routes = await setupTopUp(page)
+    await page.goto(APP_URL)
+    await expect
+      .poll(() => routes.pollRequests.length, { timeout: 45_000 })
+      .toBeGreaterThan(0)
 
-      const pollsBeforeReturn = routes.pollRequests.length
-      await returnToTab(page)
-      await expect
-        .poll(() => routes.pollRequests.length)
-        .toBeGreaterThan(pollsBeforeReturn)
+    routes.setOperation(SUCCEEDED)
+    await returnToTab(page)
 
-      await expect(completeVerification(dialog)).toBeEnabled()
-      await expect(completeVerification(dialog)).not.toHaveAttribute(
-        'aria-busy'
-      )
-      await expect(successToast(page)).toHaveCount(0)
-    })
-
-    test('settles the same purchase when the customer retries the verification', async ({
-      page
-    }) => {
-      test.setTimeout(90_000)
-      const routes = await setupTopUp(page)
-      const dialog = await payAndOpenVerification(page, routes)
-      await returnToTab(page)
-
-      await completeVerification(dialog).click()
-      await expect
-        .poll(() => routes.hostedOpens())
-        .toEqual([HOSTED_URL, HOSTED_URL])
-      routes.setOperation(SUCCEEDED)
-      await returnToTab(page)
-
-      await expect(successToast(page)).toBeVisible()
-      await expect(dialog.root).toBeHidden()
-      expect(routes.purchaseRequests).toHaveLength(1)
-      expect(operationIdsPolled(routes.pollRequests)).toEqual(
-        new Set([OPERATION_ID])
-      )
-      expect(transports(routes.pollRequests)).not.toContain('xhr')
-    })
-
-    test('does not offer the verification again once the bank has accepted it', async ({
-      page
-    }) => {
-      test.setTimeout(90_000)
-      const routes = await setupTopUp(page)
-      const dialog = await payAndOpenVerification(page, routes)
-
-      routes.setOperation(VERIFIED_PROCESSING)
-      // Several polls of the processing state, the window in which an echo of
-      // the finished challenge would put the offer back.
-      for (let visit = 0; visit < 3; visit++) {
-        const polls = routes.pollRequests.length
-        await returnToTab(page)
-        await expect
-          .poll(() => routes.pollRequests.length)
-          .toBeGreaterThan(polls)
-      }
-
-      await expect(
-        page
-          .locator('.p-toast-message')
-          .getByText('Verify your payment to add your credits')
-      ).toHaveCount(0)
-      // Shown as work in progress, not as a step the customer still owes.
-      await expect(completeVerification(dialog)).toBeDisabled()
-      await expect(completeVerification(dialog)).toHaveAttribute(
-        'aria-busy',
-        'true'
-      )
-      expect(await routes.hostedOpens()).toEqual([HOSTED_URL])
-      expect(routes.purchaseRequests).toHaveLength(1)
-    })
-
-    test('reports the outcome of a verified purchase after a reload', async ({
-      page
-    }) => {
-      test.setTimeout(120_000)
-      const routes = await setupTopUp(page)
-      await payAndOpenVerification(page, routes)
-
-      routes.setOperation(VERIFIED_PROCESSING)
-      const pollsBeforeReload = routes.pollRequests.length
-      await page.reload()
-      await expect
-        .poll(() => routes.pollRequests.length, { timeout: 45_000 })
-        .toBeGreaterThan(pollsBeforeReload)
-      routes.setOperation(SUCCEEDED)
-      await returnToTab(page)
-
-      await expect(successToast(page)).toBeVisible({ timeout: 45_000 })
-      expect(routes.purchaseRequests).toHaveLength(1)
-      expect(transports(routes.pollRequests)).not.toContain('xhr')
-      // The step was already done, so the reload has nothing to reopen.
-      expect(await routes.hostedOpens()).toEqual([])
-    })
+    await expect(successToast(toast)).toBeVisible({ timeout: 45_000 })
+    expect(routes.pollRequests.map(billingClient)).not.toContain('legacy')
+    expect(await routes.hostedOpens()).toEqual([])
   })
 
   test.describe('hosted bank verification for a subscription', () => {
     test('offers the verification again after the customer abandons it, and settles the same subscribe', async ({
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const routes = await setupSubscription(page)
@@ -697,12 +549,47 @@ test.describe('Billing recovery on the SDK rails', { tag: '@cloud' }, () => {
       await returnToTab(page)
 
       await expect(
-        page.getByRole('heading', { name: "You're all set" })
+        page.getByRole('heading', { name: "You're all set" }),
       ).toBeVisible()
       expect(routes.subscribeRequests).toHaveLength(1)
       expect(operationIdsPolled(routes.pollRequests)).toEqual(
-        new Set([OPERATION_ID])
+        new Set([OPERATION_ID]),
       )
+    })
+  })
+
+  test.describe('a plan change over an operation parked by an earlier attempt', () => {
+    test('says the earlier payment has to finish, and issues no second subscribe', async ({
+      page,
+      toast,
+    }) => {
+      test.setTimeout(90_000)
+      const routes = await setupSubscription(page)
+      // Processing, so no hosted action is offered and nothing disables the
+      // confirm button. This is the state the preview guard cannot see.
+      routes.setOperation(VERIFIED_PROCESSING)
+      // Parked before this tab sends any subscribe of its own.
+      await page.route('**/api/billing/status', (route) =>
+        route.fulfill(
+          jsonRoute({
+            ...ACTIVE_STANDARD,
+            pending_billing_op_id: OPERATION_ID,
+            pending_billing_op_type: 'subscription',
+          } satisfies BillingStatusResponse),
+        ),
+      )
+
+      await confirmUpgrade(page)
+
+      await expect(
+        toast.withText(
+          'A payment you started earlier is still going through. It has to finish before you can choose a different plan.',
+        ),
+      ).toBeVisible()
+      expect(routes.subscribeRequests).toEqual([])
+      await expect(
+        page.getByRole('heading', { name: "You're all set" }),
+      ).toBeHidden()
     })
   })
 })

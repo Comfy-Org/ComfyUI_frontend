@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -10,7 +10,7 @@ import { TestIds } from '@e2e/fixtures/selectors'
  */
 test.describe('Group node migration', { tag: '@node' }, () => {
   test('Auto-converts a loaded group node into a subgraph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('groupnodes/group_node_v1.3.3')
 
@@ -18,10 +18,10 @@ test.describe('Group node migration', { tag: '@node' }, () => {
       const graph = window.app!.graph
       return {
         groupNodeInstances: graph.nodes.filter((n) =>
-          n.type.startsWith('workflow>')
+          n.type.startsWith('workflow>'),
         ).length,
         subgraphCount: graph.subgraphs.size,
-        hasGroupNodesExtra: !!graph.extra.groupNodes
+        hasGroupNodesExtra: !!graph.extra.groupNodes,
       }
     })
 
@@ -31,12 +31,13 @@ test.describe('Group node migration', { tag: '@node' }, () => {
   })
 
   // QA found this broken on 2026-09-10 while running the 1.54 test plan:
-  // converting a v1.3.3 group node misaligns widget values by two positions, so
-  // denoise receives 'euler' and filename_prefix receives 'normal'. Saving then
-  // writes the wrong values back, silently corrupting the workflow. Pinned with
-  // test.fail() so the fix flips this to passing.
+  // converting a v1.3.3 group node misaligned widget values by two positions, so
+  // denoise received 'euler' and filename_prefix received 'normal'. Saving then
+  // wrote the wrong values back, silently corrupting the workflow. Fixed by
+  // pairing each widget to its originating inner node instead of matching by
+  // name alone (see findUnconsumedWidgetIndex in groupNode.ts).
   test('Preserves group node widget values through subgraph conversion', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('groupnodes/group_node_v1.3.3')
 
@@ -45,39 +46,33 @@ test.describe('Group node migration', { tag: '@node' }, () => {
         subgraph.nodes.map((node) => ({
           type: node.type,
           widgets: Object.fromEntries(
-            (node.widgets ?? []).map((widget) => [widget.name, widget.value])
-          )
-        }))
-      )
+            (node.widgets ?? []).map((widget) => [widget.name, widget.value]),
+          ),
+        })),
+      ),
     )
 
-    // Structure first, while a failure here is still unexpected. test.fail()
-    // below makes everything after it expected to fail, so a conversion that
-    // stopped producing these nodes at all would otherwise be swallowed by
-    // the known widget defect.
     const ksampler = interiorNodes.find((node) => node.type === 'KSampler')
     expect(
       ksampler,
-      'converted subgraph should contain a KSampler'
+      'converted subgraph should contain a KSampler',
     ).toBeDefined()
     const saveImage = interiorNodes.find((node) => node.type === 'SaveImage')
     expect(
       saveImage,
-      'converted subgraph should contain a SaveImage'
+      'converted subgraph should contain a SaveImage',
     ).toBeDefined()
 
-    // Below is the known defect. groupNode.ts maps widgets by name through
-    // findIndex, and this fixture has two CLIPTextEncode nodes both exposing
-    // `text`, so values land two slots back. filename_prefix is on the wrong
-    // side of that same shift, which is why it stays below the marker.
-    test.fail()
+    // This fixture has two CLIPTextEncode nodes both exposing `text`, which
+    // used to make groupNode.ts's name-only widget lookup land two slots
+    // back (see PR #17464 for the pinned defect this now proves is fixed).
     expect(ksampler!.widgets).toMatchObject({
       seed: 156680208700286,
       steps: 20,
       cfg: 8,
       sampler_name: 'euler',
       scheduler: 'normal',
-      denoise: 1
+      denoise: 1,
     })
     expect(saveImage!.widgets).toMatchObject({ filename_prefix: 'ComfyUI' })
   })
@@ -89,14 +84,14 @@ test.describe('Group node migration', { tag: '@node' }, () => {
       await comfyPage.workflow.loadWorkflow('groupnodes/legacy_group_node')
 
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
       await expect(
-        comfyPage.vueNodes.getNodeByTitle('New Subgraph')
+        comfyPage.vueNodes.getNodeByTitle('New Subgraph'),
       ).toBeVisible()
 
       await comfyPage.vueNodes.enterSubgraph()
       await expect(comfyPage.vueNodes.getNodeByTitle('')).toHaveCount(2)
-    }
+    },
   )
 })

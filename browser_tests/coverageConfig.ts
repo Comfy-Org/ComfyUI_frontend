@@ -14,5 +14,5 @@ export const coverageSourceFilter: Readonly<Record<string, boolean>> = {
   // Legacy DOM component library kept only for extension backwards-compat
   '**/src/scripts/ui.ts': false,
   '**/src/scripts/ui/**': false,
-  '**/*': true
+  '**/*': true,
 }
