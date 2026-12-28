@@ -133,6 +133,24 @@ function createSlotView(
     )
   }
 
+  function writeAccessor(
+    { get, set }: PropertyDescriptor,
+    value: unknown,
+    receiver: unknown,
+  ): boolean {
+    if (!set) return false
+    function read(): unknown {
+      return get && Reflect.apply(get, receiver, [])
+    }
+    const previous = read()
+    Reflect.apply(set, receiver, [value])
+    const yielded = read()
+    const entry = yielded instanceof Slot ? yielded._state : undefined
+    if (useSlotStore().editMembership(slots, () => true, entry)) return true
+    Reflect.apply(set, receiver, [previous])
+    return false
+  }
+
   function defineMember(
     target: SlotDescriptor[],
     property: string | symbol,
@@ -161,16 +179,7 @@ function createSlotView(
     },
     set(target, property, value: unknown, receiver) {
       const accessor = ownAccessor(property)
-      if (accessor) {
-        const { set } = accessor
-        return (
-          !!set &&
-          useSlotStore().editMembership(slots, () => {
-            Reflect.apply(set, receiver, [value])
-            return true
-          })
-        )
-      }
+      if (accessor) return writeAccessor(accessor, value, receiver)
       const entry = isArrayIndex(property) ? record(value) : undefined
       if (isArrayIndex(property) && !entry) return false
       return useSlotStore().editMembership(

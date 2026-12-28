@@ -296,6 +296,61 @@ describe('slot identity', () => {
     expect(inputs[0]).toBe(retained)
   })
 
+  it('registers and serializes the slot an indexed accessor setter swaps in', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Node')
+    const original = node.addInput('original', 'INT')
+    graph.add(node)
+    const swapped = new LGraphNode('Source').addInput('swapped', 'FLOAT')
+    let current: INodeInputSlot = original
+    Object.defineProperty(node.inputs, '0', {
+      configurable: true,
+      get: () => current,
+      set: (value: INodeInputSlot) => {
+        current = value
+      },
+    })
+
+    node.inputs[0] = swapped
+
+    expect(node.inputs[0]).toBe(swapped)
+    expect(
+      getInputSlotRecords(node._state.slots).map((input) => input.name),
+    ).toEqual(['swapped'])
+    expect(node.serialize().inputs?.map((input) => input.name)).toEqual([
+      'swapped',
+    ])
+  })
+
+  it('rolls back an indexed accessor setter that swaps in a colliding record', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Node')
+    const original = node.addInput('original', 'INT')
+    graph.add(node)
+    assert(original instanceof NodeInputSlot)
+    const collidingRecord = { ...original._state, id: original._state.id }
+    const colliding = new NodeInputSlot(
+      { name: 'colliding', type: 'INT' },
+      new LGraphNode('Source'),
+      collidingRecord,
+    )
+    let current: INodeInputSlot = original
+    Object.defineProperty(node.inputs, '0', {
+      configurable: true,
+      get: () => current,
+      set: (value: INodeInputSlot) => {
+        current = value
+      },
+    })
+
+    expect(Reflect.set(node.inputs, '0', colliding)).toBe(false)
+
+    expect(node.inputs[0]).toBe(original)
+    expect(
+      getInputSlotRecords(node._state.slots).map((input) => input.name),
+    ).toEqual(['original'])
+  })
+
   it('calls an indexed accessor with the slot list as its receiver', () => {
     const node = new LGraphNode('Node')
     const retained = node.addInput('input', 'INT')
