@@ -1,0 +1,126 @@
+import { assetLineageFixture as test } from '@e2e/fixtures/assetLineageFixture'
+import {
+  EXPORT_FILE_NAME,
+  GENERATED_FILE,
+  SOURCE_FILE,
+} from '@e2e/fixtures/data/assetLineage'
+import { expect } from '@playwright/test'
+
+test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
+  test('stays out of the asset details while the lineage flag is off', async ({
+    assetDetails,
+    lineage,
+  }) => {
+    await lineage.boot({ lineagePanelEnabled: false })
+    await lineage.enableAssetManagement()
+
+    await lineage.openGeneratedFile()
+
+    await expect(assetDetails.fileTitle(GENERATED_FILE.name)).toBeVisible()
+    await expect(
+      assetDetails.root.getByTestId('asset-details-open-workflow'),
+    ).toBeVisible()
+    await expect(assetDetails.generationDetails).toBeHidden()
+    await expect(assetDetails.sources).toBeHidden()
+    await expect(assetDetails.exportHistoryButton).toBeHidden()
+    expect(lineage.lineageRequests).toEqual([])
+  })
+
+  test.describe('with the lineage flag on', () => {
+    test.beforeEach(async ({ lineage }) => {
+      await lineage.boot({ lineagePanelEnabled: true })
+    })
+
+    test('follows a generated file to its source and back', async ({
+      assetDetails,
+      lineage,
+    }) => {
+      await lineage.openGeneratedFile()
+
+      await expect(assetDetails.fileTitle(GENERATED_FILE.name)).toBeVisible()
+      await expect(assetDetails.generationDetails).toContainText(
+        'Harbor at dusk',
+      )
+      await expect(
+        assetDetails.generationDetails.getByText('v3', { exact: true }),
+      ).toBeVisible()
+
+      await assetDetails.sourceFile(SOURCE_FILE.name).click()
+
+      await expect(assetDetails.fileTitle(SOURCE_FILE.name)).toBeVisible()
+      await expect(assetDetails.generationDetails).not.toContainText(
+        'Harbor at dusk',
+      )
+
+      await assetDetails.backButton.click()
+
+      await expect(assetDetails.fileTitle(GENERATED_FILE.name)).toBeVisible()
+      await expect(assetDetails.generationDetails).toContainText(
+        'Harbor at dusk',
+      )
+      await expect(assetDetails.openedFiles).toBeHidden()
+    })
+
+    test('loads the history on Try again after a failed request', async ({
+      assetDetails,
+      lineage,
+    }) => {
+      await lineage.failHistoryOnce()
+
+      await lineage.openGeneratedFile()
+
+      await expect(assetDetails.generationDetails).toContainText(
+        "History can't load right now",
+      )
+      await expect(assetDetails.sources).toBeHidden()
+
+      await assetDetails.tryAgainButton.click()
+
+      await expect(assetDetails.generationDetails).toContainText(
+        'Harbor at dusk',
+      )
+      await expect(assetDetails.sourceFile(SOURCE_FILE.name)).toBeVisible()
+    })
+
+    test('exports the history as a ZIP once the server has built it', async ({
+      assetDetails,
+      lineage,
+      page,
+      toast,
+    }) => {
+      await lineage.mockExport()
+      await lineage.openGeneratedFile()
+
+      await assetDetails.exportHistoryButton.click()
+      await expect(assetDetails.exportDialog).toBeVisible()
+      const downloading = page.waitForEvent('download')
+      await assetDetails.confirmExportButton.click()
+
+      const download = await downloading
+      expect(download.suggestedFilename()).toBe(EXPORT_FILE_NAME)
+      expect(lineage.exportRequests).toEqual([
+        { asset_ids: [GENERATED_FILE.id] },
+      ])
+      expect(lineage.taskPolls).toEqual(['running', 'completed'])
+      await expect(assetDetails.exportDialog).toBeHidden()
+      await expect(toast.toastSuccesses).toContainText('History downloaded')
+    })
+
+    test('says when to come back once the hourly export limit is reached', async ({
+      assetDetails,
+      lineage,
+      toast,
+    }) => {
+      await lineage.refuseExportFor(30 * 60)
+      await lineage.openGeneratedFile()
+
+      await assetDetails.exportHistoryButton.click()
+      await assetDetails.confirmExportButton.click()
+
+      await expect(toast.toastErrors).toContainText(
+        "You've reached the hourly export limit. Try again in 30 minutes.",
+      )
+      await expect(assetDetails.confirmExportButton).toBeEnabled()
+    })
+  })
+})

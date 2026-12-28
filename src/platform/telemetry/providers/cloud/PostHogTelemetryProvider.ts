@@ -76,6 +76,7 @@ import type {
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
   ProjectsTelemetryEvent,
+  LineageTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
@@ -131,6 +132,7 @@ import type {
   UiButtonClickMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -153,11 +155,16 @@ import type { WatchStopHandle } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { pilotSignupAttribution } from '@/platform/cloud/signedOutPreview/pilotAttribution'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
 import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import {
+  IN_APP_SURVEY_EVENTS,
+  inAppSurveyProperties,
+} from '@/platform/telemetry/utils/inAppSurvey'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 const EXECUTION_EVENT_SOURCE = 'web-sdk'
@@ -192,12 +199,6 @@ function filterProactiveGreetingExposure(
   )
     return null
   return event
-}
-
-const IN_APP_SURVEY_EVENTS: Record<InAppSurveyStage, TelemetryEventName> = {
-  shown: TelemetryEvents.IN_APP_SURVEY_SHOWN,
-  sent: TelemetryEvents.IN_APP_SURVEY_SENT,
-  dismissed: TelemetryEvents.IN_APP_SURVEY_DISMISSED,
 }
 
 const DEFAULT_DISABLED_EVENTS = [
@@ -553,7 +554,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     if (metadata.is_new_user && metadata.user_id) {
       this.setFirstAuthAt(metadata.user_id)
     }
-    this.trackEvent(TelemetryEvents.USER_AUTH_COMPLETED, metadata)
+    this.trackEvent(TelemetryEvents.USER_AUTH_COMPLETED, {
+      ...metadata,
+      ...pilotSignupAttribution(window.location),
+    })
   }
 
   trackAuthFailed(metadata: AuthErrorMetadata): void {
@@ -814,21 +818,8 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     }
   }
 
-  trackInAppSurvey(
-    stage: InAppSurveyStage,
-    { surveyId, responses = {}, properties = {} }: InAppSurveyEvent,
-  ): void {
-    const responseProperties = Object.fromEntries(
-      Object.entries(responses).map(([questionId, answer]) => [
-        `$survey_response_${questionId}`,
-        answer,
-      ]),
-    )
-    this.captureRaw(IN_APP_SURVEY_EVENTS[stage], {
-      ...properties,
-      ...responseProperties,
-      $survey_id: surveyId,
-    })
+  trackInAppSurvey(stage: InAppSurveyStage, event: InAppSurveyEvent): void {
+    this.captureRaw(IN_APP_SURVEY_EVENTS[stage], inAppSurveyProperties(event))
   }
 
   trackEmailVerification(stage: 'opened' | 'requested' | 'completed'): void {
@@ -991,6 +982,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   trackProjectsEvent(event: ProjectsTelemetryEvent): void {
+    this.trackEvent(event.name, event.properties)
+  }
+
+  trackLineageEvent(event: LineageTelemetryEvent): void {
     this.trackEvent(event.name, event.properties)
   }
 
@@ -1303,6 +1298,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void {
     this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.trackEvent(TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED, metadata)
   }
 
   trackNamedValuesShadowDiffMismatch(

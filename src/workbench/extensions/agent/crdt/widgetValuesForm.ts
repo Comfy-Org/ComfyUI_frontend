@@ -24,6 +24,7 @@ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
+import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { assert } from '@/base/assert'
@@ -192,13 +193,8 @@ export function isValueWidget(
   stored?: WidgetState,
 ): boolean {
   if (!widget && !stored) return false
-  // A destructuring default fires on absent AND present-but-undefined alike,
-  // which is what `IBaseWidget`'s own optional fields mean: the live widget
-  // did not state this, so the registration the intent was keyed by answers.
-  // One construct for both fields, so the two halves of the guard cannot
-  // drift apart again.
   const { type = stored?.type, serialize = stored?.serialize } = widget ?? {}
-  return type !== 'button' && serialize !== false
+  return holdsWidgetValue({ type, serialize })
 }
 
 /** The named values the document carries, dropping non-value widgets. */

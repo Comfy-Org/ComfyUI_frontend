@@ -91,10 +91,10 @@ export interface WorkflowChangeTracker {
   reset(state?: ComfyWorkflowJSON): void
   store(): void
   deactivate(): void
-  prepareForSave(): void
+  prepareForSave(): boolean
   restore(): void
   updateModified(previousState?: ComfyWorkflowJSON): void
-  captureCanvasState(): void
+  captureCanvasState(): boolean
   squashState(): Promise<void>
   markModified(): void
   beginPreview(interrupt: () => void, rollback?: () => void): () => void
@@ -505,6 +505,9 @@ export class ComfyWorkflow extends UserFile {
    */
   activeMode: AppMode | null = null
   shareId?: string
+  searchId?: string
+  searchSessionId?: string
+  templateName?: string
   legacyId?: string
   readonly saveNamePrompt: SaveNamePrompt = {
     title: 'workflowService.saveWorkflow',
@@ -528,6 +531,10 @@ export class ComfyWorkflow extends UserFile {
 
   get initialState(): ComfyWorkflowJSON | null {
     return this.changeTracker?.initialState ?? null
+  }
+
+  get insertionState(): ComfyWorkflowJSON | null {
+    return this.initialState
   }
 
   override get isLoaded(): boolean {
@@ -614,6 +621,9 @@ export class ComfyWorkflow extends UserFile {
     } finally {
       this.changeTracker = null
       this.activeMode = null
+      this.searchId = undefined
+      this.searchSessionId = undefined
+      this.templateName = undefined
       super.unload()
     }
   }
@@ -692,5 +702,6 @@ export interface LoadedComfyWorkflow extends ComfyWorkflow {
   content: string
   changeTracker: WorkflowChangeTracker
   initialState: ComfyWorkflowJSON
+  insertionState: ComfyWorkflowJSON
   activeState: ComfyWorkflowJSON
 }

@@ -18,10 +18,12 @@ import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type {
   ExportedSubgraphInstance,
   ISerialisedNode,
+  SubgraphIO,
 } from '@comfyorg/graph-model/serialisation'
 import type {
   ISubgraphInput,
   INodeInputSlot,
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -65,6 +67,14 @@ import { deriveWidgetVisibility } from '@/types/widgetVisibility'
 
 import { ExecutableNodeDTO } from './ExecutableNodeDTO'
 import type { ExecutableLGraphNode, ExecutionId } from './ExecutableNodeDTO'
+import {
+  HIDDEN_INPUTS_PROPERTY,
+  applyHiddenInputNames,
+  clearInputHidden,
+  hiddenInputNames,
+  parseHiddenInputNames,
+  showInputIfCabled,
+} from './hiddenInputsProperty'
 import { hostInputOf } from './hostInput'
 import {
   followSubgraphInputOrder,
@@ -142,6 +152,33 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    * invalidate.
    */
   invalidatePromotedViews(): void {}
+
+  private _pendingHiddenInputs: ReadonlySet<string> | undefined
+
+  private _stageHiddenInputNames(names: ReadonlySet<string>): void {
+    if (this.id === UNASSIGNED_NODE_ID) {
+      this._pendingHiddenInputs = names
+      return
+    }
+    this._pendingHiddenInputs = undefined
+    applyHiddenInputNames(this, names)
+  }
+
+  override setProperty(name: string, value: TWidgetValue): void {
+    if (name !== HIDDEN_INPUTS_PROPERTY) return super.setProperty(name, value)
+    delete this.properties[HIDDEN_INPUTS_PROPERTY]
+    this._stageHiddenInputNames(parseHiddenInputNames(value))
+  }
+
+  override onConnectionsChange(
+    type: ISlotType,
+    index: number,
+    _isConnected: boolean,
+    _linkInfo: LLink | null | undefined,
+    _inputOrOutput: INodeInputSlot | INodeOutputSlot | SubgraphIO,
+  ): void {
+    if (type === NodeSlotType.INPUT) showInputIfCabled(this, index)
+  }
 
   private _eventAbortController: AbortController
 
@@ -386,6 +423,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         input.shape = this.getSlotShape(subgraphInput, e.detail.input)
         const rewired = input._pendingDemotionToken !== undefined
         input._pendingDemotionToken = undefined
+        if (rewired) clearInputHidden(this, input)
         if (!e.detail.node) return
         if (this.bindDynamicInput(input, e.detail.node, e.detail.input)) return
         if (rewired) this.unbindDynamicInput(input)
@@ -438,6 +476,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     widget: IBaseWidget | undefined,
     id: WidgetId | undefined,
   ): void {
+    clearInputHidden(this, input)
     if (widget) this.ensureWidgetRemoved(widget)
     const store = useWidgetValueStore()
     if (id && !this.inputs.some((i) => i.widgetId === id)) {
@@ -561,6 +600,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     )
 
     super.configure(info)
+    delete this.properties[HIDDEN_INPUTS_PROPERTY]
+    this._stageHiddenInputNames(
+      parseHiddenInputNames(info.properties?.[HIDDEN_INPUTS_PROPERTY]),
+    )
     if (!info.widgets_values_named || !LiteGraph.namedValuesRestore)
       this._applyPromotedWidgetValues(info.widgets_values)
   }
@@ -800,11 +843,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (inputWidget) Object.setPrototypeOf(input.widget, inputWidget)
 
     if (this.id === UNASSIGNED_NODE_ID) {
-      // Registering now would key the store under a construction-time id
-      // shared by every not-yet-added SubgraphNode (e.g. a clipboard clone
-      // that gets discarded), letting a later unrelated instance inherit
-      // this value. onAdded() performs the deferred registration once a
-      // real id is assigned.
       input.widgetId = undefined
       return
     }
@@ -815,6 +853,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget),
     )
     visibility.suppression.byConnection = false
+    visibility.suppression.byUser = false
     const registered = store.registerWidget(
       id,
       {
@@ -943,6 +982,8 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       }
       this._projectPromotedWidget(input)
     }
+    if (this._pendingHiddenInputs)
+      this._stageHiddenInputNames(this._pendingHiddenInputs)
   }
 
   /**
@@ -1206,6 +1247,15 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
           return rest
         },
       )
+    }
+
+    const hiddenInputs = this._pendingHiddenInputs
+      ? [...this._pendingHiddenInputs]
+      : hiddenInputNames(this)
+    if (hiddenInputs.length === 0) {
+      delete serializedProperties[HIDDEN_INPUTS_PROPERTY]
+    } else {
+      serializedProperties[HIDDEN_INPUTS_PROPERTY] = hiddenInputs
     }
 
     serialized.properties = serializedProperties

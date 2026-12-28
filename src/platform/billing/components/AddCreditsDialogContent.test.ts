@@ -1080,6 +1080,11 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
 
 describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () => {
   const TOPUP_PAGE = 'https://billing.comfy.org/v1/top-up?amount_cents=5000'
+  const HOSTED_QUOTE = {
+    credits: 10_550,
+    paymentConfigured: true,
+    hostedCheckoutRequired: true,
+  }
 
   beforeEach(() => {
     stubFirebaseAuthHarness()
@@ -1110,38 +1115,102 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     return user
   }
 
-  it.for(['loading', 'failed'])(
-    'ignores the previous workspace hosted quote while the new quote is %s',
-    async (result) => {
-      servesHostedCheckout(true)
-      vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
-      const { user } = renderDialog({ atCheckout: true })
-      await screen.findByText('10,550 credits')
-      await user.click(
-        await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+  it('drops the previous workspace hosted quote once the new quote fails', async () => {
+    servesHostedCheckout(true)
+    vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
+    const { user } = renderDialog({ atCheckout: true })
+    await screen.findByText('10,550 credits')
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+    )
+    const quote = deferred<null>()
+    hoisted.quoteTopup.mockReturnValue(quote.promise)
+    const release = switchWorkspaceInThisTab()
+    try {
+      await waitFor(() => expect(continueButton()).toBeDisabled())
+      quote.resolve(null)
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      await user.click(continueButton())
+      await waitFor(() =>
+        expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce(),
       )
-      hoisted.quoteTopup.mockImplementation(() =>
-        result === 'failed' ? Promise.resolve(null) : new Promise(() => {}),
+      expect(hoisted.openTopupPurchase).not.toHaveBeenCalled()
+      expect(useTelemetry()!.trackBillingEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stage: 'started',
+          hosted_checkout_required: undefined,
+        }),
       )
-      const release = switchWorkspaceInThisTab()
-      try {
-        await waitFor(() => expect(hoisted.quoteTopup).toHaveBeenCalledTimes(2))
-        await user.click(continueButton())
-        await waitFor(() =>
-          expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce(),
-        )
-        expect(hoisted.openTopupPurchase).not.toHaveBeenCalled()
-        expect(useTelemetry()!.trackBillingEvent).toHaveBeenCalledWith(
-          expect.objectContaining({
-            stage: 'started',
-            hosted_checkout_required: undefined,
-          }),
-        )
-      } finally {
-        await release()
-      }
+    } finally {
+      await release()
+    }
+  })
+
+  it.for([
+    { rail: 'on', unified: true, destination: TOPUP_PAGE },
+    { rail: 'off', unified: false, destination: CHECKOUT_URL },
+  ])(
+    'waits for the first quote to route and report checkout with unified billing $rail',
+    async ({ unified, destination }) => {
+      vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = unified
+      vi.mocked(useTelemetry()!.trackBillingEvent).mockClear()
+      const quote =
+        deferred<Awaited<ReturnType<TopupOperation['quoteTopup']>>>()
+      hoisted.quoteTopup.mockReturnValue(quote.promise)
+      const { user } = renderDialog({ atCheckout: false })
+
+      await user.click(continueButton())
+      expect(continueButton()).toBeDisabled()
+      expect(useTelemetry()!.trackBillingEvent).not.toHaveBeenCalled()
+
+      quote.resolve(HOSTED_QUOTE)
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      await user.click(continueButton())
+
+      await waitFor(() =>
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledExactlyOnceWith(
+          destination,
+        ),
+      )
+      expect(useTelemetry()!.trackBillingEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stage: 'started',
+          hosted_checkout_required: true,
+        }),
+      )
     },
   )
+
+  it('keeps the auto top-up choice made while the first quote was loading', async () => {
+    const quote = deferred<Awaited<ReturnType<TopupOperation['quoteTopup']>>>()
+    hoisted.quoteTopup.mockReturnValue(quote.promise)
+    const { user } = renderDialog({ atCheckout: true })
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+    )
+    await user.click(continueButton())
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+
+    quote.resolve(HOSTED_QUOTE)
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+
+    await waitFor(() =>
+      expect(hoisted.cloudTabNavigate).toHaveBeenCalledExactlyOnceWith(
+        TOPUP_PAGE,
+      ),
+    )
+    expect(hoisted.openTopupPurchase).toHaveBeenCalledExactlyOnceWith(
+      5000,
+      expect.any(AbortSignal),
+      {
+        threshold_credits: 1000,
+        target_credits: 11_550,
+        monthly_budget_cents: null,
+      },
+    )
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+  })
 
   it.for(['desktop', 'flag off', 'blocked popup', 'no payment configuration'])(
     'keeps taxed enrollment on the same purchase with %s',

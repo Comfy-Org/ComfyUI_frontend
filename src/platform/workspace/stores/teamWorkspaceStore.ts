@@ -28,6 +28,7 @@ import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQuery
 import {
   NoWorkspaceAccessError,
   WorkspaceApiError,
+  isAccountScheduledForDeletion,
 } from '@/platform/remote/ingest/ingestApiError'
 import {
   clearWorkflowRestoreState,
@@ -258,6 +259,7 @@ function initRetryDelay(
   sessionRevokedRetries: number,
 ): number | null {
   if (attempt >= MAX_INIT_RETRIES) return null
+  if (isAccountScheduledForDeletion(error)) return null
   if (!(error instanceof SessionRevokedError)) {
     return BASE_RETRY_DELAY_MS * Math.pow(2, attempt)
   }

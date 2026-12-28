@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "مرور قالب‌ها"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "تبدیل نودهای Set/Get به پیوندهای نام‌دار"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "کپی"
   },

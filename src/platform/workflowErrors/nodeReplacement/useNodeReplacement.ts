@@ -4,6 +4,7 @@ import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -226,7 +227,7 @@ function assignMappedInputs(
   const assigned: WidgetAssignment[] = []
   function assign(name: string, value: unknown) {
     const widget = newNode.widgets?.find((w) => w.name === name)
-    if (!widget) return
+    if (!widget || !holdsWidgetValue(widget)) return
     try {
       widget.value = value as TWidgetValue
       assigned.push({ name, value: widget.value })

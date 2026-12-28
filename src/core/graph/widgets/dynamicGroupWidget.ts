@@ -1,4 +1,5 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
@@ -237,12 +238,7 @@ export function dynamicGroupWidget(
         continue
       const name = newPrefix + widget.name.slice(oldPrefix.length)
       widget.name = name
-      if (
-        widget.name === name &&
-        widget.serialize !== false &&
-        widget.type !== 'button' &&
-        widget.widgetId
-      )
+      if (widget.name === name && holdsWidgetValue(widget) && widget.widgetId)
         store.announceValue(widget.widgetId)
     }
   }
@@ -376,12 +372,7 @@ export function dynamicGroupWidget(
 
   function announceAddedValues(existing: Set<IBaseWidget>) {
     for (const widget of node.widgets ?? []) {
-      if (
-        !existing.has(widget) &&
-        widget.serialize !== false &&
-        widget.type !== 'button' &&
-        widget.widgetId
-      )
+      if (!existing.has(widget) && holdsWidgetValue(widget) && widget.widgetId)
         store.announceValue(widget.widgetId)
     }
   }

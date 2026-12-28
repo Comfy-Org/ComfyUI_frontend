@@ -985,6 +985,36 @@ describe('ChangeTracker', () => {
         )
       })
 
+      it('keeps mutable widget and property data isolated when consecutive edits reuse text', async () => {
+        const initial = createState(1)
+        initial.nodes[0].widgets_values = ['prompt', 'first']
+        initial.nodes[0].properties = { metadata: { label: 'caption' } }
+        const live = structuredClone(initial)
+        const tracker = createTracker(structuredClone(initial))
+        mockCanvasState(live)
+
+        live.nodes[0].pos = [20, 40]
+        tracker.captureCanvasState()
+        const moved = structuredClone(live)
+
+        live.nodes[0].widgets_values = ['prompt', 'second']
+        tracker.captureCanvasState()
+        live.nodes[0].properties.title = 'late'
+        await vi.advanceTimersByTimeAsync(50)
+
+        expect(tracker.activeState).toEqual(live)
+        const active = tracker.activeState.nodes[0]
+        assert(Array.isArray(active.widgets_values))
+        active.widgets_values[0] = 'edited'
+        const metadata = active.properties.metadata
+        assert(metadata && typeof metadata === 'object' && 'label' in metadata)
+        metadata.label = 'edited'
+
+        expect(tracker.undoQueue).toEqual([initial, moved])
+        expect(live.nodes[0].widgets_values).toEqual(['prompt', 'second'])
+        expect(live.nodes[0].properties.metadata).toEqual({ label: 'caption' })
+      })
+
       it('squashes late serialized updates into the captured state', async () => {
         const initial = createState(1)
         const changed = structuredClone(initial)
@@ -1830,6 +1860,58 @@ describe('ChangeTracker', () => {
       })
     })
 
+    it.for(['undo', 'redo'] as const)(
+      'keeps the live root graph id when the %s state carries an older one',
+      async (direction) => {
+        const liveId = app.rootGraph.id
+        const restored = {
+          ...createState(1),
+          id: '00000000-0000-4000-8000-0000000000f1',
+        }
+        const tracker = createTracker({ ...createState(2), id: restored.id })
+        const history = { undo: tracker.undoQueue, redo: tracker.redoQueue }
+        history[direction].push(restored)
+
+        await tracker[direction]()
+
+        expect(vi.mocked(app.loadGraphData).mock.lastCall?.[0]).toMatchObject({
+          id: liveId,
+          nodes: restored.nodes,
+        })
+      },
+    )
+
+    it.for(['undo', 'redo'] as const)(
+      'keeps the live root graph id when the %s load resets the tracker to a migrated id',
+      async (direction) => {
+        // A hand-written (non-UUID) root id stays on the live graph, while the
+        // reload resets the tracker through ensureWorkflowId, which swaps in a
+        // fresh UUID.
+        const liveId = app.rootGraph.id
+        const tracker = createTracker({ ...createState(2), id: liveId })
+        const history = { undo: tracker.undoQueue, redo: tracker.redoQueue }
+        history[direction].push({ ...createState(1), id: liveId })
+        vi.mocked(app.loadGraphData).mockImplementationOnce(
+          async (graphData) => {
+            const loaded = graphData as ComfyWorkflowJSON
+            const migrated = {
+              ...loaded,
+              id: '00000000-0000-4000-8000-0000000000f2',
+            }
+            tracker.reset(migrated)
+            mockCanvasState(loaded)
+            return true
+          },
+        )
+        const restores = recordRestores()
+
+        await tracker[direction]()
+
+        expect(tracker.activeState.id).toBe(liveId)
+        expect(restores.map(({ next }) => next.id)).toEqual([liveId])
+      },
+    )
+
     it('announces no restore when the load restores nothing', async () => {
       const tracker = createTracker(createState(2))
       tracker.undoQueue.push(createState(1))
@@ -1858,7 +1940,10 @@ describe('ChangeTracker', () => {
     })
 
     it('keeps Redo after Undo normalizes an interior node size', async () => {
-      const initial = await createSubgraphState()
+      const initial = {
+        ...(await createSubgraphState()),
+        id: app.rootGraph.id,
+      }
       const changed = structuredClone(initial)
       getSubgraphDefinition(changed).nodes[0].widgets_values = [2]
       const normalized = structuredClone(initial)
@@ -2023,7 +2108,10 @@ describe('ChangeTracker', () => {
     })
 
     it('keeps Redo when a late load error follows normalization of an interior node size', async () => {
-      const saved = await createSubgraphState()
+      const saved = {
+        ...(await createSubgraphState()),
+        id: app.rootGraph.id,
+      }
       const changed = structuredClone(saved)
       getSubgraphDefinition(changed).nodes[0].widgets_values = [2]
       const normalized = structuredClone(saved)
@@ -2956,12 +3044,15 @@ describe('ChangeTracker', () => {
       node.addWidget('number', 'width', 512, null)
       node.addWidget('boundingboxes', 'bboxes', [backgroundRegion], null)
       graph.add(node)
-      const initial = stateWith(id, { width: 512, bboxes: [] })
-      const current = stateWith(
-        id,
-        { width: 512, bboxes: [backgroundRegion] },
-        [50, 50],
-      )
+      const staleId = '00000000-0000-4000-8000-0000000000f2'
+      const initial = {
+        ...stateWith(id, { width: 512, bboxes: [] }),
+        id: staleId,
+      }
+      const current = {
+        ...stateWith(id, { width: 512, bboxes: [backgroundRegion] }, [50, 50]),
+        id: staleId,
+      }
       const tracker = new ChangeTracker(
         fromPartial({ path: '/test/background.json', graph }),
         current,
@@ -2989,9 +3080,10 @@ describe('ChangeTracker', () => {
 
       expect(dispatchedEventNames()).not.toContain('graphChanged')
       expectAutoQueueGraphChangedNotDispatched()
-      expect(tracker.activeState).toEqual(
-        stateWith(id, { width: 512, bboxes: [backgroundRegion] }),
-      )
+      expect(tracker.activeState).toEqual({
+        ...stateWith(id, { width: 512, bboxes: [backgroundRegion] }),
+        id: graph.id,
+      })
       expect([
         histories.canUndo(liveScope),
         histories.canUndo(removedScope),

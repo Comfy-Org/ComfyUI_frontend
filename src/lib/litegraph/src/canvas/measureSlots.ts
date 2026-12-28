@@ -6,7 +6,7 @@ import type {
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { isInRectangle } from '@/lib/litegraph/src/measure'
-import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 
 export function getNodeInputOnPos(
   node: LGraphNode,
@@ -16,11 +16,13 @@ export function getNodeInputOnPos(
   const { inputs } = node
 
   for (const [index, input] of inputs.entries()) {
-    if (isHiddenAutogrowGroupInput(node, input)) continue
+    if (isHiddenInputSlot(node, input)) continue
     const pos = node.getInputPos(index)
 
     const nameLength =
-      input.label?.length ?? input.localized_name?.length ?? input.name.length
+      input.label?.length ??
+      input.localized_name?.length ??
+      (input.name as string | undefined)?.length
     const width = 20 + (nameLength || 3) * 7
 
     if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, width, 20)) {

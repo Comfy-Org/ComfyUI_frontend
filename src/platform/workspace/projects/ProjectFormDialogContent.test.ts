@@ -211,6 +211,9 @@ describe('ProjectFormDialogContent create', () => {
         { ...projectAsOwner, id: 'p-3', name: 'Untitled 3' },
       ],
       projects_in_use: true,
+      can_run_in_default_project: true,
+      members_run_in_default_project: true,
+      can_change_members_run_in_default_project: true,
       quota: listProjectsByRole.owner.quota,
     })
     await useProjectsStore().load()

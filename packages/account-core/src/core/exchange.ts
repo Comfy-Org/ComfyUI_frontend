@@ -7,7 +7,10 @@
  * one). Cancelable by the caller's signal and bounded by a timeout, which
  * the production store's timer-scheduled callers did not need.
  */
-import { zExchangeTokenResponse } from '@comfyorg/ingest-types/zod'
+import {
+  zErrorResponse,
+  zExchangeTokenResponse,
+} from '@comfyorg/ingest-types/zod'
 
 import { clockSkewMs } from './serverClock'
 import type {
@@ -31,6 +34,7 @@ function codeForResponse(status: number): SessionErrorCode {
 }
 
 const MAX_REPORTED_ISSUE_PATHS = 5
+const DROPPED_REQUEST_RETRY_DELAY_MS = 1000
 
 function unusableBody(
   httpStatus: number,
@@ -55,7 +59,19 @@ function schemaIssuePaths(
   return [...new Set(paths)].slice(0, MAX_REPORTED_ISSUE_PATHS).join(',')
 }
 
-type Refusal = Pick<SessionFailure, 'code' | 'organizationId'>
+type Refusal = Pick<
+  SessionFailure,
+  'code' | 'organizationId' | 'accountScheduledForDeletion'
+>
+
+const ACCOUNT_SCHEDULED_FOR_DELETION = 'Account has been scheduled for deletion'
+
+function isAccountScheduledForDeletionRefusal(body: unknown): boolean {
+  return (
+    zErrorResponse.safeParse(body).data?.message ===
+    ACCOUNT_SCHEDULED_FOR_DELETION
+  )
+}
 
 /** Only a 403's body is read: it tells an SSO refusal from any other. */
 async function refusalFor(
@@ -69,6 +85,9 @@ async function refusalFor(
     body = await abortable(response.json(), signal)
   } catch {
     return { code }
+  }
+  if (isAccountScheduledForDeletionRefusal(body)) {
+    return { code, accountScheduledForDeletion: true }
   }
   if (!isSsoRequiredRefusal(response.status, body)) return { code }
   const organizationId = ssoRequiredOrganizationId(body)
@@ -98,6 +117,31 @@ export function abortable<T>(
       },
     )
   })
+}
+
+async function retryOnceIfDropped(
+  send: () => Promise<Response>,
+  signal: AbortSignal,
+  isStillWanted: () => boolean,
+): Promise<Response> {
+  try {
+    return await send()
+  } catch (error) {
+    if (signal.aborted || !(error instanceof TypeError)) {
+      return Promise.reject(error)
+    }
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
+    const retryDelay = new Promise<void>((resolve) => {
+      retryTimer = setTimeout(resolve, DROPPED_REQUEST_RETRY_DELAY_MS)
+    })
+    try {
+      await abortable(retryDelay, signal)
+    } finally {
+      clearTimeout(retryTimer)
+    }
+    if (!isStillWanted()) return Promise.reject(error)
+    return send()
+  }
 }
 
 function credentialFromBody(
@@ -150,13 +194,23 @@ export interface ExchangeRequest {
   readonly signal: AbortSignal | undefined
   readonly timeoutMs: number
   readonly now: () => number
+  /** Asked before a retry: false once a sign-out or newer mint replaced this one. */
+  readonly isStillWanted: () => boolean
 }
 
 export async function exchangeToken(
   user: AccountUser,
   request: ExchangeRequest,
 ): Promise<SessionResult> {
-  const { exchangeUrl, body, fetchImpl, signal, timeoutMs, now } = request
+  const {
+    exchangeUrl,
+    body,
+    fetchImpl,
+    signal,
+    timeoutMs,
+    now,
+    isStillWanted,
+  } = request
   if (signal?.aborted) {
     return { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
   }
@@ -185,7 +239,7 @@ export async function exchangeToken(
 
     let response: Response
     try {
-      response = await fetchImpl(exchangeUrl, {
+      const init: RequestInit = {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${idToken}`,
@@ -193,7 +247,12 @@ export async function exchangeToken(
         },
         body: JSON.stringify(body),
         signal: controller.signal,
-      })
+      }
+      response = await retryOnceIfDropped(
+        () => fetchImpl(exchangeUrl, init),
+        controller.signal,
+        isStillWanted,
+      )
     } catch {
       return { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
     }

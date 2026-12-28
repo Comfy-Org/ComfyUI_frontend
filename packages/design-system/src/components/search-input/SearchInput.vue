@@ -120,7 +120,8 @@ const modelValue = defineModel<string>({ required: true })
 const inputRef = ref<InstanceType<typeof ComboboxInput> | null>(null)
 
 function focus() {
-  inputRef.value?.$el?.focus()
+  const el: unknown = inputRef.value?.$el
+  if (el instanceof HTMLElement) el.focus()
 }
 
 defineExpose({ focus })

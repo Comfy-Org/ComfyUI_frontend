@@ -291,7 +291,7 @@ describe('useFeatureFlags', () => {
     })
   })
 
-  describe('ssoEnabled', () => {
+  describe.for(['ssoEnabled', 'lineagePanelEnabled'] as const)('%s', (flag) => {
     it.for([
       {
         case: 'missing on cloud',
@@ -312,7 +312,7 @@ describe('useFeatureFlags', () => {
       vi.mocked(distributionTypes).isCloud = cloud
       vi.mocked(api.getServerFeature).mockReturnValue(value)
 
-      expect(useFeatureFlags().flags.ssoEnabled).toBe(expected)
+      expect(useFeatureFlags().flags[flag]).toBe(expected)
     })
 
     it('is false on cloud when feature lookup throws', () => {
@@ -321,7 +321,7 @@ describe('useFeatureFlags', () => {
         throw new Error('feature service unavailable')
       })
 
-      expect(useFeatureFlags().flags.ssoEnabled).toBe(false)
+      expect(useFeatureFlags().flags[flag]).toBe(false)
     })
   })
 

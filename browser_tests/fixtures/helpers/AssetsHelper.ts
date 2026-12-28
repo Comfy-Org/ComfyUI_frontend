@@ -9,6 +9,7 @@ import type {
 import type {
   CreateAssetExportData,
   CreateAssetExportResponse,
+  ExportDownloadUrlResponse,
   JobsListResponse,
   ListAssetsResponse,
 } from '@comfyorg/ingest-types'
@@ -280,6 +281,24 @@ export class AssetsHelper {
     await this.page.route(assetExportRoutePattern, this.assetExportRouteHandler)
 
     return this.assetExportRequests
+  }
+
+  async mockCrossOriginExportDownload(exportName: string): Promise<void> {
+    const url = `https://storage.googleapis.com/comfy-exports/${exportName}`
+    const context = this.page.context()
+
+    await context.route(`**/api/assets/exports/${exportName}`, (route) =>
+      route.fulfill({ json: { url } satisfies ExportDownloadUrlResponse }),
+    )
+    await context.route(url, (route) =>
+      route.fulfill({
+        contentType: 'application/zip',
+        headers: {
+          'Content-Disposition': `attachment; filename="${exportName}"`,
+        },
+        body: 'zip',
+      }),
+    )
   }
 
   async mockJobDetail(jobId: string, detail: JobDetail): Promise<void> {

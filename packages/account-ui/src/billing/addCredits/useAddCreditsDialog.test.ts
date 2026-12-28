@@ -118,6 +118,15 @@ describe('addCreditsClientPorts', () => {
   })
 })
 
+async function continueOnceQuoted(
+  dialog: ReturnType<typeof useAddCreditsDialog>,
+) {
+  await vi.waitFor(() =>
+    expect(dialog.amountView.value?.canContinue).toBe(true),
+  )
+  await dialog.continueToCheckout()
+}
+
 describe('useAddCreditsDialog', () => {
   it('ignores an auto top-up offer read that settles after its scope is disposed', async () => {
     let landed = () => {}
@@ -146,7 +155,7 @@ describe('useAddCreditsDialog', () => {
       }),
     )
     assert(dialog)
-    await dialog.continueToCheckout()
+    await continueOnceQuoted(dialog)
     await vi.waitFor(() =>
       expect(dialog.state.value.step).toBe('checkout_opened'),
     )
@@ -188,7 +197,7 @@ describe('a single-use checkout', () => {
   it('creates none while the browser blocks the tab, and never keeps its URL', async () => {
     const { dialog, createCheckout } = singleUseDialog([null])
 
-    await dialog.continueToCheckout()
+    await continueOnceQuoted(dialog)
 
     expect(createCheckout).not.toHaveBeenCalled()
     expect(dialog.state.value).toStrictEqual({
@@ -205,7 +214,7 @@ describe('a single-use checkout', () => {
       null,
       { navigate, close: () => {} },
     ])
-    await dialog.continueToCheckout()
+    await continueOnceQuoted(dialog)
 
     await dialog.reopenCheckout()
 
@@ -272,7 +281,7 @@ describe('the payment watch', () => {
       singleUseCheckout: false,
     })
 
-    await dialog.continueToCheckout()
+    await continueOnceQuoted(dialog)
     expect(checkoutOpened).toHaveBeenCalledOnce()
 
     await dialog.reopenCheckout()
@@ -291,7 +300,7 @@ describe('the payment watch', () => {
       tabs: [tab(), null, tab()],
       checkouts: [OPENED, { status: 'error', refusal: FAILED }],
     })
-    await dialog.continueToCheckout()
+    await continueOnceQuoted(dialog)
     await dialog.reopenCheckout()
     expect(dialog.state.value.step).toBe('checkout_blocked')
 
@@ -314,7 +323,7 @@ describe('the payment watch', () => {
       checkouts: [OPENED, OPENED],
       owns: () => owns,
     })
-    await dialog.continueToCheckout()
+    await continueOnceQuoted(dialog)
     land()
     await vi.waitFor(() =>
       expect(dialog.state.value.step).toBe('checkout_opened'),

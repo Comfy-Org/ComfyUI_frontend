@@ -1,5 +1,7 @@
 <template>
-  <main class="mx-auto flex min-h-screen max-w-lg flex-col justify-center p-6">
+  <main
+    class="mx-auto flex min-h-screen max-w-lg flex-col justify-center p-6 max-sm:pt-16"
+  >
     <OAuthConsentAccountSignIn
       v-if="challenge?.account_sign_in"
       :client-name="challenge.client_display_name"

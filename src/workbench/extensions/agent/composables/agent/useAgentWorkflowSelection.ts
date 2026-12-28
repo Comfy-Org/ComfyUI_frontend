@@ -83,7 +83,10 @@ function restorationOutcomeFor(
   row: CloudWorkflowRow,
   target: ComfyWorkflow | null,
   startupTabRestoreSettled: boolean,
+  targetFollowsSaveAs = false,
 ): RestorationOutcome {
+  if (row === 'gone' && targetFollowsSaveAs)
+    return { outcome: 'open', target, skipExactPath: true }
   if (row === 'gone')
     return {
       outcome: 'deleted',
@@ -193,10 +196,34 @@ function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
   return declaredModels
 }
 
+const zSubgraphSlotId = z.guid()
+const SUBGRAPH_SLOT_ID_STAND_IN = '00000000-0000-4000-8000-000000000000'
+
+function subgraphSlots(draft: unknown): DraftRecord[] {
+  return draftGraphs(draft)
+    .flatMap((graph, index) => [
+      ...(index === 0 ? [] : [graph]),
+      ...records(graph.subgraphs),
+    ])
+    .flatMap((holder) => [holder.inputs, holder.outputs].flatMap(records))
+}
+
+function setAsideSubgraphSlotIds(draft: DraftRecord): Map<number, string> {
+  const slotIds = new Map<number, string>()
+  subgraphSlots(draft).forEach((slot, index) => {
+    if (typeof slot.id !== 'string' || slot.id === '') return
+    if (zSubgraphSlotId.safeParse(slot.id).success) return
+    slotIds.set(index, slot.id)
+    slot.id = SUBGRAPH_SLOT_ID_STAND_IN
+  })
+  return slotIds
+}
+
 function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
   const draft = structuredClone(content)
   fillSparseNodes(draft)
   const declaredModels = setAsideDeclaredModels(draft)
+  const slotIds = setAsideSubgraphSlotIds(draft)
   const parsed = (
     draft.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
   ).safeParse(draft)
@@ -204,6 +231,10 @@ function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
   modelHolders(parsed.data).forEach((holder, index) => {
     const models = declaredModels.get(index)
     if (models !== undefined) holder.models = models
+  })
+  subgraphSlots(parsed.data).forEach((slot, index) => {
+    const id = slotIds.get(index)
+    if (id !== undefined) slot.id = id
   })
   return parsed.data
 }
@@ -226,11 +257,11 @@ export function useAgentWorkflowSelection({
   const toast = useToast()
   const {
     refreshCloudWorkflowIds,
-    cloudIdFor,
+    ownCloudIdFor,
     lookUpSavedCloudId,
     cloudWorkflowName,
     nextSaveFilename,
-    boundOrOpenWorkflowFor,
+    chatWorkflowFor,
     cachedOpenWorkflowFor,
     storedWorkflowFor,
     savedWorkflowAtPath,
@@ -240,7 +271,7 @@ export function useAgentWorkflowSelection({
     serverWorkflowContent,
   } = resolver
   const editableWorkflowId = computed(() =>
-    selectedTarget.value ? cloudIdFor(selectedTarget.value) : undefined,
+    selectedTarget.value ? ownCloudIdFor(selectedTarget.value) : undefined,
   )
   let composerContextGeneration = 0
 
@@ -268,7 +299,7 @@ export function useAgentWorkflowSelection({
       if (isCurrent()) warnWorkflowSelectionFailed(detail)
       return undefined
     }
-    const needsSave = () => tab.isTemporary && cloudIdFor(tab) === undefined
+    const needsSave = () => tab.isTemporary && ownCloudIdFor(tab) === undefined
     try {
       if (needsSave()) {
         if (!(await refreshCloudWorkflowIds())) return fail()
@@ -284,11 +315,11 @@ export function useAgentWorkflowSelection({
         }
       }
       if (!isCurrent()) return
-      let workflowId = cloudIdFor(tab)
+      let workflowId = ownCloudIdFor(tab)
       if (workflowId === undefined) {
         if (!(await refreshCloudWorkflowIds())) return fail()
         if (!isCurrent()) return
-        workflowId = cloudIdFor(tab) ?? (await lookUpSavedCloudId(tab))
+        workflowId = ownCloudIdFor(tab) ?? (await lookUpSavedCloudId(tab))
         if (!isCurrent()) return
       }
       if (workflowId === undefined) warnWorkflowUnavailable()
@@ -311,6 +342,19 @@ export function useAgentWorkflowSelection({
   function rekeySavingReference(from: string, to: string): void {
     if (savingReferenceDraftKey.value === from)
       savingReferenceDraftKey.value = to
+  }
+
+  /**
+   * A Save As copy carries its source's chat under the source's ID until it is
+   * confirmed. Rebinding its path to its own ID would drop that record.
+   */
+  function carriesSourceChat(tab: ComfyWorkflow, workflowId: string): boolean {
+    const carried = bindingStore.workflowIdFor(tab.path)
+    return (
+      carried !== undefined &&
+      carried !== workflowId &&
+      bindingStore.followsSaveAs(carried)
+    )
   }
 
   async function onSelectWorkflowReference(
@@ -341,7 +385,8 @@ export function useAgentWorkflowSelection({
         workflowReferences.value.some(({ id }) => id === workflowId)
       )
         return undefined
-      bindingStore.bind(workflowId, tab.path)
+      if (!carriesSourceChat(tab, workflowId))
+        bindingStore.bind(workflowId, tab.path)
       return {
         id: workflowId,
         name: cloudWorkflowName(tab),
@@ -384,10 +429,12 @@ export function useAgentWorkflowSelection({
       )
     const row = await cloudWorkflowRow(workflowId)
     if (!isCurrent()) return { outcome: 'superseded' }
+    const owner = localOwnerFor(workflowId)
     return restorationOutcomeFor(
       row,
-      localOwnerFor(workflowId),
+      owner,
       startupTabRestoreSettled,
+      followsSaveAsCopy(workflowId, owner),
     )
   }
 
@@ -400,7 +447,12 @@ export function useAgentWorkflowSelection({
     if (!isCurrent()) return { outcome: 'superseded' }
     const owner = localOwnerFor(workflowId)
     if (owner !== null || row === 'gone')
-      return restorationOutcomeFor(row, owner, startupTabRestoreSettled)
+      return restorationOutcomeFor(
+        row,
+        owner,
+        startupTabRestoreSettled,
+        followsSaveAsCopy(workflowId, owner),
+      )
     if (typeof row === 'string')
       return {
         outcome: 'deleted',
@@ -416,7 +468,18 @@ export function useAgentWorkflowSelection({
   }
 
   function localOwnerFor(workflowId: string): ComfyWorkflow | null {
-    return boundOrOpenWorkflowFor(workflowId) ?? storedWorkflowFor(workflowId)
+    return chatWorkflowFor(workflowId) ?? storedWorkflowFor(workflowId)
+  }
+
+  function followsSaveAsCopy(
+    workflowId: string,
+    target: ComfyWorkflow | null,
+  ): boolean {
+    return (
+      target !== null &&
+      bindingStore.followsSaveAs(workflowId) &&
+      bindingStore.tabPathFor(workflowId) === target.path
+    )
   }
 
   async function startupTabsRestored(
@@ -482,7 +545,11 @@ export function useAgentWorkflowSelection({
     skipExactPath = false,
   ): Promise<WorkflowRestoration> {
     try {
-      if (!skipExactPath && !target?.isTemporary) {
+      if (
+        !skipExactPath &&
+        !target?.isTemporary &&
+        !followsSaveAsCopy(workflowId, target)
+      ) {
         const exact = await exactPathRestoration(workflowId, isCurrent, source)
         if (exact.outcome === 'complete') return exact.restoration
         target = exact.target

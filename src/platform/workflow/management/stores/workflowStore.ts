@@ -84,6 +84,7 @@ import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
 import type {
   SyncWorkflowsOutcome,
   WorkflowRenameResult,
+  WorkflowSavedAsEvent,
   WorkflowStore,
 } from './workflowStoreTypes'
 export { ComfyWorkflow, type LoadedComfyWorkflow }
@@ -232,6 +233,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
             versionContent.version,
           ),
           loadedVersion: versionContent.version,
+          versionId: versionContent.id,
         })
       }
       return {
@@ -242,19 +244,25 @@ export const useWorkflowStore = defineStore('workflow', () => {
     async saveRemote(workflow, state, content) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (meta) {
+        const savingTracker = workflow.changeTracker
         const saved = await projectWorkflowsApi.saveVersion(meta.id, {
           base_version: meta.loadedVersion ?? meta.latestVersion,
           workflow_json: state,
         })
         const current = getProjectWorkflowMeta(workflow.instanceId)
         if (current) {
+          const savedContentStillLoaded =
+            workflow.changeTracker === savingTracker
           setProjectWorkflowMeta(workflow.instanceId, {
             ...current,
             latestVersion: Math.max(
               current.latestVersion,
               saved.latest_version,
             ),
-            loadedVersion: saved.latest_version,
+            ...(savedContentStillLoaded && {
+              loadedVersion: saved.latest_version,
+              versionId: saved.id,
+            }),
           })
         }
         return {
@@ -515,6 +523,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
         size: -1,
       })
     workflow.initialMode = existingWorkflow.initialMode
+    workflow.searchId = existingWorkflow.searchId
+    workflow.searchSessionId = existingWorkflow.searchSessionId
+    workflow.templateName = existingWorkflow.templateName
     workflow.originalContent = workflow.content = JSON.stringify(state)
     workflowLookup.value[workflow.path] = workflow
     return workflow
@@ -628,6 +639,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         setProjectWorkflowMeta(workflow.instanceId, {
           ...meta,
           loadedVersion: undefined,
+          versionId: undefined,
         })
       }
       workflow.isModified = false
@@ -776,6 +788,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       delete_restorable: row.delete_restorable,
       latestVersion: row.latest_version,
       loadedVersion: previousMeta?.loadedVersion,
+      versionId: previousMeta?.versionId,
     })
     return versionChanged
   }
@@ -812,6 +825,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       setProjectWorkflowMeta(existing.instanceId, {
         ...meta,
         loadedVersion: undefined,
+        versionId: undefined,
       })
     }
     existing.unload()
@@ -1103,6 +1117,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** A filesystem operation is currently in progress (e.g. save, rename, delete) */
   const isBusy = ref<boolean>(false)
   const workflowRenamed = createEventHook<ComfyWorkflow>()
+  const workflowSavedAs = createEventHook<WorkflowSavedAsEvent>()
   const userActivation = createEventHook<ComfyWorkflow>()
   function reportActivationError(error: unknown) {
     return reportError(error, {
@@ -1420,6 +1435,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     isPathClaimable,
     renameWorkflow,
     onWorkflowRenamed: workflowRenamed.on,
+    onWorkflowSavedAs: workflowSavedAs.on,
+    /** Announces that `target` is the file Save As made from `source`. */
+    reportSavedAs: (source: ComfyWorkflow, target: ComfyWorkflow) =>
+      void workflowSavedAs.trigger({ source, target }),
     onWorkflowForgotten: workflowForgotten.on,
     onUserActivation: (listener: (workflow: ComfyWorkflow) => unknown) =>
       userActivation.on(async (workflow) => {

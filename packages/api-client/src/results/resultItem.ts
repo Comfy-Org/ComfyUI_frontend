@@ -103,10 +103,15 @@ export function resultItemHtmlAudioType(
   return undefined
 }
 
-const IMAGE_COMPARE_INPUT_COPY_KEYS = new Set(['a_images', 'b_images'])
+const INPUT_COPY_KEYS = new Set([
+  'a_images',
+  'b_images',
+  'background_images',
+  'input_images',
+])
 
 export function resultItemSupportsPreview(item: AugmentedResultItem): boolean {
-  if (IMAGE_COMPARE_INPUT_COPY_KEYS.has(item.mediaType)) return false
+  if (INPUT_COPY_KEYS.has(item.mediaType)) return false
   return (
     isImageResult(item) ||
     isVideoResult(item) ||

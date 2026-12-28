@@ -24,9 +24,6 @@ on:
     # Nightly PATCH bump on main (proposal PR only; a patch bump never triggers
     # a release-branch cut). 00:00 UTC ≈ 4:00 PM PST / 5:00 PM PDT the prior day.
     - cron: '0 0 * * *'
-    # Weekly RC cut: MINOR bump on main every Monday 20:00 UTC (noon PST /
-    # 13:00 PDT), aligned with the release freeze in release-weekly-comfyui.yaml.
-    - cron: '0 20 * * 1'
 
 concurrency:
   group: release-version-bump-${{ github.event.inputs.branch || 'main' }}
@@ -47,9 +44,6 @@ jobs:
         id: prepared-inputs
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          # Cron expression that triggered a scheduled run; empty for other events.
-          SCHEDULE: ${{ github.event.schedule }}
           RAW_VERSION_TYPE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version_type || '' }}
           RAW_PRE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.pre_release || '' }}
           RAW_BRANCH: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.branch || '' }}
@@ -58,13 +52,6 @@ jobs:
           VERSION_TYPE="$RAW_VERSION_TYPE"
           PRE_RELEASE="$RAW_PRE_RELEASE"
           TARGET_BRANCH="$RAW_BRANCH"
-          WEEKLY_CUT='false'
-
-          if [[ "$EVENT_NAME" == "schedule" && "$SCHEDULE" == '0 20 * * 1' ]]; then
-            VERSION_TYPE='minor'
-            TARGET_BRANCH='main'
-            WEEKLY_CUT='true'
-          fi
 
           if [[ -z "$VERSION_TYPE" ]]; then
             VERSION_TYPE='patch'
@@ -82,7 +69,6 @@ jobs:
             echo "pre_release=$PRE_RELEASE"
             echo "branch=$TARGET_BRANCH"
             echo "branch_slug=$BRANCH_SLUG"
-            echo "weekly_cut=$WEEKLY_CUT"
           } >> "$GITHUB_OUTPUT"
 
       - name: Close stale nightly version bump PRs
@@ -102,13 +88,6 @@ jobs:
 
             for (const pr of prs) {
               if (!pr.head?.ref?.startsWith(prefix)) {
-                continue
-              }
-
-              // The scheduled minor RC cut is also a `version-bump-*` PR, but
-              // it must survive until it auto-merges and cuts the release
-              // branches. Never close the PR carrying the weekly-cut marker.
-              if (pr.labels?.some((label) => label.name === 'weekly-release-cut')) {
                 continue
               }
 
@@ -221,7 +200,6 @@ jobs:
           echo "capitalised=${CAPITALISED_TYPE@u}" >> "$GITHUB_OUTPUT"
 
       - name: Create Pull Request
-        id: cpr
         uses: peter-evans/create-pull-request@15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 # v8.1.2
         with:
           token: ${{ secrets.PR_GH_TOKEN }}
@@ -231,38 +209,10 @@ jobs:
             ${{ steps.capitalised.outputs.capitalised }} version increment to ${{ steps.bump-version.outputs.NEW_VERSION }}
 
             **Base branch:** `${{ steps.prepared-inputs.outputs.branch }}`
-          # Shared `version-bump-*` prefix (same as nightly bumps and the former
-          # manual minor bumps) so the weekly cut keeps the existing release CI
-          # treatment (Chromatic in ci-tests-storybook.yaml, i18n-update-core.yaml).
+          # Shared `version-bump-*` prefix keeps the release CI treatment
+          # (Chromatic in ci-tests-storybook.yaml, i18n-update-core.yaml).
           # The base slug after the prefix keeps heads unique per base branch
           # while every `startsWith('version-bump-')` filter still matches.
-          # The `weekly-release-cut` marker label — added here for scheduled cuts —
-          # is what exempts it from the stale-PR closer above.
           branch: version-bump-${{ steps.prepared-inputs.outputs.branch_slug }}-${{ steps.bump-version.outputs.NEW_VERSION }}
           base: ${{ steps.prepared-inputs.outputs.branch }}
-          labels: ${{ steps.prepared-inputs.outputs.weekly_cut == 'true' && 'Release,weekly-release-cut' || 'Release' }}
-
-      - name: Enable auto-merge for scheduled RC cut PR
-        # Only the scheduled minor bump. Native auto-merge makes the PR merge
-        # (and thus fire release-branch-create.yaml) as soon as its required checks
-        # pass and it clears main's merge queue — no manual merge click and no
-        # manual branch creation.
-        #
-        # Requires the repo-level "Allow auto-merge" setting to be ON, and main's
-        # ProtectMain ruleset still requires one CODEOWNERS approval that the
-        # comfy-pr-bot token (write, not admin) cannot bypass. See PR description
-        # for the one-time settings/approval prerequisites.
-        if: >-
-          steps.prepared-inputs.outputs.weekly_cut == 'true' &&
-          steps.cpr.outputs.pull-request-number
-        env:
-          GH_TOKEN: ${{ secrets.PR_GH_TOKEN }}
-          PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
-        run: |
-          set -euo pipefail
-          # Fail loudly if auto-merge cannot be armed: the PR exists but the cut
-          # would silently never happen, so surface it instead of swallowing it.
-          if ! gh pr merge "$PR_NUMBER" --auto --squash; then
-            echo "::error::Could not enable auto-merge for PR #$PR_NUMBER. The weekly RC cut will NOT proceed until this PR merges. Enable auto-merge / merge it manually, and confirm the repo 'Allow auto-merge' setting is on."
-            exit 1
-          fi
+          labels: Release

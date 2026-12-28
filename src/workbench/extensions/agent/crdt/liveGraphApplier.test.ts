@@ -16,8 +16,9 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { NodeAddSource } from '@comfyorg/telemetry/types'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { isPlainObject } from 'es-toolkit'
+import { isPlainObject, omit } from 'es-toolkit'
 import {
   assert,
   beforeEach,
@@ -30,6 +31,7 @@ import {
 import * as Y from 'yjs'
 
 import { markDynamicGroupController } from '@/core/graph/widgets/dynamicGroupDiagnostics'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
@@ -49,6 +51,12 @@ import {
   createTestSubgraphData,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import {
+  hideInput,
+  isInputHidden,
+  showInput,
+} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { getCurrentNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useLitegraphService } from '@/services/litegraphService'
 
 import { followedDoc } from './__fixtures__/followedDoc'
@@ -125,6 +133,16 @@ class TestOverflowWidgets extends LGraphNode {
   }
 }
 
+class TestSeededOverflow extends LGraphNode {
+  constructor() {
+    super('Test Seeded Overflow')
+    this.addWidget('number', 'known', 10, () => {})
+    const seed = this.addWidget('number', 'seed', 0, () => {})
+    addValueControlWidget(this, seed, 'fixed')
+    this.serialize_widgets = true
+  }
+}
+
 class TestPlainWidgets extends LGraphNode {
   constructor() {
     super('Test Plain Widgets')
@@ -143,6 +161,42 @@ class TestPromptOnlyWidgets extends LGraphNode {
     this.addWidget('number', 'saved', 11, () => {})
     this.serialize_widgets = true
   }
+}
+
+function addReferenceImageWidgets(node: LGraphNode) {
+  for (let index = 0; index < 20; index++) {
+    node.addWidget(
+      'number',
+      `model.reference_images.image_${index}.control_after_generate`,
+      index,
+      () => {},
+    )
+  }
+}
+
+function addTwoPromotedWidgets(graph: LGraph) {
+  const subgraph = createTestSubgraph({
+    rootGraph: graph,
+    inputs: [
+      { name: 'first', type: 'number' },
+      { name: 'second', type: 'number' },
+    ],
+  })
+  const interior = new LGraphNode('Interior')
+  for (const name of ['first', 'second']) {
+    const input = interior.addInput(name, 'number')
+    input.widget = { name }
+    interior.addWidget('number', name, 1, () => {})
+  }
+  subgraph.add(interior)
+  for (const input of interior.inputs) {
+    subgraph.inputNode.slots
+      .find((slot) => slot.name === input.name)
+      ?.connect(input, interior)
+  }
+  const host = createTestSubgraphNode(subgraph, { id: 100 })
+  graph.add(host)
+  return host
 }
 
 function addWideDiagnosticWidgets(node: LGraphNode): void {
@@ -448,6 +502,9 @@ const CATALOG: WidgetCatalog = {
     TestDefinedSource: { widget_order: [] },
     TestConstructorThrows: { widget_order: ['control_after_generate'] },
     TestOverflowWidgets: { widget_order: ['known'] },
+    TestSeededOverflow: {
+      widget_order: ['known', 'seed', 'control_after_generate'],
+    },
     [TEST_OVERFLOW_LONG_TYPE]: { widget_order: ['known'] },
     TestPlainWidgets: { widget_order: ['known'] },
     TestPromptOnlyWidgets: { widget_order: ['prompt', 'saved'] },
@@ -532,6 +589,7 @@ beforeEach(() => {
   LiteGraph.registerNodeType('TestConstructorThrows', TestConstructorThrows)
   LiteGraph.registerNodeType('TestDefinedSource', TestDefinedSource)
   LiteGraph.registerNodeType('TestOverflowWidgets', TestOverflowWidgets)
+  LiteGraph.registerNodeType('TestSeededOverflow', TestSeededOverflow)
   LiteGraph.registerNodeType(TEST_OVERFLOW_LONG_TYPE, TestOverflowWidgets)
   LiteGraph.registerNodeType('TestPlainWidgets', TestPlainWidgets)
   LiteGraph.registerNodeType('TestPromptOnlyWidgets', TestPromptOnlyWidgets)
@@ -569,6 +627,7 @@ beforeEach(() => {
   >({ inputs: { mode: dynamicCombo } })
   for (const nodeType of [
     TestOverflowWidgets,
+    TestSeededOverflow,
     TestGrowingWidgets,
     TestPromptOnlyGrowingWidgets,
     TestTwoGrowing,
@@ -647,6 +706,38 @@ beforeEach(() => {
 })
 
 describe('LiveGraphApplier', () => {
+  it.for([
+    { live: true, expected: 'agent_live_turn' },
+    { live: false, expected: 'unknown' },
+  ] as const)(
+    'tags an applied node add as $expected when live turn is $live',
+    ({ live, expected }) => {
+      const { graph, doc, collector, applier } = setup({
+        nodes: [
+          {
+            id: 1,
+            type: 'TestPlainWidgets',
+            pos: [0, 0],
+            size: [210, 100],
+            widgets_values: [11],
+          },
+        ],
+        links: [],
+      })
+      const sources: NodeAddSource[] = []
+      graph.events.addEventListener('node:added', () => {
+        sources.push(getCurrentNodeAddSource())
+      })
+
+      applier.applyChanges(doc, collector.take(), {
+        ...CONTEXT,
+        liveAgentTurn: live,
+      })
+
+      expect(sources).toEqual([expected])
+    },
+  )
+
   it('applies a positional alias on a node without a dynamic combo', () => {
     const { graph, doc, applyCollected, applyEdit } = setup({
       nodes: [
@@ -1634,14 +1725,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const node = graph.getNodeById(toNodeId(1))
     assert.exists(node, 'missing live node')
-    for (let index = 0; index < 20; index++) {
-      node.addWidget(
-        'number',
-        `model.reference_images.image_${index}.control_after_generate`,
-        index,
-        () => {},
-      )
-    }
+    addReferenceImageWidgets(node)
     applyEdit(() => {
       const widgets = nodesMap(doc).get('1')?.get('widgets')
       if (!(widgets instanceof Y.Map)) throw new Error('named storage')
@@ -2302,6 +2386,144 @@ describe('LiveGraphApplier', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it('drops a leaked value-control tail without reporting it', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestSeededOverflow',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'fixed', 'randomize'],
+        },
+      ],
+      links: [],
+    })
+
+    const result = applyCollected()
+
+    expect(
+      graph
+        .getNodeById(toNodeId(1))
+        ?.widgets?.map(({ name, value }) => ({ name, value })),
+    ).toEqual([
+      { name: 'known', value: 11 },
+      { name: 'seed', value: 42 },
+      { name: 'control_after_generate', value: 'fixed' },
+    ])
+    expect(reportError).not.toHaveBeenCalled()
+    expect(result.failureCount).toBe(0)
+  })
+
+  it('reports a control-mode overflow value behind a gap', () => {
+    const { applyCollected, applyEdit, doc } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestSeededOverflow',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'fixed'],
+        },
+      ],
+      links: [],
+    })
+    applyCollected()
+
+    const result = applyEdit(() => {
+      const widgets = nodesMap(doc).get('1')?.get('widgets')
+      assert(widgets instanceof Y.Map)
+      widgets.set('_extra_50', 'randomize')
+    })
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestSeededOverflow) has no widget '_extra_50'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+    expect(result.failureCount).toBe(1)
+  })
+
+  it('reports a control-mode overflow value that is not the terminal suffix', () => {
+    const { applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestSeededOverflow',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'fixed', 'randomize', null],
+        },
+      ],
+      links: [],
+    })
+
+    const result = applyCollected()
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestSeededOverflow) has no widget '_extra_3'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestSeededOverflow) has no widget '_extra_4'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+    expect(result.failureCount).toBe(2)
+  })
+
+  it('still reports a non-control tail on a seeded dynamic combo node', () => {
+    const { applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestSeededOverflow',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'fixed', 7],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestSeededOverflow) has no widget '_extra_3'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+  })
+
+  it('still reports a control-mode tail on a node with no value control', () => {
+    const { applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestOverflowWidgets',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'randomize'],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestOverflowWidgets) has no widget '_extra_2'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+  })
+
   it('reports an out-of-range overflow key on the creation path too', () => {
     const { graph, applyCollected } = setup({
       nodes: [
@@ -2646,7 +2868,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const target = graph.getNodeById(toNodeId(2))
     const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
-    if (!local) throw new Error('local link was not created')
+    assert.exists(local, 'local link was not created')
     expect(graph.links.has(toLinkId(7))).toBe(false)
 
     applier.applyChanges(
@@ -3425,6 +3647,57 @@ describe('LiveGraphApplier', () => {
       )
     })
 
+    it.for(['inputNode', 'outputNode'] as const)(
+      'registers a definition written without its %s',
+      (missing) => {
+        const definition = omit(
+          createTestSubgraphData({ id: OUTER, nodes: [interior('TestSink')] }),
+          [missing],
+        )
+        const { graph, applyCollected } = setup({
+          nodes: [],
+          links: [],
+          definitions: { subgraphs: [definition] },
+        })
+
+        const result = applyCollected()
+
+        expect(result.failureCount).toBe(0)
+        const live = graph.subgraphs.get(OUTER)
+        expect(live?.nodes.map(({ type }) => type)).toEqual(['TestSink'])
+        expect(live?.inputNode.size[0]).toBeGreaterThan(0)
+        expect(live?.outputNode.size[0]).toBeGreaterThan(0)
+        expect(live?.inputNode.pos[0]).toBeLessThan(
+          live?.outputNode.pos[0] ?? 0,
+        )
+      },
+    )
+
+    it.for(['inputNode', 'outputNode'] as const)(
+      'registers a definition whose %s has no bounds',
+      (bare) => {
+        const full = createTestSubgraphData({
+          id: OUTER,
+          nodes: [interior('TestSink')],
+        })
+        const definition = { ...full, [bare]: { id: full[bare].id } }
+        const { graph, applyCollected } = setup({
+          nodes: [],
+          links: [],
+          definitions: { subgraphs: [definition] },
+        })
+
+        const result = applyCollected()
+
+        expect(result.failureCount).toBe(0)
+        const live = graph.subgraphs.get(OUTER)
+        expect(live?.[bare].size[0]).toBeGreaterThan(0)
+        expect(live?.inputNode.pos[0]).toBeLessThan(
+          live?.outputNode.pos[0] ?? 0,
+        )
+      },
+    )
+
     it('does not register a definition that nests a malformed one', () => {
       const unrelated = createTestSubgraphData({
         id: UNRELATED,
@@ -3617,6 +3890,103 @@ describe('LiveGraphApplier', () => {
     )
   })
 
+  it('shows a hidden promoted input on a mounted host when Show clears the last hidden name', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'steps', type: 'number' }],
+    })
+    const interior = new LGraphNode('Interior')
+    const interiorInput = interior.addInput('steps', 'number')
+    interiorInput.widget = { name: 'steps' }
+    interior.addWidget('number', 'steps', 20, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(interiorInput, interior)
+    const host = createTestSubgraphNode(subgraph, { id: 1 })
+    graph.add(host)
+
+    hideInput(host, 'steps')
+    const hiddenProperties = host.serialize().properties
+    showInput(host, 'steps')
+    const shownProperties = host.serialize().properties
+    expect(hiddenProperties?.hiddenInputs).toEqual(['steps'])
+    expect(shownProperties?.hiddenInputs).toBeUndefined()
+
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: Number(host.id), type: host.type, widgets_values: [20] }],
+        links: [],
+      },
+      CATALOG,
+    )
+    collector.take()
+    const docNode = nodesMap(doc).get(String(host.id))
+    assert.exists(docNode, 'host was not seeded')
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    doc.transact(() => docNode.set('properties', hiddenProperties))
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(isInputHidden(host, 'steps')).toBe(true)
+
+    doc.transact(() => docNode.set('properties', shownProperties))
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(isInputHidden(host, 'steps')).toBe(false)
+  })
+
+  it('applies Hide to an input whose cable the same frame removes', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'steps', type: 'number' }],
+    })
+    const interior = new LGraphNode('Interior')
+    const interiorInput = interior.addInput('steps', 'number')
+    interiorInput.widget = { name: 'steps' }
+    interior.addWidget('number', 'steps', 20, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(interiorInput, interior)
+    const host = createTestSubgraphNode(subgraph, { id: 1 })
+    graph.add(host)
+    const source = LiteGraph.createNode('TestSource')
+    assert.exists(source)
+    source.outputs[0].type = 'number'
+    graph.add(source)
+    source.connect(0, host, 0)
+    expect(host.inputs[0].link).not.toBeNull()
+    const linkId = host.inputs[0].link
+
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [
+          { id: Number(host.id), type: host.type, widgets_values: [20] },
+          sourceNode(Number(source.id)),
+        ],
+        links: [
+          [Number(linkId), Number(source.id), 0, Number(host.id), 0, 'number'],
+        ],
+      },
+      CATALOG,
+    )
+    collector.take()
+    const docNode = nodesMap(doc).get(String(host.id))
+    assert.exists(docNode, 'host was not seeded')
+
+    doc.transact(() => {
+      linksMap(doc).delete(String(linkId))
+      docNode.set('properties', { hiddenInputs: ['steps'] })
+    })
+    const result = new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+      doc,
+      collector.take(),
+      CONTEXT,
+    )
+
+    expect(result.failureCount).toBe(0)
+    expect(host.inputs[0].link).toBeNull()
+    expect(isInputHidden(host, 'steps')).toBe(true)
+    expect(host.serialize().properties?.hiddenInputs).toEqual(['steps'])
+  })
+
   describe('a stale document root node that a live subgraph interior now holds', () => {
     function convertedGraph() {
       const graph = new LGraph()
@@ -3664,6 +4034,7 @@ describe('LiveGraphApplier', () => {
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
@@ -3724,6 +4095,7 @@ describe('LiveGraphApplier', () => {
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
@@ -3932,27 +4304,7 @@ describe('LiveGraphApplier', () => {
 
   it('isolates a throwing promoted-widget callback from later widgets in the frame', () => {
     const graph = new LGraph()
-    const subgraph = createTestSubgraph({
-      rootGraph: graph,
-      inputs: [
-        { name: 'first', type: 'number' },
-        { name: 'second', type: 'number' },
-      ],
-    })
-    const interior = new LGraphNode('Interior')
-    for (const name of ['first', 'second']) {
-      const input = interior.addInput(name, 'number')
-      input.widget = { name }
-      interior.addWidget('number', name, 1, () => {})
-    }
-    subgraph.add(interior)
-    for (const input of interior.inputs) {
-      subgraph.inputNode.slots
-        .find((slot) => slot.name === input.name)
-        ?.connect(input, interior)
-    }
-    const host = createTestSubgraphNode(subgraph, { id: 100 })
-    graph.add(host)
+    const host = addTwoPromotedWidgets(graph)
     const first = host.widgets.find(({ name }) => name === 'first')
     const second = host.widgets.find(({ name }) => name === 'second')
     assert.exists(first, 'host widgets were not promoted')
@@ -4281,7 +4633,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const target = graph.getNodeById(toNodeId(2))
     const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
-    if (!local) throw new Error('local link was not created')
+    assert.exists(local, 'local link was not created')
 
     applyEdit(() => {
       linksMap(doc).set('7', [7, 1, 0, 2, 0, 'IMAGE'])
@@ -4337,7 +4689,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const target = graph.getNodeById(toNodeId(2))
     const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
-    if (!local) throw new Error('local link was not created')
+    assert.exists(local, 'local link was not created')
 
     applyEdit(() => {
       nodesMap(doc).get('2')?.delete('inputs')
@@ -4358,7 +4710,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const target = graph.getNodeById(toNodeId(2))
     const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
-    if (!local) throw new Error('local link was not created')
+    assert.exists(local, 'local link was not created')
 
     doc.transact(() => {
       linksMap(doc).set('7', [7, 1, 0, 2, 0, 'IMAGE'])

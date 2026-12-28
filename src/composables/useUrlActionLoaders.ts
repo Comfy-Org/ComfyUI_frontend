@@ -6,6 +6,7 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import { useCreateWorkspaceUrlLoader } from '@/platform/account/composables/useCreateWorkspaceUrlLoader'
 import { useInviteUrlLoader } from '@/platform/account/composables/useInviteUrlLoader'
 import { useAssetsUrlLoader } from '@/platform/assets/composables/useAssetsUrlLoader'
+import { useAssetWorkflowUrlLoader } from '@/platform/assets/composables/useAssetWorkflowUrlLoader'
 import { usePricingTableUrlLoader } from '@/platform/billing/subscription/composables/usePricingTableUrlLoader'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useTopUpUrlLoader } from '@/platform/billing/subscription/composables/useTopUpUrlLoader'
@@ -62,6 +63,7 @@ type UrlActionLoaders = {
   topUpUrlLoader: ReturnType<typeof useTopUpUrlLoader> | null
   settingsUrlLoader: ReturnType<typeof useSettingsUrlLoader> | null
   assetsUrlLoader: ReturnType<typeof useAssetsUrlLoader> | null
+  assetWorkflowUrlLoader: ReturnType<typeof useAssetWorkflowUrlLoader> | null
   localHandoffUrlLoader: ReturnType<typeof useLocalHandoffUrlLoader> | null
 }
 
@@ -451,6 +453,13 @@ function buildUrlActionSteps(
       run: () => loader.loadAssetsFromUrl(),
     })
   }
+  if (loaders.assetWorkflowUrlLoader) {
+    const loader = loaders.assetWorkflowUrlLoader
+    laterSteps.push({
+      failureMessage: 'Failed to open the workflow of a file from URL:',
+      run: () => loader.loadAssetWorkflowFromUrl(),
+    })
+  }
   if (loaders.localHandoffUrlLoader) {
     const loader = loaders.localHandoffUrlLoader
     laterSteps.push({
@@ -553,6 +562,7 @@ function instantiateCloudLoaders(): UrlActionLoaders {
     topUpUrlLoader: useIfCloud(useTopUpUrlLoader),
     settingsUrlLoader: useIfCloud(useSettingsUrlLoader),
     assetsUrlLoader: useIfCloud(useAssetsUrlLoader),
+    assetWorkflowUrlLoader: useIfCloud(useAssetWorkflowUrlLoader),
     localHandoffUrlLoader: useIfCloud(useLocalHandoffUrlLoader),
   }
 }

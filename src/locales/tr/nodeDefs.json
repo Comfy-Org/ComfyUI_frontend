@@ -2018,7 +2018,7 @@
     "inputs": {
       "draft_task_id": {
         "name": "draft_task_id",
-        "tooltip": "Seedance 2.5 Draft modeliyle çalıştırılan bir Seedance 2.5 düğümünün draft_task_id çıktısı veya yapıştırılmış bir taslak görev kimliği. İncelediğiniz taslağı yeniden kullanmak için bu düğümün seed denetimini sabit olarak ayarlayın; aksi takdirde sonraki çalıştırma yeni bir taslak oluşturur. Bir taslak, oluşturulduktan sonra 7 gün boyunca işlenebilir."
+        "tooltip": "Seedance 2.5 Draft modeliyle çalıştırılan bir Seedance düğümünün draft_task_id çıktısı veya yapıştırılmış bir taslak görev kimliği. Bu düğümün seed kontrolünü sabit olarak ayarlayın; aksi takdirde sonraki çalıştırma, incelediğiniz taslağı yeniden kullanmak yerine yeni bir taslak oluşturur. Bir taslak, oluşturulduktan sonra 7 gün boyunca işlenebilir."
       },
       "resolution": {
         "name": "çözünürlük",
@@ -2036,8 +2036,8 @@
     }
   },
   "ByteDance2FirstLastFrameNode": {
-    "description": "Seedance 2.0 kullanarak bir ilk kare görseli ve isteğe bağlı son kare görseli ile video oluşturun.",
-    "display_name": "ByteDance Seedance 2.0 İlk-Son-Kareden Videoya",
+    "description": "İlk kare görüntüsü ve isteğe bağlı son kare görüntüsünden Seedance 2.6, 2.5 veya 2.0 kullanarak video oluşturun.",
+    "display_name": "ByteDance Seedance 2.6 İlk-Son-Kareden Videoya",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturduktan sonra kontrol et"
@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "En yeni model, 30 saniyeye kadar videolar ve 4k ile mp4/mov çıktısı için Seedance 2.5; draft_task_id'si Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai çıktıyı oluşturan hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
+        "tooltip": "En yeni model ve 30 saniyeye kadar 720p ile 4k arası videolar için Seedance 2.6; 30 saniyeye kadar 480p ile 4k arası videolar için Seedance 2.5; draft_task_id çıktısı Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu işleyen hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
       },
       "model_duration": {
         "name": "süre"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "En yeni model, 30 saniyeye kadar videolar ve 4k ile mp4/mov çıktısı için Seedance 2.5; draft_task_id'si Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai çıktıyı oluşturan hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
+        "tooltip": "En yeni model ve 30 saniyeye kadar 720p ile 4k arası videolar için Seedance 2.6; 30 saniyeye kadar 480p ile 4k arası videolar için Seedance 2.5; draft_task_id çıktısı Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu işleyen hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
       },
       "model_auto_downscale": {
         "name": "otomatik_küçültme"
@@ -2150,15 +2150,15 @@
     }
   },
   "ByteDance2ReferenceNodeV2": {
-    "description": "Referans görüntüler, videolar ve ses kullanarak Seedance 2.5 veya 2.0 ile video oluşturun, düzenleyin ya da uzatın. Çok modlu referansı, video düzenlemeyi ve video uzatmayı destekler.",
-    "display_name": "ByteDance Seedance 2.5 Referanstan Videoya",
+    "description": "Referans görüntüler, videolar ve ses kullanarak Seedance 2.6, 2.5 veya 2.0 ile video oluşturun, düzenleyin ya da uzatın. Çok modlu referansı, video düzenlemeyi ve video uzatmayı destekler.",
+    "display_name": "ByteDance Seedance 2.6 Referanstan Videoya",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturma sonrası kontrol"
       },
       "model": {
         "name": "model",
-        "tooltip": "En yeni model, 30 saniyeye kadar videolar ve 4k ile mp4/mov çıktısı için Seedance 2.5; draft_task_id'si Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai çıktıyı oluşturan hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
+        "tooltip": "En yeni model ve 30 saniyeye kadar 720p ile 4k arası videolar için Seedance 2.6; 30 saniyeye kadar 480p ile 4k arası videolar için Seedance 2.5; draft_task_id çıktısı Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu işleyen hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2207,15 +2207,15 @@
     }
   },
   "ByteDance2TextToVideoNode": {
-    "description": "Seedance 2.0 modelleriyle metin istemine dayalı video oluşturun.",
-    "display_name": "ByteDance Seedance 2.0 Metinden Videoya",
+    "description": "Metin istemine göre Seedance 2.6, 2.5 veya 2.0 modellerini kullanarak video oluşturun.",
+    "display_name": "ByteDance Seedance 2.6 Metinden Videoya",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturduktan sonra kontrol et"
       },
       "model": {
         "name": "model",
-        "tooltip": "En yeni model, 30 saniyeye kadar videolar ve 4k ile mp4/mov çıktısı için Seedance 2.5; draft_task_id'si Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai çıktıyı oluşturan hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
+        "tooltip": "En yeni model ve 30 saniyeye kadar 720p ile 4k arası videolar için Seedance 2.6; 30 saniyeye kadar 480p ile 4k arası videolar için Seedance 2.5; draft_task_id çıktısı Seedance 2.5 Draft to Final Video düğümünde 1080p veya 4k nihai videoyu işleyen hızlı bir 480p önizleme için Seedance 2.5 Draft; 30 saniyeye kadar 480p ve 720p videolar için Seedance 2.5 Flash; en yüksek kalite ve 4k için Seedance 2.0; hız optimizasyonu için Fast; en hızlı ve en düşük maliyetli üretim için Mini."
       },
       "model_duration": {
         "name": "süre"
@@ -2408,6 +2408,115 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToMesh": {
+    "description": "Tek bir nesnenin fotoğraflarını ByteDance Seed3D 3.0 ile 3D baskı için veya temel model olarak kullanılabilecek dokusuz bir 3D mesh'e dönüştürün. Ön görünüm gereklidir; arka görünüm, ön görünümün gösteremediği tarafı tamamlar.",
+    "display_name": "ByteDance Seed3D 3.0: Görüntü(ler)den Mesh'e",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "İnce yüzey kabartıları yüksek ayarda başlar. Düşük ve orta modeller yaklaşık 2 birim genişliğindedir; yüksek ve üzerindekiler yaklaşık 1 birimdir."
+      },
+      "geometry_quality_face_count": {
+        "name": "face_count"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "image_bottom"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToModel": {
+    "description": "Tek bir nesnenin fotoğraflarını ByteDance Seed3D 3.0 ile dokulu bir 3D modele dönüştürün. Ön görünüm gereklidir; arka görünüm, ön görünümün gösteremediği tarafı tamamlar.",
+    "display_name": "ByteDance Seed3D 3.0: Görüntü(ler)den Modele",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "İnce yüzey kabartıları yüksek ayarda başlar. Düşük ve orta modeller yaklaşık 2 birim genişliğindedir; yüksek ve üzerindekiler yaklaşık 1 birimdir."
+      },
+      "geometry_quality_face_count": {
+        "name": "face_count"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "image_bottom"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      },
+      "texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      },
+      "1": {
+        "name": "base_color",
+        "tooltip": null
+      },
+      "2": {
+        "name": "metallic",
+        "tooltip": null
+      },
+      "3": {
+        "name": "roughness",
         "tooltip": null
       }
     }
@@ -4332,6 +4441,15 @@
       },
       "conditioning_to": {
         "name": "hedef_koşullandırma"
+      }
+    }
+  },
+  "ConditioningEmpty": {
+    "description": "İstem olmadan koşullandırma; istem kullanmayan modeller içindir. Metin kodlayıcı gerektirmez.",
+    "display_name": "Boş Koşullandırma",
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -8291,7 +8409,7 @@
       },
       "threshold": {
         "name": "threshold",
-        "tooltip": "Puan en az bu değer olduğunda `result` true olur. Temiz, net görüntüler yaklaşık 7 ila 8, çok hasarlı olanlar ise yaklaşık 3 ila 5 puan alır."
+        "tooltip": "Puan en az bu değer olduğunda `result` true olur. Temiz, net görüntüler yaklaşık 7 ila 8,5 puan alır; ciddi şekilde hasar görmüş olanlar ise yaklaşık 2 ila 5 puan alır."
       },
       "video": {
         "name": "video",
@@ -8334,7 +8452,7 @@
       },
       "threshold": {
         "name": "eşik",
-        "tooltip": "Evet olasılığı en az bu değer olduğunda yanıt evettir. Açık evet yanıtları yaklaşık 0.85 ila 0.92 puan alır; dolayısıyla 0.9 veya üzeri, bunların çoğunu reddeder."
+        "tooltip": "Evet olasılığı en az bu değer olduğunda yanıt evettir. Net evet yanıtları gemini-decision-2 ile yaklaşık 0,97 ila 0,99, gemini-decision-1 ile ise yaklaşık 0,85 ila 0,92 puan alır."
       },
       "video": {
         "name": "video",
@@ -12637,6 +12755,25 @@
       }
     }
   },
+  "KandinskyImageSRScheduler": {
+    "description": "Tek bir Euler adımında örnekleme yapan Kandinsky ImageSR için sigmalar. Yaratıcılık, başlangıç sigmasını ayarlar. Görüntüyü ölçek kadar bikübik olarak büyütün, {'%'} örtüşmeyle 1024x1024 veya daha büyük döşemelere bölün, bunları FLUX.1 VAE ile kodlayın ve kodu çözülmüş döşemeleri aynı örtüşmeyle birleştirin. Daha büyük döşemeler biraz daha yüksek puan alır ve daha fazla VRAM kullanır.",
+    "display_name": "Kandinsky ImageSR Zamanlayıcı",
+    "inputs": {
+      "creativity": {
+        "name": "yaratıcılık",
+        "tooltip": "Daha yüksek değerler daha fazla yeni ayrıntı üretir. Kesirli değerler, referans düzeyleri arasında enterpolasyon yapar."
+      },
+      "scale": {
+        "name": "ölçek",
+        "tooltip": "Görüntünün büyütüldüğü çarpan; daha büyük her şey için 4. 1, 2 ve 4 arasındaki değerler, referans düzeyleri arasında enterpolasyon yapar."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "KarrasScheduler": {
     "display_name": "KarrasZamanlayıcı",
     "inputs": {
@@ -15834,11 +15971,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "Girdi videosuyla kare kare eşleşen gri tonlamalı bir alfa matı çıkarın (beyaz ön plandır). Bunu bir mask'e dönüştürmek için Get Video Components ve Image To Mask kullanın. Ses korunmaz.",
+    "description": "Girdi videosuyla kare kare eşleşen gri tonlamalı bir alfa matı çıkarır (beyaz ön plandır). İsteğe bağlı maskeler, matı çıkarılacak özneyi seçer. Matı maskeye dönüştürmek için Get Video Components ve Image To Mask kullanın. Ses korunmaz.",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturma sonrası kontrol"
+      },
+      "mask_count": {
+        "name": "mask_count",
+        "tooltip": "Gönderilecek özne maskelerinin sayısı. 0 ile LTX, ana öznenin matını çıkarır. 0. karede bir maskeyle başlayın; klip boyunca dağıtılmış daha fazla maske, hızlı hareket eden öznenin izlenmesini sağlar."
       },
       "seed": {
         "name": "tohum",
@@ -15846,7 +15987,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "En fazla 10 saniye, her iki yönde de en çok 3840x2160."
+        "tooltip": "Her iki yönde de en fazla 3840x2160, kısa kenar en az 480. 1080p'de en fazla 3072 kare, 1440p'de 2800 kare ve 4K'da 720 kare."
       }
     },
     "outputs": {
@@ -15874,6 +16015,40 @@
       "video": {
         "name": "video",
         "tooltip": "Kaba kompozit: öğenin görüntü üzerine zaten yerleştirildiği video. 20 ila 60 fps, en fazla 20 saniye; her iki yönde de en az 448x256, en fazla 3840x2176. 1080p'de en fazla 761 kare, 1440p'de 417 kare ve 4K'da 185 kare."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "Kil işleme veya görüntü alanı playblast'ı gibi bir 3D düzeni, referans görüntünün görünümünde işler. Düzen; kamerayı, hareketi ve zamanlamayı belirler; görünüm görüntüsü ilk kare olur. Boyutu, kare hızını, kare sayısını ve sesi korur.",
+    "display_name": "LTX Video Düzenini İşlemeye Aktar",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "keyframes": {
+        "name": "anahtar kareler",
+        "tooltip": "Klibe sabitlenecek ek işlenmiş düzen karesi sayısı."
+      },
+      "look": {
+        "name": "görünüm",
+        "tooltip": "Nihai görünümde işlenmiş düzenin ilk karesi; örneğin bir görüntü düzenleme modeliyle. Videoya merkezden kırpılır. Başka bir sahneyi gösteren bir görünüm, düzenin içeriğini değiştirir."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "İşlemeyi açıklayın. Görünüm görüntüsü sonucu yönlendirdiğinden, düzenle eşleştiğinde varsayılan ayar işe yarar. Burada adlandırılan nesneler, düzende hiçbiri olmasa bile görünebilir."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Düğümün yeniden çalıştırılıp çalıştırılmayacağını belirleyen tohum; gerçek sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Düzen. 20 ila 60 fps, en fazla 385 kare, uzun kenar en fazla 1920, kısa kenar en az 512."
       }
     },
     "outputs": {
@@ -17866,6 +18041,96 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoApi": {
+    "description": "Meta'nın Muse Video modelini kullanarak, bir metin isteminden sesli video üretir; isteğe bağlı olarak referans görüntüler ve ses tarafından yönlendirilebilir.",
+    "display_name": "Meta Muse Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Kullanılacak model."
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_ratio": {
+        "name": "oran"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoEditApi": {
+    "description": "Meta'nın Muse Video modelini kullanarak, bir metin istemi rehberliğinde mevcut videoları düzenler veya takip eder.",
+    "display_name": "Meta Muse Video Düzenleme",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetim"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Kullanılacak model."
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_ratio": {
+        "name": "oran"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoExtendApi": {
+    "description": "Meta'nın Muse Video modelini kullanarak, bir metin istemi rehberliğinde mevcut bir videoyu uzatır.",
+    "display_name": "Meta Muse Video Uzatma",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetim"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Kullanılacak model."
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_ratio": {
+        "name": "oran"
+      },
+      "model_seed": {
+        "name": "tohum"
       }
     },
     "outputs": {
@@ -21724,6 +21989,61 @@
       }
     }
   },
+  "MossImageNode": {
+    "description": "Nesneleri ve metni yerleştiren isteğe bağlı sınırlayıcı kutularla, bir istemden MOSS Image kullanarak görüntü oluşturur.",
+    "display_name": "MOSS Image",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "bounding_boxes": {
+        "name": "bounding_boxes",
+        "tooltip": "Görüntüde nesneleri veya metni yerleştiren, Sınırlayıcı Kutular Oluştur'dan gelen isteğe bağlı kutular. Konumlar tuvale göredir; bu nedenle görüntünün en-boy oranını verin."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "guidance_scale": {
+        "name": "guidance_scale",
+        "tooltip": "İstemin ne kadar yakından takip edileceği. MOSS, kısa istemler için daha yüksek olmak üzere 3 ila 6 önerir."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "SFT, metni daha güvenilir biçimde işler. Base, ince ayardan önceki ve farklı bir görünüme sahip modeldir."
+      },
+      "negative_prompt": {
+        "name": "negative_prompt",
+        "tooltip": "Daha az gösterilecek şeyler. Yönlendirme ölçeği 1 olduğunda etkisi yoktur."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "Ne oluşturulacağı. Sınırlayıcı kutularla birlikte, genel sahneyi ve stili burada açıklayın. İstem ve kutular birlikte 10.000 karakterin altında olduğunda en iyi sonucu verir."
+      },
+      "prompt_enhance": {
+        "name": "prompt_enhance",
+        "tooltip": "MOSS'un istemi daha fazla ayrıntıyla yeniden yazmasına izin verin; bu özellikle kısa istemlere yardımcı olur. Sonuçlar, aynı tohumla bile değişiklik gösterir. Sınırlayıcı kutular bağlandığında kullanılmaz ve ücretlendirilmez."
+      },
+      "resolution": {
+        "name": "çözünürlük"
+      },
+      "seed": {
+        "name": "tohum"
+      },
+      "steps": {
+        "name": "adımlar",
+        "tooltip": "Daha az adım daha hızlıdır ancak daha az ayrıntılıdır. MOSS en az 50 önerir."
+      },
+      "watermark": {
+        "name": "filigran",
+        "tooltip": "Görüntüye \"Yapay zekâ ile oluşturuldu\" filigranı eklenip eklenmeyeceği."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MultiGPU_WorkUnits": {
     "description": "Modelin örneklemesinin iş birimlerini bölerek hızlandırılması için hazırlar.\n\nModel nesnesini doğrudan değiştiren düğümlerden (ör. derleme veya attention-switch düğümleri) sonra yerleştirilmelidir.\n\nBu istisnalar dışında, bu düğüm herhangi bir sırada yerleştirilebilir.",
     "display_name": "MultiGPU CFG Bölme",
@@ -24272,6 +24592,76 @@
       }
     }
   },
+  "QuiverIconsNode": {
+    "description": "Quiver AI kullanarak, ortak bir stil açıklamasından uyumlu bir SVG simge seti oluşturun.",
+    "display_name": "Quiver Simge Seti",
+    "inputs": {
+      "colors": {
+        "name": "renkler",
+        "tooltip": "Setin çizileceği virgülle ayrılmış hex renkleri; örneğin #0f172a, #f97316. Modelin seçmesine izin vermek için boş bırakın."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "fill_style": {
+        "name": "fill_style",
+        "tooltip": "Simgelerin kontur olarak mı yoksa dolgulu şekiller olarak mı çizileceği."
+      },
+      "height": {
+        "name": "yükseklik",
+        "tooltip": "Çıktı SVG tuvalinin (viewBox) kullanıcı birimlerindeki yüksekliği. Çıktı boyutunu ve en-boy oranını denetlemek için hem genişliği hem de yüksekliği ayarlayın; modelin seçmesine izin vermek için ikisinden birini 0 bırakın; bu genellikle kare bir tuval sağlar."
+      },
+      "line_cap": {
+        "name": "line_cap",
+        "tooltip": "Açık çizgi uçlarının nasıl çizileceği."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Seti çizmek için kullanılacak model. Telos, yapı hakkında daha iyi muhakeme yürütür ve yaklaşık aynı fiyatla karmaşık simgelerde ayrıntıları daha iyi korur."
+      },
+      "save_style": {
+        "name": "save_style",
+        "tooltip": "Quiver'dan bu çalıştırmanın stilini kaydetmesini ve kimliğini döndürmesini isteyin; böylece sonraki çalıştırmalar seti genişletebilir. Quiver kuruluşunuzun depolama politikasına tabidir."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Düğümün yeniden çalıştırılıp çalıştırılmayacağını belirleyen tohum; gerçek sonuçlar, tohumdan bağımsız olarak belirlenimci değildir."
+      },
+      "stroke_width": {
+        "name": "stroke_width",
+        "tooltip": "Kullanıcı birimlerinde, her kontur için kesin çizgi kalınlığı. 0, modelin seçmesine izin verir."
+      },
+      "style_prompt": {
+        "name": "style_prompt",
+        "tooltip": "Kontur kalınlığı, çizgi uçları, köşeler, renk ve kullanılacak ayrıntı miktarı gibi setteki her simgenin paylaştığı görünüm."
+      },
+      "style_ref": {
+        "name": "style_ref",
+        "tooltip": "Aynı stilde yeni konular çizmek için önceki bir çalıştırmadan kaydedilmiş stil kimliği. Stil istemine, referans görüntülere ve aşağıdaki stil denetimlerine göre önceliklidir."
+      },
+      "style_reference_images": {
+        "name": "style_reference_images",
+        "tooltip": "Stilinin kopyalanacağı en fazla 14 mevcut simge."
+      },
+      "subjects": {
+        "name": "konular",
+        "tooltip": "Her satıra bir simge konusu girin; en fazla 9 konu olabilir. Konular birbirinden farklı olmalıdır; boş satırlar yok sayılır."
+      },
+      "width": {
+        "name": "genişlik",
+        "tooltip": "Çıktı SVG tuvalinin (viewBox) kullanıcı birimlerindeki genişliği. Çıktı boyutunu ve en-boy oranını denetlemek için hem genişliği hem de yüksekliği ayarlayın; modelin seçmesine izin vermek için ikisinden birini 0 bırakın; bu genellikle kare bir tuval sağlar."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "Konuların listelendiği sırayla, konu başına bir SVG."
+      },
+      "1": {
+        "name": "style_ref",
+        "tooltip": "save_style bir tane istediğinde ve Quiver bunu kaydettiğinde, kaydedilen stil kimliği. Aynı stilde konu eklemek için bunu style_ref içine geri besleyin."
+      }
+    }
+  },
   "QuiverImageToSVGNode": {
     "description": "Bir raster görseli Quiver AI kullanarak SVG'ye vektörleştirir.",
     "display_name": "Quiver Görüntüyü SVG'ye Dönüştür (Eski)",
@@ -26190,6 +26580,10 @@
       "0": {
         "name": "model_dosyası",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
       }
     }
   },
@@ -26267,6 +26661,53 @@
       "0": {
         "name": "model_dosyası",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_PolyGen": {
+    "description": "Görüntülerden, metinden, bir Rodin görevinden veya mevcut bir 3D modelden temiz bir düşük poligonlu model oluşturun.",
+    "display_name": "Rodin 3D Akıllı Düşük Poligon",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Rodin'e gönderilmez. Aynı girdilerle yeniden çalıştırmak için değiştirin."
+      },
+      "source": {
+        "name": "kaynak"
+      },
+      "source_face_count": {
+        "name": "yüz_sayısı"
+      },
+      "source_geometry_file_format": {
+        "name": "geometri_dosya_biçimi"
+      },
+      "source_material": {
+        "name": "malzeme"
+      },
+      "source_mesh_mode": {
+        "name": "mesh_modu"
+      },
+      "source_resolution": {
+        "name": "çözünürlük"
+      },
+      "source_texture_mode": {
+        "name": "doku_modu"
+      },
+      "source_uhd_texture": {
+        "name": "uhd_doku"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_dosyası",
+        "tooltip": null
       }
     }
   },
@@ -26294,6 +26735,44 @@
       },
       "1": {
         "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_Rigging": {
+    "description": "İsteğe bağlı hazır bir animasyonla, 3D bir karaktere veya yaratığa iskelet ve kaplama ağırlıkları ekleyin.",
+    "display_name": "Rodin 3D Rigging",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Dik duran ve öne bakan tek bir karakterin GLB, FBX, OBJ, STL veya USDZ dosyası: +Y yukarı ve +Z ileri ya da STL için +Z yukarı ve -Y ileri. Bunu veya rodin_task_id'yi bağlayın."
+      },
+      "rodin_task_id": {
+        "name": "rodin_görev_kimliği",
+        "tooltip": "Bir Rodin Gen-2.5 düğümünden görev kimliği. Bunu veya model_3d'yi bağlayın."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Rodin'e gönderilmez. Aynı girdilerle yeniden çalıştırmak için değiştirin."
+      },
+      "skeleton": {
+        "name": "iskelet",
+        "tooltip": "auto, en yakın iskeleti seçer. Animasyon eklemek için kendiniz bir tane seçin."
+      },
+      "skeleton_export_format": {
+        "name": "dışa_aktarma_biçimi"
+      },
+      "skinning_method": {
+        "name": "kaplama_yöntemi",
+        "tooltip": "Yüzeyin kemikleri nasıl takip ettiği. Parçalar esniyor veya yırtılıyorsa diğerini deneyin."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_dosyası",
         "tooltip": null
       }
     }
@@ -29741,7 +30220,7 @@
       },
       "generate_type": {
         "name": "oluşturma_türü",
-        "tooltip": "Geometry, yalnızca GLB olarak dokusuz bir mesh döndürür."
+        "tooltip": "Geometri, yalnızca GLB olarak dokusuz bir mesh döndürür; OBJ çıktısı da bunu taşır."
       },
       "generate_type_bake_lighting": {
         "name": "ışıklandırmayı_pişir"
@@ -29809,7 +30288,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "Geometri, yalnızca GLB olarak dokusuz bir ağ döndürür."
+        "tooltip": "Geometri, yalnızca GLB olarak dokusuz bir mesh döndürür; OBJ çıktısı da bunu taşır."
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -31617,7 +32096,7 @@
       },
       "quad": {
         "name": "dörtlü",
-        "tooltip": "Dörtgen ağ çıktısı. Tripo, dörtgen ağları FBX olarak sunar; bu nedenle sonuç FBX çıktısına gelir ve GLB çıktısı boş kalır."
+        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31657,11 +32136,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31698,7 +32177,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad mesh çıktısı. Tripo quad mesh'leri FBX olarak sunar; bu nedenle sonuç FBX çıkışına gelir ve GLB çıkışı boş kalır."
+        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31730,11 +32209,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkin olduğunda boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkin olduğunda doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31854,7 +32333,7 @@
       },
       "quad": {
         "name": "dörtgen",
-        "tooltip": "Dörtgen ağ çıktısı. Tripo, dörtgen ağları FBX olarak sunar; bu nedenle sonuç FBX çıktısına gelir ve GLB çıktısı boş kalır."
+        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31890,11 +32369,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -32116,11 +32595,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -32176,11 +32655,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi halde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -32239,11 +32718,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -32281,11 +32760,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "out_format glb olduğunda doldurulur."
+        "tooltip": "out_format içindeki model. GLB ve FBX aynı dosyayı içerir."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "out_format fbx olduğunda doldurulur."
+        "tooltip": "out_format içindeki model. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -32310,7 +32789,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar; bu nedenle sonuç FBX çıktısına gelir ve GLB çıktısı boş kalır."
+        "tooltip": "Quad mesh çıktısı. Tripo, quad mesh'leri FBX olarak sunar."
       }
     },
     "outputs": {
@@ -32324,11 +32803,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -32385,11 +32864,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "out_format glb olduğunda doldurulur."
+        "tooltip": "out_format içindeki model. GLB ve FBX aynı dosyayı içerir."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "out_format fbx olduğunda doldurulur."
+        "tooltip": "out_format içindeki model. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -32481,11 +32960,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Kaynak model FBX olduğunda boştur."
+        "tooltip": "Kaynak modelin biçimindeki model: quad mesh gibi bir FBX kaynak için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca kaynak model FBX olduğunda, örneğin dörtgen bir ağ olduğunda doldurulur."
+        "tooltip": "Kaynak modelin biçimindeki model: quad mesh gibi bir FBX kaynak için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       },
       "3": {
         "name": "UV atlası",
@@ -32624,7 +33103,7 @@
       },
       "quad": {
         "name": "dörtgen",
-        "tooltip": "Dörtgen ağ çıktısı. Tripo dörtgen ağları FBX olarak sunar; bu nedenle sonuç FBX çıktısında görünür ve GLB çıktısı boş kalır."
+        "tooltip": "Quad mesh çıktısı. Tripo, quad mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32661,11 +33140,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad etkin olduğunda boştur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkin olduğunda doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -32705,7 +33184,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad ağ çıktısı. Tripo quad ağları FBX olarak sunar; bu nedenle sonuç FBX çıkışına gelir ve GLB çıkışı boş kalır."
+        "tooltip": "Quad mesh çıktısı. Tripo, quad mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32734,11 +33213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkin olduğunda boştur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkin olduğunda doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -32797,11 +33276,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Kaynak bir dörtgen ağ veya FBX içe aktarımı olduğunda boştur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad mesh'ler ve FBX içe aktarımları için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Tripo, dörtgen ağlar ve FBX içe aktarımları için FBX döndürür; aksi halde boştur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad mesh'ler ve FBX içe aktarımları için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -32852,11 +33331,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Kaynak bir dörtgen ağ veya FBX içe aktarması olduğunda boştur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad mesh'ler ve FBX içe aktarımları için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripo, dörtgen ağlar ve FBX içe aktarmaları için FBX döndürür; aksi hâlde boştur."
+        "tooltip": "Tripo'nun döndürdüğü biçimdeki model: quad mesh'ler ve FBX içe aktarımları için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı içerir."
       }
     }
   },
@@ -37010,6 +37489,35 @@
     "outputs": {
       "0": {
         "name": "ağ",
+        "tooltip": null
+      }
+    }
+  },
+  "YuE2EncodeAceMusicFlashAudioCodes": {
+    "description": "YuE2 metin kodlayıcısıyla ACE Music Flash Generate Music'ten gelen ses kodlarını kodlar. Saniyeleri Empty YuE2 Latent Audio'ya bağlayın.",
+    "display_name": "YuE2 ACE Music Flash Ses Kodlarını Kodla",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "YuE2 kontrol noktasından gelen CLIP."
+      },
+      "conditioning": {
+        "name": "koşullandırma",
+        "tooltip": "ACE Music Flash Generate Music'ten gelen koşullandırma."
+      },
+      "lyrics": {
+        "name": "şarkı sözleri"
+      },
+      "style": {
+        "name": "stil"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "saniye",
         "tooltip": null
       }
     }
