@@ -1576,10 +1576,29 @@ describe('AssetDetailsModal', () => {
                 .filter(Boolean),
             ).toEqual(['Copied']),
           )
+          expect(screen.getByTestId('tooltip-text')).toHaveTextContent('Copied')
+          const button = info().getByRole('button', { name })
+          expect(button).not.toHaveAccessibleDescription()
+          await user.hover(info().getByText('Content hash'))
+          expect(screen.getByTestId('tooltip-text')).toBeInTheDocument()
           expect(await navigator.clipboard.readText()).toBe(value)
           expect(info().queryByRole('alert')).not.toBeInTheDocument()
         },
       )
+
+      it('closes only the "Copied" tooltip on the first Escape', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        const user = userEvent.setup()
+        await user.click(info().getByRole('button', { name: 'Copy asset ID' }))
+        await screen.findByTestId('tooltip-text')
+
+        await user.keyboard('{Escape}')
+
+        expect(screen.queryByTestId('tooltip-text')).not.toBeInTheDocument()
+        expect(screen.getByRole('dialog', { name: 'a.png' })).toBeVisible()
+      })
 
       it('offers the whole value to select when copying fails, until a copy works', async () => {
         enableLineagePanel()
