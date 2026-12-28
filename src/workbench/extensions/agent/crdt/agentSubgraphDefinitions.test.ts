@@ -1426,4 +1426,19 @@ describe('readInteriorNodeStamps', () => {
       ])
     },
   )
+
+  it.for([-1, 1.5, Number.NaN])(
+    'does not let an out-of-domain counter %s shadow a valid stamp',
+    (counter) => {
+      const doc = stampedTwoInstances(
+        [counter, 'actor', 'op-bad'],
+        [20, 'actor', 'op-20'],
+      )
+      expect(readInteriorNodeStamps(doc).get('definition')?.get('5')).toEqual([
+        20,
+        'actor',
+        'op-20',
+      ])
+    },
+  )
 })

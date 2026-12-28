@@ -461,7 +461,8 @@ function isStampKey(value: unknown): value is StampKey {
   return (
     Array.isArray(value) &&
     value.length >= 3 &&
-    typeof value[0] === 'number' &&
+    Number.isSafeInteger(value[0]) &&
+    value[0] >= 0 &&
     typeof value[1] === 'string' &&
     typeof value[2] === 'string'
   )
