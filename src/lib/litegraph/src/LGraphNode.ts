@@ -1134,8 +1134,9 @@ export class LGraphNode
   public set size(value: Size | null | undefined) {
     if (!value) return
 
+    const requested: Size = [value[0], value[1]]
     const [width, height] = this.size
-    setNodeSize(this, value)
+    setNodeSize(this, requested)
     if (this.graph && (this.size[0] !== width || this.size[1] !== height))
       noteGraphEdit(this.graph)
   }

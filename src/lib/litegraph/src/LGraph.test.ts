@@ -2772,6 +2772,28 @@ describe('node layout registration', () => {
     expect([...node.size]).toEqual([220, 160])
   })
 
+  it('resizes from a retained size buffer after a store revision', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('test')
+    node.size = [100, 80]
+    graph.add(node)
+    const buffer = node._size
+    layoutStore.applyOperation({
+      type: 'resizeNode',
+      graphId: graph.rootGraph.id,
+      nodeId: node.id,
+      size: { width: 220, height: 160 },
+      timestamp: Date.now(),
+      source: LayoutSource.Vue,
+    })
+
+    buffer[0] = 300
+    buffer[1] = 200
+    node.setSize(buffer)
+
+    expect([...node.size]).toEqual([300, 200])
+  })
+
   it('does not consume a z-index when adopting existing geometry', () => {
     const graph = new LGraph()
     const adopted = new LGraphNode('adopted')
