@@ -75,7 +75,7 @@ it('reports only bounded CMP fields through the registry', () => {
   const registry = new TelemetryRegistry()
   registry.registerProvider(new DatadogRumTelemetryProvider())
   registry.trackCmpSchemaMismatch()
-  expect(addAction).toHaveBeenCalledWith('app:cmp_error', {
+  expect(addAction).toHaveBeenCalledWith('app:cmp_schema_refused', {
     type: 'schema_mismatch',
     source: 'read',
     code: 'unreadable_schema',

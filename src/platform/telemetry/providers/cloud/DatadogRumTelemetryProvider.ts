@@ -101,7 +101,7 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
   }
 
   trackCmpSchemaMismatch(): void {
-    datadogRum.addAction(TelemetryEvents.CMP_ERROR, {
+    datadogRum.addAction(TelemetryEvents.CMP_SCHEMA_REFUSED, {
       type: 'schema_mismatch',
       source: 'read',
       code: 'unreadable_schema',
