@@ -135,6 +135,14 @@ export async function getJobDetail(
   return request
 }
 
+/** Reads a job again, replacing a detail cached before the job finished. */
+export async function rereadJobDetail(
+  jobId: string,
+): Promise<JobDetail | undefined> {
+  jobDetailCache.delete(jobId)
+  return getJobDetail(jobId)
+}
+
 /**
  * Gets a job's output assets with LRU caching and in-flight request dedupe,
  * so N concurrent resolutions of the same job issue one network request.

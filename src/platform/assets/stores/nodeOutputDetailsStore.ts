@@ -7,7 +7,10 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { jobPreviewAssetId } from '@/platform/assets/integration/jobPreviewAsset'
 import { readLineageFile } from '@/platform/assets/lineage/assetLineageApi'
-import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
+import {
+  getJobDetail,
+  rereadJobDetail,
+} from '@/platform/queue/services/jobOutputCache'
 
 type OpenableJob = Pick<TaskItemImpl, 'jobId' | 'previewOutput'>
 
@@ -50,12 +53,15 @@ export const useNodeOutputDetailsStore = defineStore(
 
     async function openJobPreview({ jobId, previewOutput }: OpenableJob) {
       const signal = startRequest()
-      const detail = await getJobDetail(jobId)
-      if (signal.aborted) return
-      if (!detail) return showOpenFailed()
-      const assetId = previewOutput && jobPreviewAssetId(detail, previewOutput)
-      if (!assetId) return showNotFound()
-      await show(assetId, signal)
+      if (!previewOutput) return showNotFound()
+      for (const readDetail of [getJobDetail, rereadJobDetail]) {
+        const detail = await readDetail(jobId)
+        if (signal.aborted) return
+        if (!detail) return showOpenFailed()
+        const assetId = jobPreviewAssetId(detail, previewOutput)
+        if (assetId) return show(assetId, signal)
+      }
+      showNotFound()
     }
 
     function close() {

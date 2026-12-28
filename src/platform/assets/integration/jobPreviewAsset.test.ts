@@ -32,6 +32,8 @@ const preview = (
   ...overrides,
 })
 
+const MATCHED_BY_CONTENT = { ...saved('a'), asset_id: 'id-match' }
+
 type Picked = {
   name: string
   outputs: JobDetail['outputs']
@@ -74,6 +76,12 @@ describe('jobPreviewAssetId', () => {
       },
       shown: preview('a'),
       expected: 'id-saved',
+    },
+    {
+      name: 'the asset the server matched by content when the file has no id',
+      outputs: { '2': { images: [MATCHED_BY_CONTENT] } },
+      shown: preview('a'),
+      expected: 'id-match',
     },
     {
       name: 'the first file when a batch saved the same content twice',

@@ -6,9 +6,10 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { readLineageFile } from '@/platform/assets/lineage/assetLineageApi'
 import { useNodeOutputDetailsStore } from '@/platform/assets/stores/nodeOutputDetailsStore'
 import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
+import { api } from '@/scripts/api'
 
 vi.mock(import('@/platform/assets/lineage/assetLineageApi'))
-vi.mock(import('@/platform/queue/services/jobOutputCache'), { spy: true })
+vi.mock(import('@/scripts/api'))
 
 function output(id: string): AssetItem {
   return {
@@ -97,20 +98,17 @@ describe('useNodeOutputDetailsStore', () => {
   })
 })
 
-const JOB = {
-  jobId: 'job-1',
-  previewOutput: {
-    filename: 'hash.png',
-    subfolder: '',
-    type: 'output',
-    mediaType: 'images',
-    nodeId: '2',
-  },
+const previewOutput = {
+  filename: 'hash.png',
+  subfolder: '',
+  type: 'output',
+  mediaType: 'images',
+  nodeId: '2',
 } as const
 
 function jobDetail(assetId?: string): JobDetail {
   return {
-    id: JOB.jobId,
+    id: 'job',
     status: 'completed',
     create_time: 0,
     priority: 0,
@@ -126,14 +124,14 @@ function jobDetail(assetId?: string): JobDetail {
 
 describe('openJobPreview', () => {
   it('opens the file the job row previews', async () => {
-    vi.mocked(getJobDetail).mockResolvedValue(jobDetail('a'))
+    vi.mocked(api.getJobDetail).mockResolvedValue(jobDetail('a'))
     vi.mocked(readLineageFile).mockImplementation(async (id) => ({
       status: 'ok',
       data: output(id),
     }))
     const store = useNodeOutputDetailsStore()
 
-    await store.openJobPreview(JOB)
+    await store.openJobPreview({ jobId: 'saved', previewOutput })
 
     expect(store.asset).toEqual(output('a'))
   })
@@ -149,11 +147,11 @@ describe('openJobPreview', () => {
       detail: jobDetail(),
       title: 'Item not found',
     },
-  ])('says "$title" when $name', async ({ detail, title }) => {
-    vi.mocked(getJobDetail).mockResolvedValue(detail)
+  ])('says "$title" when $name', async ({ name, detail, title }) => {
+    vi.mocked(api.getJobDetail).mockResolvedValue(detail)
     const store = useNodeOutputDetailsStore()
 
-    await store.openJobPreview(JOB)
+    await store.openJobPreview({ jobId: name, previewOutput })
 
     expect(store.asset).toBeUndefined()
     expect(useToast().toasts).toEqual([
@@ -161,9 +159,29 @@ describe('openJobPreview', () => {
     ])
   })
 
+  it('opens the file of a job first read while it was still running', async () => {
+    vi.mocked(api.getJobDetail)
+      .mockResolvedValueOnce({
+        ...jobDetail(),
+        status: 'in_progress',
+        outputs: {},
+      })
+      .mockResolvedValueOnce(jobDetail('a'))
+    vi.mocked(readLineageFile).mockImplementation(async (id) => ({
+      status: 'ok',
+      data: output(id),
+    }))
+    await getJobDetail('ran-while-open')
+    const store = useNodeOutputDetailsStore()
+
+    await store.openJobPreview({ jobId: 'ran-while-open', previewOutput })
+
+    expect(store.asset?.id).toBe('a')
+  })
+
   it('leaves a file opened later in place when the job answers late', async () => {
     let answerJob!: (detail: JobDetail | undefined) => void
-    vi.mocked(getJobDetail).mockReturnValueOnce(
+    vi.mocked(api.getJobDetail).mockReturnValueOnce(
       new Promise((resolve) => {
         answerJob = resolve
       }),
@@ -174,7 +192,7 @@ describe('openJobPreview', () => {
     }))
     const store = useNodeOutputDetailsStore()
 
-    const opening = store.openJobPreview(JOB)
+    const opening = store.openJobPreview({ jobId: 'slow', previewOutput })
     await store.open('b')
     answerJob(undefined)
     await opening
