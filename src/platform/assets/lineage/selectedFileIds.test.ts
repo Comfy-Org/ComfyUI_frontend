@@ -91,6 +91,20 @@ describe('resolveSelectedFileIds', () => {
     ).toEqual([uuid(1)])
   })
 
+  it('names nothing when a single output shares its name with another', async () => {
+    jobAssetsAre(['a.png', 'a.png'])
+    const output = file(`${JOB_ID}-key`, {
+      name: 'a.png',
+      user_metadata: { jobId: JOB_ID, subfolder: '' },
+    })
+
+    expect(await resolveSelectedFileIds([output])).toBeUndefined()
+    expect(await resolveSelectedFileIds([jobCard(2)])).toEqual([
+      uuid(1),
+      uuid(2),
+    ])
+  })
+
   it('leaves out an output the job has no Cloud asset for', async () => {
     jobAssetsAre(['a.png'])
 

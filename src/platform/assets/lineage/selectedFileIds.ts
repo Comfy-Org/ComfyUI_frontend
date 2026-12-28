@@ -25,10 +25,11 @@ async function findFileIds(asset: AssetItem): Promise<string[] | undefined> {
 
   const { assets, complete } = await api.getJobAssets(metadata.jobId)
   if (!complete) return undefined
+  if (isJobCard) return assets.map(({ id }) => id)
+
   const shownName = asset.display_name ?? asset.name
-  return assets
-    .filter(({ name }) => isJobCard || name === shownName)
-    .map(({ id }) => id)
+  const matches = assets.filter(({ name }) => name === shownName)
+  return matches.length > 1 ? undefined : matches.map(({ id }) => id)
 }
 
 /**

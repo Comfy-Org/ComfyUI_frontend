@@ -35,6 +35,7 @@ setIngestApiAuth({
 })
 
 const TASK_ID = '1396cc07-bab2-4f12-9b54-741f83f9224c'
+const OTHER_TASK_ID = '2b7f3a52-6a55-4d0e-9d0c-5b0c5d1f7e11'
 const POLL_MS = 2_000
 const FAILED = "Couldn't export the history. Try again."
 const CANCELED = 'Export canceled. Nothing was downloaded.'
@@ -328,6 +329,31 @@ describe('ExportSelectedHistoryDialog', () => {
 
     expect(shownToasts()).toEqual([CANCELED])
     expect(screen.queryByText('History of 3 files')).not.toBeInTheDocument()
+  })
+
+  it('counts the ZIPs while more than one export runs', async () => {
+    const statuses = () =>
+      screen.getAllByRole('status').map(({ textContent }) => textContent.trim())
+    const post = startsTask()
+    answerPolls({ status: 'running' })
+    const { confirm, openAgain } = openDialog(files(3))
+
+    await confirm()
+    expect(statuses()).toContain('Preparing the ZIP for 3 files…')
+
+    post.mockResolvedValue({ data: { task_id: OTHER_TASK_ID } })
+    await openAgain()
+    await confirm()
+    expect(screen.getAllByText('Preparing 2 ZIPs…')).toHaveLength(2)
+    expect(statuses()).toContain('Preparing 2 ZIPs…')
+
+    const [cancelFirst] = screen.getAllByRole('button', {
+      name: 'Cancel export',
+    })
+    await userEvent.click(cancelFirst, {
+      advanceTimers: vi.advanceTimersByTimeAsync,
+    })
+    expect(statuses()).toContain('Preparing the ZIP for 3 files…')
   })
 
   it('shows one export when the server returns the task already running', async () => {

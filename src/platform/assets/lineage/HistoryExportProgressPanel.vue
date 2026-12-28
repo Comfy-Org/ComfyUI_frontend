@@ -93,6 +93,14 @@ const shownExports = computed<RunningExports>((lastShown) =>
 )
 
 const label = computed(() => {
+  const zipCount = shownExports.value.length
+  if (zipCount > 1) {
+    return t(
+      'assetLineage.export.preparingSeveral',
+      { count: zipCount },
+      zipCount,
+    )
+  }
   const count = shownExports.value[0]?.fileCount ?? 0
   return t('assetLineage.export.preparing', { count }, count)
 })
