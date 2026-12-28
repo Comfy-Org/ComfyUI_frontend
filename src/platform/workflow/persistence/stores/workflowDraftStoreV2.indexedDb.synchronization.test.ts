@@ -1236,6 +1236,75 @@ describe('IndexedDB draft synchronization and recovery', () => {
       expect(toast.toasts.map((item) => item.title)).toEqual(['New'])
     })
 
+    const modes = [
+      'durable',
+      'settled',
+      'pending',
+      'stale',
+      'hydrated',
+      'retained',
+    ] as const
+    async function prepareFailure(mode: (typeof modes)[number]) {
+      const path = 'workflows/peer.json'
+      const id = payloadId(path)
+      const meta = { name: 'Peer', isTemporary: true }
+      const a = '{"a":1}'
+      const b = '{"b":1}'
+      const { backend, data, failNextWrite } = createMemoryBackend()
+      writeV3Index({ [hashPath(path)]: path })
+      const payload = { data: b, updatedAt: Date.now() + 1000 }
+      if (mode === 'hydrated') data.set(id, payload)
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const toast = useToast()
+      if (mode !== 'hydrated') {
+        if (mode === 'retained') data.set(id, payload)
+        store.saveDraft(path, a, meta)
+        await flushPromises()
+        if (mode !== 'retained') {
+          const peer = openOtherTab()
+          const settle = mode === 'settled' || mode === 'stale'
+          const received = nextBroadcast(settle ? 2 : 1)
+          if (mode === 'settled' || mode === 'durable') data.set(id, payload)
+          peer.postMessage({
+            type: 'put',
+            id,
+            payload,
+            writer: 'peer',
+            durable: mode === 'durable',
+          })
+          if (settle)
+            peer.postMessage({
+              type: 'settled',
+              id,
+              writer: 'peer',
+              updatedAt: payload.updatedAt - Number(mode === 'stale'),
+            })
+          await received
+        }
+      }
+      blockRescue()
+      const saved = data.get(id)?.data
+      assert.isDefined(saved)
+      async function fail(value: string) {
+        failNextWrite()
+        store.saveDraft(path, value, meta)
+        await flushPromises()
+      }
+      return { toast, saved, other: saved === a ? b : a, fail }
+    }
+
+    it.for(modes)(
+      'compares failures with the durable version after %s',
+      async (mode) => {
+        const { toast, saved, other, fail } = await prepareFailure(mode)
+        await fail(saved)
+        expect(toast.toasts).toHaveLength(0)
+        await fail(other)
+        expect(toast.toasts).toHaveLength(1)
+      },
+    )
+
     it('does not warn when a failed re-save carries already-saved data', async () => {
       const { backend, failNextWrite } = createMemoryBackend()
       await hydrateWith(backend)
