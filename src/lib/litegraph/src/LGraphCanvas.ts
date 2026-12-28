@@ -7051,7 +7051,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (let iK = 0; iK < nSlots; iK++) {
           const opt = document.createElement('option')
           opt.value = aSlots[iK]
-          opt.innerHTML = aSlots[iK]
+          opt.textContent = aSlots[iK]
           selIn.append(opt)
           if (
             options.type_filter_in !== false &&
@@ -7077,7 +7077,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (const aSlot of aSlots) {
           const opt = document.createElement('option')
           opt.value = aSlot
-          opt.innerHTML = aSlot
+          opt.textContent = aSlot
           selOut.append(opt)
           if (
             options.type_filter_out !== false &&
