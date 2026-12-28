@@ -6,9 +6,6 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#pullrequestreview-6473235750
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5028052324
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5055777074
 import { AgentSharedHostFixture } from '@e2e/fixtures/agentSharedHostFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -30,8 +27,7 @@ const [UPPER_ID, LOWER_ID] = AGENT_SUBGRAPH_SINK_IDS
 const [UPPER_PREFIX, LOWER_PREFIX] = AGENT_SUBGRAPH_SAVER_PREFIXES
 const SAVER_TITLE = 'Agent Latent Saver'
 
-// Synthetic extension saves its prompt control by name only.
-async function installSaver(page: Page) {
+async function saveSaverPrefixByNameOnly(page: Page) {
   await page.evaluate(() => {
     const graph = [...window.app!.rootGraph.subgraphs.values()][0]
     for (const node of graph.nodes.filter(
@@ -51,7 +47,6 @@ test(
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   async ({ page, agentFlagEnabled }) => {
     test.setTimeout(120000)
-    // Same type and position leave the named prefix as the only evidence.
     const seed = agentSubgraphPositionalSaversWorkflow()
     const { nodes: interiorsBeforeSave } = seed.definitions.subgraphs[0]
     const upper = interiorsBeforeSave.find((n) => n.id === UPPER_ID)!
@@ -82,7 +77,7 @@ test(
       },
     })
     await loadSeedIntoActiveTab(page, seed)
-    await installSaver(page)
+    await saveSaverPrefixByNameOnly(page)
     const saved = await page.evaluate(() => window.app!.rootGraph.serialize())
     const interiors = saved.definitions!.subgraphs![0].nodes!
     const pair = interiors.filter((n) => n.type === 'AgentLatentSaver')
@@ -104,27 +99,29 @@ test(
     await host.attach(page)
     interiors.reverse()
     await loadIntoBootWorkflow(page, zComfyWorkflow.parse(saved))
-    await installSaver(page)
-    // A display-only preview mounted ahead of the saved prefix, like PreviewImage.
-    await page.evaluate((prefix) => {
-      const graph = [...window.app!.rootGraph.subgraphs.values()][0]
-      const node = graph.nodes.find(
-        (n) =>
-          n.type === 'AgentLatentSaver' &&
-          n.widgets?.some(
-            (w) => w.name === 'filename_prefix' && w.value === prefix,
-          ),
-      )!
-      const preview = node.addWidget(
-        'text',
-        '$$canvas-image-preview',
-        '',
-        () => {},
-      )
-      preview.serialize = false
-      node.widgets!.splice(node.widgets!.indexOf(preview), 1)
-      node.widgets!.unshift(preview)
-    }, UPPER_PREFIX)
+    await saveSaverPrefixByNameOnly(page)
+
+    await test.step('mount a display-only preview ahead of the saved prefix', () =>
+      page.evaluate((prefix) => {
+        const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+        const node = graph.nodes.find(
+          (n) =>
+            n.type === 'AgentLatentSaver' &&
+            n.widgets?.some(
+              (w) => w.name === 'filename_prefix' && w.value === prefix,
+            ),
+        )!
+        const preview = node.addWidget(
+          'text',
+          '$$canvas-image-preview',
+          '',
+          () => {},
+        )
+        preview.serialize = false
+        node.widgets!.splice(node.widgets!.indexOf(preview), 1)
+        node.widgets!.unshift(preview)
+      }, UPPER_PREFIX))
+
     const panel = new AgentPanel(page)
     await panel.open()
     await panel.sendMessage('Edit inside the subgraph')
