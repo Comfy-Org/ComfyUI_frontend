@@ -3,10 +3,18 @@ import { readFile } from 'node:fs/promises'
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { deleteNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
+import {
+  AGENT_SUBGRAPH_HOST_ID,
+  agentSubgraphNodeDefs,
+} from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import type { Page, Request } from '@playwright/test'
 import { expect } from '@playwright/test'
+
+import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 
 // A saved cable into a custom node's second input must stay on that input
 // when the agent canvas rebuilds the node from the shared document, here when
@@ -183,6 +191,76 @@ async function rebuildTarget(
   return { saves, reopen }
 }
 
+const SUBGRAPH_HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
+
+// The mixed-input graph beside an unlinked subgraph host, whose deletion a
+// second view inside its definition can refuse.
+function seedWithSubgraphHost(): Pick<WorkflowJSON, 'nodes' | 'links'> {
+  const graph = seedGraph([{ link: null }, { name: '', type: '*', link: 1 }])
+  const subgraphHost = structuredClone(subgraphWorkflow.nodes[0])
+  subgraphHost.pos = [900, 300]
+  return { ...graph, nodes: [...graph.nodes, subgraphHost] }
+}
+
+type StuckViewWindow = Window & {
+  __stuckView?: LGraphCanvas
+  __leaveAttempts?: number
+}
+
+// A second canvas inside the host's definition that cannot leave it, so the
+// graph refuses to remove the host until that view closes.
+function openStuckView(page: Page, hostId: string) {
+  return page.evaluate((hostId) => {
+    const win = window as StuckViewWindow
+    const element = document.createElement('canvas')
+    element.style.cssText =
+      'position:fixed;bottom:0;right:0;width:320px;pointer-events:none'
+    document.body.append(element)
+    const view = new window.LGraphCanvas!(element, window.app!.graph, {
+      skip_events: true,
+    })
+    const host = view.graph?.nodes.find((node) => String(node.id) === hostId)
+    if (!host?.isSubgraphNode()) throw new Error('Missing subgraph host')
+    view.openSubgraph(host.subgraph, host)
+    if (view.graph !== host.subgraph) throw new Error('View did not enter')
+    win.__leaveAttempts = 0
+    view.setGraph = () => {
+      win.__leaveAttempts = (win.__leaveAttempts ?? 0) + 1
+      throw new Error('Cannot leave')
+    }
+    win.__stuckView = view
+  }, hostId)
+}
+
+function stuckViewLeaveAttempts(page: Page) {
+  return page.evaluate(() => (window as StuckViewWindow).__leaveAttempts)
+}
+
+// Closes the second view the way a disposed canvas does.
+function closeStuckView(page: Page) {
+  return page.evaluate(() => {
+    const win = window as StuckViewWindow
+    const view = win.__stuckView!
+    delete (view as Partial<LGraphCanvas>).setGraph
+    view.stopRendering()
+    view.unbindEvents()
+    view.graph?.detachCanvas(view)
+    view.canvas.remove()
+    delete win.__stuckView
+  })
+}
+
+// Node 2's one remaining input shows the cable from node 90; node 1 has none.
+async function expectVisibleCables(agent: AgentConversationHarness) {
+  const connected = /lg-slot--connected/
+  await expect(agent.vueNodes.getInputSlotRow('2', 0)).toHaveClass(connected)
+  await expect(agent.vueNodes.getInputSlotRow('2', 1)).toHaveCount(0)
+  await expect(agent.vueNodes.getOutputSlotRow('90', 0)).toHaveClass(connected)
+  await expect(agent.vueNodes.getOutputSlotRow('1', 0)).not.toHaveClass(
+    connected,
+  )
+}
+
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431151
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431157
 test.describe(
@@ -327,6 +405,86 @@ test.describe(
         }
         await checkReopenedTab(WORKFLOW_NAME)
         await checkReopenedTab(copy)
+      })
+
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085
+      test.describe('while an open subgraph view refuses an agent deletion', () => {
+        test.use({
+          extraNodeDefs: { ...agentSubgraphNodeDefs, [NODE_TYPE]: nodeDef },
+          seedGraph: seedWithSubgraphHost(),
+          seedPassthrough: { definitions: subgraphWorkflow.definitions },
+        })
+
+        test('keeps the shifted blank replacement when the refused deletion replays', async ({
+          agentConversation: agent,
+          page,
+        }) => {
+          const { saves, reopen } = await rebuildTarget(agent, page)
+          const host = agent.vueNodes.getNodeLocator(SUBGRAPH_HOST_ID)
+          await expect(host).toBeVisible()
+          agent.pushHostOps([CATCH_UP_BARRIER])
+          await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+          await page.evaluate(() => {
+            const nodes = window.app!.graph.nodes
+            const sink = nodes.find((n) => Number(n.id) === 2)!
+            nodes.find((n) => Number(n.id) === 90)!.connect(0, sink, 1)
+          })
+          await expect.poll(() => agent.heldHumanOpCount()).toBeGreaterThan(0)
+          await page.evaluate(() => {
+            const sink = window.app!.graph.nodes.find(
+              (n) => Number(n.id) === 2,
+            )!
+            sink.removeInput(0)
+          })
+          const [replacement] = (await canvas(page)).inputLinks
+          expect(replacement).toEqual(expect.any(Number))
+          const expected = [[replacement, 90, 0, 2, 0]]
+          const settled = {
+            node2: true,
+            inputLinks: [replacement],
+            links: expected,
+          }
+          await expect.poll(() => canvas(page)).toEqual(settled)
+
+          await test.step('a second view refuses the agent deleting the subgraph host', async () => {
+            await openStuckView(page, SUBGRAPH_HOST_ID)
+            agent.pushHostOps([deleteNode(AGENT_SUBGRAPH_HOST_ID)])
+            await expect.poll(() => stuckViewLeaveAttempts(page)).toBe(2)
+            await expect(host).toBeVisible()
+            await expect.poll(() => canvas(page)).toEqual(settled)
+          })
+
+          await test.step('closing the view replays the deletion and keeps every cable', async () => {
+            await closeStuckView(page)
+            await expect(host).toBeHidden()
+            await expect.poll(() => canvas(page)).toEqual(settled)
+            await expectVisibleCables(agent)
+          })
+
+          await test.step('the host takes the edits and the reopened workflow shows the same cables', async () => {
+            // The document still addresses the cable by its document slot.
+            await expect
+              .poll(() => {
+                agent.releaseHeldHumanOps()
+                return agent.hostLinks().map((link) => link.map(Number))
+              })
+              .toEqual([[replacement, 90, 0, 2, 1]])
+            expect(agent.heldHumanOpCount()).toBe(0)
+            const saved = zComfyWorkflow.parse(
+              JSON.parse(await saveWorkflow(page, saves)),
+            )
+            expect(
+              saved.nodes.map((node) => Number(node.id)).sort((a, b) => a - b),
+            ).toEqual([1, 2, 90])
+            expect(saved.links.map((link) => link.slice(0, 5))).toEqual(
+              expected,
+            )
+            await reopen()
+            await expect(host).toBeHidden()
+            await expect.poll(() => canvas(page)).toEqual(settled)
+            await expectVisibleCables(agent)
+          })
+        })
       })
     })
 

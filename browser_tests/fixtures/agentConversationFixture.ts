@@ -996,6 +996,13 @@ export class AgentConversationHarness {
     return Object.keys(this.host.graph().nodes)
   }
 
+  /** The host projection's link tuples, without their types. */
+  hostLinks(): unknown[][] {
+    return this.host
+      .projection()
+      .links.map((link) => (Array.isArray(link) ? link.slice(0, 5) : [link]))
+  }
+
   /** What the host document holds for one widget; undefined when it has none. */
   hostWidgetValue(nodeId: string, widget: string): unknown {
     const widgets = z
