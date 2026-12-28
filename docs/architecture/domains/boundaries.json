@@ -53,6 +53,7 @@
           "src/platform/assets/integration/useAssetsSidebarTab.ts",
           "src/platform/assets/integration/useModelLibrarySidebarTab.ts",
           "src/platform/assets/integration/useNodeOutputsExport.ts",
+          "src/platform/assets/lineage/HistoryExportProgressPanel.vue",
           "src/platform/assets/services/assetService.ts",
           "src/platform/assets/stores/assetDownloadStore.ts",
           "src/platform/assets/stores/assetsStore.ts",
