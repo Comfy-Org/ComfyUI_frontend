@@ -494,9 +494,9 @@ interface OutputWires {
   rootClip: number | null
 }
 
-function outputWires(page: Page): Promise<OutputWires> {
+function outputWires(page: Page, slot = 0): Promise<OutputWires> {
   return page.evaluate(
-    ({ hostId, outputNodeId }) => {
+    ({ hostId, outputNodeId, slot }) => {
       const graph = window.app!.canvas.graph! as Subgraph
       const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
       const root = graph.rootGraph
@@ -511,20 +511,24 @@ function outputWires(page: Page): Promise<OutputWires> {
         clip.target_slot === 0
       return {
         source: (sampler.outputs[0].links ?? []).map(Number),
-        boundary: graph.outputs[0].linkIds.map(Number),
+        boundary: graph.outputs[slot].linkIds.map(Number),
         wires: [...graph.links.values()]
           .filter(
             (link) =>
               String(link.origin_id) === String(sampler.id) &&
               link.origin_slot === 0 &&
               String(link.target_id) === String(outputNodeId) &&
-              link.target_slot === 0,
+              link.target_slot === slot,
           )
           .map((link) => Number(link.id)),
         rootClip: feedsHostClip ? Number(clip.id) : null,
       }
     },
-    { hostId: AGENT_SUBGRAPH_HOST_ID, outputNodeId: SUBGRAPH_OUTPUT_NODE_ID },
+    {
+      hostId: AGENT_SUBGRAPH_HOST_ID,
+      outputNodeId: SUBGRAPH_OUTPUT_NODE_ID,
+      slot,
+    },
   )
 }
 
@@ -536,8 +540,8 @@ const BOUNDARY_OUTPUT_CONNECTED = {
   rootClip: PEER_LINK_ID,
 }
 
-async function boundaryOutputConnection(page: Page) {
-  const { source, boundary, wires, rootClip } = await outputWires(page)
+async function boundaryOutputConnection(page: Page, slot = 0) {
+  const { source, boundary, wires, rootClip } = await outputWires(page, slot)
   const sameIds = (ids: number[]) => ids.join() === wires.join()
   return {
     wireCount: wires.length,
@@ -2709,6 +2713,9 @@ test.describe(
     }) => {
       test.setTimeout(240000)
       const saved = seedWithTwoOutputsAndFanOut()
+      Object.assign(saved.definitions.subgraphs[0].outputs[1], {
+        label: 'Peer result',
+      })
       const host = agentSubgraphHostDocFor(saved)
       const onSecond: SlotState = {
         outputLinkIds: {
@@ -2777,6 +2784,24 @@ test.describe(
       )
       try {
         await expectEvery(reopened.tabs, onSecond)
+        await Promise.all(
+          reopened.tabs.map(async ({ page }) => {
+            const panel = page.getByTestId(TestIds.subgraphIo.outputPanel)
+            await expect
+              .poll(() => boundaryOutputConnection(page, 1))
+              .toEqual(BOUNDARY_OUTPUT_CONNECTED)
+            await expect(
+              panel
+                .locator('[data-subgraph-port="0"]')
+                .getByText('first', { exact: true }),
+            ).toBeVisible()
+            await expect(
+              panel
+                .locator('[data-subgraph-port="1"]')
+                .getByText('Peer result', { exact: true }),
+            ).toBeVisible()
+          }),
+        )
         // The peer now drops the reused key: the reopened cable into `second` goes.
         reopened.broadcast(
           host.seedDefinition(withoutOutputLinks(withReusedKeyOnSecond(saved))),
