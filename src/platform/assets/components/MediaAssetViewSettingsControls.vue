@@ -38,6 +38,7 @@
         <Button
           variant="secondary"
           size="icon-sm"
+          class="size-6 rounded-full"
           :aria-label="$t('sideToolbar.mediaAssets.decreaseCardSize')"
           :disabled="!smallerSize"
           @click="setCardSize(smallerSize)"
@@ -72,6 +73,7 @@
         <Button
           variant="secondary"
           size="icon-sm"
+          class="size-6 rounded-full"
           :aria-label="$t('sideToolbar.mediaAssets.increaseCardSize')"
           :disabled="!largerSize"
           @click="setCardSize(largerSize)"
