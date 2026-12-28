@@ -1,3 +1,5 @@
+import { readFile, writeFile } from 'node:fs/promises'
+
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
@@ -32,6 +34,7 @@ import { expect } from '@playwright/test'
 
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { WAITING_EDIT_THRESHOLD_MS } from '@/workbench/extensions/agent/crdt/waitingEditTracker'
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
@@ -2964,6 +2967,109 @@ test.describe(
         .map((l) => l.target_slot)
         .sort((a, b) => a - b)
     }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045
+    test('peer saves the renamed survivor and reopens before local reconnect', async ({
+      newIsolatedContext,
+      agentFlagEnabled,
+    }, info) => {
+      test.setTimeout(240000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const live = await openTwoTabs(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      const path = info.outputPath('peer.json')
+      const checkPeer = (file: typeof seed) => {
+        expect(persistedSinks(file)).toEqual({
+          outputs: { first: [], second: [['KSampler', 1]] },
+          boundaryLinks: 1,
+        })
+        const def = file.definitions.subgraphs.find(
+          (d) => d.id === definition.id,
+        ) as unknown as OutputDefinition | undefined
+        expect(def?.outputs[1]).toMatchObject({
+          id: SECOND_OUTPUT_ID,
+          label: 'survivor',
+          linkIds: [RETAINED_LINK_ID],
+        })
+      }
+      try {
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(async () => (await slotState(page)).samplerTargets)
+              .toEqual(both),
+          ),
+        )
+        const next = withoutPeerOutputWire(saved)
+        live.broadcast(host.seedDefinition(next))
+        const peer = live.tabs[1].page
+        await expect.poll(() => slotState(peer)).toEqual(retained)
+        const panel = peer.getByTestId(TestIds.subgraphIo.outputPanel)
+        await panel
+          .getByTestId(TestIds.node.slotConnectionDot)
+          .nth(1)
+          .dblclick()
+        const prompt = peer.getByRole('dialog').getByRole('textbox')
+        await prompt.fill('survivor')
+        await peer.keyboard.press('Enter')
+        await expect(prompt).toBeHidden()
+        const file = await saveAndCapture(peer, 'peer-survivor')
+        await writeFile(path, JSON.stringify(file))
+        checkPeer(file)
+      } finally {
+        await live.close()
+      }
+      const disk = JSON.parse(await readFile(path, 'utf8')) as typeof seed
+      // The tab mark waits out a fixed threshold, so its clock is the test's.
+      const clockedContext = async () => {
+        const context = await newIsolatedContext()
+        await context.clock.install()
+        return context
+      }
+      const reopened = await openTwoTabs(
+        clockedContext,
+        agentFlagEnabled,
+        host,
+        disk,
+      )
+      try {
+        const [local, peer] = reopened.tabs
+        await Promise.all(
+          reopened.tabs.map(({ page }) =>
+            expect.poll(() => slotState(page)).toEqual(retained),
+          ),
+        )
+        checkPeer(await saveAndCapture(peer.page, 'before-reconnect'))
+        // Every host frame has reached the reopened tab, and nothing it holds
+        // is waiting, before the edit.
+        await reopened.sockets[0].waitForDelivery()
+        await local.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(notSentMark(local.page)).toHaveCount(0)
+        const sent = reopened.sockets[0].clientDocFrames().length
+
+        await reconnectFirstOutput(local.page)
+        await expect
+          .poll(async () => (await slotState(local.page)).samplerTargets)
+          .toEqual(both)
+        await local.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(notSentMark(local.page)).toBeVisible()
+
+        // The warning is earned: the edit never left the tab, so neither the
+        // host nor the peer settled it.
+        expect(reopened.sockets[0].clientDocFrames().slice(sent)).toEqual([])
+        expect(reopened.sockets[0].heldClientOps()).toEqual([])
+        expect(hostOutputWires(host)).toEqual([1])
+        expect(await slotState(peer.page)).toEqual(retained)
+        await expect(notSentMark(peer.page)).toHaveCount(0)
+      } finally {
+        await reopened.close()
+      }
+    })
 
     test('an unsendable boundary output reconnect is flagged on the tab and never reaches the peer', async ({
       newIsolatedContext,
