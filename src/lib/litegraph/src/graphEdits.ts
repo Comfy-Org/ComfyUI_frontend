@@ -41,6 +41,15 @@ export function noteGraphEdit(graph: LGraph): void {
   if (scope) scope.changed = true
 }
 
+/** Returns a restore that forgets changes noted on `graph` after this call, for a rollback that undid them. */
+export function markGraphEdit(graph: LGraph): () => void {
+  const scope = scopes.get(graph.rootGraph.state)?.get(graphIntentSource())
+  const changed = scope?.changed ?? false
+  return () => {
+    if (scope) scope.changed = changed
+  }
+}
+
 export function withGraphEdit<T>(
   graph: LGraph | null | undefined,
   action: () => T,

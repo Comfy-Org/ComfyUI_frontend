@@ -154,6 +154,27 @@ test.for(['pasteSelection', 'duplicateSelection'] as const)(
   },
 )
 
+test.for(['pasteSelection', 'duplicateSelection'] as const)(
+  '%s rolled back after insertion does not capture a pending title',
+  async (action) => {
+    const { graph, canvas, first, tracker } = await selectionGraph()
+    canvas.copyToClipboard()
+    first.title = 'Pending title'
+    first.onGraphConfigured = () => {
+      throw new Error('Extension failed')
+    }
+
+    expect(() => useSelectionOperations()[action]()).toThrow('Extension failed')
+
+    expect(graph.nodes).toHaveLength(2)
+    expect(tracker.undoQueue).toEqual([])
+    expect(tracker.activeState.nodes.map((node) => node.title)).toEqual([
+      'First',
+      'Second',
+    ])
+  },
+)
+
 test('deleting nodes and groups records the whole batch once', async () => {
   const { graph, canvas, first, second, tracker } = await selectionGraph()
   const group = new LGraphGroup('Selected group')
