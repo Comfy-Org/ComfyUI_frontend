@@ -141,12 +141,17 @@ function runVersionChangeGuard(
 ): string {
   const repoDir = mkdtempSync(join(tmpdir(), 'release-version-guard-'))
   const outputFile = join(repoDir, 'github_output.txt')
+  const isolatedEnv = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_SYSTEM: '/dev/null',
+  }
   try {
     const git = (args: string[]) =>
       execFileSync('git', args, {
         cwd: repoDir,
         env: {
-          ...process.env,
+          ...isolatedEnv,
           GIT_AUTHOR_NAME: 'Test',
           GIT_AUTHOR_EMAIL: 'test@example.com',
           GIT_COMMITTER_NAME: 'Test',
@@ -155,7 +160,6 @@ function runVersionChangeGuard(
       })
 
     git(['init', '-q'])
-    git(['config', 'commit.gpgsign', 'false'])
     writeFileSync(
       join(repoDir, 'package.json'),
       JSON.stringify(prevPackageJson, null, 2),
@@ -178,7 +182,7 @@ function runVersionChangeGuard(
     writeFileSync(outputFile, '')
     execFileSync('bash', ['-c', guardStep.run ?? ''], {
       cwd: repoDir,
-      env: { ...process.env, GITHUB_OUTPUT: outputFile },
+      env: { ...isolatedEnv, GITHUB_OUTPUT: outputFile },
     })
     return readFileSync(outputFile, 'utf8').trim()
   } finally {
