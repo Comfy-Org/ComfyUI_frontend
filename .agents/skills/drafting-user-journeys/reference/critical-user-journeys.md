@@ -9,7 +9,7 @@ protect each CUJ with one `@smoke` spec that asserts the journey's end result.
 
 ## Where the list lives
 
-`browser_tests/JOURNEYS.md` is the list once it exists: each journey with the
+browser_tests/JOURNEYS.md is the list once it exists: each journey with the
 spec that proves it and the observable that spec asserts. Until then, the
 draft list is in "Phase 1: write the journey inventory and run it as smoke"
 of `docs/testing/e2e-coverage-strategy.md`. Read whichever exists; the list
