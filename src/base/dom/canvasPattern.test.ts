@@ -30,6 +30,14 @@ it('builds an image pattern from a canvas of the same size holding the image', (
   expect(tileCtx.drawImage).toHaveBeenCalledExactlyOnceWith(image, 0, 0)
 })
 
+it('builds no pattern when the image cannot be painted onto a tile', () => {
+  const { createPattern, ctx } = setup()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+
+  expect(createCanvasPattern(ctx, new Image(100, 40), 'repeat')).toBeNull()
+  expect(createPattern).not.toHaveBeenCalled()
+})
+
 it('builds a canvas pattern from the given canvas itself', () => {
   const { createPattern, ctx, pattern } = setup()
   const canvas = document.createElement('canvas')
