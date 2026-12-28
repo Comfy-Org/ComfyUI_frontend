@@ -216,8 +216,8 @@ import {
   isHostedInDetailsModal,
 } from '@/platform/assets/utils/assetViewer'
 import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
+import { supportsWorkflowMetadata } from '@/platform/assets/utils/workflowExtractionUtil'
 import { isCloud } from '@/platform/distribution/types'
-import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'

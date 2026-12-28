@@ -2043,7 +2043,9 @@ function startAgentCrdtFollower(
     const current = subscribedWorkflowId.value
     pausePreviousSender(null)
     const hasWorkAwaitingReturn = (workflowId: string): boolean =>
-      heldSenders.has(workflowId) || projection.hasPendingFailure(workflowId)
+      heldSenders.has(workflowId) ||
+      projection.hasPendingFailure(workflowId) ||
+      pendingProjectionFrames.has(workflowId)
     if (
       current !== null &&
       ((next === previousWorkflowId && next === current) ||

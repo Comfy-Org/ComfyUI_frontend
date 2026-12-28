@@ -14,6 +14,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   ASK_WORKFLOW_ID,
@@ -319,6 +320,7 @@ async function reopenExport(
   { seedInput, vueNodes, copyBNodeId }: WidgetEditHandles,
   source: Awaited<ReturnType<typeof exportGraph>>,
   expectedSeed: number,
+  expectedText = EDITED_TEXT,
 ) {
   const seed = source.graph.nodes.find(
     (n) => String(n.id) === copyBNodeId,
@@ -332,7 +334,7 @@ async function reopenExport(
   await page.getByRole('button', { name: 'Fit View (.)', exact: true }).click()
   await expect(seedInput).toHaveValue(String(expectedSeed))
   await expect(vueNodes.nodes.locator('textarea').first()).toHaveValue(
-    EDITED_TEXT,
+    expectedText,
   )
 }
 
@@ -761,6 +763,148 @@ test.describe(
       await page.clock.fastForward(11_000)
       await topbar.triggerTopbarCommand(['File', 'Export'])
       await expect(topbar.getSaveDialog()).toBeVisible()
+    })
+
+    test('FRONT-5440 Save As twice keeps the pending export hold on the renamed original', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      test.info().annotations.push({
+        type: 'issue',
+        description:
+          'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#discussion_r5066963997',
+      })
+      const prompts = await capturePromptSubmissions(page)
+      const topbar = new Topbar(page)
+      test.setTimeout(180_000)
+      const handles = await driveThroughDuplicateInsert(page, getAgentSocket)
+      const beforeSave = handles.outboundFrames.length
+      await topbar.saveWorkflow('Original')
+      // Saving renames the tab, so the page subscribes to the document again.
+      const resubscribe = () =>
+        handles.outboundFrames
+          .slice(beforeSave)
+          .map(
+            (frame) =>
+              JSON.parse(frame) as {
+                type: string
+                data: { state_vector_b64?: string }
+              },
+          )
+          .find((frame) => frame.type === 'doc_subscribe')
+      await expect.poll(resubscribe).toBeDefined()
+      const vector = resubscribe()?.data.state_vector_b64
+      expect(vector, 'doc_subscribe requires state_vector_b64').toBeTruthy()
+      expect(Buffer.from(vector!, 'base64').length).toBeGreaterThan(0)
+      handles.socket.send(JSON.stringify(handles.host.subscribed()))
+      handles.socket.send(JSON.stringify(handles.host.catchUp(vector!)))
+      const start = handles.outboundFrames.length
+      const seedInput = handles.vueNodes
+        .getNodeLocator(handles.copyBNodeId)
+        .getByRole('spinbutton', { name: 'seed', exact: true })
+      // Date controls export expiry, but the sender also retires the edit
+      // after two 10s result timeouts. Defer that timeout past the test
+      // budget only while sending the edit. Leave UI timers running.
+      const started = Date.now()
+      await page.clock.setFixedTime(started)
+      const restoreTimeout = await page.evaluateHandle((budget) => {
+        const original = window.setTimeout
+        window.setTimeout = new Proxy(original, {
+          apply(target, receiver, args) {
+            if (args[1] === 10_000) args[1] = budget
+            return Reflect.apply(target, receiver, args)
+          },
+        })
+        return () => {
+          window.setTimeout = original
+        }
+      }, test.info().timeout)
+      await seedInput.fill(String(EDITED_SEED_VALUE))
+      await seedInput.blur()
+      const seedFrame = () =>
+        handles.outboundFrames
+          .slice(start)
+          .map(
+            (frame) =>
+              JSON.parse(frame) as { type: string; data: { ops: Op[] } },
+          )
+          .find(
+            (frame) =>
+              frame.type === 'doc_ops' &&
+              frame.data.ops.some(
+                (op) =>
+                  op.op === 'set_widget' && op.value === EDITED_SEED_VALUE,
+              ),
+          )
+      await expect.poll(seedFrame).toBeDefined()
+      await restoreTimeout.evaluate((restore) => restore())
+
+      await expect(seedInput).toHaveValue(String(EDITED_SEED_VALUE))
+      const saveCopy = async (name: string) => {
+        await topbar.saveWorkflowAs(name)
+        await expect.poll(() => topbar.getActiveTabName()).toBe(name)
+        await expect(seedInput).toHaveValue(String(EDITED_SEED_VALUE))
+        const file = await exportGraph(page, name)
+        await expect(
+          toast.withText(enMessages.workflowService.pendingAgentExport),
+        ).toBeHidden()
+        await topbar.getWorkflowTab('Original').click()
+        await expect.poll(() => topbar.getActiveTabName()).toBe('Original')
+        return file
+      }
+      const first = await saveCopy('First copy')
+      const second = await saveCopy('Second copy')
+
+      const held = toast.withText(enMessages.workflowService.pendingAgentExport)
+      const assertHeld = async () => {
+        await topbar.triggerTopbarCommand(['File', 'Export'])
+        await expect(held).toBeVisible()
+        await expect(topbar.getSaveDialog()).toBeHidden()
+      }
+      await assertHeld()
+      await toast.dismiss(held)
+      await expect(held).toBeHidden()
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.open()
+      // Advance past the sidebar mount so Vue accepts the context-menu event.
+      await page.clock.setFixedTime(started + 500)
+      await sidebar.renameWorkflow(
+        sidebar.getPersistedItem('Original'),
+        'Renamed',
+      )
+      await sidebar.close()
+      await expect.poll(() => topbar.getActiveTabName()).toBe('Renamed')
+      await assertHeld()
+      await toast.dismiss(held)
+      await expect(held).toBeHidden()
+
+      const { result, update } = handles.host.applyWire(seedFrame()!.data.ops)
+      expect(update).not.toBeNull()
+      handles.socket.send(JSON.stringify(result))
+      handles.socket.send(JSON.stringify(update))
+      const original = await exportGraph(page, 'confirmed-owner')
+      // The pending hold also clears on expiry, so check browser time after download.
+      const finished = await page.evaluate(() => Date.now())
+      expect(finished - started).toBe(500)
+      await expect(held).toBeHidden()
+      const verify = async (file: typeof original) => {
+        await reopenExport(
+          page,
+          { ...handles, seedInput },
+          file,
+          EDITED_SEED_VALUE,
+          PROMPT_TEXT,
+        )
+        const unchanged = handles.vueNodes
+          .getNodeLocator(handles.copyANodeId)
+          .getByRole('spinbutton', { name: 'seed', exact: true })
+        await expect(unchanged).toHaveValue(String(SEED_VALUE))
+      }
+      await verify(first)
+      await verify(second)
+      await verify(original)
+      expect(prompts).toEqual([])
     })
 
     test('two insert_workflow calls with different op ids leave two copies of the template clear of each other', async ({

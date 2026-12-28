@@ -1,3 +1,4 @@
+import { areWorkflowIdsEquivalent } from '@comfyorg/graph-model/workflowId'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowReactive, toRaw, watch } from 'vue'
@@ -8,7 +9,6 @@ import {
   lenientJsonSerializer,
   useSafeLocalStorage,
 } from '@/platform/storage/useSafeStorage'
-import { areWorkflowIdsEquivalent } from '@/platform/workflow/core/utils/workflowId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { WorkflowSavedAsEvent } from '@/platform/workflow/management/stores/workflowStoreTypes'
