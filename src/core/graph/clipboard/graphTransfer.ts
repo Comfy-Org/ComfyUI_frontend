@@ -181,8 +181,11 @@ export function insertItems(
       info.id = -1
       const group = new LGraphGroup()
       group.configure(info)
-      graph.add(group)
-      result.created.push(group)
+      try {
+        graph.add(group)
+      } finally {
+        if (graph.groups.includes(group)) result.created.push(group)
+      }
     }
     for (const info of items.nodes) {
       const node = LiteGraph.createNode(info.type, undefined, {

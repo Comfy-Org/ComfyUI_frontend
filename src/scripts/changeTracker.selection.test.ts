@@ -175,6 +175,24 @@ test.for(['pasteSelection', 'duplicateSelection'] as const)(
   },
 )
 
+test('a group whose insertion throws is rolled back', async () => {
+  const { graph, canvas } = await selectionGraph()
+  const group = new LGraphGroup('Copied group')
+  graph.add(group)
+  canvas.selectItems([group])
+  canvas.copyToClipboard()
+  let failures = 1
+  graph.on_change = () => {
+    if (failures-- > 0) throw new Error('Change listener failed')
+  }
+
+  expect(() => useSelectionOperations().pasteSelection()).toThrow(
+    'Change listener failed',
+  )
+
+  expect(graph.groups).toEqual([group])
+})
+
 test('deleting nodes and groups records the whole batch once', async () => {
   const { graph, canvas, first, second, tracker } = await selectionGraph()
   const group = new LGraphGroup('Selected group')
