@@ -517,7 +517,9 @@ const AWAY_CONTROLS: Record<AwayControl, (ctx: AwayContext) => Promise<void>> =
     // The host starts a new lineage that already contains the edit; the
     // collected frame must not be applied on top of the reseeded document.
     'lineage reset': async ({ socket, hosts }) => {
-      hosts.current = agentSubgraphHostDocFor(hosts.current.projection(), 2)
+      hosts.current = agentSubgraphHostDocFor(hosts.current.projection(), {
+        lineageSeq: 2,
+      })
       socket.addWorkflow(AGENT_SUBGRAPH_WORKFLOW_ID, hosts.current)
       socket.send({
         type: 'doc_reset',
