@@ -110,6 +110,7 @@
 import Button from '@comfyorg/design-system/button/Button'
 import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
+import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -143,11 +144,14 @@ import {
   useModelStore,
 } from '@/stores/modelStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
 import { buildTree } from '@/utils/treeUtil'
 
 const modelStore = useModelStore()
 const modelToNodeStore = useModelToNodeStore()
+const sidebarTabStore = useSidebarTabStore()
+const isMobile = useBreakpoints(breakpointsTailwind).smaller('md')
 const workspaceLibrary = useDeploymentLibraryModelsStore()
 const settingStore = useSettingStore()
 const toast = useToast()
@@ -297,6 +301,7 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
         if (this.leaf && model) {
           const provider = modelToNodeStore.getNodeProvider(model.directory)
           if (provider) {
+            if (isMobile.value) sidebarTabStore.activeSidebarTabId = null
             startModelLoaderDrag(provider, model.file_name)
           }
         } else {
