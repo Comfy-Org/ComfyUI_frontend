@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises'
+
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
@@ -191,6 +194,78 @@ test.describe(
       extraNodeDefs: { [NODE_TYPE]: nodeDef },
       humanOpsHost: 'apply',
       seedGraph: seedGraph([{ link: null }, { name: '', type: '*', link: 1 }]),
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085
+    test.describe('Duplicate followed by Save As', () => {
+      test.use({ humanOpsHost: 'hold' })
+
+      test('keeps a deferred replacement on input 1 in both reopened tabs', async ({
+        agentConversation: agent,
+        page,
+      }) => {
+        const { saves } = await rebuildTarget(agent, page)
+        agent.pushHostOps([CATCH_UP_BARRIER])
+        await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+        await page.evaluate(() => {
+          const nodes = window.app!.graph.nodes
+          const target = nodes.find((node) => Number(node.id) === 2)!
+          nodes.find((node) => Number(node.id) === 90)!.connect(0, target, 1)
+        })
+        await expect
+          .poll(() => canvas(page))
+          .toEqual({
+            node2: true,
+            inputLinks: [null, expect.any(Number)],
+            links: [[expect.any(Number), 90, 0, 2, 1]],
+          })
+        await expect.poll(() => agent.heldHumanOpCount()).toBeGreaterThan(0)
+        agent.releaseHeldHumanOps()
+        expect(agent.heldHumanOpCount()).toBe(0)
+        const before = saves.length
+        await page.evaluate(() =>
+          window.app!.extensionManager.command.execute('Comfy.SaveWorkflow'),
+        )
+        await expect.poll(() => saves.length).toBeGreaterThan(before)
+        await page.evaluate(() =>
+          window.app!.extensionManager.command.execute(
+            'Comfy.DuplicateWorkflow',
+          ),
+        )
+        await expect(agent.topbar.tabs).toHaveCount(2)
+        const copy = 'Mixed Copy'
+        await agent.topbar.saveWorkflowAs(copy)
+        await expect
+          .poll(() => agent.savedWorkflowPath())
+          .toBe('workflows/Mixed Copy.json')
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        const checkReopenedTab = async (name: string) => {
+          await agent.topbar.getWorkflowTab(name).click()
+          const first = agent.vueNodes.getInputSlotRow('2', 0)
+          const second = agent.vueNodes.getInputSlotRow('2', 1)
+          await expect(first).toBeVisible()
+          await expect(first).not.toHaveClass(/lg-slot--connected/)
+          await expect(second).toBeVisible()
+          await expect(second).toHaveClass(/lg-slot--connected/)
+          const download = page.waitForEvent('download')
+          await agent.topbar.exportWorkflow(name)
+          const file = test.info().outputPath(name + '.json')
+          await (await download).saveAs(file)
+          const workflow = zComfyWorkflow.parse(
+            JSON.parse(await readFile(file, 'utf8')),
+          )
+          const target = workflow.nodes.find((node) => node.id === 2)
+          expect(target?.inputs).toMatchObject([
+            { link: null },
+            { name: '', link: expect.any(Number) },
+          ])
+          expect(workflow.links).toEqual([
+            [target?.inputs?.[1].link, 90, 0, 2, 1, 'LATENT'],
+          ])
+        }
+        await checkReopenedTab(WORKFLOW_NAME)
+        await checkReopenedTab(copy)
+      })
     })
 
     test('preserves both cables after a local connection grows the node and the workflow reopens', async ({
