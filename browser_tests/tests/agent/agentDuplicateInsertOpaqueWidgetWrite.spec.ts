@@ -775,6 +775,7 @@ test.describe(
         description:
           'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#discussion_r5066963997',
       })
+      await page.clock.install()
       const prompts = await capturePromptSubmissions(page)
       const topbar = new Topbar(page)
       test.setTimeout(180_000)
@@ -804,7 +805,7 @@ test.describe(
       const seedInput = handles.vueNodes
         .getNodeLocator(handles.copyBNodeId)
         .getByRole('spinbutton', { name: 'seed', exact: true })
-      const started = Date.now()
+      const started = await page.evaluate(() => Date.now())
       await seedInput.fill(String(EDITED_SEED_VALUE))
       await seedInput.blur()
       const seedFrame = () =>
@@ -858,7 +859,6 @@ test.describe(
       await sidebar.close()
       await expect.poll(() => topbar.getActiveTabName()).toBe('Renamed')
       await assertHeld()
-      expect(Date.now() - started).toBeLessThan(30_000)
       await toast.dismiss(held)
       await expect(held).toBeHidden()
 
@@ -867,6 +867,9 @@ test.describe(
       handles.socket.send(JSON.stringify(result))
       handles.socket.send(JSON.stringify(update))
       const original = await exportGraph(page, 'confirmed-owner')
+      // The pending hold also clears on expiry, so check browser time after download.
+      const finished = await page.evaluate(() => Date.now())
+      expect(finished - started).toBeLessThan(30_000)
       await expect(held).toBeHidden()
       const verify = async (file: typeof original) => {
         await reopenExport(
