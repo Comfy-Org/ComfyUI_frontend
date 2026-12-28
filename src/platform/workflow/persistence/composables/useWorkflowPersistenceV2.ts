@@ -610,6 +610,18 @@ export function useWorkflowPersistenceV2() {
     )
   }
 
+  const openSurvivingTab = async () => {
+    // A failed read of a surviving tab must not abort startup before the
+    // default graph and startup links are handled; try the next tab.
+    for (const fallback of [...workflowStore.openWorkflows].reverse()) {
+      try {
+        if (await useWorkflowService().openWorkflow(fallback)) break
+      } catch (err) {
+        console.error('Error opening surviving workflow tab', err)
+      }
+    }
+  }
+
   const restoreSavedTabs = async () => {
     if (!workflowPersistenceEnabled.value) {
       tabStateRestored = true
@@ -673,16 +685,7 @@ export function useWorkflowPersistenceV2() {
     if (activeWorkflow) {
       await useWorkflowService().openWorkflow(activeWorkflow)
     } else {
-      // A failed read of a surviving tab must not abort startup before the
-      // default graph and startup links are handled; try the next tab.
-      for (const fallback of [...workflowStore.openWorkflows].reverse()) {
-        try {
-          await useWorkflowService().openWorkflow(fallback)
-          break
-        } catch (err) {
-          console.error('Error opening surviving workflow tab', err)
-        }
-      }
+      await openSurvivingTab()
     }
     persistStartupDraftKeys(storedDraftKeys)
   }

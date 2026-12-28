@@ -6,7 +6,11 @@ import {
 
 test.use({ initialSettings: { 'Comfy.Workflow.Persist': true } })
 
-async function failNewDraft(comfyPage: ComfyPage, fault: 'payload' | 'index') {
+async function failNewDraft(
+  comfyPage: ComfyPage,
+  fault: 'payload' | 'index',
+  unreadable?: string,
+) {
   test.setTimeout(60_000)
   const {
     page,
@@ -23,6 +27,11 @@ async function failNewDraft(comfyPage: ComfyPage, fault: 'payload' | 'index') {
       ),
     )
     .toBe(true)
+  if (unreadable) {
+    await topbar.openBlankWorkflows(1)
+    await comfyPage.searchBoxV2.addNode('Note')
+    await workflow.saveWorkflow(unreadable)
+  }
   await page.evaluate((fault) => {
     const put = IDBObjectStore.prototype.put
     const set = Storage.prototype.setItem
@@ -119,6 +128,39 @@ for (const fault of ['payload', 'index'] as const) {
       await workflow.reloadAndWaitForApp()
       expect(await topbar.getActiveTabName()).toBe(failedName)
       await comfyPage.expectNodeCount(2)
+    },
+  )
+}
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26147#discussion_r5076720752
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26147#discussion_r5076002057
+for (const status of [200, 503]) {
+  test(
+    `skips an unreadable saved tab after losing the active draft (HTTP ${status})`,
+    { tag: '@slow' },
+    async ({ comfyPage }) => {
+      const name = `unreadable-${crypto.randomUUID()}`
+      const url = `**/userdata/workflows%2F${name}.json*`
+      const { page, workflow, topbar } = await failNewDraft(
+        comfyPage,
+        'payload',
+        name,
+      )
+      await page.route(url, (route) =>
+        route.fulfill({
+          status,
+          contentType: 'application/json',
+          body: 'invalid JSON',
+        }),
+      )
+      const read = page.waitForResponse(url)
+      page.once('dialog', (dialog) => dialog.accept())
+      await workflow.reloadAndWaitForApp()
+      await read
+      expect(await topbar.getActiveTabName()).toBe('older')
+      await expect(
+        page.getByRole('textbox', { name: 'text', exact: true }),
+      ).toHaveValue('Resize alignment probe text')
     },
   )
 }

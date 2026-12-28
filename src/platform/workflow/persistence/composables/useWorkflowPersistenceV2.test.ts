@@ -807,35 +807,44 @@ describe('useWorkflowPersistenceV2', () => {
       expect(openWorkflowMock).toHaveBeenCalledWith(workflowB)
     })
 
-    it('falls back to another surviving tab when the last one fails to open', async () => {
-      const workflowStore = useWorkflowStore()
-      const draftStore = useWorkflowDraftStoreV2()
-      vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
-      const workflowA = workflowStore.createTemporary('WorkflowA.json')
-      const workflowB = workflowStore.createTemporary('WorkflowB.json')
-      draftStore.saveDraft(workflowA.path, JSON.stringify({ title: 'A' }), {
-        name: 'WorkflowA.json',
-        isTemporary: true,
-      })
-      draftStore.saveDraft(workflowB.path, JSON.stringify({ title: 'B' }), {
-        name: 'WorkflowB.json',
-        isTemporary: true,
-      })
-      // Active path has no workflow, so the fallback walks surviving tabs.
-      writeTabState([workflowA.path, 'workflows/Lost.json', workflowB.path], 1)
-      openWorkflowMock.mockImplementation(async (w) => {
-        if (w.path === workflowB.path) throw new Error('content request failed')
-        return true
-      })
+    it.for(['reject', 'false'])(
+      'falls back to another surviving tab when the last open fails (%s)',
+      async (failure) => {
+        const workflowStore = useWorkflowStore()
+        const draftStore = useWorkflowDraftStoreV2()
+        vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
+        const workflowA = workflowStore.createTemporary('WorkflowA.json')
+        const workflowB = workflowStore.createTemporary('WorkflowB.json')
+        draftStore.saveDraft(workflowA.path, JSON.stringify({ title: 'A' }), {
+          name: 'WorkflowA.json',
+          isTemporary: true,
+        })
+        draftStore.saveDraft(workflowB.path, JSON.stringify({ title: 'B' }), {
+          name: 'WorkflowB.json',
+          isTemporary: true,
+        })
+        // Active path has no workflow, so the fallback walks surviving tabs.
+        writeTabState(
+          [workflowA.path, 'workflows/Lost.json', workflowB.path],
+          1,
+        )
+        openWorkflowMock.mockImplementation(async (w) => {
+          if (w.path === workflowB.path) {
+            if (failure === 'reject') throw new Error('content request failed')
+            return false
+          }
+          return true
+        })
 
-      const { restoreWorkflowTabsState } = mountWorkflowPersistence()
-      await expect(restoreWorkflowTabsState()).resolves.toBeUndefined()
+        const { restoreWorkflowTabsState } = mountWorkflowPersistence()
+        await expect(restoreWorkflowTabsState()).resolves.toBeUndefined()
 
-      expect(openWorkflowMock.mock.calls.map(([w]) => w.path)).toEqual([
-        workflowB.path,
-        workflowA.path,
-      ])
-    })
+        expect(openWorkflowMock.mock.calls.map(([w]) => w.path)).toEqual([
+          workflowB.path,
+          workflowA.path,
+        ])
+      },
+    )
 
     it('continues startup when every surviving tab fails to open', async () => {
       const workflowStore = useWorkflowStore()
