@@ -298,6 +298,19 @@ describe('MediaAssetCard', () => {
     expect(emitted().zoom).toEqual([[videoAsset]])
   })
 
+  it('inspects a 3D asset on double click', async () => {
+    const user = userEvent.setup()
+    const modelAsset = { ...asset, name: 'model.glb' }
+    const { emitted } = renderCard({ loading: false, asset: modelAsset })
+    const placeholder = await screen.findByText(
+      'assetBrowser.media.threeDModelPlaceholder',
+    )
+
+    await user.dblClick(placeholder)
+
+    expect(emitted().zoom).toEqual([[modelAsset]])
+  })
+
   it('selects non-video assets from the preview', async () => {
     const user = userEvent.setup()
     const { container, emitted } = renderCard({
