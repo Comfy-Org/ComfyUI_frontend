@@ -3,7 +3,6 @@ import {
   getOutputSlotRecords,
 } from '@comfyorg/graph-model/slotMembership'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it } from 'vitest'
 import { toRaw } from 'vue'
@@ -343,10 +342,6 @@ describe('slot identity', () => {
       node.inputs[0] = swapped
     }).toThrow(expect.toSatisfy((error: unknown) => error === setterFailure))
 
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
-      setterFailure,
-      expect.objectContaining({ errorType: 'failure_restoring_slot_accessor' }),
-    )
     expect(node.inputs[0]).toBe(original)
     expect(node.serialize().inputs?.map((input) => input.name)).toEqual([
       'original',

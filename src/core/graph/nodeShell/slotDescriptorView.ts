@@ -19,6 +19,8 @@ import { useSlotStore } from '@/stores/slotStore'
 
 type SlotInit = OptionalProps<SlotDescriptor, 'boundingRect'>
 
+let accessorRollbackFailureReported = false
+
 const assignedInputViews = new WeakMap<
   INodeInputSlot[],
   WeakMap<object, INodeInputSlot>
@@ -148,6 +150,8 @@ function createSlotView(
       try {
         Reflect.apply(write, receiver, [previous])
       } catch (cause) {
+        if (accessorRollbackFailureReported) return
+        accessorRollbackFailureReported = true
         reportError(cause, {
           errorType: 'failure_restoring_slot_accessor',
           surface: 'graph',
