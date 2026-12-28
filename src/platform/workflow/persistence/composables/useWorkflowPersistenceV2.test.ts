@@ -1668,6 +1668,31 @@ describe('useWorkflowPersistenceV2', () => {
     })
   })
 
+  it('clears drafts again when a user signs out after signing back in', async () => {
+    distributionMocks.isCloud = true
+    mountWorkflowPersistence()
+    const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-a',
+      initState: 'ready',
+    })
+    onLogout()
+    onUserResolved({ id: 'user-a' })
+    expect(
+      storageIO.writePayload('workspace-a', 'second-session', {
+        data: '{}',
+        updatedAt: 1,
+      }),
+    ).toBe(true)
+
+    onLogout()
+    onUserResolved({ id: 'user-a' })
+
+    expect(storageIO.readPayload('workspace-a', 'second-session')).toBeNull()
+  })
+
   it('keeps storage fenced when the workspace becomes ready after a second logout', async () => {
     distributionMocks.isCloud = true
     mountWorkflowPersistence()

@@ -209,9 +209,20 @@ export function newestStableVersion(versions: string[]): string | null {
   return stable.at(-1) ?? null
 }
 
-function latestTagOn(branch: string): string | null {
+/** Newest `v`-prefixed release tag reachable from `origin/<branch>`, or null. */
+export function latestTagOn(
+  branch: string,
+  run: (...args: string[]) => string = git,
+): string | null {
   try {
-    return git('describe', '--tags', '--abbrev=0', `origin/${branch}`)
+    return run(
+      'describe',
+      '--tags',
+      '--abbrev=0',
+      '--match',
+      'v[0-9]*',
+      `origin/${branch}`,
+    )
   } catch {
     return null
   }

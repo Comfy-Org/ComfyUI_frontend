@@ -38,6 +38,7 @@ export function createAgentEventSource({
   reportFailure = () => {},
 }: AgentEventSourceOptions): AgentEventSocket {
   const listeners = new Set<(raw: unknown) => void>()
+  const observers = new Set<(raw: unknown) => void>()
   const statusListeners = new Set<(live: boolean) => void>()
   let socket: WebSocket | null = null
   let nextReconnectDelayMs = reconnectDelayMs
@@ -156,6 +157,7 @@ export function createAgentEventSource({
         }
       }
       listeners.forEach((listener) => listener(frame))
+      observers.forEach((observer) => observer(frame))
     })
     current.addEventListener('error', () => {
       if (socket === current) current.close()
@@ -207,6 +209,10 @@ export function createAgentEventSource({
         listeners.delete(listener)
         if (listeners.size === 0) disconnect()
       }
+    },
+    observe(observer) {
+      observers.add(observer)
+      return () => observers.delete(observer)
     },
     onStatus(listener) {
       statusListeners.add(listener)

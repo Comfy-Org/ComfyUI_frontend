@@ -11,10 +11,10 @@ const meta: Meta<typeof DeploymentSwitcherRow> = {
   parameters: { layout: 'centered' },
   args: {
     value: 'dep-f24d36bb',
-    title: 'Studio Build',
-    deployment: 'production',
+    title: 'production',
+    deployment: 'Studio Build',
     detail: 'v2',
-    tooltip: 'Studio Build · production · v2',
+    tooltip: 'production · Studio Build · v2',
     tone: 'ready',
     note: null,
     muted: false,
@@ -42,19 +42,19 @@ export const Checked: Story = {
   parameters: { checked: true },
 }
 
-/** A Build name too long for its column; hovering spells it out. */
-export const LongBuildName: Story = {
+/** A deployment name too long for its column; hovering spells it out. */
+export const LongDeploymentName: Story = {
   args: {
     title: 'Wan 2.2 image-to-video with ControlNet depth and face restore',
     tooltip:
-      'Wan 2.2 image-to-video with ControlNet depth and face restore · production · v12',
+      'Wan 2.2 image-to-video with ControlNet depth and face restore · Studio Build · v12',
   },
 }
 
 /** A deployment that cannot run the open workflow; hovering names the nodes. */
 export const MissingNodes: Story = {
   args: {
-    note: 'Studio Build · production cannot run this workflow. It is missing Power Lora Loader (rgthree) and Image Saver.',
+    note: 'production · Studio Build cannot run this workflow. It is missing Power Lora Loader (rgthree) and Image Saver.',
   },
 }
 
@@ -65,10 +65,10 @@ export const Statuses: Story = {
     setup: () => ({
       args,
       rows: [
-        { tone: 'ready', deployment: 'production', detail: 'v2' },
-        { tone: 'pending', deployment: 'gpu-a100', detail: 'Starting' },
-        { tone: 'stopped', deployment: 'staging', detail: 'Stopped' },
-        { tone: 'failed', deployment: 'nightly', detail: 'Failed' },
+        { tone: 'ready', title: 'production', detail: 'v2' },
+        { tone: 'pending', title: 'gpu-a100', detail: 'Starting' },
+        { tone: 'stopped', title: 'staging', detail: 'Stopped' },
+        { tone: 'failed', title: 'nightly', detail: 'Failed' },
       ],
     }),
     template:

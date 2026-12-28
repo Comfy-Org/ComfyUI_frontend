@@ -18,6 +18,7 @@ import {
   getPayloadKeys,
   markStorageUnavailable,
   measureLocalStorage,
+  prepareWorkflowLogoutTransition,
   readActivePath,
   readIndex,
   readOpenPaths,
@@ -756,6 +757,50 @@ describe('storageIO', () => {
           .filter((key) => key !== 'Comfy.Workflow.DraftEpoch'),
       ).toEqual(['unrelated'])
       expect(localStorage.getItem('unrelated')).toBe('keep')
+    })
+
+    describe('when one sign-out requests cleanup twice', () => {
+      const index: DraftIndexV2 = {
+        v: 2,
+        updatedAt: 1,
+        order: ['peer-draft'],
+        entries: {
+          'peer-draft': {
+            path: 'workflows/peer.json',
+            name: 'peer',
+            isTemporary: true,
+            updatedAt: 1,
+          },
+        },
+      }
+
+      function commitPeerEdit() {
+        expect(
+          writePayload('ws-1', 'peer-draft', { data: '{}', updatedAt: 1 }),
+        ).toBe(true)
+        expect(writeIndex('ws-1', index)).toBe(true)
+      }
+
+      it('keeps a peer edit committed between the requests', async () => {
+        await clearAllWorkspaceStorage()
+        commitPeerEdit()
+
+        expect(await clearAllWorkspaceStorage()).toBe(true)
+
+        expect(readPayload('ws-1', 'peer-draft')?.data).toBe('{}')
+        expect(readIndex('ws-1')?.order).toEqual(['peer-draft'])
+      })
+
+      it('clears that edit when another sign-out starts', async () => {
+        await clearAllWorkspaceStorage()
+        commitPeerEdit()
+
+        prepareWorkflowLogoutTransition().release()
+        await clearAllWorkspaceStorage()
+
+        expect(readPayload('ws-1', 'peer-draft')).toBeNull()
+        expect(readIndex('ws-1')).toBeNull()
+      })
     })
 
     it('clears saved skill drafts on account logout', () => {

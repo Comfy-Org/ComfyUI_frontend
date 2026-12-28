@@ -41,6 +41,27 @@ test('a returning visitor is restored without seeing the form', async ({
   await expect(page).toHaveURL(subscription)
 })
 
+test('a dropped first token exchange retries and completes sign-in', async ({
+  page,
+  cloud,
+  signIn,
+}) => {
+  cloud.dropOnce('POST', '/auth/token')
+
+  await signIn(entryPath('subscription'))
+
+  await expect(
+    page.getByRole('heading', { name: 'Your subscription' }),
+  ).toBeVisible()
+  const mints = cloud.requests.filter(
+    (request) => request.path === '/auth/token',
+  )
+  expect(mints.slice(0, 2).map((request) => request.body)).toStrictEqual([
+    {},
+    {},
+  ])
+})
+
 test('an account its SSO organization holds is offered Continue with SSO, which leaves for that organization and back to the product', async ({
   page,
   cloud,

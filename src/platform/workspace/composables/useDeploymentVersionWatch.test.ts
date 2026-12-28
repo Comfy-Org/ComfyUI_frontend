@@ -63,10 +63,10 @@ function onRelease(
 }
 
 const moved = onRelease('r-3', 3)
-const NOTICE = 'Studio Build · production now runs v3. Reload to use its nodes.'
+const NOTICE = 'production · Studio Build now runs v3. Reload to use its nodes.'
 const NOTICE_V4 =
-  'Studio Build · production now runs v4. Reload to use its nodes.'
-const RUN_NOTICE = 'Studio Build · production now runs v3. Reload to run on it.'
+  'production · Studio Build now runs v4. Reload to use its nodes.'
+const RUN_NOTICE = 'production · Studio Build now runs v3. Reload to run on it.'
 
 const runRefused = new PromptExecutionError(
   { error: { type: 'RELEASE_CHANGED', message: '', release_id: 'r-3' } },
@@ -175,7 +175,7 @@ describe('useDeploymentVersionWatch', () => {
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_VERSION_WATCH_MS)
 
     expect(titles()).toEqual([
-      'Studio Build · production now runs a different version. Reload to use its nodes.',
+      'production · Studio Build now runs a different version. Reload to use its nodes.',
     ])
   })
 

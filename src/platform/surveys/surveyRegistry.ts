@@ -12,6 +12,7 @@ export const FEATURE_SURVEYS: Record<string, FeatureSurveyConfig> = {
     typeformId: 'goZLqjKL',
     triggerThreshold: 3,
     delayMs: 5000,
+    enabled: false,
   },
   'queue-progress-overlay': {
     featureId: 'queue-progress-overlay',

@@ -21,8 +21,17 @@ function usesLegacyDefaultGraph(): boolean {
 let remoteDefaultWorkflow: ComfyWorkflowJSON | null = null
 let prefetch: Promise<void> | null = null
 
-function reportFallback(cause: unknown, errorType: string): void {
-  reportError(cause, { errorType, surface: 'graph', level: 'warning' })
+function reportFallback(
+  cause: unknown,
+  errorType: string,
+  datadogOnly = false,
+): void {
+  reportError(cause, {
+    errorType,
+    surface: 'graph',
+    level: 'warning',
+    ...(datadogOnly && { sentryMode: 'never' }),
+  })
 }
 
 function asTemplate({
@@ -39,9 +48,12 @@ async function readDefaultWorkflow(
     const res = await api.fetchApi(DEFAULT_WORKFLOW_ROUTE, { signal })
     if (!res.ok) {
       if (res.status !== 404) {
+        // A 429 is cloud throttling after fetchApi's retries; the bundled
+        // default still opens, so it goes to Datadog only.
         reportFallback(
           new Error(`${DEFAULT_WORKFLOW_ROUTE} responded ${res.status}`),
           'default_workflow_route_unavailable',
+          res.status === 429,
         )
       }
       return null

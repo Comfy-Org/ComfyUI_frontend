@@ -58,6 +58,7 @@
           class="flex min-h-0 flex-1 flex-col"
         >
           <JobAssetsList
+            :menu-open="jobMenuProps.open"
             class="scrollbar-custom min-h-0 flex-1"
             :displayed-job-groups="displayedJobGroups"
             @cancel-item="onCancelItem"

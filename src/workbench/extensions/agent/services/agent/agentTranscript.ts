@@ -289,6 +289,7 @@ function parseToolCallEntry(
       tool_call_id: true,
       tool_name: true,
       status: true,
+      error_code: true,
       duration_ms: true,
       skill: true,
       compare_pairs: true,
@@ -316,6 +317,11 @@ function parseToolCallEntry(
       name: toolName,
       state,
       ...toolPartOptionalFields(ok, skill, durationMs),
+      ...(status === 'error' &&
+      toolName === 'run_script' &&
+      parsed.data.error_code === 'edits_partial'
+        ? { partialEdits: true }
+        : {}),
       ...(comparePairs ? { comparePairs } : {}),
     },
   }

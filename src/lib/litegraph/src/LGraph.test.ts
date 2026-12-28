@@ -18,7 +18,7 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -317,6 +317,29 @@ describe('LGraph', () => {
       config: { links_ontop: false },
       extra: { workflowRendererVersion: 'Vue' },
     })
+  })
+
+  it('loads a workflow saved with a null config as an empty config', () => {
+    const graph = new LGraph()
+    graph.configure(
+      fromAny<SerialisableGraph, unknown>({
+        id: createUuidv4(),
+        version: 1,
+        revision: 0,
+        state: {
+          lastGroupId: 0,
+          lastNodeId: 0,
+          lastLinkId: 0,
+          lastRerouteId: 0,
+        },
+        config: null,
+        extra: {},
+      }),
+    )
+
+    expect(graph.config).toEqual({})
+    expect(graph.config.links_ontop).toBeUndefined()
+    expect(graph.asSerialisable().config).toEqual({})
   })
   it('normalizes legacy numeric node ids when adding nodes', () => {
     const graph = new LGraph()
