@@ -29,6 +29,7 @@ export const BILLING_PAYLOAD_FIELD_HANDLING = {
   phase: 'required',
   product: 'required',
   reason: 'required',
+  receiver: 'required',
   result: 'required',
   resumed_count: 'required',
   source: 'required',

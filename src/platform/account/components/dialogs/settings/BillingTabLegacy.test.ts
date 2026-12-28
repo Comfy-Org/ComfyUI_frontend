@@ -762,6 +762,7 @@ describe('BillingTab', () => {
       await userEvent.click(screen.getByRole('button', { name }))
 
       expect(openPlatformBillingHandoff).toHaveBeenCalledExactlyOnceWith(
+        { target: 'plans', correlationId: expect.any(String) },
         'plans',
       )
     },

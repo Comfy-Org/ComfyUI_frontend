@@ -1,3 +1,7 @@
+import type {
+  LocalHandoffDestination,
+  PlatformHandoffDestination,
+} from '@comfyorg/account-core/billing'
 import {
   combineAbortSignals,
   createTimeoutSignal,
@@ -25,6 +29,7 @@ import type { BillingTab } from '@/platform/billing/billingTab'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
 import { localSurface } from '@/platform/billing/localBillingWebEnabled'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { tagPlatformUrl } from '@/platform/workspace/utils/platformLink'
 
@@ -38,7 +43,10 @@ export type BillingHandoffRequest =
       readonly autoTopUp?: BillingHandoffCreateRequest['auto_top_up']
     }
   | { readonly intent: 'subscription' }
-  | { readonly receiver: 'platform' }
+  | {
+      readonly receiver: 'platform'
+      readonly target: PlatformHandoffDestination['target']
+    }
 
 type HandoffIssue =
   | { readonly kind: 'issued'; readonly entryUrl: string }
@@ -256,15 +264,28 @@ function issueForScope(
   )
 }
 
+function destinationOf(
+  request: BillingHandoffRequest,
+): LocalHandoffDestination {
+  return 'receiver' in request
+    ? { receiver: request.receiver, target: request.target }
+    : { receiver: 'billing_web', target: request.intent }
+}
+
 function settle(
   issue: HandoffIssue,
   scopeChanged: boolean,
+  target: LocalHandoffDestination['target'],
+  correlationId: string,
 ): BillingHandoffResult {
   if (scopeChanged)
     return { status: 'error', message: t('billingHandoff.superseded') }
   if (issue.kind === 'issued') {
     armReturnRefresh()
-    return { status: 'ok', url: issue.entryUrl }
+    return {
+      status: 'ok',
+      url: tagPlatformUrl(issue.entryUrl, target, correlationId),
+    }
   }
   if (issue.kind === 'refused')
     return { status: 'error', message: issue.message }
@@ -279,7 +300,12 @@ function supersededDuring(issue: HandoffIssue, scopeWatch: ScopeWatch) {
   return scopeWatch.changed() && !endedBySignOut
 }
 
-function trackIssue(issue: HandoffIssue, scopeChanged: boolean): void {
+function trackIssue(
+  issue: HandoffIssue,
+  scopeChanged: boolean,
+  destination: LocalHandoffDestination,
+  correlationId: string,
+): void {
   const result = scopeChanged
     ? 'superseded'
     : issue.kind === 'issued'
@@ -290,6 +316,8 @@ function trackIssue(issue: HandoffIssue, scopeChanged: boolean): void {
     stage: 'launched',
     outcome: result === 'opened' ? 'pending' : 'failed',
     surface: localSurface(),
+    ...destination,
+    correlation_id: correlationId,
     result,
     ...(issue.kind === 'refused' && issue.code && { error_code: issue.code }),
   })
@@ -305,10 +333,11 @@ export function reserveBillingHandoffTab(): BillingTab | null {
   })
 }
 
-/** Issues a one-time billing handoff for the signed-in local account, through Desktop's bridge on Desktop; the URL works once and is never shown. */
+/** Issues a one-time billing handoff for the signed-in local account, through Desktop's bridge on Desktop; the URL works once, is never shown, and carries the build, the destination and `correlationId` in its query. */
 export async function issueLocalBillingHandoff(
   request: BillingHandoffRequest,
   signal: AbortSignal,
+  correlationId: string = createJourneyId(),
 ): Promise<BillingHandoffResult> {
   if (inFlight) return DISCARDED
   const scope = currentScope()
@@ -320,8 +349,9 @@ export async function issueLocalBillingHandoff(
       : SIGN_IN_AGAIN
     if (signal.aborted) return DISCARDED
     const scopeChanged = supersededDuring(issue, scopeWatch)
-    trackIssue(issue, scopeChanged)
-    return settle(issue, scopeChanged)
+    const destination = destinationOf(request)
+    trackIssue(issue, scopeChanged, destination, correlationId)
+    return settle(issue, scopeChanged, destination.target, correlationId)
   } finally {
     scopeWatch.stop()
     inFlight = false
@@ -342,8 +372,15 @@ function withPlatformView(
   return url.href
 }
 
+/** The Platform link a click followed, and the id its click event carries. */
+export interface PlatformHandoffClick {
+  readonly target: PlatformHandoffDestination['target']
+  readonly correlationId: string
+}
+
 /** Opens Platform billing, or the page `view` names, through a one-time handoff, in a tab reserved during the click; a refusal closes the tab and is shown as a toast. */
 export async function openPlatformBillingHandoff(
+  { target, correlationId }: PlatformHandoffClick,
   view?: PlatformHandoffView,
 ): Promise<void> {
   if (inFlight) return
@@ -353,14 +390,13 @@ export async function openPlatformBillingHandoff(
     return
   }
   const issued = await issueLocalBillingHandoff(
-    { receiver: 'platform' },
+    { receiver: 'platform', target },
     new AbortController().signal,
+    correlationId,
   )
-  const target =
-    issued.status === 'ok'
-      ? withPlatformView(tagPlatformUrl(issued.url), view)
-      : undefined
-  if (target !== undefined) return tab.navigate(target)
+  const url =
+    issued.status === 'ok' ? withPlatformView(issued.url, view) : undefined
+  if (url !== undefined) return tab.navigate(url)
   tab.close()
   useToast().error(
     (issued.status === 'error' && issued.message) ||

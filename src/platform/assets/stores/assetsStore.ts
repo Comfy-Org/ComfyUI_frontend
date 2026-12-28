@@ -2,6 +2,7 @@ import type { AssetSeedCompletedWsMessage } from '@comfyorg/api-client/execution
 import {
   getAssetCategories,
   getAssetFilename,
+  isReservedCategoryTag,
 } from '@comfyorg/assets-core/metadata'
 import type {
   AssetItem,
@@ -835,11 +836,17 @@ export const useAssetsStore = defineStore('assets', () => {
     ) {
       const originalTags = asset.tags
       const tagsToAdd = difference(newTags, originalTags)
-      const tagsToRemove = difference(originalTags, newTags)
+      const tagsToRemove = difference(originalTags, newTags).filter(
+        (tag) => !isReservedCategoryTag(tag),
+      )
 
       if (tagsToAdd.length === 0 && tagsToRemove.length === 0) return
 
-      updateAssetInCache(asset.id, { tags: newTags }, cacheKey)
+      updateAssetInCache(
+        asset.id,
+        { tags: difference(originalTags, tagsToRemove).concat(tagsToAdd) },
+        cacheKey,
+      )
 
       let removedTagsOnServer: string[] = []
       try {
@@ -871,7 +878,15 @@ export const useAssetsStore = defineStore('assets', () => {
 
         if (removedTagsOnServer.length > 0) {
           try {
-            await assetService.addAssetTags(asset.id, removedTagsOnServer)
+            const restored = await assetService.addAssetTags(
+              asset.id,
+              removedTagsOnServer,
+            )
+            updateAssetInCache(
+              asset.id,
+              { tags: restored.total_tags },
+              cacheKey,
+            )
           } catch (compensationError) {
             console.error(
               'Failed to restore tags after partial failure; invalidating cache to force refetch:',
