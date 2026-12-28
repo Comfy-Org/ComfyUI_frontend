@@ -8,6 +8,7 @@ import type {
   SlotDescriptor,
   SlotRecord,
 } from '@comfyorg/graph-model/slots'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { toRaw } from 'vue'
 
 import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
@@ -139,16 +140,33 @@ function createSlotView(
     receiver: unknown,
   ): boolean {
     if (!set) return false
+    const write: (next: unknown) => void = set
     function read(): unknown {
       return get && Reflect.apply(get, receiver, [])
     }
+    function restore(previous: unknown): void {
+      try {
+        Reflect.apply(write, receiver, [previous])
+      } catch (cause) {
+        reportError(cause, {
+          errorType: 'failure_restoring_slot_accessor',
+          surface: 'graph',
+          level: 'warning',
+          sentryMode: 'once_per_page',
+        })
+      }
+    }
     const previous = read()
-    Reflect.apply(set, receiver, [value])
-    const yielded = read()
-    const entry = yielded instanceof Slot ? yielded._state : undefined
-    if (useSlotStore().editMembership(slots, () => true, entry)) return true
-    Reflect.apply(set, receiver, [previous])
-    return false
+    let accepted = false
+    try {
+      Reflect.apply(write, receiver, [value])
+      const yielded = read()
+      const entry = yielded instanceof Slot ? yielded._state : undefined
+      accepted = useSlotStore().editMembership(slots, () => true, entry)
+    } finally {
+      if (!accepted) restore(previous)
+    }
+    return accepted
   }
 
   function defineMember(

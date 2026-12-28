@@ -3,6 +3,7 @@ import {
   getOutputSlotRecords,
 } from '@comfyorg/graph-model/slotMembership'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it } from 'vitest'
 import { toRaw } from 'vue'
@@ -318,6 +319,66 @@ describe('slot identity', () => {
     ).toEqual(['swapped'])
     expect(node.serialize().inputs?.map((input) => input.name)).toEqual([
       'swapped',
+    ])
+  })
+
+  it('restores the previous slot when an indexed accessor setter throws after swapping', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Node')
+    const original = node.addInput('original', 'INT')
+    graph.add(node)
+    const swapped = new LGraphNode('Source').addInput('swapped', 'FLOAT')
+    const setterFailure = new RangeError('setter failed')
+    let current: INodeInputSlot = original
+    Object.defineProperty(node.inputs, '0', {
+      configurable: true,
+      get: () => current,
+      set: (value: INodeInputSlot) => {
+        current = value
+        throw setterFailure
+      },
+    })
+
+    expect(() => {
+      node.inputs[0] = swapped
+    }).toThrow(expect.toSatisfy((error: unknown) => error === setterFailure))
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      setterFailure,
+      expect.objectContaining({ errorType: 'failure_restoring_slot_accessor' }),
+    )
+    expect(node.inputs[0]).toBe(original)
+    expect(node.serialize().inputs?.map((input) => input.name)).toEqual([
+      'original',
+    ])
+  })
+
+  it('restores the previous slot when the read after an indexed accessor write throws', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Node')
+    const original = node.addInput('original', 'INT')
+    graph.add(node)
+    const swapped = new LGraphNode('Source').addInput('swapped', 'FLOAT')
+    const readFailure = new RangeError('read failed')
+    let current: INodeInputSlot = original
+    Object.defineProperty(node.inputs, '0', {
+      configurable: true,
+      get: () => {
+        if (current === swapped) throw readFailure
+        return current
+      },
+      set: (value: INodeInputSlot) => {
+        current = value
+      },
+    })
+
+    expect(() => {
+      node.inputs[0] = swapped
+    }).toThrow(expect.toSatisfy((error: unknown) => error === readFailure))
+
+    expect(node.inputs[0]).toBe(original)
+    expect(node.serialize().inputs?.map((input) => input.name)).toEqual([
+      'original',
     ])
   })
 
