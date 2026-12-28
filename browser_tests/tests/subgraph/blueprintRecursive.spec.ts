@@ -84,6 +84,10 @@ test(
   'saving a recursive blueprint keeps the original hidden and exposes seed on a new copy',
   { tag: ['@subgraph', '@vue-nodes'] },
   async ({ comfyPage }) => {
+    // Two app boots and both library traversals can consume 30s before reinsertion.
+    // https://github.com/Comfy-Org/ComfyUI_frontend/actions/runs/52375868479/job/162006030735
+    test.setTimeout(45_000)
+
     const { page } = comfyPage
     const tab = comfyPage.menu.nodeLibraryTabV2
     await comfyPage.settings.setSetting(
