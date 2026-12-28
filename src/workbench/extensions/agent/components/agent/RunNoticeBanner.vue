@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
+import Notice from '@comfyorg/design-system/notice/Notice'
 import { computed } from 'vue'
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
@@ -50,7 +49,6 @@ const contextAction = computed(() => {
         label: 'agent.showTarget',
         name: 'agent.showTargetWorkflow',
         workflowName,
-        icon: 'icon-[lucide--arrow-up-right]',
         run: () => emit('showTarget'),
       }
     case 'unavailable':
@@ -66,44 +64,18 @@ const contextAction = computed(() => {
 </script>
 
 <template>
-  <Message
+  <Notice
     v-if="visible"
-    severity="secondary"
-    role="note"
+    band="muted"
+    :dismissible="!context"
+    :dismiss-label="$t('agent.dismiss')"
     :data-testid="context ? `agent-run-notice-${context}` : undefined"
-    :aria-live="liveness ?? 'off'"
+    :aria-live="liveness"
+    @dismiss="dismissed = true"
   >
-    <template #icon>
-      <i
-        aria-hidden="true"
-        class="icon-[heroicons--information-circle-20-solid] size-5 text-muted-foreground"
-      />
+    {{ context ? $t(contextMessages[context]) : $t(defaultNotice) }}
+    <template v-if="contextAction" #actions>
+      <RunNoticeAction v-bind="contextAction" @run="contextAction.run" />
     </template>
-    <div class="flex items-start gap-2">
-      <p class="my-0 min-w-0 flex-1">
-        <template v-if="context">
-          {{ $t(contextMessages[context]) }}
-          <RunNoticeAction
-            v-if="contextAction"
-            v-bind="contextAction"
-            @run="contextAction.run"
-          />
-        </template>
-        <template v-else>
-          {{ $t(defaultNotice) }}
-        </template>
-      </p>
-      <Button
-        v-if="!context"
-        type="button"
-        variant="muted-textonly"
-        size="icon-sm"
-        :aria-label="$t('agent.dismiss')"
-        class="shrink-0"
-        @click="dismissed = true"
-      >
-        <i aria-hidden="true" class="icon-[lucide--x] size-5" />
-      </Button>
-    </div>
-  </Message>
+  </Notice>
 </template>

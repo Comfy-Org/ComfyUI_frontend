@@ -11,6 +11,7 @@ import {
   desktopHostUser,
   desktopHostWorkspaceToken,
   isDesktopHostSessionActive,
+  reportDesktopHostWorkspaceTokenRefused,
   requestDesktopHostSignIn,
   requestDesktopHostSignOut,
   requestDesktopHostWorkspaceSwitch,
@@ -30,7 +31,10 @@ function fakeBridge(initial: DesktopHostAuthState) {
   const bridge = {
     getState: vi.fn(async () => initial),
     getWorkspaceToken: vi.fn(
-      async (_workspaceId: string): Promise<string | null> => 'host-token',
+      async (
+        _workspaceId: string,
+        _options?: { rejectedToken?: string },
+      ): Promise<string | null> => 'host-token',
     ),
     requestSignIn: vi.fn(async (): Promise<DesktopHostAuthState> => SIGNED_IN),
     signOut: vi.fn(async (): Promise<DesktopHostAuthState> => ({
@@ -89,6 +93,83 @@ describe('desktopHostSession', () => {
     })
     await expect(desktopHostWorkspaceToken('ws-1')).resolves.toBe('host-token')
     expect(bridge.getWorkspaceToken).toHaveBeenCalledWith('ws-1')
+  })
+
+  it('asks Desktop to replace a token Cloud refused, once', async () => {
+    const { bridge } = fakeBridge(SIGNED_IN)
+    await startDesktopHostSession(bridge)
+
+    reportDesktopHostWorkspaceTokenRefused('host-token')
+    await desktopHostWorkspaceToken('ws-1')
+    await desktopHostWorkspaceToken('ws-1')
+
+    expect(bridge.getWorkspaceToken.mock.calls).toEqual([
+      ['ws-1', { rejectedToken: 'host-token' }],
+      ['ws-1'],
+    ])
+  })
+
+  it('asks Desktop again when the renewal read fails', async () => {
+    const { bridge } = fakeBridge(SIGNED_IN)
+    bridge.getWorkspaceToken.mockRejectedValueOnce(new Error('bridge busy'))
+    await startDesktopHostSession(bridge)
+
+    reportDesktopHostWorkspaceTokenRefused('host-token')
+    await expect(desktopHostWorkspaceToken('ws-1')).resolves.toBeUndefined()
+    await desktopHostWorkspaceToken('ws-1')
+    await desktopHostWorkspaceToken('ws-1')
+
+    expect(bridge.getWorkspaceToken.mock.calls).toEqual([
+      ['ws-1', { rejectedToken: 'host-token' }],
+      ['ws-1', { rejectedToken: 'host-token' }],
+      ['ws-1'],
+    ])
+  })
+
+  it('keeps a newer refusal over a failed renewal read', async () => {
+    const { bridge } = fakeBridge(SIGNED_IN)
+    let failRead: (error: Error) => void = () => {}
+    bridge.getWorkspaceToken.mockReturnValueOnce(
+      new Promise<string | null>((_resolve, reject) => {
+        failRead = reject
+      }),
+    )
+    await startDesktopHostSession(bridge)
+
+    reportDesktopHostWorkspaceTokenRefused('host-token')
+    const failing = desktopHostWorkspaceToken('ws-1')
+    reportDesktopHostWorkspaceTokenRefused('newer-token')
+    failRead(new Error('bridge busy'))
+    await failing
+    await desktopHostWorkspaceToken('ws-1')
+
+    expect(bridge.getWorkspaceToken.mock.calls).toEqual([
+      ['ws-1', { rejectedToken: 'host-token' }],
+      ['ws-1', { rejectedToken: 'newer-token' }],
+    ])
+  })
+
+  it('forgets a refused token when the Desktop session ends', async () => {
+    const { bridge } = fakeBridge(SIGNED_IN)
+    await startDesktopHostSession(bridge)
+    reportDesktopHostWorkspaceTokenRefused('host-token')
+
+    stopDesktopHostSession()
+    await startDesktopHostSession(bridge)
+    await desktopHostWorkspaceToken('ws-1')
+
+    expect(bridge.getWorkspaceToken).toHaveBeenCalledExactlyOnceWith('ws-1')
+  })
+
+  it('forgets a refused token when the Desktop identity changes', async () => {
+    const { bridge, push } = fakeBridge(SIGNED_IN)
+    await startDesktopHostSession(bridge)
+    reportDesktopHostWorkspaceTokenRefused('host-token')
+
+    push({ ...SIGNED_IN, workspaceId: 'ws-2' })
+    await desktopHostWorkspaceToken('ws-2')
+
+    expect(bridge.getWorkspaceToken).toHaveBeenCalledExactlyOnceWith('ws-2')
   })
 
   it('is active but signed out, with no token, when Desktop has no account', async () => {

@@ -39,6 +39,17 @@ export function hasParamsBeyondDetailsColumn(event: AuditLog) {
   )
 }
 
+/** Where a grant went, as served; null unless part of it covered earlier usage. */
+export function grantUsageSplit(params: AuditLog['params']) {
+  const appliedCents = toFiniteNumber(params?.uncovered_usage_applied_cents)
+  const availableCents = toFiniteNumber(params?.made_available_cents)
+  return appliedCents !== undefined &&
+    appliedCents > 0 &&
+    availableCents !== undefined
+    ? { appliedCents, availableCents }
+    : null
+}
+
 export function toFiniteNumber(raw: unknown) {
   const value = typeof raw === 'string' && raw.trim() ? Number(raw) : raw
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined

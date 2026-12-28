@@ -4,7 +4,6 @@ import { shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { mapOutputFileToAssetItem } from '@/platform/assets/adapters/outputAssetMappers'
 import { readLineageFile } from '@/platform/assets/lineage/assetLineageApi'
 
 /** The node output open in the asset details dialog over the canvas. */
@@ -21,7 +20,7 @@ export const useNodeOutputDetailsStore = defineStore(
       const read = await readLineageFile(assetId, signal)
       if (signal.aborted) return
       if (read.status === 'ok') {
-        asset.value = mapOutputFileToAssetItem(read.data)
+        asset.value = read.data
         return
       }
       if (read.status === 'hidden') {

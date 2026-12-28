@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
+import Notice from '@comfyorg/design-system/notice/Notice'
 import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
 import { computed, watch } from 'vue'
 
@@ -37,40 +37,29 @@ function onDismiss(): void {
 </script>
 
 <template>
-  <Message
+  <Notice
     v-if="visible"
-    severity="info"
-    role="note"
-    aria-live="off"
+    band="info"
+    dismissible
+    :dismiss-label="$t('agent.dismiss')"
     :aria-label="$t('agent.freeUseNoticeLabel')"
     :data-placement="placement"
+    @dismiss="onDismiss"
   >
-    <div class="flex items-start gap-3">
-      <p class="my-0 min-w-0 flex-1">
-        {{ $t('agent.firstChatFreeNotice') }}
-        <Button
-          variant="link"
-          size="link"
-          as="a"
-          :href="AGENT_COST_DOCS_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="py-0 text-foreground underline"
-          @click="emit('notice', { action: 'learn_more_clicked', placement })"
-        >
-          {{ $t('g.learnMore') }}
-        </Button>
-      </p>
+    {{ $t('agent.firstChatFreeNotice') }}
+    <template #link>
       <Button
-        type="button"
-        variant="muted-textonly"
-        size="icon-sm"
-        :aria-label="$t('agent.dismiss')"
-        class="shrink-0"
-        @click="onDismiss"
+        variant="link"
+        size="unset"
+        as="a"
+        :href="AGENT_COST_DOCS_URL"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline p-0 text-sm/5 font-normal text-foreground underline underline-offset-4"
+        @click="emit('notice', { action: 'learn_more_clicked', placement })"
       >
-        <i aria-hidden="true" class="icon-[lucide--x] size-5" />
+        {{ $t('g.learnMore') }}
       </Button>
-    </div>
-  </Message>
+    </template>
+  </Notice>
 </template>

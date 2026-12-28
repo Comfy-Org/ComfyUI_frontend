@@ -51,7 +51,7 @@ describe('TaskItemImpl', () => {
     expect(taskItem.flatOutputs[0].filename).toBe('test.png')
     expect(taskItem.flatOutputs[0].mediaType).toBe('images')
   })
-  it('leaves the input copies Image Compare saves out of previewable outputs', () => {
+  it('leaves the input copies nodes save for their widgets out of previewable outputs', () => {
     const taskItem = new TaskItemImpl(createHistoryJob(0, 'job-id'), {
       'node-1': {
         images: [{ filename: 'saved.png', type: 'output', subfolder: '' }],
@@ -67,6 +67,24 @@ describe('TaskItemImpl', () => {
         b_images: [
           {
             filename: 'comfy.compare.b_temp_x_.png',
+            type: 'temp',
+            subfolder: '',
+          },
+        ],
+      },
+      'node-3': {
+        input_images: [
+          {
+            filename: 'comfy.crop.input_temp_x_.png',
+            type: 'temp',
+            subfolder: '',
+          },
+        ],
+      },
+      'node-4': {
+        background_images: [
+          {
+            filename: 'comfy.bboxes.background_temp_x_.png',
             type: 'temp',
             subfolder: '',
           },

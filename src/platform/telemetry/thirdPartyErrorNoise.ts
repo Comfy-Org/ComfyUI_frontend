@@ -186,15 +186,16 @@ function locatedFrameOrigin(
   return origin
 }
 
+function isEvaluatedCodeFrame(frame: StackFrame): boolean {
+  if (frame.lineno === undefined) return false
+  const path = framePath(frame)
+  return path === '<anonymous>' || (!path && frame.function === 'eval')
+}
+
 function stackOrigin(frames: StackFrame[]): TelemetryErrorOrigin | undefined {
   return (
     locatedFrameOrigin(frames) ??
-    (frames.some(
-      (frame) =>
-        framePath(frame) === '<anonymous>' && frame.lineno !== undefined,
-    )
-      ? { origin: 'third_party' }
-      : undefined)
+    (frames.some(isEvaluatedCodeFrame) ? { origin: 'third_party' } : undefined)
   )
 }
 

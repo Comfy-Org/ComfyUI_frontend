@@ -79,6 +79,45 @@ it('retries a rate limited file by itself, since its row has no countdown', asyn
   expect(request.mock.calls.length).toBeGreaterThan(1)
 })
 
+it.for([
+  {
+    file: 'a generated file',
+    fields: {
+      tags: ['output'],
+      job_id: '3f8fad5b-d9cb-469f-a165-70867728950e',
+    },
+    data: expect.objectContaining({
+      user_metadata: expect.objectContaining({
+        jobId: '3f8fad5b-d9cb-469f-a165-70867728950e',
+      }),
+    }),
+  },
+  {
+    file: 'an upload',
+    fields: { tags: ['input'] },
+    data: expect.not.objectContaining({ user_metadata: expect.anything() }),
+  },
+])('links $file to the job that made it', async ({ fields, data }) => {
+  answerEveryRequest(async (config) => ({
+    config,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    data: {
+      id: 'a-1',
+      name: 'a.png',
+      created_at: '2026-12-10T12:00:00Z',
+      updated_at: '2026-12-10T12:00:00Z',
+      ...fields,
+    },
+  }))
+
+  expect(await readLineageFile('a-1', signal)).toEqual({
+    status: 'ok',
+    data,
+  })
+})
+
 it('reports a file it cannot read as failed instead of showing a broken row', async () => {
   answerEveryRequest(async (config) => ({
     config,

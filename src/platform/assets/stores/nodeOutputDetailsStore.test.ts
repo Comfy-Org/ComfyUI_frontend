@@ -38,10 +38,7 @@ describe('useNodeOutputDetailsStore', () => {
 
     await store.open('a')
 
-    expect(store.asset).toMatchObject({
-      id: 'a',
-      user_metadata: { jobId: 'job-1' },
-    })
+    expect(store.asset).toEqual(output('a'))
     store.close()
     expect(store.asset).toBeUndefined()
   })

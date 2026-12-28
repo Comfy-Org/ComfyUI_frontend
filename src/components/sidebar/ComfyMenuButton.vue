@@ -232,8 +232,8 @@ const translatedItems = computed<AppMenuItem[]>(() => {
   return [...backHomeItems.value, ...items]
 })
 
-const onNodes2ToggleChange = async (value: boolean) => {
-  await settingStore.set('Comfy.VueNodes.Enabled', value)
+const onNodes2ToggleChange = (value: boolean) => {
+  settingStore.setInBackground('Comfy.VueNodes.Enabled', value)
   telemetry?.trackUiButtonClicked({
     button_id: `menu_nodes_2.0_toggle_${value ? 'enabled' : 'disabled'}`,
     element_group: 'sidebar',

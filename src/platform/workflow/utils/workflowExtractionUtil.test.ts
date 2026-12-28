@@ -7,13 +7,20 @@ vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobWorkflow: vi.fn(),
   getJobApiPrompt: vi.fn(),
 }))
-vi.mock(import('@/platform/assets/utils/assetUrlUtil'), () => ({
-  getAssetUrl: vi.fn(),
+vi.mock(import('@/scripts/metadata/parser'), { spy: true })
+
+const flags = vi.hoisted(() => ({ lineagePanelEnabled: false }))
+vi.mock(import('@/composables/useFeatureFlags'), () => ({
+  useFeatureFlags: () => fromPartial({ flags }),
 }))
-vi.mock(import('@/scripts/metadata/parser'), () => ({
-  getWorkflowDataFromFile: vi.fn(),
+
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  },
 }))
-import { getAssetUrl } from '@/platform/assets/utils/assetUrlUtil'
+
 import {
   getJobApiPrompt,
   getJobWorkflow,
@@ -44,7 +51,7 @@ function mockFetchOk(blob: Blob): void {
 
 describe('extractWorkflowFromAsset', () => {
   beforeEach(() => {
-    vi.mocked(getAssetUrl).mockReturnValue('http://test/asset.png')
+    Object.assign(flags, { lineagePanelEnabled: false })
   })
 
   it('routes output assets through the jobs API', async () => {
@@ -66,6 +73,22 @@ describe('extractWorkflowFromAsset', () => {
     )
 
     expect(result).toEqual({ workflow: null, filename: 'image.json' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('reads the workflow inside the file when the job has none and the lineage panel is on', async () => {
+    Object.assign(flags, { lineagePanelEnabled: true })
+    vi.mocked(getJobWorkflow).mockResolvedValue(undefined)
+    mockFetchOk(new Blob(['ignored'], { type: 'image/png' }))
+    vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+      workflow: JSON.stringify(blankGraph),
+    })
+
+    const result = await extractWorkflowFromAsset(
+      makeAsset({ user_metadata: jobMetadata }),
+    )
+
+    expect(result).toEqual({ workflow: blankGraph, filename: 'image.json' })
   })
 
   it('parses a string workflow from embedded file metadata', async () => {
@@ -146,6 +169,95 @@ describe('extractWorkflowFromAsset', () => {
     )
 
     expect(result.filename).toBe('foo.json')
+  })
+})
+
+const storedHash = `${'ab'.repeat(32)}.png`
+
+function pngWithWorkflow(): Blob {
+  const chunk = (type: string, data: Uint8Array) => {
+    const bytes = new Uint8Array(12 + data.length)
+    new DataView(bytes.buffer).setUint32(0, data.length)
+    bytes.set(new TextEncoder().encode(type), 4)
+    bytes.set(data, 8)
+    return bytes
+  }
+  const workflowText = new TextEncoder().encode(
+    `workflow\0${JSON.stringify(blankGraph)}`,
+  )
+  return new Blob(
+    [
+      new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk('IHDR', new Uint8Array(13)),
+      chunk('tEXt', workflowText),
+      chunk('IEND', new Uint8Array(0)),
+    ],
+    { type: 'image/png' },
+  )
+}
+
+function serveFileOnlyAt(servedPath: string): void {
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const requested = input instanceof Request ? input.url : String(input)
+    const { pathname, search } = new URL(requested, 'http://localhost')
+    return pathname + search === servedPath
+      ? new Response(pngWithWorkflow())
+      : new Response(null, { status: 404 })
+  })
+}
+
+describe('extractWorkflowFromAsset file location', () => {
+  beforeEach(() => {
+    distribution.isCloud = false
+  })
+
+  it.for([
+    {
+      source: 'a Cloud upload by its asset id',
+      isCloud: true,
+      asset: { name: 'upload.png', hash: storedHash, tags: ['input'] },
+      servedPath: '/api/assets/asset-1/content',
+    },
+    {
+      source: 'a Cloud output without a job by its asset id',
+      isCloud: true,
+      asset: { name: 'render.png', hash: storedHash, tags: ['output'] },
+      servedPath: '/api/assets/asset-1/content',
+    },
+    {
+      source: 'a Cloud upload listed without a hash by its name',
+      isCloud: true,
+      asset: { name: storedHash, tags: ['input'] },
+      servedPath: `/api/view?filename=${storedHash}&type=input`,
+    },
+    {
+      source: 'a local upload by its name',
+      isCloud: false,
+      asset: { name: 'upload.png', hash: 'blake3:abab', tags: ['input'] },
+      servedPath: '/api/view?filename=upload.png&type=input',
+    },
+  ])(
+    'opens the embedded workflow of $source',
+    async ({ isCloud, asset, servedPath }) => {
+      distribution.isCloud = isCloud
+      serveFileOnlyAt(servedPath)
+
+      const { workflow } = await extractWorkflowFromAsset(makeAsset(asset))
+
+      expect(workflow).toEqual(blankGraph)
+    },
+  )
+
+  it('opens a Cloud output from its job without loading the file', async () => {
+    distribution.isCloud = true
+    vi.mocked(getJobWorkflow).mockResolvedValue(blankGraph)
+
+    const { workflow } = await extractWorkflowFromAsset(
+      makeAsset({ hash: storedHash, user_metadata: jobMetadata }),
+    )
+
+    expect(workflow).toEqual(blankGraph)
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 
