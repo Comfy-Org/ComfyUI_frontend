@@ -2,9 +2,11 @@ import {
   LEGACY_NODE_INCARNATION,
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
+  compareStampKeys,
   linksMap,
   nodesMap,
 } from '@comfyorg/comfy-multi-player'
+import type { StampKey } from '@comfyorg/comfy-multi-player'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import {
   zComfyLink,
@@ -448,10 +450,31 @@ export function readInteriorNodeStamps(
     const host = resolveHostDefinition(doc, interiorTypes, path)
     if (typeof host !== 'string') continue
     const byId = result.get(host) ?? new Map<string, unknown>()
-    byId.set(id, stamps.get(JSON.stringify(['node', path, id])))
+    const stamp = stamps.get(JSON.stringify(['node', path, id]))
+    if (!byId.has(id) || isLaterStamp(stamp, byId.get(id))) byId.set(id, stamp)
     result.set(host, byId)
   }
   return result
+}
+
+function isStampKey(value: unknown): value is StampKey {
+  return (
+    Array.isArray(value) &&
+    value.length >= 3 &&
+    typeof value[0] === 'number' &&
+    typeof value[1] === 'string' &&
+    typeof value[2] === 'string'
+  )
+}
+
+function isLaterStamp(candidate: unknown, current: unknown): boolean {
+  if (!isStampKey(candidate)) return false
+  if (!isStampKey(current)) return true
+  try {
+    return compareStampKeys(candidate, current) > 0
+  } catch {
+    return false
+  }
 }
 
 /** Interior ids the document deleted and then added again. */
