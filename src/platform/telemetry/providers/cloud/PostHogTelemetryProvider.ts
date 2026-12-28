@@ -342,8 +342,8 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
               // Explicit override interacts badly with posthog-js#3578 where reset() fails
               // to clear localStorage on other subdomains, causing identity bleed on logout.
               session_recording: {
-                ...serverConfig.session_recording,
                 recordBody: false,
+                ...serverConfig.session_recording,
                 maskCapturedNetworkRequestFn: redactReplayUrl,
               },
               before_send: [
