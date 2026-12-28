@@ -134,7 +134,7 @@ Alternatives considered and rejected:
 ## Notes
 
 The service and its fallback matrix are covered in
-`src/platform/workflow/core/services/defaultWorkflowService.test.ts`.
+`src/platform/workflow/management/services/defaultWorkflowService.test.ts`.
 
 Backend half: ComfyUI#16956. Tracked as FE-1178 (frontend) and CORE-340
 (core, done). The community-submission program that motivates the cadence is

@@ -614,6 +614,8 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.workflowIdFor(copyPath)).toBe('wf-source')
     expect(bindings.workflowIdFor(sourcePath)).toBeUndefined()
     expect(bindings.followsSaveAs('wf-source')).toBe(true)
+    expect(bindings.documentWorkflowIdFor(sourcePath)).toBe('wf-source')
+    expect(bindings.documentWorkflowIdFor(copyPath)).toBeUndefined()
     expect(storedBindings()).toEqual({
       'wf-source': {
         tabPath: copyPath,

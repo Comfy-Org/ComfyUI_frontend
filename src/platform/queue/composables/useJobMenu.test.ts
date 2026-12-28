@@ -13,7 +13,7 @@ import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -58,7 +58,7 @@ vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
 
 let settingStoreMock: ReturnType<typeof useSettingStore>
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 let workflowStoreMock: ReturnType<typeof useWorkflowStore>
 

@@ -595,6 +595,9 @@
     "applyChanges": "Apply Changes",
     "restartToApplyChanges": "To apply changes, please restart ComfyUI",
     "someTasksFailed": "{count} task failed | {count} tasks failed",
+    "restartToApplyChangesSomeTasksFailed": "To apply changes, please restart ComfyUI. {count} task failed | To apply changes, please restart ComfyUI. {count} tasks failed",
+    "restartCompleted": "Restart complete. Installed extensions are ready to use.",
+    "restartCompletedSomeTasksFailed": "Restart complete. Installed extensions are ready to use. {count} task failed | Restart complete. Installed extensions are ready to use. {count} tasks failed",
     "clickToFinishSetup": "Click",
     "toFinishSetup": "to finish setup",
     "restartingBackend": "Restarting backend to apply changes...",
@@ -1507,6 +1510,7 @@
     "resyncError": "Unable to resync logs after the backend reconnected. Reopen the console to retry."
   },
   "workflowService": {
+    "pendingAgentExport": "Wait for Agent to confirm your edits, then export again.",
     "exportWorkflow": "Export Workflow",
     "enterFilename": "Enter the filename",
     "enterFilenamePrompt": "Enter the filename:",
@@ -5752,6 +5756,7 @@
       "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
     "identicalTo": "This file is identical to {file}.",
+    "identicalToSameName": "This file is identical to another file named {file}.",
     "noInputs": "Made without any files",
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
