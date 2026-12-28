@@ -73,6 +73,17 @@ const remoteUnconfirmed = new Map<
   string,
   { payload: DraftPayloadV2; writer?: string }
 >()
+// Keep UI callbacks out of serialized payloads and cross-tab messages.
+const onDurabilityFailure = new WeakMap<DraftPayloadV2, () => void>()
+const warnedDrafts = new Set<string>()
+
+export function onDraftDurabilityFailure(
+  payload: DraftPayloadV2,
+  notify: () => void,
+): void {
+  onDurabilityFailure.set(payload, notify)
+}
+
 const pendingWrites = new Map<string, DraftPayloadV2>()
 const deletedUpTo = new Map<string, number>()
 const ownRescues = new Map<string, { key: string; payload: DraftPayloadV2 }>()
@@ -112,11 +123,13 @@ function setMirror(id: string, payload: DraftPayloadV2): void {
 }
 
 function dropMirror(id: string): void {
+  warnedDrafts.delete(id)
   totalBytes -= estimateBytes(mirror.get(id))
   mirror.delete(id)
 }
 
 function clearMirror(): void {
+  warnedDrafts.clear()
   unconfirmed.clear()
   remoteUnconfirmed.clear()
   pendingWrites.clear()
@@ -429,6 +442,7 @@ function removeOwnRescueUpTo(id: string, updatedAt: number): void {
 }
 
 function settle(id: string, payload: DraftPayloadV2): void {
+  warnedDrafts.delete(id)
   unconfirmed.delete(id)
   post({ type: 'settled', id, updatedAt: payload.updatedAt, writer: writerId })
 }
@@ -459,7 +473,15 @@ function persist(id: string, payload: DraftPayloadV2): void {
       if (!isCurrentPayload(payload)) return
       reportPersistFailure(error)
       if (unconfirmed.get(id) !== payload) return
-      if (writeRescueCopy(id, payload)) settle(id, payload)
+      if (writeRescueCopy(id, payload)) {
+        settle(id, payload)
+        return
+      }
+      const notify = onDurabilityFailure.get(payload)
+      if (!notify || warnedDrafts.has(id) || unconfirmed.get(id) !== payload)
+        return
+      warnedDrafts.add(id)
+      notify()
     },
   )
 }

@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { DraftPayloadStorage } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   clearMirroredPayloads,
@@ -1148,6 +1149,42 @@ describe('IndexedDB draft synchronization and recovery', () => {
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
       '{"revision":2}',
     )
+  })
+
+  it('warns once per failed draft until a durable write recovers it', async () => {
+    const { backend, failNextWrite } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    const toast = useToast()
+    const save = async (revision: number) => {
+      store.saveDraft('workflows/example.json', JSON.stringify({ revision }), {
+        name: 'Example',
+        isTemporary: true,
+      })
+      await flushPromises()
+    }
+    failNextWrite()
+    await save(1)
+    expect(toast.toasts).toHaveLength(0)
+
+    const setItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))
+        throw new DOMException('Full', 'QuotaExceededError')
+      setItem(key, value)
+    })
+    failNextWrite()
+    await save(2)
+    expect(toast.toasts.map((item) => item.title)).toEqual(['Example'])
+    expect(secureUnconfirmedPayloads()).toBe(false)
+    failNextWrite()
+    await save(3)
+    expect(toast.toasts).toHaveLength(1)
+    await save(4)
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    failNextWrite()
+    await save(5)
+    expect(toast.toasts).toHaveLength(2)
   })
 
   it.for(['sessionStorage', 'memory'] satisfies (

@@ -158,7 +158,7 @@ export function useWorkflowPersistenceV2() {
     return retryAfter !== undefined && Date.now() < retryAfter
   }
 
-  function recordPersistenceFailure(cacheKey: string): void {
+  function recordPersistenceFailure(cacheKey: string, name: string): void {
     persistenceRetryAfterByPath.set(
       cacheKey,
       Date.now() + PERSIST_RETRY_BACKOFF_MS,
@@ -166,7 +166,7 @@ export function useWorkflowPersistenceV2() {
     if (reportedPersistenceFailurePaths.has(cacheKey)) return
 
     reportedPersistenceFailurePaths.add(cacheKey)
-    showDraftSaveFailedToast()
+    showDraftSaveFailedToast(name)
   }
 
   function clearPersistenceFailure(cacheKey: string): void {
@@ -208,7 +208,7 @@ export function useWorkflowPersistenceV2() {
     )
 
     if (!saved) {
-      recordPersistenceFailure(cacheKey)
+      recordPersistenceFailure(cacheKey, activeWorkflow.key)
       if (reclaiming) return
       const transitionVersion = authTransitionVersion
       const isCurrent = () =>

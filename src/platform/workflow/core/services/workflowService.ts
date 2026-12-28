@@ -453,11 +453,11 @@ export const useWorkflowService = () => {
       )
 
       if (!saved) {
-        showDraftSaveFailedToast()
+        showDraftSaveFailedToast(activeWorkflow.key)
       }
     } catch (err) {
       console.error('Failed to persist active workflow draft', err)
-      showDraftSaveFailedToast()
+      showDraftSaveFailedToast(activeWorkflow.key)
     }
   }
 

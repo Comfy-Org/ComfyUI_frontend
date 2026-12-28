@@ -168,7 +168,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           errorType: 'error_persisting_workflow_draft',
         })
       }
-      showDraftSaveFailedToast()
+      showDraftSaveFailedToast(workflow.key)
       return false
     },
     removeDraft(path) {

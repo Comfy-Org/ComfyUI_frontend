@@ -1385,6 +1385,7 @@ describe('useWorkflowPersistenceV2', () => {
     await vi.advanceTimersByTimeAsync(512)
 
     expect(payloadWrites()).toHaveLength(1)
+    expect(toastError.mock.calls[0]?.[0]).toBe(workflow.key)
     expect(toastError).toHaveBeenCalledOnce()
 
     await vi.advanceTimersByTimeAsync(5_000)
