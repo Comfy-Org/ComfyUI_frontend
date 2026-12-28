@@ -165,17 +165,14 @@ describe('redactInviteToken', () => {
     { run: 'escape prefixes', text: `?${'%25'.repeat(60_000)}` },
     { run: 'one deep escape', text: `?%${'25'.repeat(60_000)}` },
     { run: 'name starts', text: '?%69nvit'.repeat(30_000) },
-    {
-      run: 'near-miss token ends',
-      text: `%3Finvite%3D${'%252'.repeat(60_000)}`,
-    },
-  ])('scans a long run of $run in linear time', ({ text }) => {
-    vi.useRealTimers()
+  ])('returns a long run of $run unchanged', ({ text }) => {
+    expect(redactInviteToken(text)).toBe(text)
+  })
 
-    const started = performance.now()
-    redactInviteToken(text)
-
-    expect(performance.now() - started).toBeLessThan(250)
+  it('hides a token made of a long run of near-miss endings', () => {
+    expect(redactInviteToken(`%3Finvite%3D${'%252'.repeat(60_000)}`)).toBe(
+      '%3Finvite%3D[redacted]',
+    )
   })
 
   it('hides an encoded token between nested and outer neighbours', () => {

@@ -1,16 +1,13 @@
+// @vitest-environment happy-dom
+// @vitest-environment-options {"url":"https://cloud.comfy.org/"}
+import { createRequire } from 'node:module'
+
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { InAppPlugin } from '@customerio/cdp-analytics-browser'
-import type { DetachedWindowAPI } from 'happy-dom'
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi,
-} from 'vitest'
-import { nextTick, ref, watch } from 'vue'
+import type { OverridedMixpanel } from 'mixpanel-browser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref, watch } from 'vue'
+import type { Ref } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -22,11 +19,18 @@ import { PostHogTelemetryProvider } from './PostHogTelemetryProvider'
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@customerio/cdp-analytics-browser'), { spy: true })
+vi.mock(import('mixpanel-browser'), () => ({
+  get default() {
+    return loadFreshMixpanel()
+  },
+}))
 
 const UNTYPED_POSTHOG_RECORDER: string = 'posthog-js/dist/posthog-recorder.js'
 const TOKEN = 'ab%2Fcd'
+const TOKEN_IN_ANY_ENCODING = /ab(?:\/|%(?:25)*2F)cd/i
 const REDACTED_SEARCH = '?utm_source=google&invite=[redacted]'
-const REDACTED_URL = `${window.location.origin}/cloud/login${REDACTED_SEARCH}`
+const REDACTED_URL =
+  'https://cloud.comfy.org/cloud/login?utm_source=google&invite=[redacted]'
 const REDACTED_REFERRER =
   'https://cloud.comfy.org/?invite=[redacted]&from=email'
 
@@ -64,9 +68,20 @@ function captureMixpanelRequests() {
   return sent
 }
 
-function setPageUrl(url: string) {
-  const { happyDOM } = window as unknown as { happyDOM: DetachedWindowAPI }
-  happyDOM.setURL(url)
+function loadFreshMixpanel(): OverridedMixpanel {
+  const require = createRequire(import.meta.url)
+  delete require.cache[require.resolve('mixpanel-browser')]
+  return require('mixpanel-browser')
+}
+
+async function startMixpanel(token: string) {
+  window.__CONFIG__ = { ...window.__CONFIG__, mixpanel_token: token }
+  const sent = captureMixpanelRequests()
+  const provider = new MixpanelTelemetryProvider()
+  provider.trackUserLoggedIn()
+  await vi.dynamicImportSettled()
+  await vi.advanceTimersByTimeAsync(1_000)
+  return { provider, sent }
 }
 
 function navigationAndAcceptInviteRequests() {
@@ -115,9 +130,10 @@ function capturePostHogReplay() {
 }
 
 describe('invite token in the page URL', () => {
-  const userId = ref('user-1')
+  let userId: Ref<string>
 
   beforeEach(() => {
+    userId = ref('user-1')
     window.history.replaceState(
       {},
       '',
@@ -129,7 +145,6 @@ describe('invite token in the page URL', () => {
     window.__CONFIG__ = {
       ...window.__CONFIG__,
       customer_io: { write_key: 'write-key', site_id: 'site-id' },
-      mixpanel_token: 'mp-token',
     }
     vi.mocked(useCurrentUser).mockReturnValue({
       ...useCurrentUser(),
@@ -177,90 +192,125 @@ describe('invite token in the page URL', () => {
       ]),
     )
     expect(routeChanged).toHaveBeenCalledExactlyOnceWith(REDACTED_URL)
-    expect(JSON.stringify(sent)).not.toContain(TOKEN)
+    expect(JSON.stringify(sent)).not.toMatch(TOKEN_IN_ANY_ENCODING)
   })
 
-  it('is redacted in every Mixpanel request while the rest of the query stays', async () => {
-    vi.useFakeTimers()
-    const sent = captureMixpanelRequests()
-
-    const provider = new MixpanelTelemetryProvider()
-    provider.trackUserLoggedIn()
-    await vi.dynamicImportSettled()
-    await vi.advanceTimersByTimeAsync(1_000)
-
-    const queuedEvents = localStorage.getItem('__mpq_mp-token_ev')
-    const queuedProfileUpdates = localStorage.getItem('__mpq_mp-token_pp')
-    expect(sent).toEqual([])
-    expect(queuedEvents).toContain('$mp_web_page_view')
-    expect(queuedEvents).toContain('$identify')
-    expect(queuedEvents).toContain(TelemetryEvents.USER_LOGGED_IN)
-    expect(queuedProfileUpdates).toContain('$initial_referrer')
-    expect.soft(queuedEvents).not.toContain(TOKEN)
-    expect.soft(queuedProfileUpdates).not.toContain(TOKEN)
-
-    provider.trackSurvey('submitted', {
-      sourceOther: `https://cloud.comfy.org/?invite=${TOKEN}&from=email`,
-    })
-    await vi.advanceTimersByTimeAsync(6_000)
-
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw new DOMException('Storage is full', 'QuotaExceededError')
-    })
-    window.history.replaceState({}, '', `/cloud/survey?invite=${TOKEN}`)
-    userId.value = 'user-2'
-    await nextTick()
-    await vi.advanceTimersByTimeAsync(1_000)
-
+  describe('Mixpanel', () => {
     const page = {
       $current_url: REDACTED_URL,
       $referrer: REDACTED_REFERRER,
       $initial_referrer: REDACTED_REFERRER,
     }
-    expect.soft(sent).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          event: '$mp_web_page_view',
-          properties: expect.objectContaining({
-            ...page,
-            current_url_search: REDACTED_SEARCH,
+
+    it('is redacted in events stored for a later flush', async () => {
+      const { sent } = await startMixpanel('stored-events')
+
+      const stored = localStorage.getItem('__mpq_stored-events_ev')
+      expect(sent).toEqual([])
+      expect(stored).toContain('$mp_web_page_view')
+      expect(stored).toContain('$identify')
+      expect(stored).toContain(TelemetryEvents.USER_LOGGED_IN)
+      expect(stored).not.toMatch(TOKEN_IN_ANY_ENCODING)
+    })
+
+    it('is redacted in profile updates stored for a later flush', async () => {
+      const { sent } = await startMixpanel('stored-profile')
+
+      const stored = localStorage.getItem('__mpq_stored-profile_pp')
+      expect(sent).toEqual([])
+      expect(stored).toContain('$initial_referrer')
+      expect(stored).not.toMatch(TOKEN_IN_ANY_ENCODING)
+    })
+
+    it('is redacted in every flushed request while the rest of the query stays', async () => {
+      const { sent } = await startMixpanel('flushed')
+
+      await vi.advanceTimersByTimeAsync(6_000)
+
+      expect(sent).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            event: '$mp_web_page_view',
+            properties: expect.objectContaining({
+              ...page,
+              current_url_search: REDACTED_SEARCH,
+            }),
           }),
-        }),
-        expect.objectContaining({
-          event: '$identify',
-          properties: expect.objectContaining({ ...page, $user_id: 'user-1' }),
-        }),
-        expect.objectContaining({
-          event: '$identify',
-          properties: expect.objectContaining({
-            ...page,
-            $user_id: 'user-2',
-            $current_url: `${window.location.origin}/cloud/survey?invite=[redacted]`,
+          expect.objectContaining({
+            event: '$identify',
+            properties: expect.objectContaining(page),
           }),
-        }),
-        expect.objectContaining({
-          event: TelemetryEvents.USER_LOGGED_IN,
-          properties: expect.objectContaining(page),
-        }),
-        expect.objectContaining({
-          $set_once: expect.objectContaining({
-            $initial_referrer: REDACTED_REFERRER,
+          expect.objectContaining({
+            event: TelemetryEvents.USER_LOGGED_IN,
+            properties: expect.objectContaining(page),
           }),
-        }),
+          expect.objectContaining({
+            $set_once: expect.objectContaining({
+              $initial_referrer: REDACTED_REFERRER,
+            }),
+          }),
+        ]),
+      )
+      expect(JSON.stringify(sent)).not.toMatch(TOKEN_IN_ANY_ENCODING)
+    })
+
+    it('is redacted in survey answers sent to the profile', async () => {
+      const { provider, sent } = await startMixpanel('survey')
+
+      provider.trackSurvey('submitted', {
+        sourceOther: `https://cloud.comfy.org/?invite=${TOKEN}&from=email`,
+      })
+      await vi.advanceTimersByTimeAsync(6_000)
+
+      expect(sent).toContainEqual(
         expect.objectContaining({
           $set: expect.objectContaining({ sourceOther: REDACTED_REFERRER }),
         }),
-      ]),
-    )
-    expect(JSON.stringify(sent)).not.toContain(TOKEN)
+      )
+      expect(JSON.stringify(sent)).not.toMatch(TOKEN_IN_ANY_ENCODING)
+    })
+
+    it('is redacted in an identify sent at once because storage is full', async () => {
+      const { sent } = await startMixpanel('storage-full')
+      const setItem = vi.spyOn(localStorage, 'setItem')
+      setItem.mockImplementation(() => {
+        throw new DOMException('Storage is full', 'QuotaExceededError')
+      })
+
+      userId.value = 'user-2'
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(setItem).toHaveBeenCalled()
+      expect(sent).toEqual([
+        expect.objectContaining({
+          event: '$identify',
+          properties: expect.objectContaining({ ...page, $user_id: 'user-2' }),
+        }),
+      ])
+      expect(JSON.stringify(sent)).not.toMatch(TOKEN_IN_ANY_ENCODING)
+    })
+
+    it('is redacted in the current page URL of an identify after a route change', async () => {
+      const { sent } = await startMixpanel('route-change')
+
+      window.history.replaceState({}, '', `/cloud/survey?invite=${TOKEN}`)
+      userId.value = 'user-2'
+      await vi.advanceTimersByTimeAsync(6_000)
+
+      expect(sent).toContainEqual(
+        expect.objectContaining({
+          event: '$identify',
+          properties: expect.objectContaining({
+            $user_id: 'user-2',
+            $current_url:
+              'https://cloud.comfy.org/cloud/survey?invite=[redacted]',
+          }),
+        }),
+      )
+    })
   })
 
   it('is redacted in every PostHog session replay URL while the rest of the query stays', async () => {
-    const localUrl = window.location.href
-    onTestFinished(() => setPageUrl(localUrl))
-    setPageUrl(
-      `https://cloud.comfy.org/cloud/login?utm_source=google&invite=${TOKEN}`,
-    )
     useRemoteConfigStore().acceptConfig(
       {
         posthog_project_token: 'phc-token',
@@ -282,12 +332,15 @@ describe('invite token in the page URL', () => {
     await vi.advanceTimersByTimeAsync(3_000)
 
     const replay = JSON.stringify(sent)
-    const pageUrl = `https://cloud.comfy.org/cloud/login${REDACTED_SEARCH}`
-    expect(replay).toContain(`"type":4,"data":{"href":"${pageUrl}"`)
-    expect(replay).toContain(`"tag":"$pageview","payload":{"href":"${pageUrl}"`)
-    expect(replay).toContain(`"entryType":"navigation","name":"${pageUrl}"`)
+    expect(replay).toContain(`"type":4,"data":{"href":"${REDACTED_URL}"`)
+    expect(replay).toContain(
+      `"tag":"$pageview","payload":{"href":"${REDACTED_URL}"`,
+    )
+    expect(replay).toContain(
+      `"entryType":"navigation","name":"${REDACTED_URL}"`,
+    )
     expect(replay).toContain('/api/invites/[redacted]/accept"')
     expect(replay).toContain('/api/invites/invite-1/resend"')
-    expect(replay).not.toContain(TOKEN)
+    expect(replay).not.toMatch(TOKEN_IN_ANY_ENCODING)
   })
 })
