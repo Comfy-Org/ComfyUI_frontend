@@ -254,10 +254,14 @@ function replaceKeepingHoles<T>(target: T[], source: readonly T[]): boolean {
   return accepted
 }
 
+let refusedSlotReplacementReported = false
+
 function reportRefusedSlotReplacement(
   node: LGraphNode,
   field: 'inputs' | 'outputs',
 ): void {
+  if (refusedSlotReplacementReported) return
+  refusedSlotReplacementReported = true
   reportError(new TypeError('Slot array replacement refused an entry'), {
     surface: 'graph',
     errorType: 'failure_replacing_node_slots',

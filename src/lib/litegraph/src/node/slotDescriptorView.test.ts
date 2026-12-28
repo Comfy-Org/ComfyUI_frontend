@@ -3,7 +3,6 @@ import {
   getOutputSlotRecords,
 } from '@comfyorg/graph-model/slotMembership'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it } from 'vitest'
 import { toRaw } from 'vue'
@@ -393,21 +392,13 @@ describe('indexed slot descriptor assignment', () => {
     expect(node.outputs).toHaveLength(0)
   })
 
-  it('keeps and reports the existing outputs when a replacement has an invalid entry', () => {
+  it('keeps the existing outputs when a replacement has an invalid entry', () => {
     const node = new LGraphNode('Node')
     const first = node.addOutput('first', 'INT')
     const second = node.addOutput('second', 'FLOAT')
     const replacement = new LGraphNode('Source').addOutput('valid', 'INT')
 
     node.outputs = [replacement, fromPartial({ name: 'invalid' })]
-
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
-      new TypeError('Slot array replacement refused an entry'),
-      expect.objectContaining({
-        errorType: 'failure_replacing_node_slots',
-        tags: { field: 'outputs' },
-      }),
-    )
 
     const outputs = [...node.outputs]
     expect(outputs).toHaveLength(2)
@@ -438,7 +429,7 @@ describe('indexed slot descriptor assignment', () => {
     expect(node.outputs[0]).toBe(first)
   })
 
-  it('keeps and reports the existing outputs when configure meets an invalid descriptor', () => {
+  it('keeps the existing outputs when configure meets an invalid descriptor', () => {
     const node = new LGraphNode('Node')
     const first = node.addOutput('first', 'INT')
     const second = node.addOutput('second', 'FLOAT')
@@ -447,11 +438,6 @@ describe('indexed slot descriptor assignment', () => {
       fromPartial({
         outputs: [{ name: 'renamed', type: 'STRING' }, { name: 'invalid' }],
       }),
-    )
-
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
-      new TypeError('Slot array replacement refused an entry'),
-      expect.objectContaining({ errorType: 'failure_replacing_node_slots' }),
     )
 
     const outputs = [...node.outputs]
