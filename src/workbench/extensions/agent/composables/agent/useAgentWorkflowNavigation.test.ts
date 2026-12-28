@@ -73,8 +73,9 @@ function setup({
       const tab = byPath(bindings.tabPathFor(workflowId))
       return tab !== null && workflows.isOpen(tab) ? tab : null
     },
-    boundOrOpenWorkflowFor: (workflowId: string) =>
+    boundOrOpenWorkflowFor: vi.fn((workflowId: string): ComfyWorkflow | null =>
       byPath(bindings.tabPathFor(workflowId)),
+    ),
     refreshCloudWorkflowIds: vi.fn(async () => undefined),
   }
   const selection = {
@@ -122,10 +123,11 @@ function setup({
   }
 }
 
-function openTab(path: string): LoadedComfyWorkflow {
+function openTab(path: string, graphId?: string): LoadedComfyWorkflow {
   const workflows = useWorkflowStore()
   const tab = createMockLoadedWorkflow({
     path,
+    ...(graphId !== undefined && { activeState: { id: graphId } }),
     instanceId: `tab:${path}`,
     filename: path
       .split('/')
@@ -137,6 +139,20 @@ function openTab(path: string): LoadedComfyWorkflow {
   workflows.attachWorkflow(tab)
   workflows.openWorkflowsInBackground({ right: [tab.path] })
   return tab
+}
+
+function carrySaveAsChat(graphId: string | null): void {
+  localStorage.setItem(
+    StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+    JSON.stringify({
+      'wf-portrait': {
+        tabPath: 'workflows/Portrait copy.json',
+        graphId,
+        confirmedAt: Date.now(),
+        followsSaveAs: true,
+      },
+    }),
+  )
 }
 
 function warnings(): string[] {
@@ -272,6 +288,32 @@ describe('useAgentWorkflowNavigation', () => {
       expect(useWorkflowTabActivityStore().creatingTab).toBe(false)
     })
 
+    it('activates the Save As copy by its own id without taking the chat off it', async () => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5064839531
+      carrySaveAsChat('graph-portrait-copy')
+      const { navigation, workflows, bindings, resolver, session } = setup({
+        bound: 'wf-portrait',
+      })
+      const copy = openTab(
+        'workflows/Portrait copy.json',
+        'graph-portrait-copy',
+      )
+      resolver.boundOrOpenWorkflowFor.mockImplementation((workflowId) =>
+        workflowId === 'wf-portrait-copy' ? copy : null,
+      )
+
+      const opened = navigation.enqueueActiveTab({
+        workflow_id: 'wf-portrait-copy',
+      })
+      await vi.runAllTimersAsync()
+
+      expect(await opened).toBe(true)
+      expect(workflows.activeWorkflow?.path).toBe(copy.path)
+      expect(bindings.workflowIdFor(copy.path)).toBe('wf-portrait')
+      expect(bindings.followsSaveAs('wf-portrait')).toBe(true)
+      expect(session.bindWorkflow).toHaveBeenCalledWith('wf-portrait-copy')
+    })
+
     it('lands nothing after dispose', async () => {
       const { navigation, workflows } = setup()
       const createSpy = vi.spyOn(workflows, 'createNewTemporary')
@@ -322,6 +364,50 @@ describe('useAgentWorkflowNavigation', () => {
         'workflows/Portrait copy.json',
       )
       expect(bindings.followsSaveAs('wf-portrait')).toBe(true)
+      expect(warnings()).toEqual([])
+    })
+
+    it('opens the Save As copy by its own id without taking the chat off it', async () => {
+      carrySaveAsChat('graph-portrait-copy')
+      const { navigation, bindings, resolver, service } = setup()
+      const copy = openTab(
+        'workflows/Portrait copy.json',
+        'graph-portrait-copy',
+      )
+      resolver.storedDocumentWorkflowFor.mockReturnValue(copy)
+
+      await navigation.navigateToReferenceWorkflow('wf-portrait-copy')
+
+      expect(service.openWorkflow).toHaveBeenCalledWith(copy)
+      expect(bindings.workflowIdFor(copy.path)).toBe('wf-portrait')
+      expect(bindings.followsSaveAs('wf-portrait')).toBe(true)
+      expect(bindings.tabPathFor('wf-portrait-copy')).toBeUndefined()
+      expect(warnings()).toEqual([])
+    })
+
+    it('binds a workflow opened at a path whose Save As record belongs to another document', async () => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5064839532
+      carrySaveAsChat('graph-portrait-copy')
+      const { navigation, bindings, resolver } = setup()
+      const reused = openTab('workflows/Portrait copy.json', 'graph-other')
+      resolver.storedDocumentWorkflowFor.mockReturnValue(reused)
+
+      await navigation.navigateToReferenceWorkflow('wf-other')
+
+      expect(bindings.workflowIdFor(reused.path)).toBe('wf-other')
+      expect(bindings.followsSaveAs('wf-portrait')).toBe(false)
+      expect(warnings()).toEqual([])
+    })
+
+    it('binds a workflow opened at a path whose Save As record has no document id', async () => {
+      carrySaveAsChat(null)
+      const { navigation, bindings, resolver } = setup()
+      const reused = openTab('workflows/Portrait copy.json', 'graph-other')
+      resolver.storedDocumentWorkflowFor.mockReturnValue(reused)
+
+      await navigation.navigateToReferenceWorkflow('wf-other')
+
+      expect(bindings.workflowIdFor(reused.path)).toBe('wf-other')
       expect(warnings()).toEqual([])
     })
 
