@@ -34,7 +34,7 @@ function sameNames(a: DocumentSlotNames, b: DocumentSlotNames): boolean {
 }
 
 function alignsWithDocument(
-  live: readonly INodeInputSlot[],
+  live: readonly { name: string }[],
   documentNames: DocumentSlotNames,
 ): boolean {
   return (
@@ -250,13 +250,23 @@ export function findLiveInputSlot(
 
 /**
  * The live output a document output slot names, by name first and by index
- * when the name is stale; -1 when unresolved.
+ * when the name is stale; -1 when unresolved. A node whose document outputs
+ * include unnamed ones configures them named '', so while its live outputs
+ * line up with the document the slot resolves by position: '' alone cannot
+ * tell an unnamed output from the empty-named one after it.
  */
 export function liveOutputSlot(
   node: LGraphNode,
   documentNames: DocumentSlotNames | null | undefined,
   documentSlot: number,
 ): number {
+  if (
+    documentNames?.includes(undefined) &&
+    documentSlot >= 0 &&
+    documentSlot < documentNames.length &&
+    alignsWithDocument(node.outputs, documentNames)
+  )
+    return documentSlot
   return liveSlot(
     node.outputs.map((output) => output.name),
     documentNames,

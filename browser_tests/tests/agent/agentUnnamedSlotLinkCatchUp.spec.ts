@@ -1227,3 +1227,379 @@ test.describe(
     })
   },
 )
+
+// A saved cable out of a custom node's second output must stay on that
+// output when the agent canvas rebuilds the node from the shared document,
+// here when the node's first output has no name and the second is named ''.
+// Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431162
+
+const SOURCE_TYPE = 'SyntheticBlankOutputs'
+const SOURCE_ID = 3
+
+// Declares no outputs, so the workflow's outputs are the only source of its
+// slots, as for a custom node whose outputs the workflow carries.
+const sourceNodeDef: ComfyNodeDef = {
+  ...nodeDef,
+  name: SOURCE_TYPE,
+  display_name: 'Synthetic Blank Outputs',
+  output_node: false,
+}
+
+function seedSourceGraph(
+  outputs: { name?: string }[],
+): Pick<WorkflowJSON, 'nodes' | 'links'> {
+  return {
+    nodes: [
+      {
+        id: SOURCE_ID,
+        type: SOURCE_TYPE,
+        pos: [0, 0],
+        size: [240, 80],
+        inputs: [],
+        outputs: outputs.map((output, index) => ({
+          ...output,
+          type: 'LATENT',
+          links: index === 1 ? [1] : [],
+        })),
+        widgets_values: [],
+      },
+      {
+        id: 2,
+        type: NODE_TYPE,
+        pos: [450, 0],
+        size: [240, 80],
+        inputs: [{ name: 'latent', type: '*', link: 1 }],
+        outputs: [],
+        widgets_values: [],
+      },
+    ],
+    links: [[1, SOURCE_ID, 1, 2, 0, 'LATENT']],
+  }
+}
+
+type SourceView = {
+  source: boolean
+  outputLinks: number[][]
+  links: number[][]
+}
+
+function sourceCanvas(page: Page): Promise<SourceView> {
+  return page.evaluate((sourceId) => {
+    const graph = window.app!.graph
+    const node = graph.nodes.find(
+      (candidate) => Number(candidate.id) === sourceId,
+    )
+    return {
+      source: node != null,
+      outputLinks: node
+        ? node.outputs.map((output) => [...(output.links ?? [])].map(Number))
+        : [],
+      links: [...graph.links.values()].map((link) => [
+        Number(link.id),
+        Number(link.origin_id),
+        link.origin_slot,
+        Number(link.target_id),
+        link.target_slot,
+      ]),
+    }
+  }, SOURCE_ID)
+}
+
+const CABLE_FROM_OUTPUT_1: SourceView = {
+  source: true,
+  outputLinks: [[], [1]],
+  links: [[1, SOURCE_ID, 1, 2, 0]],
+}
+
+// The saved copy lacks the source node while the shared document still holds
+// it, so only the agent canvas's catch-up can put the node and its cable back.
+function withoutSource(saved: string): string {
+  const workflow = JSON.parse(saved) as {
+    nodes: { id: number; inputs?: { link?: number | null }[] }[]
+    links: unknown[]
+  }
+  workflow.nodes = workflow.nodes.filter((node) => node.id !== SOURCE_ID)
+  for (const node of workflow.nodes)
+    for (const input of node.inputs ?? []) input.link = null
+  workflow.links = []
+  return JSON.stringify(workflow)
+}
+
+async function expectOutputRows(
+  agentConversation: AgentConversationHarness,
+  connected: [boolean, boolean],
+) {
+  for (const [slot, linked] of connected.entries()) {
+    const row = agentConversation.vueNodes.getOutputSlotRow(
+      String(SOURCE_ID),
+      slot,
+    )
+    await expect(row).toBeVisible()
+    if (linked) await expect(row).toHaveClass(/lg-slot--connected/)
+    else await expect(row).not.toHaveClass(/lg-slot--connected/)
+  }
+}
+
+const OUTPUT_CASES = [
+  {
+    title: 'an unnamed output followed by an output named empty',
+    outputs: [{}, { name: '' }],
+  },
+  {
+    title: 'two named outputs',
+    outputs: [{ name: 'first' }, { name: 'second' }],
+  },
+]
+
+for (const { title, outputs } of OUTPUT_CASES) {
+  test.describe(
+    `Agent canvas rebuilds a source node with ${title}`,
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    () => {
+      test.use({
+        conversationCase: 'agent-rec-text-only-answer',
+        extraNodeDefs: {
+          [NODE_TYPE]: nodeDef,
+          [SOURCE_TYPE]: sourceNodeDef,
+        },
+        humanOpsHost: 'apply',
+        seedGraph: seedSourceGraph(outputs),
+      })
+
+      test('keeps the cable on the second output through catch-up, save and reopen', async ({
+        agentConversation,
+        page,
+      }) => {
+        test.setTimeout(150_000)
+        const saves: string[] = []
+        page.on('request', (request) => {
+          if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
+        })
+        const reopen = async () => {
+          const before = agentConversation.subscribeCount()
+          await page.reload({ waitUntil: 'domcontentloaded' })
+          await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
+          const tab = agentConversation.topbar.getWorkflowTab(WORKFLOW_NAME)
+          await expect(tab).toBeVisible({ timeout: 30_000 })
+          await tab.click()
+          await agentConversation.sendPrompt()
+          await expect
+            .poll(() => agentConversation.subscribeCount(), { timeout: 30_000 })
+            .toBeGreaterThan(before)
+        }
+
+        await test.step('bind the workflow and save it', async () => {
+          await agentConversation.persistSavedWorkflow()
+          await agentConversation.sendPrompt()
+          await agentConversation.replayResponse()
+          await agentConversation.waitForTurnComplete()
+          await expect
+            .poll(() => agentConversation.subscribeCount())
+            .toBeGreaterThan(0)
+          await expect
+            .poll(() => sourceCanvas(page))
+            .toEqual(CABLE_FROM_OUTPUT_1)
+          await agentConversation.topbar.saveWorkflowAs(WORKFLOW_NAME)
+          await expect.poll(() => saves.length).toBeGreaterThan(0)
+        })
+
+        await test.step('the agent canvas rebuilds the source from catch-up', async () => {
+          const original = saves.at(-1)!
+          agentConversation.replaceInSavedWorkflow(
+            original,
+            withoutSource(original),
+          )
+          await reopen()
+          await expect
+            .poll(() => sourceCanvas(page), { timeout: 15_000 })
+            .toEqual(CABLE_FROM_OUTPUT_1)
+          await expectOutputRows(agentConversation, [false, true])
+        })
+
+        await test.step('the re-saved workflow reopens with the cable on output 1', async () => {
+          const before = saves.length
+          await page.evaluate(() =>
+            window.app!.extensionManager.command.execute('Comfy.SaveWorkflow'),
+          )
+          await expect.poll(() => saves.length).toBeGreaterThan(before)
+          const saved = JSON.parse(saves.at(-1)!) as {
+            nodes: { id: number; outputs?: { links?: number[] | null }[] }[]
+            links: unknown[][]
+          }
+          expect(
+            saved.nodes
+              .find((node) => node.id === SOURCE_ID)
+              ?.outputs?.map((output) => output.links ?? []),
+          ).toEqual([[], [1]])
+          expect(
+            saved.links.find((link) => link[0] === 1)?.slice(0, 5),
+          ).toEqual([1, SOURCE_ID, 1, 2, 0])
+          await reopen()
+          await expect
+            .poll(() => sourceCanvas(page), { timeout: 15_000 })
+            .toEqual(CABLE_FROM_OUTPUT_1)
+          await expectOutputRows(agentConversation, [false, true])
+        })
+      })
+    },
+  )
+}
+
+// The same source inside a subgraph definition: a host cable from the
+// interior source's second output must stay on that output through save and
+// reopen.
+function interiorSourceDefinition(outputs: { name?: string }[]) {
+  const definition = interiorDefinition()
+  return {
+    ...definition,
+    name: 'blank output interior',
+    nodes: [
+      {
+        ...definition.nodes[0],
+        type: SOURCE_TYPE,
+        size: [240, 80] as [number, number],
+        outputs: outputs.map((output) => ({
+          ...output,
+          type: 'LATENT',
+          links: [],
+        })),
+        widgets_values: [],
+      },
+      {
+        ...interiorTarget,
+        inputs: [{ name: 'latent', type: '*', link: null }],
+      },
+    ],
+  }
+}
+
+type InteriorSourceView = {
+  outputLinkCounts: number[]
+  linkOriginSlots: number[]
+}
+
+function interiorSource(page: Page): Promise<InteriorSourceView> {
+  return page.evaluate(
+    ([definitionId, nodeType]) => {
+      const subgraph = window.app!.graph.subgraphs.get(definitionId)
+      const node = subgraph?.nodes.find(
+        (candidate) => candidate.type === nodeType,
+      )
+      return {
+        outputLinkCounts: node
+          ? node.outputs.map((output) => output.links?.length ?? 0)
+          : [],
+        linkOriginSlots: subgraph
+          ? [...subgraph.links.values()].map((link) => link.origin_slot)
+          : [],
+      }
+    },
+    [DEFINITION_ID, SOURCE_TYPE] as const,
+  )
+}
+
+const INTERIOR_CABLE_FROM_OUTPUT_1: InteriorSourceView = {
+  outputLinkCounts: [0, 1],
+  linkOriginSlots: [1],
+}
+
+for (const { title, outputs } of OUTPUT_CASES) {
+  test.describe(
+    `Agent canvas keeps an interior cable from a source with ${title}`,
+    { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+    () => {
+      test.use({
+        conversationCase: 'agent-rec-text-only-answer',
+        extraNodeDefs: {
+          [NODE_TYPE]: nodeDef,
+          [SOURCE_TYPE]: sourceNodeDef,
+        },
+        humanOpsHost: 'apply',
+        seedGraph: SUBGRAPH_SEED_GRAPH,
+        seedPassthrough: {
+          definitions: {
+            subgraphs: [interiorSourceDefinition(outputs)],
+          } as unknown as WorkflowJSON['definitions'],
+        },
+      })
+
+      test('lands the cable on output 1 and keeps it there through save and reopen', async ({
+        agentConversation,
+        page,
+      }) => {
+        test.setTimeout(150_000)
+        const saves: string[] = []
+        page.on('request', (request) => {
+          if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
+        })
+
+        await test.step('bind the workflow', async () => {
+          await agentConversation.persistSavedWorkflow()
+          await agentConversation.sendPrompt()
+          await agentConversation.replayResponse()
+          await agentConversation.waitForTurnComplete()
+          await expect
+            .poll(() => agentConversation.subscribeCount())
+            .toBeGreaterThan(0)
+          await expect
+            .poll(() => interiorSource(page))
+            .toEqual({ outputLinkCounts: [0, 0], linkOriginSlots: [] })
+        })
+
+        await test.step('the host connects the interior cable from output 1', async () => {
+          agentConversation.pushHostOps([
+            {
+              op: 'connect',
+              path: [INSTANCE_ID],
+              link_id: 1,
+              from_node: 1,
+              from_slot: 1,
+              to_node: interiorTarget.id,
+              to_slot: 0,
+              link_type: 'LATENT',
+            },
+          ])
+          await expect
+            .poll(() => interiorSource(page), { timeout: 15_000 })
+            .toEqual(INTERIOR_CABLE_FROM_OUTPUT_1)
+        })
+
+        await test.step('the saved definition holds the cable on output 1', async () => {
+          await agentConversation.topbar.saveWorkflowAs(WORKFLOW_NAME)
+          await expect.poll(() => saves.length).toBeGreaterThan(0)
+          const definition = savedDefinition(saves.at(-1)!)
+          const source = definition?.nodes.find(
+            (node) => node.type === SOURCE_TYPE,
+          )
+          expect(definition?.links).toHaveLength(1)
+          const [link] = definition!.links
+          expect([link.origin_id, link.origin_slot, link.target_slot]).toEqual([
+            source?.id,
+            1,
+            0,
+          ])
+          expect(source?.outputs?.map((output) => output.links ?? [])).toEqual([
+            [],
+            [link.id],
+          ])
+        })
+
+        await test.step('the saved workflow reopens with the cable on output 1', async () => {
+          const before = agentConversation.subscribeCount()
+          await page.reload({ waitUntil: 'domcontentloaded' })
+          await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
+          const tab = agentConversation.topbar.getWorkflowTab(WORKFLOW_NAME)
+          await expect(tab).toBeVisible({ timeout: 30_000 })
+          await tab.click()
+          await agentConversation.sendPrompt()
+          await expect
+            .poll(() => agentConversation.subscribeCount(), { timeout: 30_000 })
+            .toBeGreaterThan(before)
+          await expect
+            .poll(() => interiorSource(page), { timeout: 15_000 })
+            .toEqual(INTERIOR_CABLE_FROM_OUTPUT_1)
+        })
+      })
+    },
+  )
+}
