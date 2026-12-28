@@ -846,6 +846,45 @@ describe('useWorkflowPersistenceV2', () => {
       },
     )
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26147#discussion_r5077456666
+    it.for(['reject', 'false'])(
+      'stops restoring surviving tabs across an account switch (%s)',
+      async (failure) => {
+        distributionMocks.isCloud = true
+        Object.assign(useTeamWorkspaceStore(), {
+          initState: 'ready',
+          activeWorkspaceId: 'personal',
+        })
+        const workflowStore = useWorkflowStore()
+        vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
+        const { restoreWorkflowTabsState } = mountWorkflowPersistence()
+        const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+          .calls[0][0]
+        onUserResolved({ id: 'user-a' })
+        const first = workflowStore.createTemporary('First.json')
+        const last = workflowStore.createTemporary('Last.json')
+        writeTabState([first.path, 'workflows/Lost.json', last.path], 1)
+        const gate = createDeferred()
+        openWorkflowMock.mockImplementationOnce(async () => {
+          await gate.promise
+          if (failure === 'reject') throw new Error('content request failed')
+          return false
+        })
+
+        const pending = restoreWorkflowTabsState()
+        await vi.waitFor(() => expect(openWorkflowMock).toHaveBeenCalledOnce())
+        onUserResolved({ id: 'user-b' })
+        gate.resolve()
+        await pending
+        await vi.runAllTimersAsync()
+
+        expect(openWorkflowMock.mock.calls.map(([w]) => w.path)).toEqual([
+          last.path,
+        ])
+        expect(openWorkflowMock.mock.calls[0][1].isCurrent()).toBe(false)
+      },
+    )
+
     it('continues startup when every surviving tab fails to open', async () => {
       const workflowStore = useWorkflowStore()
       const draftStore = useWorkflowDraftStoreV2()

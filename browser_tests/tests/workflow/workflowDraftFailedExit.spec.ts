@@ -134,7 +134,8 @@ for (const fault of ['payload', 'index'] as const) {
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26147#discussion_r5076720752
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26147#discussion_r5076002057
-for (const status of [200, 503]) {
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26147#discussion_r5077456666
+for (const status of [200, 403, 503]) {
   test(
     `skips an unreadable saved tab after losing the active draft (HTTP ${status})`,
     { tag: '@slow' },

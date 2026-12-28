@@ -610,12 +610,14 @@ export function useWorkflowPersistenceV2() {
     )
   }
 
-  const openSurvivingTab = async () => {
+  const openSurvivingTab = async (isCurrent: () => boolean) => {
     // A failed read of a surviving tab must not abort startup before the
     // default graph and startup links are handled; try the next tab.
     for (const fallback of [...workflowStore.openWorkflows].reverse()) {
+      if (!isCurrent()) return
       try {
-        if (await useWorkflowService().openWorkflow(fallback)) break
+        if (await useWorkflowService().openWorkflow(fallback, { isCurrent }))
+          break
       } catch (err) {
         console.error('Error opening surviving workflow tab', err)
       }
@@ -685,7 +687,8 @@ export function useWorkflowPersistenceV2() {
     if (activeWorkflow) {
       await useWorkflowService().openWorkflow(activeWorkflow)
     } else {
-      await openSurvivingTab()
+      await openSurvivingTab(isRestoreCurrent)
+      if (!isRestoreCurrent()) return
     }
     persistStartupDraftKeys(storedDraftKeys)
   }
