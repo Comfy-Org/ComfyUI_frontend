@@ -62,7 +62,12 @@ import {
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph, Vector2 } from '@/lib/litegraph/src/litegraph'
+import type {
+  GraphAddOptions,
+  LGraphGroup,
+  ISerialisedGraph,
+  Vector2,
+} from '@/lib/litegraph/src/litegraph'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import {
@@ -358,15 +363,6 @@ export function sanitizeNodeName(string: string) {
   return stripUnsafeNodeNameCharacters(string)
 }
 
-const originalMissingTypeField = 'comfyOriginalMissingType'
-
-function deleteOriginalMissingTypeMarker(target: object): void {
-  Reflect.deleteProperty(target, originalMissingTypeField)
-  const extensions = Reflect.get(target, 'extensions')
-  if (extensions !== null && typeof extensions === 'object')
-    Reflect.deleteProperty(extensions, originalMissingTypeField)
-}
-
 function sanitizeMissingPlaceholder(live: LGraphNode, original: string): void {
   const serial = live.last_serialization
   if (!serial || live.constructor !== LGraphNode) return
@@ -379,14 +375,86 @@ function sanitizeMissingPlaceholder(live: LGraphNode, original: string): void {
     live.title = original
 }
 
-function sanitizeMissingPlaceholders(graph: LGraph): void {
+function sanitizeMissingPlaceholders(
+  graph: LGraph,
+  missingOriginals?: ReadonlySet<string>,
+): void {
   for (const owner of [graph, ...graph.subgraphs.values()]) {
     for (const live of owner.nodes) {
       const serial = live.last_serialization
       if (!serial || live.constructor !== LGraphNode) continue
-      if (typeof serial.type === 'string')
-        sanitizeMissingPlaceholder(live, serial.type)
+      if (typeof serial.type !== 'string') continue
+      if (missingOriginals && !missingOriginals.has(serial.type)) continue
+      sanitizeMissingPlaceholder(live, serial.type)
     }
+  }
+}
+
+/**
+ * Missing node types are left untouched in the serialized workflow data, so a
+ * placeholder serializes its original type at any time, including from node
+ * `onConfigure` hooks. Only the live placeholder's `type` is sanitized, right
+ * after it is added and again before it is configured, so replacement matching
+ * keeps working. Configuring the placeholder resets an empty title, so the
+ * title fallback is reapplied after its `configure`.
+ */
+function configureWithSanitizedMissingPlaceholders(
+  missingOriginals: ReadonlySet<string> | undefined,
+  configure: () => void,
+): void {
+  if (missingOriginals?.size === 0) {
+    configure()
+    return
+  }
+  const isMissingPlaceholder = (
+    node: unknown,
+  ): node is LGraphNode & { last_serialization: { type: string } } => {
+    if (!(node instanceof LGraphNode) || node.constructor !== LGraphNode)
+      return false
+    const serial = node.last_serialization
+    return (
+      !!serial &&
+      typeof serial.type === 'string' &&
+      (!missingOriginals || missingOriginals.has(serial.type))
+    )
+  }
+  const originalAdd = LGraph.prototype.add
+  const wrappedAdd = function (
+    this: LGraph,
+    node: LGraphNode | LGraphGroup | null,
+    skipComputeOrderOrOptions?: boolean | GraphAddOptions,
+  ): LGraphNode | null | undefined {
+    const added: LGraphNode | null | undefined = Reflect.apply(
+      originalAdd,
+      this,
+      [node, skipComputeOrderOrOptions],
+    )
+    if (isMissingPlaceholder(node))
+      sanitizeMissingPlaceholder(node, node.last_serialization.type)
+    return added
+  }
+  const originalConfigure = LGraphNode.prototype.configure
+  const wrappedConfigure: LGraphNode['configure'] = function (
+    this: LGraphNode,
+    info,
+  ) {
+    const missing = isMissingPlaceholder(this)
+    if (missing) sanitizeMissingPlaceholder(this, this.last_serialization.type)
+    try {
+      return originalConfigure.call(this, info)
+    } finally {
+      if (missing && isMissingPlaceholder(this))
+        sanitizeMissingPlaceholder(this, this.last_serialization.type)
+    }
+  }
+  LGraph.prototype.add = wrappedAdd
+  LGraphNode.prototype.configure = wrappedConfigure
+  try {
+    configure()
+  } finally {
+    if (LGraph.prototype.add === wrappedAdd) LGraph.prototype.add = originalAdd
+    if (LGraphNode.prototype.configure === wrappedConfigure)
+      LGraphNode.prototype.configure = originalConfigure
   }
 }
 
@@ -422,35 +490,6 @@ function configureGraphBeforeCallbacks(
   } finally {
     restoreOnConfigure()
     runBeforeCallbacks()
-  }
-}
-
-function restoreOriginalMissingTypes(
-  graph: LGraph,
-  originalMissingTypes: ReadonlyMap<FlattenableWorkflowNode, string>,
-): void {
-  if (originalMissingTypes.size === 0) return
-  const missingOriginals = new Set(originalMissingTypes.values())
-  for (const owner of [graph, ...graph.subgraphs.values()]) {
-    for (const live of owner.nodes) {
-      const serial = live.last_serialization
-      if (!serial) continue
-      const marked = Reflect.get(serial, originalMissingTypeField)
-      if (typeof marked === 'string') serial.type = marked
-      deleteOriginalMissingTypeMarker(serial)
-      deleteOriginalMissingTypeMarker(live)
-      const original =
-        typeof marked === 'string'
-          ? marked
-          : missingOriginals.has(serial.type)
-            ? serial.type
-            : undefined
-      if (original !== undefined) sanitizeMissingPlaceholder(live, original)
-    }
-  }
-  for (const [node, originalType] of originalMissingTypes) {
-    node.type = originalType
-    deleteOriginalMissingTypeMarker(node)
   }
 }
 
@@ -1684,10 +1723,12 @@ export class ComfyApp implements IComfyApp {
       if (!contentsBeforeReload) return
       try {
         withGraphIntentSource('load', () =>
-          configureGraphBeforeCallbacks(
-            graph,
-            () => graph.configure(contentsBeforeReload),
-            () => sanitizeMissingPlaceholders(graph),
+          configureWithSanitizedMissingPlaceholders(undefined, () =>
+            configureGraphBeforeCallbacks(
+              graph,
+              () => graph.configure(contentsBeforeReload),
+              () => sanitizeMissingPlaceholders(graph),
+            ),
           ),
         )
       } catch (error) {
@@ -1697,7 +1738,7 @@ export class ComfyApp implements IComfyApp {
         })
       }
     }
-    const originalMissingTypes = new Map<FlattenableWorkflowNode, string>()
+    const missingOriginals = new Set<string>()
     try {
       beginGraphLoad(graph)
       let reset_invalid_values = false
@@ -1776,7 +1817,10 @@ export class ComfyApp implements IComfyApp {
           )
         }
 
-        useSubgraphService().loadSubgraphs(graphData, graph)
+        const subgraphLoadData = graphData
+        configureWithSanitizedMissingPlaceholders(undefined, () =>
+          useSubgraphService().loadSubgraphs(subgraphLoadData, graph),
+        )
 
         await useExtensionService().invokeExtensionsAsync(
           'beforeConfigureGraph',
@@ -1815,7 +1859,7 @@ export class ComfyApp implements IComfyApp {
             return
           }
           for (const n of nodes) {
-            const originalType = originalMissingTypes.get(n) ?? n.type
+            const originalType = n.type
             if (isMissingType(originalType)) {
               const isMuted =
                 n.mode === LGraphEventMode.NEVER ||
@@ -1837,18 +1881,7 @@ export class ComfyApp implements IComfyApp {
                 })
               }
 
-              const sanitizedType = sanitizeNodeName(originalType)
-              const sanitizedTypeIsRegistered =
-                sanitizedType !== originalType &&
-                sanitizedType in LiteGraph.registered_node_types
-              if (!sanitizedTypeIsRegistered) {
-                if (!originalMissingTypes.has(n))
-                  Object.assign(n, {
-                    [originalMissingTypeField]: originalType,
-                  })
-                n.type = sanitizedType
-              }
-              originalMissingTypes.set(n, originalType)
+              missingOriginals.add(originalType)
             }
           }
         }
@@ -1944,13 +1977,15 @@ export class ComfyApp implements IComfyApp {
               ? { ...graphData, id: contentsBeforeReload.id }
               : graphData
           ) as ISerialisedGraph
-          configureGraphBeforeCallbacks(
-            graph,
-            () =>
-              graph.configure(graphToConfigure, undefined, {
-                preserveMountedNodeSizes: options.restoreHistory,
-              }),
-            () => restoreOriginalMissingTypes(graph, originalMissingTypes),
+          configureWithSanitizedMissingPlaceholders(missingOriginals, () =>
+            configureGraphBeforeCallbacks(
+              graph,
+              () =>
+                graph.configure(graphToConfigure, undefined, {
+                  preserveMountedNodeSizes: options.restoreHistory,
+                }),
+              () => sanitizeMissingPlaceholders(graph, missingOriginals),
+            ),
           )
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion
@@ -2168,7 +2203,7 @@ export class ComfyApp implements IComfyApp {
         )
       }
     } finally {
-      restoreOriginalMissingTypes(graph, originalMissingTypes)
+      sanitizeMissingPlaceholders(graph, missingOriginals)
       if (graph !== this.rootGraph) {
         for (const subgraph of this.rootGraph.subgraphs.values()) {
           useSubgraphService().registerNewSubgraph(
