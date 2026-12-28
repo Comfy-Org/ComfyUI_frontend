@@ -33,25 +33,19 @@ import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
 import { computed, toValue } from 'vue'
 
 import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
+import { getMediaAssetGridColumns } from '@/platform/assets/components/mediaAssetViewOptions'
 import type { MediaAssetCardSize } from '@/platform/assets/components/mediaAssetViewOptions'
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
 
-const {
-  assets,
-  isSelected,
-  showOutputCount,
-  getOutputCount,
-  cardSize,
-  gridTemplateColumns,
-} = defineProps<{
-  assets: MaybePaged<AssetItem>
-  isSelected: (assetId: string) => boolean
-  showOutputCount: (asset: AssetItem) => boolean
-  getOutputCount: (asset: AssetItem) => number
-  cardSize: MediaAssetCardSize
-  gridTemplateColumns: string
-}>()
+const { assets, isSelected, showOutputCount, getOutputCount, cardSize } =
+  defineProps<{
+    assets: MaybePaged<AssetItem>
+    isSelected: (assetId: string) => boolean
+    showOutputCount: (asset: AssetItem) => boolean
+    getOutputCount: (asset: AssetItem) => number
+    cardSize: MediaAssetCardSize
+  }>()
 
 const emit = defineEmits<{
   (e: 'select-asset', asset: AssetItem): void
@@ -67,7 +61,7 @@ function loadMore() {
 
 const gridStyle = computed(() => ({
   display: 'grid',
-  gridTemplateColumns,
+  gridTemplateColumns: getMediaAssetGridColumns(cardSize),
   padding: '0 0.5rem',
   gap: '0.5rem',
 }))

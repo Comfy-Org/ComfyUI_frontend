@@ -49,7 +49,6 @@ function renderGridView(cardSize: MediaAssetCardSize) {
       showOutputCount: () => false,
       getOutputCount: () => 0,
       cardSize,
-      gridTemplateColumns: '1fr',
     },
     global: {
       stubs: {

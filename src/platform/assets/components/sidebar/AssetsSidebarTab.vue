@@ -45,7 +45,7 @@
         <div
           v-if="showLoadingState"
           class="grid gap-2 p-2"
-          :style="{ gridTemplateColumns }"
+          :style="{ gridTemplateColumns: getMediaAssetGridColumns(cardSize) }"
         >
           <div
             v-for="n in skeletonCount"
@@ -95,7 +95,6 @@
               :show-output-count
               :get-output-count
               :card-size
-              :grid-template-columns
               @select-asset="handleAssetSelect"
               @toggle-asset-selection="handleAssetSelectionToggle"
               @context-menu="handleAssetContextMenu"
@@ -193,6 +192,7 @@ import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetR
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBar.vue'
 import MediaAssetSelectionBar from '@/platform/assets/components/MediaAssetSelectionBar.vue'
+import { getMediaAssetGridColumns } from '@/platform/assets/components/mediaAssetViewOptions'
 import AssetsSidebarFolderHeader from '@/platform/assets/components/sidebar/AssetsSidebarFolderHeader.vue'
 import AssetsSidebarGridView from '@/platform/assets/components/sidebar/AssetsSidebarGridView.vue'
 import AssetsSidebarListView from '@/platform/assets/components/sidebar/AssetsSidebarListView.vue'
@@ -255,7 +255,7 @@ const tabPanelAttrs = computed(() =>
         'aria-labelledby': `tab-${activeTab.value}`,
       },
 )
-const { viewMode, viewSettings, isListView, cardSize, gridTemplateColumns } =
+const { viewMode, viewSettings, isListView, cardSize } =
   useMediaAssetViewSettings()
 
 const {

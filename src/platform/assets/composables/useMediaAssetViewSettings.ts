@@ -2,8 +2,6 @@ import { computed } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
-  getMediaAssetCardColumns,
-  getMediaAssetGridColumns,
   isMediaAssetViewSettings,
   MEDIA_ASSET_VIEW_MODE,
   toMediaAssetViewSettings,
@@ -60,14 +58,5 @@ export function useMediaAssetViewSettings() {
     viewSettings,
     isListView: computed(() => shownSettings.value.layout === 'list'),
     cardSize: computed(() => shownSettings.value.cardSize),
-    gridTemplateColumns: computed(() =>
-      viewSettings.value
-        ? getMediaAssetCardColumns(viewSettings.value.cardSize)
-        : getMediaAssetGridColumns(
-            viewMode.value === MEDIA_ASSET_VIEW_MODE.gridSmall
-              ? MEDIA_ASSET_VIEW_MODE.gridSmall
-              : MEDIA_ASSET_VIEW_MODE.grid,
-          ),
-    ),
   }
 }

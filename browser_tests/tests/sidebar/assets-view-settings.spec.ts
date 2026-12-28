@@ -50,19 +50,3 @@ for (const { distribution, tag } of [
     },
   )
 }
-
-test.describe(
-  'Assets sidebar - view settings on a phone',
-  { tag: '@mobile' },
-  () => {
-    test('Each card size changes the number of columns', async ({
-      comfyPage,
-    }) => {
-      const tab = comfyPage.menu.assetsTab
-      await tab.open()
-
-      await tab.openSettingsMenu()
-      await tab.expectColumnsPerCardSize({ large: 1, medium: 2, small: 3 })
-    })
-  },
-)
