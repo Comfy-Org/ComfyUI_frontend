@@ -1,5 +1,6 @@
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { locatorsOverlap } from '@e2e/fixtures/utils/locatorBox'
 import { expect } from '@playwright/test'
 
 // Recorded full-stack source: the agent adds three nodes at x=1845, 2165 and
@@ -131,6 +132,59 @@ test.describe(
         'aria-label',
         `Minimap. Highlighted nodes: ${added.length - 1}`,
       )
+    })
+
+    test(`recorded ${SEQUENTIAL_CASE} keeps the report clear of the minimap and a bottom toast`, async ({
+      agentConversation,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1150, height: 800 })
+      await agentConversation.runTurns()
+
+      const report = page.getByTestId('agent-graph-added-toast')
+      const minimap = page.getByTestId('minimap-container')
+      await expect(report).toBeVisible()
+      await expect(minimap).toBeVisible()
+      await expect
+        .poll(() => locatorsOverlap(report, minimap), {
+          message: 'the report must not cover the minimap',
+        })
+        .toBe(false)
+
+      await page.locator('[data-toast-stack]').evaluate((stack) => {
+        const toast = document.createElement('div')
+        toast.dataset.testid = 'staged-bottom-toast'
+        toast.style.width = '420px'
+        toast.style.height = '56px'
+        stack.appendChild(toast)
+      })
+      const toast = page.getByTestId('staged-bottom-toast')
+      await expect(toast).toBeVisible()
+      await expect
+        .poll(() => locatorsOverlap(report, toast), {
+          message: 'the report must sit above a bottom toast',
+        })
+        .toBe(false)
+
+      await page.setViewportSize({ width: 1150, height: 600 })
+      async function expectReportInViewport(height: string) {
+        await toast.evaluate(
+          (element, value) => (element.style.height = value),
+          height,
+        )
+        await expect(toast).toHaveCSS('height', height)
+        await expect(report).toBeInViewport({ ratio: 1 })
+        await expect(
+          report.getByText('The agent added 3 nodes to the graph'),
+        ).toBeInViewport({ ratio: 1 })
+      }
+
+      await expectReportInViewport('400px')
+      await expectReportInViewport('520px')
+
+      await toast.evaluate((element) => (element.style.height = '56px'))
+      await expect.poll(() => locatorsOverlap(report, toast)).toBe(false)
+      await expect(report).toBeInViewport({ ratio: 1 })
     })
   },
 )

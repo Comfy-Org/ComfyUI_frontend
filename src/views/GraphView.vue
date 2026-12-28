@@ -83,6 +83,7 @@ import ModelImportProgressDialog from '@/platform/assets/components/ModelImportP
 import { registerAssetBrowserModalComponent } from '@/platform/assets/composables/useAssetBrowserDialog'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { loadTopUpDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useDesktopCloudNotification } from '@/platform/cloud/notification/composables/useDesktopCloudNotification'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import SignedOutPreviewBanner from '@/platform/cloud/signedOutPreview/SignedOutPreviewBanner.vue'
@@ -409,6 +410,8 @@ void nextTick(() => {
 const onGraphReady = () => {
   graphReady.value = true
   runWhenGlobalIdle(() => {
+    if (isCloud) loadTopUpDialogs()
+
     // Track user login when app is ready in graph view (cloud only)
     if (isCloud && authStore.isAuthenticated && !hasTrackedLogin) {
       telemetry?.trackUserLoggedIn()

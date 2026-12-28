@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="source.phase === 'ready' && isEdit"
-    class="flex flex-col gap-2 px-5 py-3.5 text-xs"
+    class="flex flex-col gap-2.5 text-xs"
   >
     <i18n-t keypath="assetLineage.editedFrom" tag="p" class="m-0 text-white/70">
       <template #file>
@@ -19,13 +19,19 @@
     </i18n-t>
     <LineageNote v-if="editNote">{{ editNote }}</LineageNote>
   </div>
-  <div v-else-if="source.phase === 'ready'" class="px-5 py-3.5">
+  <div v-else-if="source.phase === 'ready'">
     <LineageNote>
-      <i18n-t keypath="assetLineage.sameContentAs" tag="span" class="block">
+      <i18n-t
+        :keypath="
+          hasMore ? 'assetLineage.sameContentAs' : 'assetLineage.identicalTo'
+        "
+        tag="span"
+        class="block"
+      >
         <template #file>
           <button
             type="button"
-            :class="FILE_BUTTON"
+            :class="cn(FILE_BUTTON, !hasMore && 'font-bold')"
             @click="emit('openFile', source.asset)"
           >
             {{ getAssetDisplayName(source.asset) }}
@@ -35,20 +41,21 @@
           }}</template>
         </template>
       </i18n-t>
-      <span class="block">{{ t('assetLineage.help.identical') }}</span>
+      <span class="block">{{
+        hasMore
+          ? t('assetLineage.help.identical')
+          : t('assetLineage.help.identicalToOne')
+      }}</span>
     </LineageNote>
   </div>
-  <LineageLoadFailure
-    v-else-if="source.phase === 'failed'"
-    class="px-5 py-3.5"
-    @retry="reload"
-  />
+  <LineageLoadFailure v-else-if="source.phase === 'failed'" @retry="reload" />
 </template>
 
 <script setup lang="ts">
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AssetLineageResponse } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useI18n } from 'vue-i18n'
 
 import LineageLoadFailure from '@/platform/assets/lineage/LineageLoadFailure.vue'

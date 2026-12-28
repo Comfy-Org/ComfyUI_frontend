@@ -160,7 +160,12 @@ function onCloseAutoFocus(event: Event): void {
             <i aria-hidden="true" class="icon-[comfy--workflow]" />
             <span class="max-w-64 truncate">{{ workflow.name }}</span>
             <span
-              v-if="workflow.id === undefined"
+              v-if="workflow.id === undefined && workflow.location"
+              class="max-w-40 truncate text-xs text-muted-foreground"
+              >{{ workflow.location }}</span
+            >
+            <span
+              v-if="workflow.id === undefined && !workflow.saved"
               class="text-xs text-muted-foreground"
               >{{ t('agent.unsavedWorkflow') }}</span
             >

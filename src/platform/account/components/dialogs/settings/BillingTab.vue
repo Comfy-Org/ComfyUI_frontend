@@ -69,7 +69,7 @@
       @dismiss="dismissCreditBanner"
     />
     <BillingAddressCorrectionBanner
-      :auto-top-up-skipped="addressBannerExplainsSkip"
+      :shown-skipped-reload-id="shownAddressSkipId"
     />
     <section class="flex flex-col gap-3" data-testid="billing-plan-section">
       <h2 class="m-0 text-base font-medium text-foreground">
@@ -373,7 +373,7 @@ const {
   isUpdatingPayment: isUpdatingCreditPayment,
   act: actOnCreditBanner,
   dismiss: dismissCreditBanner,
-  addressBannerExplainsSkip,
+  shownAddressSkipId,
 } = useCreditBanner(suppressCreditBanner)
 const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()

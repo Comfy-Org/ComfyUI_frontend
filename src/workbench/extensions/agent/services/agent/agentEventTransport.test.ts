@@ -15,7 +15,10 @@ import {
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import type { AgentChatEvent, CanvasSyncEvidence } from './agentEventTransport'
-import { createAgentEventTransport } from './agentEventTransport'
+import {
+  createAgentEventTransport,
+  LATE_CANVAS_CONFIRMATION_MS,
+} from './agentEventTransport'
 import type {
   AssistantMessage,
   TextPart,
@@ -2670,6 +2673,94 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     expect(toolParts(message)[0].ok).toBeUndefined()
     expect(emit).toHaveBeenCalledTimes(callsAfterDispose)
   })
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066221694
+  describe('an operation that lands after the canvas wait timed out', () => {
+    const correlation = { workflow_id: WORKFLOW_ID, op_ids: ['op-add'] }
+
+    function timedOut() {
+      const message = createAssistantMessage(T)
+      const emit = vi.fn<(m: AssistantMessage) => void>()
+      const transport = createAgentEventTransport(
+        message,
+        emit,
+        () => 'awaiting',
+      )
+      transport.ingest(
+        toolCall('add_node', 'success', 'write', undefined, correlation),
+      )
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(toolParts(message)[0]).toMatchObject({
+        state: 'done',
+        canvasConfirmed: false,
+      })
+      return { message, emit, transport }
+    }
+
+    it('confirms the call when its operation lands', () => {
+      const { message, emit, transport } = timedOut()
+      expect(transport.awaitsCanvasConfirmation()).toBe(true)
+
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence(WORKFLOW_ID, ['op-add']),
+      )
+
+      expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: true })
+      expect(toolParts(emit.mock.calls.at(-1)![0])[0]).toMatchObject({
+        canvasConfirmed: true,
+      })
+      expect(transport.awaitsCanvasConfirmation()).toBe(false)
+    })
+
+    it('stays not confirmed on a different operation', () => {
+      const { message, transport } = timedOut()
+
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence(WORKFLOW_ID, ['op-other']),
+      )
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence('other-workflow', ['op-add']),
+      )
+
+      expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: false })
+    })
+
+    it('stops waiting once the late window has passed', () => {
+      const { message, transport } = timedOut()
+
+      vi.advanceTimersByTime(LATE_CANVAS_CONFIRMATION_MS)
+      expect(transport.awaitsCanvasConfirmation()).toBe(false)
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence(WORKFLOW_ID, ['op-add']),
+      )
+
+      expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: false })
+    })
+
+    it('names the timed-out call while its late window is open', () => {
+      const { message, transport } = timedOut()
+      const callId = toolParts(message)[0].callId
+
+      expect(transport.heldCanvasCallIds()).toEqual([])
+      expect(transport.lateCanvasCallIds()).toEqual([callId])
+      vi.advanceTimersByTime(LATE_CANVAS_CONFIRMATION_MS)
+
+      expect(transport.lateCanvasCallIds()).toEqual([])
+    })
+
+    it('stops waiting when disposed', () => {
+      const { message, emit, transport } = timedOut()
+
+      transport.dispose()
+      const callsAfterDispose = emit.mock.calls.length
+      transport.notifyCanvasCaughtUp(
+        liveCanvasEvidence(WORKFLOW_ID, ['op-add']),
+      )
+
+      expect(transport.awaitsCanvasConfirmation()).toBe(false)
+      expect(toolParts(message)[0]).toMatchObject({ canvasConfirmed: false })
+      expect(emit).toHaveBeenCalledTimes(callsAfterDispose)
+    })
+  })
 })
 
 describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1343)', () => {
@@ -2885,28 +2976,74 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
     'show_node',
     'switch_tab',
     'validate',
+    'wait_for_job',
   ])
+
+  function collectToolNames(
+    value: unknown,
+    names: Set<string>,
+    path: readonly string[] = [],
+    draft = false,
+  ): void {
+    if (Array.isArray(value)) {
+      for (const item of value) collectToolNames(item, names, [...path, '[]'])
+      return
+    }
+    if (typeof value !== 'object' || value === null) return
+    const clearsDraft =
+      draft && 'tool_call_id' in value && value.tool_call_id === ''
+    for (const [key, nested] of Object.entries(value)) {
+      if (key === 'tool_name' && typeof nested === 'string') {
+        if (!clearsDraft || nested !== '') names.add(nested)
+      } else {
+        collectToolNames(
+          nested,
+          names,
+          [...path, key],
+          key === 'data' &&
+            path.length === 5 &&
+            path[0] === 'turns' &&
+            path[1] === '[]' &&
+            path[2] === 'response' &&
+            path[3] === '[]' &&
+            path[4] === 'event' &&
+            'type' in value &&
+            value.type === 'agent_tool_call_draft',
+        )
+      }
+    }
+  }
+
+  it('ignores a paired draft reset only at the recorded response event boundary', () => {
+    const data = { tool_call_id: '', tool_name: '' }
+    const reset = { type: 'agent_tool_call_draft', data }
+    function namesFor(event: unknown) {
+      const names = new Set<string>()
+      collectToolNames(
+        { turns: [{ response: [{ kind: 'event', event }] }] },
+        names,
+      )
+      return [...names]
+    }
+    expect(namesFor(reset)).toEqual([])
+    expect(
+      namesFor({ ...reset, data: { ...data, tool_call_id: 'active' } }),
+    ).toEqual([''])
+    expect(namesFor({ type: 'agent_tool_call', data })).toEqual([''])
+    expect(
+      namesFor({ type: 'agent_message_draft', data: { payload: reset } }),
+    ).toEqual([''])
+  })
 
   function toolNamesInFixtures(): Set<string> {
     const names = new Set<string>()
-    const collect = (value: unknown): void => {
-      if (Array.isArray(value)) {
-        for (const item of value) collect(item)
-        return
-      }
-      if (typeof value !== 'object' || value === null) return
-      for (const [key, nested] of Object.entries(value)) {
-        if (key === 'tool_name' && typeof nested === 'string') names.add(nested)
-        else collect(nested)
-      }
-    }
     for (const file of fs.readdirSync(CONVERSATION_FIXTURES_DIR)) {
       if (!file.endsWith('.json')) continue
       const contents = fs.readFileSync(
         `${CONVERSATION_FIXTURES_DIR}/${file}`,
         'utf-8',
       )
-      collect(JSON.parse(contents))
+      collectToolNames(JSON.parse(contents), names)
     }
     return names
   }
@@ -3342,5 +3479,97 @@ describe('agent_turn_status', () => {
     })
     pauseTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
     expect(pauseEmit.mock.calls[0][0].waitHint?.episode).toBe(2)
+  })
+})
+
+describe('partial script edits', () => {
+  function partialFrame(fields: Record<string, unknown>) {
+    const event = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        ...toolCall('run_script', 'error').data,
+        error_code: 'edits_partial',
+        ...fields,
+      },
+    })
+    if (event.type !== 'agent_tool_call') throw new Error('Expected tool call')
+    return event
+  }
+
+  function result(fields: Record<string, unknown>) {
+    return drive([partialFrame(fields)]).parts[0]
+  }
+
+  it('marks the failed script partial from the error code', () => {
+    expect(result({})).toMatchObject({
+      ok: false,
+      state: 'done',
+      partialEdits: true,
+    })
+  })
+
+  it('derives nothing from fields outside the generated contract', () => {
+    const part = result({
+      edit_outcome: { applied_count: 1, remaining_count: 2 },
+    })
+    expect(part).toMatchObject({ ok: false, partialEdits: true })
+    expect(part).not.toHaveProperty('edit_outcome')
+  })
+
+  it.for([
+    { error_code: undefined },
+    { error_code: 'edits_not_applied' },
+    { tool_name: 'add_node' },
+    { status: 'success', error_code: undefined },
+  ])('keeps generic error behavior for case %#', (fields) => {
+    const part = result(fields)
+    expect(part).toMatchObject({ state: 'done' })
+    expect(part).toHaveProperty('partialEdits', undefined)
+  })
+
+  it('marks a restored failed call partial when its frame replays', () => {
+    const message = createAssistantMessage(T)
+    message.parts = [
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+      },
+    ]
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(toolParts(message)).toEqual([
+      expect.objectContaining({ callId: 'call-1', partialEdits: true }),
+    ])
+
+    transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
+    expect(emit).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the partial state when a replayed frame lacks the code', () => {
+    const message = createAssistantMessage(T)
+    message.parts = [
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+        partialEdits: true,
+      },
+    ]
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(
+      partialFrame({ tool_call_id: 'call-1', error_code: undefined }),
+    )
+    expect(emit).not.toHaveBeenCalled()
+    expect(toolParts(message)[0].partialEdits).toBe(true)
   })
 })

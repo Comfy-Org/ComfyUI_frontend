@@ -598,6 +598,34 @@ describe('nodeOutputStore outputs of two hosts of one definition', () => {
     ])
   })
 
+  it('keeps each host’s image when one entry of the shared output is removed', () => {
+    const subgraph = createTestSubgraph()
+    const node = new LGraphNode('Inner')
+    subgraph.add(node)
+    const nodeLocator = createNodeLocatorId(subgraph.id, node.id)
+    const [firstHost, secondHost] = [1, 2].map((hostId) =>
+      createNodeExecutionId([toNodeId(hostId), node.id]),
+    )
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) =>
+        id === firstHost || id === secondHost ? nodeLocator : undefined,
+    )
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(firstHost, image('first.png'))
+    store.setNodeOutputsByExecutionId(secondHost, {
+      ...image('second.png'),
+      input_images: [{ filename: 'input.png' }],
+    })
+
+    store.removeNodeOutputEntry(node, 'input_images')
+
+    expect(store.getNodeOutputs(node)).toEqual(image('second.png'))
+    expect(app.nodeOutputs[nodeLocator]).toEqual(image('second.png'))
+    expect(store.getNodeImageUrls(node, firstHost)).toEqual([
+      expect.stringContaining('filename=first.png'),
+    ])
+  })
+
   it('does not revive a host’s output from before a write without a host', () => {
     const store = useNodeOutputStore()
     store.setNodeOutputsByExecutionId(first, image('stale.png'))

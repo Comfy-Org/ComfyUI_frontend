@@ -77,7 +77,9 @@ test.describe(
         await test.step('Press Start on the stopped deployment', async () => {
           await trigger.click()
           await page
-            .getByRole('menuitemradio', { name: /^Start Stopped Pack Studio/ })
+            .getByRole('menuitemradio', {
+              name: /^Start production · Stopped Pack Studio/,
+            })
             .click()
         })
 

@@ -9,14 +9,13 @@ const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 const WEEK = 7 * DAY
 
-/** One of the user's workflows, saved or open in another tab. */
+/** One of the user's saved workflows, possibly open in another tab. */
 export interface RecentWorkflowRow<W = unknown> {
   key: string
   name: string
   path: string
   editedAt: number
   open: boolean
-  unsaved: boolean
   workflow: W
 }
 
@@ -80,7 +79,7 @@ export function formatEditedAgo(
   return relative.format(-Math.floor(elapsed / DAY), 'day')
 }
 
-/** "Edited 12m ago", "Open · Edited 12m ago", or "Open" for an unsaved open tab. */
+/** "Edited 12m ago", or "Open · Edited 12m ago" when it is open in another tab. */
 export function recentLabel(row: RecentWorkflowRow): string {
   const edited = () =>
     t('newTabStart.editedAgo', {
@@ -91,11 +90,13 @@ export function recentLabel(row: RecentWorkflowRow): string {
       }),
     })
   if (!row.open) return edited()
-  if (row.unsaved) return t('newTabStart.openInTab')
   return `${t('newTabStart.openInTab')} · ${edited()}`
 }
 
-/** Saved workflows and unsaved open tabs, newest edit first, without the active tab. */
+/**
+ * Saved workflows, newest edit first, without the active tab. Unsaved tabs stay
+ * out: they are already in the tab bar and their placeholder names add noise.
+ */
 export function useRecentWorkflows() {
   const workflowStore = useWorkflowStore()
 
@@ -110,22 +111,21 @@ export function useRecentWorkflows() {
 
   const rows = computed<RecentRow[]>(() => {
     const active = workflowStore.activeWorkflow
-    const open = workflowStore.openWorkflows.filter((tab) => tab !== active)
-    const openPaths = new Set(open.map((tab) => tab.path))
-    const all = [
-      ...workflowStore.persistedWorkflows.filter(
-        (w) => w.path !== active?.path,
-      ),
-      ...open.filter((tab) => tab.isTemporary),
-    ]
+    const openPaths = new Set(
+      workflowStore.openWorkflows
+        .filter((tab) => tab !== active)
+        .map((tab) => tab.path),
+    )
+    const saved = workflowStore.persistedWorkflows.filter(
+      (w) => w.path !== active?.path,
+    )
     return byLastEdit(
-      all.map((workflow) => ({
+      saved.map((workflow) => ({
         key: workflow.path,
         name: workflow.filename,
         path: workflow.path,
         editedAt: workflow.lastModified,
         open: openPaths.has(workflow.path),
-        unsaved: workflow.isTemporary,
         workflow,
       })),
     )

@@ -41,6 +41,7 @@ import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
 import { trackSsoRequiredShown } from '@/platform/auth/sso/ssoTelemetry'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 import {
   hasPendingDesktopLoginCode,
@@ -61,7 +62,6 @@ import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQuer
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 import { useDialogStore } from '@/stores/dialogStore'
 import LayoutDefault from '@/views/layouts/LayoutDefault.vue'

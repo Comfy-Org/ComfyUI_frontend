@@ -5,6 +5,7 @@ import { createApp } from 'vue'
 import App from '@/App.vue'
 import { currentHostname } from '@/config/env'
 import { resolveBillingWebTelemetryConfig } from '@/config/firebase'
+import { readHandoffArrival } from '@/handoff/handoffArrival'
 import { handoffTab } from '@/handoff/handoffTab'
 import { createBillingI18n } from '@/i18n'
 import { createBillingRouter } from '@/router'
@@ -18,17 +19,22 @@ import { initBillingWebRum } from '@/telemetry/rum'
 const sessionIdentity = () =>
   toSessionIdentity(billingWebLivePhase.value, billedScope.value?.uid)
 
-if (handoffTab.value === undefined) {
+const inHandoffTab = handoffTab.value !== undefined
+
+if (!inHandoffTab) {
   initBillingWebRum({
     hostname: currentHostname(),
     version: __BILLING_WEB_COMMIT__,
   })
   billingWebTelemetry.startRumUser(sessionIdentity)
-  void billingWebTelemetry.startPostHog({
-    config: resolveBillingWebTelemetryConfig(),
-    identity: sessionIdentity,
-  })
 }
+void billingWebTelemetry.startPostHog({
+  config: resolveBillingWebTelemetryConfig(),
+  identity: sessionIdentity,
+  handoffArrival: inHandoffTab
+    ? readHandoffArrival(window.location.search)
+    : undefined,
+})
 
 const app = createApp(App)
 
