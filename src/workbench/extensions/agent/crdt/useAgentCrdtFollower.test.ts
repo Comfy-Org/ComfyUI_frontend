@@ -4160,7 +4160,11 @@ describe('useAgentCrdtFollower', () => {
     doc
       .getMap('__stamps')
       .set('node:1', [Number.MAX_SAFE_INTEGER - 1, 'agent:turn', 'op-1'])
-    bridge().follower = { updatesApplied: 1, doc }
+    bridge().follower = {
+      updatesApplied: 1,
+      claimLatestDeletions: vi.fn(),
+      doc,
+    }
 
     enqueue([
       { op: 'set_widget', node_id: '1', widget: 'cfg', value: 4.5 },
