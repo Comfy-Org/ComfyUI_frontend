@@ -20,7 +20,7 @@ describe('parseComfyWorkflow', () => {
     { mode: '2e0', expected: { success: false } },
     { mode: '5', expected: { success: false } },
   ])(
-    'preserves numeric modes and recovers known digit modes: "$mode"',
+    'preserves numeric modes and recovers known digit modes: "$mode" (case %#)',
     ({ mode, expected }) => {
       expect(
         zComfyNode.safeParse({ ...defaultGraph.nodes[0], mode }),
