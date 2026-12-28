@@ -22,7 +22,6 @@ import { cloneDeep } from 'es-toolkit/compat'
 
 import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
-import { markGraphEdit } from '@/lib/litegraph/src/graphEdits'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -149,7 +148,6 @@ export function insertItems(
   const { graph } = canvas
   if (!graph) throw new NullGraphError()
   const previousSelection = [...canvas.selectedItems]
-  const forgetRolledBackEdits = markGraphEdit(graph)
   graph.beforeChange()
   canvas.emitBeforeChange()
 
@@ -222,7 +220,7 @@ export function insertItems(
   } catch (error) {
     operationFailed = true
     operationError = error
-    if (result && rollbackClipboardPaste(graph, result)) forgetRolledBackEdits()
+    if (result) rollbackClipboardPaste(graph, result)
     if (canvas.graph === graph) canvas.selectItems(previousSelection)
   }
 
@@ -232,7 +230,7 @@ export function insertItems(
   } catch (error) {
     closingErrors.push(error)
     if (!operationFailed && result) {
-      if (rollbackClipboardPaste(graph, result)) forgetRolledBackEdits()
+      rollbackClipboardPaste(graph, result)
       if (canvas.graph === graph) canvas.selectItems(previousSelection)
     }
   }
@@ -288,8 +286,7 @@ function clipboardOffset(items: InitializedClipboardItems): Point {
   return [x, y]
 }
 
-function rollbackClipboardPaste(graph: LGraph, result: InsertResult): boolean {
-  let restored = true
+function rollbackClipboardPaste(graph: LGraph, result: InsertResult): void {
   for (const item of [...result.created].reverse()) {
     try {
       if (item instanceof LGraphNode || item instanceof LGraphGroup) {
@@ -298,7 +295,6 @@ function rollbackClipboardPaste(graph: LGraph, result: InsertResult): boolean {
         graph.removeReroute(item.id)
       }
     } catch (error) {
-      restored = false
       reportError(error, {
         errorType: 'failure_rolling_back_clipboard_item',
         surface: 'graph',
@@ -312,13 +308,11 @@ function rollbackClipboardPaste(graph: LGraph, result: InsertResult): boolean {
   try {
     graph.releaseSubgraphs(registeredSubgraphs)
   } catch (error) {
-    restored = false
     reportError(error, {
       errorType: 'failure_rolling_back_clipboard_subgraphs',
       surface: 'graph',
     })
   }
-  return restored
 }
 
 function remapClipboardSubgraphIds(items: InitializedClipboardItems): void {
