@@ -93,6 +93,7 @@
       >
         <IconGroup background-class="bg-white">
           <Button
+            v-if="showDownloadButton"
             variant="overlay-white"
             size="icon"
             :aria-label="$t('mediaAsset.actions.download')"
@@ -210,6 +211,7 @@ const {
   showOutputCount,
   outputCount,
   showNativeVideoControls = true,
+  showDownloadButton = true,
 } = defineProps<{
   asset?: AssetItem
   loading?: boolean
@@ -217,6 +219,7 @@ const {
   showOutputCount?: boolean
   outputCount?: number
   showNativeVideoControls?: boolean
+  showDownloadButton?: boolean
 }>()
 
 const assetsStore = useAssetsStore()

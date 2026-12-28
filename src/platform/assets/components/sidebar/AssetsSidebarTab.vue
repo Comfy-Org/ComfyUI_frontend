@@ -32,6 +32,7 @@
         v-model:search-query="searchQuery"
         v-model:sort-by="sortBy"
         v-model:view-mode="viewMode"
+        v-model:view-settings="viewSettings"
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
         :show-filters="isCloud && flags.assetsEnabled"
@@ -44,7 +45,7 @@
         <div
           v-if="showLoadingState"
           class="grid gap-2 p-2"
-          :style="skeletonGridStyle"
+          :style="{ gridTemplateColumns }"
         >
           <div
             v-for="n in skeletonCount"
@@ -93,7 +94,8 @@
               :is-selected
               :show-output-count
               :get-output-count
-              :grid-mode
+              :card-size
+              :grid-template-columns
               @select-asset="handleAssetSelect"
               @toggle-asset-selection="handleAssetSelectionToggle"
               @context-menu="handleAssetContextMenu"
@@ -191,14 +193,6 @@ import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetR
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBar.vue'
 import MediaAssetSelectionBar from '@/platform/assets/components/MediaAssetSelectionBar.vue'
-import {
-  getMediaAssetGridColumns,
-  MEDIA_ASSET_VIEW_MODE,
-} from '@/platform/assets/components/mediaAssetViewOptions'
-import type {
-  MediaAssetGridMode,
-  MediaAssetViewMode,
-} from '@/platform/assets/components/mediaAssetViewOptions'
 import AssetsSidebarFolderHeader from '@/platform/assets/components/sidebar/AssetsSidebarFolderHeader.vue'
 import AssetsSidebarGridView from '@/platform/assets/components/sidebar/AssetsSidebarGridView.vue'
 import AssetsSidebarListView from '@/platform/assets/components/sidebar/AssetsSidebarListView.vue'
@@ -207,6 +201,7 @@ import { useAssetGridSelection } from '@/platform/assets/composables/useAssetGri
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { useMediaAssetFiltering } from '@/platform/assets/composables/useMediaAssetFiltering'
+import { useMediaAssetViewSettings } from '@/platform/assets/composables/useMediaAssetViewSettings'
 import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import { useProjectOutputsRefresh } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
@@ -222,7 +217,6 @@ import {
 } from '@/platform/assets/utils/assetViewer'
 import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
 import { isCloud } from '@/platform/distribution/types'
-import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
@@ -261,19 +255,8 @@ const tabPanelAttrs = computed(() =>
         'aria-labelledby': `tab-${activeTab.value}`,
       },
 )
-const viewMode = useSafeLocalStorage<MediaAssetViewMode>(
-  'Comfy.Assets.Sidebar.ViewMode',
-  MEDIA_ASSET_VIEW_MODE.grid,
-)
-const isListView = computed(() => viewMode.value === MEDIA_ASSET_VIEW_MODE.list)
-const gridMode = computed<MediaAssetGridMode>(() =>
-  viewMode.value === MEDIA_ASSET_VIEW_MODE.gridSmall
-    ? MEDIA_ASSET_VIEW_MODE.gridSmall
-    : MEDIA_ASSET_VIEW_MODE.grid,
-)
-const skeletonGridStyle = computed(() => ({
-  gridTemplateColumns: getMediaAssetGridColumns(gridMode.value),
-}))
+const { viewMode, viewSettings, isListView, cardSize, gridTemplateColumns } =
+  useMediaAssetViewSettings()
 
 const {
   open: contextMenuOpen,

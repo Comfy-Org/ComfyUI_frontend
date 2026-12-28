@@ -136,6 +136,30 @@ beforeEach(() => {
 })
 
 describe('MediaAssetCard', () => {
+  it.for([
+    { showDownloadButton: true, downloadButtons: 1 },
+    { showDownloadButton: false, downloadButtons: 0 },
+  ])(
+    'keeps the other actions when showDownloadButton is $showDownloadButton',
+    ({ showDownloadButton, downloadButtons }) => {
+      renderCard({ loading: false, showDownloadButton })
+
+      expect(
+        screen.queryAllByRole('button', {
+          name: 'mediaAsset.actions.download',
+        }),
+      ).toHaveLength(downloadButtons)
+      expect(
+        screen.getByRole('button', { name: 'mediaAsset.actions.moreOptions' }),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('button', {
+          name: 'assetBrowser.ariaLabel.assetCard',
+        }),
+      ).toBeVisible()
+    },
+  )
+
   describe('dragStart', () => {
     it('cancels the native drag when Ctrl is held so a marquee can start over the card', () => {
       const { container } = renderCard()

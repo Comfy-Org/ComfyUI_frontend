@@ -6,7 +6,10 @@ import { defineComponent, ref } from 'vue'
 import MediaAssetSettingsMenu from '@/platform/assets/components/MediaAssetSettingsMenu.vue'
 import type { SortBy } from '@/platform/assets/components/MediaAssetSettingsMenu.vue'
 import { MEDIA_ASSET_VIEW_MODE } from '@/platform/assets/components/mediaAssetViewOptions'
-import type { MediaAssetViewMode } from '@/platform/assets/components/mediaAssetViewOptions'
+import type {
+  MediaAssetViewMode,
+  MediaAssetViewSettings,
+} from '@/platform/assets/components/mediaAssetViewOptions'
 
 const KEYS = {
   list: 'sideToolbar.queueProgressOverlay.viewList',
@@ -18,10 +21,14 @@ const KEYS = {
   za: 'sideToolbar.mediaAssets.sortZToA',
   longest: 'sideToolbar.mediaAssets.sortLongestFirst',
   fastest: 'sideToolbar.mediaAssets.sortFastestFirst',
+  gridLayout: 'sideToolbar.queueProgressOverlay.viewGrid',
+  decreaseCardSize: 'sideToolbar.mediaAssets.decreaseCardSize',
+  increaseCardSize: 'sideToolbar.mediaAssets.increaseCardSize',
 } as const
 
 interface MountOptions {
   viewMode?: MediaAssetViewMode
+  viewSettings?: MediaAssetViewSettings
   sortBy?: SortBy
   showSortOptions?: boolean
   showGenerationTimeSort?: boolean
@@ -31,6 +38,7 @@ function mountWithModels(options: MountOptions = {}) {
   const viewMode = ref<MediaAssetViewMode>(
     options.viewMode ?? MEDIA_ASSET_VIEW_MODE.list,
   )
+  const viewSettings = ref(options.viewSettings)
   const sortBy = ref<SortBy>(options.sortBy ?? 'newest')
 
   const Host = defineComponent({
@@ -38,6 +46,7 @@ function mountWithModels(options: MountOptions = {}) {
     setup() {
       return {
         viewMode,
+        viewSettings,
         sortBy,
         showSortOptions: options.showSortOptions ?? false,
         showGenerationTimeSort: options.showGenerationTimeSort ?? false,
@@ -46,6 +55,7 @@ function mountWithModels(options: MountOptions = {}) {
     template: `
       <MediaAssetSettingsMenu
         v-model:viewMode="viewMode"
+        v-model:viewSettings="viewSettings"
         v-model:sortBy="sortBy"
         :showSortOptions="showSortOptions"
         :showGenerationTimeSort="showGenerationTimeSort"
@@ -60,7 +70,7 @@ function mountWithModels(options: MountOptions = {}) {
       },
     },
   })
-  return { ...utils, viewMode, sortBy, user: userEvent.setup() }
+  return { ...utils, viewMode, viewSettings, sortBy, user: userEvent.setup() }
 }
 
 function getButton(label: string): HTMLElement {
@@ -68,9 +78,10 @@ function getButton(label: string): HTMLElement {
 }
 
 describe('MediaAssetSettingsMenu', () => {
-  describe('view-mode options (always visible)', () => {
+  describe('view-mode options (without view settings)', () => {
     it('renders list and both grid view options', () => {
       mountWithModels()
+      expect(screen.queryByRole('meter')).toBeNull()
       expect(getButton(KEYS.list)).toBeTruthy()
       expect(getButton(KEYS.gridSmall)).toBeTruthy()
       expect(getButton(KEYS.grid)).toBeTruthy()
@@ -92,6 +103,62 @@ describe('MediaAssetSettingsMenu', () => {
         expect(viewMode.value).toBe(expected)
       },
     )
+  })
+
+  describe('view settings', () => {
+    it('replaces the view-mode options and keeps the sort options', () => {
+      mountWithModels({
+        viewSettings: { layout: 'grid', cardSize: 'medium' },
+        showSortOptions: true,
+      })
+
+      expect(screen.queryByRole('button', { name: KEYS.gridSmall })).toBeNull()
+      expect(screen.queryByRole('button', { name: KEYS.grid })).toBeNull()
+      expect(getButton(KEYS.newest)).toBeVisible()
+    })
+
+    it('changes the layout and keeps the card size', async () => {
+      const { viewSettings, user } = mountWithModels({
+        viewSettings: { layout: 'grid', cardSize: 'small' },
+      })
+      const listLayout = getButton(KEYS.list)
+
+      await user.click(listLayout)
+      expect(viewSettings.value).toEqual({ layout: 'list', cardSize: 'small' })
+
+      await user.click(listLayout)
+      expect(viewSettings.value).toEqual({ layout: 'list', cardSize: 'small' })
+
+      await user.click(getButton(KEYS.gridLayout))
+      expect(viewSettings.value).toEqual({ layout: 'grid', cardSize: 'small' })
+    })
+
+    it('steps through every card size and stops at both ends', async () => {
+      const { viewSettings, user } = mountWithModels({
+        viewSettings: { layout: 'grid', cardSize: 'small' },
+      })
+      const meter = screen.getByRole('meter')
+      expect(getButton(KEYS.decreaseCardSize)).toBeDisabled()
+      expect(meter).toHaveAttribute('aria-valuenow', '1')
+
+      await user.click(getButton(KEYS.increaseCardSize))
+      expect(viewSettings.value?.cardSize).toBe('medium')
+
+      await user.click(getButton(KEYS.increaseCardSize))
+      expect(viewSettings.value?.cardSize).toBe('large')
+      expect(getButton(KEYS.increaseCardSize)).toBeDisabled()
+      expect(meter).toHaveAttribute('aria-valuenow', '3')
+
+      await user.click(getButton(KEYS.decreaseCardSize))
+      expect(viewSettings.value?.cardSize).toBe('medium')
+    })
+
+    it('locks the card size in the list layout', () => {
+      mountWithModels({ viewSettings: { layout: 'list', cardSize: 'medium' } })
+
+      expect(getButton(KEYS.decreaseCardSize)).toBeDisabled()
+      expect(getButton(KEYS.increaseCardSize)).toBeDisabled()
+    })
   })
 
   describe('sort options (gated by showSortOptions)', () => {

@@ -14,9 +14,8 @@
           :selected="isSelected(asset.id)"
           :show-output-count="showOutputCount(asset)"
           :output-count="getOutputCount(asset)"
-          :show-native-video-controls="
-            gridMode !== MEDIA_ASSET_GRID_MODE.gridSmall
-          "
+          :show-native-video-controls="cardSize === 'large'"
+          :show-download-button="cardSize !== 'small'"
           @select="emit('select-asset', asset)"
           @toggle-selection="emit('toggle-asset-selection', asset)"
           @context-menu="emit('context-menu', $event, asset)"
@@ -34,22 +33,25 @@ import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
 import { computed, toValue } from 'vue'
 
 import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
-import {
-  getMediaAssetGridColumns,
-  MEDIA_ASSET_GRID_MODE,
-} from '@/platform/assets/components/mediaAssetViewOptions'
-import type { MediaAssetGridMode } from '@/platform/assets/components/mediaAssetViewOptions'
+import type { MediaAssetCardSize } from '@/platform/assets/components/mediaAssetViewOptions'
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
 
-const { assets, isSelected, showOutputCount, getOutputCount, gridMode } =
-  defineProps<{
-    assets: MaybePaged<AssetItem>
-    isSelected: (assetId: string) => boolean
-    showOutputCount: (asset: AssetItem) => boolean
-    getOutputCount: (asset: AssetItem) => number
-    gridMode: MediaAssetGridMode
-  }>()
+const {
+  assets,
+  isSelected,
+  showOutputCount,
+  getOutputCount,
+  cardSize,
+  gridTemplateColumns,
+} = defineProps<{
+  assets: MaybePaged<AssetItem>
+  isSelected: (assetId: string) => boolean
+  showOutputCount: (asset: AssetItem) => boolean
+  getOutputCount: (asset: AssetItem) => number
+  cardSize: MediaAssetCardSize
+  gridTemplateColumns: string
+}>()
 
 const emit = defineEmits<{
   (e: 'select-asset', asset: AssetItem): void
@@ -65,7 +67,7 @@ function loadMore() {
 
 const gridStyle = computed(() => ({
   display: 'grid',
-  gridTemplateColumns: getMediaAssetGridColumns(gridMode),
+  gridTemplateColumns,
   padding: '0 0.5rem',
   gap: '0.5rem',
 }))
