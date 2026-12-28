@@ -667,9 +667,11 @@ export function useWorkflowPersistenceV2() {
     if (openedLinkedWorkflow) return
 
     const activePath = storedWorkflows[storedActiveIndex]
-    const workflow = activePath
-      ? workflowStore.getWorkflowByPath(activePath)
-      : null
+    // A confirmed exit can leave a tab path without a durable draft. Prefer a
+    // surviving tab so startup does not reuse the lost name for a default graph.
+    const workflow =
+      workflowStore.getWorkflowByPath(activePath) ??
+      workflowStore.openWorkflows.at(-1)
     if (workflow) {
       await useWorkflowService().openWorkflow(workflow)
     }
