@@ -563,6 +563,7 @@ describe('Ask agent where the row would otherwise end', () => {
     const port = agentPort()
     const { user } = renderRow({ group: makeGroup({ packId: null }) }, port)
 
+    expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
     await user.click(screen.getByTestId('missing-pack-ask-agent'))
 
     const context = port.askAgentAboutIssues.mock.calls[0][0]
@@ -570,20 +571,22 @@ describe('Ask agent where the row would otherwise end', () => {
       context.problems.map((p: { nodeType: string }) => p.nodeType),
     ).toEqual(['MissingA', 'MissingB'])
     expect(context.problems[0]).toMatchObject({ category: 'missing_node' })
-  })
-
-  it('records the handoff so the error-panel funnel can count it', async () => {
-    const { user } = renderRow(
-      { group: makeGroup({ packId: null }) },
-      agentPort(),
-    )
-
-    await user.click(screen.getByTestId('missing-pack-ask-agent'))
-
-    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
+    expect(
+      useTelemetry()?.trackUiButtonClicked,
+    ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'error_tab_ask_agent_missing_pack_clicked',
       element_group: 'errors_panel',
     })
+  })
+
+  it('still hands off when telemetry is unavailable', async () => {
+    vi.mocked(useTelemetry).mockReturnValue(null)
+    const port = agentPort()
+    const { user } = renderRow({ group: makeGroup({ packId: null }) }, port)
+
+    await user.click(screen.getByTestId('missing-pack-ask-agent'))
+
+    expect(port.askAgentAboutIssues).toHaveBeenCalledOnce()
   })
 
   it('tells the agent the pack is simply unknown to the registry', async () => {
