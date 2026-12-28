@@ -55,8 +55,19 @@ test.describe(
     }) => {
       const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
       const broken = await nodeIdOfType(comfyPage, 'KSampler')
+      await (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).select()
+      await (
+        await comfyPage.vueNodes.getFixtureByTitle('Empty Latent Image')
+      ).select()
+      await paintMarkers(comfyPage, painter, broken)
       await comfyPage.page.evaluate((broken) => {
         window.app!.graph.getNodeById(broken)!.onDrawForeground = (ctx) => {
+          const { dataset } = ctx.canvas
+          dataset.brokenHookCalls = String(
+            Number(dataset.brokenHookCalls ?? 0) + 1,
+          )
+          ctx.fillStyle = '#f00'
+          ctx.fillRect(0, 0, 20, 20)
           ctx.restore()
           ctx.restore()
           ctx.restore()
@@ -65,20 +76,27 @@ test.describe(
           ctx.save()
           throw new Error('foreground hook failure')
         }
+        window.app!.canvas.setDirty(true, true)
       }, broken)
-      await (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).select()
-      await (
-        await comfyPage.vueNodes.getFixtureByTitle('Empty Latent Image')
-      ).select()
-      await paintMarkers(comfyPage, painter, broken)
+      const brokenHookCalls = () =>
+        comfyPage.page.evaluate(
+          () => window.app!.canvas.overlayCanvas!.dataset.brokenHookCalls,
+        )
 
       await test.step('the healthy node still draws', async () => {
+        await expect.poll(brokenHookCalls).toBe('1')
         await expect
           .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
           .toBe(FOREGROUND_MARKER)
       })
 
-      await test.step('later frames still clear the whole overlay', async () => {
+      await test.step('the next frame clears what the failed hook drew', async () => {
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, broken, 'corner'))
+          .toBe(CLEAR_PIXEL)
+      })
+
+      await test.step('later frames clear the whole overlay without rerunning the failed hook', async () => {
         await comfyPage.page.evaluate((painter) => {
           window.app!.graph.getNodeById(painter)!.onDrawForeground = undefined
           window.app!.canvas.setDirty(true, true)
@@ -86,6 +104,10 @@ test.describe(
         await expect
           .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
           .toBe(CLEAR_PIXEL)
+        expect(await brokenHookCalls()).toBe('1')
+        expect(await overlayPixelAt(comfyPage, broken, 'corner')).toBe(
+          CLEAR_PIXEL,
+        )
       })
     })
   },

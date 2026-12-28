@@ -4,7 +4,6 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { vueNodeOpacity } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 
 interface ForegroundStyle {
@@ -21,21 +20,6 @@ function hasForeground(node: LGraphNode) {
   return (
     !!node.onDrawForeground &&
     failedCallbacks.get(node) !== node.onDrawForeground
-  )
-}
-
-function inStackingOrder(canvas: LGraphCanvas): LGraphNode[] {
-  const rootGraphId = canvas.graph?.rootGraph.id
-  const zIndex = new Map(
-    canvas.visible_nodes.map((node) => [
-      node,
-      (rootGraphId &&
-        layoutStore.getNodeLayout(rootGraphId, node.id)?.zIndex) ||
-        0,
-    ]),
-  )
-  return [...canvas.visible_nodes].sort(
-    (a, b) => (zIndex.get(a) ?? 0) - (zIndex.get(b) ?? 0),
   )
 }
 
@@ -87,6 +71,7 @@ function drawForeground(
     node.onDrawForeground?.(ctx, canvas, canvas.canvas)
   } catch (error) {
     failedCallbacks.set(node, node.onDrawForeground)
+    canvas.setDirty(true)
     reportError(error, {
       surface: 'graph',
       errorType: 'error_rendering_node_foreground',
@@ -111,7 +96,7 @@ export function drawNodeForegrounds(
   const graphSpace = ctx.getTransform()
   const previousNode = canvas.current_node
   let drewBelow = false
-  for (const node of inStackingOrder(canvas)) {
+  for (const node of canvas.visible_nodes) {
     ctx.setTransform(graphSpace)
     if (drewBelow) hideBehind(ctx, node, style)
     if (!hasForeground(node)) continue
