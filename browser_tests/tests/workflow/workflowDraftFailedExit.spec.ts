@@ -141,6 +141,7 @@ for (const status of [200, 403, 503]) {
     { tag: '@slow' },
     async ({ comfyPage }) => {
       const name = `unreadable-${crypto.randomUUID()}`
+      await using _ = comfyPage.workflow.cleanupPersistedWorkflow(name)
       const url = `**/userdata/workflows%2F${name}.json*`
       const { page, workflow, topbar } = await failNewDraft(
         comfyPage,
