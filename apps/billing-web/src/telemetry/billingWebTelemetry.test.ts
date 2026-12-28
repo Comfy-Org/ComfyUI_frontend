@@ -896,6 +896,39 @@ describe('PostHog identity', () => {
     expect(posthogClient.identify).not.toHaveBeenCalled()
     expect(posthogClient.reset).not.toHaveBeenCalled()
   })
+
+  it('names the account in a handoff tab and never resets, which would reach the other tabs', async () => {
+    fakeIdentityCookie()
+    const identity = ref<SessionIdentity>({
+      kind: 'signed_in',
+      userId: 'user_1',
+    })
+    await createBillingWebTelemetry().startPostHog({
+      config: Promise.resolve(CONFIGURED),
+      identity,
+      handoffArrival: { entry_path: '/handoff' },
+    })
+
+    identity.value = { kind: 'signed_out' }
+    await nextTick()
+
+    expect(posthogClient.identify).toHaveBeenCalledExactlyOnceWith('user_1')
+    expect(posthogClient.reset).not.toHaveBeenCalled()
+  })
+
+  it('delivers in a handoff tab without waiting for flags it never loads', async () => {
+    fakeFlagLoad()
+    const telemetry = createBillingWebTelemetry()
+
+    await telemetry.startPostHog({
+      config: Promise.resolve(CONFIGURED),
+      identity: ref<SessionIdentity>({ kind: 'unknown' }),
+      handoffArrival: { entry_path: '/handoff' },
+    })
+    telemetry.trackBillingEvent(STARTED)
+
+    expect(posthogClient.capture).toHaveBeenCalledOnce()
+  })
 })
 
 describe('RUM user', () => {
