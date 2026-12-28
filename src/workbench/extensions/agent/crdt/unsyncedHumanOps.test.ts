@@ -10,6 +10,69 @@ describe('unsyncedHumanOps', () => {
     sessionStorage.clear()
   })
 
+  it('limits pending edits to the live workflow until its last batch settles', async () => {
+    const page = await loadPage()
+    page.recordUnsyncedHumanOps('first', ['lost'], ['a'])
+    page.recordUnsyncedHumanOps('second', [], ['a'])
+    expect(page.hasPendingHumanOps('a')).toBe(true)
+    expect(page.hasPendingHumanOps('b')).toBe(false)
+    expect(page.hasPendingHumanOps('lost')).toBe(false)
+    page.recordUnsyncedHumanOps('first', [], [])
+    expect(page.hasPendingHumanOps('a')).toBe(true)
+    page.recordUnsyncedHumanOps('second', [], [])
+    expect(page.hasPendingHumanOps('a')).toBe(false)
+  })
+
+  it('stops holding exports once a batch has been pending past the wait limit', async () => {
+    vi.useFakeTimers()
+    try {
+      const page = await loadPage()
+      page.recordUnsyncedHumanOps('r', [], ['a'])
+      vi.advanceTimersByTime(page.PENDING_EXPORT_WAIT_MS - 1)
+      expect(page.hasPendingHumanOps('a')).toBe(true)
+      vi.advanceTimersByTime(1)
+      expect(page.hasPendingHumanOps('a')).toBe(false)
+      page.recordUnsyncedHumanOps('r', [], [])
+      page.recordUnsyncedHumanOps('r', [], ['a'])
+      expect(page.hasPendingHumanOps('a')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('allows export at the first deadline when neither edit settles', async () => {
+    vi.useFakeTimers()
+    try {
+      const page = await loadPage()
+      page.recordUnsyncedHumanOps('r', [], ['a'])
+      vi.advanceTimersByTime(page.PENDING_EXPORT_WAIT_MS - 1_000)
+      page.recordUnsyncedHumanOps('r', [], ['a', 'a'])
+      expect(page.hasPendingHumanOps('a')).toBe(true)
+      vi.advanceTimersByTime(1_000)
+      expect(page.hasPendingHumanOps('a')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not let an older batch expire protection for newer overlapping edits', async () => {
+    vi.useFakeTimers()
+    try {
+      const page = await loadPage()
+      page.recordUnsyncedHumanOps('r', [], ['a'])
+      vi.advanceTimersByTime(page.PENDING_EXPORT_WAIT_MS - 1_000)
+      page.recordUnsyncedHumanOps('r', [], ['a', 'a'])
+      vi.advanceTimersByTime(2_000)
+      // oldest batch is past the limit and settles; the newer one is 2s old
+      page.recordUnsyncedHumanOps('r', [], ['a'])
+      expect(page.hasPendingHumanOps('a')).toBe(true)
+      vi.advanceTimersByTime(page.PENDING_EXPORT_WAIT_MS)
+      expect(page.hasPendingHumanOps('a')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('carries unsynced workflows across reloads until a page subscribes to them', async () => {
     const before = await loadPage()
     before.recordUnsyncedHumanOps('tab-1', ['wf-a'])

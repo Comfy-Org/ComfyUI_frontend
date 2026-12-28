@@ -2447,11 +2447,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   // The same gate also answers litegraph's mint-time question: a graph whose
   // edits reach the doc is a graph the agent mints into too, and must mint
   // node ids from the disjoint range (`idAllocation.ts`).
+  // A canvas graph that is not the bound workflow's (a new tab before its
+  // workflow is adopted) mints ordinary local ids.
   const unregisterDocBoundProbe = registerDocBoundRootGraphProbe(() => {
     if (!deps.isEnabled() || !deps.isDocBound()) return null
     const graph = deps.getGraph()
     if (!graph) return null
-    return graph.rootGraph.id
+    const rootGraphId = graph.rootGraph.id
+    const boundRootGraphId = deps.boundRootGraphId()
+    return boundRootGraphId === null || boundRootGraphId === rootGraphId
+      ? rootGraphId
+      : null
   })
 
   function defersLinkIntent(

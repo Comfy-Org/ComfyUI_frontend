@@ -22,10 +22,7 @@ const root = useTemplateRef('root')
 const slots = shallowRef<AudioSlot[]>([])
 
 function scan(): void {
-  for (const stale of root.value?.querySelectorAll('[data-agent-audio-slot]') ??
-    []) {
-    stale.remove()
-  }
+  for (const { host } of slots.value) host.remove()
   const found: AudioSlot[] = []
   for (const link of root.value?.querySelectorAll<HTMLAnchorElement>(
     'a[href]',
@@ -89,6 +86,8 @@ async function restoreFocus(): Promise<void> {
 }
 
 onMounted(scan)
+// Keep keyed players mounted while sanitized HTML replaces their targets.
+// Teleport moves unchanged players and unmounts removed or changed sources.
 watch(
   () => html,
   () => {

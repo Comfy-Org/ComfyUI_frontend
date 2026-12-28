@@ -217,6 +217,8 @@ export interface AssetDownloadMetadata {
  * the ones absent from the data.
  */
 export interface BootstrapCompleteMetadata {
+  custom_load_mode?: 'deadline' | 'parallel'
+  custom_script_count_bucket?: '0' | '1-5' | '6-20' | '21+'
   total_ms: number
   outcome: 'completed' | 'failed' | 'timed_out'
   phase_count: number

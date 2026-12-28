@@ -1589,6 +1589,127 @@ describe('Agent workflow resolution', () => {
     })
   })
 
+  it('offers the source as a reference under its own name, not the copy, while a Save As copy only carries its id', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait copy.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+    const { resolver } = setup(
+      [copy],
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
+      [original],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      { tabPath: copy.path, saved: true, name: 'Portrait copy' },
+      { id: 'cloud-portrait', name: 'Portrait' },
+    ])
+  })
+
+  it('rejects the inherited id for a same-name copy in another folder', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/sub/Portrait.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/sub/Portrait.json', 'Portrait')
+    const { resolver } = setup(
+      [copy],
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
+      [original],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.ownCloudIdFor(copy)).toBeUndefined()
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      {
+        tabPath: copy.path,
+        saved: true,
+        name: 'Portrait',
+        location: 'sub',
+      },
+      { id: 'cloud-portrait', name: 'Portrait' },
+    ])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5063785709
+  it('lists a Save As copy once when an incomplete listing already holds it', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait copy.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+    const { resolver, listCloudWorkflows } = setup([copy], [], [original])
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing(
+        [
+          { id: 'cloud-portrait', name: 'Portrait' },
+          { id: 'cloud-portrait-copy', name: 'Portrait copy' },
+        ],
+        false,
+      ),
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+
+    expect(resolver.ownCloudIdFor(copy)).toBeUndefined()
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      { tabPath: copy.path, saved: true, name: 'Portrait copy' },
+      { id: 'cloud-portrait', name: 'Portrait' },
+    ])
+  })
+
+  it('shows no folder for a same-name Save As copy at the root', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/sub/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/Portrait.json', 'Portrait')
+    const { resolver } = setup(
+      [copy],
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
+      [original],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      { tabPath: copy.path, saved: true, name: 'Portrait' },
+      { id: 'cloud-portrait', name: 'Portrait' },
+    ])
+  })
+
   it('opens the closed original, not the Save As copy, for a reference to the source id', async () => {
     localStorage.setItem(
       StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
