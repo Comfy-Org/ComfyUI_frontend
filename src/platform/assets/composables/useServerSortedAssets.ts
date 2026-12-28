@@ -9,7 +9,7 @@ import {
   unflattenOutputAssets,
 } from '@/platform/assets/adapters/outputAssetMappers'
 import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
-import { withoutImageCompareCopies } from '@/platform/assets/stores/assetsStore'
+import { withoutInputCopies } from '@/platform/assets/stores/assetsStore'
 import { WrappedList } from '@/utils/pagedList'
 import type { PagedList } from '@/utils/pagedList'
 
@@ -37,7 +37,7 @@ function createSortedList(
   return new WrappedList(
     useAssetsQuery({ tags_any: ['output', 'temp'], ...query }),
     (assets) => {
-      const outputs = withoutImageCompareCopies(assets)
+      const outputs = withoutInputCopies(assets)
       return serverSort.sort === 'name'
         ? outputs.map(mapOutputFileToAssetItem)
         : unflattenOutputAssets(outputs, serverSort.order)

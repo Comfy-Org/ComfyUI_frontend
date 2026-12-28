@@ -57,7 +57,15 @@ const icon = computed(() => {
     : 'icon-[comfy--workflow] size-3.5'
 })
 const unsavedWorkflow = computed(
-  () => match.kind === 'workflow' && match.workflow.id === undefined,
+  () =>
+    match.kind === 'workflow' &&
+    match.workflow.id === undefined &&
+    !match.workflow.saved,
+)
+const workflowLocation = computed(() =>
+  match.kind === 'workflow' && match.workflow.id === undefined
+    ? match.workflow.location
+    : undefined,
 )
 const nodeId = computed(() =>
   match.kind === 'node' && duplicateNodeTitles.has(match.node.title)
@@ -108,6 +116,11 @@ const nodeId = computed(() =>
           @release-focus="emit('descriptionReleaseFocus')"
           @dismiss="emit('descriptionDismiss')"
         />
+        <span
+          v-if="workflowLocation"
+          class="max-w-40 shrink-0 truncate text-muted-foreground"
+          >{{ workflowLocation }}</span
+        >
         <span v-if="unsavedWorkflow" class="text-muted-foreground">{{
           $t('agent.unsavedWorkflow')
         }}</span>

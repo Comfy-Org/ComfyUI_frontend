@@ -1,3 +1,4 @@
+import type { LocalHandoffDestination } from '@comfyorg/account-core/billing'
 import {
   isWorkspaceId,
   withWorkspaceLink,
@@ -43,7 +44,7 @@ function runningBuild(): Distribution {
 
 function tagged(
   url: URL,
-  surface?: PlatformLinkSurface,
+  surface?: PlatformLinkSurface | LocalHandoffDestination['target'],
   correlationId?: string,
 ): URL {
   url.searchParams.set('utm_source', PLATFORM_LINK_SOURCE[runningBuild()])
@@ -53,10 +54,10 @@ function tagged(
   return url
 }
 
-/** A Platform URL built elsewhere, tagged with this build and `surface`, and carrying `correlationId` when given; returned unchanged when it is not a URL. */
+/** A Platform or billing-web URL built elsewhere, tagged with this build and `surface`, or the destination a billing handoff opens, and carrying `correlationId` when given; returned unchanged when it is not a URL. */
 export function tagPlatformUrl(
   href: string,
-  surface?: PlatformLinkSurface,
+  surface?: PlatformLinkSurface | LocalHandoffDestination['target'],
   correlationId?: string,
 ): string {
   const url = parseUrl(href)
