@@ -16,8 +16,8 @@ import {
 } from '@/platform/storage/useSafeStorage'
 
 /**
- * How the Assets panel lays out its cards. `viewSettings` is undefined while
- * asset management is off, and `viewMode` alone decides the view.
+ * How the Assets panel lays out its cards. `viewSettings` is undefined unless
+ * the assets and asset management flags are both on; `viewMode` then decides.
  */
 export function useMediaAssetViewSettings() {
   const { flags } = useFeatureFlags()
