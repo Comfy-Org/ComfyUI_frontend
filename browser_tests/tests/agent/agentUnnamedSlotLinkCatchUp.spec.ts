@@ -388,6 +388,172 @@ test.describe(
   },
 )
 
+async function expectInputRows(
+  agentConversation: AgentConversationHarness,
+  connected: [boolean, boolean],
+) {
+  for (const [slot, linked] of connected.entries()) {
+    const row = agentConversation.vueNodes.getInputSlotRow('2', slot)
+    await expect(row).toBeVisible()
+    if (linked) await expect(row).toHaveClass(/lg-slot--connected/)
+    else await expect(row).not.toHaveClass(/lg-slot--connected/)
+  }
+}
+
+async function saveWorkflow(page: Page, saves: string[]): Promise<string> {
+  const before = saves.length
+  await page.evaluate(() =>
+    window.app!.extensionManager.command.execute('Comfy.SaveWorkflow'),
+  )
+  await expect.poll(() => saves.length).toBeGreaterThan(before)
+  return saves.at(-1)!
+}
+
+const REMOTE_LINK_ID = 9101
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060415792
+test.describe(
+  'Agent canvas after a custom node replaces its named input',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: seedGraph([
+        { link: null },
+        { name: 'image', type: '*', link: 1 },
+      ]),
+    })
+
+    test('lands an agent cable on the replacement input with the same name', async ({
+      agentConversation,
+      page,
+    }) => {
+      const { saves, reopen } = await rebuildTarget(agentConversation, page)
+      agentConversation.pushHostOps([CATCH_UP_BARRIER])
+      await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+      const beforeOps = agentConversation.humanOps().length
+      await page.evaluate(() => {
+        window
+          .app!.graph.nodes.find((node) => Number(node.id) === 2)!
+          .disconnectInput(1)
+      })
+      await expect
+        .poll(() => agentConversation.humanOps().slice(beforeOps))
+        .toEqual(['disconnect:'])
+      await page.evaluate(() => {
+        const target = window.app!.graph.nodes.find(
+          (node) => Number(node.id) === 2,
+        )!
+        if (target.isSubgraphNode()) throw new Error('node 2 is a subgraph')
+        target.removeInput(1)
+        target.addInput('image', '*')
+      })
+      await expect
+        .poll(() => canvas(page))
+        .toEqual({ node2: true, inputLinks: [null, null], links: [] })
+
+      agentConversation.pushHostOps([
+        {
+          op: 'connect',
+          link_id: REMOTE_LINK_ID,
+          from_node: 90,
+          from_slot: 0,
+          to_node: 2,
+          to_slot: 1,
+          link_type: 'LATENT',
+        },
+      ])
+      const landed: CanvasView = {
+        node2: true,
+        inputLinks: [null, REMOTE_LINK_ID],
+        links: [[REMOTE_LINK_ID, 90, 0, 2, 1]],
+      }
+      await expect.poll(() => canvas(page)).toEqual(landed)
+      await expectInputRows(agentConversation, [false, true])
+
+      const saved = JSON.parse(await saveWorkflow(page, saves)) as {
+        nodes: { id: number; inputs?: { name?: string; link?: number }[] }[]
+        links: unknown[][]
+      }
+      expect(saved.nodes.find((node) => node.id === 2)?.inputs).toMatchObject([
+        { link: null },
+        { name: 'image', link: REMOTE_LINK_ID },
+      ])
+      expect(saved.links.map((link) => link.slice(0, 5))).toEqual(landed.links)
+      await reopen()
+      await expect.poll(() => canvas(page), { timeout: 15_000 }).toEqual(landed)
+      await expectInputRows(agentConversation, [false, true])
+    })
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060415796
+test.describe(
+  'Agent canvas after a custom node shifts its inputs under a queued disconnect',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: seedGraph([{ link: null }, { name: '', type: '*', link: 1 }]),
+    })
+
+    test('removes the cable from the shared workflow, not only the canvas', async ({
+      agentConversation,
+      page,
+    }) => {
+      const { saves, reopen } = await rebuildTarget(agentConversation, page)
+      agentConversation.pushHostOps([CATCH_UP_BARRIER])
+      await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+      const slotReports: string[] = []
+      page.on('console', (message) => {
+        if (message.text().includes('agent_crdt_link_slot_not_in_doc'))
+          slotReports.push(message.text())
+      })
+      const beforeOps = agentConversation.humanOps().length
+      // One task: the disconnect is queued when the custom node drops its
+      // first input and appends another, so it flushes after the shift.
+      await page.evaluate(() => {
+        const target = window.app!.graph.nodes.find(
+          (node) => Number(node.id) === 2,
+        )!
+        if (target.isSubgraphNode()) throw new Error('node 2 is a subgraph')
+        target.disconnectInput(1)
+        target.removeInput(0)
+        target.addInput('', '*')
+      })
+      await expect
+        .poll(
+          () =>
+            slotReports.length +
+            agentConversation.humanOps().length -
+            beforeOps,
+        )
+        .toBeGreaterThan(0)
+      expect(slotReports).toEqual([])
+      expect(agentConversation.humanOps().slice(beforeOps)).toEqual([
+        'disconnect:',
+      ])
+      await expect
+        .poll(() => canvas(page))
+        .toEqual({ node2: true, inputLinks: [null, null], links: [] })
+
+      // The saved copy lacks node 2, so the reopened canvas shows the cable
+      // only if the shared workflow kept it.
+      const saved = await saveWorkflow(page, saves)
+      agentConversation.replaceInSavedWorkflow(saved, withoutNode2(saved))
+      await reopen()
+      await expect
+        .poll(() => canvas(page), { timeout: 15_000 })
+        .toEqual({ node2: true, inputLinks: [null, null], links: [] })
+      await expectInputRows(agentConversation, [false, false])
+    })
+  },
+)
+
 const CASES = [
   {
     title: 'an unnamed input followed by an input named empty',

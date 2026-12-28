@@ -73,7 +73,9 @@ function documentInputBinding(
 /**
  * The live index of the input bound to a document input of a node with
  * unnamed document inputs; -1 when that input is gone, undefined when the
- * node has no binding.
+ * node has no binding. A bound input that is gone and carried a name unique
+ * to both the document and the live node resolves to the one unbound live
+ * input with that name, so a custom node that replaces it keeps its cable.
  */
 export function placeholderInputSlot(
   target: LGraphNode,
@@ -84,7 +86,26 @@ export function placeholderInputSlot(
   if (documentSlot < 0 || documentSlot >= documentNames.length) return undefined
   const bound = documentInputBinding(target, documentNames)
   if (!bound) return undefined
-  return target.inputs.indexOf(bound[documentSlot])
+  const slot = target.inputs.indexOf(bound[documentSlot])
+  if (slot !== -1) return slot
+  return uniqueNamedReplacement(target, bound, documentNames, documentSlot)
+}
+
+function uniqueNamedReplacement(
+  target: LGraphNode,
+  bound: readonly INodeInputSlot[],
+  documentNames: DocumentSlotNames,
+  documentSlot: number,
+): number {
+  const name = documentNames[documentSlot]
+  if (!name) return -1
+  if (documentNames.filter((candidate) => candidate === name).length !== 1)
+    return -1
+  const live = target.inputs.flatMap((input, index) =>
+    input.name === name ? [index] : [],
+  )
+  if (live.length !== 1 || bound.includes(target.inputs[live[0]])) return -1
+  return live[0]
 }
 
 /**
@@ -92,6 +113,11 @@ export function placeholderInputSlot(
  * unnamed document inputs, else the same name at the same occurrence. The live
  * index stands in while the document holds no such node or the input is
  * unknown.
+ *
+ * An input object captured when an edit fired is followed by identity, so a
+ * layout change before the edit flushes cannot redirect it to whatever input
+ * now sits at `liveSlot`; a captured bound input that is gone is refused.
+ * Only a name without a captured object falls back to `liveSlot`.
  */
 export function documentInputIndex(
   documentNames: DocumentSlotNames | null,
@@ -100,21 +126,43 @@ export function documentInputIndex(
   node: LGraphNode | null | undefined,
 ): number | undefined {
   if (documentNames === null || input === undefined) return liveSlot
-  const liveInput = node?.inputs[liveSlot]
-  if (node && liveInput && input.name === '') {
+  const captured = node ? node.inputs.indexOf(input as INodeInputSlot) : -1
+  const slot = captured === -1 ? liveSlot : captured
+  if (node && input.name === '') {
     const bound = documentInputBinding(node, documentNames)
-    if (bound) {
-      const slot = bound.indexOf(liveInput)
-      return slot === -1 ? undefined : slot
-    }
+    if (bound) return boundInputIndex(node, bound, input, slot, captured !== -1)
   }
-  const occurrence = liveInput
-    ? node.inputs
-        .slice(0, liveSlot)
-        .filter((candidate) => candidate.name === input.name).length
+  return namedInputIndex(documentNames, input.name, node, slot)
+}
+
+function boundInputIndex(
+  node: LGraphNode,
+  bound: readonly INodeInputSlot[],
+  input: Pick<INodeInputSlot, 'name'>,
+  slot: number,
+  isLive: boolean,
+): number | undefined {
+  const capturedSlot = bound.indexOf(input as INodeInputSlot)
+  if (capturedSlot !== -1) return isLive ? capturedSlot : undefined
+  // A live input outside the binding has no document input; only a bare
+  // name stands in by the input now at its index.
+  const standIn = isLive ? undefined : node.inputs[slot]
+  const index = standIn ? bound.indexOf(standIn) : -1
+  return index === -1 ? undefined : index
+}
+
+function namedInputIndex(
+  documentNames: DocumentSlotNames,
+  name: string,
+  node: LGraphNode | null | undefined,
+  slot: number,
+): number | undefined {
+  const occurrence = node?.inputs[slot]
+    ? node.inputs.slice(0, slot).filter((candidate) => candidate.name === name)
+        .length
     : 0
-  const slot = nthIndexOf(documentNames, input.name, occurrence)
-  return slot === -1 ? undefined : slot
+  const index = nthIndexOf(documentNames, name, occurrence)
+  return index === -1 ? undefined : index
 }
 
 /**

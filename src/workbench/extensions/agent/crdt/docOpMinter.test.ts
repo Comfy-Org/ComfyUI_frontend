@@ -3221,6 +3221,109 @@ describe('attachDocOpMinter', () => {
     })
   })
 
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060415796
+  describe('a disconnect queued before a custom node shifts its unnamed inputs', () => {
+    const DOCUMENT_INPUTS = [undefined, '']
+
+    function boundSink() {
+      const source = new TestSource()
+      const sink = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        graph.add(source)
+        graph.add(sink)
+        source.connect(0, sink, 1)
+      })
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? DOCUMENT_INPUTS : []
+      expect(placeholderInputSlot(sink, DOCUMENT_INPUTS, 1)).toBe(1)
+      return sink
+    }
+
+    it('disconnects the document input the captured input is bound to', async () => {
+      const sink = boundSink()
+      const disconnected = sink.inputs[1]
+
+      sink.disconnectInput(1)
+      withGraphIntentSource('load', () => {
+        sink.removeInput(0)
+        sink.addInput('', '*')
+      })
+      expect(sink.inputs[0]).toBe(disconnected)
+      await afterFlush()
+
+      expect(minted).toContainEqual(
+        expect.objectContaining({ op: 'disconnect', to_slot: 1 }),
+      )
+    })
+
+    it('refuses the disconnect when the captured input is gone at flush', async () => {
+      const sink = boundSink()
+
+      sink.disconnectInput(1)
+      withGraphIntentSource('load', () => {
+        sink.removeInput(1)
+        sink.addInput('', '*')
+      })
+      await afterFlush()
+
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'disconnect' }),
+      )
+    })
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060415792
+  describe('a named input a custom node replaces beside an unnamed one', () => {
+    function boundNamedSink(documentInputs: (string | undefined)[]) {
+      const sink = new LGraphNode('Test Named Sink')
+      for (const name of documentInputs) sink.addInput(name ?? '', '*')
+      withGraphIntentSource('load', () => graph.add(sink))
+      for (const [slot] of documentInputs.entries())
+        expect(placeholderInputSlot(sink, documentInputs, slot)).toBe(slot)
+      return sink
+    }
+
+    it('resolves the replacement that carries the same unique name', () => {
+      const documentInputs = [undefined, 'image']
+      const sink = boundNamedSink(documentInputs)
+      sink.removeInput(1)
+      sink.addInput('mask', '*')
+      sink.addInput('image', '*')
+
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(2)
+      expect(placeholderInputSlot(sink, documentInputs, 0)).toBe(0)
+    })
+
+    it('does not guess between replacements for a name the document repeats', () => {
+      const documentInputs = [undefined, 'image', 'image']
+      const sink = boundNamedSink(documentInputs)
+      sink.removeInput(1)
+      sink.addInput('image', '*')
+
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(-1)
+      expect(placeholderInputSlot(sink, documentInputs, 2)).toBe(1)
+    })
+
+    it('does not guess between two live inputs with the missing name', () => {
+      const documentInputs = [undefined, 'image']
+      const sink = boundNamedSink(documentInputs)
+      sink.removeInput(1)
+      sink.addInput('image', '*')
+      sink.addInput('image', '*')
+
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(-1)
+    })
+
+    it('still refuses a missing input with no name', () => {
+      const documentInputs = [undefined, '']
+      const sink = boundNamedSink(documentInputs)
+      sink.removeInput(1)
+      sink.addInput('', '*')
+
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(-1)
+    })
+  })
+
   describe('PM-2003: a promoted write made while the document is catching up', () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: false })
