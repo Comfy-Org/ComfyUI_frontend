@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { queuedExecutionFixture as wstest } from '@e2e/fixtures/queuedExecutionFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import { expect } from '@playwright/test'
 
 wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
   wstest.use({

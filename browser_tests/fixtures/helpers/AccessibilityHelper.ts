@@ -1,9 +1,8 @@
 import { AxeBuilder } from '@axe-core/playwright'
-import type { Page, TestInfo } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { compareViolationCounts } from '@e2e/fixtures/utils/accessibilityViolationCounts'
 import { finishFiniteAnimations } from '@e2e/fixtures/utils/finiteAnimations'
+import type { Page, TestInfo } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 type AxeViolation = Awaited<
   ReturnType<AxeBuilder['analyze']>

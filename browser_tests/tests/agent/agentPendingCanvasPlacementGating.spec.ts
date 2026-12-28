@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentPendingPlacementTest as test } from '@e2e/fixtures/agentPendingPlacementFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Pending canvas placement: which panel gestures place the node',

@@ -1,9 +1,7 @@
-import type { Page } from '@playwright/test'
-
-import type { WorkflowListResponse } from '@comfyorg/ingest-types'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-
+import type { WorkflowListResponse } from '@comfyorg/ingest-types'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Page } from '@playwright/test'
 
 /**
  * Captures every workflow save under `**\/api/userdata/*`, replays the exact

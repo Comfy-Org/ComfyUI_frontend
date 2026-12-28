@@ -18,20 +18,19 @@
 </template>
 
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { resultItemHtmlVideoType } from '@comfyorg/api-client/results/resultItem'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, onActivated, ref, useTemplateRef, watch } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { isCloud } from '@/platform/distribution/types'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   resultItemUrl,
   resultItemVhsAdvancedPreviewUrl,
 } from '@/utils/resultItemUrl'
-import { resultItemHtmlVideoType } from '@comfyorg/api-client/results/resultItem'
 
 defineOptions({ name: 'ResultVideo' })
 

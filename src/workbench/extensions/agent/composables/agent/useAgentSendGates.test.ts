@@ -2,6 +2,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSession'
+
 import { useAgentSendGates } from './useAgentSendGates'
 
 vi.mock(import('@comfyorg/telemetry'))

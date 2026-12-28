@@ -8,9 +8,9 @@ import { skipLeavePromptOnce } from '@/platform/workflow/management/leavePrompt'
 import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
-import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
-import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   showProjectDeploymentPickDialog,
   showProjectDeploymentUnavailableDialog,

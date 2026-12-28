@@ -1,11 +1,10 @@
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   CheckoutCopy,
   CheckoutInviteCopy,
   CheckoutSuccessCopy,
 } from '@comfyorg/account-ui/billing/checkout'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 /**
  * billing-web's translations for the shared checkout steps: the cloud app's

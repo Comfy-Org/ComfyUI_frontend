@@ -1,6 +1,5 @@
 import * as fc from 'fast-check'
 import type { Command } from 'fast-check'
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'

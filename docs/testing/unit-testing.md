@@ -21,6 +21,7 @@ Testing Vue composables requires handling reactivity correctly:
 // Example from a colocated composable unit test
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+
 import { useServerLogs } from '@/platform/customNodes/manager/services/useServerLogs'
 
 // Mock dependencies
@@ -59,9 +60,10 @@ describe('useServerLogs', () => {
 Testing LiteGraph-related functionality:
 
 ```typescript
+import { describe, expect, it } from 'vitest'
+
 // Example from a colocated LiteGraph unit test
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph'
-import { describe, expect, it } from 'vitest'
 
 // Create dummy node for testing
 class DummyNode extends LGraphNode {
@@ -95,6 +97,7 @@ Testing with ComfyUI workflow files:
 ```typescript
 // Example from a colocated workflow unit test
 import { describe, expect, it } from 'vitest'
+
 import { validateComfyWorkflow } from '@/platform/workflow/validation/schemas/workflowSchema'
 import { defaultGraph } from '@/scripts/defaultGraph'
 
@@ -127,6 +130,7 @@ Mocking the ComfyUI API object:
 ```typescript
 // Example from a colocated composable unit test
 import { describe, expect, it, vi } from 'vitest'
+
 import { api } from '@/scripts/api'
 
 // Mock the api object
@@ -223,10 +227,10 @@ describe('debounced function', () => {
 Creating mock node definitions for testing:
 
 ```typescript
-// Example from a colocated schema unit test
-import { describe, expect, it } from 'vitest'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { validateComfyNodeDef } from '@comfyorg/object-info-parser'
+// Example from a colocated schema unit test
+import { describe, expect, it } from 'vitest'
 
 // Create a complete mock node definition
 const EXAMPLE_NODE_DEF: ComfyNodeDef = {

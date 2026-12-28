@@ -7,6 +7,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 
 import { buildCatalog, importEdges, parseCodeowners } from './catalog'

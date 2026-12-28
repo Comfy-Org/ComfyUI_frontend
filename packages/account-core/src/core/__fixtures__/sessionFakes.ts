@@ -4,12 +4,12 @@
  */
 import { vi } from 'vitest'
 
-import { createTestIdentity } from '#/testing'
 import type {
   AccountCredential,
   AccountUser,
   CredentialStorage,
 } from '#/core/session'
+import { createTestIdentity } from '#/testing'
 
 export const EXCHANGE_URL = 'https://cloud.test/api/auth/token'
 export const NINETY_MINUTES_MS = 90 * 60 * 1000

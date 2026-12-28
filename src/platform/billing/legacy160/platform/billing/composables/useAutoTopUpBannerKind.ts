@@ -1,11 +1,11 @@
 import { computed, watch } from 'vue'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { isCloud } from '@/platform/distribution/types'
-import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
-import { deriveAutoTopUpBanner } from '@/platform/billing/legacy160/platform/billing/composables/deriveAutoTopUpBanner'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
+import { deriveAutoTopUpBanner } from '@/platform/billing/legacy160/platform/billing/composables/deriveAutoTopUpBanner'
+import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
+import { isCloud } from '@/platform/distribution/types'
 
 export function useAutoTopUpBannerKind() {
   const billing = useBillingContext()

@@ -80,6 +80,9 @@
 </template>
 
 <script setup lang="ts">
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useResizeObserver } from '@vueuse/core'
 import { debounce } from 'es-toolkit/compat'
 import {
@@ -98,24 +101,21 @@ import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SidebarBottomPanelToggleButton from '@/components/sidebar/SidebarBottomPanelToggleButton.vue'
 import SidebarSettingsButton from '@/components/sidebar/SidebarSettingsButton.vue'
 import SidebarShortcutsToggleButton from '@/components/sidebar/SidebarShortcutsToggleButton.vue'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
 import LoginButton from '@/platform/auth/components/LoginButton.vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import SidebarLogoutIcon from '@/platform/localUsers/SidebarLogoutIcon.vue'
 import { useUserStore } from '@/platform/localUsers/userStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import SidebarHelpCenterIcon from './SidebarHelpCenterIcon.vue'
 import SidebarExtensionTabButton from './SidebarExtensionTabButton.vue'
-import SidebarLogoutIcon from '@/platform/localUsers/SidebarLogoutIcon.vue'
+import SidebarHelpCenterIcon from './SidebarHelpCenterIcon.vue'
 import SidebarTemplatesButton from './SidebarTemplatesButton.vue'
 
 const {

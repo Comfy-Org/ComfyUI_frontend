@@ -1,7 +1,6 @@
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
-
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 // Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/25564#discussion_r4933069011
 const NAME = 'delete-during-save'

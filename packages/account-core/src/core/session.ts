@@ -25,8 +25,8 @@ import {
   isCredentialFresh,
   selectFreshCredential,
 } from './credentialCache'
-import type { AccountIdentity } from './identity'
 import { abortable, exchangeToken } from './exchange'
+import type { AccountIdentity } from './identity'
 import type { MintDispatch } from './mintCoordinator'
 import { createMintCoordinator } from './mintCoordinator'
 import type { RefreshHost } from './refreshScheduler'

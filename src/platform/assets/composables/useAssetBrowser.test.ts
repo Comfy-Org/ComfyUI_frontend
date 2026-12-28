@@ -1,3 +1,4 @@
+import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
 import { createApp, defineComponent, nextTick, ref } from 'vue'
@@ -5,7 +6,6 @@ import { createApp, defineComponent, nextTick, ref } from 'vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
 import { useAssetBrowser as createAssetBrowser } from '@/platform/assets/composables/useAssetBrowser'
-import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 const apps: App<Element>[] = []

@@ -1,11 +1,14 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { render, screen } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
@@ -14,36 +17,33 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
-import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
-import type { useComfyRegistryService } from '@/services/comfyRegistryService'
-import { normalizePromptError } from '@/utils/executionErrorUtil'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { app } from '@/scripts/app'
+import type { useComfyRegistryService } from '@/services/comfyRegistryService'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   nodeError,
   runtimeError,
   validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   getExecutionIdByNode,
   getNodeByExecutionId,
 } from '@/utils/graphTraversalUtil'
+import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 
-import { useErrorGroups } from './useErrorGroups'
 import { createUnnormalisableModelErrorFixture } from './__tests__/absorptionFixtures'
 import { useErrorClassification } from './useErrorClassification'
+import { useErrorGroups } from './useErrorGroups'
 
 vi.mock(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: () =>

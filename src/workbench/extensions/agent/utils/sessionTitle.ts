@@ -1,10 +1,10 @@
 import { once } from 'es-toolkit'
 
+import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type {
   ChatHistoryItem,
   HistoryGroups,
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
-import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 const MAX_DERIVED_TITLE_LENGTH = 60
 

@@ -1,11 +1,10 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import {
   REDACTION_SENTINEL,
   redactTelemetryError,
   redactTelemetryUrls,
   redactTelemetryValues,
 } from '@comfyorg/telemetry/redactTelemetryUrls'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 function replaceStackFormatter(replacement?: PropertyDescriptor): void {
   const original = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace')

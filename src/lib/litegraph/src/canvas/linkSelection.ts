@@ -1,35 +1,34 @@
-import { partition, sortBy } from 'es-toolkit'
-
-import { getLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
-import {
-  pointInBounds,
-  polylineIntersectsBounds,
-} from '@/renderer/core/layout/utils/layoutMath'
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import type {
   Bounds,
   Point2D as Point,
   ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import { partition, sortBy } from 'es-toolkit'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LLink } from '@/lib/litegraph/src/LLink'
-import { Reroute } from '@/lib/litegraph/src/Reroute'
-import { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
-import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
 import { nodeLinkIds, slotLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
+import { Reroute } from '@/lib/litegraph/src/Reroute'
 import {
   sourceNodeById,
   targetNodeById,
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
-import type { SlotMenuTarget } from './slotMenuSource'
+import { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
+import { getLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
+import {
+  pointInBounds,
+  polylineIntersectsBounds,
+} from '@/renderer/core/layout/utils/layoutMath'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
+
 import {
   getLinkEnd,
   linkEndTop,
@@ -39,6 +38,7 @@ import {
 import type { LinkEnd } from './linkGeometry'
 import { hideLinks, mutateLink, showLinks } from './linkVisibility'
 import type { LinkMutationHost } from './linkVisibility'
+import type { SlotMenuTarget } from './slotMenuSource'
 
 interface LinkSelectionHost extends LinkMutationHost {
   graph: LGraph | null

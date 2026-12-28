@@ -16,19 +16,19 @@ vi.mock(import('@/scripts/app'))
 vi.mock(import('@/services/dialogService'))
 
 import {
-  bindCanvasTracker,
-  resetCanvasTrackerForTest,
-} from '@/platform/workflow/core/canvasTrackerOwnership'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
   createTestSubgraphData,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  bindCanvasTracker,
+  resetCanvasTrackerForTest,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import { useSubgraphStore } from '@/stores/subgraphStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
+import { useSubgraphStore } from '@/stores/subgraphStore'
 
 function putBlueprintOnCanvas() {
   const graph = app.rootGraph

@@ -2,13 +2,13 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { testI18n } from '@/utils/__tests__/testI18n'
 import NodeSearchInput from '@/components/searchbox/v2/NodeSearchInput.vue'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type {
   OptionFilter,
   OptionFilterWithValue,
 } from '@/platform/searchRanking/rankedSearch'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
   getLinkTypeColor: vi.fn((type: string) =>

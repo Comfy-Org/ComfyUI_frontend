@@ -1,6 +1,5 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { createToastId } from '@/types/toastId'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   convertRerouteNodes,
@@ -12,6 +11,7 @@ import type {
   RerouteNodeSkipReason,
 } from '@/platform/graphRepair/rerouteNodeConversion'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { createToastId } from '@/types/toastId'
 
 type UnchangedReason = RerouteNodeSkipReason | 'failed'
 

@@ -1,5 +1,9 @@
-import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
+import type { NodeOutputWith } from '@comfyorg/api-client/executionTypes'
 import type { CompositorBBox } from '@comfyorg/layer-editor/persistence/compositorLayerState'
+import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ImageFileRef } from '@/renderer/extensions/layerEditor/compositor/compositorPaths'
 import { resetCompositorStateWidgets } from '@/renderer/extensions/layerEditor/compositor/compositorWidgets'
 import {
@@ -7,10 +11,6 @@ import {
   clearCompositorPreviewOverride,
   setCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { NodeOutputWith } from '@comfyorg/api-client/executionTypes'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
@@ -51,8 +51,8 @@ function applyCompositorLayers(
 export const imageCompositorExtension: ComfyExtension = {
   name: 'Comfy.ImageCompositor',
 
-  onNodeOutputsUpdated(nodeOutputs, replayedNodes) {
-    const rootGraph = useApp().rootGraphOrUndefined
+  onNodeOutputsUpdated(nodeOutputs, app, replayedNodes) {
+    const rootGraph = app?.rootGraphOrUndefined
     if (!rootGraph) return
     const { nodeToNodeLocatorId } = useWorkflowStore()
     for (const node of collectAllNodes(rootGraph, isImageCompositor)) {

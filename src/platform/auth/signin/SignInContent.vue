@@ -180,39 +180,38 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
 import { isEmbeddedWebView } from '@comfyorg/account-core/webviewDetection'
-
+import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
 import Button from '@comfyorg/design-system/button/Button'
 import Message from '@comfyorg/design-system/message/Message'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { computed, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
-import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
-import type {
-  SignInData,
-  SignUpData,
-} from '@/platform/auth/signin/signInSchema'
 import {
   desktopHostReportsSignInFailures,
   isDesktopHostSessionActive,
   requestDesktopHostSignIn,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { isHostWhitelisted } from '@/platform/auth/signin/signInHostWhitelist'
+import type {
+  SignInData,
+  SignUpData,
+} from '@/platform/auth/signin/signInSchema'
+import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
 import { isCloud } from '@/platform/distribution/types'
+import { productLink } from '@/platform/links/productLink'
 import {
   platformLinkRel,
   platformSurfaceLink,
 } from '@/platform/workspace/utils/platformLink'
-import { isHostWhitelisted } from '@/platform/auth/signin/signInHostWhitelist'
 import { normalizeHost } from '@/utils/loopbackHost'
 
 import ApiKeyForm from './forms/ApiKeyForm.vue'
 import SignInForm from './forms/SignInForm.vue'
 import SignUpForm from './forms/SignUpForm.vue'
-import { productLink } from '@/platform/links/productLink'
 
 const termsUrl = productLink(
   'https://comfy.org/terms-of-service/',

@@ -1,14 +1,3 @@
-import type {
-  APIRequestContext,
-  BrowserContext,
-  Page,
-  Request,
-  Route,
-} from '@playwright/test'
-import { expect, test as base } from '@playwright/test'
-import { config as dotenvConfig } from 'dotenv'
-
-import { HERO_SLIDES } from '@/platform/cloud/onboarding/constants/heroSlides'
 import { installSeededServerFlags } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import type { LiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBillingConfig'
@@ -25,6 +14,17 @@ import {
 import type { NetworkPolicy } from '@e2e/fixtures/utils/networkPolicy'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockDeploymentRolloutRefusal } from '@e2e/fixtures/utils/workspaceMocks'
+import type {
+  APIRequestContext,
+  BrowserContext,
+  Page,
+  Request,
+  Route,
+} from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
+import { config as dotenvConfig } from 'dotenv'
+
+import { HERO_SLIDES } from '@/platform/cloud/onboarding/constants/heroSlides'
 
 dotenvConfig()
 

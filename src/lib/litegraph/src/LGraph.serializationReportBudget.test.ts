@@ -1,8 +1,8 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError as mockReportError } from '@comfyorg/telemetry/reportError'
 import { test } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { reportError as mockReportError } from '@comfyorg/telemetry/reportError'
 
 function exhaustMismatchReportBudget(graph: LGraph) {
   for (let id = 2; id <= 201; id++) {

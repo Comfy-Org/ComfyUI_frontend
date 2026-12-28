@@ -1,32 +1,33 @@
-import { useThemeStore } from '@/platform/theme/themeStore'
-import { beforeEach, describe, expect, it, test, vi } from 'vitest'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-
-import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
-import { MinimapDataSource } from './data/MinimapDataSource'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
-import {
-  MINIMAP_DECORATION_POP_MS,
-  renderMinimapToCanvas,
-} from '@/renderer/extensions/minimap/minimapCanvasRenderer'
-import type { MinimapRenderContext } from '@/renderer/extensions/minimap/types'
-import { useLinkStore } from '@/stores/linkStore'
-import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
-import {
-  createMockLGraph,
-  createMockLGraphNode,
-  createMockNodeOutputSlot,
-} from '@/utils/__tests__/litegraphTestUtils'
 import {
   toOwningGraphId,
   toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, test, vi } from 'vitest'
+
+import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
+import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import {
+  MINIMAP_DECORATION_POP_MS,
+  renderMinimapToCanvas,
+} from '@/renderer/extensions/minimap/minimapCanvasRenderer'
+import type { MinimapRenderContext } from '@/renderer/extensions/minimap/types'
+import { useLinkStore } from '@/stores/linkStore'
+import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
+import {
+  createMockLGraph,
+  createMockLGraphNode,
+  createMockNodeOutputSlot,
+} from '@/utils/__tests__/litegraphTestUtils'
 import type { UUID } from '@/utils/uuid'
+
+import { MinimapDataSource } from './data/MinimapDataSource'
 
 vi.mock(import('@comfyorg/shared-frontend-utils/colorUtil'), () => ({
   adjustColor: vi.fn((color: string) => color + '_adjusted'),

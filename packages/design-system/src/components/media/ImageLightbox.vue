@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
@@ -9,8 +10,6 @@ import {
   DialogTitle,
   VisuallyHidden,
 } from 'reka-ui'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 const open = defineModel<boolean>({ default: false })
 

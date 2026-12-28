@@ -1,21 +1,20 @@
 import assert from 'node:assert/strict'
+
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-
-import { expect } from '@playwright/test'
-import type { Request } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
+import type { Rgb } from '@e2e/fixtures/utils/imagePixel'
 import {
   drawStroke,
   hasCanvasContent,
   triggerSerialization,
   uploadHasPaintedPixels,
 } from '@e2e/fixtures/utils/painter'
-import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
-import type { Rgb } from '@e2e/fixtures/utils/imagePixel'
-import type { TestGraphAccess } from '@e2e/types/globals'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { TestGraphAccess } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { Request } from '@playwright/test'
 
 const HIDDEN_PAINTER_WIDGET_NAMES = ['width', 'height', 'bg_color'] as const
 const HIDDEN_PAINTER_NUMBER_WIDGET_NAMES = ['width', 'height'] as const

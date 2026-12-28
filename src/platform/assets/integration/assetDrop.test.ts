@@ -1,10 +1,11 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import {
   extractFilesFromDragEvent,
   getDroppedAsset,
   parseAssetInfo,
 } from '@/platform/assets/integration/assetDrop'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('assetDrop', () => {
   describe('extractFilesFromDragEvent', () => {

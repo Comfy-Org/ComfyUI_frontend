@@ -1,6 +1,6 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-import type { IBaseWidget, WidgetSizing } from '@comfyorg/graph-model/widgets'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget, WidgetSizing } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'

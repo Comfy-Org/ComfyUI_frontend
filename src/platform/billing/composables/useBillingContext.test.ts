@@ -1,25 +1,22 @@
+import type { BillingStatusResponse, Plan } from '@comfyorg/billing-core'
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { storeToRefs } from 'pinia'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick, computed, ref } from 'vue'
 import type { Ref } from 'vue'
-import { storeToRefs } from 'pinia'
-import { fromPartial } from '@total-typescript/shoehorn'
+
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import type { BillingStatusResponse, Plan } from '@comfyorg/billing-core'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
 import {
   readCheckoutOperation,
   refreshBilling,
 } from '@/platform/billing/billingRefresh'
-
+import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
+import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 
 import { useBillingContext as useSharedBillingContext } from './useBillingContext'

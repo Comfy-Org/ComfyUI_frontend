@@ -1,12 +1,7 @@
 import { readFileSync } from 'fs'
 import { readFile } from 'node:fs/promises'
 
-import { expect } from '@playwright/test'
-import { z } from 'zod'
-import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
-
 import type { AppMode } from '@comfyorg/graph-model/appMode'
-import type { ChangeTracker } from '@/scripts/changeTracker'
 import type {
   ComfyApiWorkflow,
   ComfyNode,
@@ -17,22 +12,27 @@ import {
   zComfyWorkflow1,
   zNodeId,
 } from '@comfyorg/graph-model/workflowSchema'
-import type { WorkspaceStore } from '@e2e/types/globals'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
-import type { APIRequestContext, Locator } from '@playwright/test'
 import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
-import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 import type { PersistedDraftPayload } from '@e2e/fixtures/utils/draftStorage'
 import {
   clearPersistedDraftStorage,
   readPersistedDraftPayloads,
 } from '@e2e/fixtures/utils/draftStorage'
-import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { APIRequestContext, Locator } from '@playwright/test'
+import { z } from 'zod'
+
+import type { ChangeTracker } from '@/scripts/changeTracker'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly vueNodes: VueNodeHelpers

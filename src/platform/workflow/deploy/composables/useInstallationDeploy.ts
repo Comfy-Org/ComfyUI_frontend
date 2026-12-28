@@ -1,16 +1,16 @@
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { t } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { createInstallationBundle } from '@/platform/workflow/deploy/api/installationBundleApi'
 import type { BundleFailureReason } from '@/platform/workflow/deploy/api/installationBundleApi'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { tagPlatformUrl } from '@/platform/workspace/utils/platformLink'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 
 type InstallationDeployState =
   | { status: 'idle' }

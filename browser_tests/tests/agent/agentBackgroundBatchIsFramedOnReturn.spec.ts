@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   TEMPLATE_NODE_IDS,
@@ -10,6 +7,8 @@ import {
 } from '@e2e/fixtures/helpers/AgentEmptyCanvasFramingHarness'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const ISSUE = 'https://github.com/Comfy-Org/cloud/issues/21455'
 const ALL_VISIBLE = Object.fromEntries(

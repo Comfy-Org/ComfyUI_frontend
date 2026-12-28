@@ -8,6 +8,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import type { MockCloud } from './fixtures/cloud'
 import { PORTAL_URL } from './fixtures/env'
+import { expectStraightToPlatformPlans } from './fixtures/planless'
 import {
   PRO_MONTHLY_OP_PLAN,
   capabilitiesWith,
@@ -15,7 +16,6 @@ import {
   pendingOperation,
   succeededOperation,
 } from './fixtures/scenario'
-import { expectStraightToPlatformPlans } from './fixtures/planless'
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test as base } from './fixtures/test'
 

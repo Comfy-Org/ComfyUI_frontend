@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
@@ -9,6 +7,8 @@ import {
   expectRegionScreenshot,
   screenshotRegion,
 } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const test = comfyPageFixture
 

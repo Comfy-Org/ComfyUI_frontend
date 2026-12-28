@@ -1,11 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/vue'
+import Tree from '@comfyorg/design-system/tree/Tree'
+import TreeItem from '@comfyorg/design-system/tree/TreeItem'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import type { TreeItemToggleEvent } from 'reka-ui'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
-
-import Tree from '@comfyorg/design-system/tree/Tree'
-import TreeItem from '@comfyorg/design-system/tree/TreeItem'
 
 interface Item {
   key: string

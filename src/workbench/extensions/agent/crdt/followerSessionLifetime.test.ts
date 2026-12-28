@@ -1,8 +1,8 @@
+import { render } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { render } from '@testing-library/vue'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import type { FrameOutcome } from './agentCrdtProjection'
@@ -119,20 +119,21 @@ vi.mock(
 )
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
+import {
+  destroyAgentPageSession,
+  useAgentPageSession,
+} from '@/workbench/extensions/agent/agentPageSession'
+import { createAgentEventSource } from '@/workbench/extensions/agent/services/agent/agentEventSource'
+
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
+import type { AgentDocFrameTransport } from './agentDocFrameTransport'
+import { hasUnsyncedHumanOps } from './unsyncedHumanOps'
 import {
   heldAgentFollowerDocumentIds,
   retainedAgentFollowerSessionRef,
   retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower,
 } from './useAgentCrdtFollower'
-import type { AgentDocFrameTransport } from './agentDocFrameTransport'
-import {
-  destroyAgentPageSession,
-  useAgentPageSession,
-} from '@/workbench/extensions/agent/agentPageSession'
-import { createAgentEventSource } from '@/workbench/extensions/agent/services/agent/agentEventSource'
-import { hasUnsyncedHumanOps } from './unsyncedHumanOps'
 
 const DOC_A = 'a4b8c2d6-1e30-4f59-8b7a-2c9d0e5f1a63'
 const DOC_B = 'b7e1f093-45ac-4d12-9e68-3f1a7c0d2b85'

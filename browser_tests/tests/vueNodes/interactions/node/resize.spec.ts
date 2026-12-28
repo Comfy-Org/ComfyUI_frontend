@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
-import {
-  comfyExpect as expect,
-  comfyPageFixture as test,
-} from '@e2e/fixtures/ComfyPage'
+
 import {
   hasNorthEdge,
   hasWestEdge,
 } from '@comfyorg/graph-model/arrange/cornerResize'
+import {
+  comfyExpect as expect,
+  comfyPageFixture as test,
+} from '@e2e/fixtures/ComfyPage'
+
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 
 test.describe(

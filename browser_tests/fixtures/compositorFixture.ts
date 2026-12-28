@@ -1,6 +1,3 @@
-import type { Locator } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import {
   createRouteMockJob,
@@ -9,6 +6,8 @@ import {
 import { queuedExecutionFixture } from '@e2e/fixtures/queuedExecutionFixture'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import type { Locator } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
 
 interface CompositorFixture {
   closeEditor: Locator

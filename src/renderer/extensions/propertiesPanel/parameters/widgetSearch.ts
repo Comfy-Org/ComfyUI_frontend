@@ -1,5 +1,6 @@
-import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 
 import type { NodeWidgetsListList } from './widgetSections'
 

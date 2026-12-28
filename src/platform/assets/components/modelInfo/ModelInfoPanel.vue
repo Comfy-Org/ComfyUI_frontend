@@ -188,25 +188,6 @@
 </template>
 
 <script setup lang="ts">
-import { useDebounceFn } from '@vueuse/core'
-import { computed, ref, useId, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import EditableText from '@comfyorg/design-system/common/EditableText'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
-import Button from '@comfyorg/design-system/button/Button'
-import Select from '@comfyorg/design-system/select/Select'
-import SelectContent from '@comfyorg/design-system/select/SelectContent'
-import SelectItem from '@comfyorg/design-system/select/SelectItem'
-import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
-import SelectValue from '@comfyorg/design-system/select/SelectValue'
-import TagEditor from '@/components/common/TagEditor.vue'
-import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
-import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
-import { isCloud } from '@/platform/distribution/types'
-import { useAssetMetadataStore } from '@/platform/assets/stores/assetMetadataStore'
 import {
   getAssetAdditionalTags,
   getAssetBaseModels,
@@ -220,11 +201,29 @@ import {
   getSourceName,
   resolveModelTypeTagUpdate,
 } from '@comfyorg/assets-core/metadata'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { cn } from '@comfyorg/tailwind-utils'
-
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
+import EditableText from '@comfyorg/design-system/common/EditableText'
 import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
+import Select from '@comfyorg/design-system/select/Select'
+import SelectContent from '@comfyorg/design-system/select/SelectContent'
+import SelectItem from '@comfyorg/design-system/select/SelectItem'
+import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
+import SelectValue from '@comfyorg/design-system/select/SelectValue'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useDebounceFn } from '@vueuse/core'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import TagEditor from '@/components/common/TagEditor.vue'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
+import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
+import { useAssetMetadataStore } from '@/platform/assets/stores/assetMetadataStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { isCloud } from '@/platform/distribution/types'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 const { t } = useI18n()
 const { copyToClipboard } = useCopyToClipboard()

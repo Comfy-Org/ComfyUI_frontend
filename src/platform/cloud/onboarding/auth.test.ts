@@ -1,17 +1,17 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   consumeSurveyReplayRequest,
   isSurveyReplayRequested,
   requestOnboardingReplay,
 } from '@/platform/onboarding/onboardingReplay'
-import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import {
   getSurveyCompletedStatus as getSurveyCompletedStatusFor,

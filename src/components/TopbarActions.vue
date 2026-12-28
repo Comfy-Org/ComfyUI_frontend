@@ -46,21 +46,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref } from 'vue'
 
 import AgentEntryButton from '@/components/topbar/AgentEntryButton.vue'
-import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
-import LoginButton from '@/platform/auth/components/LoginButton.vue'
 import TopbarBadges from '@/components/topbar/TopbarBadges.vue'
-import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribeButton.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAppMode } from '@/composables/useAppMode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
+import LoginButton from '@/platform/auth/components/LoginButton.vue'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribeButton.vue'
 import { isCloud, isNightly } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { openFeedbackDialog } from '@/platform/support/feedbackDialog'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'

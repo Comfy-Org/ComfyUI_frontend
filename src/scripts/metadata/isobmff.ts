@@ -2,13 +2,14 @@ import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+
+import { withLegacyCommentFallback } from '@/scripts/metadata/legacyComment'
 import { ASCII, ComfyMetadataTags } from '@/types/metadataTypes'
 import type {
   ComfyMetadata,
   IsobmffBoxContentRange,
 } from '@/types/metadataTypes'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
-import { withLegacyCommentFallback } from '@/scripts/metadata/legacyComment'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 const MAX_READ_BYTES = 64 * 1024 * 1024

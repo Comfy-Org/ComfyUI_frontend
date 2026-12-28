@@ -1,10 +1,8 @@
+import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 import { z } from 'zod'
-
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const zDraftContent = z.object({
   nodes: z.array(z.object({ type: z.string() })),

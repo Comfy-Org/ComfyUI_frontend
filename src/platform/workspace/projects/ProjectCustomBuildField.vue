@@ -47,9 +47,8 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, useId, useTemplateRef } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { nextTick, useId, useTemplateRef } from 'vue'
 
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 

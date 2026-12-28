@@ -1,10 +1,10 @@
-import { toRaw } from 'vue'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type {
   RunImageOutputMetadata,
   RunImageOutputOutcome,
 } from '@comfyorg/telemetry/types'
+import { toRaw } from 'vue'
 
 const DEADLINE_MS = 120_000
 const MAX_EARLY_PROMPTS = 32

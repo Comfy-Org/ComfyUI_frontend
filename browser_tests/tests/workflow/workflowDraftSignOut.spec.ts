@@ -1,6 +1,6 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
-import { workflowDraftSignOutTest as test } from '@e2e/fixtures/workflowDraftSignOutFixture'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
+import { workflowDraftSignOutTest as test } from '@e2e/fixtures/workflowDraftSignOutFixture'
 
 test.describe(
   'Workflow recovery cleanup on sign-out',

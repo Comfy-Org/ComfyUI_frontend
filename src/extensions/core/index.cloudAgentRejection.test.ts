@@ -1,7 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry/reportError'))

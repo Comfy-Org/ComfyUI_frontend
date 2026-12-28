@@ -1,12 +1,11 @@
+import { currentWorkspace } from '@e2e/fixtures/data/webSession'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { BrowserContext, Page } from '@playwright/test'
 
 import type {
   Member,
   WorkspaceWithRole,
 } from '@/platform/workspace/api/workspaceApi'
-
-import { currentWorkspace } from '@e2e/fixtures/data/webSession'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 export const MOCK_WORKSPACE_TOKEN = 'mock-workspace-token'
 

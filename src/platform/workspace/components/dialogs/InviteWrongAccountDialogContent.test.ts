@@ -1,12 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
-import { capturePreservedQuery } from '@/platform/navigation/preservedQueryManager'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { capturePreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import InviteWrongAccountDialogContent from './InviteWrongAccountDialogContent.vue'

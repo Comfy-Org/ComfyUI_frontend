@@ -97,11 +97,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import EditableText from '@comfyorg/design-system/common/EditableText'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onErrorCaptured, ref } from 'vue'
 
-import EditableText from '@comfyorg/design-system/common/EditableText'
-import Button from '@comfyorg/design-system/button/Button'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
 import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
@@ -110,7 +111,6 @@ import NodeBadge from '@/renderer/extensions/vueNodes/components/NodeBadge.vue'
 import NodeTitleButtons from '@/renderer/extensions/vueNodes/components/NodeTitleButtons.vue'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import type { NodeBadgeProps } from './NodeBadge.vue'
 

@@ -1,19 +1,18 @@
-import type { MaybeRefOrGetter } from 'vue'
-import { computed, onScopeDispose, reactive, ref, toValue } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentSkillSaveMode,
   AgentSkillSaveOutcome,
 } from '@comfyorg/telemetry/types'
+import type { MaybeRefOrGetter } from 'vue'
+import { computed, onScopeDispose, reactive, ref, toValue } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import {
   publishSkillPack,
   SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
-import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillDraftFields } from '@/platform/skills/stores/skillDraftStore'
+import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
 import {
   CONTROL_CHARACTERS,

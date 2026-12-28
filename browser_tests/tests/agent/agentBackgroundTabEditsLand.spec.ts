@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   agentConversationTest as test,
   THREAD_ID,
@@ -15,6 +13,7 @@ import {
   USER_NOTE_POSITION,
 } from '@e2e/fixtures/data/agent/backgroundTabEdits'
 import { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent edits to a background workflow tab',

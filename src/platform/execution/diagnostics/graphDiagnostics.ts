@@ -1,19 +1,3 @@
-import { computed } from 'vue'
-
-import { liftNodeErrorsToBoundary } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { classifyPanelErrors } from '@/utils/errorSeverityClassification'
-import { hasErrorForSlot } from '@/utils/executionErrorUtil'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import {
-  executionIdFromState,
-  executionIdToNodeLocatorId,
-  getExecutionIdByNode,
-  getNodeByExecutionId,
-} from '@/utils/graphTraversalUtil'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { NodeError, PromptError } from '@comfyorg/api-client/types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -29,6 +13,22 @@ import type {
   NodeExecutionId,
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import { computed } from 'vue'
+
+import { liftNodeErrorsToBoundary } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+import { classifyPanelErrors } from '@/utils/errorSeverityClassification'
+import { hasErrorForSlot } from '@/utils/executionErrorUtil'
+import {
+  executionIdFromState,
+  executionIdToNodeLocatorId,
+  getExecutionIdByNode,
+  getNodeByExecutionId,
+} from '@/utils/graphTraversalUtil'
 
 /** The run-error records a projection reads, by root graph. */
 export interface RunErrorReads {

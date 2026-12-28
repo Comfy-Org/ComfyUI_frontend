@@ -1,7 +1,18 @@
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type {
+  ComfyNode,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
+import type {
+  ComfyNodeDef,
+  ComfyOutputTypesSpec,
+  InputSpec,
+} from '@comfyorg/object-info-parser'
+
 import { PREFIX, SEPARATOR } from '@/constants/groupNodeConstants'
 import { t } from '@/i18n'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type {
   LGraph,
   LGraphNodeConstructor,
@@ -10,22 +21,12 @@ import type {
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type {
-  ComfyNode,
-  ComfyWorkflowJSON,
-} from '@comfyorg/graph-model/workflowSchema'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import type {
-  ComfyNodeDef,
-  ComfyOutputTypesSpec,
-  InputSpec,
-} from '@comfyorg/object-info-parser'
+import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import type { ComfyExtension } from '@/types/comfy'
 
-import { useApp } from '@/scripts/appInstance'
 import { completeGroupMigration, expandLegacyGroup } from './groupNodeLifecycle'
 import { mergeIfValid } from './widgetInputs'
 

@@ -1,13 +1,14 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, markRaw, shallowRef } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
@@ -30,7 +31,6 @@ import type {
   MarkFor,
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 

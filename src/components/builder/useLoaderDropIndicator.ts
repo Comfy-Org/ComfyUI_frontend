@@ -1,3 +1,6 @@
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
@@ -5,8 +8,6 @@ import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import type { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   extractWidgetStringValue,
   parseImageWidgetValue,

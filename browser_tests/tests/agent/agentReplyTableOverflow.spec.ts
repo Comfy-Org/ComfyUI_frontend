@@ -1,6 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
@@ -8,6 +5,8 @@ import {
   agentMessageDeltaEvent,
   agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 

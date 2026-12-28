@@ -1,6 +1,7 @@
-import { SVG, cleanupSVG } from '@iconify/tools'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+
+import { SVG, cleanupSVG } from '@iconify/tools'
 import { expect, it } from 'vitest'
 
 const iconsDirectory = resolve(import.meta.dirname, '../icons')

@@ -1,19 +1,19 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-import type { ComponentProps } from 'vue-component-type-helpers'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
-import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComponentProps } from 'vue-component-type-helpers'
+import { createI18n } from 'vue-i18n'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
+import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 const mockIsCloud = vi.hoisted(() => ({ value: false }))
 

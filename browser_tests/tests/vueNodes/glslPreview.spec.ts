@@ -1,10 +1,9 @@
-import type { Locator } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { QueuedExecution } from '@e2e/fixtures/queuedExecutionFixture'
 import { queuedExecutionFixture as test } from '@e2e/fixtures/queuedExecutionFixture'
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
+import type { Locator } from '@playwright/test'
 
 const GLSL_NODE_ID = '1'
 const GLSL_NODE_TITLE = 'GLSL Shader'

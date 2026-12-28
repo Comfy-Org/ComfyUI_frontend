@@ -4,31 +4,30 @@ import {
   mint,
   nodesMap,
 } from '@comfyorg/comfy-multi-player'
-import { fromPartial } from '@total-typescript/shoehorn'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { assert } from '@/base/assert'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
-import { LiveGraphApplier } from './liveGraphApplier'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
-import { toWorkflowJson } from './__fixtures__/workflowJson'
+import { LiveGraphApplier } from './liveGraphApplier'
 
 class TestSource extends LGraphNode {
   static override title = 'Test Source'

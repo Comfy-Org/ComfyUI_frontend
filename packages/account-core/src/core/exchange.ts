@@ -10,7 +10,6 @@
 import { zExchangeTokenResponse } from '@comfyorg/ingest-types/zod'
 
 import { clockSkewMs } from './serverClock'
-import { isSsoRequiredRefusal, ssoRequiredOrganizationId } from './ssoRequired'
 import type {
   AccountCredential,
   AccountUser,
@@ -19,6 +18,7 @@ import type {
   SessionFailure,
   SessionResult,
 } from './sessionContracts'
+import { isSsoRequiredRefusal, ssoRequiredOrganizationId } from './ssoRequired'
 
 export const CredentialResponseSchema = zExchangeTokenResponse
 

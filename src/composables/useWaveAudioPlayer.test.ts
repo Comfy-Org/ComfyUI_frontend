@@ -1,13 +1,14 @@
-import { fromAny } from '@total-typescript/shoehorn'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
 import { useMediaControls } from '@vueuse/core'
-import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
 
-import { useWaveAudioPlayer } from './useWaveAudioPlayer'
 import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { api } from '@/scripts/api'
+
+import { useWaveAudioPlayer } from './useWaveAudioPlayer'
 
 vi.mock(import('@vueuse/core'), { spy: true })
 

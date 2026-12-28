@@ -1,19 +1,17 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import Card from '@comfyorg/design-system/card/Card'
+import { formatCreditsRangeValue } from '@comfyorg/shared-frontend-utils/nodePricing'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useTelemetry } from '@comfyorg/telemetry'
-
-import { formatCreditsRangeValue } from '@comfyorg/shared-frontend-utils/nodePricing'
-
-import type { RunApprovalPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   agentBoundWorkflowActiveKey,
   agentBoundWorkflowIdKey,
 } from '@/workbench/extensions/agent/components/agent/agentBoundWorkflowId'
 import { useRunCostEstimate } from '@/workbench/extensions/agent/composables/useRunCostEstimate'
+import type { RunApprovalPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 const { part, answering = false } = defineProps<{
   part: RunApprovalPart

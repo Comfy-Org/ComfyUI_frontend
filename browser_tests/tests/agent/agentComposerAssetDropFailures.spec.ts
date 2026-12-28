@@ -1,14 +1,13 @@
+import {
+  agentTest as test,
+  bootAgentApp,
+} from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import {
-  agentTest as test,
-  bootAgentApp,
-} from '@e2e/fixtures/agentPanelFixture'
 
 const MISSING_OUTPUT = 'ComfyUI_missing_00001_.png'
 const MISSING_OUTPUT_URI = `/api/view?filename=${MISSING_OUTPUT}&type=output`

@@ -6,13 +6,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
-import { sessionBillingScopeSource } from './billingScope'
-import type {
-  BillingHttpResponse,
-  BillingResult,
-  BillingTransport,
-} from './billingContracts'
-import { createPaymentMethodsReader } from './paymentMethods'
+
 import {
   authenticated,
   credential,
@@ -21,6 +15,13 @@ import {
   httpStatus,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
+import type {
+  BillingHttpResponse,
+  BillingResult,
+  BillingTransport,
+} from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
+import { createPaymentMethodsReader } from './paymentMethods'
 
 function fakeSession(snapshot: SessionSnapshot = authenticated(credential())) {
   const fake: SessionFake = {

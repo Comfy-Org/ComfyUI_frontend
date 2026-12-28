@@ -20,6 +20,8 @@ import {
   unsavedWorkflows,
 } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackProjectSwitched } from '@/platform/workspace/projects/projectsTelemetry'
 import {
   applyRecoveryMarks,
   clearAllUnrecoveredDraftPaths,
@@ -29,8 +31,6 @@ import {
   setProjectSwitching,
 } from '@/platform/workspace/projects/projectSwitchState'
 import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { trackProjectSwitched } from '@/platform/workspace/projects/projectsTelemetry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useApp } from '@/scripts/appInstance'
 import { isAbortError } from '@/utils/typeGuardUtil'

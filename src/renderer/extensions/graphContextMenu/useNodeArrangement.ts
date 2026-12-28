@@ -1,10 +1,10 @@
+import type { Axis } from '@comfyorg/graph-model/arrange/arrange'
+import type { RectSide as Direction } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { RectSide as Direction } from '@comfyorg/shared-frontend-utils/geometry'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { alignNodes, distributeNodes } from '@/lib/litegraph/src/utils/arrange'
-import type { Axis } from '@comfyorg/graph-model/arrange/arrange'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 

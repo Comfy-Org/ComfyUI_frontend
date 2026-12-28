@@ -1,10 +1,9 @@
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-
 import {
   AUTH_INIT_TIMEOUT_MS,
   FETCH_RESPONSE_HEADERS_TIMEOUT_MS,
 } from '@comfyorg/api-client/apiTimeouts'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
 /**
  * A 401 remint, which runs BETWEEN the two response-headers timers: `api.ts`

@@ -1,5 +1,5 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { agentPanelMissingExportTest as test } from '@e2e/fixtures/agentPanelMissingExportFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
   'Cloud startup without the Agent panel registration export',

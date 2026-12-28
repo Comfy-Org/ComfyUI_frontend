@@ -127,10 +127,11 @@
 </template>
 
 <script setup lang="ts">
+import type { AssetMetadata } from '@comfyorg/assets-core/schema'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { AssetMetadata } from '@comfyorg/assets-core/schema'
+
 import type { UploadModelTypeMismatch } from '@/platform/assets/types/modelImport'
 
 const { typeMismatch } = defineProps<{

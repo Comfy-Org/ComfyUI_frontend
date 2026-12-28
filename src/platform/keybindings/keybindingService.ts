@@ -1,17 +1,17 @@
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
+import { zKeybinding } from '@comfyorg/keybindings/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { isCloud } from '@/platform/distribution/types'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { isModalOpen } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
 import { consultEscapeOverride } from './escapeOverride'
-import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
-import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
-import { zKeybinding } from '@comfyorg/keybindings/types'
 
 function readSavedBindings(saved: unknown[]) {
   const valid = saved.flatMap((entry) => {

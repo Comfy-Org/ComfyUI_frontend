@@ -1,5 +1,5 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 
 // FRONT-4417: https://linear.app/comfyorg/issue/FRONT-4417
 test.describe(

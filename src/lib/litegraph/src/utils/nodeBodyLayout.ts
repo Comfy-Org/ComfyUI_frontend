@@ -1,4 +1,5 @@
 import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
+
 import { distributeSpace } from './spaceDistribution'
 
 interface PlacedRow {

@@ -72,10 +72,10 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 

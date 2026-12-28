@@ -2,10 +2,6 @@ import type { ZodError, z } from 'zod'
 
 import { transformInputSpecV1ToV2 } from '#/migration'
 import type {
-  InputSpec as InputSpecV2,
-  OutputSpec as OutputSpecV2,
-} from '#/schemas/nodeDefSchemaV2'
-import type {
   ComfyInputsSpec,
   DynamicControlType,
 } from '#/schemas/nodeDefSchema'
@@ -17,6 +13,10 @@ import {
   zDynamicGroupInputSpec,
   zMatchTypeOptions,
 } from '#/schemas/nodeDefSchema'
+import type {
+  InputSpec as InputSpecV2,
+  OutputSpec as OutputSpecV2,
+} from '#/schemas/nodeDefSchemaV2'
 
 interface DynamicControl {
   nestedInputs: (spec: InputSpecV2) => ComfyInputsSpec[]

@@ -2,10 +2,9 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-
 import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { api } from '@/scripts/api'
 
 const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 

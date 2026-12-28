@@ -101,6 +101,18 @@
 </template>
 
 <script setup lang="ts">
+import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
+import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import { useSelectSearch } from '@comfyorg/design-system/lib/select/useSelectSearch'
+import {
+  selectContentClass,
+  selectDropdownClass,
+  selectEmptyMessageClass,
+  selectItemVariants,
+  selectTriggerVariants,
+  stopEscapeToDocument,
+} from '@comfyorg/design-system/select.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 import { unrefElement } from '@vueuse/core'
 import {
@@ -118,19 +130,6 @@ import {
 } from 'reka-ui'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { StyleValue } from 'vue'
-
-import {
-  selectContentClass,
-  selectDropdownClass,
-  selectEmptyMessageClass,
-  selectItemVariants,
-  selectTriggerVariants,
-  stopEscapeToDocument,
-} from '@comfyorg/design-system/select.variants'
-import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import { useSelectSearch } from '@comfyorg/design-system/lib/select/useSelectSearch'
-import { useAttrsClass } from '@comfyorg/design-system/lib/composables/useAttrsClass'
-import { usePopoverSizing } from '@comfyorg/design-system/lib/composables/usePopoverSizing'
 
 defineOptions({ inheritAttrs: false })
 

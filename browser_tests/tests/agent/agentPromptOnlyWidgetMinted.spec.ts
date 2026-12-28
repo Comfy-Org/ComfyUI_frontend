@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import { AgentNonValueWidgetRig } from '@e2e/fixtures/agentNonValueWidgetRig'
+import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 import {
   PROMPT_ONLY_EDITED_SEED,
   promptOnlyWidgetRigConfig,
 } from '@e2e/fixtures/data/agent/promptOnlyWidget'
-import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent CRDT: prompt-only widget values mint into the shared document',

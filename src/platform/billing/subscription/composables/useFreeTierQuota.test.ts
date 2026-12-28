@@ -3,6 +3,7 @@ import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+
 import { useFreeTierQuota } from './useFreeTierQuota'
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))

@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { desktopWorkflowRelayFixture as test } from '@e2e/fixtures/desktopWorkflowRelayFixture'
+import { expect } from '@playwright/test'
 
 test.use({ trace: 'off' })
 

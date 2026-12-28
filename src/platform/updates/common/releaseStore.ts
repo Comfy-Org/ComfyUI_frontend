@@ -1,13 +1,12 @@
 import { useTelemetry } from '@comfyorg/telemetry'
-import { until } from '@vueuse/core'
-import { defineStore } from 'pinia'
-import { compare, valid } from 'semver'
-import { computed, ref } from 'vue'
-
 import type {
   VersionUpdateSurface,
   VersionUpdateSurfaceAction,
 } from '@comfyorg/telemetry/types'
+import { until } from '@vueuse/core'
+import { defineStore } from 'pinia'
+import { compare, valid } from 'semver'
+import { computed, ref } from 'vue'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'

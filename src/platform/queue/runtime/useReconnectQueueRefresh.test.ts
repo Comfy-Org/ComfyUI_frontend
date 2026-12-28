@@ -1,10 +1,10 @@
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useReconnectQueueRefresh } from '@/platform/queue/runtime/useReconnectQueueRefresh'
-import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
 function makeJob(id: string, status: JobListItem['status']): JobListItem {
   return {

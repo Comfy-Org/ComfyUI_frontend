@@ -1,4 +1,5 @@
 import type { BudgetCapDeniedReason } from '@comfyorg/account-core/billing'
+import type { PromptError } from '@comfyorg/api-client/types'
 import { isPlainObject } from 'es-toolkit'
 
 import {
@@ -9,8 +10,6 @@ import {
   SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID,
   WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID,
 } from './catalogIds'
-import type { PromptError } from '@comfyorg/api-client/types'
-
 import type { RuntimeErrorInfo } from './runtimeErrorMatcher'
 import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 

@@ -1,15 +1,14 @@
+import {
+  combineAbortSignals,
+  createTimeoutSignal,
+} from '@comfyorg/api-client/abortSignal'
+import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import type {
   AxiosAdapter,
   AxiosResponse,
   InternalAxiosRequestConfig,
 } from 'axios'
 import axios, { AxiosError } from 'axios'
-
-import {
-  combineAbortSignals,
-  createTimeoutSignal,
-} from '@comfyorg/api-client/abortSignal'
-import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 
 function requestHeaders({ headers }: InternalAxiosRequestConfig): Headers {
   const result = new Headers()

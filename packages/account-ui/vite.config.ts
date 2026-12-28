@@ -1,8 +1,8 @@
-import vue from '@vitejs/plugin-vue'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
 
 import { definePublishedPackageConfig } from '@comfyorg/published-package-build'
+import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vite'
 
 /**
  * Vue, VueUse, Reka and the sibling packages resolve from the consumer's

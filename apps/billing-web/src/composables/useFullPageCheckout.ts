@@ -1,17 +1,3 @@
-import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
-import {
-  tryOnScopeDispose,
-  useEventListener,
-  useIntervalFn,
-} from '@vueuse/core'
-import { computed, nextTick, shallowReadonly, shallowRef, watch } from 'vue'
-
-import {
-  useBillingClient,
-  useCheckout,
-  usePaymentMethods,
-} from '@comfyorg/account-ui/billing'
-import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type {
   BillingOperationState,
   BillingResult,
@@ -27,8 +13,23 @@ import {
   matchesServerCode,
   unwrapServerCode,
 } from '@comfyorg/account-core/billing'
+import {
+  useBillingClient,
+  useCheckout,
+  usePaymentMethods,
+} from '@comfyorg/account-ui/billing'
+import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type { BillingEntry } from '@comfyorg/billing-contract'
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
+import {
+  tryOnScopeDispose,
+  useEventListener,
+  useIntervalFn,
+} from '@vueuse/core'
+import { computed, nextTick, shallowReadonly, shallowRef, watch } from 'vue'
 
+import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
+import { methodKindOf } from '@/checkout/checkoutJourney'
 import type {
   CheckoutPage,
   CheckoutPageEvent,
@@ -51,44 +52,42 @@ import {
   railAcceptsPay,
   reduceCheckoutPage,
 } from '@/checkout/checkoutPage'
-import { createNamedSignup } from '@/checkout/namedSignup'
-import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
-import {
-  cancellationSettled,
-  useUnsettledCancellation,
-} from '@/checkout/unsettledCancellation'
-import { methodKindOf } from '@/checkout/checkoutJourney'
 import { endingOf } from '@/checkout/endingScreen'
-import { platformPlansUrl } from '@/checkout/platformLinks'
+import { createNamedSignup } from '@/checkout/namedSignup'
 import { createOperationChannel } from '@/checkout/operationChannel'
-import {
-  createAutoApplyClaim,
-  autoAppliesCode,
-} from '@/checkout/promoAutoApply'
-import type { PromoRemoval } from '@/checkout/promoMemory'
-import { promoEntryLive, promoRejectionOf } from '@/checkout/promoEntry'
-import {
-  checkoutIdentity,
-  createPromoMemory,
-  createPromoRemoval,
-} from '@/checkout/promoMemory'
 import type { PayVerdict } from '@/checkout/payVerdict'
 import {
   outcomeFor,
   payVerdictOf,
   reconciledEvent,
 } from '@/checkout/payVerdict'
+import { platformPlansUrl } from '@/checkout/platformLinks'
+import {
+  createAutoApplyClaim,
+  autoAppliesCode,
+} from '@/checkout/promoAutoApply'
+import { promoEntryLive, promoRejectionOf } from '@/checkout/promoEntry'
+import type { PromoRemoval } from '@/checkout/promoMemory'
+import {
+  checkoutIdentity,
+  createPromoMemory,
+  createPromoRemoval,
+} from '@/checkout/promoMemory'
 import {
   buildSubscribeRequest,
   checkoutReturnUrl,
 } from '@/checkout/subscribeRequest'
 import { requiresSubscriptionTax } from '@/checkout/subscriptionTax'
 import { acceptsPromoCode } from '@/checkout/summaryLedger'
+import {
+  cancellationSettled,
+  useUnsettledCancellation,
+} from '@/checkout/unsettledCancellation'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
-import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useCheckoutPromo } from '@/composables/useCheckoutPromo'
+import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import {
   awaitPlanChangeCardChoice,
   awaitServedPromotion,
@@ -99,11 +98,11 @@ import { useBillingEntry } from '@/entry/billingEntry'
 import type { BillingEntryState } from '@/entry/billingEntry'
 import { useBilledScope } from '@/session/billingWebAuth'
 import { createDeferredStripeChallengePort } from '@/session/stripeChallengePort'
+import { reportBillingWebError } from '@/telemetry/rum'
 import {
   checkoutAttemptOf,
   createSubscriptionCheckoutTelemetry,
 } from '@/telemetry/subscriptionCheckoutTelemetry'
-import { reportBillingWebError } from '@/telemetry/rum'
 
 /**
  * What Pay charges: a new method's token, a saved method, or the method on

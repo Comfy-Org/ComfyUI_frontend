@@ -1,25 +1,24 @@
 import type {
+  PointTuple as Point,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
+
+import type {
   LGraphConfig,
   LGraphExtra,
   SubgraphId,
   IGraphGroupFlags,
   LiteGraphGlobal,
 } from './entityRegistry'
-import type { UUID } from './uuid'
-import type { LinkPresentation } from './linkPresentation'
-
-import type { NodeProperty } from './nodeProperty'
-import type { SerializedNodeId } from './nodeId'
-
-import type { FloatingRerouteSlot } from './rerouteChain'
-import type { Dictionary, INodeFlags, INodeSlot, ISlotType } from './interfaces'
-import type {
-  PointTuple as Point,
-  SizeTuple as Size,
-} from '@comfyorg/shared-frontend-utils/geometry'
-import type { INodeInputSlot, INodeOutputSlot } from './slots'
 import type { RenderShape } from './globalEnums'
+import type { Dictionary, INodeFlags, INodeSlot, ISlotType } from './interfaces'
+import type { LinkPresentation } from './linkPresentation'
+import type { SerializedNodeId } from './nodeId'
+import type { NodeProperty } from './nodeProperty'
+import type { FloatingRerouteSlot } from './rerouteChain'
 import type { SerializedLLinkArray } from './serialisedLinkTuple'
+import type { INodeInputSlot, INodeOutputSlot } from './slots'
+import type { UUID } from './uuid'
 import type { TWidgetValue } from './widgets'
 
 export type RendererType = 'LG' | 'Vue' | 'Vue-corrected'

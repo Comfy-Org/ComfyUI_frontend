@@ -1,10 +1,10 @@
 import { isEqual } from 'es-toolkit/compat'
 
+import type { WorkflowStore } from '@/platform/workflow/management/stores/workflowStoreTypes'
 import type { DraftEvictionPolicy } from '@/platform/workflow/persistence/base/draftCacheV2'
 import { readOpenPaths } from '@/platform/workflow/persistence/base/storageIO'
 import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
-import type { WorkflowStore } from '@/platform/workflow/management/stores/workflowStoreTypes'
 
 /** A draft is redundant only when its stored content equals the loaded, unmodified saved file. */
 export function createDraftEvictionPolicy(

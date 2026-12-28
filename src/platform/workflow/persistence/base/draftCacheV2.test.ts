@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DraftIndexV2 } from './draftTypes'
 import {
   adoptContendedSlot,
   createEmptyIndex,
@@ -15,6 +14,7 @@ import {
   touchOrder,
   upsertEntry,
 } from './draftCacheV2'
+import type { DraftIndexV2 } from './draftTypes'
 import { hashPath } from './hashUtil'
 
 describe('draftCacheV2', () => {

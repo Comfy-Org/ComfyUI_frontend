@@ -88,17 +88,17 @@ https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c6830
 </template>
 
 <script setup lang="ts">
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { cn } from '@comfyorg/tailwind-utils'
 import { truncate, zip } from 'es-toolkit/compat'
 import { computed } from 'vue'
 
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
-import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
-import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { flattenInputSpecs } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import { useWidgetStore } from '@/stores/widgetStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
+import { useWidgetStore } from '@/stores/widgetStore'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 const { nodeDef, position = 'absolute' } = defineProps<{

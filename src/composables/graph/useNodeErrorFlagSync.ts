@@ -1,9 +1,9 @@
+import type { NodeError } from '@comfyorg/api-client/types'
+import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 import { computed, watch } from 'vue'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { NodeError } from '@comfyorg/api-client/types'
-import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 import { hasErrorForSlot } from '@/utils/executionErrorUtil'
 import { forEachNode, getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 

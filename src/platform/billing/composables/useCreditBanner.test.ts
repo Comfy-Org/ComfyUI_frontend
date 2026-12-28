@@ -1,33 +1,31 @@
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
 import type { SkippedAutoReload } from '@comfyorg/ingest-types'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json'
+import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
+import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
+import { canManageBillingFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import type {
   BalanceInfo,
   SubscriptionInfo,
 } from '@/platform/billing/composables/types'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import enMessages from '@/locales/en/main.json'
-import { canManageBillingFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
 import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-
-import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
-import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
 
 const open = vi.fn()
 const telemetry = vi.mockObject(new TelemetryRegistry())

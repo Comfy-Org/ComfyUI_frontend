@@ -1,8 +1,13 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { EffectScope, shallowRef } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EffectScope, shallowRef } from 'vue'
 
 import {
   emitGraphIntent,
@@ -13,25 +18,19 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { emitGraphRestored } from '@/scripts/graphRestore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
-import { workflowsHoldingNode } from './composables/agent/useAgentWorkflowContext'
-import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
-import type { GraphOperation } from './crdt/graphOperations'
-import type { AgentFollowerSession } from './crdt/useAgentCrdtFollower'
 import type { AgentPanelOpMinterInputs } from './agentPageOpMinter'
 import {
   destroyAgentPageOpMinters,
   retainDocOpMinterForPage,
 } from './agentPageOpMinter'
+import { workflowsHoldingNode } from './composables/agent/useAgentWorkflowContext'
+import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
+import type { GraphOperation } from './crdt/graphOperations'
+import type { AgentFollowerSession } from './crdt/useAgentCrdtFollower'
 
 const VISIBLE_WORKFLOW_ID = 'visible-workflow'
 

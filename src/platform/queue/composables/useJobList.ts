@@ -1,16 +1,29 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { refDebounced } from '@vueuse/core'
 import { orderBy } from 'es-toolkit/array'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isCloud } from '@/platform/distribution/types'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useJobPreviewStore } from '@/stores/jobPreviewStore'
+import type { JobTab } from '@/platform/queue/composables/jobTabs'
+import {
+  buildJobDisplay,
+  isActiveJobState,
+  jobStateFromTask,
+  withDeploymentBuildName,
+} from '@/platform/queue/presentation/queueDisplay'
+import type {
+  JobState,
+  JobGroup,
+  JobListItem,
+  JobSortMode,
+} from '@/platform/queue/presentation/queueDisplay'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import type { JobModelDownload } from '@/platform/queue/stores/jobModelDownloadStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 import {
   dateKey,
   formatClockTime,
@@ -20,21 +33,6 @@ import {
 } from '@/utils/dateTimeUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { clampPercentInt } from '@/utils/numberUtil'
-import {
-  buildJobDisplay,
-  isActiveJobState,
-  jobStateFromTask,
-  withDeploymentBuildName,
-} from '@/platform/queue/presentation/queueDisplay'
-
-import type { JobTab } from '@/platform/queue/composables/jobTabs'
-
-import type {
-  JobState,
-  JobGroup,
-  JobListItem,
-  JobSortMode,
-} from '@/platform/queue/presentation/queueDisplay'
 const ADDED_HINT_DURATION_MS = 3000
 const toPercent = (fraction: number) =>
   clampPercentInt(Math.round(fraction * 100))

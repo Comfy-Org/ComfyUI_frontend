@@ -2,12 +2,12 @@ import { FirebaseError } from 'firebase/app'
 import { AuthErrorCodes } from 'firebase/auth'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import type { ErrorRecoveryStrategy } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
-import { useDialogService } from '@/services/dialogService'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useDialogService } from '@/services/dialogService'
 
 /**
  * Password update with recovery from Firebase auth/requires-recent-login:

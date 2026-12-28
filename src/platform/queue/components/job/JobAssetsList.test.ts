@@ -1,18 +1,18 @@
+import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access -- stubs lack ARIA roles; data attributes for props */
 /* oxlint-disable testing-library/prefer-user-event -- fireEvent needed: fake timers require fireEvent for mouseEnter/mouseLeave */
 import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import './testUtils/mockTanstackVirtualizer'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   JobGroup,
   JobListItem,
 } from '@/platform/queue/presentation/queueDisplay'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'

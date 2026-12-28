@@ -1,9 +1,3 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
-import { createI18n } from 'vue-i18n'
-
 import type {
   PlanCheckoutBanner,
   PlanNotStartedBanner,
@@ -12,6 +6,11 @@ import {
   BillingBanner,
   planCheckoutBannerView,
 } from '@comfyorg/account-ui/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
 

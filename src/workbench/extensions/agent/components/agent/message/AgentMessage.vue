@@ -16,19 +16,19 @@ import {
   askIdOf,
   isOpenAskPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
-import { classifyTurnWaitReason } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
-import { htmlReplyAssets } from '@/workbench/extensions/agent/utils/replyAssets'
-
-import AgentMessageGroup from './AgentMessageGroup.vue'
-import MessageFeedback from './MessageFeedback.vue'
-import type { AgentMessageGroup as Group } from './agentMessageGroup'
-import { groupMessageParts } from './agentMessageGroup'
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
   AgentPaywallPresentation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+import { classifyTurnWaitReason } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
 import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
+import { htmlReplyAssets } from '@/workbench/extensions/agent/utils/replyAssets'
+
+import type { AgentMessageGroup as Group } from './agentMessageGroup'
+import { groupMessageParts } from './agentMessageGroup'
+import AgentMessageGroup from './AgentMessageGroup.vue'
+import MessageFeedback from './MessageFeedback.vue'
 
 const {
   message,

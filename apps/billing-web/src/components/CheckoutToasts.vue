@@ -41,15 +41,14 @@
 </template>
 
 <script setup lang="ts">
-import { ToastProvider } from 'reka-ui'
-import { useI18n } from 'vue-i18n'
-
 import ToastClose from '@comfyorg/design-system/toast/ToastClose'
 import ToastDescription from '@comfyorg/design-system/toast/ToastDescription'
 import ToastRoot from '@comfyorg/design-system/toast/ToastRoot'
 import ToastTitle from '@comfyorg/design-system/toast/ToastTitle'
 import ToastViewport from '@comfyorg/design-system/toast/ToastViewport'
 import { cn } from '@comfyorg/tailwind-utils'
+import { ToastProvider } from 'reka-ui'
+import { useI18n } from 'vue-i18n'
 
 export interface CheckoutToastItem {
   readonly key: string

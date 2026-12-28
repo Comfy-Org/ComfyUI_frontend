@@ -1,10 +1,10 @@
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, test } from 'vitest'
 import { effect, stop } from 'vue'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { setOutputName } from '@/core/graph/namedOutputs/namedOutputs'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
 

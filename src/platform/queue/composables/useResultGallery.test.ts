@@ -4,13 +4,14 @@ vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 vi.mock(import('@/services/hdrViewerService'))
 vi.mock(import('@/scripts/api'))
 
-import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
-import { openHdrViewer } from '@/services/hdrViewerService'
-import type { JobListItem as JobListViewItem } from '@/platform/queue/presentation/queueDisplay'
 import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+
+import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
+import type { JobListItem as JobListViewItem } from '@/platform/queue/presentation/queueDisplay'
 import { api } from '@/scripts/api'
+import { openHdrViewer } from '@/services/hdrViewerService'
 
 const createResultItem = (
   url: string,

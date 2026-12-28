@@ -66,9 +66,11 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import {
   getWidgetState,
   getWidgetTextareaAttributes,
@@ -76,18 +78,16 @@ import {
   isWidgetReadOnly,
   useSetWidgetValue,
 } from '@/composables/graph/widgetValue'
-import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
-import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
+import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { isLGraphNode } from '@/utils/litegraphUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const promptPanelStore = usePromptPanelStore()
 const propertiesPanelStore = usePropertiesPanelStore()

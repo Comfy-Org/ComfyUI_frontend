@@ -224,17 +224,17 @@
 </template>
 
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   OAuthApiError,
   fetchOAuthConsentChallenge,
@@ -248,14 +248,14 @@ import type {
   OAuthConsentChallenge,
   OAuthWorkspace,
 } from '@/platform/cloud/oauth/oauthApi'
+import OAuthConsentAccountRow from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
+import OAuthConsentAccountSignIn from '@/platform/cloud/oauth/OAuthConsentAccountSignIn.vue'
+import OAuthConsentAppIcons from '@/platform/cloud/oauth/OAuthConsentAppIcons.vue'
 import {
   clearOAuthRequestId,
   getOAuthRequestId,
   isOAuthRequestId,
 } from '@/platform/cloud/oauth/oauthState'
-import OAuthConsentAccountRow from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
-import OAuthConsentAccountSignIn from '@/platform/cloud/oauth/OAuthConsentAccountSignIn.vue'
-import OAuthConsentAppIcons from '@/platform/cloud/oauth/OAuthConsentAppIcons.vue'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 
 const { initialChallenge } = defineProps<{

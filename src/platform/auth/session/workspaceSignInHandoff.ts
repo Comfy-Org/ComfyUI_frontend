@@ -13,10 +13,10 @@ import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
-import { api } from '@/scripts/api'
 import { clearInteractiveSignIn } from '@/platform/auth/session/interactiveSignInMarker'
 import { isSsoSession } from '@/platform/auth/session/ssoReentryStorage'
 import { withSafeExtensionBootPath } from '@/platform/customNodes/safeExtensionBoot'
+import { api } from '@/scripts/api'
 
 const START_PARAM = 'workspace_sign_in'
 const ACCOUNT_CHOICE_KEY = 'Comfy.WorkspaceSignIn.AccountChoice'

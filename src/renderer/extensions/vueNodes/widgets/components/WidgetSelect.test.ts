@@ -1,15 +1,3 @@
-import { getActivePinia } from 'pinia'
-import { render, screen, fireEvent, within } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
-import { defineComponent } from 'vue'
-import { createI18n } from 'vue-i18n'
-
-import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { assetService } from '@/platform/assets/services/assetService'
-import WidgetSelect from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'
-import { app } from '@/scripts/app'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
 import {
   toOwningGraphId,
   toRootGraphId,
@@ -17,6 +5,19 @@ import {
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { render, screen, fireEvent, within } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { assetService } from '@/platform/assets/services/assetService'
+import WidgetSelect from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'
+import { app } from '@/scripts/app'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
+
 import { addControlledWidget } from './controlledWidgetFixture'
 import { registerTestWidget } from './widgetTestUtils'
 

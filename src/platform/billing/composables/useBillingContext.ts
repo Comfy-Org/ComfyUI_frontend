@@ -1,29 +1,30 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
-
-import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
-import { useErrorHandling } from '@/composables/useErrorHandling'
-import { t } from '@/i18n'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
-import { createSharedComposable, until, useDebounceFn } from '@vueuse/core'
-
-import {
-  KEY_TO_TIER,
-  getTierFeatures,
-} from '@/platform/billing/subscription/constants/tierPricing'
-import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
-import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
-import { isCloud } from '@/platform/distribution/types'
 import type {
   PreviewSubscribeOptions,
   SubscribeOptions,
 } from '@comfyorg/billing-core'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { createSharedComposable, until, useDebounceFn } from '@vueuse/core'
+import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
+
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { t } from '@/i18n'
 import {
   onBillingRefresh,
   provideCheckoutOperationReader,
 } from '@/platform/billing/billingRefresh'
 import type { BillingRefreshScope } from '@/platform/billing/billingRefresh'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
+import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
+import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
+import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
+import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
+import {
+  KEY_TO_TIER,
+  getTierFeatures,
+} from '@/platform/billing/subscription/constants/tierPricing'
+import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
+import { isCloud } from '@/platform/distribution/types'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
 
@@ -36,8 +37,6 @@ import type {
   SubscriptionInfo,
 } from './types'
 import { useBillingRouting } from './useBillingRouting'
-import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
-import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 
 // Legacy per-member team plans use a hyphenated `team-{tier}-{cycle}` slug; the
 // new credit-slider plan uses an underscore `team_per_credit_{cycle}` slug and

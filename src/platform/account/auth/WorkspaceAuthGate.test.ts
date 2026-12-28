@@ -1,22 +1,12 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import type { WebSession } from '@comfyorg/account-core/webSession'
 import type {
   WebSessionRequestScope,
   WebSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
-import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
-import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
   beforeEach,
@@ -29,15 +19,25 @@ import {
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import WorkspaceAuthGate from '@/platform/account/auth/WorkspaceAuthGate.vue'
+import {
+  stubAccountIdentityPort,
+  stubFirebaseAuthHarness,
+} from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import {
   forgetPaymentLinkWorkspace,
   isPaymentLinkWorkspaceRefused,
 } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import {
   clearPreservedQuery,
@@ -45,14 +45,10 @@ import {
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
+import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
-import {
-  stubAccountIdentityPort,
-  stubFirebaseAuthHarness,
-} from '@/platform/auth/__tests__/stubAccountIdentityPort'
-
-import WorkspaceAuthGate from '@/platform/account/auth/WorkspaceAuthGate.vue'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
 

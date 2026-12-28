@@ -1,3 +1,4 @@
+import type { WebSessionMode } from '@comfyorg/account-core/billing'
 /**
  * The one place billing-web decides, once per page load, whether it runs on
  * its own Firebase sign-in or on the shared web session
@@ -11,8 +12,6 @@
  */
 import type { ComputedRef } from 'vue'
 import { computed, shallowRef, watch } from 'vue'
-
-import type { WebSessionMode } from '@comfyorg/account-core/billing'
 
 import type { SignInPort } from '@/auth/useSignInController'
 import { sessionClientPort } from '@/auth/useSignInController'
@@ -32,7 +31,6 @@ import {
   liveHandoffSession,
   sessionTabStorage,
 } from '@/handoff/handoffTab'
-import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import type { BillingWebClient } from '@/session/billingWebClient'
 import {
   createBillingWebClient,
@@ -45,6 +43,7 @@ import {
   billingWebSessionPhase,
   useBillingWebSession,
 } from '@/session/billingWebSession'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import type { UnifiedBillingSession } from '@/session/unifiedBillingSession'
 import { createUnifiedBillingSession } from '@/session/unifiedBillingSession'
 import {

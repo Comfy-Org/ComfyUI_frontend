@@ -1,17 +1,17 @@
-import _ from 'es-toolkit/compat'
+import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
+import { useCanvasTransform } from '@comfyorg/mask-editor/useCanvasTransform'
 import { once } from 'es-toolkit'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+import _ from 'es-toolkit/compat'
 
+import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import { ComfyApp } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
-import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
-import { useCanvasTransform } from '@comfyorg/mask-editor/useCanvasTransform'
-import { isImageNode } from '@/utils/litegraphUtil'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import type { ComfyExtension } from '@/types/comfy'
+import { isImageNode } from '@/utils/litegraphUtil'
 
 function openMaskEditor(node: LGraphNode): void {
   if (!node.imgs?.length && node.previewMediaType !== 'image') {

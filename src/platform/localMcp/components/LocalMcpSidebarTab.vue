@@ -114,10 +114,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import type { LocalMcpClient } from '@comfyorg/telemetry/types'
+import { computed, onMounted, ref } from 'vue'
 
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'

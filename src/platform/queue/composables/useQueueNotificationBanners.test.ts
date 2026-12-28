@@ -1,14 +1,13 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { render } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { useQueueNotificationBanners } from '@/platform/queue/composables/useQueueNotificationBanners'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import { api as mockApi } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
 
 const apiEvents: EventTarget = mockApi
 

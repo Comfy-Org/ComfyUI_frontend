@@ -1,6 +1,8 @@
 import { captureMessage } from '@sentry/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
+
+// oxfmt-ignore
 import 'primeicons/primeicons.css'
 import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
@@ -17,36 +19,43 @@ import {
 } from '@/platform/remoteConfig/remoteConfigStore'
 import { reportAssertFailure } from '@/platform/telemetry/assertFailureReporter'
 import { reportFirebaseConfigSource } from '@/platform/telemetry/firebaseConfigSourceTelemetry'
+import { syncHostUserIdWithFirebaseAuth } from '@/platform/telemetry/hostUserIdSync'
 import { initSentry } from '@/platform/telemetry/initSentry'
 import {
   markStoresPending,
   markStoresReady,
 } from '@/platform/telemetry/storeReadiness'
-import { syncHostUserIdWithFirebaseAuth } from '@/platform/telemetry/hostUserIdSync'
+
+// oxfmt-ignore
 import '@/platform/telemetry/initErrorReporter'
 import { flushErrorReports } from '@comfyorg/telemetry/reportError'
+
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+
+// oxfmt-ignore
 import '@/lib/litegraph/public/css/litegraph.css'
-import { createAppRouter } from '@/router'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
+import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
+import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { isDesktop, isNightly } from '@/platform/distribution/types'
-import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
-import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { createToastId } from '@/types/toastId'
-import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
-import { api } from '@/scripts/api'
-import { useBootstrapStore } from '@/stores/bootstrapStore'
-import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
 import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
-
 import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
+import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
+import { createAppRouter } from '@/router'
+import { api } from '@/scripts/api'
+import { useBootstrapStore } from '@/stores/bootstrapStore'
+import { createToastId } from '@/types/toastId'
+
 import App from './App.vue'
-// Intentionally relative import to ensure the CSS is loaded in the right order (after litegraph.css)
+
+// oxfmt-ignore
 import './assets/css/style.css'
-import { i18n, syncDocumentLanguage, t } from './i18n'
 import { installTranslationSafeDomOps } from '@/base/dom/translationSafeDomOps'
+
+import { i18n, syncDocumentLanguage, t } from './i18n'
 
 const isCloud = __DISTRIBUTION__ === 'cloud'
 const hasHostTelemetryBridge = Boolean(window.__comfyDesktop2?.Telemetry)

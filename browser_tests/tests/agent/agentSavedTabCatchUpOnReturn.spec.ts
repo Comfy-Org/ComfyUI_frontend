@@ -1,10 +1,8 @@
-import { expect } from '@playwright/test'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
 import type { WorkflowListResponse } from '@comfyorg/ingest-types'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 // https://github.com/Comfy-Org/cloud/issues/21455#issuecomment-7403462366
 // Production sequence: the user saves workflow A, sends the first Agent turn

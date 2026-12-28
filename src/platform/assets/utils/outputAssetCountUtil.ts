@@ -1,6 +1,7 @@
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetType } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
 type SelectedJobOutputs = {

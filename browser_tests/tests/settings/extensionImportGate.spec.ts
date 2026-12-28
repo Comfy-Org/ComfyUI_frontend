@@ -1,5 +1,4 @@
 import type { GetExtensionsResponse } from '@comfyorg/ingest-types'
-
 import {
   comfyExpect as expect,
   comfyPageFixture as test,

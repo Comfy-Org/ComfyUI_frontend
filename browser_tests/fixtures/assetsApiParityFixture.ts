@@ -1,13 +1,11 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   STABLE_INPUT_IMAGE,
   STABLE_OUTPUT,
 } from '@e2e/fixtures/data/assetFixtures'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const outputAsset = {
   ...STABLE_OUTPUT,

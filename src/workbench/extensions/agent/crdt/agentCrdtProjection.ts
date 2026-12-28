@@ -1,9 +1,9 @@
 import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type * as Y from 'yjs'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
@@ -122,6 +122,8 @@ function hasFrameChanges(changes: FrameChanges): boolean {
     changes.interiorDeletes,
     changes.interiorAdds,
     changes.interiorLinkAdds,
+    changes.interiorLinkDeletes,
+    changes.interiorUnpairedDeletes,
     changes.groups,
   ]
   return collections.some((collection) => collection && collection.size > 0)

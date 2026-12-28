@@ -1,10 +1,3 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { ref } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-
-import type { Mock } from 'vitest'
-
 import type {
   BillingResult,
   PaymentMethodsSnapshot,
@@ -15,11 +8,16 @@ import type {
 } from '@comfyorg/account-core/billing'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import type { Mock } from 'vitest'
+import { ref } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
-import { createFakeBillingClient, previewOf } from '@/test/fakeBillingClient'
 import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
+import { createFakeBillingClient, previewOf } from '@/test/fakeBillingClient'
 import CheckoutView from '@/views/CheckoutView.vue'
 
 const CHECKOUT_PATH =

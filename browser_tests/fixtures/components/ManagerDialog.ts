@@ -1,8 +1,7 @@
-import type { Locator } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
+import type { Locator } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 export class ManagerDialog extends BaseDialog {
   public readonly infoPanel: Locator

@@ -1,8 +1,7 @@
+import { installDatadogRum } from '@comfyorg/telemetry/rumContext'
 import type { DatadogRum } from '@datadog/browser-rum'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { installDatadogRum } from '@comfyorg/telemetry/rumContext'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 

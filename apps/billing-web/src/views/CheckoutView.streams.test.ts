@@ -1,9 +1,3 @@
-import { datadogRum } from '@datadog/browser-rum'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { defineComponent, h, ref } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-
-import type { BillingStatusResponse } from '@comfyorg/ingest-types'
 import type { BillingSession } from '@comfyorg/account-core/billing'
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import {
@@ -11,6 +5,11 @@ import {
   disposeBillingClient,
 } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import type { BillingStatusResponse } from '@comfyorg/ingest-types'
+import { datadogRum } from '@datadog/browser-rum'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { defineComponent, h, ref } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'

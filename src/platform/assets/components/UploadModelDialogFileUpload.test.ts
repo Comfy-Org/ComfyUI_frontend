@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/vue'
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import {
   afterEach,
   beforeEach,
@@ -15,22 +16,20 @@ import { createI18n } from 'vue-i18n'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import koMessages from '@/locales/ko/main.json' with { type: 'json' }
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
-import { taskService } from '@/platform/tasks/services/taskService'
+import UploadModelDialog from '@/platform/assets/components/UploadModelDialog.vue'
 import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
 import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { taskService } from '@/platform/tasks/services/taskService'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDialogStore } from '@/stores/dialogStore'
-
-import UploadModelDialog from '@/platform/assets/components/UploadModelDialog.vue'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/scripts/api'))

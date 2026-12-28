@@ -34,15 +34,16 @@ import type {
   WebSessionFailure,
   WebSessionResult,
 } from '#/core/sessionContracts'
+
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
   BillingTransport,
 } from './billingContracts'
+import { readBillingErrorCode } from './billingErrorBody'
 import type { BillingScope, BillingScopeSource } from './billingScope'
 import { sameBillingScope } from './billingScope'
-import { readBillingErrorCode } from './billingErrorBody'
 import {
   DEFAULT_BILLING_TIMEOUT_MS,
   exchangeBillingRequest,

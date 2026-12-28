@@ -1,3 +1,4 @@
+import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { useEventListener } from '@vueuse/core'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -9,12 +10,11 @@ import {
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { t } from '@/i18n'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
-import type { ComfyApp } from '@/types/comfy'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import type { ComfyApp } from '@/types/comfy'
 import {
   isAudioNode,
   isImageNode,

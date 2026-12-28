@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { groupedHistoryTest as test } from '@e2e/fixtures/agentChatHistoryGroupedFixture'
 import {
   GROUPED_HISTORY_THREADS,
   GROUPED_HISTORY_WORKFLOWS,
 } from '@e2e/fixtures/data/agent/chatHistoryGrouped'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
   'Agent chat history grouped by workflow',

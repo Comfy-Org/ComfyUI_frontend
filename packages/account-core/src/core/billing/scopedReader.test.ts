@@ -7,21 +7,7 @@
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
-import type {
-  BillingHttpResponse,
-  BillingResult,
-  BillingTransport,
-} from './billingContracts'
-import type { BillingScopeSource } from './billingScope'
-import { sessionBillingScopeSource } from './billingScope'
-import { createAutoTopUpReader } from './autoTopUp'
-import { createCapabilitiesReader } from './capabilities'
-import { createCreditsReader } from './credits'
-import { createBillingEventsReader } from './events'
-import { createPaymentMethodsReader } from './paymentMethods'
-import { createPlansReader } from './plans'
-import type { ScopedReadOptions } from './scopedReader'
-import { createBillingStatusReader } from './status'
+
 import {
   authenticated,
   credential,
@@ -30,6 +16,21 @@ import {
   httpStatus,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
+import { createAutoTopUpReader } from './autoTopUp'
+import type {
+  BillingHttpResponse,
+  BillingResult,
+  BillingTransport,
+} from './billingContracts'
+import type { BillingScopeSource } from './billingScope'
+import { sessionBillingScopeSource } from './billingScope'
+import { createCapabilitiesReader } from './capabilities'
+import { createCreditsReader } from './credits'
+import { createBillingEventsReader } from './events'
+import { createPaymentMethodsReader } from './paymentMethods'
+import { createPlansReader } from './plans'
+import type { ScopedReadOptions } from './scopedReader'
+import { createBillingStatusReader } from './status'
 
 const SIGNED_OUT: SessionSnapshot = {
   phase: 'signed-out',

@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   denyWebStorage,
   webStorageIsDenied,
 } from '@e2e/fixtures/utils/denyWebStorage'
+import { expect } from '@playwright/test'
 
 test.describe('Web Storage denied to the document', { tag: '@smoke' }, () => {
   test('boots to a usable graph when only localStorage is denied', async ({

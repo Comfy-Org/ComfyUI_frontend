@@ -1,15 +1,14 @@
+import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { FirebaseError } from 'firebase/app'
 import { AuthErrorCodes } from 'firebase/auth'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
-
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useUpdatePassword } from '@/platform/auth/composables/useUpdatePassword'
-import { useDialogService } from '@/services/dialogService'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useDialogService } from '@/services/dialogService'
 
 vi.mock(import('@/platform/auth/composables/useAuthActions'))
 vi.mock(import('@/services/dialogService'))

@@ -1,5 +1,3 @@
-import { mergeTests } from '@playwright/test'
-
 import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
 import {
   comfyPageFixture,
@@ -8,6 +6,7 @@ import {
 import { modelImportProgressFixture } from '@e2e/fixtures/modelImportProgressFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, modelImportProgressFixture)
 

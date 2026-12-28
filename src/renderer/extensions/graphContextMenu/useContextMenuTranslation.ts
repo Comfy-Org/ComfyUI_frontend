@@ -1,4 +1,5 @@
 import { resolveNodeDefText, st, t, te } from '@/i18n'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import type {
   IContextMenuOptions,
@@ -6,7 +7,6 @@ import type {
   INodeInputSlot,
   IWidget,
 } from '@/lib/litegraph/src/litegraph'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   getCanvasRepairItems,

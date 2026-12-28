@@ -103,14 +103,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import WorkspaceSwitcherFlyoutFooter from '@/platform/account/components/WorkspaceSwitcherFlyoutFooter.vue'
 import { profileMenuPlanLabel } from '@/platform/account/components/profileMenuPlanLine'
+import WorkspaceSwitcherFlyoutFooter from '@/platform/account/components/WorkspaceSwitcherFlyoutFooter.vue'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { isCloud } from '@/platform/distribution/types'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'

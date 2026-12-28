@@ -79,12 +79,6 @@
 </template>
 
 <script setup lang="ts">
-import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
-import { computed, shallowRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useLongDate } from '@/platform/billing/composables/useLongDate'
-
-import Button from '@comfyorg/design-system/button/Button'
 import {
   PLAN_CONFIRM_CLOSED,
   reducePlanConfirm,
@@ -96,24 +90,30 @@ import type {
   BillingStatusBannerKind,
   CapabilityDenialReason,
 } from '@comfyorg/account-core/billing'
+import Button from '@comfyorg/design-system/button/Button'
+import { computed, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import BillingPlanConfirmDialog from '@/platform/billing/components/billingTab/BillingPlanConfirmDialog.vue'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
+import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import { useBillingBanner } from '@/platform/billing/composables/useBillingBanner'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useLongDate } from '@/platform/billing/composables/useLongDate'
+import { pausedBannerCopy } from '@/platform/billing/composables/usePausedBanner'
 import {
   isTopUpDeniedPastDue,
   usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
-import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
-import { pausedBannerCopy } from '@/platform/billing/composables/usePausedBanner'
 import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
+import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { useResubscribe } from '@/platform/billing/composables/useResubscribe'
 import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
 import { useWorkspaceTierLabel } from '@/platform/billing/composables/useWorkspaceTierLabel'
-import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
+import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 
 type BannerAction =
   | 'addCredits'

@@ -4552,7 +4552,7 @@ export const zLineageSource = z.object({
 })
 
 /**
- * Copies of the same file with the same owner and sources ("N copies of the same upload"). Carries no owner id.
+ * Copies of the same file with the same owner, sources and edit ("N copies of the same upload"). Carries no owner id.
  */
 export const zLineageGroup = z.object({
   asset_ids: z.array(z.uuid()),
@@ -5627,6 +5627,7 @@ export const zPromptRequest = z.object({
   partial_execution_targets: z.array(z.string()).optional(),
   prompt: z.record(z.string(), z.unknown()),
   workflow_id: z.string().optional(),
+  workflow_path: z.string().max(1024).optional(),
   workflow_version_id: z.string().optional(),
 })
 

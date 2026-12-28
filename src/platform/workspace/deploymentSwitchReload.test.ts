@@ -6,6 +6,7 @@ import {
   skipLeavePromptOnce,
   takeLeavePromptSkip,
 } from '@/platform/workflow/management/leavePrompt'
+
 import {
   hasPendingDeploymentSwitchProject,
   writeDeploymentSwitchProject,

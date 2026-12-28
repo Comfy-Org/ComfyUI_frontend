@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -8,6 +6,7 @@ import {
   getPromotedWidgetNames,
   getPromotedWidgetCount,
 } from '@e2e/fixtures/utils/promotedWidgets'
+import { expect } from '@playwright/test'
 
 async function expectPromotedWidgetNamesToContain(
   comfyPage: ComfyPage,

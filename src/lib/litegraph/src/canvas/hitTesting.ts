@@ -3,13 +3,12 @@ import type {
   LGraphCanvas,
   LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import { getSlotLayoutAtPoint } from '@/renderer/core/canvas/litegraph/slotCalculations'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-
 import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
 
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { Reroute } from '@/lib/litegraph/src/Reroute'
+import { getSlotLayoutAtPoint } from '@/renderer/core/canvas/litegraph/slotCalculations'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
 /**
  * Resolves the reroute under a canvas-space point, preferring the layout store

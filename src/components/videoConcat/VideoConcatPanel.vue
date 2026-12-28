@@ -80,18 +80,18 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import VideoConcatClipStrip from '@/components/videoConcat/VideoConcatClipStrip.vue'
 import VideoConcatPlaybackBar from '@/components/videoConcat/VideoConcatPlaybackBar.vue'
+import { useVideoEditFormats } from '@/composables/video/useVideoEditFormats'
 import { useSequencePlayback } from '@/composables/videoConcat/useSequencePlayback'
 import type {
   ClipMetadata,
   ConcatClip,
 } from '@/composables/videoConcat/useVideoConcatClips'
-import { useVideoEditFormats } from '@/composables/video/useVideoEditFormats'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { clips } = defineProps<{
   clips: ConcatClip[]

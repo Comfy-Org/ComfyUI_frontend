@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 /** Uploads a PNG to the backend's input folder, replacing any file with the same name. */
 export async function uploadInputImage(

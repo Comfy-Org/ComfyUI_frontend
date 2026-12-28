@@ -1,6 +1,7 @@
-import type { BalanceInfo } from '@/platform/billing/composables/types'
 import type { AutoReloadSettings, BillingStatus } from '@comfyorg/billing-core'
 import type { PeriodCreditGrant } from '@comfyorg/ingest-types'
+
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 import type { PlanRowState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 
 export interface CreditsCardFacts {

@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type { PendingBillingOperation } from '@comfyorg/account-core/billing'
 import { CheckoutTermsNote } from '@comfyorg/account-ui/billing/checkout'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { InlineOutcome, SubmitPhase } from '@/checkout/checkoutPage'
 import { isChallengeReopenable } from '@/checkout/checkoutPage'
 import { unbrokenDate } from '@/checkout/longDate'
 import { supportLinkFor, supportLinkWithCode } from '@/checkout/payVerdict'
-import { termsCopy } from '@/checkout/termsCopy'
 import type { PlanPurchase } from '@/checkout/summaryLedger'
+import { termsCopy } from '@/checkout/termsCopy'
 import CancelPaymentControl from '@/components/fullPage/CancelPaymentControl.vue'
 import InlineOutcomeCard from '@/components/fullPage/InlineOutcomeCard.vue'
 import type { KeepSubscriptionConsent } from '@/components/fullPage/KeepSubscriptionNotice.vue'

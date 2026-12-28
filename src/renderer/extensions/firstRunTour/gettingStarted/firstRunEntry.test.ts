@@ -1,29 +1,29 @@
-import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as VueUse from '@vueuse/core'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import {
   isFirstRunReplayRequested,
   requestOnboardingReplay,
 } from '@/platform/onboarding/onboardingReplay'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
 const mocks = vi.hoisted<{
   isCloud: boolean

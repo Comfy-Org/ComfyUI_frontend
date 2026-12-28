@@ -1,11 +1,10 @@
-import { render, screen } from '@testing-library/vue'
-import * as VueUse from '@vueuse/core'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import * as VueUse from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-
-import { fromPartial } from '@total-typescript/shoehorn'
 
 import { resolveSubjectModelFile } from '@/extensions/core/load3d/cameraInfo/subjectModelFile'
 import type { ComponentWidget } from '@/types/domWidget'

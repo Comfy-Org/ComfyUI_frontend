@@ -6,12 +6,14 @@ import {
   PROJECT_CREATE_BLOCKED_DIALOG_KEY,
   PROJECT_FORM_DIALOG_KEY,
 } from '@/platform/workspace/projects/projectDialogKeys'
+import { trackUpgradeClicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectUpgrade } from '@/platform/workspace/projects/useProjectUpgrade'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(
   import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
+vi.mock(import('@/platform/workspace/projects/projectsTelemetry'))
 
 const Content = defineComponent({ template: '<div />' })
 
@@ -35,7 +37,7 @@ describe('useProjectUpgrade', () => {
     showProjectDialog(PROJECT_FORM_DIALOG_KEY)
     showProjectDialog(PROJECT_CREATE_BLOCKED_DIALOG_KEY)
 
-    await useProjectUpgrade().openPlans()
+    await useProjectUpgrade().openPlans('blocked_dialog')
 
     expect(useDialogStore().dialogStack).toEqual([])
   })
@@ -43,7 +45,7 @@ describe('useProjectUpgrade', () => {
   it('leaves a dialog opened meanwhile under the same key', async () => {
     const original = showProjectDialog(PROJECT_FORM_DIALOG_KEY)
     const opened = pendingPlans()
-    const upgrade = useProjectUpgrade().openPlans()
+    const upgrade = useProjectUpgrade().openPlans('blocked_dialog')
 
     useDialogStore().closeDialog({ key: PROJECT_FORM_DIALOG_KEY })
     const replacement = showProjectDialog(PROJECT_FORM_DIALOG_KEY)
@@ -60,8 +62,22 @@ describe('useProjectUpgrade', () => {
       false,
     )
 
-    await useProjectUpgrade().openPlans()
+    await useProjectUpgrade().openPlans('blocked_dialog')
 
     expect(useDialogStore().dialogStack).toHaveLength(1)
+  })
+
+  it('records which surface asked for the plans and whether they opened', async () => {
+    vi.mocked(useSubscriptionDialog().showPricingTable)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+
+    await useProjectUpgrade().openPlans('limit_notice')
+    await useProjectUpgrade().openPlans('frozen_notice')
+
+    expect(vi.mocked(trackUpgradeClicked).mock.calls).toEqual([
+      ['limit_notice', 'opened'],
+      ['frozen_notice', 'unavailable'],
+    ])
   })
 })

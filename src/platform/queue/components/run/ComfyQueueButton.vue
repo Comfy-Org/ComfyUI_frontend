@@ -49,29 +49,29 @@
 </template>
 
 <script setup lang="ts">
+import ButtonGroup from '@comfyorg/design-system/button-group/ButtonGroup'
+import Button from '@comfyorg/design-system/button/Button'
+import TinyChevronIcon from '@comfyorg/design-system/icon/TinyChevronIcon'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { storeToRefs } from 'pinia'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BatchCountEdit from '@/platform/queue/components/run/BatchCountEdit.vue'
-import TinyChevronIcon from '@comfyorg/design-system/icon/TinyChevronIcon'
-import Button from '@comfyorg/design-system/button/Button'
-import ButtonGroup from '@comfyorg/design-system/button-group/ButtonGroup'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
 import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import type { UnreadyDeploymentReason } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
-import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import BatchCountEdit from '@/platform/queue/components/run/BatchCountEdit.vue'
 import {
   isInstantMode,
   isInstantRunningMode,
   useQueueSettingsStore,
 } from '@/platform/queue/stores/queueSettingsStore'
+import type { UnreadyDeploymentReason } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
+import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const workspaceStore = useWorkspaceStore()
 const { mode: queueMode, batchCount } = storeToRefs(useQueueSettingsStore())

@@ -2,14 +2,15 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
+
 import { createBalanceWatch } from './balanceWatch'
-import { sessionBillingScopeSource } from './billingScope'
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
   BillingTransport,
 } from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
 import { createCapabilitiesReader } from './capabilities'
 import { driveEmbeddedChallenge } from './challengeDriver'
 import { createCreditsReader } from './credits'

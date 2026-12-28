@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { cloudAppFixture } from '@e2e/fixtures/cloudAppFixture'
 import { AUTO_TOP_UP_OFF } from '@e2e/fixtures/data/autoTopUpAtCheckout'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -12,6 +10,7 @@ import {
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expectPlatformPlansOpened } from '@e2e/fixtures/utils/platformPlans'
+import { expect } from '@playwright/test'
 
 const test = cloudAppFixture.extend<{
   endedPlan: 'team-creator' | 'team-other-owner' | 'enterprise'

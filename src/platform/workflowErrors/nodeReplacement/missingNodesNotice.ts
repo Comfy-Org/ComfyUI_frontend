@@ -1,9 +1,10 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+
 import type {
   MissingNodeType,
   WorkflowOpening,
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 type MissingNodesNotice = (
   rootGraphId: RootGraphId,

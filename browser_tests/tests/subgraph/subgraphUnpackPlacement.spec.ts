@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   nodesOutsideViewport,
   overlappingNodePairs,
 } from '@e2e/fixtures/utils/nodeLayoutGeometry'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Subgraph unpack placement',

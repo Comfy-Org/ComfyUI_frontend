@@ -1,11 +1,10 @@
-import type { Page } from '@playwright/test'
-
-import { mockCloudComfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
+import { mockCloudComfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { DeleteAccountDialog } from '@e2e/fixtures/components/DeleteAccountDialog'
 import { DELETION_ACCEPTED } from '@e2e/fixtures/data/accountDeletion'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Page } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

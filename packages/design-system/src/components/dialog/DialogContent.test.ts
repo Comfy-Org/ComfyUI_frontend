@@ -1,11 +1,10 @@
+import Dialog from '@comfyorg/design-system/dialog/Dialog'
+import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-
-import Dialog from '@comfyorg/design-system/dialog/Dialog'
-import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 
 const TestDialog = defineComponent({
   components: { Dialog, DialogContent, DialogTitle },

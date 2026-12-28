@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import { useForwardProps } from 'reka-ui'
-
 import ColorPicker from '@comfyorg/design-system/color-picker/ColorPicker'
 import type { ColorPickerOptions } from '@comfyorg/design-system/lib/color-picker/types'
+import { useForwardProps } from 'reka-ui'
+import { useI18n } from 'vue-i18n'
 
 const { class: className, ...restProps } = defineProps<ColorPickerOptions>()
 const forwarded = useForwardProps(restProps)

@@ -1,25 +1,24 @@
 import type { PlanRowState } from '@comfyorg/account-core/billing'
-import type { BillingTopUpDenial } from '@comfyorg/billing-core'
 import type { PlanRequiredNote } from '@comfyorg/account-ui/billing'
-import { render, screen } from '@testing-library/vue'
+import type { BillingTopUpDenial } from '@comfyorg/billing-core'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
+import ProfileMenuCreditsFlyout from '@/platform/account/components/ProfileMenuCreditsFlyout.vue'
 import { useBillingPlanRow } from '@/platform/billing/components/billingTab/useBillingPlanRow'
-import type { BillingContext } from '@/platform/billing/composables/types'
 import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type { BillingContext } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
-
-import ProfileMenuCreditsFlyout from '@/platform/account/components/ProfileMenuCreditsFlyout.vue'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))

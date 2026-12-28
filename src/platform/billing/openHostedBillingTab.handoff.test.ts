@@ -1,12 +1,12 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import {
   clearCheckoutJourney,
   resolveCheckoutJourney,
 } from '@/platform/billing/utils/checkoutJourney'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import {
   disarmHostedBillingReturnRefresh,

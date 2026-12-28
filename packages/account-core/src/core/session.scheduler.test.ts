@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type {
-  AccountCredential,
-  AccountIdentity,
-  CrossTabRefreshPort,
-  ScheduledRefreshReport,
-  SessionClientOptions,
-  SessionSnapshot,
-} from './session'
 import {
   EXCHANGE_URL,
   NINETY_MINUTES_MS,
@@ -16,8 +8,16 @@ import {
   mintResponse,
   testUser,
 } from './__fixtures__/sessionFakes'
-import { createSessionClient } from './session'
 import { DEFAULT_BUFFER_MS } from './refreshScheduler'
+import type {
+  AccountCredential,
+  AccountIdentity,
+  CrossTabRefreshPort,
+  ScheduledRefreshReport,
+  SessionClientOptions,
+  SessionSnapshot,
+} from './session'
+import { createSessionClient } from './session'
 
 function makeClient(
   overrides: Partial<SessionClientOptions> = {},

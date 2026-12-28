@@ -1,6 +1,5 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import type { NonValueWidgetRigConfig } from '@e2e/fixtures/agentNonValueWidgetRig'
 
 const PROMPT_ONLY_NODE_ID = 812

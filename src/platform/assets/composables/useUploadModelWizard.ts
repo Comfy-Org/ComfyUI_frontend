@@ -1,29 +1,29 @@
-import type { Ref } from 'vue'
-import { computed, onScopeDispose, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { st } from '@/i18n'
 import {
   civitaiImportSource,
   huggingfaceImportSource,
   validateSourceUrl,
 } from '@comfyorg/assets-core/imports'
-import type { AssetItem, AssetMetadata } from '@comfyorg/assets-core/schema'
-import { assetService } from '@/platform/assets/services/assetService'
 import type { ImportSource } from '@comfyorg/assets-core/imports'
 import {
   getAssetFilename,
   stripModelTypePrefix,
   toModelTypeTag,
 } from '@comfyorg/assets-core/metadata'
+import type { AssetItem, AssetMetadata } from '@comfyorg/assets-core/schema'
+import type { Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { st } from '@/i18n'
+import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type {
   UploadModelSuccess,
   UploadModelTypeMismatch,
 } from '@/platform/assets/types/modelImport'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 interface WizardData {
   url: string

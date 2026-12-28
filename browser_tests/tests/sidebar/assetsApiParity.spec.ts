@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
 import {
   expectSharedQueryContract,
   test,
 } from '@e2e/fixtures/assetsApiParityFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Assets sidebar Asset API contract', { tag: '@oss' }, () => {
   test('uses the shared query contract when enabled on OSS', async ({

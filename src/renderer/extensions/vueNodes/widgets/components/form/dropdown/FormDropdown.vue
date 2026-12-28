@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import type {
+  FilterOption,
+  OwnershipFilterOption,
+  OwnershipOption,
+} from '@comfyorg/assets-core/filtering'
+import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import {
   StorageSerializers,
   computedAsync,
@@ -12,17 +19,9 @@ import type { ComponentPublicInstance } from 'vue'
 import { computed, inject, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useSafeSessionStorage } from '@/platform/storage/useSafeStorage'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-
-import type {
-  FilterOption,
-  OwnershipFilterOption,
-  OwnershipOption,
-} from '@comfyorg/assets-core/filtering'
 import { isPaged, pagedItems, WrappedList } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
 

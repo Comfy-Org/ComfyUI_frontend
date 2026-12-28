@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+
 import {
   comfyPageFixture as test,
   comfyExpect as expect,

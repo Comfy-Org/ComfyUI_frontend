@@ -2,12 +2,9 @@ import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { nextTick, shallowRef, watch } from 'vue'
 
-import { api } from '@/scripts/api'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { checkCloudCompatibility } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type { ConfirmedWorkspaceModels } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type {
@@ -16,6 +13,9 @@ import type {
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { reduceCloudWorkflowCheck } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 
 export const useCloudWorkflowCheckStore = defineStore(
   'cloudWorkflowCheck',

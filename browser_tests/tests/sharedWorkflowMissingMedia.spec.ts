@@ -1,15 +1,14 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   sharedWorkflowImportFixture,
   sharedWorkflowImportScenario,
 } from '@e2e/fixtures/sharedWorkflowImportFixture'
 import type { SharedWorkflowImportMocks } from '@e2e/fixtures/sharedWorkflowImportFixture'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect, mergeTests } from '@playwright/test'
 
 const IMPORT_ORDER_TIMEOUT_MS = 5_000
 

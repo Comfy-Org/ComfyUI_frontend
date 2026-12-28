@@ -2,8 +2,6 @@ import type {
   PointTuple,
   RectTuple,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { expect } from '@playwright/test'
-
 import {
   entryId,
   geometryBoxEntry,
@@ -23,6 +21,7 @@ import {
 } from '@e2e/fixtures/data/agentMultiStagePlacement'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import { gap } from '@e2e/fixtures/utils/nodeLayoutGeometry'
+import { expect } from '@playwright/test'
 
 test(
   'keeps successive Agent clusters near their neighbours without rendered overlap',

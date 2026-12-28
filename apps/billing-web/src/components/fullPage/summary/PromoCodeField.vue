@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { PromoRejection } from '@/checkout/promoEntry'
 

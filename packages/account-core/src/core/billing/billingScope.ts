@@ -1,3 +1,5 @@
+import type { AccountCredential } from '#/core/sessionContracts'
+
 /**
  * The scope port: the one thing the billing core needs to know about the
  * identity it runs as — which user, which workspace, which role — and when
@@ -7,7 +9,6 @@
  * hands the core a session client it does not have.
  */
 import type { BillingSession } from './billingContracts'
-import type { AccountCredential } from '#/core/sessionContracts'
 
 export interface BillingScope {
   readonly userId: string

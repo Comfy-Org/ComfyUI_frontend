@@ -113,24 +113,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-
 import type {
   BillingAuthenticationState,
   SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
+import { computed, ref, watch } from 'vue'
 
 import CheckoutButton from './CheckoutButton.vue'
-import CheckoutPaymentNotices from './CheckoutPaymentNotices.vue'
-import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
-import CheckoutReactivationBanner from './CheckoutReactivationBanner.vue'
-import CheckoutTermsNote from './CheckoutTermsNote.vue'
-import CheckoutTitle from './CheckoutTitle.vue'
-import CheckoutTransitionSummary from './CheckoutTransitionSummary.vue'
-import CheckoutTransitionTotal from './CheckoutTransitionTotal.vue'
-import CheckoutVerificationPrompt from './CheckoutVerificationPrompt.vue'
 import type { CheckoutCopy } from './checkoutCopy'
 import { splitPlaceholders } from './checkoutCopy'
+import CheckoutPaymentNotices from './CheckoutPaymentNotices.vue'
+import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
 import {
   formatAmountDueToday,
   formatNumber,
@@ -139,10 +132,16 @@ import {
   isAnnualDuration,
   resolveRenewalDate,
 } from './checkoutQuote'
+import CheckoutReactivationBanner from './CheckoutReactivationBanner.vue'
 import {
   isVerificationOffered,
   isVerificationRecoveryActive,
 } from './checkoutRecovery'
+import CheckoutTermsNote from './CheckoutTermsNote.vue'
+import CheckoutTitle from './CheckoutTitle.vue'
+import CheckoutTransitionSummary from './CheckoutTransitionSummary.vue'
+import CheckoutTransitionTotal from './CheckoutTransitionTotal.vue'
+import CheckoutVerificationPrompt from './CheckoutVerificationPrompt.vue'
 
 const {
   previewData,

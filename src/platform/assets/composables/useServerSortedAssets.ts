@@ -1,9 +1,8 @@
-import { effectScope, shallowRef, toValue, watch } from 'vue'
-import type { MaybeRefOrGetter, ShallowRef } from 'vue'
-
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { ListAssetsData } from '@comfyorg/ingest-types'
+import { effectScope, shallowRef, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter, ShallowRef } from 'vue'
 
 import {
   mapOutputFileToAssetItem,

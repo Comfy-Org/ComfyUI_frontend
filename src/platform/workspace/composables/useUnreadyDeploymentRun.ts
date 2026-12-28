@@ -4,7 +4,6 @@ import { computed, shallowRef, watch } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
 import { t } from '@/i18n'
-
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'

@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useTemplateRef } from 'vue'
-import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
-import GreetingHeading from './GreetingHeading.vue'
-import ProactiveGreeting from './ProactiveGreeting.vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-import Button from '@comfyorg/design-system/button/Button'
 import { FALLBACK_LOCALE } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
+import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 import { starterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
+
+import GreetingHeading from './GreetingHeading.vue'
+import ProactiveGreeting from './ProactiveGreeting.vue'
 
 const {
   userName,

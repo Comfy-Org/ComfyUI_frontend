@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { SignInDialog } from '@e2e/fixtures/components/SignInDialog'
 import {
   MALFORMED_API_KEY,
@@ -7,6 +5,7 @@ import {
   VALID_REPLACEMENT_API_KEY,
   agentApiKeyAuthTest as test,
 } from '@e2e/tests/agent/agentApiKeyAuthGateFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Agent API-key auth gate', () => {
   test('waits for a pending replacement before sending with its validated credential', async ({

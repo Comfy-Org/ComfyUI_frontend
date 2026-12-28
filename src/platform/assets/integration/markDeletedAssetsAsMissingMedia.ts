@@ -1,14 +1,14 @@
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createDeletedValueMatcher,
   findNodesReferencingValues,
 } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
+import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 
 /** Flags active media widgets referencing deleted assets as missing. */
 export function markDeletedAssetsAsMissingMedia(

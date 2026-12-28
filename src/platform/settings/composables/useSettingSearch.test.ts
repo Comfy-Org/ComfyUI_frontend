@@ -1,11 +1,11 @@
+import type { SettingParams } from '@comfyorg/settings-core/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { st } from '@/i18n'
 import { useSettingSearch } from '@/platform/settings/composables/useSettingSearch'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
-import type { SettingParams } from '@comfyorg/settings-core/types'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock(import('@/i18n'))
 

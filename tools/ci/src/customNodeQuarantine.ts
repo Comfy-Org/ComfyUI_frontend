@@ -15,8 +15,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-import type { QuarantinedPack } from '@e2e/fixtures/customNode/manifest'
 import { connectivityExpectations } from '@e2e/fixtures/customNode/connectivityExpectations'
+import { consoleErrorExclusionsForPacks } from '@e2e/fixtures/customNode/consoleErrorLedger'
+import type { QuarantinedPack } from '@e2e/fixtures/customNode/manifest'
 import {
   customNodesManifest,
   FRONTEND_ASSET_EXCLUSIONS,
@@ -27,12 +28,12 @@ import {
   packIdentity,
   staleLocalExpectations,
 } from '@e2e/fixtures/customNode/manifest'
-import { consoleErrorExclusionsForPacks } from '@e2e/fixtures/customNode/consoleErrorLedger'
 import {
   CUSTOM_NODE_TIER_NODE_EXCLUSIONS,
   tierNodeExclusionProblems,
 } from '@e2e/fixtures/customNode/tierNodeExclusions'
 import { ROUNDTRIP_NODE_LOSS_EXPECTATIONS_LITEGRAPH } from '@e2e/fixtures/customNode/valueDrift'
+
 import {
   provesRefIsMissing,
   provesRequirementIsUnsatisfiable,

@@ -1,24 +1,22 @@
+import type { BillingEventsResponse } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, reactive, ref } from 'vue'
 
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-
-import { testI18n } from '@/utils/__tests__/testI18n'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   EventType,
   useCustomerEventsService,
 } from '@/platform/billing/api/customerEventsService'
-
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { BillingEventsResponse } from '@comfyorg/billing-core'
-import { billingApi } from '@/platform/billing/api/billingApi'
 import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import type { WorkspaceIdentityAccess } from '@/platform/workspace/ports/workspaceIdentity'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 import UsageLogsTable from './UsageLogsTable.vue'
 

@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
+import { useWindowSize } from '@vueuse/core'
 import type { DialogContentEmits, DialogContentProps } from 'reka-ui'
 import { DialogContent, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-import { useWindowSize } from '@vueuse/core'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import type { DialogContentSize, DialogContentSurface } from './dialog.variants'
 import { dialogContentVariants } from './dialog.variants'

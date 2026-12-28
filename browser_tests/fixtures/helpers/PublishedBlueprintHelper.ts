@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test'
-
 import type { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import type { Page } from '@playwright/test'
 
 /** A uniquely named user blueprint whose content loads can be held open. */
 export class PublishedBlueprintHelper {

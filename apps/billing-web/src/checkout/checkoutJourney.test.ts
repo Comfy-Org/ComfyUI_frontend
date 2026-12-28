@@ -1,5 +1,3 @@
-import { describe, expect, it } from 'vitest'
-
 import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 import type {
   CheckoutEntryFlow,
@@ -9,8 +7,8 @@ import type {
   SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import type { BillingSource } from '@comfyorg/billing-contract'
+import { describe, expect, it } from 'vitest'
 
-import type { CheckoutPageEvent } from '@/checkout/checkoutPage'
 import {
   entryFlowOf,
   entrySourceOf,
@@ -21,6 +19,7 @@ import {
   promoResultOfQuote,
   promoSettlementOf,
 } from '@/checkout/checkoutJourney'
+import type { CheckoutPageEvent } from '@/checkout/checkoutPage'
 import type { PromoEntry } from '@/checkout/promoEntry'
 import { outcomeOfCommandResult } from '@/telemetry/attemptTelemetry'
 import { previewOf } from '@/test/fakeBillingClient'

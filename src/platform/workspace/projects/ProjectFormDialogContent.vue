@@ -142,14 +142,19 @@
 </template>
 
 <script setup lang="ts">
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
+import Message from '@comfyorg/design-system/message/Message'
+import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import type {
   Project,
   ProjectCapabilities,
   ProjectMemberInput,
   UpdateProjectRequest,
 } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
 import {
   computed,
   onBeforeUnmount,
@@ -160,33 +165,28 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Input from '@comfyorg/design-system/input/Input'
-import Message from '@comfyorg/design-system/message/Message'
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
-
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
+import { PROJECT_FORM_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
+import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice.vue'
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'
-import { PROJECT_FORM_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
-import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import type { ProjectOutcome } from '@/platform/workspace/projects/projectsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   trackProjectActionRefused,
   trackProjectCreated,
+  trackProjectUpdated,
 } from '@/platform/workspace/projects/projectsTelemetry'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   MAX_UNTITLED_ATTEMPTS,
   nextUntitledNumber,
 } from '@/platform/workspace/projects/untitledProjectName'
-import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
@@ -408,6 +408,25 @@ function applyFailure(outcomeFailure: ProjectFailure) {
   }
 }
 
+function trackSubmitOutcome(
+  outcome: ProjectOutcome,
+  nameLeftDefault: boolean,
+  memberCount: number,
+) {
+  const result = outcome.ok ? 'succeeded' : 'failed'
+  const failureKind = outcome.ok ? undefined : outcome.failure.kind
+  if (project) {
+    trackProjectUpdated({ outcome: result, failureKind })
+    return
+  }
+  trackProjectCreated({
+    outcome: result,
+    nameLeftDefault,
+    memberCount,
+    failureKind,
+  })
+}
+
 async function submit() {
   if (!canSubmit.value) return
   saving.value = true
@@ -418,13 +437,7 @@ async function submit() {
   ).length
   const outcome = await saveProject()
   saving.value = false
-  if (!project) {
-    trackProjectCreated({
-      outcome: outcome.ok ? 'succeeded' : 'failed',
-      nameLeftDefault,
-      memberCount,
-    })
-  }
+  trackSubmitOutcome(outcome, nameLeftDefault, memberCount)
   if (!outcome.ok) {
     if (
       outcome.failure.kind === 'permission_denied' ||

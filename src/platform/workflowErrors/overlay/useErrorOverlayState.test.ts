@@ -1,26 +1,27 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { getActivePinia } from 'pinia'
+import type { NodeError } from '@comfyorg/api-client/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useErrorOverlayState } from './useErrorOverlayState'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import '@/scripts/changeTracker'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import type { NodeError } from '@comfyorg/api-client/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
+import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import type {
   MissingPackGroup,
   SwapNodeGroup,
 } from '@/platform/workflowErrors/panel/useErrorGroups'
-import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
-import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+
+import { useErrorOverlayState } from './useErrorOverlayState'
 
 const ROOT = toRootGraphId('1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d')
 const OTHER_ROOT = toRootGraphId('5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a')

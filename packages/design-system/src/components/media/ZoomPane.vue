@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import { computed, useTemplateRef, watch } from 'vue'
-
 import type { Point2D, Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ImageView } from '@comfyorg/shared-frontend-utils/imageViewport'
 import {
@@ -10,6 +7,8 @@ import {
   panBy,
   zoomAt,
 } from '@comfyorg/shared-frontend-utils/imageViewport'
+import { useElementSize } from '@vueuse/core'
+import { computed, useTemplateRef, watch } from 'vue'
 
 const { natural } = defineProps<{ natural: Size2D }>()
 const emit = defineEmits<{ navigate: [] }>()

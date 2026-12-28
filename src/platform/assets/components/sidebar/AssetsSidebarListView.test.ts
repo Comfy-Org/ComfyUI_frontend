@@ -1,18 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import AssetsSidebarListView from '@/platform/assets/components/sidebar/AssetsSidebarListView.vue'
 import type { OutputStackListItem } from '@/platform/assets/composables/useOutputStacks'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 import { pagedItems } from '@/utils/pagedList'
-
-import AssetsSidebarListView from '@/platform/assets/components/sidebar/AssetsSidebarListView.vue'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 

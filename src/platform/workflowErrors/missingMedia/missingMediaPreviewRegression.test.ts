@@ -1,13 +1,13 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import '@/scripts/changeTracker'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/scripts/app'))
 

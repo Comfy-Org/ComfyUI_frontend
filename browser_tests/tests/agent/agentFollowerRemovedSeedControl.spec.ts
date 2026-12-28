@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -32,6 +30,7 @@ import {
   seedWidget,
 } from '@e2e/fixtures/data/agent/agentFollowerRemovedSeedControl'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent follower on a seed control the node pack removed on purpose',

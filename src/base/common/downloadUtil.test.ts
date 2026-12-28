@@ -1,3 +1,6 @@
+import type { AuthCredential } from '@comfyorg/api-client/authTypes'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { AssetDownloadMetadata } from '@comfyorg/telemetry/types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import type { MockInstance } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,9 +11,6 @@ import {
   extractFilenameFromContentDisposition,
   openFileInNewTab,
 } from '@/base/common/downloadUtil'
-import type { AuthCredential } from '@comfyorg/api-client/authTypes'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { AssetDownloadMetadata } from '@comfyorg/telemetry/types'
 
 const { mockIsCloud } = vi.hoisted(() => ({
   mockIsCloud: { value: false },

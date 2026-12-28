@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import { liveOpenOnCloudLoginFixture as test } from '@e2e/fixtures/liveOpenOnCloudFixture'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import {
   collectAppChunkFailures,
   isBootConsoleErrorInEveryCloudEnvironment,
 } from '@e2e/fixtures/utils/deploymentSmoke'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Deployed Cloud frontend smoke (served version is verified by the release workflow, not here)',

@@ -78,11 +78,12 @@ vi.mock<unknown>(import('@customerio/cdp-analytics-browser'), () => ({
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
+
 import {
   markStoresPending,
   markStoresReady,
 } from '@/platform/telemetry/storeReadiness'
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 import { CustomerIoTelemetryProvider } from './CustomerIoTelemetryProvider'
 import { MixpanelTelemetryProvider } from './MixpanelTelemetryProvider'

@@ -1,6 +1,5 @@
-import { assert, beforeEach, describe, expect, it } from 'vitest'
-
-import { CREDITS_PER_USD, formatCredits } from '@/base/credits/comfyCredits'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyNodeDef, PriceBadge } from '@comfyorg/object-info-parser'
 import {
   evaluateNodeDefPricing,
   formatCreditsListValue,
@@ -8,6 +7,9 @@ import {
   formatCreditsValue,
   formatPricingResult,
 } from '@comfyorg/shared-frontend-utils/nodePricing'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
+
+import { CREDITS_PER_USD, formatCredits } from '@/base/credits/comfyCredits'
 import { useNodePricing } from '@/composables/node/useNodePricing'
 import {
   LGraph,
@@ -15,14 +17,12 @@ import {
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ComfyNodeDef, PriceBadge } from '@comfyorg/object-info-parser'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 // -----------------------------------------------------------------------------

@@ -1,12 +1,11 @@
+import type { OwnershipFilterOption } from '@comfyorg/assets-core/filtering'
+import { getAssetBaseModels } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
 import { uniqWith } from 'es-toolkit'
 import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import type { OwnershipFilterOption } from '@comfyorg/assets-core/filtering'
-import { getAssetBaseModels } from '@comfyorg/assets-core/metadata'
 
 /**
  * Composable that extracts available filter options from asset data

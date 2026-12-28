@@ -1,9 +1,9 @@
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { assert, describe, expect, test } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
-import type { InputSpec } from '@comfyorg/object-info-parser'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
 function optionalSeedCombo(): InputSpec {
   return [

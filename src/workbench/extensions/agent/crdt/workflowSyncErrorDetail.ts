@@ -1,6 +1,5 @@
-import { truncate } from 'es-toolkit/compat'
-
 import type { AgentWorkflowSyncErrorCode } from '@comfyorg/telemetry/types'
+import { truncate } from 'es-toolkit/compat'
 
 /** Cap on the doc-host's raw refusal message appended to the localized detail
  * below — the host's `message` is developer text of unbounded length, not

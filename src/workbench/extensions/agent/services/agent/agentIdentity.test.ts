@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { isRetryableRequestFailure } from '@/workbench/extensions/agent/composables/agent/useAgentSession'
+
 import { resolveAgentIdentity } from './agentIdentity'
 import { AgentApiError } from './agentRestClient'
 
@@ -312,6 +313,27 @@ describe('resolveAgentIdentity', () => {
 
     expect(identity.onFailure).toHaveBeenCalledWith(terminal)
     expect(identity.state.value).toEqual({ status: 'rejected' })
+  })
+
+  it('forgets the user without a lookup until the next reset asks for one', async () => {
+    const getIdentity = vi.fn(async () => ({ userId: 'user-a' }))
+    const identity = harness(getIdentity)
+    await flush()
+
+    identity.reset({ lookup: false })
+    identity.connect()
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+    expect(identity.state.value).toEqual({ status: 'pending' })
+    expect(getIdentity).toHaveBeenCalledOnce()
+
+    identity.reset()
+    await flush()
+
+    expect(identity.state.value).toEqual({
+      status: 'resolved',
+      userId: 'user-a',
+    })
   })
 
   it('reports again for a new account, because reset refreshes the report budget', async () => {

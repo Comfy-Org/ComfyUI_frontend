@@ -1,10 +1,9 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   Bounds,
   Point2D,
   RectSide as Direction,
 } from '@comfyorg/shared-frontend-utils/geometry'
-
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 export type Axis = 'x' | 'y'
 

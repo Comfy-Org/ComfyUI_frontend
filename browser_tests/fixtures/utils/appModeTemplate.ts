@@ -1,9 +1,8 @@
-import { omit } from 'es-toolkit'
-
+import defaultWorkflow from '@e2e/assets/default.json' with { type: 'json' }
 import { makeTemplate } from '@e2e/fixtures/data/templateFixtures'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
 import type { TemplateHelper } from '@e2e/fixtures/helpers/TemplateHelper'
-import defaultWorkflow from '@e2e/assets/default.json' with { type: 'json' }
+import { omit } from 'es-toolkit'
 
 export const APP_MODE_TEMPLATE = 'viewport-app-template'
 

@@ -1,12 +1,11 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen } from '@testing-library/vue'
+import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
-
-import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
@@ -18,12 +17,12 @@ import type {
   DeletionRequestOutcome,
   EligibilityRead,
 } from '@/platform/account/deletion/accountDeletionApi'
+import { DELETE_ACCOUNT_DIALOG_KEY } from '@/platform/account/deletion/constants'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useDialogStore } from '@/stores/dialogStore'
 
-import { DELETE_ACCOUNT_DIALOG_KEY } from '@/platform/account/deletion/constants'
 import DeleteAccountDialogContent from './DeleteAccountDialogContent.vue'
 
 const { askForFreshSignIn } = vi.hoisted(() => ({

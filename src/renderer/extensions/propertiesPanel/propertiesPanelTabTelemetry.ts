@@ -1,4 +1,5 @@
 import { useTelemetry } from '@comfyorg/telemetry'
+
 import type { PropertiesPanelTab } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 
 /**

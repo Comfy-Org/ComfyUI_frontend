@@ -1,14 +1,13 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
-
 import type {
   PlanRowAction,
   PlanRowState,
 } from '@comfyorg/account-core/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
-import BillingPlanRow from './BillingPlanRow.vue'
 import { planRowCopy } from './__fixtures__/copy'
+import BillingPlanRow from './BillingPlanRow.vue'
 
 function renderRow(
   state: PlanRowState,

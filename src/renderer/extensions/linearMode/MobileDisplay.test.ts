@@ -1,6 +1,6 @@
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'

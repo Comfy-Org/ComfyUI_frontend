@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
-import BillingAutoTopUpMemberBlock from './BillingAutoTopUpMemberBlock.vue'
 import {
   autoTopUpMemberBlockCopy,
   memberView,
 } from './__fixtures__/autoTopUpCopy'
+import BillingAutoTopUpMemberBlock from './BillingAutoTopUpMemberBlock.vue'
 
 const CONTACT = 'Contact a workspace owner to manage this.'
 

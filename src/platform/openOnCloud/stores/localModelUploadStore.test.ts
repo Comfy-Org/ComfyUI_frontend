@@ -2,7 +2,8 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-
+import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
+import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
 import {
   checkCloudCompatibility,
   readCloudMissingModels,
@@ -11,8 +12,6 @@ import type { CloudWorkflowCheckResult } from '@/platform/openOnCloud/cloudWorkf
 import * as localModelUploadApi from '@/platform/openOnCloud/localModelUploadApi'
 import * as rollout from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
-import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
-import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 

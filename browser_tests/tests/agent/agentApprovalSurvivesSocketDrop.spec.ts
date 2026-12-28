@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import {
   APPROVAL_RUN_OPTION_ID,
   RUN_APPROVAL_EVENT,
   TURN_IN_PROGRESS_MESSAGE,
   agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
+import { expect } from '@playwright/test'
 
 // PM-1738, filed under PM-1199. Reported from the agent panel while building an
 // img2img and then img2video workflow: "after generate workflow, agent stopped,

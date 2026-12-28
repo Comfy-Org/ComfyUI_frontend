@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+
 /**
  * `page.route` fulfills every request in this suite without a CORS preflight
  * the browser would otherwise send, so it cannot catch a Cloud allow-list

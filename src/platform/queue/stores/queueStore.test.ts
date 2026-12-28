@@ -1,22 +1,22 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
-
-import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import * as distribution from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import * as distribution from '@/platform/distribution/types'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import {
   useQueuePendingTaskCountStore,
   useQueueStore,
   useQueueUIStore,
 } from '@/platform/queue/stores/queueStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { api } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
 // Fixture factory for JobListItem
 function createJob(
   id: string,

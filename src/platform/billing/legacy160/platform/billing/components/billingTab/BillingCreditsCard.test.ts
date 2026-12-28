@@ -1,16 +1,15 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { BalanceInfo } from '@/platform/billing/composables/types'
 import enMessages from '@/locales/en/main.json'
-import { deriveCreditsCard } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
-import type { CreditsCardFacts } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { addCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
 import type { AddCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
-
 import BillingCreditsCard from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingCreditsCard.vue'
+import { deriveCreditsCard } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
+import type { CreditsCardFacts } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
 
 function balanceOf(cents: {
   effective: number

@@ -1,53 +1,50 @@
-import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import { fetchHistory } from '@comfyorg/api-client/jobs/fetchJobs'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { User } from 'firebase/auth'
-
-import { storeToRefs } from 'pinia'
-import { nextTick } from 'vue'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import type {
   WebSessionRequestScope,
   WebSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { t } from '@/i18n'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { User } from 'firebase/auth'
+import { storeToRefs } from 'pinia'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { t } from '@/i18n'
+import {
+  replayIdentityPort,
+  stubFirebaseAuthHarness,
+} from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   UNIFIED_IDENTITY_SETTLE_TIMEOUT_MS,
   useWorkspaceAuthStore,
   WorkspaceAuthError,
 } from '@/platform/auth/workspace/workspaceAuthStore'
-
-import {
-  getWorkspaceId,
-  StorageKeys,
-} from '@/platform/workflow/persistence/base/storageKeys'
-import {
-  isStorageAvailable,
-  prepareWorkflowWorkspaceTransition,
-  resetStorageAvailable,
-} from '@/platform/workflow/persistence/base/storageIO'
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import {
   currentProjectScope,
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import {
-  replayIdentityPort,
-  stubFirebaseAuthHarness,
-} from '@/platform/auth/__tests__/stubAccountIdentityPort'
+  isStorageAvailable,
+  prepareWorkflowWorkspaceTransition,
+  resetStorageAvailable,
+} from '@/platform/workflow/persistence/base/storageIO'
+import {
+  getWorkspaceId,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
 

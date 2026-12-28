@@ -1,15 +1,9 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
 import type {
   BillingCapabilitiesResponse,
   BillingStatusResponse,
   PaymentPortalRequest,
   RenewalInvoice,
 } from '@comfyorg/ingest-types'
-
-import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AUTO_TOP_UP_OFF } from '@e2e/fixtures/data/autoTopUpAtCheckout'
 import {
@@ -33,6 +27,11 @@ import {
   openedUrls,
   recordOpenedUrl,
 } from '@e2e/fixtures/utils/recordOpenedUrl'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

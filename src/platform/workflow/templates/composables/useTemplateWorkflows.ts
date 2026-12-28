@@ -3,33 +3,13 @@ import {
   createTimeoutSignal,
   throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
-import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
-import { computed, onScopeDispose, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { useToast } from '@/components/ui/toast/toastStore'
-import { createToastId } from '@/types/toastId'
-import { isCloud } from '@/platform/distribution/types'
-import { isLocalDesktopHost } from '@/utils/envUtil'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TemplateInput } from '@comfyorg/api-client/templateSchema'
-import type { CatalogTemplate } from '@comfyorg/ingest-types'
-import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
-import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
-import { usePartnerNodesEducationStore } from '@/platform/workflow/templates/stores/partnerNodesEducationStore'
 import type {
   TemplateGroup,
   TemplateInfo,
   WorkflowTemplates,
 } from '@comfyorg/api-client/templateTypes'
-import {
-  getPendingTemplateSampleInputs,
-  resolveTemplateInputAssets,
-  startMissingTemplateInputDownloads,
-} from '@/platform/workflow/templates/utils/templateInputAssets'
+import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
 import type {
   ComfyWorkflowJSON,
   LegacyLoadableWorkflow,
@@ -38,14 +18,33 @@ import {
   validateComfyWorkflow,
   zLegacyLoadableWorkflow,
 } from '@comfyorg/graph-model/workflowSchema'
-import { api } from '@/scripts/api'
+import type { CatalogTemplate } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { computed, onScopeDispose, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { isCloud } from '@/platform/distribution/types'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
+import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import { prepareTemplateInputs } from '@/platform/workflow/templates/services/templateInputService'
+import { usePartnerNodesEducationStore } from '@/platform/workflow/templates/stores/partnerNodesEducationStore'
 import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
+import {
+  getPendingTemplateSampleInputs,
+  resolveTemplateInputAssets,
+  startMissingTemplateInputDownloads,
+} from '@/platform/workflow/templates/utils/templateInputAssets'
+import { api } from '@/scripts/api'
 import type { ComfyApp } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useDialogStore } from '@/stores/dialogStore'
-
-import { prepareTemplateInputs } from '@/platform/workflow/templates/services/templateInputService'
+import { createToastId } from '@/types/toastId'
+import { isLocalDesktopHost } from '@/utils/envUtil'
 
 export type TemplateActivationOptions = Pick<
   NonNullable<Parameters<ComfyApp['loadGraphData']>[4]>,

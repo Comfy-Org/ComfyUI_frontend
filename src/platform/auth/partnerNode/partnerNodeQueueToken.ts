@@ -5,10 +5,10 @@ import {
   desktopHostUser,
   desktopHostWorkspaceToken,
 } from '@/platform/auth/desktopHost/desktopHostSession'
-import type { PartnerNodeTokenTarget } from '@/platform/auth/partnerNode/partnerNodeTokenSource'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
-import { isCloud } from '@/platform/distribution/types'
+import type { PartnerNodeTokenTarget } from '@/platform/auth/partnerNode/partnerNodeTokenSource'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { isCloud } from '@/platform/distribution/types'
 
 /**
  * Who mints for `workspaceId`: a signed-in host session with its OAuth access

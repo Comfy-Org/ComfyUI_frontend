@@ -1,4 +1,5 @@
 import { setImmediate } from 'node:timers/promises'
+
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, createApp, defineComponent } from 'vue'
@@ -9,8 +10,8 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { createToastId } from '@/types/toastId'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { createToastId } from '@/types/toastId'
 
 import { useDeploymentUrlLoader as createDeploymentUrlLoader } from './useDeploymentUrlLoader'
 

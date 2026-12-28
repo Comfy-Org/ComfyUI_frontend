@@ -1,7 +1,8 @@
+import type { BillingOpStatusResponse } from '@comfyorg/billing-core'
+
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
-import { safeSessionStorage } from '@/base/storage/safeStorage'
-import type { BillingOpStatusResponse } from '@comfyorg/billing-core'
 
 const STORAGE_KEY = 'comfy:pending-subscription-checkout'
 const MAX_AGE_MS = 24 * 60 * 60_000

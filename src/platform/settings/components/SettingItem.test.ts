@@ -1,15 +1,15 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { render } from '@testing-library/vue'
-import { defineComponent } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import SettingItem from '@/platform/settings/components/SettingItem.vue'
 import type { SettingParams } from '@comfyorg/settings-core/types'
+import { render } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
+
 import { i18n } from '@/i18n'
 import {
   ASK_BEFORE_CLOUD_CHECK,
   saveAskBeforeCloudCheck,
 } from '@/platform/openOnCloud/cloudCheckConsent'
+import SettingItem from '@/platform/settings/components/SettingItem.vue'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock(import('@/platform/openOnCloud/cloudCheckConsent'), { spy: true })
 

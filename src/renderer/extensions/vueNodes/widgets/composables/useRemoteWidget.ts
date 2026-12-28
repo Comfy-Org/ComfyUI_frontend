@@ -1,14 +1,14 @@
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import type { RemoteWidgetConfig } from '@comfyorg/object-info-parser'
 import axios from 'axios'
 import { shallowReactive } from 'vue'
 
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ComboWidgetInventoryStatus } from '@/core/graph/widgets/comboWidgetInventory'
 import type { IWidget, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { isCloud } from '@/platform/distribution/types'
-import type { RemoteWidgetConfig } from '@comfyorg/object-info-parser'
-import { api } from '@/scripts/api'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
 
 const MAX_RETRIES = 5
 const TIMEOUT = 4096

@@ -1,13 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { onBeforeUnmount } from 'vue'
 
+import AgentPanel from '@/workbench/extensions/agent/components/agent/AgentPanel.vue'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { MessagePart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
-import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
+
 import '@/workbench/extensions/agent/agentPanel.css'
 
-import AgentPanel from '@/workbench/extensions/agent/components/agent/AgentPanel.vue'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
+
 import { installStoryViewRoute } from './compareStoryViewRoute'
 
 const upscaleAfter = './compare-fixtures/alhambra-after.webp'

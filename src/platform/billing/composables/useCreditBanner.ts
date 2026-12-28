@@ -7,11 +7,10 @@ import type {
   BillingBannerCopy,
   BillingBannerView,
 } from '@comfyorg/account-ui/billing'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { useTelemetry } from '@comfyorg/telemetry'
 
 import {
   centsToCredits,
@@ -31,10 +30,10 @@ import {
   usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
-import { formatUsdCents } from '@/utils/numberUtil'
 import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { formatUsdCents } from '@/utils/numberUtil'
 
 type CreditAction = 'addCredits' | 'updatePayment' | null
 

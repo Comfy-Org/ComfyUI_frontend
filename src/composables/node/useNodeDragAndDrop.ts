@@ -1,8 +1,9 @@
-import { useChainCallback } from '@/composables/functional/useChainCallback'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { partition } from 'es-toolkit'
+
+import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { parseAssetInfo } from '@/platform/assets/integration/assetDrop'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { withHdrImageType } from '@/utils/eventUtils'
 import { getPathDetails } from '@/utils/formatUtil'
 import { parseUrl } from '@/utils/urlSafety'

@@ -1,12 +1,12 @@
-import { productLink } from '@/platform/links/productLink'
-import { onMounted, ref } from 'vue'
-
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
+import { onMounted, ref } from 'vue'
+
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
+import { productLink } from '@/platform/links/productLink'
 import { openSupportForm } from '@/platform/support/openSupportForm'
 
 /** Opens the billing support form, tracks the click, and reports a failure to open it. */

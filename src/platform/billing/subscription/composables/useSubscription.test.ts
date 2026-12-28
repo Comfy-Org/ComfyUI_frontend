@@ -1,20 +1,20 @@
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { webSessionResourceHeader } from '@comfyorg/api-client/webSessionFetch'
+import type { BillingStatusResponse } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { webSessionResourceHeader } from '@comfyorg/api-client/webSessionFetch'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import type { BillingStatusResponse } from '@comfyorg/billing-core'
 import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
 import {
   PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY,
   claimPendingCheckoutTerminal,
 } from '@/platform/billing/subscription/utils/subscriptionCheckoutTracker'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const {
   mockGetCheckoutAttribution,

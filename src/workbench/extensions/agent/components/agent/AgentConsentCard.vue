@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import CreditBadge from '@comfyorg/design-system/badge/CreditBadge'
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import Video from '@comfyorg/design-system/media/Video'
+import Message from '@comfyorg/design-system/message/Message'
+import { cn } from '@comfyorg/tailwind-utils'
+import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import {
   createReusableTemplate,
   useMediaQuery,
@@ -7,15 +15,6 @@ import {
 import { computed, onMounted, ref, watch } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Video from '@comfyorg/design-system/media/Video'
-import Button from '@comfyorg/design-system/button/Button'
-import CreditBadge from '@comfyorg/design-system/badge/CreditBadge'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import Message from '@comfyorg/design-system/message/Message'
-import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
-import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import { applyTheme } from '@/platform/theme/applyTheme'
 import { openFeedbackDialog } from '@/workbench/extensions/agent/feedback'
 import type { ConsentCardError } from '@/workbench/extensions/agent/types/consentCardError'

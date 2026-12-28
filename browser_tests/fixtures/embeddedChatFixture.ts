@@ -1,6 +1,3 @@
-import type { BrowserContext, Page, WebSocketRoute } from '@playwright/test'
-import { z } from 'zod'
-
 import type {
   ExecutedWsMessage,
   ExecutingWsMessage,
@@ -24,6 +21,9 @@ import {
   routeObjectInfoFromSetupApi,
   setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
+import type { BrowserContext, Page, WebSocketRoute } from '@playwright/test'
+import { z } from 'zod'
+
 import type {
   ChatHistoryMessage,
   ChatMessage,

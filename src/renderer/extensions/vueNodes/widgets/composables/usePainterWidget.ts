@@ -1,13 +1,14 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
 import {
   getNodeWidgetValue,
   setNodeWidgetValue,
 } from '@/core/graph/widgets/nodeWidgetValues'
-import { uploadPainterDrawing } from '@/renderer/extensions/painter/uploadPainterDrawing'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { uploadPainterDrawing } from '@/renderer/extensions/painter/uploadPainterDrawing'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 function canvasSize(node: LGraphNode, name: string): number {

@@ -1,3 +1,4 @@
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -10,10 +11,6 @@ import {
 } from 'vitest'
 import { effectScope, markRaw, nextTick, ref } from 'vue'
 
-import { computeGapBars, detectSelectionGrid } from './selectionGridLayout'
-import { useGapDragSession } from './useGapDragSession'
-import { useSelectionGrid } from './useSelectionGrid'
-import { useTidySession } from './useTidySession'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
@@ -21,19 +18,23 @@ import {
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import {
   bindCanvasTracker,
   resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+
+import { computeGapBars, detectSelectionGrid } from './selectionGridLayout'
+import { useGapDragSession } from './useGapDragSession'
+import { useSelectionGrid } from './useSelectionGrid'
+import { useTidySession } from './useTidySession'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock(import('@/scripts/app'))

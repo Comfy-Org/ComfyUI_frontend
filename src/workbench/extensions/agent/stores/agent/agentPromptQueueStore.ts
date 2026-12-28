@@ -191,6 +191,11 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     dispatch({ type: 'cleared' })
   }
 
+  function clearAccountQueues(): void {
+    keptQueues.clear()
+    clear()
+  }
+
   function activateQueue(key: string): void {
     if (key === activeChatKey) return
     const adoptsCurrentContent = activeChatKey === null
@@ -254,6 +259,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     deleteItem,
     toggle,
     clear,
+    clearAccountQueues,
     activateQueue,
     rekeyQueue,
     discardQueue,

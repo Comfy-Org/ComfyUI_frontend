@@ -1,26 +1,21 @@
 import type { ReleaseUnsupportedPack } from '@comfyorg/ingest-types'
 import { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
-import type {
-  DeploymentListingRechecks,
-  WorkspaceDeployment,
-} from '@/platform/workspace/api/workspaceApi'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
   DEPLOYMENT_LISTING_CACHE_MS,
   DEPLOYMENT_LISTING_RETRY_DELAYS_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import {
-  trackProjectActionRefusedFromError,
-  trackRunTargetFallbackApplied,
-  trackRunTargetUnavailable,
-} from '@/platform/workspace/projects/projectsTelemetry'
+import type {
+  DeploymentListingRechecks,
+  WorkspaceDeployment,
+} from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   hasDeploymentLink,
@@ -49,7 +44,6 @@ import {
   prepareDeploymentSwitchReload,
   reloadPreparedDeploymentSwitch,
 } from '@/platform/workspace/deploymentSwitchReload'
-import { currentReloadProjectSelection } from '@/platform/workspace/projects/reloadProjectSelection'
 import type {
   HeldStatuses,
   LearnedStatus,
@@ -62,6 +56,12 @@ import {
   withoutHold,
 } from '@/platform/workspace/heldDeploymentStatus'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  trackProjectActionRefusedFromError,
+  trackRunTargetFallbackApplied,
+  trackRunTargetUnavailable,
+} from '@/platform/workspace/projects/projectsTelemetry'
+import { currentReloadProjectSelection } from '@/platform/workspace/projects/reloadProjectSelection'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 type NoPickReason = 'noTargets' | 'needsPick' | 'pickGone'

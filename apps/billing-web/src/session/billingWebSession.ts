@@ -1,3 +1,12 @@
+import {
+  createLazyIdentity,
+  createUnavailableIdentity,
+} from '@comfyorg/account-core/lazyIdentity'
+import type {
+  SessionClient,
+  SessionSnapshot,
+} from '@comfyorg/account-core/session'
+import { createSessionClient } from '@comfyorg/account-core/session'
 /**
  * The hosted billing origin's own session: one session client from
  * `@comfyorg/account-core`, bound to the env-selected Cloud origin, with the
@@ -32,16 +41,6 @@
  */
 import type { User } from 'firebase/auth'
 import { computed, shallowRef } from 'vue'
-
-import type {
-  SessionClient,
-  SessionSnapshot,
-} from '@comfyorg/account-core/session'
-import { createSessionClient } from '@comfyorg/account-core/session'
-import {
-  createLazyIdentity,
-  createUnavailableIdentity,
-} from '@comfyorg/account-core/lazyIdentity'
 
 import { CLOUD_BASE_URL } from '@/config/env'
 import { resolveBillingWebIdentity } from '@/config/firebase'

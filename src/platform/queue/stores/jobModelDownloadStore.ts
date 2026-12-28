@@ -1,9 +1,9 @@
+import type { JobId } from '@comfyorg/api-client/executionTypes'
+import { zModelDownloadData } from '@comfyorg/ingest-types/zod'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 
-import { zModelDownloadData } from '@comfyorg/ingest-types/zod'
-import type { JobId } from '@comfyorg/api-client/executionTypes'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
 /** The model file a queued job is downloading before it runs. */

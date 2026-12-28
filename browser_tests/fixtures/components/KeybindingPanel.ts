@@ -1,9 +1,8 @@
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
-import type { Locator, Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly contextMenu: ContextMenu

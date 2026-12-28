@@ -1,15 +1,14 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { useElementSize } from '@vueuse/core'
-import { defineComponent, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, ref } from 'vue'
 
 import { MEDIA_ASSET_GRID_MODE } from '@/platform/assets/components/mediaAssetViewOptions'
 import type { MediaAssetGridMode } from '@/platform/assets/components/mediaAssetViewOptions'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
-
 import AssetsSidebarGridView from '@/platform/assets/components/sidebar/AssetsSidebarGridView.vue'
+import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 
 vi.mock(import('@vueuse/core'), { spy: true })
 

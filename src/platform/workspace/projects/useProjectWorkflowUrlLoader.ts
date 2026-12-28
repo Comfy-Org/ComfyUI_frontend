@@ -1,7 +1,6 @@
-import { until } from '@vueuse/core'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
-import type { SyncWorkflowsOutcome } from '@/platform/workflow/management/stores/workflowStoreTypes'
+import { until } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -16,9 +15,10 @@ import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQuery
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { SyncWorkflowsOutcome } from '@/platform/workflow/management/stores/workflowStoreTypes'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
 const PROJECT_NAMESPACE = PRESERVED_QUERY_NAMESPACES.PROJECT

@@ -5,18 +5,18 @@ import { basename } from 'node:path'
 import { isEqual } from 'es-toolkit'
 import { z } from 'zod'
 
+import type { HostDoc } from '../browser_tests/fixtures/agentConversationHostDoc'
 import type {
   AgentConversation,
   zAgentConversationRequest,
 } from '../browser_tests/fixtures/data/agent/agentConversation'
-import { OP_ENVELOPE_KEYS } from '../browser_tests/fixtures/data/agent/recordedGraphOperation'
 import {
   assertOpsApply,
   mintedIds,
   zAgentConversation,
   zAgentConversationWorkflow,
 } from '../browser_tests/fixtures/data/agent/agentConversation'
-import type { HostDoc } from '../browser_tests/fixtures/agentConversationHostDoc'
+import { OP_ENVELOPE_KEYS } from '../browser_tests/fixtures/data/agent/recordedGraphOperation'
 import type { AgentWsEvent } from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   isAgentEvent,

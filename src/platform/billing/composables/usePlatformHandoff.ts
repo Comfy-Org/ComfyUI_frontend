@@ -1,8 +1,8 @@
 import type { PlatformHandoffDestination } from '@comfyorg/account-core/billing'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import type { PlatformHandoffView } from '@/platform/billing/localBillingHandoff'
 import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
 import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'

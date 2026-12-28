@@ -1,11 +1,10 @@
+import { createFirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { FirebaseOptions } from 'firebase/app'
 import {
   browserLocalPersistence,
   browserSessionPersistence,
   indexedDBLocalPersistence,
 } from 'firebase/auth'
-
-import { createFirebaseIdentity } from '@comfyorg/account-core/firebase'
 
 import { SafeStorage } from '@/base/storage/safeStorage'
 import { getFirebaseConfig } from '@/platform/auth/config/firebase'

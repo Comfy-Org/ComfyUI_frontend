@@ -1,13 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
-import { nextTick, reactive, toRaw, watch } from 'vue'
-
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
+import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
 import type {
   CameraState,
   ModelAnimationState,
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { describe, expect, it, vi } from 'vitest'
+import { nextTick, reactive, toRaw, watch } from 'vue'
+
+import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 function makeNode(props: Record<string, unknown> = {}): LGraphNode {

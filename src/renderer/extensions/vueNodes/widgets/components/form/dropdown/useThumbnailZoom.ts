@@ -1,6 +1,6 @@
 import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
-import { clamp } from 'es-toolkit'
 import type { Serializer } from '@vueuse/core'
+import { clamp } from 'es-toolkit'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 
 /** Thumbnail tile width range in CSS pixels. */

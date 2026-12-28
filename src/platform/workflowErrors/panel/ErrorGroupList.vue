@@ -452,62 +452,60 @@
 </template>
 
 <script setup lang="ts">
+import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
+import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-
+import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useErrorsTabRequestStore } from './errorsTabRequestStore'
-import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
-
-import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
-import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
-import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
-import ErrorCardSection from './ErrorCardSection.vue'
-import ErrorNodeCard from './ErrorNodeCard.vue'
-import LocateNodeButton from './LocateNodeButton.vue'
-import MissingNodeCard from './MissingNodeCard.vue'
-import SwapNodesCard from '@/platform/workflowErrors/nodeReplacement/components/SwapNodesCard.vue'
-import DeprecatedNodesSection from '@/platform/workflowErrors/nodeReplacement/components/DeprecatedNodesSection.vue'
-import MissingModelCard from '@/platform/workflowErrors/missingModel/components/MissingModelCard.vue'
-import MissingMediaCard from '@/platform/workflowErrors/missingMedia/components/MissingMediaCard.vue'
 import { isCloud } from '@/platform/distribution/types'
-import Button from '@comfyorg/design-system/button/Button'
 import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction.vue'
-import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import MissingMediaCard from '@/platform/workflowErrors/missingMedia/components/MissingMediaCard.vue'
+import MissingModelCard from '@/platform/workflowErrors/missingModel/components/MissingModelCard.vue'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import DeploymentBuildActions from './DeploymentBuildActions.vue'
-import RunningBuildLink from './RunningBuildLink.vue'
-import { useBuildInstall } from './useBuildInstall'
-import { useRunningBuild } from './useRunningBuild'
+import DeprecatedNodesSection from '@/platform/workflowErrors/nodeReplacement/components/DeprecatedNodesSection.vue'
+import SwapNodesCard from '@/platform/workflowErrors/nodeReplacement/components/SwapNodesCard.vue'
+import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
+import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCustomDeploymentSetup'
 import {
   useBootBuildName,
   useBootDeploymentLabel,
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCustomDeploymentSetup'
+
 import {
   buildAllErrorContext,
   buildGroupErrorContext,
 } from './buildAgentErrorContext'
+import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
+import DeploymentBuildActions from './DeploymentBuildActions.vue'
+import ErrorCardSection from './ErrorCardSection.vue'
+import ErrorNodeCard from './ErrorNodeCard.vue'
+import { useErrorsTabRequestStore } from './errorsTabRequestStore'
+import { isExecutionItemListGroup } from './executionItemList'
+import LocateNodeButton from './LocateNodeButton.vue'
+import MissingNodeCard from './MissingNodeCard.vue'
+import RunningBuildLink from './RunningBuildLink.vue'
+import { selectionEmphasisClass } from './selectionEmphasis'
+import type { ErrorGroup, ErrorGroupSeverity } from './types'
+import { useBuildInstall } from './useBuildInstall'
 import { useErrorGroups } from './useErrorGroups'
 import type { SwapNodeGroup } from './useErrorGroups'
-import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
-
-import type { ErrorGroup, ErrorGroupSeverity } from './types'
-import { isExecutionItemListGroup } from './executionItemList'
-import { selectionEmphasisClass } from './selectionEmphasis'
-import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
-import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { useRunningBuild } from './useRunningBuild'
 
 interface ExecutionItemListEntry {
   key: string

@@ -1,7 +1,6 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { modelLibraryFixture } from '@e2e/fixtures/modelLibraryFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, modelLibraryFixture)
 

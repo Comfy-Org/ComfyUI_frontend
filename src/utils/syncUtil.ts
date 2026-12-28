@@ -1,5 +1,6 @@
-import { api } from '@/scripts/api'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+
+import { api } from '@/scripts/api'
 
 /**
  * Sync entities from the API to the entityByPath map.

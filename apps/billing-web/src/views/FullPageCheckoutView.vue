@@ -1,27 +1,26 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 import {
   formatQuoteMoney,
   isAnnualDuration,
 } from '@comfyorg/account-ui/billing/checkout'
+import { useEventListener } from '@vueuse/core'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { isLocked, submitPhaseOf } from '@/checkout/checkoutPage'
 import { endingOf } from '@/checkout/endingScreen'
+import { keepSubscriptionCopy } from '@/checkout/keepSubscription'
 import { operationPlanLabel, operationPlanOf } from '@/checkout/operationPlan'
-import type { EndingPlan } from '@/components/fullPage/EndingPlanCard.vue'
+import { successBreakdown } from '@/checkout/successBreakdown'
+import type { LedgerContext } from '@/checkout/summaryLedger'
+import { buildSummaryLedger, planPurchaseOf } from '@/checkout/summaryLedger'
 import CheckoutTaxAlert from '@/components/CheckoutTaxAlert.vue'
 import CheckoutEnding from '@/components/fullPage/CheckoutEnding.vue'
 import type { CheckoutCharge } from '@/components/fullPage/CheckoutPaymentColumn.vue'
 import CheckoutPaymentColumn from '@/components/fullPage/CheckoutPaymentColumn.vue'
-import { successBreakdown } from '@/checkout/successBreakdown'
-import type { LedgerContext } from '@/checkout/summaryLedger'
-import { buildSummaryLedger, planPurchaseOf } from '@/checkout/summaryLedger'
 import CheckoutSummaryColumn from '@/components/fullPage/CheckoutSummaryColumn.vue'
-import { keepSubscriptionCopy } from '@/checkout/keepSubscription'
+import type { EndingPlan } from '@/components/fullPage/EndingPlanCard.vue'
 import PromoCodeEntry from '@/components/fullPage/summary/PromoCodeEntry.vue'
 import { useFullPageCheckout } from '@/composables/useFullPageCheckout'
 import { useHostedCopy } from '@/composables/useHostedCopy'

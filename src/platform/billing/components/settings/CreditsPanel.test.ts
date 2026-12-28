@@ -1,15 +1,14 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 
 import CreditsPanel from './CreditsPanel.vue'
 

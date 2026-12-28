@@ -2,16 +2,15 @@ import type { SubgraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 
 import {
+  followOutputMoves,
+  readOutputNames,
+} from '@/core/graph/namedOutputs/namedOutputs'
+import {
   captureInputLayout,
   outputLinks,
   replaceNodeInputs,
   updateLinkEndpoints,
 } from '@/lib/litegraph/src/node/slotLinks'
-
-import {
-  followOutputMoves,
-  readOutputNames,
-} from '@/core/graph/namedOutputs/namedOutputs'
 
 import { hostInputOf } from './hostInput'
 

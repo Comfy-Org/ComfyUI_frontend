@@ -3,13 +3,12 @@ import { useI18n } from 'vue-i18n'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
-import { useCanvasRefresh } from './useCanvasRefresh'
-import { useThemeStore } from '@/platform/theme/themeStore'
-
 import type { MenuOption } from './menuOption'
+import { useCanvasRefresh } from './useCanvasRefresh'
 import { useNodeCustomization } from './useNodeCustomization'
 
 export function useGroupMenuOptions() {

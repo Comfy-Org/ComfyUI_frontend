@@ -1,4 +1,5 @@
 import { OPAQUE_WIDGETS_KEY, nodesMap } from '@comfyorg/comfy-multi-player'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
@@ -9,7 +10,6 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'

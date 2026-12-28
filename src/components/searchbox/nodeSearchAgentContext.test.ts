@@ -1,6 +1,6 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
-import { fromPartial } from '@total-typescript/shoehorn'
 
 import type { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 

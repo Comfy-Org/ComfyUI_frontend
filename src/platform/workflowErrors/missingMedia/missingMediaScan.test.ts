@@ -1,19 +1,24 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { IComboWidget } from '@comfyorg/graph-model/widgets'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import type { IComboWidget } from '@comfyorg/graph-model/widgets'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
   createMediaNodeDef,
   seedMediaNodeDefs,
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
-import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+
+import {
+  countMissingMediaReferences,
+  getMissingMediaReferences,
+} from './missingMediaGrouping'
 import {
   isMissingMediaCandidateScopeActive,
   scanAllMediaCandidates,
@@ -22,10 +27,6 @@ import {
   groupCandidatesByName,
   groupCandidatesByMediaType,
 } from './missingMediaScan'
-import {
-  countMissingMediaReferences,
-  getMissingMediaReferences,
-} from './missingMediaGrouping'
 import type { MissingMediaCandidate } from './types'
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {

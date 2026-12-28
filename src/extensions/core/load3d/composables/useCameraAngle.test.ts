@@ -1,14 +1,13 @@
-import { effectScope, nextTick, shallowRef } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, shallowRef } from 'vue'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 interface ViewportInstance {

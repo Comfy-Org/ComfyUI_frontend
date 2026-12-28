@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
+import { toOwningGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { watchDebounced } from '@vueuse/core'
 import {
   computed,
@@ -12,30 +18,23 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
+import { useSetWidgetValue } from '@/composables/graph/widgetValue'
+import { getStableWidgetRenderKey } from '@/core/graph/subgraph/widgetRenderKey'
 import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { GetNodeParentGroupKey } from '@/renderer/extensions/propertiesPanel/parentGroup'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { DraggableList } from '@/scripts/ui/draggableList'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { toOwningGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { cn } from '@comfyorg/tailwind-utils'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
 import { getWidgetDefaultValue } from '@/utils/widgetUtil'
 import type { WidgetValue } from '@/utils/widgetUtil'
 
-import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
-import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
-
-import { GetNodeParentGroupKey } from '@/renderer/extensions/propertiesPanel/parentGroup'
-import { useSetWidgetValue } from '@/composables/graph/widgetValue'
 import WidgetItem from './WidgetItem.vue'
-import { getStableWidgetRenderKey } from '@/core/graph/subgraph/widgetRenderKey'
 
 const {
   label,

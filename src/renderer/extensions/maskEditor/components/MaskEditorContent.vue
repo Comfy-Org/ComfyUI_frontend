@@ -11,10 +11,10 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-
 import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
 import EditorCanvas from '@comfyorg/mask-editor/ui/EditorCanvas'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useBrushPersistence } from '@/renderer/extensions/maskEditor/composables/useBrushPersistence'

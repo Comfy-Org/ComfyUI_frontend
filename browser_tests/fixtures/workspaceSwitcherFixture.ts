@@ -1,7 +1,4 @@
 import type { ListMembersResponse } from '@comfyorg/ingest-types'
-
-import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import {
@@ -14,6 +11,8 @@ import { WORKSPACE_SWITCHER_WORKSPACES } from '@e2e/fixtures/data/workspaceSwitc
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
+
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 
 /**
  * Boots the app with the workspace-switcher endpoints mocked: remote config

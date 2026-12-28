@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+
 import { useNodeDragAndDrop } from './useNodeDragAndDrop'
 
 function createFile(name: string, type = 'image/png'): File {

@@ -75,6 +75,8 @@
 </template>
 
 <script setup lang="ts">
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+import { cn } from '@comfyorg/tailwind-utils'
 /**
  * The step after a successful subscribe: what the customer now has. A host
  * adds its own follow-up (the cloud app's team invite) through the
@@ -84,14 +86,11 @@
  */
 import { computed } from 'vue'
 
-import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import CheckoutButton from './CheckoutButton.vue'
-import CheckoutTitle from './CheckoutTitle.vue'
 import type { CheckoutSuccessCopy } from './checkoutCopy'
 import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
 import { formatNumber, isYearlyCheckout } from './checkoutQuote'
+import CheckoutTitle from './CheckoutTitle.vue'
 
 const {
   plan,

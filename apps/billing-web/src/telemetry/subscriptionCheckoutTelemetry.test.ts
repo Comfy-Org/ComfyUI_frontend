@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type {
   BillingTelemetryEvent,
   SubscriptionCommandResult,
   SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { CheckoutAttempt } from '@/telemetry/subscriptionCheckoutTelemetry'
 import {

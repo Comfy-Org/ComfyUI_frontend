@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import { NO_WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import {
   defaultWorkspaceTokenResponse,
@@ -9,6 +6,8 @@ import {
   mockWorkspacesRemoteConfig,
 } from '@e2e/fixtures/data/workspaceAuthFixtures'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 export class WorkspaceAuthHelper {
   constructor(private readonly page: Page) {}

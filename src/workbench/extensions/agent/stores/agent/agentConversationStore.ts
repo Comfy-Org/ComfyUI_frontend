@@ -1,13 +1,16 @@
+import type { MediaKind } from '@comfyorg/assets-core/media'
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
+import type {
+  AgentInputMethod,
+  AgentStopMethod,
+} from '@comfyorg/telemetry/types'
 import { createEventHook } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 
-import type { MediaKind } from '@comfyorg/assets-core/media'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentTurnTab } from '@/stores/workflowTabActivityStore'
-
 import type {
   AgentMessages,
   RenderedAskKind,
@@ -22,6 +25,15 @@ import type {
   TurnWaitEpisodeSeed,
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
+import type {
+  KnownChatState,
+  KnownTurnSnapshot,
+} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
+import {
+  alignKnownChatHistory,
+  latestWorkflowIdOf,
+  pruneSettledLocalTurns,
+} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
 import type {
   AskUserResolution,
   AssistantMessage,
@@ -40,36 +52,23 @@ import {
   settleResolution,
   snapshotMessage,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
-import type {
-  KnownChatState,
-  KnownTurnSnapshot,
-} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
-import {
-  alignKnownChatHistory,
-  latestWorkflowIdOf,
-  pruneSettledLocalTurns,
-} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
 import {
   normalizeAgentTranscript,
   settleLiveMessage,
+} from '@/workbench/extensions/agent/services/agent/agentTranscript'
+import type {
+  NormalizedAgentTranscript,
+  UserAttachment,
 } from '@/workbench/extensions/agent/services/agent/agentTranscript'
 import { createUndeliverableAskReporter } from '@/workbench/extensions/agent/services/agent/undeliverableAskReporter'
 import type {
   TurnDepartureCause,
   UndeliverableAskContext,
 } from '@/workbench/extensions/agent/services/agent/undeliverableAskReporter'
-import type {
-  NormalizedAgentTranscript,
-  UserAttachment,
-} from '@/workbench/extensions/agent/services/agent/agentTranscript'
-import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import type { SkillReference } from '@/workbench/extensions/agent/types/skillReference'
-import type {
-  AgentInputMethod,
-  AgentStopMethod,
-} from '@comfyorg/telemetry/types'
-import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
+import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { parseSkillReferenceText } from '@/workbench/extensions/agent/utils/skillReferenceText'
+import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
 import { matchesHydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
 
@@ -2821,6 +2820,12 @@ export const useAgentConversationStore = defineStore(
       }
     }
 
+    function resetForAccountChange(): void {
+      tabBlankChatIds.clear()
+      blankChatTabs.clear()
+      reset({ discardCurrentThread: true })
+    }
+
     function reset(
       options:
         | string
@@ -4078,6 +4083,7 @@ export const useAgentConversationStore = defineStore(
       isAskShown,
       hasApprovalShown,
       reset,
+      resetForAccountChange,
       hydrate,
       recordThreadWorkflow,
       recordAcceptedTurn,

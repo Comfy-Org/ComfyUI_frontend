@@ -1,3 +1,7 @@
+import type { NodeError } from '@comfyorg/api-client/types'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+
 import {
   getLiftedErrorSource,
   resolveLiftChain,
@@ -9,9 +13,6 @@ import {
   getInputConfigBounds,
   isValueStillOutOfRange,
 } from '@/utils/executionErrorUtil'
-import type { NodeError } from '@comfyorg/api-client/types'
-import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 interface SlotNodeErrorClearTarget {
   executionId: NodeExecutionId

@@ -1,16 +1,15 @@
+import type { BillingCapabilitiesRead } from '@comfyorg/billing-core'
 import { onTestFinished, vi } from 'vitest'
 import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import type { BillingCapabilitiesRead } from '@comfyorg/billing-core'
-
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { ServedNoticePlan } from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import {
   servedBillingNoticeAudience,
   servedEndingNoticeStartsAt,
 } from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import type { useBillingCapabilities as realUseBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   canTopUp: computed(() => true),

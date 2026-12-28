@@ -1,18 +1,17 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
-import Button from '@comfyorg/design-system/button/Button'
-import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { measuredVisibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { nodeBox } from '@/lib/litegraph/src/utils/arrange'
 import { useApp } from '@/scripts/appInstance'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { createPositionBounds } from '@/utils/positionBounds'
-
 import { shouldFrameAgentBatch } from '@/workbench/extensions/agent/crdt/batchFraming'
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
 

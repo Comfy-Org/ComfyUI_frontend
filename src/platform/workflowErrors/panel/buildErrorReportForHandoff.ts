@@ -1,11 +1,11 @@
-import { generateErrorReport } from '@/utils/errorReportUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
-import { collectReportInputs } from './useErrorReport'
-
 import type { AgentErrorReport } from '@/platform/workflowErrors/askAgentPort'
+import { generateErrorReport } from '@/utils/errorReportUtil'
+
+import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import type { ErrorCardData, ErrorItem } from './types'
+import { collectReportInputs } from './useErrorReport'
 
 const SERVER_LOGS_NOT_SHARED = 'Server logs are not shared automatically.'
 

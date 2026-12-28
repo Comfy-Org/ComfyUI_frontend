@@ -224,15 +224,8 @@
 </template>
 
 <script setup lang="ts">
-import type { SettingPanelType } from '@comfyorg/settings-core/types'
-import { cn } from '@comfyorg/tailwind-utils'
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import type { FocusOutsideEvent, PointerDownOutsideEvent } from 'reka-ui'
-import { storeToRefs } from 'pinia'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
+import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import HoverCard from '@comfyorg/design-system/hover-card/HoverCard'
 import HoverCardContent from '@comfyorg/design-system/hover-card/HoverCardContent'
 import HoverCardTrigger from '@comfyorg/design-system/hover-card/HoverCardTrigger'
@@ -241,18 +234,25 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
+import type { SettingPanelType } from '@comfyorg/settings-core/types'
+import { cn } from '@comfyorg/tailwind-utils'
+import { storeToRefs } from 'pinia'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import type { FocusOutsideEvent, PointerDownOutsideEvent } from 'reka-ui'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { formatCreditsFromCents } from '@/base/credits/comfyCredits'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import ProfileMenuCreditsFlyout from '@/platform/account/components/ProfileMenuCreditsFlyout.vue'
 import ProfileMenuCreditsHiddenNote from '@/platform/account/components/ProfileMenuCreditsHiddenNote.vue'
-import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
-import { profileMenuRowClass } from '@/platform/account/components/profileMenuRow'
 import {
   PROFILE_MENU_ROLE_KEY,
   profileMenuPlanLabel,
 } from '@/platform/account/components/profileMenuPlanLine'
+import { profileMenuRowClass } from '@/platform/account/components/profileMenuRow'
+import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   canDesktopHostSwitchWorkspace,
   isDesktopHostSignedIn,

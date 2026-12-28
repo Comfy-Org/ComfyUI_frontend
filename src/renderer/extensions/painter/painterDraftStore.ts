@@ -1,8 +1,8 @@
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { defineStore } from 'pinia'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 export interface PainterDraft {
   mask: string

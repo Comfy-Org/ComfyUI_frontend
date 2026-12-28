@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { useEventListener } from '@vueuse/core'
 import {
   computed,
@@ -14,34 +16,30 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
-import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
-import type { CrdtLogScope, DevEvent, DevEventKind } from './crdtLog'
-import type { CrdtLogLevel } from './crdtLogLevel'
-import { CRDT_LOG_LEVELS } from './crdtLogLevel'
+import type { AgentCrdtStatus } from './agentCrdtStatus'
 import type {
   CrdtDebugReportInput,
   ReportIdentifiers,
   ReportSources,
 } from './crdtDebugReport'
-import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import {
   DEFAULT_REPORT_SOURCES,
   collectCrdtDebugReport,
 } from './crdtDebugReport'
+import type { CrdtLogScope, DevEvent, DevEventKind } from './crdtLog'
 import {
   DEV_EVENT_KINDS,
   clearDevEvents,
@@ -49,12 +47,14 @@ import {
   devEvents,
   stringifyDevEvents,
 } from './crdtLog'
+import type { CrdtLogLevel } from './crdtLogLevel'
+import { CRDT_LOG_LEVELS } from './crdtLogLevel'
+import type { CrdtDebugSnapshot } from './crdtSnapshot'
+import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
 import type { MergeScenario, MergeSimulation } from './mergeScenarios'
 import { getMergeScenarios, runScenario } from './mergeScenarios'
 import type { MergeTraceEntry, NodeLifecycleRow } from './mergeTrace'
 import { MERGE_VOCABULARY, groupByRegister, nodeLifecycle } from './mergeTrace'
-import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
-import type { AgentCrdtStatus } from './agentCrdtStatus'
 
 /**
  * The CRDT debug instrument.

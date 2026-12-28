@@ -30,14 +30,13 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 /**
  * The plan-change confirm's disclosure that the change reactivates a
  * subscription set to end. A charge above the current monthly price is
  * emphasized and has to be acknowledged (`checkboxLabel` set).
  */
 import { computed } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { title, segments, checkboxLabel } = defineProps<{
   title: string

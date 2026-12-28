@@ -1,13 +1,13 @@
 import fs from 'fs'
 import path from 'path'
-import { z } from 'zod'
 
 import {
   zComfyWorkflow,
   zComfyWorkflow1,
 } from '@comfyorg/graph-model/workflowSchema'
-import { zComfyNodeDef as zComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { zComfyNodeDef as zComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { zComfyNodeDef as zComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { z } from 'zod'
 
 function toNamedJsonSchema(schema: z.ZodType, title: string) {
   return {

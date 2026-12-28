@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { ComfyPage, comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { SignInDialog } from '@e2e/fixtures/components/SignInDialog'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
@@ -9,6 +7,7 @@ import {
   recordOpenOnCloudTraffic,
 } from '@e2e/fixtures/helpers/openOnCloudTraffic'
 import { localSignedOutFixture as authTest } from '@e2e/fixtures/localSignedOutFixture'
+import { expect } from '@playwright/test'
 
 const test = comfyPageFixture.extend<{ traffic: string[] }>({
   traffic: [

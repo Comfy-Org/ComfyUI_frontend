@@ -1,17 +1,17 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type {
+  IWidgetVideoConcatOptions,
+  VideoConcatValue,
+} from '@comfyorg/graph-model/widgets'
 import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  IWidgetVideoConcatOptions,
-  VideoConcatValue,
-} from '@comfyorg/graph-model/widgets'
-import { api } from '@/scripts/api'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   clipTiles,

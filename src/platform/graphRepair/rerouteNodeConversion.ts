@@ -1,3 +1,6 @@
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
@@ -18,9 +21,6 @@ import {
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkStore } from '@/stores/linkStore'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 
 export type RerouteNodeSkipReason =
   | 'bypassed'

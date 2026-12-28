@@ -1,11 +1,11 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import type { Keybinding } from '@comfyorg/keybindings/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: vi.fn(),

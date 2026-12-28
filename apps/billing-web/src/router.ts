@@ -1,7 +1,3 @@
-import type { Component } from 'vue'
-import type { LocationQuery, RouterHistory, RouteRecordRaw } from 'vue-router'
-import { createRouter, createWebHistory } from 'vue-router'
-
 import { ADD_CREDITS_DEFAULT_CENTS } from '@comfyorg/account-core/billing'
 import type {
   WebEntryBounceReason,
@@ -21,6 +17,9 @@ import {
   parseBillingEntry,
   resolveReturnTarget,
 } from '@comfyorg/billing-contract'
+import type { Component } from 'vue'
+import type { LocationQuery, RouterHistory, RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 
 import { platformPlansUrl } from '@/checkout/platformLinks'
 import { TOPUP_RETURN_PATH } from '@/checkout/topupRequest'
@@ -28,12 +27,12 @@ import { awaitCheckoutUiVariant } from '@/config/checkoutUi'
 import { BILLING_WEB_ENV } from '@/config/env'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { HANDOFF_PATH, handoffTab, isHandoffPath } from '@/handoff/handoffTab'
-import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import {
   billingWebLivePhase,
   billingWebPhase,
   onBillingWebEntryWorkspace,
 } from '@/session/billingWebAuth'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import {
   reportEntryBounced,
   reportEntryReceived,
@@ -41,7 +40,6 @@ import {
 } from '@/telemetry/webEntryTelemetry'
 import BillingHomeView from '@/views/BillingHomeView.vue'
 import CheckoutRouteView from '@/views/CheckoutRouteView.vue'
-import TopupReturnView from '@/views/TopupReturnView.vue'
 import EntryErrorView from '@/views/EntryErrorView.vue'
 import HandoffEndedView from '@/views/HandoffEndedView.vue'
 import InvoicesView from '@/views/InvoicesView.vue'
@@ -49,6 +47,7 @@ import PaymentMethodsView from '@/views/PaymentMethodsView.vue'
 import ResultView from '@/views/ResultView.vue'
 import SignInView from '@/views/SignInView.vue'
 import SubscriptionView from '@/views/SubscriptionView.vue'
+import TopupReturnView from '@/views/TopupReturnView.vue'
 import TopupRouteView from '@/views/TopupRouteView.vue'
 
 /** The app's own front door, outside the entry contract: it names no product. */

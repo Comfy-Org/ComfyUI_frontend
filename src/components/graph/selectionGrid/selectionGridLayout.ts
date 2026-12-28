@@ -1,6 +1,5 @@
-import { clamp, median } from 'es-toolkit'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { clamp, median } from 'es-toolkit'
 
 export const DEFAULT_TIDY_GAP = 12
 export const MIN_TIDY_GAP = 0

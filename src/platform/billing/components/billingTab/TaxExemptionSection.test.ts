@@ -1,6 +1,6 @@
 import { useTelemetry } from '@comfyorg/telemetry'
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -349,6 +349,10 @@ describe('TaxExemptionSection', () => {
     expect(
       useToast().toasts.filter((toast) => toast.title === RECEIVED),
     ).toHaveLength(1)
+    expect(
+      useTelemetry()?.trackTaxExemptionSubmitted,
+    ).toHaveBeenCalledExactlyOnceWith({ workspace_id: FIXTURE_WORKSPACE_ID })
+    expect(useTelemetry()?.trackTaxExemptionUploadFailed).not.toHaveBeenCalled()
   })
 
   it('keeps Try again and claims nothing when the review state cannot be confirmed after a lost response', async () => {
@@ -375,6 +379,13 @@ describe('TaxExemptionSection', () => {
     expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
       RECEIVED,
     )
+    expect(
+      useTelemetry()?.trackTaxExemptionUploadFailed,
+    ).toHaveBeenCalledExactlyOnceWith({
+      workspace_id: FIXTURE_WORKSPACE_ID,
+      reason: 'server_error',
+    })
+    expect(useTelemetry()?.trackTaxExemptionSubmitted).not.toHaveBeenCalled()
   })
 
   it.for<{

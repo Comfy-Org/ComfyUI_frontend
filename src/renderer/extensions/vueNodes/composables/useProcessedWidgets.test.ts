@@ -1,34 +1,3 @@
-import { fromAny } from '@total-typescript/shoehorn'
-import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, effectScope, watchSyncEffect } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { LGraph, LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  cleanupComplexPromotionFixtureNodeType,
-  createTestSubgraph,
-  resetSubgraphFixtureState,
-  setupComplexPromotionFixture,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import type { WidgetUiCallbacks } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
-import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
-import type { ProcessedWidget } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
-import { app } from '@/scripts/app'
-import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
-import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
-import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
-import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import type { WidgetRenderState } from '@/stores/widgetValueStore'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   toOwningGraphId,
   toRootGraphId,
@@ -37,8 +6,39 @@ import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, effectScope, watchSyncEffect } from 'vue'
+
+import { LGraph, LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  cleanupComplexPromotionFixtureNodeType,
+  createTestSubgraph,
+  resetSubgraphFixtureState,
+  setupComplexPromotionFixture,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type { WidgetUiCallbacks } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
+import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
+import type { ProcessedWidget } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
+import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
+import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
+import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
+import { app } from '@/scripts/app'
+import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useLinkStore } from '@/stores/linkStore'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { WidgetRenderState } from '@/stores/widgetValueStore'
 
 vi.mock(import('@/scripts/app'))
 

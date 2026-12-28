@@ -5,13 +5,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useLocalHandoffUrlLoader } from '@/platform/openOnCloud/composables/useLocalHandoffUrlLoader'
-import { app } from '@/scripts/app'
-import { defaultGraph } from '@/scripts/defaultGraph'
 import {
   captureDesktopWorkflowHandoff,
   DESKTOP_HANDOFF_LIFETIME_MS,
   desktopWorkflowUrl,
 } from '@/platform/openOnCloud/desktopWorkflowHandoff'
+import { app } from '@/scripts/app'
+import { defaultGraph } from '@/scripts/defaultGraph'
 
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),

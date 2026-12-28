@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { tabChatTransitionsTest as test } from '@e2e/fixtures/agentTabChatTransitionsFixture'
+import { expect } from '@playwright/test'
 
 const FRAME_RETRY_TIMEOUT = 15_000
 

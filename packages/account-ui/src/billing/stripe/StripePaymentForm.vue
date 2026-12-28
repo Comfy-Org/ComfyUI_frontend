@@ -71,6 +71,8 @@
 </template>
 
 <script setup lang="ts">
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+import { cn } from '@comfyorg/tailwind-utils'
 /**
  * The provider-bound half of checkout: mounts Stripe's Payment and Address
  * Elements, validates them, and turns them into a confirmation token the
@@ -97,9 +99,6 @@ import {
   ref,
   watch,
 } from 'vue'
-
-import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import BillingAddressReview from './BillingAddressReview.vue'
 import type {

@@ -1,8 +1,7 @@
+import type { PromptResponse } from '@comfyorg/api-client/types'
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { Request } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import type { PromptResponse } from '@comfyorg/api-client/types'
 
 // Repro fixture for https://github.com/Comfy-Org/ComfyUI/issues/15060 (FE-1456):
 // a Custom Combo node's `choice` widget promoted through a subgraph boundary,

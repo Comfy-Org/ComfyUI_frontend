@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { pagedWorkflowLibraryTest as test } from '@e2e/fixtures/agentPagedWorkflowLibraryFixture'
 import { CLOUD_WORKFLOW_PAGE_SIZE } from '@e2e/fixtures/helpers/agentWorkflowChats'
+import { expect } from '@playwright/test'
 
 // PM-2742: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24817
 // Cloud lists workflows 100 per `offset` page with no cursor. A tab listed

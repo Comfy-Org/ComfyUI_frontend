@@ -1,9 +1,3 @@
-import { datadogRum } from '@datadog/browser-rum'
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { defineComponent, h, ref } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-
 import type {
   PreviewSubscribeResult,
   SubscriptionPreview,
@@ -12,9 +6,15 @@ import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import { datadogRum } from '@datadog/browser-rum'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { defineComponent, h, ref } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
+import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
 import type {
   FakeBillingClient,
   FakeBillingClientOptions,
@@ -27,7 +27,6 @@ import {
   previewOf,
   succeededOperation,
 } from '@/test/fakeBillingClient'
-import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
 import CheckoutView from '@/views/CheckoutView.vue'
 
 vi.mock(import('@datadog/browser-rum'))

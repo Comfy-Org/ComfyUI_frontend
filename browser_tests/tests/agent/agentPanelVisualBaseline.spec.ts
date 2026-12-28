@@ -1,9 +1,8 @@
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 // FRONT-2000: https://linear.app/comfyorg/issue/FRONT-2000
 test.describe(

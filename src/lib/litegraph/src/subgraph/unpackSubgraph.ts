@@ -1,5 +1,3 @@
-import { isEqual } from 'es-toolkit'
-
 import { nearestClearOffset } from '@comfyorg/graph-model/arrange/clearArea'
 import type {
   LGraph,
@@ -7,11 +5,10 @@ import type {
   Reroute,
   SubgraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import type { UUID } from '@/utils/uuid'
-import { createUuidv4 } from '@/utils/uuid'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type {
   Bounds,
   HasBoundingRect,
@@ -19,13 +16,14 @@ import type {
   ReadOnlyRect,
   SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { isEqual } from 'es-toolkit'
 
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { createBounds } from '@/lib/litegraph/src/measure'
 import { nodeBox, positionableBox } from '@/lib/litegraph/src/utils/arrange'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { UUID } from '@/utils/uuid'
+import { createUuidv4 } from '@/utils/uuid'
 
 import { isSubgraph } from './subgraphTypeGuards'
 

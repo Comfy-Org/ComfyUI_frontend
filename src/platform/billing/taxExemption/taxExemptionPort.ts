@@ -1,6 +1,6 @@
+import { zTaxExemption } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
-import { zTaxExemption } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'

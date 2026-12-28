@@ -1,19 +1,20 @@
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { IContextMenuValue, LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useApp } from '@/scripts/appInstance'
-import { getWidgetConfig, mergeIfValid, setWidgetConfig } from './widgetInputs'
 import type { ComfyExtension } from '@/types/comfy'
+
+import { getWidgetConfig, mergeIfValid, setWidgetConfig } from './widgetInputs'
 
 // Node that allows you to redirect connections for cleaner graphs
 

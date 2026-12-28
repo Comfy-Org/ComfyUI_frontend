@@ -1,6 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { createUuidv4 } from '@/utils/uuid'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 const AUTOMATIC_ACTIVATION_VISITS = 2

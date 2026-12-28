@@ -1,6 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import type { AddCreditsPlanLine } from '@comfyorg/account-core/billing'
+import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import {
   afterEach,
   beforeEach,
@@ -13,19 +16,20 @@ import {
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { AddCreditsPlanLine } from '@comfyorg/account-core/billing'
-import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { usdToCredits } from '@/base/credits/comfyCredits'
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 import {
   readAutoTopUpActivation,
   waitForPurchaseActivation,
 } from '@/platform/billing/addCredits/autoTopUpActivation'
 import { billingApi } from '@/platform/billing/api/billingApi'
+import type { BillingTab } from '@/platform/billing/billingTab'
 import {
   autoTopUpCard,
   loadedAutoTopUp,
@@ -35,33 +39,25 @@ import {
   canManageAutoTopUpFact,
   canOpenPlansFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import { watchForTopupBalanceUpdate } from '@/platform/billing/composables/topupBalanceRefresh'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import type { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
+import type { issueLocalBillingHandoff } from '@/platform/billing/localBillingHandoff'
 import {
   setLocalAutoTopUpAtCheckoutEnabled,
   setLocalBillingWebEnabled,
 } from '@/platform/billing/localBillingWebEnabled'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
+import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import {
   clearCheckoutJourney,
   resolveCheckoutJourney,
 } from '@/platform/billing/utils/checkoutJourney'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-
-import type { BillingTab } from '@/platform/billing/billingTab'
-import type { BalanceInfo } from '@/platform/billing/composables/types'
-import { watchForTopupBalanceUpdate } from '@/platform/billing/composables/topupBalanceRefresh'
-import type { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
-import type { issueLocalBillingHandoff } from '@/platform/billing/localBillingHandoff'
-
-import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import AddCreditsDialogContent from './AddCreditsDialogContent.vue'

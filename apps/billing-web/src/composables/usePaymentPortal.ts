@@ -1,11 +1,10 @@
-import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-
 import type {
   BillingFailure,
   BillingPortalTarget,
 } from '@comfyorg/account-core/billing'
 import { useBillingClient } from '@comfyorg/account-ui/billing'
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { reportPortal } from '@/telemetry/portalTelemetry'
 

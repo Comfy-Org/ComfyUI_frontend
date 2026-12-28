@@ -1,6 +1,7 @@
-import { openSupportForm } from '@/platform/support/openSupportForm'
-import { useExternalLink } from '@/composables/useExternalLink'
 import { useTelemetry } from '@comfyorg/telemetry'
+
+import { useExternalLink } from '@/composables/useExternalLink'
+import { openSupportForm } from '@/platform/support/openSupportForm'
 
 export function useErrorActions() {
   const telemetry = useTelemetry()

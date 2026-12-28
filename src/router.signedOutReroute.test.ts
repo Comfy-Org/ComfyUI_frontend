@@ -1,18 +1,17 @@
+import type { WebSession } from '@comfyorg/account-core/webSession'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { WebSession } from '@comfyorg/account-core/webSession'
-
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
-import { admitSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { admitSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { invalidateRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { createAppRouter } from '@/router'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,

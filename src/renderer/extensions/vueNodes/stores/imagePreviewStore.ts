@@ -1,16 +1,14 @@
-import { defineStore } from 'pinia'
-import { isEqual } from 'es-toolkit'
-import { computed, onScopeDispose, reactive } from 'vue'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
+import { isEqual } from 'es-toolkit'
+import { defineStore } from 'pinia'
+import { computed, onScopeDispose, reactive } from 'vue'
 
 import type { PreviewNode } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
 import {
   fitsImageBudget,
   selectFullResolutionGrants,
 } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
-
 import type {
   DownscaleRequest,
   DownscaleResponse,

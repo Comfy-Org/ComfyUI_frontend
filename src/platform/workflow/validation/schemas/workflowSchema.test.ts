@@ -1,13 +1,14 @@
 import fs from 'fs'
-import { describe, expect, it } from 'vitest'
 
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import {
   validateComfyWorkflow,
   zClipboardItems,
 } from '@comfyorg/graph-model/workflowSchema'
-import { defaultGraph } from '@/scripts/defaultGraph'
+import { describe, expect, it } from 'vitest'
+
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import { defaultGraph } from '@/scripts/defaultGraph'
 
 const WORKFLOW_DIR = 'src/platform/workflow/validation/schemas/__fixtures__'
 

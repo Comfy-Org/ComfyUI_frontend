@@ -1,4 +1,5 @@
 import type { NavItemData } from '@comfyorg/design-system/lib/navigation/types'
+
 import { st } from '@/i18n'
 import { getCategoryIcon } from '@/utils/categoryUtil'
 

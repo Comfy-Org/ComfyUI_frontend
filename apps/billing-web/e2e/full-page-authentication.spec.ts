@@ -1,11 +1,10 @@
+import type { BillingOpStatusResponse } from '@comfyorg/ingest-types'
 /**
  * Everything between Pay and a terminal on the full page: the two submit
  * phases, the 3DS challenge and its refusal, a reload while the bank is
  * still waiting, and a method that finishes paying on its own site.
  */
 import type { Page } from '@playwright/test'
-
-import type { BillingOpStatusResponse } from '@comfyorg/ingest-types'
 
 import type { MockCloud } from './fixtures/cloud'
 import { PORTAL_URL } from './fixtures/env'

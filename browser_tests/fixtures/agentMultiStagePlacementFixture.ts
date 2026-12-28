@@ -2,9 +2,6 @@ import type {
   PointTuple,
   RectTuple,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { expect, mergeTests } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   agentTest,
@@ -23,6 +20,8 @@ import {
   overlappingNodePairs,
 } from '@e2e/fixtures/utils/nodeLayoutGeometry'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 interface NodeGeometry {
   pos: PointTuple

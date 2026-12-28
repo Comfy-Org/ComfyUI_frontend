@@ -1,11 +1,11 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { Component } from 'vue'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type {
   AssetBrowserModalProps,
   AssetPickTarget,
 } from '@/platform/assets/types/assetBrowserModalProps'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 

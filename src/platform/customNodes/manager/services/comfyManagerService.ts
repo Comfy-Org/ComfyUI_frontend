@@ -1,12 +1,12 @@
+import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import type { AxiosError, AxiosResponse } from 'axios'
 import axios from 'axios'
 import { v4 as uuidv4 } from 'uuid'
 import { ref } from 'vue'
 
+import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 import { api } from '@/scripts/api'
 import { isAbortError } from '@/utils/typeGuardUtil'
-import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
-import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 
 type ManagerQueueStatus = components['schemas']['QueueStatus']
 type InstallPackParams = components['schemas']['InstallPackParams']

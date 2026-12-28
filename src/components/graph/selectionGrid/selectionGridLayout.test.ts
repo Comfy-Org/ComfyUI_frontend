@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -14,7 +15,6 @@ import type {
   GapAxis,
   LayoutBox,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const box = (
   id: string,

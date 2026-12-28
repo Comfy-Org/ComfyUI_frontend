@@ -1,8 +1,8 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { watch } from 'vue'
 import type { WatchSource } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { AttemptTracker, LifecycleResult } from './messageLifecycle'
 import {

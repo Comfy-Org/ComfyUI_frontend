@@ -1,14 +1,13 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
 import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
+import { recordDevEvent } from './crdtLog'
 import {
   STALE_AFTER_MS,
   SUBSCRIBE_ACK_TIMEOUT_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS,
 } from './lifecycleTiming'
-import { recordDevEvent } from './crdtLog'
 
 vi.mock(import('./crdtLog'), () => ({ recordDevEvent: vi.fn() }))
 

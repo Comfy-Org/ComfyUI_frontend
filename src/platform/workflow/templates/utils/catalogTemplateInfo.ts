@@ -1,11 +1,11 @@
-import { z } from 'zod'
-
 import { zTemplateInput } from '@comfyorg/api-client/templateSchema'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 import type {
   TemplateInfo,
   WorkflowTemplates,
 } from '@comfyorg/api-client/templateTypes'
+import { z } from 'zod'
+
 import type {
   CatalogTemplatesFullList,
   CatalogTemplatesPage,

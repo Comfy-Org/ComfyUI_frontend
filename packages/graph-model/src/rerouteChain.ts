@@ -1,5 +1,5 @@
-import type { RerouteId } from './rerouteId'
 import type { OwningGraphId } from './graphScopeId'
+import type { RerouteId } from './rerouteId'
 
 /** The input or output slot that an incomplete reroute link is connected to. */
 export interface FloatingRerouteSlot {

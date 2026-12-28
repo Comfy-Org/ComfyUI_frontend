@@ -12,14 +12,6 @@ import type {
   SsoTelemetryEvent,
   WebSessionTelemetryEvent,
 } from '@comfyorg/account-core/telemetry'
-// oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
-import { datadogRum } from '@datadog/browser-rum'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
-import { isDesktopRunImageOutputHost } from '@/platform/telemetry/desktopRunImageOutput'
-import { useThemeStore } from '@/platform/theme/themeStore'
-
 import type {
   AgentSendGatedMetadata,
   AgentTargetUnavailableMetadata,
@@ -40,6 +32,13 @@ import type {
   WorkspaceTelemetryContext,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
+// oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
+import { datadogRum } from '@datadog/browser-rum'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { isDesktopRunImageOutputHost } from '@/platform/telemetry/desktopRunImageOutput'
+import { useThemeStore } from '@/platform/theme/themeStore'
 
 export class DatadogRumTelemetryProvider implements TelemetryProvider {
   private isWatchingLogout = false

@@ -1,8 +1,8 @@
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
 import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
 

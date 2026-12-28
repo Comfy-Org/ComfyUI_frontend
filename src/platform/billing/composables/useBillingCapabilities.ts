@@ -1,3 +1,7 @@
+import type { BillingCapabilitiesRead } from '@comfyorg/billing-core'
+import { parseBillingTopUpDenial } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createSharedComposable,
   defaultDocument,
@@ -5,25 +9,21 @@ import {
 } from '@vueuse/core'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { onCapabilityRevision } from '@/platform/remote/ingest/capabilityRevision'
-import type { BillingCapabilitiesRead } from '@comfyorg/billing-core'
-import { parseBillingTopUpDenial } from '@comfyorg/billing-core'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { localBillingWebEnabled } from '@/platform/billing/localBillingWebEnabled'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { sessionEndedReporting } from '@/platform/billing/composables/sessionEndedReporting'
 import { isUnansweredRead } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { localBillingWebEnabled } from '@/platform/billing/localBillingWebEnabled'
 import { reportWorkspaceScopeMismatch } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { onCapabilityRevision } from '@/platform/remote/ingest/capabilityRevision'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 type CapabilityReadState =
   | { status: 'idle' }

@@ -1,4 +1,5 @@
 import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { getTemplateInputPlan } from '@/platform/workflow/templates/services/templateInputService'

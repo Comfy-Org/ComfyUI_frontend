@@ -1,10 +1,9 @@
-import { useI18n } from 'vue-i18n'
-
 import type {
   BillingFailure,
   BillingPlansData,
 } from '@comfyorg/account-core/billing'
 import { PURCHASE_REFUSAL_SERVER_CODES } from '@comfyorg/account-core/billing'
+import { useI18n } from 'vue-i18n'
 
 import { unbrokenDate } from '@/checkout/longDate'
 

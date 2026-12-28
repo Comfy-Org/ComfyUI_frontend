@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 
 import { extractWorkflow } from '@comfyorg/api-client/jobs/fetchJobs'
-import { api } from '@/scripts/api'
 import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
 import {
   findActiveIndex,
   getJobAssets,
@@ -14,8 +16,7 @@ import {
   getJobWorkflow,
   getOutputsForTask,
 } from '@/platform/queue/services/jobOutputCache'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { api } from '@/scripts/api'
 
 vi.mock(import('@comfyorg/api-client/jobs/fetchJobs'), { spy: true })
 

@@ -1,12 +1,12 @@
-import { captureCheckoutAttributionFromSearch } from '@/platform/telemetry/utils/checkoutAttribution'
-import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-
 import type {
   PageViewMetadata,
   TelemetryProvider,
 } from '@comfyorg/telemetry/types'
+
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { captureCheckoutAttributionFromSearch } from '@/platform/telemetry/utils/checkoutAttribution'
+import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
 
 const IMPACT_SCRIPT_URL =
   'https://utt.impactcdn.com/A6951770-3747-434a-9ac7-4e582e67d91f1.js'

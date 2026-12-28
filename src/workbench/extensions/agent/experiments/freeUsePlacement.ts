@@ -1,7 +1,6 @@
-import { computed } from 'vue'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
+import { computed } from 'vue'
 
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 

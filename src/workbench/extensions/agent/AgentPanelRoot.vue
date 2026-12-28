@@ -1,20 +1,11 @@
 <script setup lang="ts">
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
-import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
-import {
-  entryPointAskDistribution,
-  entryPointAskKey,
-} from '@/workbench/extensions/agent/utils/agentEntryPoints'
-import {
-  commitPendingCanvasPlacement,
-  createPanelPlacementCommit,
-} from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
-import './agentPanel.css'
-import type { AgentGreetingAssignment } from './types/proactiveGreeting'
-import { useAgentOnboardingPresentation } from './composables/agent/useAgentOnboardingPresentation'
-
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
 import { until, useClipboard, useEventListener } from '@vueuse/core'
+
+import './agentPanel.css'
 import { storeToRefs } from 'pinia'
 import {
   computed,
@@ -32,106 +23,108 @@ import {
 import { useI18n } from 'vue-i18n'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAppMode } from '@/composables/useAppMode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import {
-  buildErrorReportFile,
-  produceErrorReport,
-} from '@/workbench/extensions/agent/utils/errorReportAttachment'
-import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePlanCreditLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
+import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useAppMode } from '@/composables/useAppMode'
-import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { AGENT_ATTACH_ACCEPT, isFileDrag } from './utils/attachableFiles'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 // The composition root injects the renderer-owned layout port; follower core
 // stays independent of renderer and LiteGraph runtime values.
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-
 import { api } from '@/scripts/api'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { isCloud } from '@/platform/distribution/types'
-import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePlanCreditLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
-import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { findLast } from '@/utils/arrayUtil'
+import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
+import {
+  entryPointAskDistribution,
+  entryPointAskKey,
+} from '@/workbench/extensions/agent/utils/agentEntryPoints'
+import {
+  commitPendingCanvasPlacement,
+  createPanelPlacementCommit,
+} from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
+import {
+  buildErrorReportFile,
+  produceErrorReport,
+} from '@/workbench/extensions/agent/utils/errorReportAttachment'
 
-import { useFreeUsePlacement } from './experiments/freeUsePlacement'
-import AgentPanel from './components/agent/AgentPanel.vue'
-import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
-import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
-import AgentLowAllowanceNotice from './components/agent/AgentLowAllowanceNotice.vue'
 import {
   AGENT_LOW_ALLOWANCE_CENTS,
   isAgentAllowanceLow,
 } from './agentLowAllowance'
-import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
+import { toSocketIdentity, useAgentPageSession } from './agentPageSession'
 import {
   agentBoundWorkflowActiveKey,
   agentBoundWorkflowIdKey,
 } from './components/agent/agentBoundWorkflowId'
-import AgentGraphActivityBar from './components/AgentGraphActivityBar.vue'
+import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
+import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
+import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
+import AgentLowAllowanceNotice from './components/agent/AgentLowAllowanceNotice.vue'
+import AgentPanel from './components/agent/AgentPanel.vue'
 import OnboardingCoach from './components/agent/OnboardingCoach.vue'
+import AgentGraphActivityBar from './components/AgentGraphActivityBar.vue'
 import { useAgentAttachments } from './composables/agent/useAgentAttachments'
-import type { ActiveTab } from './types/activeTab'
-import type {
-  WorkflowReferenceMetadata,
-  WorkflowReferenceOption,
-} from './types/workflowReference'
-import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferences'
-import { useAgentWorkflowContext } from './composables/agent/useAgentWorkflowContext'
-import {
-  useAgentWorkflowNavigation,
-  useAgentWorkflowOpenNotices,
-} from './composables/agent/useAgentWorkflowNavigation'
-import type { AgentWsEvent } from './schemas/agentApiSchema'
-import type { ConversationEntry } from './stores/agent/agentConversationStore'
-import { useAgentConversationStore } from './stores/agent/agentConversationStore'
-import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionStore'
-import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
-import type { OffscreenBlankSendFailure } from './composables/agent/useAgentSession'
-import { useAgentTabSignals } from './composables/agent/useAgentTabSignals'
-import { useBillingIdentity } from './composables/useBillingIdentity'
+import { useAgentChatHistoryCommands } from './composables/agent/useAgentChatHistoryCommands'
 import { useAgentConsent } from './composables/agent/useAgentConsent'
-import { useAgentWorkflowResolver } from './composables/agent/useAgentWorkflowResolver'
-import { useAgentWorkflowSelection } from './composables/agent/useAgentWorkflowSelection'
+import { useAgentDocumentSync } from './composables/agent/useAgentDocumentSync'
+import { useAgentDraftReconciliation } from './composables/agent/useAgentDraftReconciliation'
+import { useAgentDraftSubmission } from './composables/agent/useAgentDraftSubmission'
+import { useAgentGraphActivityPresentation } from './composables/agent/useAgentGraphActivityPresentation'
+import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferences'
+import { useAgentOnboardingPresentation } from './composables/agent/useAgentOnboardingPresentation'
+import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
+import { useAgentSendGates } from './composables/agent/useAgentSendGates'
+import type { OffscreenBlankSendFailure } from './composables/agent/useAgentSession'
 import {
   isRetryableRequestFailure,
   trackAgentError,
   useAgentSession,
 } from './composables/agent/useAgentSession'
-
-import { useAgentDraftSubmission } from './composables/agent/useAgentDraftSubmission'
-import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
-import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
-import { useAgentSendGates } from './composables/agent/useAgentSendGates'
 import { useAgentSubmissionPrerequisites } from './composables/agent/useAgentSubmissionPrerequisites'
-import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
-import { createAgentRestClient } from './services/agent/agentRestClient'
-import { useAgentChatHistoryCommands } from './composables/agent/useAgentChatHistoryCommands'
-import { useAgentDraftReconciliation } from './composables/agent/useAgentDraftReconciliation'
+import { useAgentTabSignals } from './composables/agent/useAgentTabSignals'
 import { useAgentTurnDispatch } from './composables/agent/useAgentTurnDispatch'
 import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
-import { useAgentGraphActivityPresentation } from './composables/agent/useAgentGraphActivityPresentation'
+import { useAgentWorkflowContext } from './composables/agent/useAgentWorkflowContext'
+import {
+  useAgentWorkflowNavigation,
+  useAgentWorkflowOpenNotices,
+} from './composables/agent/useAgentWorkflowNavigation'
+import { useAgentWorkflowResolver } from './composables/agent/useAgentWorkflowResolver'
+import { useAgentWorkflowSelection } from './composables/agent/useAgentWorkflowSelection'
+import { useBillingIdentity } from './composables/useBillingIdentity'
+import { attachAgentWriteOverwriteWatch } from './crdt/agentWriteOverwrites'
+import { startCrdtLog } from './crdt/crdtLog'
+import type { CrdtLogLevel } from './crdt/crdtLogLevel'
+import { useFreeUsePlacement } from './experiments/freeUsePlacement'
+import type { AgentWsEvent } from './schemas/agentApiSchema'
+import { isCreditsStopPart } from './services/agent/agentMessageParts'
 import type { AgentPaywallAction } from './services/agent/agentPaywallPresentation'
 import {
   DEFAULT_AGENT_PAYWALL_PRESENTATION,
@@ -141,16 +134,34 @@ import {
   toAgentPaywallReason,
   toAgentPaywallRemediation,
 } from './services/agent/agentPaywallPresentation'
-import { isCreditsStopPart } from './services/agent/agentMessageParts'
+import { createAgentRestClient } from './services/agent/agentRestClient'
 import { toolCanClaimCanvasContent } from './services/agent/agentToolClassification'
-import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { toSocketIdentity, useAgentPageSession } from './agentPageSession'
 import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
-import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
+import { useAgentComposerStore } from './stores/agent/agentComposerStore'
+import { useAgentConsentStore } from './stores/agent/agentConsentStore'
+import type { ConversationEntry } from './stores/agent/agentConversationStore'
+import { useAgentConversationStore } from './stores/agent/agentConversationStore'
+import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivityStore'
+import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionStore'
 import { useAgentNodeDefinitionRefreshStore } from './stores/agent/agentNodeDefinitionRefreshStore'
+import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
+import { useAgentPanelRenderStore } from './stores/agent/agentPanelRenderStore'
+import { useAgentPanelStore } from './stores/agent/agentPanelStore'
+import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
+import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
+import {
+  isCreditTransitionNoticeShown,
+  isInitialNoGrant,
+} from './stores/agent/creditTransitionNoticeState'
+import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
+import type { ActiveTab } from './types/activeTab'
+import type { AgentGreetingAssignment } from './types/proactiveGreeting'
+import type {
+  WorkflowReferenceMetadata,
+  WorkflowReferenceOption,
+} from './types/workflowReference'
 import { agentMessageText } from './utils/agentMessageText'
+import { AGENT_ATTACH_ACCEPT, isFileDrag } from './utils/attachableFiles'
 import type {
   HistoryTabStatusInput,
   HistoryWorkflowMeta,
@@ -163,20 +174,6 @@ import {
   deriveSessionTitle,
   withCurrentSessionTitle,
 } from './utils/sessionTitle'
-import { useAgentComposerStore } from './stores/agent/agentComposerStore'
-import { useAgentConsentStore } from './stores/agent/agentConsentStore'
-import {
-  isCreditTransitionNoticeShown,
-  isInitialNoGrant,
-} from './stores/agent/creditTransitionNoticeState'
-import { useAgentPanelStore } from './stores/agent/agentPanelStore'
-import { useAgentPanelRenderStore } from './stores/agent/agentPanelRenderStore'
-import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivityStore'
-import { startCrdtLog } from './crdt/crdtLog'
-import type { CrdtLogLevel } from './crdt/crdtLogLevel'
-import { attachAgentWriteOverwriteWatch } from './crdt/agentWriteOverwrites'
-import { useAgentDocumentSync } from './composables/agent/useAgentDocumentSync'
-import { findLast } from '@/utils/arrayUtil'
 
 const CrdtDevPanel = defineAsyncComponent(
   () => import('./crdt/CrdtDevPanel.vue'),
@@ -267,6 +264,8 @@ onBeforeUnmount(startCrdtLog())
 
 const rest = createAgentRestClient()
 
+const composerStore = useAgentComposerStore()
+const promptQueueStore = useAgentPromptQueueStore()
 const authStore = useAuthStore()
 const apiKeyAuthStore = useApiKeyAuthStore()
 const teamWorkspaceStore = useTeamWorkspaceStore()
@@ -276,13 +275,20 @@ const {
   onIdentityChange,
   retainIdentity,
   userId: agentUserId,
-} = useAgentPageSession(() =>
-  toSocketIdentity(
-    authStore.userId,
-    apiKeyAuthStore.currentUser?.id,
-    teamWorkspaceStore.activeWorkspaceId,
-    desktopHostUser.value?.workspaceId,
-  ),
+} = useAgentPageSession(
+  () =>
+    toSocketIdentity(
+      authStore.userId,
+      apiKeyAuthStore.currentUser?.id,
+      teamWorkspaceStore.activeWorkspaceId,
+      desktopHostUser.value?.workspaceId,
+    ),
+  () => authStore.isInitialized,
+  (previousAccount) => {
+    promptQueueStore.clearAccountQueues()
+    composerStore.clearAccountDrafts(previousAccount)
+    conversationStore.resetForAccountChange()
+  },
 )
 
 retainIdentity({
@@ -523,8 +529,6 @@ function onStandingPaywallShown(): void {
 const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
 const bindingStore = useAgentWorkflowTabBindingStore()
-const composerStore = useAgentComposerStore()
-const promptQueueStore = useAgentPromptQueueStore()
 const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
 const { dismissedSelectionSignature } = storeToRefs(agentPanelStore)
 const workflowResolver = useAgentWorkflowResolver({

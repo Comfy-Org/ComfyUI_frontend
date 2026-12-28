@@ -1,12 +1,12 @@
+import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
 import { whenever } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 export const useCurrentUser = () => {
   const authStore = useAuthStore()

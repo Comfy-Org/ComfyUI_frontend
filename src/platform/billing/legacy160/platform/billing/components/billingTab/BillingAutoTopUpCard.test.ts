@@ -1,34 +1,33 @@
+import type { BillingResult } from '@comfyorg/account-core/billing'
+import type {
+  AutoReloadSettings,
+  SavedPaymentMethod,
+} from '@comfyorg/billing-core'
 import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
-import { render, screen } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type {
-  AutoReloadSettings,
-  SavedPaymentMethod,
-} from '@comfyorg/billing-core'
-import type { BillingResult } from '@comfyorg/account-core/billing'
-import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { activateBillingScope } from '@/platform/billing/__tests__/activateBillingScope'
+import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   autoTopUpEnabledFact,
   canManageAutoTopUpFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
-import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
-import { setLocalBillingWebEnabled } from '@/platform/billing/localBillingWebEnabled'
-
+import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
 import BillingAutoTopUpCard from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingAutoTopUpCard.vue'
 import BillingLocalCreditBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingLocalCreditBanner.vue'
+import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
+import { setLocalBillingWebEnabled } from '@/platform/billing/localBillingWebEnabled'
+import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/platform/billing/composables/useBillingContext'))

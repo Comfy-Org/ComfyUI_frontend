@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks'
+
 import { describe, expect, it } from 'vitest'
 
 import { renderShortcutKeycaps } from './shortcutKeycaps'

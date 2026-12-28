@@ -1,8 +1,4 @@
 import '@testing-library/jest-dom/vitest'
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import type {
   AddCreditsAutoTopUpOffer,
   AddCreditsRefusal,
@@ -10,15 +6,18 @@ import type {
   AutoTopUpActivationOutcome,
   TopupBalanceAfter,
 } from '@comfyorg/account-core/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import AddCreditsDialog from './AddCreditsDialog.vue'
+import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 import type {
   AddCreditsCheckoutResult,
   AddCreditsCheckoutTab,
   AddCreditsPorts,
   AddCreditsQuoteResult,
 } from './useAddCreditsDialog'
-import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 
 expectTypeOf<['threshold', true]>().not.toExtend<AutoTopUpEdit>()
 expectTypeOf<['limitOn', 'false']>().not.toExtend<AutoTopUpEdit>()

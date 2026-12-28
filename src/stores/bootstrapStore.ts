@@ -1,19 +1,19 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until, useAsyncState } from '@vueuse/core'
 import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
 
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
 import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
-import { isCloud } from '@/platform/distribution/types'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { isCloud } from '@/platform/distribution/types'
 import { useUserStore } from '@/platform/localUsers/userStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { api } from '@/scripts/api'
 
 /**
  * The browser aborts in-flight XHRs when the page unloads or redirects (e.g.

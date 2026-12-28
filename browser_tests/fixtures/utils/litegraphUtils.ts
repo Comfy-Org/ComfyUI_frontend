@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
-import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { SerialisableLLink } from '@comfyorg/graph-model/serialisation'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerialisableLLink } from '@comfyorg/graph-model/serialisation'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { ClipboardHelper } from '@e2e/fixtures/helpers/ClipboardHelper'
-import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
 import type { Position, Size } from '@e2e/fixtures/types'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly canvasOps: CanvasHelper

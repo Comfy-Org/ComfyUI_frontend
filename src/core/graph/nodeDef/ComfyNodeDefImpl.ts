@@ -1,23 +1,23 @@
-import { cloneDeep, uniq } from 'es-toolkit/compat'
-
-import { resolveNodeDefText } from '@/i18n'
-import {
-  inputSpecInterpreter,
-  validatedInputSpecInterpreter,
-} from '@/core/graph/nodeDef/inputSpecInterpreter'
-import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type {
-  ComfyNodeDef as ComfyNodeDefV2,
-  InputSpec as InputSpecV2,
-  OutputSpec as OutputSpecV2,
-} from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type {
   ComfyInputsSpec as ComfyInputSpecV1,
   ComfyNodeDef as ComfyNodeDefV1,
   ComfyOutputTypesSpec as ComfyOutputSpecV1,
   PriceBadge,
 } from '@comfyorg/object-info-parser'
+import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type {
+  ComfyNodeDef as ComfyNodeDefV2,
+  InputSpec as InputSpecV2,
+  OutputSpec as OutputSpecV2,
+} from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { cloneDeep, uniq } from 'es-toolkit/compat'
+
 import { NODE_TO_ESSENTIALS_CATEGORY } from '@/constants/essentialsNodes'
+import {
+  inputSpecInterpreter,
+  validatedInputSpecInterpreter,
+} from '@/core/graph/nodeDef/inputSpecInterpreter'
+import { resolveNodeDefText } from '@/i18n'
 import { CORE_NODE_MODULES, getNodeSource } from '@/types/nodeSource'
 import type { NodeSource } from '@/types/nodeSource'
 

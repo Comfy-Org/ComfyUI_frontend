@@ -1,9 +1,8 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { AssetInfo, HubWorkflowDetail } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import { api } from '@/scripts/api'
 

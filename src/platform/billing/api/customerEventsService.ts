@@ -3,12 +3,12 @@ import {
   isSubCreditCharge,
   microUsdToCredits,
 } from '@/base/credits/comfyCredits'
+import { d, i18n, t } from '@/i18n'
 import {
   hasParamsBeyondDetailsColumn,
   presentTooltipParamKeys,
   toFiniteNumber,
 } from '@/platform/billing/api/customerEventParams'
-import { d, i18n, t } from '@/i18n'
 import type { components } from '@/types/comfyRegistryTypes'
 
 export enum EventType {

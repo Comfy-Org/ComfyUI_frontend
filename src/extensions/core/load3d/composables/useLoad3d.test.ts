@@ -1,11 +1,15 @@
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { IWidget } from '@comfyorg/graph-model/widgets'
+import type { SizeTuple as Size } from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
+import Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, shallowRef, effectScope } from 'vue'
 import type { EffectScope, ShallowRef } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   getLoad3dOutputCache,
   getLoad3dSceneRevision,
@@ -17,21 +21,17 @@ import {
   useLoad3d as useLoad3dImpl,
   waitForLoad3d,
 } from '@/extensions/core/load3d/composables/useLoad3d'
-import Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
-import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { isKeepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
-import type { SizeTuple as Size } from '@comfyorg/shared-frontend-utils/geometry'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IWidget } from '@comfyorg/graph-model/widgets'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { createMockCanvasPointerEvent } from '@/utils/__tests__/canvasTestUtils'
+import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@comfyorg/viewport3d/load3d/Load3d'), () => ({
   default: vi.fn(),
