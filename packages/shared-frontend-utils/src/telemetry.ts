@@ -89,17 +89,19 @@ const INVITE_NAME = Array.from('invite', (letter) => {
   return `(?:${letter}|%(?:25)*${hex})`
 }).join('')
 const EQUALS = '(?:=|%(?:25)*3[Dd])'
+const PLAIN_START = `(?<plain>[?&]${INVITE_NAME}${EQUALS})`
+const PLAIN_TOKEN = String.raw`[^&#\s]+`
+const NESTED_START = `(?<nested>%(?<depth>(?:25)*)(?:3[Ff]|26)${INVITE_NAME}${EQUALS})`
+const NESTED_END = String.raw`%(?!\k<depth>25)(?:25)*2[36]`
+const NESTED_TOKEN = String.raw`(?:(?!${NESTED_END})[^&#\s])+`
 const INVITE_PARAMETER = new RegExp(
-  [
-    `(?<plain>[?&]${INVITE_NAME}${EQUALS})[^&#\\s]+`,
-    `(?<nested>%(?<depth>(?:25)*)(?:3[Ff]|26)${INVITE_NAME}${EQUALS})(?:(?!%(?!\\k<depth>25)(?:25)*2[36])[^&#\\s])+`,
-  ].join('|'),
+  `${PLAIN_START}${PLAIN_TOKEN}|${NESTED_START}${NESTED_TOKEN}`,
   'g',
 )
 
 /**
- * Hides a workspace invite token in a URL and keeps the rest of the query,
- * including one nested in an encoded `previousFullPath` after a login redirect.
+ * Hides the invite token in `?invite=abc&x=1` and, at any encoding depth, in
+ * `?previousFullPath=%2F%3Finvite%3Dabc%26x%3D1`; both keep the rest of the query.
  */
 export function redactInviteToken(url: string): string {
   return url.replace(INVITE_PARAMETER, '$<plain>$<nested>[redacted]')
