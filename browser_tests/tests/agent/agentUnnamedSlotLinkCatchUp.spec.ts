@@ -11,7 +11,7 @@ import {
   AGENT_SUBGRAPH_HOST_ID,
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
-import type { Page, Request } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
@@ -250,6 +250,11 @@ function closeStuckView(page: Page) {
   })
 }
 
+async function expectConnected(row: Locator) {
+  await expect(row).toBeVisible()
+  await expect(row).toHaveClass(/lg-slot--connected/)
+}
+
 // Node 2's one remaining input shows the cable from node 90; node 1 has none.
 async function expectVisibleCables(agent: AgentConversationHarness) {
   const connected = /lg-slot--connected/
@@ -283,7 +288,7 @@ test.describe(
         agentConversation: agent,
         page,
       }) => {
-        const { saves } = await rebuildTarget(agent, page)
+        const { saves, reopen } = await rebuildTarget(agent, page)
         agent.pushHostOps([CATCH_UP_BARRIER])
         await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
         const held = agent.heldHumanOpCount()
@@ -338,6 +343,29 @@ test.describe(
           JSON.parse(await saveWorkflow(page, saves)),
         )
         expect(saved.links.map((link) => link.slice(0, 5))).toEqual(expected)
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#issuecomment-8154622400
+        await expect
+          .poll(() => {
+            while (agent.heldHumanOpCount() > 0) agent.releaseHeldHumanOps()
+            return agent.hostLinks().map((link) => link.map(Number))
+          })
+          .toEqual([
+            [1, 1, 0, 2, 1],
+            [replacement, 90, 0, 2, 2],
+          ])
+        expect(agent.heldHumanOpCount()).toBe(0)
+        await reopen()
+        await expect
+          .poll(() => canvas(page))
+          .toEqual({
+            node2: true,
+            inputLinks: [1, replacement, null],
+            links: expected,
+          })
+        await expectConnected(agent.vueNodes.getInputSlotRow('2', 0))
+        await expectConnected(agent.vueNodes.getInputSlotRow('2', 1))
+        await expectConnected(agent.vueNodes.getOutputSlotRow('1', 0))
+        await expectConnected(agent.vueNodes.getOutputSlotRow('90', 0))
       })
 
       test('keeps a deferred replacement on input 1 in both reopened tabs', async ({

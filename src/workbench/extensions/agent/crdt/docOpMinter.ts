@@ -31,6 +31,7 @@ import { toRaw } from 'vue'
 import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
+  isNumberedBlankGrow,
   documentInputIndex,
   documentInputSlot,
 } from '@/core/graph/widgets/documentSlots'
@@ -830,6 +831,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return uniqueBlankSlot(node, state.input) === inputSlot
   }
 
+  function isBlankGrowName(name: string | undefined): boolean {
+    return name === '' || isNumberedBlankGrow(name)
+  }
+
   // Several blank grows can be in flight. A new blank alone cannot
   // identify which one arrived, or its document index after a live shift.
   function confirmedGrowSlot(state: PendingGrownSlot): number | undefined {
@@ -842,7 +847,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const slot = deps.docGrowSlot?.(state.nodeId, String(state.growLinkId))
     return slot !== undefined &&
       slot >= state.documentInputCount &&
-      names[slot] === ''
+      isBlankGrowName(names[slot])
       ? slot
       : undefined
   }
@@ -2005,7 +2010,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     names: DocumentSlotNames | null,
   ): GraphOperation[] {
     const { node, input } = entry.target
-    if (names?.[confirmed] !== '' || uniqueBlankSlot(node, input) === undefined)
+    if (
+      !isBlankGrowName(names?.[confirmed]) ||
+      uniqueBlankSlot(node, input) === undefined
+    )
       return []
     return [{ ...entry.operation, to_slot: confirmed }]
   }

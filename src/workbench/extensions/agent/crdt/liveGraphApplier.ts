@@ -44,6 +44,7 @@ import { z } from 'zod'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import {
+  isNumberedBlankGrow,
   findLiveInputSlot,
   liveOutputSlot,
   placeholderInputSlot,
@@ -4622,6 +4623,24 @@ export class LiveGraphApplier {
       readDocSlotNames(doc, link.origin, 'outputs'),
       link.originSlot,
     )
+    // A saved blank can move before the host numbers its grow. Preserve
+    // the exact cable on reopen without guessing from the old slot index.
+    if (targetSlot < 0 && isNumberedBlankGrow(targetName)) {
+      const saved = graph.links.get(link.id)
+      if (
+        saved?.target_id === target.id &&
+        target.inputs[saved.target_slot]?.name === '' &&
+        isLinkPresent(
+          graph,
+          origin,
+          originSlot,
+          target,
+          saved.target_slot,
+          link.id,
+        )
+      )
+        return 'present'
+    }
     if (originSlot < 0 || targetSlot < 0) {
       graph.removeLink(link.id)
       return 'unresolved'

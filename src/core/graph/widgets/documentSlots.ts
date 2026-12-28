@@ -304,3 +304,9 @@ function nthIndexOf(
   }
   return -1
 }
+
+// On a name collision the host numbers the empty autogrow family .0, .1, ...
+// The name alone never identifies the input. Callers must match the link too.
+export function isNumberedBlankGrow(name: string | undefined): boolean {
+  return name !== undefined && /^\.\d+$/.test(name)
+}
