@@ -81,6 +81,9 @@ for (const fault of ['payload', 'index'] as const) {
       expect(names).not.toContain(failedName)
       expect(await topbar.getActiveTabName()).toBe('older')
       await comfyPage.expectNodeCount(1)
+      await expect(
+        page.getByRole('textbox', { name: 'text', exact: true }),
+      ).toHaveValue('Resize alignment probe text')
     },
   )
 
