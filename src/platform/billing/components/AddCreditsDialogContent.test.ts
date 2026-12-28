@@ -1,4 +1,5 @@
 import type { AddCreditsPlanLine } from '@comfyorg/account-core/billing'
+import { createBillingSdk } from '@comfyorg/billing-core/sdk'
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
@@ -44,13 +45,17 @@ import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
+import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
 import type { issueLocalBillingHandoff } from '@/platform/billing/localBillingHandoff'
 import {
   setLocalAutoTopUpAtCheckoutEnabled,
   setLocalBillingWebEnabled,
 } from '@/platform/billing/localBillingWebEnabled'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import {
+  fakeBillingSdk,
+  serverCode,
+} from '@/platform/billing/sdk/billingSdkTestUtils'
 import {
   clearCheckoutJourney,
   resolveCheckoutJourney,
@@ -104,6 +109,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@comfyorg/billing-core/sdk'), { spy: true })
 vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock(import('@/platform/billing/addCredits/autoTopUpActivation'), {
   spy: true,
@@ -114,26 +120,9 @@ vi.mock(import('@/platform/billing/composables/useBillingAutoTopUpCard'))
 vi.mock(import('@/platform/workspace/utils/platformLink'), () => ({
   platformLink: (path) => `https://platform.test${path}`,
 }))
-vi.mock(
-  import('@/platform/billing/composables/useTopupOperation'),
-  async () => {
-    const { computed } = await import('vue')
-    return {
-      useTopupOperation: () => ({
-        billingClient: 'sdk',
-        isAddingCredits: computed(() => false),
-        topupOperation: computed(() => undefined),
-        topup: vi.fn(),
-        createHostedCheckout: hoisted.createHostedCheckout,
-        dismissOperation: vi.fn(),
-        adoptPendingOperation: vi.fn(),
-        openTopupPurchase: hoisted.openTopupPurchase,
-        readTopupPurchaseReceipt: hoisted.readTopupPurchaseReceipt,
-        quoteTopup: hoisted.quoteTopup,
-      }),
-    }
-  },
-)
+vi.mock(import('@/platform/billing/composables/useTopupOperation'), {
+  spy: true,
+})
 vi.mock(
   import('@/platform/billing/composables/useProcessingTopupPayment'),
   async () => {
@@ -213,6 +202,18 @@ function fakeTab() {
 let openedTabs: ReturnType<typeof fakeTab>[] = []
 
 beforeEach(() => {
+  vi.mocked(useTopupOperation).mockImplementation(() => ({
+    billingClient: 'sdk',
+    isAddingCredits: computed(() => false),
+    topupOperation: computed(() => undefined),
+    topup: vi.fn(),
+    createHostedCheckout: hoisted.createHostedCheckout,
+    dismissOperation: vi.fn(),
+    adoptPendingOperation: vi.fn(),
+    openTopupPurchase: hoisted.openTopupPurchase,
+    readTopupPurchaseReceipt: hoisted.readTopupPurchaseReceipt,
+    quoteTopup: hoisted.quoteTopup,
+  }))
   openedTabs = []
   vi.mocked(watchForTopupBalanceUpdate).mockImplementation(
     ({ onBalanceIncreased, canVerifyReceipt }) => {
@@ -1914,6 +1915,289 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     expect(hoisted.billingWebTopupUrl).not.toHaveBeenCalled()
   })
 })
+
+describe.for(['SDK', 'legacy'] as const)(
+  'AddCreditsDialogContent replacing a quote on the %s client',
+  (client) => {
+    const BILLING_WEB_PAGE = 'https://billing.comfy.org/v1/top-up'
+    const TWENTY = { usd: '20', cents: 2000 }
+    const FIFTY = { usd: '50', cents: 5000 }
+
+    interface ServedQuote {
+      hosted: boolean
+    }
+    interface QuoteRequest {
+      amountCents: number
+      answer: (quote: ServedQuote) => Promise<void>
+    }
+    let requests: QuoteRequest[]
+
+    function holdQuote<T>(
+      amountCents: number,
+      respond: (quote: ServedQuote) => T,
+    ): Promise<T> {
+      const { promise, resolve } = deferred<T>()
+      requests.push({
+        amountCents,
+        async answer(quote) {
+          resolve(respond(quote))
+          await vi.advanceTimersByTimeAsync(0)
+        },
+      })
+      return promise
+    }
+
+    function serveSdk() {
+      const { sdk } = fakeBillingSdk()
+      vi.mocked(createBillingSdk).mockReturnValue(sdk)
+      vi.mocked(sdk.topup.quoteTopup).mockImplementation(({ amountCents }) =>
+        holdQuote(amountCents, ({ hosted }) => ({
+          status: 'ok',
+          value: {
+            amountCents,
+            credits: 10_550,
+            expiresAt: '2027-11-02T00:00:00Z',
+            paymentMethodConfigurationId: 'pmc_topup',
+            hostedCheckoutRequired: hosted,
+          },
+        })),
+      )
+      vi.mocked(sdk.topup.createHostedTopupCheckout).mockImplementation(
+        async ({ autoTopUp }) =>
+          autoTopUp
+            ? {
+                status: 'error',
+                code: 'REQUEST_FAILED',
+                httpStatus: 409,
+                serverCode: serverCode('TOPUP_ENROLLMENT_PURCHASE_REQUIRED'),
+              }
+            : { status: 'ok', url: CHECKOUT_URL, sessionId: 'cs_1' },
+      )
+      vi.mocked(sdk.topup.createTopupPurchase).mockImplementation(
+        async ({ amountCents }) => ({
+          status: 'ok',
+          value: {
+            purchaseId: 'tpp_1',
+            status: 'open',
+            amountCents,
+            expiresAt: '2027-11-02T00:00:00Z',
+            autoTopUpConsentToken: 'consent',
+          },
+        }),
+      )
+      return {
+        hostedCheckout: sdk.topup.createHostedTopupCheckout,
+        purchase: sdk.topup.createTopupPurchase,
+      }
+    }
+
+    function serveLegacy() {
+      vi.mocked(billingApi.quoteTopup).mockImplementation((amountCents) =>
+        holdQuote(amountCents, ({ hosted }) => ({
+          amount_cents: amountCents,
+          credits: 10_550,
+          expires_at: '2027-11-02T00:00:00Z',
+          payment_method_configuration_id: 'pmc_topup',
+          hosted_checkout_required: hosted,
+        })),
+      )
+      vi.mocked(billingApi.createTopupCheckout).mockImplementation(
+        async (_amountCents, _returnUrl, _signal, autoTopUp) => {
+          if (autoTopUp)
+            throw new WorkspaceApiError(
+              'confirm terms',
+              409,
+              'TOPUP_ENROLLMENT_PURCHASE_REQUIRED',
+            )
+          return { checkout_url: CHECKOUT_URL, session_id: 'cs_1' }
+        },
+      )
+      vi.mocked(billingApi.createTopupPurchase).mockImplementation(
+        async (amount_cents) => ({
+          purchase_id: 'tpp_1',
+          status: 'open',
+          amount_cents,
+          expires_at: '2027-11-02T00:00:00Z',
+          auto_top_up_consent_token: 'consent',
+        }),
+      )
+      return {
+        hostedCheckout: billingApi.createTopupCheckout,
+        purchase: billingApi.createTopupPurchase,
+      }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      stubFirebaseAuthHarness()
+      requests = []
+      hoisted.setupUrl.mockResolvedValue(null)
+      hoisted.billingWebTopupUrl.mockReturnValue(BILLING_WEB_PAGE)
+      const flags = vi.mocked(useFeatureFlags().flags)
+      flags.unifiedBillingSettingsEnabled = true
+      flags.billingSdkRailEnabled = client === 'SDK'
+      vi.mocked(useTopupOperation).mockReset()
+    })
+
+    async function openDialog({ atCheckout = false } = {}) {
+      const served = client === 'SDK' ? serveSdk() : serveLegacy()
+      vi.mocked(useTelemetry()!.trackBillingEvent).mockClear()
+      renderDialog({ atCheckout })
+      await vi.advanceTimersByTimeAsync(0)
+      const user = userEvent.setup({
+        advanceTimers: vi.advanceTimersByTimeAsync,
+      })
+      if (atCheckout)
+        await user.click(
+          screen.getByRole('checkbox', { name: /Turn on auto top-up/ }),
+        )
+      return { user, ...served }
+    }
+
+    async function enterAmount(user: UserEvent, usd: string) {
+      const input = screen.getByRole('textbox', { name: 'Or enter an amount' })
+      await user.clear(input)
+      await user.click(input)
+      await user.paste(usd)
+      await vi.advanceTimersByTimeAsync(0)
+    }
+
+    function startedEvents() {
+      return vi
+        .mocked(useTelemetry()!.trackBillingEvent)
+        .mock.calls.map(([event]) => event)
+        .filter((event) => event.stage === 'started')
+    }
+
+    function startedFor(amountCents: number, hosted: boolean | undefined) {
+      return [
+        expect.objectContaining({
+          amount_cents: amountCents,
+          hosted_checkout_required: hosted,
+        }),
+      ]
+    }
+
+    async function continueTo(user: UserEvent, page: string) {
+      await user.click(continueButton())
+      await vi.advanceTimersByTimeAsync(0)
+      expect(hoisted.cloudTabNavigate).toHaveBeenCalledExactlyOnceWith(page)
+    }
+
+    async function returnToQuotedAmount(
+      user: UserEvent,
+      quoted: typeof TWENTY,
+      between: typeof TWENTY,
+    ) {
+      await enterAmount(user, between.usd)
+      await enterAmount(user, quoted.usd)
+      await requests.at(-1)!.answer({ hosted: true })
+      await enterAmount(user, between.usd)
+      await enterAmount(user, quoted.usd)
+      expect(requests.slice(-3).map((r) => r.amountCents)).toEqual([
+        quoted.cents,
+        between.cents,
+        quoted.cents,
+      ])
+    }
+
+    it.for([
+      { path: '20, 50, 20', quoted: TWENTY, between: FIFTY },
+      { path: '50, 20, 50', quoted: FIFTY, between: TWENTY },
+    ])(
+      'uses the unavailable-quote checkout when the amount goes $path and the last quote times out',
+      async ({ quoted, between }) => {
+        const { user, hostedCheckout, purchase } = await openDialog()
+        await returnToQuotedAmount(user, quoted, between)
+
+        await vi.advanceTimersByTimeAsync(9_999)
+        expect(continueButton()).toBeDisabled()
+        await user.click(continueButton())
+        expect(startedEvents()).toEqual([])
+        await vi.advanceTimersByTimeAsync(1)
+        expect(continueButton()).toBeEnabled()
+
+        await user.click(continueButton())
+        await vi.advanceTimersByTimeAsync(0)
+        expect
+          .soft(startedEvents())
+          .toEqual(startedFor(quoted.cents, undefined))
+        expect.soft(purchase).not.toHaveBeenCalled()
+        expect.soft(hostedCheckout).toHaveBeenCalledOnce()
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledExactlyOnceWith(
+          CHECKOUT_URL,
+        )
+      },
+    )
+
+    it('ignores answers from superseded and timed-out quote requests', async () => {
+      const { user, purchase } = await openDialog()
+      await returnToQuotedAmount(user, TWENTY, FIFTY)
+      const [superseded, timedOut] = requests.slice(-2)
+      await superseded.answer({ hosted: true })
+      expect(continueButton()).toBeDisabled()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await timedOut.answer({ hosted: true })
+
+      await continueTo(user, CHECKOUT_URL)
+
+      expect(startedEvents()).toEqual(startedFor(TWENTY.cents, undefined))
+      expect(purchase).not.toHaveBeenCalled()
+    })
+
+    it('drops a quote pending across a workspace switch and uses the new workspace quote', async () => {
+      const { user } = await openDialog()
+      const [previousWorkspace] = requests
+      const release = switchWorkspaceInThisTab()
+      try {
+        await vi.advanceTimersByTimeAsync(0)
+        await previousWorkspace.answer({ hosted: true })
+        expect(continueButton()).toBeDisabled()
+        await requests.at(-1)!.answer({ hosted: false })
+
+        await continueTo(user, BILLING_WEB_PAGE)
+
+        expect(startedEvents()).toEqual(startedFor(FIFTY.cents, false))
+      } finally {
+        await release()
+      }
+    })
+
+    it('opens a purchase after a timeout when auto top-up needs its terms confirmed', async () => {
+      const { user, hostedCheckout, purchase } = await openDialog({
+        atCheckout: true,
+      })
+      await returnToQuotedAmount(user, TWENTY, FIFTY)
+      await vi.advanceTimersByTimeAsync(10_000)
+
+      await continueTo(user, BILLING_WEB_PAGE)
+
+      expect.soft(startedEvents()).toEqual(startedFor(TWENTY.cents, undefined))
+      expect(hostedCheckout).toHaveBeenCalledOnce()
+      expect(purchase).toHaveBeenCalledOnce()
+    })
+
+    it.for([
+      { hosted: true, checkouts: 0 },
+      { hosted: false, checkouts: 1 },
+    ])(
+      'routes and reports auto top-up by the replacement quote when hosted checkout becomes $hosted',
+      async ({ hosted, checkouts }) => {
+        const { user, hostedCheckout } = await openDialog({ atCheckout: true })
+        vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = false
+        await requests[0].answer({ hosted: !hosted })
+        await enterAmount(user, TWENTY.usd)
+        await enterAmount(user, FIFTY.usd)
+        await requests.at(-1)!.answer({ hosted })
+
+        await continueTo(user, BILLING_WEB_PAGE)
+
+        expect(startedEvents()).toEqual(startedFor(FIFTY.cents, hosted))
+        expect(hostedCheckout).toHaveBeenCalledTimes(checkouts)
+      },
+    )
+  },
+)
 
 describe('AddCreditsDialogContent top-up telemetry', () => {
   beforeEach(() => {
