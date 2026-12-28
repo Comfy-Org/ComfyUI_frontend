@@ -22,10 +22,7 @@ const root = useTemplateRef('root')
 const slots = shallowRef<AudioSlot[]>([])
 
 function scan(): void {
-  for (const stale of root.value?.querySelectorAll('[data-agent-audio-slot]') ??
-    []) {
-    stale.remove()
-  }
+  for (const { host } of slots.value) host.remove()
   const found: AudioSlot[] = []
   for (const link of root.value?.querySelectorAll<HTMLAnchorElement>(
     'a[href]',
@@ -42,17 +39,30 @@ function scan(): void {
 }
 
 onMounted(scan)
+// Keep keyed players mounted while sanitized HTML replaces their targets.
+// Teleport moves unchanged players and unmounts removed or changed sources.
 watch(
   () => html,
-  () => {
-    slots.value = []
+  async () => {
+    const focused = document.activeElement
+    const owned =
+      focused instanceof HTMLElement &&
+      slots.value.some(({ host }) => host.contains(focused))
+    await nextTick()
+    scan()
+    if (!owned) return
+
+    // Only the original, still-mounted control can reclaim parked focus.
+    await nextTick()
+    const active = document.activeElement
+    if (
+      focused.isConnected &&
+      root.value?.contains(focused) &&
+      (!active || active === document.body || active.contains(root.value))
+    ) {
+      focused.focus({ preventScroll: true })
+    }
   },
-  { flush: 'pre' },
-)
-watch(
-  () => html,
-  () => void nextTick(scan),
-  { flush: 'post' },
 )
 </script>
 

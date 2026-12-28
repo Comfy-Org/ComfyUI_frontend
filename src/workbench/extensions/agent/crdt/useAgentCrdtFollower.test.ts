@@ -3496,6 +3496,31 @@ describe('useAgentCrdtFollower', () => {
       })
     })
 
+    it('keeps the projection while collected agent changes await the graph and the target goes unbound', async () => {
+      const { unmount, workflowId, isTargetActive } = mountFollower(
+        'wf-1',
+        true,
+        () => null,
+      )
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn',
+        opIds: ['op-a'],
+      })
+      projectionState.unbind.mockClear()
+
+      workflowId.value = null
+      isTargetActive.value = false
+      await nextTick()
+
+      expect(projectionState.unbind).not.toHaveBeenCalled()
+      unmount()
+    })
+
     it('terminates a pending frame as discarded before rebinding', async () => {
       const { unmount, workflowId } = mountFollower('wf-1')
       projectionState.applyFrame.mockReturnValueOnce(

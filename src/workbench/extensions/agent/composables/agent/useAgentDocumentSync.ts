@@ -1,6 +1,6 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { Ref } from 'vue'
-import { onScopeDispose, watch } from 'vue'
+import { onScopeDispose, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -83,6 +83,24 @@ export function useAgentDocumentSync({
   const graphActivity = useAgentGraphActivityStore()
   const tabActivity = useWorkflowTabActivityStore()
 
+  const followedWorkflowId = shallowRef<() => string | null>(() => null)
+
+  function boundCanvasGraph() {
+    if (!renderer.hasCanvas() || !useApp().isGraphReady) return null
+    const root = useApp().rootGraphOrUndefined ?? null
+    const followed = followedWorkflowId.value()
+    if (root === null || followed === null) return null
+    if (followed !== boundWorkflowId.value) return null
+    return boundOrOpenWorkflowFor(followed)?.graph === root ? root : null
+  }
+
+  function documentPathFor(workflowId: string): string | undefined {
+    return (
+      bindingStore.tabPathFor(workflowId) ??
+      bindingStore.saveAsCopyTabFor(workflowId)?.path
+    )
+  }
+
   const {
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
@@ -94,10 +112,7 @@ export function useAgentDocumentSync({
     userId: () => userId.value,
     identityReady: () => userId.value !== null,
     isTargetActive: isBoundWorkflowActive,
-    getGraph: () =>
-      renderer.hasCanvas() && useApp().isGraphReady
-        ? (useApp().rootGraphOrUndefined ?? null)
-        : null,
+    getGraph: boundCanvasGraph,
     configuredGraphMatchesTarget: (graph) => {
       const graphId = boundRootGraphId()
       return graphId !== null && graphId === toRootGraphId(graph.rootGraph.id)
@@ -119,7 +134,7 @@ export function useAgentDocumentSync({
       },
       onReset: graphActivity.resetWorkflow,
       onLineageConfirmed({ workflowId, lineageSeq }) {
-        const path = bindingStore.tabPathFor(workflowId)
+        const path = documentPathFor(workflowId)
         if (path) writeWorkflowDraftLineage(path, { workflowId, lineageSeq })
       },
       onSyncError: (message, code, catalog) => {
@@ -157,11 +172,12 @@ export function useAgentDocumentSync({
     },
     canvasFor,
     knownLineageFor(workflowId) {
-      const path = bindingStore.tabPathFor(workflowId)
+      const path = documentPathFor(workflowId)
       const lineage = path ? readWorkflowDraftLineage(path) : null
       return lineage?.workflowId === workflowId ? lineage.lineageSeq : null
     },
   })
+  followedWorkflowId.value = () => crdtStatus.value.workflowId
   retainAgentFollowerSessionsForPage(transport)
   const docOpMinter = retainDocOpMinterForPage(transport, {
     isEnabled: () => agentPanelStore.enabled,
