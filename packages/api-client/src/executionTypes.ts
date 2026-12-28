@@ -36,17 +36,19 @@ export const zResultItem = z.object({
   type: resultItemType.optional(),
   display_name: z.string().optional(),
   id: z.string().optional(),
-  asset_id: z.string().optional(),
   preview_id: z.string().optional(),
 })
 export type ResultItem = z.infer<typeof zResultItem>
+const zNodeOutputItem = zResultItem.extend({
+  asset_id: z.string().optional().catch(undefined),
+})
 // Uses .passthrough() because custom nodes can output arbitrary keys.
 // See docs/adr/NODE-OUTPUTS-output-passthrough-for-extensible-nodes.md
 const zOutputs = z
   .object({
-    audio: z.array(zResultItem).optional(),
-    images: z.array(zResultItem).optional(),
-    video: z.array(zResultItem).optional(),
+    audio: z.array(zNodeOutputItem).optional(),
+    images: z.array(zNodeOutputItem).optional(),
+    video: z.array(zNodeOutputItem).optional(),
     animated: z.array(z.boolean()).optional(),
     text: z.union([z.string(), z.array(z.string())]).optional(),
   })
