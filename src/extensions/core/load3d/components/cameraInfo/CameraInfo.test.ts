@@ -1,3 +1,4 @@
+import type { ComponentWidget } from '@comfyorg/litegraph/types/domWidget'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -7,7 +8,6 @@ import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { resolveSubjectModelFile } from '@/extensions/core/load3d/cameraInfo/subjectModelFile'
-import type { ComponentWidget } from '@/types/domWidget'
 
 const i18n = createI18n({
   legacy: false,

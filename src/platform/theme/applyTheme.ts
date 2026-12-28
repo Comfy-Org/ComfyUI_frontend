@@ -1,11 +1,10 @@
+import { LGraphCanvas, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import type { Theme } from '@comfyorg/theme-core/resolveTheme'
 import { usesThemeAliases } from '@comfyorg/theme-core/resolveTheme'
 import {
   comfyBaseSchema,
   themeSchema,
 } from '@comfyorg/theme-core/themePresetSchema'
-
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 const THEME_ALIASED_LEGACY_KEYS: ReadonlySet<string> = new Set([
   'fg-color',

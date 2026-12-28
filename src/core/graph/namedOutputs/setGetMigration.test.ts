@@ -1,25 +1,24 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { useOutputNameStore } from '@comfyorg/graph-state/outputNameStore'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  getOutputLabels,
+  renameNamedLinks,
+  setOutputName,
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
+import { inputLink } from '@comfyorg/litegraph/node/slotLinks'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useOutputNameStore } from '@/stores/outputNameStore'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import {
-  getOutputLabels,
-  renameNamedLinks,
-  setOutputName,
-} from './namedOutputs'
 import {
   convertSetGetNodesToNamedLinks,
   hasConvertibleSetGetNodes,

@@ -6,10 +6,10 @@ import {
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetInfo } from '@comfyorg/ingest-types'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import {
   captureGuestCampaign,
   clearGuestCampaign,

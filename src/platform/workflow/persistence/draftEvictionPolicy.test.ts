@@ -2,7 +2,7 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { describe, expect, it } from 'vitest'
 
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 
 import { createDraftEvictionPolicy } from './draftEvictionPolicy'
 

@@ -2,6 +2,9 @@
 import Button from '@comfyorg/design-system/button/Button'
 import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { nodeBox } from '@comfyorg/litegraph/utils/arrange'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { useMutationObserver, useResizeObserver } from '@vueuse/core'
 import {
@@ -16,10 +19,7 @@ import {
 import { useI18n } from 'vue-i18n'
 
 import { measuredVisibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
-import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { nodeBox } from '@/lib/litegraph/src/utils/arrange'
 import { useApp } from '@/scripts/appInstance'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { createPositionBounds } from '@/utils/positionBounds'
 import { shouldFrameAgentBatch } from '@/workbench/extensions/agent/crdt/batchFraming'
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'

@@ -37,12 +37,12 @@ import {
   isTextEditingTarget,
   useLayerEditorSession,
 } from '@comfyorg/layer-editor/vue'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { useEventListener } from '@vueuse/core'
 import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useLayerEditorExport } from '@/renderer/extensions/layerEditor/composables/useLayerEditorExport'
 import {

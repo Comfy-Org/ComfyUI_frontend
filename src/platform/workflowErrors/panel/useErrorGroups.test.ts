@@ -3,6 +3,17 @@ import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { Subgraph } from '@comfyorg/litegraph/litegraph'
+import { LGraph, LGraphNode, SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  createBoundaryLinkedSubgraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import {
+  getExecutionIdByNode,
+  getNodeByExecutionId,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { render, screen } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
@@ -10,13 +21,6 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createBoundaryLinkedSubgraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
@@ -35,10 +39,6 @@ import {
 } from '@/utils/__tests__/nodeErrorHelpers'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import {
-  getExecutionIdByNode,
-  getNodeByExecutionId,
-} from '@/utils/graphTraversalUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 
 import { createUnnormalisableModelErrorFixture } from './__tests__/absorptionFixtures'
@@ -56,7 +56,7 @@ vi.mock(import('@/services/comfyRegistryService'), () => ({
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), { spy: true })
 
 const mockIsCloud = vi.hoisted(() => ({ value: false }))
 const unknownValidationMessage = vi.hoisted(

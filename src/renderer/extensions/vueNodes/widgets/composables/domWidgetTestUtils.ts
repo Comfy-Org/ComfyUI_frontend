@@ -1,7 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { beforeEach } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { DOMWidgetImpl } from '@/scripts/domWidget'
 
 type NodeOverrides = Partial<

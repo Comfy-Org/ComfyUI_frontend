@@ -1,10 +1,10 @@
 import type { WebSession } from '@comfyorg/account-core/webSession'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import { AxiosError, CanceledError } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { mergeCustomNodesI18n } from '@/i18n'
 import * as i18nModule from '@/i18n'
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'

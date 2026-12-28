@@ -11,10 +11,9 @@ import type {
   ISerialisedNode,
   SerialisableLLink,
 } from '@comfyorg/graph-model/serialisation'
+import { createTestSubgraphData } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { assert, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
-
-import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import {
   docAddsInteriorThroughHost,

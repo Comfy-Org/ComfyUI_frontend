@@ -1,10 +1,10 @@
 import type { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
-import { z } from 'zod'
-
 import {
   safeLocalStorage,
   safeSessionStorage,
-} from '@/base/storage/safeStorage'
+} from '@comfyorg/shared-frontend-utils/safeStorage'
+import { z } from 'zod'
+
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 

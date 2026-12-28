@@ -1,16 +1,16 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { mapAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { createSharedComposable, useEventListener } from '@vueuse/core'
 import { computed, onUnmounted, ref } from 'vue'
 
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodePacks } from '@/platform/customNodes/manager/composables/nodePack/useNodePacks'
 import { useApp } from '@/scripts/appInstance'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import type { components } from '@/types/comfyRegistryTypes'
-import { mapAllNodes } from '@/utils/graphTraversalUtil'
 
 export type WorkflowPack = {
   id: ComfyWorkflowJSON['nodes'][number]['properties']['cnr_id']

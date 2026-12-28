@@ -1,5 +1,6 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import {
   clampState,
   describeCameraAngle,
@@ -33,7 +34,6 @@ import {
   useViewportNodeWiring,
 } from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 const IMAGE_INPUT_NAME = 'image'
 const WIDGET_NAMES = Object.values(CAMERA_ANGLE_WIDGET_NAMES)

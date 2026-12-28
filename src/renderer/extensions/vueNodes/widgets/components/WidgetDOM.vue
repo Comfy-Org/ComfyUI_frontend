@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { DOMWidget } from '@comfyorg/litegraph/types/domWidget'
 import { whenever } from '@vueuse/core'
 import { onMounted, onUpdated, ref, watch } from 'vue'
 
@@ -9,7 +10,6 @@ import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/compos
 import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
 import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { isDOMWidget } from '@/scripts/domWidget'
-import type { DOMWidget } from '@/types/domWidget'
 
 const { widgetId, nodeId } = defineProps<{
   widgetId: WidgetId

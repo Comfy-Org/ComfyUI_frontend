@@ -1,12 +1,12 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { describe, expect, it } from 'vitest'
-import { nextTick } from 'vue'
-
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'

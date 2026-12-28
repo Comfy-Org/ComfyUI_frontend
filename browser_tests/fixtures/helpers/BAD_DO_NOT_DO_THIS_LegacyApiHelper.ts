@@ -1,8 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LLink } from '@comfyorg/litegraph/LLink'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Page } from '@playwright/test'
-
-import type { LLink } from '@/lib/litegraph/src/LLink'
 
 export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
   constructor(private readonly page: Page) {}

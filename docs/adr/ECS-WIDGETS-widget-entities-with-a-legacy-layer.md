@@ -182,7 +182,7 @@ So the rule is not "derive the order from `node.widgets`". It is:
 > produced from `node.widgets`. Where it cannot prove that, emit nothing.**
 
 Deriving is a guess dressed as a declaration; proving is not. `proveWidgetForm`
-(`src/lib/litegraph/src/widgets/widgetFormProof.ts`) is that predicate, and it returns an order
+(`packages/litegraph/src/widgets/widgetFormProof.ts`) is that predicate, and it returns an order
 **only** alongside `provable: true` — never a partial order beside a refusal. The result type is a
 discriminated union, so using `order` as a `string[]` without checking `provable` does not compile, and an empty
 serializing order is refused (`widgets_not_serialized`) because the document rejects an empty form.

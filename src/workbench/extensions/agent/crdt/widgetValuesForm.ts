@@ -25,13 +25,13 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { assert } from '@/base/assert'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 

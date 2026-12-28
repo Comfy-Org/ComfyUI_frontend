@@ -1,3 +1,4 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 /**
  * Structured performance tracing for the app startup/bootstrap sequence.
  *
@@ -61,8 +62,6 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { getDatadogRum } from '@comfyorg/telemetry/rumContext'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import type { BootstrapCompleteMetadata } from '@comfyorg/telemetry/types'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 import { perfMark, perfMeasureSinceOrigin, perfPoint } from './perfMark'
 import type { PerfSpan } from './perfMark'

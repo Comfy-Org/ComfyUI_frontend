@@ -2,12 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraphCanvas, Positionable } from '@comfyorg/litegraph/litegraph'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphCanvas, Positionable } from '@/lib/litegraph/src/litegraph'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import {

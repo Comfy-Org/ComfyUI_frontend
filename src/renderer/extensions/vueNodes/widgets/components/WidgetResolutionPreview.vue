@@ -27,6 +27,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetResolutionPreviewOptions } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -36,7 +37,6 @@ import {
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { resolveNode } from '@/utils/litegraphUtil'
 

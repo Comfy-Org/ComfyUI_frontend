@@ -1,6 +1,6 @@
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { isCloud } from '@/platform/distribution/types'
 
 const REPLAY_KEY = 'Comfy.OnboardingReplay'

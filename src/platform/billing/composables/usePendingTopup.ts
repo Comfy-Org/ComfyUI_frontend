@@ -1,4 +1,5 @@
-import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
+
 import type { AuditLog } from '@/platform/billing/api/customerEventsService'
 
 const STORAGE_KEY = 'pending_topup_timestamp'

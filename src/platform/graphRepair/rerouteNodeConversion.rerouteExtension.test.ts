@@ -1,11 +1,11 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WorkflowJSON04 } from '@comfyorg/graph-model/workflowSchema'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
+import { inputLink } from '@comfyorg/litegraph/node/slotLinks'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { rerouteNodeExtension } from '@/extensions/core/rerouteNode'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useApp } from '@/scripts/appInstance'
 
 import {

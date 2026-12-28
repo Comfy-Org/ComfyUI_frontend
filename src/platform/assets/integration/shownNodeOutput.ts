@@ -1,7 +1,7 @@
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { filterPreviewableResults } from '@comfyorg/api-client/results/resultItem'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { getImageFileUrl } from '@/utils/hdrFormatUtil'
 

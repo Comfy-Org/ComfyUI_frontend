@@ -1,4 +1,5 @@
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import type { ComfyApp } from '@/types/comfy'
 

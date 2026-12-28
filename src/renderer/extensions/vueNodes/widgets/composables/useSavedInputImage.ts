@@ -1,4 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { computed, onScopeDispose, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
@@ -8,7 +9,6 @@ import {
   useWidgetInputImageUrl,
 } from '@/composables/widgetInputSource'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { savedImageUrls } from '@/renderer/extensions/vueNodes/widgets/utils/savedImageUrls'
 import { onGraphRestored } from '@/scripts/graphRestore'

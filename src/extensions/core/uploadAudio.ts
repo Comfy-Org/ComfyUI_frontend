@@ -1,6 +1,12 @@
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { resolveNodeRootGraphId } from '@comfyorg/litegraph/litegraph'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
+import type { DOMWidget } from '@comfyorg/litegraph/types/domWidget'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -11,21 +17,15 @@ import { useNodeDragAndDrop } from '@/composables/node/useNodeDragAndDrop'
 import { useNodeFileInput } from '@/composables/node/useNodeFileInput'
 import { useNodePaste } from '@/composables/node/useNodePaste'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import {
-  getResourceURL,
   splitFilePath,
+  getResourceURL,
 } from '@/renderer/extensions/vueNodes/widgets/utils/audioUtils'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useAudioService } from '@/services/audioService'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { NodeLocatorId } from '@/types'
 import type { ComfyExtension } from '@/types/comfy'
-import type { DOMWidget } from '@/types/domWidget'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 function updateUIWidget(

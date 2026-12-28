@@ -1,9 +1,9 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile, openFileInNewTab } from '@/base/common/downloadUtil'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { shownOutputAssetId } from '@/platform/assets/integration/shownNodeOutput'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useNodeOutputDetailsStore } from '@/platform/assets/stores/nodeOutputDetailsStore'

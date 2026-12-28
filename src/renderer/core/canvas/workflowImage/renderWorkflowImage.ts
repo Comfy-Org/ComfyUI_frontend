@@ -1,23 +1,23 @@
+import { nodesInRenderOrder } from '@comfyorg/litegraph/canvas/arrangeForLegacyRender'
+import { drawGraphBackground } from '@comfyorg/litegraph/canvas/drawGraphBackground'
+import type { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { createBounds } from '@comfyorg/litegraph/measure'
 import type {
   HasBoundingRect,
   PointTuple,
   ReadOnlyRect,
   RectTuple,
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { anyItemOverlapsRect } from '@comfyorg/shared-frontend-utils/mathUtil'
 
-import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
-import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { createBounds } from '@/lib/litegraph/src/measure'
 import type { WorkflowImageRender } from '@/platform/workflow/core/services/workflowService'
-import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { createElementRasterizer } from '@/renderer/core/canvas/workflowImage/rasterizeElement'
 import type { PositionedElement } from '@/renderer/core/canvas/workflowImage/rasterizeElement'
 import { guardAgainstTaint } from '@/renderer/core/canvas/workflowImage/taintGuard'
 import type { TaintGuard } from '@/renderer/core/canvas/workflowImage/taintGuard'
 import { isDOMWidget } from '@/scripts/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import { anyItemOverlapsRect } from '@/utils/mathUtil'
 
 const GRAPH_PADDING = 64
 const NODE_PADDING = 32

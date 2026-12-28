@@ -62,6 +62,8 @@
 
 <script setup lang="ts">
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { ComponentWidget } from '@comfyorg/litegraph/types/domWidget'
 import { computed, toRaw, watch } from 'vue'
 
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
@@ -69,9 +71,7 @@ import Load3DMenuBar from '@/extensions/core/load3d/components/Load3DMenuBar.vue
 import Load3DScene from '@/extensions/core/load3d/components/Load3DScene.vue'
 import { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
 import { setAnimationStripShown } from '@/extensions/core/load3d/viewportMinHeight'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ComponentWidget } from '@/types/domWidget'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 const {

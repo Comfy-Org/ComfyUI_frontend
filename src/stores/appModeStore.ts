@@ -4,15 +4,15 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetId, parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { resolveSubgraphInputTarget } from '@comfyorg/litegraph/subgraph/promotion/resolveSubgraphInputTarget'
+import { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
-import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type {
   InputWidgetConfig,

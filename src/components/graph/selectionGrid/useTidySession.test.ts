@@ -1,9 +1,9 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, shallowRef } from 'vue'
 
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
 import { useTidySession } from '@/components/graph/selectionGrid/useTidySession'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 vi.mock(import('@/components/graph/selectionGrid/useSelectionGrid'), {
   spy: true,

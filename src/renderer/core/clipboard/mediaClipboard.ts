@@ -1,9 +1,9 @@
+import type { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import type { NodeAddSource } from '@comfyorg/telemetry/types'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createNode } from '@/utils/createNode'
 import { fullResolutionSrc } from '@/utils/hdrFormatUtil'
 

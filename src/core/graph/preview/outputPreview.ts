@@ -1,6 +1,8 @@
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetPreviewStore } from '@comfyorg/graph-state/widgetPreviewStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
@@ -11,8 +13,6 @@ import {
 } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 function widgetIdOf({ node }: InstanceSlot, name: string) {
   const graphId = node.graph?.rootGraph.id

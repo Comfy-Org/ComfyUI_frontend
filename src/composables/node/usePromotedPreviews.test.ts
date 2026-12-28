@@ -1,18 +1,18 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { describe, expect, it, vi } from 'vitest'
-
-import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@comfyorg/graph-state/mediaPreviewName'
 import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore,
-} from '@/stores/previewExposureStore'
+} from '@comfyorg/graph-state/previewExposureStore'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { describe, expect, it, vi } from 'vitest'
+
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import { usePromotedPreviews } from './usePromotedPreviews'
 

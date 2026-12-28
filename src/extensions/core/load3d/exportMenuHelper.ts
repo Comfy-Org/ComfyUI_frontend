@@ -1,10 +1,10 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 const EXPORT_FORMATS = [
   { label: 'GLB', value: 'glb' },

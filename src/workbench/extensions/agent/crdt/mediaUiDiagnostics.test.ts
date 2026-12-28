@@ -1,11 +1,10 @@
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { DOMWidget } from '@comfyorg/litegraph/types/domWidget'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { DOMWidget } from '@/types/domWidget'
 
 import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
 

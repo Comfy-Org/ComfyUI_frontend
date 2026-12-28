@@ -6,28 +6,34 @@ import type {
   INodeInputSlot,
   INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+import { toPoint } from '@comfyorg/graph-state/layout/geometry'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { isLinkRevealed } from '@comfyorg/litegraph/canvas/linkRevealState'
+import {
+  hasModifierKey,
+  selectSlotLinks,
+} from '@comfyorg/litegraph/canvas/linkSelection'
+import type { GestureState } from '@comfyorg/litegraph/canvas/reduceGesture'
+import {
+  idleGesture,
+  reduceGesture,
+} from '@comfyorg/litegraph/canvas/reduceGesture'
+import type { RenderLink } from '@comfyorg/litegraph/canvas/RenderLink'
+import { getGraphSlotLayout } from '@comfyorg/litegraph/canvas/slotCalculations'
+import { AutoPanController } from '@comfyorg/litegraph/canvas/useAutoPan'
+import { CanvasPointer } from '@comfyorg/litegraph/CanvasPointer'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LLink, slotFloatingLinks } from '@comfyorg/litegraph/LLink'
+import { inputLink } from '@comfyorg/litegraph/node/slotLinks'
+import type { Reroute } from '@comfyorg/litegraph/Reroute'
 import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 import type { Fn } from '@vueuse/core'
 
 import { useSharedCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
-import { isLinkRevealed } from '@/lib/litegraph/src/canvas/linkRevealState'
-import {
-  hasModifierKey,
-  selectSlotLinks,
-} from '@/lib/litegraph/src/canvas/linkSelection'
-import type { GestureState } from '@/lib/litegraph/src/canvas/reduceGesture'
-import {
-  idleGesture,
-  reduceGesture,
-} from '@/lib/litegraph/src/canvas/reduceGesture'
-import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
-import type { Reroute } from '@/lib/litegraph/src/Reroute'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -43,17 +49,11 @@ import {
 } from '@/renderer/core/canvas/links/linkDropOrchestrator'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import type { SlotDropCandidate } from '@/renderer/core/canvas/links/slotLinkDragUIState'
-import { getGraphSlotLayout } from '@/renderer/core/canvas/litegraph/slotCalculations'
-import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { toPoint } from '@/renderer/core/layout/utils/geometry'
 import { createSlotLinkDragContext } from '@/renderer/extensions/vueNodes/composables/slotLinkDragContext'
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
 import { augmentToCanvasPointerEvent } from '@/renderer/extensions/vueNodes/utils/eventUtils'
 import { useApp } from '@/scripts/appInstance'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkStore } from '@/stores/linkStore'
 import { createRafBatch } from '@/utils/rafBatch'
 
 interface SlotInteractionOptions {

@@ -45,6 +45,7 @@ import {
   WebSessionTokenError,
 } from '@comfyorg/api-client/webSessionFetch'
 import { zGetUserResponse } from '@comfyorg/ingest-types/zod'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createEventHook, until } from '@vueuse/core'
@@ -52,7 +53,6 @@ import type { User } from 'firebase/auth'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'

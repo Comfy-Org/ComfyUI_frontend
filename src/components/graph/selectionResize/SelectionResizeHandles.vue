@@ -33,6 +33,9 @@
 
 <script setup lang="ts">
 import type { SelectionResizeEdges } from '@comfyorg/graph-model/arrange/selectionResize'
+import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { createBounds } from '@comfyorg/litegraph/litegraph'
 import { cn } from '@comfyorg/tailwind-utils'
 import { isEqual } from 'es-toolkit'
 import { computed, shallowRef, watch } from 'vue'
@@ -49,9 +52,6 @@ import {
   resizableSelection,
   useSelectionResizeSession,
 } from '@/components/graph/selectionResize/useSelectionResizeSession'
-import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createBounds } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 

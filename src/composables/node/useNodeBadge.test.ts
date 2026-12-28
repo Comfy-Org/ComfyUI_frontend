@@ -1,10 +1,10 @@
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

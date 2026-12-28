@@ -1,4 +1,5 @@
 import QuickLRU from '@alloc/quick-lru'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
 import type {
   AnimationItem,
@@ -26,7 +27,6 @@ import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { isLoad3dResultViewerNode } from '@/extensions/core/load3d/nodeTypes'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   isAssetPreviewSupported,
   persistThumbnail,

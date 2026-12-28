@@ -7,10 +7,21 @@ import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { isWidgetVisibleOnSurface } from '@comfyorg/graph-model/widgetVisibility'
+import type { WidgetVisibilityComponent } from '@comfyorg/graph-model/widgetVisibility'
+import {
+  stripGraphPrefix,
+  useWidgetValueStore,
+} from '@comfyorg/graph-state/widgetValueStore'
+import type { WidgetRenderState } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  executionIdFromState,
+  getNodeByState,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
@@ -30,17 +41,6 @@ import {
 import type { WidgetErrorTarget } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { buildSlotMetadata } from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import {
-  stripGraphPrefix,
-  useWidgetValueStore,
-} from '@/stores/widgetValueStore'
-import type { WidgetRenderState } from '@/stores/widgetValueStore'
-import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
-import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
-import {
-  executionIdFromState,
-  getNodeByState,
-} from '@/utils/graphTraversalUtil'
 
 type TooltipValueType = 'asset' | 'combo' | 'number' | 'text'
 function isTooltipValueType(val: unknown): val is TooltipValueType {

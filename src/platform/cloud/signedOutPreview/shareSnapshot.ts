@@ -1,5 +1,6 @@
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+
 import type { GraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
 import { sharedGraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
 import { useApp } from '@/scripts/appInstance'

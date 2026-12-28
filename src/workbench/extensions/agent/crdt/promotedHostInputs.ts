@@ -1,7 +1,6 @@
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
 interface PromotedHostInput {
   input: INodeInputSlot

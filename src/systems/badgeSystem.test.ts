@@ -1,7 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeBadgeMode } from '@/types/nodeSource'
 

@@ -1,3 +1,5 @@
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -5,9 +7,7 @@ import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import Load3dViewerContent from '@/extensions/core/load3d/components/Load3dViewerContent.vue'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useDialogStore } from '@/stores/dialogStore'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 beforeEach(() => {
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})

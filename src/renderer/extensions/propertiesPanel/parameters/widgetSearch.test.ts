@@ -1,8 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { searchWidgets, searchWidgetsAndNodes } from './widgetSearch'
 import type { NodeWidgetsListList } from './widgetSections'

@@ -1,4 +1,6 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   PromptEditorClosedMetadata,
@@ -8,8 +10,6 @@ import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'

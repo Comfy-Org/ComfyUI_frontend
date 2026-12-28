@@ -1,9 +1,9 @@
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useI18n } from 'vue-i18n'
 
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
 import { useFrameNodes } from '@/composables/graph/useFrameNodes'
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { BadgeVariant } from './menuOption'
 import type { MenuOption } from './menuOption'

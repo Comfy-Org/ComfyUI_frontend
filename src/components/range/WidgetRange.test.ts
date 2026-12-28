@@ -6,17 +6,17 @@ import type {
   IWidgetRangeOptions,
   RangeValue,
 } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import WidgetRange from './WidgetRange.vue'
 

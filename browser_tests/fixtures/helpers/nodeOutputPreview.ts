@@ -1,5 +1,5 @@
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Page } from '@playwright/test'
 

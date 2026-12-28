@@ -1,9 +1,9 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import type { useComfyRegistryService } from '@/services/comfyRegistryService'
@@ -21,7 +21,7 @@ vi.mock(import('@/services/comfyRegistryService'), () => ({
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock(import('@/utils/graphTraversalUtil'), () => ({
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), () => ({
   getNodeByExecutionId: vi.fn(),
   getExecutionIdByNode: vi.fn(),
   getRootParentNode: vi.fn(() => null),

@@ -1,6 +1,6 @@
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { z } from 'zod'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import {
   cloudEditorUrl,
   LOCAL_HANDOFF_PARAM,

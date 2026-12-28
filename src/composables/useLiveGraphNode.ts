@@ -1,9 +1,9 @@
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { useEventListener } from '@vueuse/core'
 import type { ComputedRef } from 'vue'
 import { computed, shallowRef } from 'vue'
 
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useApp } from '@/scripts/appInstance'
 
 /** `resolve()`, re-run when its last graph changes or the root reconfigures. */

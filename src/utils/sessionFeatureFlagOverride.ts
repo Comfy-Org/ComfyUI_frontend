@@ -1,4 +1,5 @@
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
+
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { webSessionUser } from '@/platform/auth/session/webSessionUser'
 import { isCloud } from '@/platform/distribution/types'

@@ -6,13 +6,13 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import { describe, it } from 'vitest'
 
 import {
   linkedWidgetedInputs,
   nonWidgetedInputs,
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
-import { useLinkStore } from '@/stores/linkStore'
 
 const GRAPH_ID = 'graph-test'
 const GRAPH_SCOPE = {

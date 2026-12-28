@@ -1,37 +1,22 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { layoutGraphLinkBadges } from '@/lib/litegraph/src/canvas/linkBadgeRenderer'
-import { drawHiddenLinkBadges } from '@/lib/litegraph/src/canvas/linkBadges'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { useNameFieldStore } from '@comfyorg/graph-state/nameFieldStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import {
+  createMockCanvasPointerEvent,
+  createMockCanvasRenderingContext2D,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import { layoutGraphLinkBadges } from '@comfyorg/litegraph/canvas/linkBadgeRenderer'
+import { drawHiddenLinkBadges } from '@comfyorg/litegraph/canvas/linkBadges'
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
   LinkConnector,
-} from '@/lib/litegraph/src/litegraph'
-import type { Positionable, Subgraph } from '@/lib/litegraph/src/litegraph'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-  enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import {
-  reorderSubgraphInputs,
-  reorderSubgraphOutputs,
-} from '@/lib/litegraph/src/subgraph/subgraphUtils'
-import type { SubMenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import {
-  createMockCanvasPointerEvent,
-  createMockCanvasRenderingContext2D,
-} from '@/utils/__tests__/canvasTestUtils'
-
+} from '@comfyorg/litegraph/litegraph'
+import type { Positionable, Subgraph } from '@comfyorg/litegraph/litegraph'
 import {
   connectWithHiddenLink,
   convertOutputsToNamedLinks,
@@ -42,13 +27,27 @@ import {
   removeOutputName,
   renameNamedLinks,
   setOutputName,
-} from './namedOutputs'
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
 import {
   nameFieldValue,
   openOutputNameField,
   submitNameField,
-} from './nameField'
-import { useNameFieldStore } from './nameFieldStore'
+} from '@comfyorg/litegraph/namedOutputs/nameField'
+import { inputLink } from '@comfyorg/litegraph/node/slotLinks'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+  enableSubgraphNodeCreation,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import {
+  reorderSubgraphInputs,
+  reorderSubgraphOutputs,
+} from '@comfyorg/litegraph/subgraph/subgraphUtils'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import type { SubMenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
 
 function createHost(events: string[] = []) {
   return {

@@ -1,6 +1,6 @@
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { ref } from 'vue'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'

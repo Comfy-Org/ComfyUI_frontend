@@ -4,6 +4,7 @@ import type {
   InsertWorkflowOp,
   WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import {
   assert,
   beforeEach,
@@ -13,8 +14,6 @@ import {
   onTestFinished,
 } from 'vitest'
 import * as Y from 'yjs'
-
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'

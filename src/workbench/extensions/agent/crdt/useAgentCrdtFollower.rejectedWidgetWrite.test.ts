@@ -1,3 +1,4 @@
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
@@ -8,7 +9,6 @@ import { defineComponent, nextTick, ref } from 'vue'
 import AppToaster from '@/components/common/AppToaster.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 

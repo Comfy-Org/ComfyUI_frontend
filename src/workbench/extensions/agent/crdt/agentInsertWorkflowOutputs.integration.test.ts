@@ -19,20 +19,20 @@ import type {
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import * as Y from 'yjs'
-
 import {
   LGraph,
   LGraphNode,
   LiteGraph,
   SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import * as Y from 'yjs'
+
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

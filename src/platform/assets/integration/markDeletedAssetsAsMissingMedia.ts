@@ -1,7 +1,7 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createDeletedValueMatcher,
   findNodesReferencingValues,

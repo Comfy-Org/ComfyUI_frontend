@@ -1,13 +1,14 @@
-import type { ContextMenu } from '@/lib/litegraph/src/litegraph'
+import type { ContextMenu } from '@comfyorg/litegraph/litegraph'
 import {
   LGraphCanvas,
   LiteGraph,
   isComboWidget,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import type {
   IContextMenuOptions,
   IContextMenuValue,
-} from '@/lib/litegraph/src/types/contextMenu'
+} from '@comfyorg/litegraph/types/contextMenu'
+
 import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type { ComfyExtension } from '@/types/comfy'
 

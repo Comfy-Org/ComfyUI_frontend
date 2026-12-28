@@ -1,4 +1,5 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { onGraphIntent } from '@comfyorg/graph-state/graphIntents'
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
@@ -11,7 +12,6 @@ import { useEventListener } from '@vueuse/core'
 import { onScopeDispose, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { trackHostProactiveGreetingMessage } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'

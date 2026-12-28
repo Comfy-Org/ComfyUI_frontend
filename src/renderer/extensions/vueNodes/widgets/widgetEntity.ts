@@ -15,6 +15,12 @@ import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { buildPromotedSourceExecutionId } from '@comfyorg/litegraph/subgraph/promotion/resolveConcretePromotedWidget'
+import { executionIdFromState } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { getActivePinia } from 'pinia'
@@ -23,7 +29,6 @@ import { computed, hasInjectionContext, inject, toRaw, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
-import { buildPromotedSourceExecutionId } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import {
   CONTROL_OPTIONS,
   isValueControlMode,
@@ -31,15 +36,10 @@ import {
 } from '@/core/graph/widgets/controlWidget'
 import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
-import { executionIdFromState } from '@/utils/graphTraversalUtil'
 import { mapLiveWidgetsById } from '@/utils/litegraphUtil'
 
 export interface WidgetErrorTarget {

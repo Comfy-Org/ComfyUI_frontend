@@ -1,3 +1,6 @@
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
 import Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -12,10 +15,7 @@ import {
   handleViewportRefresh,
 } from '@/extensions/core/load3d/load3dInstances'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { api } from '@/scripts/api'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/extensions/core/load3d/load3dInstances'))
 

@@ -1,6 +1,6 @@
 import type { BillingOpStatusResponse } from '@comfyorg/billing-core'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 

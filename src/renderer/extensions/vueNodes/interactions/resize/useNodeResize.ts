@@ -1,6 +1,12 @@
 import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
 import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { startResizeSnap } from '@comfyorg/litegraph/canvas/gestureSnap'
+import {
+  idleGesture,
+  reduceGesture,
+} from '@comfyorg/litegraph/canvas/reduceGesture'
 import type {
   Bounds,
   CompassCorners,
@@ -11,13 +17,7 @@ import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 import { attempt } from 'es-toolkit'
 import { ref } from 'vue'
 
-import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
-import {
-  idleGesture,
-  reduceGesture,
-} from '@/lib/litegraph/src/canvas/reduceGesture'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 import { useNodeSnap } from '@/renderer/extensions/vueNodes/composables/useNodeSnap'

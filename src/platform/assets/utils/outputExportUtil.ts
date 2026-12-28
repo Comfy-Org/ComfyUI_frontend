@@ -1,4 +1,4 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import type { CreateAssetExportData } from '@comfyorg/ingest-types'
 
 import { api } from '@/scripts/api'

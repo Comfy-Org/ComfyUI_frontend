@@ -43,16 +43,16 @@ import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useLinkSelectionStore } from '@comfyorg/graph-state/linkSelectionStore'
+import type { LinkEnd } from '@comfyorg/litegraph/canvas/linkGeometry'
+import { getSelectedLinkDestinations } from '@comfyorg/litegraph/canvas/linkSelection'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
-import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
-import { getSelectedLinkDestinations } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 
 const { t } = useI18n()
 const linkSelectionStore = useLinkSelectionStore()

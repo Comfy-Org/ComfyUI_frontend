@@ -1,7 +1,7 @@
 import type { JobOutputAsset } from '@comfyorg/api-client/jobs/jobTypes'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'

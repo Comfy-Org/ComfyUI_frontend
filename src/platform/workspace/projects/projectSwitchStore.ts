@@ -1,8 +1,8 @@
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
 import { defineStore } from 'pinia'
 import { nextTick, ref, watch } from 'vue'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'

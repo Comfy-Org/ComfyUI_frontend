@@ -45,13 +45,13 @@ import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
 import Slider from '@comfyorg/design-system/slider/Slider'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { cn } from '@comfyorg/tailwind-utils'
-import { computed, useId } from 'vue'
-
 import {
   numericFormatOptions,
   precisionOption,
-} from '@/lib/litegraph/src/utils/numericWidget'
+} from '@comfyorg/litegraph/utils/numericWidget'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'

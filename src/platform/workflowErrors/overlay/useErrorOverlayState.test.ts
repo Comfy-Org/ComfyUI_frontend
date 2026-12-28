@@ -1,12 +1,12 @@
 import type { NodeError } from '@comfyorg/api-client/types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import '@/scripts/changeTracker'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
@@ -49,11 +49,14 @@ vi.mock(import('@/composables/graph/useNodeErrorFlagSync'), () => ({
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  executionIdToNodeLocatorId: vi.fn((id: string) => id),
-  getExecutionIdByNode: vi.fn(),
-  getNodeByExecutionId: vi.fn(),
-}))
+vi.mock<unknown>(
+  import('@comfyorg/litegraph/utils/graphTraversalUtil'),
+  () => ({
+    executionIdToNodeLocatorId: vi.fn((id: string) => id),
+    getExecutionIdByNode: vi.fn(),
+    getNodeByExecutionId: vi.fn(),
+  }),
+)
 
 function createTestI18n() {
   return createI18n({

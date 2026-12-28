@@ -1,26 +1,25 @@
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
+import { emitGraphIntent } from '@comfyorg/graph-state/graphIntents'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
-} from '@/lib/litegraph/src/constants'
-import { emitGraphIntent } from '@/lib/litegraph/src/graphIntents'
+} from '@comfyorg/litegraph/constants'
 import type {
   ISlotType,
   LGraph,
   LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   LGraphEventMode,
   LiteGraph,
   Subgraph,
-} from '@/lib/litegraph/src/litegraph'
-import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
-import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { useLinkStore } from '@/stores/linkStore'
+} from '@comfyorg/litegraph/litegraph'
+import { LLink, slotFloatingLinks } from '@comfyorg/litegraph/LLink'
+import { inputLink, outputLinks } from '@comfyorg/litegraph/node/slotLinks'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 export type RerouteNodeSkipReason =
   | 'bypassed'

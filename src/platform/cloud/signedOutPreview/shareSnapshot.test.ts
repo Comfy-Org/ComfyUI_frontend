@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { DetachedWindowAPI } from 'happy-dom'
 import {
@@ -13,7 +14,6 @@ import {
   vi,
 } from 'vitest'
 
-import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { GraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
 import { sharedGraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
 import {

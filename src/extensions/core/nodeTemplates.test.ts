@@ -1,18 +1,18 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { assert, expect, it, onTestFinished, vi } from 'vitest'
-
-import {
-  CANVAS_CLIPBOARD_ID_KEY,
-  CANVAS_CLIPBOARD_KEY,
-} from '@/core/graph/clipboard/clipboardStorage'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
-import { useDialogService } from '@/services/dialogService'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import {
+  CANVAS_CLIPBOARD_ID_KEY,
+  CANVAS_CLIPBOARD_KEY,
+} from '@comfyorg/litegraph/clipboard/clipboardStorage'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, expect, it, onTestFinished, vi } from 'vitest'
+
+import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
+import { useDialogService } from '@/services/dialogService'
 
 import { createNodeTemplatesExtension } from './nodeTemplates'
 

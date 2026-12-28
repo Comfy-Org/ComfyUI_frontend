@@ -12,15 +12,15 @@
 
 <script setup lang="ts">
 import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
-import { useEventListener, useTimeoutFn } from '@vueuse/core'
-import { nextTick, ref } from 'vue'
-
-import { resolveNodeDefSlotText, resolveNodeDefText } from '@/i18n'
 import {
   LiteGraph,
   isOverNodeInput,
   isOverNodeOutput,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
+import { nextTick, ref } from 'vue'
+
+import { resolveNodeDefSlotText, resolveNodeDefText } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useApp } from '@/scripts/appInstance'
 import { isDOMWidget } from '@/scripts/domWidget'

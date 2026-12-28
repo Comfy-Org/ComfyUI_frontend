@@ -4,21 +4,22 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { createNodeState } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import {
+  LGraphNode as LGraphNodeClass,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
 
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import {
-  LGraphNode as LGraphNodeClass,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type {
   InputWidgetConfig,
@@ -29,11 +30,10 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import {
-  createMockChangeTracker,
-  createNodeState,
-} from '@/utils/__tests__/litegraphTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 import { resolveNode } from '@/utils/litegraphUtil'
+
+import { useAppModeStore } from './appModeStore'
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
@@ -50,8 +50,6 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 }))
 
 vi.mock(import('@/utils/litegraphUtil'), { spy: true })
-
-import { useAppModeStore } from './appModeStore'
 
 const mockResolveNode = vi.mocked(resolveNode)
 

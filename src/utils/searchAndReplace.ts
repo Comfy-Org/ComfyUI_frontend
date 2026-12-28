@@ -1,6 +1,7 @@
-import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, Subgraph } from '@comfyorg/litegraph/litegraph'
+import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+
 import { formatDate } from '@/utils/formatUtil'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
 export function applyTextReplacements(
   graph: LGraph | Subgraph,

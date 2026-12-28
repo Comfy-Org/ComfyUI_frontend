@@ -1,6 +1,6 @@
+import { registerGestureSnapProvider } from '@comfyorg/litegraph/canvas/gestureSnap'
 import { onScopeDispose } from 'vue'
 
-import { registerGestureSnapProvider } from '@/lib/litegraph/src/canvas/gestureSnap'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 

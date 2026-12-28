@@ -1,10 +1,9 @@
-import type { PanZoom as DragAndScaleState } from '@comfyorg/shared-frontend-utils/geometry'
-import { clamp } from 'es-toolkit'
-
 import {
   DEFAULT_MAX_SCALE,
   DEFAULT_MIN_SCALE,
-} from '@/lib/litegraph/src/DragAndScale'
+} from '@comfyorg/litegraph/DragAndScale'
+import type { PanZoom as DragAndScaleState } from '@comfyorg/shared-frontend-utils/geometry'
+import { clamp } from 'es-toolkit'
 
 interface CameraScaleRange {
   readonly minScale: number

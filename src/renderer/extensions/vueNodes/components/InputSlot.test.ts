@@ -1,4 +1,5 @@
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import type { INodeSlot } from '@comfyorg/litegraph/litegraph'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { Settings } from '@comfyorg/settings-core/types'
 import userEvent from '@testing-library/user-event'
@@ -8,7 +9,6 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import { i18n } from '@/i18n'
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 

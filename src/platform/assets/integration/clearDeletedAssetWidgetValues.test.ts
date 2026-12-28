@@ -1,6 +1,6 @@
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { clearDeletedAssetWidgetValues } from '@/platform/assets/integration/clearDeletedAssetWidgetValues'
 import { createPromotedMediaRuntime } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 

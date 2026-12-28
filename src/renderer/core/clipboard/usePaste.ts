@@ -1,15 +1,15 @@
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import {
+  isCurrentCanvasCopy,
+  pasteFromCanvasClipboard,
+} from '@comfyorg/litegraph/clipboard/canvasClipboard'
+import { insertItems } from '@comfyorg/litegraph/clipboard/graphTransfer'
+import type { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useEventListener } from '@vueuse/core'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import {
-  isCurrentCanvasCopy,
-  pasteFromCanvasClipboard,
-} from '@/core/graph/clipboard/canvasClipboard'
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { t } from '@/i18n'
-import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'

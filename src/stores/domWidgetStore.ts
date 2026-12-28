@@ -1,3 +1,4 @@
+import type { BaseDOMWidget } from '@comfyorg/litegraph/types/domWidget'
 import type { PositionConfig } from '@comfyorg/shared-frontend-utils/geometry'
 /**
  * Stores all DOM widgets that are used in the canvas.
@@ -5,8 +6,6 @@ import type { PositionConfig } from '@comfyorg/shared-frontend-utils/geometry'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref } from 'vue'
 import type { Raw } from 'vue'
-
-import type { BaseDOMWidget } from '@/types/domWidget'
 
 export interface DomWidgetState extends PositionConfig {
   // Raw widget instance

@@ -1,28 +1,31 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type {
+  LGraph,
+  LGraphNode,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import { registerBadgeRowsProvider } from '@comfyorg/litegraph/nodeBadgeDraw'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
+import { CORE_PART_ORDER } from '@comfyorg/litegraph/types/badgeData'
+import type {
+  BadgeData,
+  CoreBadgePart,
+} from '@comfyorg/litegraph/types/badgeData'
+import { mapUniqueNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { useNodePricing } from '@/composables/node/useNodePricing'
 import { t } from '@/i18n'
-import type {
-  LGraph,
-  LGraphNode,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import { registerBadgeRowsProvider } from '@/lib/litegraph/src/nodeBadgeDraw'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { CORE_PART_ORDER } from '@/types/badgeData'
-import type { BadgeData, CoreBadgePart } from '@/types/badgeData'
 import { NodeBadgeMode } from '@/types/nodeSource'
-import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
-import type { UUID } from '@/utils/uuid'
 
 /** The badge-relevant projection of a node's definition. */
 interface NodeDefBadgeSources {

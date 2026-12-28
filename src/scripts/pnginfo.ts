@@ -1,8 +1,7 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-
-import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { withGraphIntentSource } from '@comfyorg/graph-state/graphIntents'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 
 import { api } from './api'
 import { getFromAvifFile } from './metadata/avif'

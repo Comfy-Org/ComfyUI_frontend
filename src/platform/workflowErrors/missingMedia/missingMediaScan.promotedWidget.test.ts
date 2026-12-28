@@ -1,7 +1,7 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { assert, beforeEach, describe, expect, it } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createPromotedMediaRuntime,
   seedMediaNodeDefs,

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import FieldSwitch from '@comfyorg/design-system/field/FieldSwitch'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 type PickedNode = Pick<LGraphNode, 'pinned' | 'pin'>
 

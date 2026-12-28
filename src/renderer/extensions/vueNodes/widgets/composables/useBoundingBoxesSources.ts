@@ -1,10 +1,10 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { isBoundingBox } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import type { BoundingBoxInput } from '@/composables/boundingBoxes/boundingBoxesUtil'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSavedInputImage } from '@/renderer/extensions/vueNodes/widgets/composables/useSavedInputImage'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 

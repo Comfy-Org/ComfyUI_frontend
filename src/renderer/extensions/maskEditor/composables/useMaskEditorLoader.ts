@@ -1,5 +1,6 @@
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+
 import { getNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isCloud } from '@/platform/distribution/types'
 import { IMAGE_WIDGET } from '@/renderer/extensions/maskEditor/composables/imageWidgetAdapter'
 import { useMaskEditorDataStore } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'

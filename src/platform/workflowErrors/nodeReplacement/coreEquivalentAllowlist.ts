@@ -1,4 +1,5 @@
-import { getCnrIdFromProperties } from './cnrIdUtil'
+import { getCnrIdFromProperties } from '@comfyorg/litegraph/utils/cnrIdUtil'
+
 import type { NodeReplacement } from './types'
 
 const rules = [

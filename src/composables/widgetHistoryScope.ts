@@ -2,8 +2,8 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   widgetName,
   widgetNodeLocatorId,

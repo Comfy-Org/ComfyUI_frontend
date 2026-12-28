@@ -1,7 +1,7 @@
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import { isGraphLoading } from '@/core/graph/graphLoadState'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 
 import { getCurrentNodeAddSource } from './nodeAddSource'
 

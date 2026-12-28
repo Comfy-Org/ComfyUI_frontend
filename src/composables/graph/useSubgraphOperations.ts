@@ -1,10 +1,11 @@
+import { onceNodeSizesMounted } from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import { SubgraphNode } from '@comfyorg/litegraph/litegraph'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { t } from '@/i18n'
-import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { onceNodeSizesMounted } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 

@@ -2,6 +2,14 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { LGraph, Subgraph } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraphData,
+  createTestSubgraphNode,
+  resetSubgraphFixtureState,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import {
   assert,
   beforeEach,
@@ -11,14 +19,6 @@ import {
   onTestFinished,
 } from 'vitest'
 
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraphData,
-  createTestSubgraphNode,
-  resetSubgraphFixtureState,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { parseFlattenableSubgraphDefinitions } from '@/platform/workflow/core/utils/workflowFlattening'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
 

@@ -116,6 +116,7 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import { wrapIndex } from '@comfyorg/shared-frontend-utils/mathUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -126,7 +127,6 @@ import {
   HERO_SLIDES,
   PROVIDER_ICON,
 } from '@/platform/cloud/onboarding/constants/heroSlides'
-import { wrapIndex } from '@/utils/mathUtil'
 
 import '@/platform/cloud/onboarding/assets/css/heroVideo.css'
 

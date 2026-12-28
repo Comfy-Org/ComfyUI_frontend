@@ -1,11 +1,11 @@
 import type { ApiKeyAuthHeader } from '@comfyorg/api-client/authTypes'
 import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError as reportTelemetryError } from '@comfyorg/telemetry/reportError'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'

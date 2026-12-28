@@ -4,14 +4,13 @@ import {
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { INodeInputSlot } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { INodeInputSlot } from '@/lib/litegraph/src/litegraph'
-import { useLinkStore } from '@/stores/linkStore'
-import type { UUID } from '@/utils/uuid'
 
 vi.mock(import('@/scripts/app'))
 

@@ -1,12 +1,13 @@
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { getWorkflowMode, isAppModeValue } from '@comfyorg/graph-model/appMode'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { reduceAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type {
   ExecutionContext,
   QueuedExecutionSnapshot,
 } from '@comfyorg/telemetry/types'
 
 import { TOOLKIT_NODES } from '@/constants/essentialsNodes'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -15,7 +16,6 @@ import { isAppTemplate } from '@/platform/workflow/templates/utils/templateDispl
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
-import { reduceAllNodes } from '@/utils/graphTraversalUtil'
 
 type NodeMetrics = {
   custom_node_count: number

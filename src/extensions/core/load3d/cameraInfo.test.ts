@@ -1,12 +1,12 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, describe, expect, it } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ComfyApp } from '@/scripts/app'
 import {
   deriveWidgetVisibility,
   isWidgetVisibleOnSurface,
-} from '@/types/widgetVisibility'
+} from '@comfyorg/graph-model/widgetVisibility'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, describe, expect, it } from 'vitest'
+
+import type { ComfyApp } from '@/scripts/app'
 
 import { load3dWidgets } from './load3dWidgets'
 

@@ -1,10 +1,10 @@
 import type { SystemStats } from '@comfyorg/api-client/types'
+import type { ISerialisedGraph } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { until } from '@vueuse/core'
 import { computed, reactive, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'

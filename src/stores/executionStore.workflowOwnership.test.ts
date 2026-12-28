@@ -8,7 +8,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useExecutionStore } from '@/stores/executionStore'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/workflowTestUtils'
 
 vi.mock(import('@/composables/useAppMode'))
 vi.mock(import('@comfyorg/telemetry'))

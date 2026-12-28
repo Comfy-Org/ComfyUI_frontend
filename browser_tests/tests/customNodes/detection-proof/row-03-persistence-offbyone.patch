@@ -1,7 +1,7 @@
-diff --git a/src/lib/litegraph/src/LGraphNode.ts b/src/lib/litegraph/src/LGraphNode.ts
+diff --git a/packages/litegraph/src/LGraphNode.ts b/packages/litegraph/src/LGraphNode.ts
 index b1f7ec9bb3f..3e69c7ceef1 100644
---- a/src/lib/litegraph/src/LGraphNode.ts
-+++ b/src/lib/litegraph/src/LGraphNode.ts
+--- a/packages/litegraph/src/LGraphNode.ts
++++ b/packages/litegraph/src/LGraphNode.ts
 @@ -1392,6 +1392,20 @@ export class LGraphNode
          for (let index = 0; index < this.widgets.length; index++) {
            const widget = this.widgets[index]

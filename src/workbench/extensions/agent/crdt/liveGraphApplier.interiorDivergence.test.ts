@@ -4,15 +4,14 @@
 import { mint } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
-import { beforeEach, describe, expect, it } from 'vitest'
-import * as Y from 'yjs'
-
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { Subgraph } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { beforeEach, describe, expect, it } from 'vitest'
+import * as Y from 'yjs'
 
 import { LiveGraphApplier } from './liveGraphApplier'
 

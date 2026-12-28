@@ -1,9 +1,9 @@
+import { LGraphEventMode } from '@comfyorg/litegraph/litegraph'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import type { NodeSelectionState } from '@/composables/graph/useSelectionState'
-import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
 import type { MenuOption } from './menuOption'

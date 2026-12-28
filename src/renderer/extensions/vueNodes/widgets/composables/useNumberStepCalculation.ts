@@ -1,7 +1,6 @@
+import { decimalUnit } from '@comfyorg/shared-frontend-utils/mathUtil'
 import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-
-import { decimalUnit } from '@/utils/mathUtil'
 
 interface NumberWidgetOptions {
   step?: number

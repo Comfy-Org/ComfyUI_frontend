@@ -1,21 +1,21 @@
 import type { NodeLayout } from '@comfyorg/graph-model/layout'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
+import type { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { runCanvasFramePhase } from '@comfyorg/litegraph/canvas/canvasFrame'
+import { AutoPanController } from '@comfyorg/litegraph/canvas/useAutoPan'
+import { LGraph, LGraphGroup, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import type { EffectScope } from 'vue'
 
-import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
-import { LGraph, LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
-import type { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { LayoutSource } from '@/renderer/core/layout/types'
 import { useShiftKeySync } from '@/renderer/extensions/vueNodes/composables/useShiftKeySync'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import type { UUID } from '@/utils/uuid'
 
 // TODO: Simplify test setup — use real layoutStore + createTestingPinia instead
 // of manually mocking every dependency. See https://github.com/Comfy-Org/ComfyUI_frontend/issues/10765
@@ -47,18 +47,18 @@ const testState = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/renderer/core/canvas/useAutoPan'), () => ({
+vi.mock(import('@comfyorg/litegraph/canvas/useAutoPan'), () => ({
   AutoPanController: vi.fn(),
 }))
 
 vi.mock<unknown>(
-  import('@/renderer/core/layout/operations/layoutMutations'),
+  import('@comfyorg/graph-state/layout/layoutMutations'),
   () => ({
     useLayoutMutations: () => testState.mutationFns,
   }),
 )
 
-vi.mock(import('@/renderer/core/layout/store/layoutStore'))
+vi.mock(import('@comfyorg/graph-state/layout/layoutStore'))
 
 vi.mock<unknown>(
   import('@/renderer/extensions/vueNodes/composables/useNodeSnap'),

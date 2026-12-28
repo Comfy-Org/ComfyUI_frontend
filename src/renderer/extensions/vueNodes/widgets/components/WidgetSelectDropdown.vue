@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
+import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 import { isWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { SUPPORTED_EXTENSIONS_ACCEPT } from '@comfyorg/viewport3d/load3d/constants'
 import { computed, provide, ref, toRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -19,7 +20,6 @@ import {
   widgetNodeLocatorId,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { AssetKind } from '@/types/widgetTypes'
 import { pagedItems } from '@/utils/pagedList'
 import {

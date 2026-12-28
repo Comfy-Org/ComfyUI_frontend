@@ -1,5 +1,17 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createTestCanvasElement,
+  createTestDragAndScale,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { Rectangle } from '@comfyorg/litegraph/infrastructure/Rectangle'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type {
+  LGraph,
+  LGraphCanvas,
+  Subgraph,
+} from '@comfyorg/litegraph/litegraph'
+import { getNodeByExecutionId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -19,13 +31,6 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  LGraph,
-  LGraphCanvas,
-  Subgraph,
-} from '@/lib/litegraph/src/litegraph'
 import { createWorkflowErrorManager } from '@/platform/customNodes/manager/composables/workflowErrorManager'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
@@ -45,17 +50,12 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 import {
-  createTestCanvasElement,
-  createTestDragAndScale,
-} from '@/utils/__tests__/canvasTestUtils'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-import {
-  nodeError,
   runtimeError,
+  nodeError,
   validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
 import { testI18n } from '@/utils/__tests__/testI18n'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/workflowTestUtils'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -92,7 +92,7 @@ vi.mock(
     }) as const,
 )
 
-vi.mock(import('@/utils/graphTraversalUtil'), () => ({
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), () => ({
   getNodeByExecutionId: vi.fn(),
   getExecutionIdByNode: vi.fn(),
   getRootParentNode: vi.fn(() => null),

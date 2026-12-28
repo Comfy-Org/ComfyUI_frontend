@@ -1,16 +1,16 @@
 import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import {
+  selectLinkDestination,
+  selectSocketLinks,
+} from '@comfyorg/litegraph/canvas/linkSelection'
+import type { LinkArrival } from '@comfyorg/litegraph/canvas/linkSelection'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { createSharedComposable, usePreferredReducedMotion } from '@vueuse/core'
 import log from 'loglevel'
 
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
-import {
-  selectLinkDestination,
-  selectSocketLinks,
-} from '@/lib/litegraph/src/canvas/linkSelection'
-import type { LinkArrival } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 

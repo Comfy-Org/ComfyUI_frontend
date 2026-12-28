@@ -16,28 +16,27 @@ import type {
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
-  Bounds,
-  Point2D,
-  ReadOnlyRect,
-} from '@comfyorg/shared-frontend-utils/geometry'
-
-import type {
   GestureSnapProvider,
   MoveSnap,
   ResizeSnap,
-} from '@/lib/litegraph/src/canvas/gestureSnap'
-import { getLinkEndpointPositions } from '@/lib/litegraph/src/canvas/linkGeometry'
-import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/canvas/gestureSnap'
+import { getLinkEndpointPositions } from '@comfyorg/litegraph/canvas/linkGeometry'
+import type { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import {
   LGraphGroup,
   LGraphNode,
   LLink,
   Subgraph,
-} from '@/lib/litegraph/src/litegraph'
-import { containsRect, overlapBounding } from '@/lib/litegraph/src/measure'
-import { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
-import { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
-import { positionableBox, unionBox } from '@/lib/litegraph/src/utils/arrange'
+} from '@comfyorg/litegraph/litegraph'
+import { containsRect, overlapBounding } from '@comfyorg/litegraph/measure'
+import { SubgraphInputNode } from '@comfyorg/litegraph/subgraph/SubgraphInputNode'
+import { SubgraphOutputNode } from '@comfyorg/litegraph/subgraph/SubgraphOutputNode'
+import { positionableBox, unionBox } from '@comfyorg/litegraph/utils/arrange'
+import type {
+  Bounds,
+  Point2D,
+  ReadOnlyRect,
+} from '@comfyorg/shared-frontend-utils/geometry'
 
 import { activeGuides } from './smartGuidesState'
 

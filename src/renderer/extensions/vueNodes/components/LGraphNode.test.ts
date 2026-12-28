@@ -1,4 +1,3 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -6,8 +5,25 @@ import {
   createNodeExecutionId,
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { toSelectableKey } from '@comfyorg/graph-state/selection/selectionState'
+import { setSelectedIn } from '@comfyorg/graph-state/selection/selectionStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { resizeNodeLayout } from '@comfyorg/litegraph/layout/graphLayoutAttachment'
+import type {
+  INodeOutputSlot,
+  LGraphNode as LiteGraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  LGraph,
+  LGraphNode as GraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
@@ -17,22 +33,9 @@ import type { PropType } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
-import { toSelectableKey } from '@/core/selection/selectionState'
-import { setSelectedIn } from '@/core/selection/selectionStore'
-import {
-  LGraph,
-  LGraphNode as GraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import type {
-  INodeOutputSlot,
-  LGraphNode as LiteGraphNode,
-} from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import type NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.vue'
@@ -42,11 +45,8 @@ import type { ResizeCallbackPayload } from '@/renderer/extensions/vueNodes/inter
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 type ResizeCallback = (
   result: ResizeCallbackPayload,
@@ -74,7 +74,7 @@ const mockNodeEventHandlers = vi.hoisted(
 )
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
-vi.mock(import('@/utils/graphTraversalUtil'))
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'))
 vi.mocked(getNodeByLocatorId).mockImplementation(() =>
   fromAny<LiteGraphNode, unknown>(
     mockData.mockLgraphNode ?? baseLgraphNodeMock,
@@ -169,7 +169,7 @@ vi.mock(
   }),
 )
 
-vi.mock(import('@/renderer/core/layout/operations/graphLayoutAttachment'), {
+vi.mock(import('@comfyorg/litegraph/layout/graphLayoutAttachment'), {
   spy: true,
 })
 

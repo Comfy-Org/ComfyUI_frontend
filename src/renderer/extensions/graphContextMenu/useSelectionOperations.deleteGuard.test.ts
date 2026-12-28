@@ -1,6 +1,6 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
 import { app } from '@/scripts/app'
 

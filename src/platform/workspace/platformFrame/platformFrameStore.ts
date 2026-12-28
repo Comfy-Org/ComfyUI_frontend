@@ -1,3 +1,4 @@
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   CustomDeploymentEntry,
@@ -89,7 +90,6 @@ import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentS
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
-import { createUuidv4 } from '@/utils/uuid'
 
 export const PLATFORM_FRAME_UNANSWERED_MS = 10_000
 

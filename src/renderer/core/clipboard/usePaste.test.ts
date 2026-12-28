@@ -1,4 +1,19 @@
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import {
+  forgetCanvasCopy,
+  pasteFromCanvasClipboard,
+} from '@comfyorg/litegraph/clipboard/canvasClipboard'
+import { CANVAS_CLIPBOARD_KEY } from '@comfyorg/litegraph/clipboard/clipboardStorage'
+import {
+  insertItems,
+  serializeItems,
+} from '@comfyorg/litegraph/clipboard/graphTransfer'
+import type {
+  LGraphCanvas,
+  LGraphNode,
+  Positionable,
+} from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
@@ -14,25 +29,10 @@ import { effectScope } from 'vue'
 import type { EffectScope } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  forgetCanvasCopy,
-  pasteFromCanvasClipboard,
-} from '@/core/graph/clipboard/canvasClipboard'
-import { CANVAS_CLIPBOARD_KEY } from '@/core/graph/clipboard/clipboardStorage'
-import {
-  serializeItems,
-  insertItems,
-} from '@/core/graph/clipboard/graphTransfer'
-import type {
-  LGraphCanvas,
-  LGraphNode,
-  Positionable,
-} from '@/lib/litegraph/src/litegraph'
 import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { createNode } from '@/utils/createNode'
 
 import { shouldIgnoreCopyPaste } from './clipboardTarget'
@@ -159,8 +159,8 @@ vi.mock(import('@/scripts/app'))
 vi.mock(import('@/utils/createNode'), { spy: true })
 
 vi.mock(import('./clipboardTarget'), { spy: true })
-vi.mock(import('@/core/graph/clipboard/graphTransfer'), { spy: true })
-vi.mock(import('@/core/graph/clipboard/canvasClipboard'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/clipboard/graphTransfer'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/clipboard/canvasClipboard'), { spy: true })
 
 describe('pasteImageNode', () => {
   beforeEach(() => {

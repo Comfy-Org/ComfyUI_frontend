@@ -1,13 +1,13 @@
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { describe, expect, it } from 'vitest'
-import { effectScope } from 'vue'
-
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   LGraph,
   LGraphNode as LGraphNodeClass,
-} from '@/lib/litegraph/src/litegraph'
-import { badgeDrawObjects } from '@/lib/litegraph/src/nodeBadgeDraw'
+} from '@comfyorg/litegraph/litegraph'
+import { badgeDrawObjects } from '@comfyorg/litegraph/nodeBadgeDraw'
+import { describe, expect, it } from 'vitest'
+import { effectScope } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePartitionedBadges } from '@/renderer/extensions/vueNodes/composables/usePartitionedBadges'

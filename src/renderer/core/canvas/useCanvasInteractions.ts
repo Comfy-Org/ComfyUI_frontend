@@ -1,10 +1,10 @@
-import { computed } from 'vue'
-
 import {
   isMiddleButtonEvent,
   isMiddleButtonHeld,
   isMiddlePointerInput,
-} from '@/base/pointerUtils'
+} from '@comfyorg/shared-frontend-utils/pointerUtils'
+import { computed } from 'vue'
+
 import { isCanvasGestureWheel } from '@/base/wheelGestures'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

@@ -1,5 +1,10 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import {
+  LGraph,
+  LGraphNode,
+  isComboWidget,
+} from '@comfyorg/litegraph/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import axios from 'axios'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,11 +13,6 @@ import { nextTick } from 'vue'
 import { getComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { t } from '@/i18n'
-import {
-  LGraph,
-  LGraphNode,
-  isComboWidget,
-} from '@/lib/litegraph/src/litegraph'
 import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {

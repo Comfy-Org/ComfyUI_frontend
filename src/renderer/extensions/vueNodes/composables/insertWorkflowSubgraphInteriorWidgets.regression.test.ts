@@ -4,24 +4,24 @@ import type {
   WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { assert, beforeEach, expect, it, onTestFinished } from 'vitest'
-import * as Y from 'yjs'
-
+import {
+  stripGraphPrefix,
+  useWidgetValueStore,
+} from '@comfyorg/graph-state/widgetValueStore'
 import {
   LGraph,
   LGraphNode,
   LiteGraph,
   SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import {
-  stripGraphPrefix,
-  useWidgetValueStore,
-} from '@/stores/widgetValueStore'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { assert, beforeEach, expect, it, onTestFinished } from 'vitest'
+import * as Y from 'yjs'
+
 import { AgentCrdtProjection } from '@/workbench/extensions/agent/crdt/agentCrdtProjection'
 import { FollowerDoc } from '@/workbench/extensions/agent/crdt/followerDoc'
 

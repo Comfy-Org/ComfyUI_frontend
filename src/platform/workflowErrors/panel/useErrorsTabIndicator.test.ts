@@ -1,12 +1,13 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { assert, describe, expect, it, vi } from 'vitest'
-
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { getExecutionIdByNode } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { assert, describe, expect, it, vi } from 'vitest'
+
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
@@ -15,7 +16,6 @@ import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 
 import { useErrorsTabIndicator } from './useErrorsTabIndicator'
 

@@ -1,9 +1,9 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-
 import {
   safeLocalStorage,
   safeSessionStorage,
-} from '@/base/storage/safeStorage'
+} from '@comfyorg/shared-frontend-utils/safeStorage'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { startDesktopHostSession } from '@/platform/auth/desktopHost/desktopHostSession'

@@ -7,17 +7,18 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-
-import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
-import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-
-import { addName, canHoldOutputName } from './namedOutputs'
-import type { SlotRef } from './namedOutputs'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { mutateLink } from '@comfyorg/litegraph/canvas/linkVisibility'
+import type { LinkMutationHost } from '@comfyorg/litegraph/canvas/linkVisibility'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { Subgraph, SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  addName,
+  canHoldOutputName,
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
+import type { SlotRef } from '@comfyorg/litegraph/namedOutputs/namedOutputs'
+import { inputLink, outputLinks } from '@comfyorg/litegraph/node/slotLinks'
+import type { SubgraphInput } from '@comfyorg/litegraph/subgraph/SubgraphInput'
 
 const SET_GET_FAMILIES = [
   { set: 'SetNode', get: 'GetNode' },

@@ -1,12 +1,13 @@
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   NodeExecutionOutput,
   NodeOutputWith,
-} from '@comfyorg/api-client/executionTypes'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+} from '@comfyorg/graph-model/nodeOutput'
 import type { CompositorBBox } from '@comfyorg/layer-editor/persistence/compositorLayerState'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ImageFileRef } from '@/renderer/extensions/layerEditor/compositor/compositorPaths'
 import { resetCompositorStateWidgets } from '@/renderer/extensions/layerEditor/compositor/compositorWidgets'
@@ -17,7 +18,6 @@ import {
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
 type ImageCompositorOutput = NodeOutputWith<{
   compositor_layers?: Partial<ImageFileRef>[]

@@ -1,5 +1,8 @@
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type {
   CameraConfig,
   LoadFolder,
@@ -19,11 +22,8 @@ import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import type { Model3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { readModel3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 function applyResultToLoad3d(
   node: LGraphNode,

@@ -10,7 +10,7 @@ import {
   getAccountStorageScope,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/workflowTestUtils'
 import type {
   AgentRestClient,
   ThreadListing,

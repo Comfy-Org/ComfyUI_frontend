@@ -1,12 +1,12 @@
 import type { NodeError } from '@comfyorg/api-client/types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
@@ -98,11 +98,14 @@ vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
   spy: true,
 })
 
-vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  executionIdToNodeLocatorId: vi.fn((id: string) => id),
-  getExecutionIdByNode: vi.fn(),
-  getNodeByExecutionId: vi.fn(),
-}))
+vi.mock<unknown>(
+  import('@comfyorg/litegraph/utils/graphTraversalUtil'),
+  () => ({
+    executionIdToNodeLocatorId: vi.fn((id: string) => id),
+    getExecutionIdByNode: vi.fn(),
+    getNodeByExecutionId: vi.fn(),
+  }),
+)
 
 function createTestI18n() {
   return createI18n({

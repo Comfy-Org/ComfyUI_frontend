@@ -1,7 +1,6 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { readonly, shallowRef } from 'vue'
 import { z } from 'zod'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 export const AGENT_NPS_SURVEY_ID = 'agent-panel-nps'
 

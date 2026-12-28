@@ -1,3 +1,4 @@
+import { wrapIndex } from '@comfyorg/shared-frontend-utils/mathUtil'
 import {
   useDocumentVisibility,
   useIntersectionObserver,
@@ -8,7 +9,6 @@ import { computed, ref, watch } from 'vue'
 import type { ComponentPublicInstance, ShallowRef } from 'vue'
 
 import { slideProgress } from '@/platform/cloud/onboarding/composables/useProgressBarPainter'
-import { wrapIndex } from '@/utils/mathUtil'
 
 const DEFAULT_FALLBACK_MS = 6000
 

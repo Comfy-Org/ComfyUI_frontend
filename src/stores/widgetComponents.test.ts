@@ -2,15 +2,17 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  nodeComponentStores,
+  widgetComponentStores,
+} from '@comfyorg/graph-state/widgetComponents'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { detachNodeFromStores } from '@comfyorg/litegraph/node/nodeShell/nodeShellLifecycle'
 import { assert, describe, expect, it } from 'vitest'
 import { computed } from 'vue'
 
-import { detachNodeFromStores } from '@/core/graph/nodeShell/nodeShellLifecycle'
 import { addDynamicCombo } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-
-import { nodeComponentStores, widgetComponentStores } from './widgetComponents'
-import { useWidgetValueStore } from './widgetValueStore'
 
 const samples = {
   widgetFolderLock: {

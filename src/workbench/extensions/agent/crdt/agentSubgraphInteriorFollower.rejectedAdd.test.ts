@@ -6,6 +6,22 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { SUBGRAPH_INPUT_ID } from '@comfyorg/litegraph/constants'
+import type {
+  LGraph as LGraphType,
+  Subgraph,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  LGraph,
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+  enableSubgraphNodeCreation,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
@@ -17,23 +33,6 @@ import {
   vi,
 } from 'vitest'
 import * as Y from 'yjs'
-
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import type {
-  LGraph as LGraphType,
-  Subgraph,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  LGraph,
-  LGraphNode,
-  LiteGraph,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-  enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'

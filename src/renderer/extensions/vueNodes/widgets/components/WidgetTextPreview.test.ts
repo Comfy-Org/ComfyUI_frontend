@@ -1,10 +1,11 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   NodeOutputWith,
   ResultItem,
-} from '@comfyorg/api-client/executionTypes'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+} from '@comfyorg/graph-model/nodeOutput'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -15,7 +16,6 @@ import { createI18n } from 'vue-i18n'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 import { registerTestWidget } from './widgetTestUtils'

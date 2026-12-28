@@ -1,11 +1,12 @@
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { Subgraph } from '@comfyorg/litegraph/subgraph/Subgraph'
 import { debounce } from 'es-toolkit/compat'
 import { computed, effectScope, onScopeDispose, ref, toValue, watch } from 'vue'
 import type { ComputedRef, EffectScope, MaybeRefOrGetter, Ref } from 'vue'
 
 import { curveDataToFloatLUT } from '@/components/curve/curveUtils'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   clampResolution,
@@ -23,7 +24,6 @@ import {
   useGLSLUniforms,
 } from '@/renderer/glsl/useGLSLUniforms'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import {
   createSharedObjectUrl,
   releaseSharedObjectUrl,

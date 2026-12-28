@@ -1,12 +1,12 @@
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { getWidgetDefaultValue, renameWidget } from '@/utils/widgetUtil'
 
 describe('getWidgetDefaultValue', () => {

@@ -20,17 +20,17 @@
 
 <script setup lang="ts">
 import EditableText from '@comfyorg/design-system/common/EditableText'
+import {
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import type { LiteGraphCanvasEvent } from '@comfyorg/litegraph/litegraph'
 import { useEventListener } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
-import {
-  LGraphGroup,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   useCanvasStore,

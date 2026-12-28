@@ -1,5 +1,5 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import type {
   RunImageOutputMetadata,
   RunImageOutputOutcome,

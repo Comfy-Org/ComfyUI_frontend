@@ -1,14 +1,14 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  bindMountedNodeSize,
+  mountedGraphScope,
+} from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import type { NodeResizeContract } from '@comfyorg/graph-state/layout/mountedNodeSizes'
 import { useDocumentVisibility } from '@vueuse/core'
 import { effectScope, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import {
-  bindMountedNodeSize,
-  mountedGraphScope,
-} from '@/renderer/core/layout/store/mountedNodeSizes'
-import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 
 type Measurement = (entry: ResizeObserverEntry) => boolean

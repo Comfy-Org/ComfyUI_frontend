@@ -1,8 +1,7 @@
+import { denormalize } from '@comfyorg/shared-frontend-utils/mathUtil'
 import { clamp } from 'es-toolkit'
 import { onScopeDispose, ref } from 'vue'
 import type { Ref } from 'vue'
-
-import { denormalize } from '@/utils/mathUtil'
 
 interface UseTimelineScrubOptions {
   trackRef: Ref<HTMLElement | null>

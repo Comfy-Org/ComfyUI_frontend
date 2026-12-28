@@ -1,13 +1,13 @@
+import { liveSlotByName } from '@comfyorg/litegraph/clipboard/graphTransfer'
 import type {
   LGraph,
   LGraphCanvas,
   LGraphNode,
   Vector2,
-} from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
+} from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 
-import { liveSlotByName } from './graphTransfer'
+import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
 function topLeftPosition(
   nodes: readonly { pos?: Readonly<Vector2> }[],

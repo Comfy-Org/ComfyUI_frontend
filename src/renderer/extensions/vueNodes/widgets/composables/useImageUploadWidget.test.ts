@@ -1,5 +1,7 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import type { IComboWidget } from '@comfyorg/graph-model/widgets'
+import { isWidgetVisibleOnSurface } from '@comfyorg/graph-model/widgetVisibility'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
@@ -14,11 +16,9 @@ import {
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { useNodeImageUpload } from '@/composables/node/useNodeImageUpload'
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 
 type CapturedImageUploadOptions = Parameters<typeof useNodeImageUpload>[1]
 

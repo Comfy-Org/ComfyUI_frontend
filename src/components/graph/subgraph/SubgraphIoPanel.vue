@@ -10,6 +10,19 @@ import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { isBreakLinkClick } from '@comfyorg/litegraph/canvas/breakLinkClick'
+import type { SlotMenuTarget } from '@comfyorg/litegraph/canvas/slotMenuSource'
+import { CanvasPointer } from '@comfyorg/litegraph/CanvasPointer'
+import type { SubgraphInputNode } from '@comfyorg/litegraph/subgraph/SubgraphInputNode'
+import { SubgraphIONodeBase } from '@comfyorg/litegraph/subgraph/SubgraphIONodeBase'
+import type { SubgraphOutputNode } from '@comfyorg/litegraph/subgraph/SubgraphOutputNode'
+import {
+  isSubgraphInput,
+  reorderSubgraphInputs,
+  reorderSubgraphOutputs,
+} from '@comfyorg/litegraph/subgraph/subgraphUtils'
+import { getNodeByState } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computedWithControl, useEventListener } from '@vueuse/core'
 import { partition } from 'es-toolkit'
@@ -26,17 +39,6 @@ import type {
   EditableInputValueSource,
   InputValueSource,
 } from '@/core/graph/subgraph/resolveInputValueSource'
-import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
-import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
-import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
-import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
-import {
-  isSubgraphInput,
-  reorderSubgraphInputs,
-  reorderSubgraphOutputs,
-} from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
@@ -47,9 +49,7 @@ import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResi
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useDialogService } from '@/services/dialogService'
-import { useLinkStore } from '@/stores/linkStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { getNodeByState } from '@/utils/graphTraversalUtil'
 
 import SubgraphInputValue from './SubgraphInputValue.vue'
 import { useSubgraphIoLayout } from './useSubgraphIoLayout'

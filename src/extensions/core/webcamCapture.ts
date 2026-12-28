@@ -1,6 +1,7 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useApp } from '@/scripts/appInstance'
 import { uploadTempFile } from '@/services/uploadTempFile'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

@@ -110,6 +110,7 @@
 
 <script setup lang="ts">
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { minRowHeight } from '@comfyorg/litegraph/utils/widgetLayout'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
 import {
@@ -125,7 +126,6 @@ import {
 } from 'vue'
 import type { FunctionalComponent } from 'vue'
 
-import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import AppInput from '@/renderer/extensions/linearMode/AppInput.vue'
 import {
   growableRegionsKey,

@@ -2,13 +2,12 @@ import type {
   ExportedSubgraph,
   ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { createTestSubgraphData } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
-
-import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { createUuidv4 } from '@/utils/uuid'
 
 import { subgraphDefinitionCopyItems } from './subgraphDefinitionCopy'
 

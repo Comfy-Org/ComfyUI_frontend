@@ -1,4 +1,5 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
@@ -8,7 +9,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { markRaw, nextTick } from 'vue'
 
 import type { useExternalLink } from '@/composables/useExternalLink'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'

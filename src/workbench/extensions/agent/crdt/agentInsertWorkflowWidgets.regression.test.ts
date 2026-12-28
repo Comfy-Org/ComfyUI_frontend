@@ -29,14 +29,13 @@ import type {
   InsertWorkflowOp,
   WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
-import { describe, expect, it, onTestFinished } from 'vitest'
-import * as Y from 'yjs'
-
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   stripGraphPrefix,
   useWidgetValueStore,
-} from '@/stores/widgetValueStore'
+} from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import * as Y from 'yjs'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'

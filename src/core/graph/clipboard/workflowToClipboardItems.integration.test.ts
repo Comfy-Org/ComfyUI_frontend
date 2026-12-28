@@ -5,17 +5,16 @@ import type {
   ISerialisedNode,
   SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
-import { describe, expect, it, vi } from 'vitest'
-
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import { createMockCanvasRenderingContext2D } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
-import { createUuidv4 } from '@/utils/uuid'
+} from '@comfyorg/litegraph/litegraph'
+import type { LLink } from '@comfyorg/litegraph/LLink'
+import { describe, expect, it, vi } from 'vitest'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
 

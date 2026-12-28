@@ -4,16 +4,15 @@ import type {
   ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
-
 import type {
   ExecutableLGraphNode,
   ExecutionId,
   LGraph,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   ExecutableNodeDTO,
   LGraphEventMode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
 

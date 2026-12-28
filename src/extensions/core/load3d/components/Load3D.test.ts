@@ -1,5 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { ComponentWidget } from '@comfyorg/litegraph/types/domWidget'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -9,9 +11,7 @@ import { createI18n } from 'vue-i18n'
 
 import Load3D from '@/extensions/core/load3d/components/Load3D.vue'
 import { viewportMinHeight } from '@/extensions/core/load3d/viewportMinHeight'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ComponentWidget } from '@/types/domWidget'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 const { load3dState } = vi.hoisted(() => ({

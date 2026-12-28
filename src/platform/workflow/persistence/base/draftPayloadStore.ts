@@ -1,7 +1,6 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit/compat'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 import { resolveDraftKey } from './draftCacheV2'
 import type { DraftEntryMeta, DraftIndexV2, DraftPayloadV2 } from './draftTypes'

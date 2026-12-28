@@ -1,3 +1,4 @@
+import { stubCanvasGetContext } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
@@ -7,7 +8,6 @@ import {
   useRenderedImageUrls,
 } from '@/core/graph/preview/previewImageUrls'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
-import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 
 function image(url: string): PreviewValue {
   return { kind: 'image', urls: [url] }

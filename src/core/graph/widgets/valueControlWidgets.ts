@@ -1,8 +1,11 @@
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import type {
   IBaseWidget,
   IComboWidget,
   IStringWidget,
 } from '@comfyorg/graph-model/widgets'
+import { isComboWidget } from '@comfyorg/litegraph/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 
 import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
@@ -11,11 +14,8 @@ import {
   isValueControlMode,
 } from '@/core/graph/widgets/controlWidget'
 import { t } from '@/i18n'
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
 import { nextValueForLinkedTarget } from './valueControl'
 
 function controlValueRunBefore() {

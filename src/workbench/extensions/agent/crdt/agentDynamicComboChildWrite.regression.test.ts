@@ -6,6 +6,12 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import {
+  onGraphIntent,
+  withGraphIntentSource,
+} from '@comfyorg/graph-state/graphIntents'
+import type { GraphIntentEvent } from '@comfyorg/graph-state/graphIntents'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import type {
   ComfyNodeDef as ComfyNodeDefV1,
   InputSpec,
@@ -22,12 +28,6 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import * as Y from 'yjs'
 
-import {
-  onGraphIntent,
-  withGraphIntentSource,
-} from '@/lib/litegraph/src/graphIntents'
-import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'

@@ -1,9 +1,9 @@
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowReactive, toRaw, watch } from 'vue'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import {
   lenientJsonSerializer,
   useSafeLocalStorage,
@@ -14,8 +14,8 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import type { WorkflowSavedAsEvent } from '@/platform/workflow/management/stores/workflowStoreTypes'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getAccountStorageScope,
   StorageKeys,
+  getAccountStorageScope,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { api } from '@/scripts/api'

@@ -7,13 +7,12 @@ import {
   nodeColorChoiceName,
   nodeColorChoices,
 } from '@comfyorg/graph-model/nodeColorChoices'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LGraphCanvas, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 type PickedNode = Pick<LGraphNode, 'getColorOption' | 'setColorOption'>
 

@@ -1,7 +1,7 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   LayerEditorDialogContent,
   LayerEditorDialogHeader,

@@ -17,6 +17,18 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import {
+  LGraph,
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+  enableSubgraphNodeCreation,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import {
   assert,
   beforeEach,
@@ -26,19 +38,6 @@ import {
   onTestFinished,
 } from 'vitest'
 import * as Y from 'yjs'
-
-import {
-  LGraph,
-  LGraphNode,
-  LiteGraph,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-  enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'

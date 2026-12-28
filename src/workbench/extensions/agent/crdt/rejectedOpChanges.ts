@@ -1,8 +1,7 @@
 import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import { SUBGRAPH_INPUT_ID } from '@comfyorg/litegraph/constants'
 import type * as Y from 'yjs'
-
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 
 import type { InteriorLink } from './agentSubgraphDefinitions'
 import {

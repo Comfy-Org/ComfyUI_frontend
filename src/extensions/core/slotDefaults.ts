@@ -1,10 +1,10 @@
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { SlotTypeDefaultNodeOpts } from '@comfyorg/litegraph/LiteGraphGlobal'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { runWhenGlobalIdle } from '@/base/common/async'
 import { collectRegistrableSlotTypes } from '@/extensions/core/slotDefaultTypes'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { SlotTypeDefaultNodeOpts } from '@/lib/litegraph/src/LiteGraphGlobal'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 

@@ -1,3 +1,22 @@
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import {
+  copyToCanvasClipboard,
+  discardCanvasCopy,
+  forgetCanvasCopy,
+  isCurrentCanvasCopy,
+} from '@comfyorg/litegraph/clipboard/canvasClipboard'
+import {
+  CANVAS_CLIPBOARD_ID_KEY,
+  CANVAS_CLIPBOARD_KEY,
+  readClipboardStorage,
+} from '@comfyorg/litegraph/clipboard/clipboardStorage'
+import { serializeItems } from '@comfyorg/litegraph/clipboard/graphTransfer'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { createTestRootGraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -11,26 +30,7 @@ import {
 import { effectScope } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  copyToCanvasClipboard,
-  discardCanvasCopy,
-  forgetCanvasCopy,
-  isCurrentCanvasCopy,
-} from '@/core/graph/clipboard/canvasClipboard'
-import {
-  CANVAS_CLIPBOARD_ID_KEY,
-  CANVAS_CLIPBOARD_KEY,
-  readClipboardStorage,
-} from '@/core/graph/clipboard/clipboardStorage'
-import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
 
 import { useCopy } from './useCopy'
 
@@ -40,7 +40,7 @@ const copyMocks = {
   },
 }
 
-vi.mock(import('@/core/graph/clipboard/graphTransfer'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/clipboard/graphTransfer'), { spy: true })
 
 const multiChunkPayloadLength = 0x8000 * 6 + 123
 

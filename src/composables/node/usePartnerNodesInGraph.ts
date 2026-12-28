@@ -1,3 +1,4 @@
+import { reduceAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import {
   createSharedComposable,
   tryOnScopeDispose,
@@ -9,7 +10,6 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { reduceAllNodes } from '@/utils/graphTraversalUtil'
 
 export interface PartnerNodeInfo {
   nodeName: string

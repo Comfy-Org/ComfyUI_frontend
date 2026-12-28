@@ -1,14 +1,13 @@
 import { nodesMap } from '@comfyorg/comfy-multi-player'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { describe, expect, it, vi } from 'vitest'
-import * as Y from 'yjs'
-
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { SubgraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { describe, expect, it, vi } from 'vitest'
+import * as Y from 'yjs'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'

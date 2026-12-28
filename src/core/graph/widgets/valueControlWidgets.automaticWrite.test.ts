@@ -1,8 +1,8 @@
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it } from 'vitest'
 
 import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 describe('value control after queueing', () => {
   it('writes the next value as an automatic widget write', () => {

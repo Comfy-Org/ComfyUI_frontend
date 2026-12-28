@@ -1,5 +1,5 @@
-import type { StorageWriteOutcome } from '@/base/storage/safeStorage'
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import type { StorageWriteOutcome } from '@comfyorg/shared-frontend-utils/safeStorage'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 
 const SWITCH_PROJECT_KEY = 'Comfy.DeploymentSwitch.Project'
 

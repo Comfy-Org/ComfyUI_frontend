@@ -6,6 +6,8 @@ import type {
   DocResetFrame,
   WorkflowResponse,
 } from '@comfyorg/ingest-types'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -40,8 +42,6 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 

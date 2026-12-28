@@ -285,6 +285,8 @@ import { isWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetFolderLockStore } from '@comfyorg/graph-state/widgetFolderLockStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { cn } from '@comfyorg/tailwind-utils'
 import { maxBy } from 'es-toolkit'
 import {
@@ -314,8 +316,6 @@ import {
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetHeight } from '@/types/widgetTypes'
 
 import { WidgetInputBaseClass } from './layout'

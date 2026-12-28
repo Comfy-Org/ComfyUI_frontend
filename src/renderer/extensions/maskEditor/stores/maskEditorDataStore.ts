@@ -1,12 +1,11 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type {
   CanvasBlobLayer,
   ImageOutput,
 } from '@comfyorg/mask-editor/imageOutput'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 export interface ImageRef {
   filename: string

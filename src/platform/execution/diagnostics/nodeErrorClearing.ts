@@ -1,12 +1,12 @@
 import type { NodeError } from '@comfyorg/api-client/types'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 
 import {
   getLiftedErrorSource,
   resolveLiftChain,
 } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   SIMPLE_ERROR_TYPES,
   errorsForSlot,

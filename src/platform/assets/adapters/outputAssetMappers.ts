@@ -6,12 +6,12 @@ import {
   getAssetType as getAssetSourceType,
 } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
 
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
-import { findLast } from '@/utils/arrayUtil'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import {
   getMediaTypeFromFilename,

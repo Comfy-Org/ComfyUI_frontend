@@ -1,8 +1,8 @@
 import type { SystemStats } from '@comfyorg/api-client/types'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedGraph } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import {
   sanitizeArgv,
   sanitizeDiagnosticText,

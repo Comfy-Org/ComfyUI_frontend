@@ -3,27 +3,27 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
-import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
 import {
   LGraph,
   LGraphNode,
-  LiteGraph,
   LLink,
-} from '@/lib/litegraph/src/litegraph'
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
   ISerialisedNode,
-} from '@/lib/litegraph/src/litegraph'
-import { LegacyWidget } from '@/lib/litegraph/src/widgets/LegacyWidget'
+} from '@comfyorg/litegraph/litegraph'
+import { LegacyWidget } from '@comfyorg/litegraph/widgets/LegacyWidget'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { assetService } from '@/platform/assets/services/assetService'
 import { app } from '@/scripts/app'
-import { useLinkStore } from '@/stores/linkStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/scripts/app'))
 

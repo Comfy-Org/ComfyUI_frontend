@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -78,7 +79,6 @@ import {
   isWidgetReadOnly,
   useSetWidgetValue,
 } from '@/composables/graph/widgetValue'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'

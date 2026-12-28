@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CanvasPointer } from '@comfyorg/litegraph/CanvasPointer'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   useEventListener,
@@ -17,7 +18,6 @@ import {
   watchEffect,
 } from 'vue'
 
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {

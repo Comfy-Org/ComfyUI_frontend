@@ -1,6 +1,11 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type {
+  GraphAddOptions,
+  LGraph,
+  LGraphNode,
+} from '@comfyorg/litegraph/litegraph'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
@@ -12,12 +17,6 @@ import { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Locator } from '@playwright/test'
-
-import type {
-  GraphAddOptions,
-  LGraph,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly canvasOps: CanvasHelper

@@ -1,7 +1,6 @@
+import { createTestDragAndScale } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
-
-import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
 
 import {
   measuredVisibleCanvasViewport,

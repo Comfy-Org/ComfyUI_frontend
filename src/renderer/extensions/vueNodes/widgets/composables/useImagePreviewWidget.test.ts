@@ -1,16 +1,20 @@
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import type {
   CanvasPointer,
   LGraphCanvas,
   LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import type { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
+} from '@comfyorg/litegraph/litegraph'
+import type { BaseWidget } from '@comfyorg/litegraph/widgets/BaseWidget'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { calculateImageGrid } from '@/scripts/ui/imagePreview'
+import { is_all_same_aspect_ratio } from '@/utils/imageUtil'
+
+import { useImagePreviewWidget } from './useImagePreviewWidget'
 
 const mockCanvas = vi.hoisted(() => ({
   graph_mouse: [0, 0] as [number, number],
@@ -50,11 +54,6 @@ vi.mock('@/scripts/ui/imagePreview', () => ({
 vi.mock(import('@/utils/imageUtil'), () => ({
   is_all_same_aspect_ratio: vi.fn(() => true),
 }))
-
-import { calculateImageGrid } from '@/scripts/ui/imagePreview'
-import { is_all_same_aspect_ratio } from '@/utils/imageUtil'
-
-import { useImagePreviewWidget } from './useImagePreviewWidget'
 
 // TODO(PR #11394): The CanvasRenderingContext2D / LGraphNode surface is too
 // large to migrate to shoehorn fromPartial here without dragging in mountains

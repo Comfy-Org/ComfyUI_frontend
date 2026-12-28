@@ -2,9 +2,8 @@ import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type * as Y from 'yjs'
-
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'

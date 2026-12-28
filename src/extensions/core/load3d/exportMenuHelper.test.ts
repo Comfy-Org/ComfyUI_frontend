@@ -1,3 +1,5 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
@@ -5,8 +7,6 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import { t } from '@/i18n'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 import {
   createExportMenuItems,

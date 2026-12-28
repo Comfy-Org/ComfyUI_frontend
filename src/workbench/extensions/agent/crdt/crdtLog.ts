@@ -1,6 +1,6 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { shallowRef, triggerRef } from 'vue'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { sanitizeDevEventDetail } from '@/platform/telemetry/redact'

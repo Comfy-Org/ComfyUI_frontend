@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { DocResetFrame } from '@comfyorg/ingest-types'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -31,8 +32,6 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 
 type ViewWindow = Window & {
   __stuckView?: LGraphCanvas

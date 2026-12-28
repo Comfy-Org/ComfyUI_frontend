@@ -1,13 +1,13 @@
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
-import { watch, watchEffect } from 'vue'
-
-import { setAllHiddenLinksRevealed } from '@/lib/litegraph/src/canvas/linkRevealState'
-import { clearLinkSelection } from '@/lib/litegraph/src/canvas/linkSelection'
+import { setAllHiddenLinksRevealed } from '@comfyorg/litegraph/canvas/linkRevealState'
+import { clearLinkSelection } from '@comfyorg/litegraph/canvas/linkSelection'
 import {
   CanvasPointer,
   LGraphNode,
   LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { watch, watchEffect } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

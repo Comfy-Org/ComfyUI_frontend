@@ -5,14 +5,14 @@ import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { withGraphIntentSourceForRootGraph } from '@comfyorg/graph-state/graphIntents'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { markRaw, shallowRef, toRaw } from 'vue'
 import type { Raw, ShallowRef } from 'vue'
 
-import { assert } from '@/base/assert'
 import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
-import { withGraphIntentSourceForRootGraph } from '@/lib/litegraph/src/graphIntents'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import {
   bindCanvasTracker,
   isCanvasOwner,

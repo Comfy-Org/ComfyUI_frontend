@@ -1,7 +1,7 @@
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { describe, expect, test } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 
 function createSwitch(graph: LGraph) {

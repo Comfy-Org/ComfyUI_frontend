@@ -1,7 +1,7 @@
+import { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
@@ -19,7 +19,7 @@ const coreLoad = vi.hoisted(() => ({
 vi.mock(import('@/extensions/core/index'), () => ({
   registerCoreExtensions: async () => {
     const { LGraphCanvas, LGraphNode } =
-      await import('@/lib/litegraph/src/litegraph')
+      await import('@comfyorg/litegraph/litegraph')
     const { useExtensionStore } =
       await import('@/platform/extensions/stores/extensionStore')
     coreLoad.onConfigure = LGraphNode.prototype.onConfigure

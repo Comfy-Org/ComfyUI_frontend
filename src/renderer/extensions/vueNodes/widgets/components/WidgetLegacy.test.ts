@@ -1,24 +1,24 @@
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import {
+  createMockCanvasRenderingContext2D,
+  stubCanvasGetContext,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import {
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import {
-  LGraphCanvas,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import { app } from '@/scripts/app'
-import {
-  createMockCanvasRenderingContext2D,
-  stubCanvasGetContext,
-} from '@/utils/__tests__/canvasTestUtils'
 
 import WidgetLegacy from './WidgetLegacy.vue'
 

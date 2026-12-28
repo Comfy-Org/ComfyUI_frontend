@@ -1,16 +1,16 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAssetEditorActions } from '@/platform/assets/integration/assetEditorActions'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import {
   createMockChangeTracker,
   createMockLoadedWorkflow,
-} from '@/utils/__tests__/litegraphTestUtils'
+} from '@/utils/__tests__/workflowTestUtils'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@comfyorg/telemetry/reportError'))

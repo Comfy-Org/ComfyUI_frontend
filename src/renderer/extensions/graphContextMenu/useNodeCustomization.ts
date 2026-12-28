@@ -2,16 +2,16 @@ import {
   nodeColorChoiceName,
   nodeColorChoices,
 } from '@comfyorg/graph-model/nodeColorChoices'
-import { useI18n } from 'vue-i18n'
-
 import {
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
   RenderShape,
   isColorable,
-} from '@/lib/litegraph/src/litegraph'
-import type { ColorOption as CanvasColorOption } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import type { ColorOption as CanvasColorOption } from '@comfyorg/litegraph/litegraph'
+import { useI18n } from 'vue-i18n'
+
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { useCanvasRefresh } from './useCanvasRefresh'

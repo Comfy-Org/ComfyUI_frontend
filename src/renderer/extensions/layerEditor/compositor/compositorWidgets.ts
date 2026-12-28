@@ -1,8 +1,9 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+
 import {
   getNodeWidgetValue,
   setNodeWidgetValue,
 } from '@/core/graph/widgets/nodeWidgetValues'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   emptyCompositorWidgetValue,
   isCompositorWidgetValue,

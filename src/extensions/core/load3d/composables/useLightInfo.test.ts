@@ -1,5 +1,8 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { LightInfoViewport } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
 import type { LightInfoViewportOptions } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
 import { createDefaultLight } from '@comfyorg/viewport3d/lightInfo/types'
@@ -16,9 +19,6 @@ import {
 } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useLightInfo } from './useLightInfo'
 

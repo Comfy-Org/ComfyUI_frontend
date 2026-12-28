@@ -1,8 +1,8 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { createImageOutput } from '@comfyorg/mask-editor/imageOutput'
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { writeImageWidgetValue } from '@/renderer/extensions/maskEditor/composables/imageWidgetAdapter'
 import { useMaskEditorDataStore } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
 import type {

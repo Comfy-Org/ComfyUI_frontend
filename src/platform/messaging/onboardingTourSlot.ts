@@ -1,8 +1,7 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { watch } from 'vue'
 import type { WatchSource } from 'vue'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 import type { AttemptTracker, LifecycleResult } from './messageLifecycle'
 import {

@@ -2,6 +2,16 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import {
+  createMockLGraph,
+  createMockLGraphGroup,
+  createMockLGraphNode,
+} from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   assert,
   beforeEach,
@@ -13,19 +23,9 @@ import {
 } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { LayoutSource } from '@/renderer/core/layout/types'
 import { useMinimapGraph } from '@/renderer/extensions/minimap/composables/useMinimapGraph'
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useLinkStore } from '@/stores/linkStore'
-import {
-  createMockLGraph,
-  createMockLGraphGroup,
-  createMockLGraphNode,
-} from '@/utils/__tests__/litegraphTestUtils'
 
 function createReader(initialGraph: LGraph | null) {
   const graph = shallowRef(initialGraph)

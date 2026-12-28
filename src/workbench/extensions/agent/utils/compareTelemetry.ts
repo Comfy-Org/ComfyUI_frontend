@@ -1,7 +1,7 @@
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { AgentCompareMetadata } from '@comfyorg/telemetry/types'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { isCloud } from '@/platform/distribution/types'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 

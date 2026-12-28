@@ -1,14 +1,14 @@
+import {
+  createTestCanvasElement,
+  setCanvasVisible,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { createCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
-import {
-  createTestCanvasElement,
-  setCanvasVisible,
-} from '@/utils/__tests__/canvasTestUtils'
 
 describe('createCanvasScheduler', () => {
   let storeCanvas: HTMLCanvasElement

@@ -1,8 +1,7 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { BoundingBoxWidget } from '@comfyorg/litegraph/widgets/BoundingBoxWidget'
+import { NumberWidget } from '@comfyorg/litegraph/widgets/NumberWidget'
 import { describe, expect, it } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { BoundingBoxWidget } from '@/lib/litegraph/src/widgets/BoundingBoxWidget'
-import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
 
 import { useBoundingBoxWidget } from './useBoundingBoxWidget'
 

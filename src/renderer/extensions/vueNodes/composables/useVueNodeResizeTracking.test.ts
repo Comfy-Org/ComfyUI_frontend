@@ -1,19 +1,19 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { cleanup, render, screen } from '@testing-library/vue'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
-
-import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   readMountedNodeResize,
   readMountedNodeSize,
   retireMountedGraphSizes,
   retireMountedNodeSize,
-} from '@/renderer/core/layout/store/mountedNodeSizes'
-import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
+} from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import type { NodeResizeContract } from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import { LGraph, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraphData } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { cleanup, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
+
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { useMountedNodeSize } from './useVueNodeResizeTracking'
 

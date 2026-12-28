@@ -6,6 +6,17 @@ import type {
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  LGraph,
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+  enableSubgraphNodeCreation,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -19,17 +30,6 @@ import {
 import { ref } from 'vue'
 import * as Y from 'yjs'
 
-import {
-  LGraph,
-  LGraphNode,
-  LiteGraph,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-  enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyApp } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
 

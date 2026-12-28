@@ -1,7 +1,7 @@
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it } from 'vitest'
 import { computed, shallowRef } from 'vue'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   provideViewedRootGraph,
   viewedRootGraph,

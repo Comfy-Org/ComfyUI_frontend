@@ -1,8 +1,7 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { shallowRef } from 'vue'
-
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 
 type ViewedRootGraphSource = () => LGraph | null
 

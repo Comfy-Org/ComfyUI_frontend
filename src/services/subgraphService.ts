@@ -1,13 +1,13 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
-
 import type {
   ExportedSubgraph,
   ExportedSubgraphInstance,
   LGraph,
   Subgraph,
-} from '@/lib/litegraph/src/litegraph'
-import { normalizeSubgraphDefinitionIds } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
+} from '@comfyorg/litegraph/litegraph'
+import { normalizeSubgraphDefinitionIds } from '@comfyorg/litegraph/subgraph/subgraphDeduplication'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import { useLitegraphService } from './litegraphService'

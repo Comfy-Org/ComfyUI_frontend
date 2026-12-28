@@ -1,12 +1,12 @@
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { SlotLayout } from '@comfyorg/graph-model/layout'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LinkConnector } from '@comfyorg/litegraph/canvas/LinkConnector'
+import type { RenderLink } from '@comfyorg/litegraph/canvas/RenderLink'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { RerouteId } from '@comfyorg/litegraph/Reroute'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
-import type { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
-import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { RerouteId } from '@/lib/litegraph/src/Reroute'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 

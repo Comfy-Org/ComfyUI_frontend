@@ -1,5 +1,7 @@
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createTestCanvasElement } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { LGraph, LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
@@ -8,10 +10,8 @@ import type { Component } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
-import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
 const i18n = createI18n({
   legacy: false,

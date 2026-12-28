@@ -1,7 +1,10 @@
 import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { zAgentAskConflict } from '@comfyorg/ingest-types/zod'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -23,17 +26,14 @@ import { computed, ref, shallowReactive, watch } from 'vue'
 import { ZodError } from 'zod'
 import type { infer as ZodInfer } from 'zod'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { i18n } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getAccountStorageScope,
   StorageKeys,
+  getAccountStorageScope,
 } from '@/platform/workflow/persistence/base/storageKeys'
-import { findLast } from '@/utils/arrayUtil'
-import { createUuidv4 } from '@/utils/uuid'
 import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSession'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type {

@@ -1,10 +1,10 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 

@@ -3,13 +3,13 @@ import type {
   IBaseWidget,
   IWidgetAssetOptions,
 } from '@comfyorg/graph-model/widgets'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAssetBrowserDialog } from '@/platform/assets/composables/useAssetBrowserDialog'
 import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/workflowTestUtils'
 
 vi.mock(import('@/platform/assets/composables/useAssetBrowserDialog'), () => {
   const show = vi.fn()

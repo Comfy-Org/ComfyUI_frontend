@@ -1,29 +1,29 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { deriveWidgetSurfaces } from '@comfyorg/graph-model/widgetVisibility'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { SUBGRAPH_INPUT_ID } from '@comfyorg/litegraph/constants'
+import type { LGraph, Subgraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import {
+  captureInputLayout,
+  inputLink,
+  replaceNodeInputs,
+} from '@comfyorg/litegraph/node/slotLinks'
+import type { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
+import { mapUniqueNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import {
+  getWidgetIds,
+  resolveNodeRootGraphId,
+} from '@comfyorg/litegraph/utils/widget'
+import { VueOnlyWidget } from '@comfyorg/litegraph/widgets/VueOnlyWidget'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
 import { t } from '@/i18n'
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import type { LGraph, Subgraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import {
-  captureInputLayout,
-  inputLink,
-  replaceNodeInputs,
-} from '@/lib/litegraph/src/node/slotLinks'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import {
-  getWidgetIds,
-  resolveNodeRootGraphId,
-} from '@/lib/litegraph/src/utils/widget'
-import { VueOnlyWidget } from '@/lib/litegraph/src/widgets/VueOnlyWidget'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { deriveWidgetSurfaces } from '@/types/widgetVisibility'
-import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 
 import {

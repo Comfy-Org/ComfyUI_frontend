@@ -1,5 +1,21 @@
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createMockLLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { getCanvasContextMenuTarget } from '@comfyorg/litegraph/canvas/getCanvasContextMenuTarget'
+import { graphMenuHooks } from '@comfyorg/litegraph/canvas/graphMenuHooks'
+import type { CanvasPointerEvent, Reroute } from '@comfyorg/litegraph/litegraph'
+import {
+  LGraph,
+  LGraphEventMode,
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -12,24 +28,8 @@ import {
 } from 'vitest'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
-import type { getCanvasContextMenuTarget } from '@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
-import type { CanvasPointerEvent, Reroute } from '@/lib/litegraph/src/litegraph'
-import {
-  LGraph,
-  LGraphEventMode,
-  LGraphGroup,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
-import { createMockLLink } from '@/utils/__tests__/litegraphTestUtils'
 
 const { mockShowNodeOptions, mockGetCanvasContextMenuTarget } = vi.hoisted(
   () => ({
@@ -48,7 +48,7 @@ vi.mock(
 )
 
 vi.mock(
-  import('@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'),
+  import('@comfyorg/litegraph/canvas/getCanvasContextMenuTarget'),
   () => ({
     getCanvasContextMenuTarget: mockGetCanvasContextMenuTarget,
   }),

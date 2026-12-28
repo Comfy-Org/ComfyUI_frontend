@@ -2,10 +2,10 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { WidgetSlotMetadata } from '@/renderer/extensions/vueNodes/types/widgetGrid'
-import { useLinkStore } from '@/stores/linkStore'
 
 function createSlotMetadata(
   input: INodeInputSlot,

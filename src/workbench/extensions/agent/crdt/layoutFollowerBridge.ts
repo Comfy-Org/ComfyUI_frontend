@@ -1,6 +1,5 @@
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { assert } from '@/base/assert'
 
 import { wireLog } from './crdtLog'
 import type {

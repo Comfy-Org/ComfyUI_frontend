@@ -1,6 +1,6 @@
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { registerApp } from '@/scripts/appRegistry'
 
 /** Registers an app whose root graph is the given graph, or no graph so widgets resolve from the widget value store alone. */

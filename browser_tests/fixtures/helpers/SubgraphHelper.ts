@@ -1,5 +1,6 @@
 import { parseNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { Subgraph } from '@comfyorg/litegraph/litegraph'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
@@ -18,7 +19,6 @@ import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { expect } from '@playwright/test'
 import type { ConsoleMessage, Locator, Page } from '@playwright/test'
 
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 export interface GraphTopology {

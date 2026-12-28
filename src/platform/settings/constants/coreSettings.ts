@@ -1,10 +1,10 @@
 import type { Keybinding } from '@comfyorg/keybindings/types'
+import { LinkMarkerShape, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { CANVAS_NAVIGATION_PRESETS } from '@comfyorg/settings-core/canvasNavigation'
 import { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
 import type { SettingParams } from '@comfyorg/settings-core/types'
 import { breakpointsTailwind } from '@vueuse/core'
 
-import { LinkMarkerShape, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   getDefaultLocale,
   SUPPORTED_LOCALE_OPTIONS,

@@ -1,11 +1,11 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
-/* oxlint-disable testing-library/no-container, testing-library/no-node-access */
-/* oxlint-disable testing-library/prefer-user-event */
-import { render, screen, fireEvent } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import {
@@ -21,7 +21,6 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { downloadFile } from '@/base/common/downloadUtil'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
@@ -31,8 +30,9 @@ import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imag
 import { api } from '@/scripts/api'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { resolveNode } from '@/utils/litegraphUtil'
+/* oxlint-disable testing-library/no-container, testing-library/no-node-access */
+/* oxlint-disable testing-library/prefer-user-event */
 
 // Mock downloadFile to avoid DOM errors
 vi.mock(import('@/base/common/downloadUtil'), () => ({

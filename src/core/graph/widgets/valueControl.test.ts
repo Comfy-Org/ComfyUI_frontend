@@ -1,9 +1,9 @@
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
 import {
   computeNextControlledValue,
   isValueControlWidget,

@@ -1,3 +1,13 @@
+import { isWidgetVisibleOnSurface } from '@comfyorg/graph-model/widgetVisibility'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { promotedInputWidget } from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
+import { multiClone } from '@comfyorg/litegraph/subgraph/subgraphUtils'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import axios, { AxiosHeaders } from 'axios'
 import type { AxiosResponse } from 'axios'
@@ -12,22 +22,12 @@ import {
   vi,
 } from 'vitest'
 
-import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { i18n } from '@/i18n'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { multiClone } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { api } from '@/scripts/api'
 import { useLitegraphService } from '@/services/litegraphService'
-import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 import { graphToPrompt } from '@/utils/executionUtil'
 import { renameWidget } from '@/utils/widgetUtil'
 

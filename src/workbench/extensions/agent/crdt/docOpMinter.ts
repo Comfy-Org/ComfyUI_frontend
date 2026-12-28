@@ -11,21 +11,33 @@ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import {
+  onGraphIntent,
+  withGraphIntentSource,
+} from '@comfyorg/graph-state/graphIntents'
+import type {
+  GraphIntentEvent,
+  NodeFieldWrite,
+} from '@comfyorg/graph-state/graphIntents'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@comfyorg/litegraph/constants'
+import { registerDocBoundRootGraphProbe } from '@comfyorg/litegraph/docBoundGraphs'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { LLink } from '@comfyorg/litegraph/LLink'
+import type { Subgraph } from '@comfyorg/litegraph/subgraph/Subgraph'
+import type { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
+import {
+  findNodeInHierarchy,
+  findSubgraphByUuid,
+  findSubgraphNodePathById,
+  traverseSubgraphPath,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
-/**
- * Mints the bound document's semantic operations from graph intents: the
- * commands litegraph announces at its own API funnels (`graphIntents.ts`),
- * each tagged with provenance. Only `local` intents mint; `load` and
- * `agent-remote` are skipped by that field, never inferred.
- *
- * Intents are collected synchronously and enqueued together at the end of
- * the tick, in command order. Only `add_node` reads anything at that point:
- * paste adds a node and then configures it, so the snapshot waits for the
- * command's own tick to finish. A node added and removed in one tick mints
- * nothing, and neither do the links it was wired with in between; a widget
- * write on a node whose add is still pending is already in that snapshot.
- */
 import { toRaw } from 'vue'
 
 import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
@@ -38,36 +50,11 @@ import {
   getNodeWidgetValue,
   setNodeWidgetValue,
 } from '@/core/graph/widgets/nodeWidgetValues'
-import {
-  SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID,
-} from '@/lib/litegraph/src/constants'
-import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
-import {
-  onGraphIntent,
-  withGraphIntentSource,
-} from '@/lib/litegraph/src/graphIntents'
-import type {
-  GraphIntentEvent,
-  NodeFieldWrite,
-} from '@/lib/litegraph/src/graphIntents'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { onGraphRestored } from '@/scripts/graphRestore'
 import type { GraphRestore } from '@/scripts/graphRestore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { DynamicComboSelection } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import {
-  findNodeInHierarchy,
-  findSubgraphByUuid,
-  findSubgraphNodePathById,
-  traverseSubgraphPath,
-} from '@/utils/graphTraversalUtil'
 
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
 import type { GraphOperation } from './graphOperations'
@@ -84,6 +71,19 @@ import {
   provenWidgetValuesForm,
   replicatedWidgetValues,
 } from './widgetValuesForm'
+/**
+ * Mints the bound document's semantic operations from graph intents: the
+ * commands litegraph announces at its own API funnels (`graphIntents.ts`),
+ * each tagged with provenance. Only `local` intents mint; `load` and
+ * `agent-remote` are skipped by that field, never inferred.
+ *
+ * Intents are collected synchronously and enqueued together at the end of
+ * the tick, in command order. Only `add_node` reads anything at that point:
+ * paste adds a node and then configures it, so the snapshot waits for the
+ * command's own tick to finish. A node added and removed in one tick mints
+ * nothing, and neither do the links it was wired with in between; a widget
+ * write on a node whose add is still pending is already in that snapshot.
+ */
 
 export interface DocOpMinterDeps {
   /** Slice 00's product gate. */

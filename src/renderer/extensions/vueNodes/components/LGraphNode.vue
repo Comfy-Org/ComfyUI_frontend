@@ -278,6 +278,24 @@ import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@comfyorg/graph-state/mediaPreviewName'
+import {
+  stripGraphPrefix,
+  useWidgetValueStore,
+} from '@comfyorg/graph-state/widgetValueStore'
+import { CanvasPointer } from '@comfyorg/litegraph/CanvasPointer'
+import { resizeNodeLayout } from '@comfyorg/litegraph/layout/graphLayoutAttachment'
+import { LGraphEventMode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { LGraphButton } from '@comfyorg/litegraph/litegraph'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
+import { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
+import {
+  getNodeByLocatorId,
+  locatorIdFromState,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { minRowHeight } from '@comfyorg/litegraph/utils/widgetLayout'
 import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
 import type {
   CompassCorners,
@@ -306,27 +324,17 @@ import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
-import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { LayoutSource } from '@/renderer/core/layout/types'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import AppOutput from '@/renderer/extensions/linearMode/AppOutput.vue'
@@ -355,8 +363,8 @@ import type {
   VueNodeBodyLayout,
 } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import {
-  layoutVueNodeBody,
   VUE_NODE_BODY,
+  layoutVueNodeBody,
 } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import { useLiveInputImage } from '@/renderer/extensions/vueNodes/preview/useLiveInputImage'
@@ -376,15 +384,7 @@ import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import {
-  stripGraphPrefix,
-  useWidgetValueStore,
-} from '@/stores/widgetValueStore'
 import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
-import {
-  getNodeByLocatorId,
-  locatorIdFromState,
-} from '@/utils/graphTraversalUtil'
 import { isVideoOutput } from '@/utils/litegraphUtil'
 
 import GrowableRegionHandle from './GrowableRegionHandle.vue'

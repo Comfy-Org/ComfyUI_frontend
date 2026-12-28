@@ -1,3 +1,4 @@
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -14,7 +15,6 @@ import { computed } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
@@ -34,7 +34,7 @@ import { ChangeTracker } from '@/scripts/changeTracker'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyExtension } from '@/types/comfy'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 
 import {
   importNoticingFetchFailure,

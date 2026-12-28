@@ -1,9 +1,8 @@
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { readonly, shallowRef, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { createUuidv4 } from '@/utils/uuid'
 
 import { lifecycleTelemetrySink } from './lifecycleTelemetry'
 import type { MessageEnvelope } from './messageArbiter'

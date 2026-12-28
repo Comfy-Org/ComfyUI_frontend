@@ -6,10 +6,9 @@
 </template>
 
 <script setup lang="ts">
+import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
-import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 
 const { canvas } = defineProps<{
   canvas: LGraphCanvas

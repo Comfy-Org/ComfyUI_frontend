@@ -1,16 +1,15 @@
 import { toGroupId } from '@comfyorg/graph-model/groupId'
-import { assert, afterEach, describe, expect, it, vi } from 'vitest'
-
-import { getNodeInputOnPos } from '@/lib/litegraph/src/canvas/measureSlots'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { createMockCanvasRenderingContext2D } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { getNodeInputOnPos } from '@comfyorg/litegraph/canvas/measureSlots'
 import {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
   LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+} from '@comfyorg/litegraph/litegraph'
+import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('@/services/litegraphService'))
 

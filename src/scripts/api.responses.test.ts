@@ -5,9 +5,9 @@ import type {
 } from '@comfyorg/api-client/types'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { WorkflowApiAssetsResponse } from '@comfyorg/ingest-types'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 
 describe('ComfyApi response boundaries', () => {

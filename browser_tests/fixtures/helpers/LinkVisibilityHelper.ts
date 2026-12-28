@@ -1,14 +1,13 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import {
+  BADGE_GAP,
+  BADGE_ROW_PITCH,
+} from '@comfyorg/litegraph/canvas/linkBadges'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import type { Locator } from '@playwright/test'
-
-import {
-  BADGE_GAP,
-  BADGE_ROW_PITCH,
-} from '@/lib/litegraph/src/canvas/linkBadges'
 
 export class LinkVisibilityHelper {
   public readonly nameField: Locator

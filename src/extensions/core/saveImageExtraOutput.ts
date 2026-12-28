@@ -1,6 +1,6 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 import { applyTextReplacements } from '@/utils/searchAndReplace'

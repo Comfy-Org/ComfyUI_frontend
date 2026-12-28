@@ -1,4 +1,5 @@
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
@@ -8,7 +9,6 @@ import { createI18n } from 'vue-i18n'
 import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 import en from '@/locales/en/main.json'
 import { app } from '@/scripts/app'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { addControlledWidget } from './controlledWidgetFixture'
 import WidgetInputNumberGradientSlider from './WidgetInputNumberGradientSlider.vue'

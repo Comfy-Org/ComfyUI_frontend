@@ -1,4 +1,19 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import {
+  clearRootLinkReveals,
+  isLinkRevealed,
+} from '@comfyorg/litegraph/canvas/linkRevealState'
+import {
+  CanvasPointer,
+  LGraph,
+  LGraphNode,
+} from '@comfyorg/litegraph/litegraph'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
@@ -6,28 +21,13 @@ import {
   useCanvasPositionConversion,
   useSharedCanvasPositionConversion,
 } from '@/composables/element/useCanvasPositionConversion'
-import {
-  clearRootLinkReveals,
-  isLinkRevealed,
-} from '@/lib/litegraph/src/canvas/linkRevealState'
-import {
-  CanvasPointer,
-  LGraph,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { app } from '@/scripts/app'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 
 import {
-  isRerouteVisibleForLinkDrag,
   useSlotLinkInteraction,
+  isRerouteVisibleForLinkDrag,
 } from './useSlotLinkInteraction'
 import { useSlotLinkReveal } from './useSlotLinkReveal'
 

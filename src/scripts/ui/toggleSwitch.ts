@@ -1,4 +1,4 @@
-import { findLastIndex } from '@/utils/arrayUtil'
+import { findLastIndex } from '@comfyorg/shared-frontend-utils/arrayUtil'
 
 import { $el } from './utils'
 

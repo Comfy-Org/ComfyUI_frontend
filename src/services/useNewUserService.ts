@@ -1,8 +1,8 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createSharedComposable } from '@vueuse/core'
 import { ref, shallowRef } from 'vue'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 

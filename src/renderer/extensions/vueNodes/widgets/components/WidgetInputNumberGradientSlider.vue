@@ -53,13 +53,13 @@ import type {
   IWidgetGradientSliderOptions,
   IWidgetOptions,
 } from '@comfyorg/graph-model/widgets'
-import { cn } from '@comfyorg/tailwind-utils'
-import { computed, useId } from 'vue'
-
 import {
   numericFormatOptions,
   precisionOption,
-} from '@/lib/litegraph/src/utils/numericWidget'
+} from '@comfyorg/litegraph/utils/numericWidget'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'

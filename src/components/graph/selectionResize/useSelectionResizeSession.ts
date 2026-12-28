@@ -5,6 +5,14 @@ import type {
   SelectionBox,
   SelectionResizeEdges,
 } from '@comfyorg/graph-model/arrange/selectionResize'
+import type { UUID } from '@comfyorg/graph-model/uuid'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { readMountedNodeResize } from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import type { NodeResizeContract } from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import type { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { isResizable, nodeBox } from '@comfyorg/litegraph/utils/arrange'
 import type {
   Bounds,
   Point2D,
@@ -14,17 +22,9 @@ import { tryOnScopeDispose } from '@vueuse/core'
 import { noop } from 'es-toolkit'
 import { computed, shallowRef, watch } from 'vue'
 
-import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { isResizable, nodeBox } from '@/lib/litegraph/src/utils/arrange'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { readMountedNodeResize } from '@/renderer/core/layout/store/mountedNodeSizes'
-import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
-import { LayoutSource } from '@/renderer/core/layout/types'
 import { isLGraphNode, isSelectOnly } from '@/utils/litegraphUtil'
-import type { UUID } from '@/utils/uuid'
 
 function classicResizeContractOf(
   node: LGraphNode,

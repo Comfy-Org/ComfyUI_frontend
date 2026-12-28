@@ -1,9 +1,9 @@
+import { mapUniqueNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { markRaw } from 'vue'
 
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { ComfyExtension } from '@/types/comfy'
-import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 
 import { useChatSessionStore } from './chatSessionStore'
 import ChatWidget from './ChatWidget.vue'

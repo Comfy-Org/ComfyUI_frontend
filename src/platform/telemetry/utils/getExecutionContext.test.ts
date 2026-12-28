@@ -1,7 +1,7 @@
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -22,7 +22,7 @@ function mockNode(
   }
 }
 
-vi.mock(import('@/utils/graphTraversalUtil'), () => ({
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), () => ({
   reduceAllNodes: vi.fn((_graph, reducer, initial) => {
     let result = initial
     for (const node of hoisted.mockNodes) {

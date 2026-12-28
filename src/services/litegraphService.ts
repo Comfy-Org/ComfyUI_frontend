@@ -11,6 +11,43 @@ import type {
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import {
+  getPreviewExposureHostLocator,
+  usePreviewExposureStore,
+} from '@comfyorg/graph-state/previewExposureStore'
+import { getNodeMenuSource } from '@comfyorg/litegraph/canvas/nodeMenuSource'
+import { selectedCanvasNodes } from '@comfyorg/litegraph/canvas/selectionAdapter'
+import { insertItems } from '@comfyorg/litegraph/clipboard/graphTransfer'
+import {
+  inputAsSerializable,
+  LGraphCanvas,
+  LGraphEventMode,
+  LGraphNode,
+  LiteGraph,
+  RenderShape,
+  SubgraphNode,
+  createBounds,
+  outputAsSerializable,
+} from '@comfyorg/litegraph/litegraph'
+import type {
+  CreateNodeOptions,
+  GraphAddOptions,
+  IContextMenuValue,
+  INodeInputSlot,
+  LGraph,
+  Subgraph,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  canHoldOutputName,
+  convertOutputsToNamedLinks,
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
+import {
+  NODE_CREATION_GRAPH_FACTORY,
+  nodeDefinition,
+} from '@comfyorg/litegraph/nodeConstruction'
+import type { NodeConstructionCapability } from '@comfyorg/litegraph/nodeConstruction'
+import { overridePayload } from '@comfyorg/litegraph/ownedPayload'
+import { toConcreteWidget } from '@comfyorg/litegraph/widgets/widgetMap'
 import type {
   ComfyNodeDef as ComfyNodeDefV1,
   InputSpec as InputSpecV1,
@@ -36,14 +73,9 @@ import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations
 import { useNodeAnimatedImage } from '@/composables/node/useNodeAnimatedImage'
 import { useNodeCanvasImagePreview } from '@/composables/node/useNodeCanvasImagePreview'
 import { useNodeImage, useNodeVideo } from '@/composables/node/useNodeImage'
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { subgraphDefinitionCopyItems } from '@/core/graph/clipboard/subgraphDefinitionCopy'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import { provideLitegraphService } from '@/core/graph/litegraphServiceAccess'
-import {
-  canHoldOutputName,
-  convertOutputsToNamedLinks,
-} from '@/core/graph/namedOutputs/namedOutputs'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   addWidgetPromotionOptions,
@@ -55,39 +87,11 @@ import {
   unbindPromotedDynamicInput,
 } from '@/core/graph/widgets/dynamicWidgets'
 import { resolveNodeDefSlotText, st, t } from '@/i18n'
-import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
-import {
-  LGraphCanvas,
-  LGraphEventMode,
-  LGraphNode,
-  LiteGraph,
-  RenderShape,
-  SubgraphNode,
-  createBounds,
-  inputAsSerializable,
-  outputAsSerializable,
-} from '@/lib/litegraph/src/litegraph'
-import type {
-  CreateNodeOptions,
-  GraphAddOptions,
-  IContextMenuValue,
-  INodeInputSlot,
-  LGraph,
-  Subgraph,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  NODE_CREATION_GRAPH_FACTORY,
-  nodeDefinition,
-} from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
-import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
-import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
 import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
@@ -104,10 +108,6 @@ import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidge
 import type { SubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import {
-  getPreviewExposureHostLocator,
-  usePreviewExposureStore,
-} from '@/stores/previewExposureStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { isBlueprintType } from '@/utils/blueprintUtils'

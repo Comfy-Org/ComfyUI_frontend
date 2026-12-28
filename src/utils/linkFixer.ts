@@ -5,6 +5,12 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
+import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
+import type { LGraph, LGraphNode, LLink } from '@comfyorg/litegraph/litegraph'
+import type { SerializedLLinkArray } from '@comfyorg/litegraph/LLink'
+import { NodeInputSlot } from '@comfyorg/litegraph/node/NodeInputSlot'
+import { NodeOutputSlot } from '@comfyorg/litegraph/node/NodeOutputSlot'
+import { outputLinkIds } from '@comfyorg/litegraph/node/slotLinks'
 /**
  * This code is adapted from rgthree-comfy's link_fixer.ts
  * @see https://github.com/rgthree/rgthree-comfy/blob/b84f39c7c224de765de0b54c55b967329011819d/src_web/common/link_fixer.ts
@@ -31,13 +37,6 @@ import type {
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
-
-import type { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
-import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
-import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
-import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
-import { outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 
 type FixableSerializedGraph = Omit<ISerialisedGraph, 'links'> & {
   links: (SerializedLLinkArray | null)[]

@@ -1,7 +1,7 @@
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   _for_testing,
   useIntWidget,

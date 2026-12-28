@@ -3,6 +3,14 @@ import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { withGraphIntentSource } from '@comfyorg/graph-state/graphIntents'
+import {
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import type { LGraph, Positionable } from '@comfyorg/litegraph/litegraph'
+import { createTestRootGraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
@@ -22,14 +30,6 @@ import {
   bindPromotedDynamicInput,
   unbindPromotedDynamicInput,
 } from '@/core/graph/widgets/dynamicWidgets'
-import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import {
-  LGraphNode,
-  LiteGraph,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import type { LGraph, Positionable } from '@/lib/litegraph/src/litegraph'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useLitegraphService } from '@/services/litegraphService'
 
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'

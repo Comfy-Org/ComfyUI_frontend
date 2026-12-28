@@ -1,6 +1,6 @@
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 
 import {

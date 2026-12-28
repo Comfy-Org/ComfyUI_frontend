@@ -1,3 +1,4 @@
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
@@ -5,7 +6,6 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 import { pagedItems } from '@/utils/pagedList'

@@ -38,8 +38,8 @@ We will merge litegraph.js directly into the ComfyUI frontend repository using g
 
 The merge will:
 
-1. Move litegraph source to `src/lib/litegraph/`
-2. Update all import paths from `@comfyorg/litegraph` to `@/lib/litegraph`
+1. Move litegraph source to src/lib/litegraph/
+2. Update all import paths from `@comfyorg/litegraph` to @/lib/litegraph
 3. Remove the npm dependency on `@comfyorg/litegraph`
 4. Preserve the full git history using subtree merge
 

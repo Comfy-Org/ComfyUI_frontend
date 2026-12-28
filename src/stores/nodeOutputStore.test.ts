@@ -4,6 +4,9 @@ import {
   createNodeExecutionId,
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import * as graphTraversalUtil from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import {
@@ -17,13 +20,10 @@ import {
   vi,
 } from 'vitest'
 
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import * as graphTraversalUtil from '@/utils/graphTraversalUtil'
 import * as litegraphUtil from '@/utils/litegraphUtil'
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
@@ -50,10 +50,13 @@ const createMockOutputs = (
   images?: ExecutedWsMessage['output']['images'],
 ): ExecutedWsMessage['output'] => ({ images })
 
-vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  executionIdToNodeLocatorId: vi.fn((_rootGraph: unknown, id: string) => id),
-  getNodeByLocatorId: vi.fn(() => ({})),
-}))
+vi.mock<unknown>(
+  import('@comfyorg/litegraph/utils/graphTraversalUtil'),
+  () => ({
+    executionIdToNodeLocatorId: vi.fn((_rootGraph: unknown, id: string) => id),
+    getNodeByLocatorId: vi.fn(() => ({})),
+  }),
+)
 
 describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
   beforeEach(() => {

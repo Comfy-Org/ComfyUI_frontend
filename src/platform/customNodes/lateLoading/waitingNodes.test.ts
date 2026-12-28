@@ -1,13 +1,12 @@
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import { beforeEach, describe, expect, it } from 'vitest'
-
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { createUuidv4 } from '@/utils/uuid'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { showPlaceholdersAsWaiting } from './waitingNodes'
 

@@ -1,6 +1,25 @@
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { stubCanvasGetContext } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import type { Subgraph, SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  connectGetter,
+  getOutputLabels,
+  setOutputName,
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { reorderSubgraphInputs } from '@comfyorg/litegraph/subgraph/subgraphUtils'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
@@ -8,28 +27,9 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import {
-  connectGetter,
-  getOutputLabels,
-  setOutputName,
-} from '@/core/graph/namedOutputs/namedOutputs'
-import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  LGraphCanvas,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useDialogService } from '@/services/dialogService'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 

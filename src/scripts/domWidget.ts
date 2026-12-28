@@ -1,24 +1,24 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { toRaw } from 'vue'
-import type { Component } from 'vue'
-
-import { useChainCallback } from '@/composables/functional/useChainCallback'
 // LegacyWidget is imported from its own module, not the barrel: the barrel
 // exports it after SubgraphNode, so a litegraph-internal importer of this file
 // would hit its TDZ. LGraphNode/LiteGraph must stay barrel-sourced — a direct
 // LGraphNode import re-triggers the LGraph<->Subgraph cycle.
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { wasWidgetRefused } from '@/lib/litegraph/src/node/widgetsView'
-import { LegacyWidget } from '@/lib/litegraph/src/widgets/LegacyWidget'
-import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { wasWidgetRefused } from '@comfyorg/litegraph/node/widgetsView'
 import type {
   BaseDOMWidget,
   ComponentWidget,
   ComponentWidgetCustomProps,
   DOMWidget,
   DOMWidgetOptions,
-} from '@/types/domWidget'
+} from '@comfyorg/litegraph/types/domWidget'
+import { LegacyWidget } from '@comfyorg/litegraph/widgets/LegacyWidget'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { toRaw } from 'vue'
+import type { Component } from 'vue'
+
+import { useChainCallback } from '@/composables/functional/useChainCallback'
+import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { generateUUID } from '@/utils/formatUtil'
 
 function readDomWidgetValue<V extends object | string>(

@@ -87,6 +87,9 @@ import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { ComponentWidget } from '@comfyorg/litegraph/types/domWidget'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import {
   DISTANCE_TERMS,
   HORIZONTAL_TERMS,
@@ -114,11 +117,8 @@ import { useI18n } from 'vue-i18n'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { actionClass } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { useCameraAngle } from '@/extensions/core/load3d/composables/useCameraAngle'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { widgetNodeLocatorId } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useApp } from '@/scripts/appInstance'
-import type { ComponentWidget } from '@/types/domWidget'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 const { widget, widgetId, nodeId } = defineProps<{
   widget?: ComponentWidget<string | object>

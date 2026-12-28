@@ -1,10 +1,10 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 
 import { usePainterDraftStore } from './painterDraftStore'
 

@@ -1,4 +1,8 @@
 import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { attachGroupLayout } from '@comfyorg/litegraph/layout/graphLayoutAttachment'
+import type { LGraph, LGraphExtra } from '@comfyorg/litegraph/LGraph'
+import { LGraphGroup } from '@comfyorg/litegraph/litegraph'
 import type {
   PointTuple as Point,
   Rect,
@@ -6,17 +10,14 @@ import type {
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { LGraph, LGraphExtra } from '@/lib/litegraph/src/LGraph'
-import { LGraphGroup } from '@/lib/litegraph/src/litegraph'
-import { attachGroupLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { RENDER_SCALE_FACTOR } from '@/renderer/core/layout/transform/graphRenderTransform'
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { canvas: undefined },
 }))
 
-import type { Reroute } from '@/lib/litegraph/src/Reroute'
+import type { Reroute } from '@comfyorg/litegraph/Reroute'
+
 import { toRerouteId } from '@/types'
 
 import { ensureCorrectLayoutScale } from './ensureCorrectLayoutScale'

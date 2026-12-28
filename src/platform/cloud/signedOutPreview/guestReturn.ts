@@ -1,9 +1,9 @@
 import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import { zGetSignedOutShareResponse } from '@comfyorg/ingest-types/zod'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LocationQuery } from 'vue-router'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useCurrentUserAccess } from '@/platform/auth/currentUserAccess'
 import { api } from '@/scripts/api'
 

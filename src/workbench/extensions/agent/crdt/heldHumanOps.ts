@@ -1,6 +1,5 @@
 import type { Op } from '@comfyorg/comfy-multi-player'
-
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 
 const STORAGE_KEY = 'Comfy.Agent.HeldHumanOps'
 

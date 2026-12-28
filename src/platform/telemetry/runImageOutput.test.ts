@@ -1,4 +1,4 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createRunImageOutputTracker } from './runImageOutput'

@@ -1,4 +1,8 @@
 import type { IWidget } from '@comfyorg/graph-model/widgets'
+import { createMockCanvasPointerEvent } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { SizeTuple as Size } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
@@ -24,14 +28,10 @@ import {
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { isKeepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
-import { createMockCanvasPointerEvent } from '@/utils/__tests__/canvasTestUtils'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@comfyorg/viewport3d/load3d/Load3d'), () => ({
   default: vi.fn(),

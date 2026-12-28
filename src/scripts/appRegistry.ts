@@ -1,4 +1,5 @@
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+
 import type { ComfyApp } from '@/types/comfy'
 
 interface InternalComfyApp extends ComfyApp {

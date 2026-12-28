@@ -6,6 +6,8 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import { withGraphIntentSource } from '@comfyorg/graph-state/graphIntents'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
@@ -21,8 +23,6 @@ import {
 import * as Y from 'yjs'
 import { z } from 'zod'
 
-import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 
 import { DocChangeCollector } from './docChangeCollector'

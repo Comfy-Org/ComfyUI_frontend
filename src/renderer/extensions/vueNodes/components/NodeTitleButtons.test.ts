@@ -1,8 +1,7 @@
+import { LGraphButton } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
-
-import { LGraphButton } from '@/lib/litegraph/src/litegraph'
 
 import NodeTitleButtons from './NodeTitleButtons.vue'
 

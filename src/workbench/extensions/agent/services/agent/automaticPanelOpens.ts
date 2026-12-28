@@ -1,7 +1,6 @@
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { createUuidv4 } from '@/utils/uuid'
 
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 const AUTOMATIC_ACTIVATION_VISITS = 2

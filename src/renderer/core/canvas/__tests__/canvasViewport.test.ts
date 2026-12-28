@@ -1,16 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import {
   applyLogicalCanvasStyle,
   applyViewport,
   measureViewport,
   measureViewportFromElement,
-} from '@/renderer/core/canvas/canvasViewport'
+} from '@comfyorg/graph-state/layout/canvasViewport'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvasElement,
   setIntrinsicCanvasLayout,
-} from '@/utils/__tests__/canvasTestUtils'
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { describe, expect, it, vi } from 'vitest'
 
 function createTransformTrackingCanvas(cssSize?: {
   width: number

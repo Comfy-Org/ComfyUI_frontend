@@ -2,12 +2,12 @@ import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { LLink } from '@comfyorg/litegraph/litegraph'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { LLink } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
-import { useLinkStore } from '@/stores/linkStore'
 
 type SourceNode = Pick<LGraphNode, 'id' | 'graph' | 'widgets'>
 

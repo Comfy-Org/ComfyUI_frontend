@@ -1,12 +1,12 @@
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import type { Point2D as Position2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   WorkflowOpenSource,
   WorkflowQueueIntent,
 } from '@comfyorg/telemetry/types'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { ComfyList } from '@/platform/queue/legacy/ComfyList'
 import type {

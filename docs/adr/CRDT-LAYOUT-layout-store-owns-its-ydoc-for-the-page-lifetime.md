@@ -9,7 +9,7 @@ Accepted
 ## Context
 
 `layoutStore` is a module singleton. Importing
-`src/renderer/core/layout/store/layoutStore.ts` constructs it, and the
+`packages/graph-state/src/layout/layoutStore.ts` constructs it, and the
 constructor creates the layout `Y.Doc` and wires the store to it. The
 module-load side-effects survey
 (FE-3560) flagged this as work that happens at import with no named owner for

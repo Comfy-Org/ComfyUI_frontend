@@ -216,7 +216,7 @@ Amendment on acceptance, refining decision 6 and decision 7:
   another operation is running does not emit; the outer operation emits
   once with the final selection.
 - Click and marquee intent is resolved by one pure module,
-  `src/core/selection/selectionIntent.ts`, reached from both the classic
+  `packages/graph-state/src/selection/selectionIntent.ts`, reached from both the classic
   canvas and the Vue node adapter through `processSelect`. Shift and
   ctrl/meta both toggle. A shift+alt marquee adds, matching the classic
   canvas.

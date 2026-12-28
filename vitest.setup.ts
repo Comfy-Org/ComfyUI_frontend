@@ -1,16 +1,17 @@
 import './packages/design-system/vitest.setup'
+import { clearRegisteredLiteGraphTypes } from '@comfyorg/litegraph/litegraphInstance'
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@comfyorg/shared-frontend-utils/safeStorage'
 import { createTestingPinia } from '@pinia/testing'
-import { disposePinia, setActivePinia } from 'pinia'
-import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
 
 import './vitest.mocks.setup'
 import './vitest.network.setup'
 
-import {
-  safeLocalStorage,
-  safeSessionStorage,
-} from '@/base/storage/safeStorage'
-import { clearRegisteredLiteGraphTypes } from '@/lib/litegraph/src/litegraphInstance'
+import { disposePinia, setActivePinia } from 'pinia'
+import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
+
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { StubPath2D } from '@/utils/__tests__/stubPath2D'
 

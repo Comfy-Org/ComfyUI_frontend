@@ -2,7 +2,6 @@ import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
 import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import type {
   ExecutionErrorWsMessage,
-  NodeExecutionOutput,
   ProgressWsMessage,
 } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
@@ -12,6 +11,7 @@ import type {
   NodeExecutionId,
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyApiWorkflow,
@@ -19,6 +19,13 @@ import type {
 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyCommand } from '@comfyorg/keybindings/commandStore'
 import type { Keybinding } from '@comfyorg/keybindings/types'
+import type {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+  Vector2,
+} from '@comfyorg/litegraph/litegraph'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type { SettingParams } from '@comfyorg/settings-core/types'
 import type {
@@ -28,13 +35,6 @@ import type {
 } from '@comfyorg/telemetry/types'
 import type { ShallowRef } from 'vue'
 
-import type {
-  LGraph,
-  LGraphCanvas,
-  LGraphNode,
-  Vector2,
-} from '@/lib/litegraph/src/litegraph'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import type {
   ComfyWorkflow,
   LoadedComfyWorkflow,

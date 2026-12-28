@@ -21,9 +21,8 @@
  * write the shared doc (KA-6 / FORECLOSE #5).
  */
 import { SCHEMA_VERSION, readSchemaVersion } from '@comfyorg/comfy-multi-player'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import type * as Y from 'yjs'
-
-import { assert } from '@/base/assert'
 
 /** Thrown by {@link assertReadableSchema}; carries the version actually found. */
 export class FollowerSchemaError extends Error {

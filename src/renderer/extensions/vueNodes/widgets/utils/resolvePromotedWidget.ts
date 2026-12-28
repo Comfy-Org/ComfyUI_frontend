@@ -1,6 +1,5 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
 interface ResolvedHostWidget {
   node: LGraphNode

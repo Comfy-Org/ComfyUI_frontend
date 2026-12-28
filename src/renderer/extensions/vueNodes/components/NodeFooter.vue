@@ -176,12 +176,12 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { RenderShape } from '@comfyorg/litegraph/litegraph'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { RenderShape } from '@/lib/litegraph/src/litegraph'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import type { NodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
 
 const { t } = useI18n()

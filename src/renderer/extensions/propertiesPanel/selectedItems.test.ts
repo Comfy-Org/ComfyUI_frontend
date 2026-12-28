@@ -1,8 +1,7 @@
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { LGraphGroup, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { flatAndCategorizeSelectedItems } from './selectedItems'
 

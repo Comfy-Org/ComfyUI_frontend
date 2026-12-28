@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LGraphEventMode } from '@comfyorg/litegraph/litegraph'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 
 import FormSelectButton from './FormSelectButton.vue'
 

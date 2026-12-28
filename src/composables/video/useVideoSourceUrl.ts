@@ -1,16 +1,16 @@
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { onMounted, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { useRetryableMediaSrc } from '@/composables/media/useRetryableMediaSrc'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 
 const REMOTE_WIDGET_PLACEHOLDER = 'Loading...'

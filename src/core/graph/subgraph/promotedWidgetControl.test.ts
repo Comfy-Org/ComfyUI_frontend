@@ -1,16 +1,16 @@
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
+import { onGraphIntent } from '@comfyorg/graph-state/graphIntents'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import type { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { applyPromotedWidgetControl } from './promotedWidgetControl'
 

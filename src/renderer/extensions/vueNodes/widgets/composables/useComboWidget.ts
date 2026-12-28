@@ -1,6 +1,9 @@
 import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { isComboWidget } from '@comfyorg/litegraph/litegraph'
+import type { BaseDOMWidget } from '@comfyorg/litegraph/types/domWidget'
 import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
 import type {
   ComboInputSpec,
@@ -14,8 +17,6 @@ import { registerComboWidgetInventory } from '@/core/graph/widgets/comboWidgetIn
 import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { t } from '@/i18n'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -23,7 +24,6 @@ import { isFullVae, LOAD_VAE_NODE } from '@/platform/assets/utils/loadVaeModels'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
-import type { BaseDOMWidget } from '@/types/domWidget'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 

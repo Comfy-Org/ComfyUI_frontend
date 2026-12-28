@@ -1,20 +1,20 @@
 import type { CurveData } from '@comfyorg/graph-model/curve'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { SUBGRAPH_INPUT_ID } from '@comfyorg/litegraph/constants'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { Subgraph } from '@comfyorg/litegraph/subgraph/Subgraph'
+import type { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
 import { hexToInt } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { isCurveData } from '@/components/curve/curveUtils'
 import { createPromotedHostWidgetIdLookup } from '@/core/graph/subgraph/promotionUtils'
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { UUID } from '@/utils/uuid'
 
 interface AutogrowGroup {
   max: number

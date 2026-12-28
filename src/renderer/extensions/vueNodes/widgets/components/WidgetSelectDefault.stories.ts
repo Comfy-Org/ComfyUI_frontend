@@ -1,11 +1,10 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, waitFor, within } from 'storybook/test'
 import { onBeforeUnmount, ref, watch } from 'vue'
-
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createUuidv4 } from '@/utils/uuid'
 
 import WidgetSelectDefault from './WidgetSelectDefault.vue'
 

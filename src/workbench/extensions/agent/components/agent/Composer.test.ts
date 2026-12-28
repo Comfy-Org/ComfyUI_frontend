@@ -1,4 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import {
@@ -23,7 +24,6 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { consultEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'

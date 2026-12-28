@@ -1,4 +1,4 @@
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
 import { describe, expect, it } from 'vitest'
 
 import { isInputPreviewOutput } from './nodeOutputUtil'

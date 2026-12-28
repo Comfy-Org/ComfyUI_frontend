@@ -1,12 +1,11 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { isEqual } from 'es-toolkit'
-
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import { onGraphIntent } from '@comfyorg/graph-state/graphIntents'
 import type {
   GraphIntentEvent,
   GraphIntentSource,
-} from '@/lib/litegraph/src/graphIntents'
+} from '@comfyorg/graph-state/graphIntents'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { isEqual } from 'es-toolkit'
 
 import { isLiveAgentTurnWrite } from './agentRemoteProvenance'
 import { recordDevEvent } from './crdtLog'

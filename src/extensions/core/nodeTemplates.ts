@@ -1,18 +1,18 @@
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { selectedCanvasNodes } from '@comfyorg/litegraph/canvas/selectionAdapter'
+import {
+  insertItems,
+  serializeItems,
+} from '@comfyorg/litegraph/clipboard/graphTransfer'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { downloadBlob } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  insertItems,
-  serializeItems,
-} from '@/core/graph/clipboard/graphTransfer'
 import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { t } from '@/i18n'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { api } from '@/scripts/api'
 import { ComfyDialog } from '@/scripts/ui'
 import { $el } from '@/scripts/ui/utils'

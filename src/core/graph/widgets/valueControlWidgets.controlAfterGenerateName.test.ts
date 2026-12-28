@@ -1,3 +1,4 @@
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { InputSpec, IntInputSpec } from '@comfyorg/object-info-parser'
 import { describe, expect, it } from 'vitest'
 
@@ -6,7 +7,6 @@ import {
   addValueControlWidget,
   addValueControlWidgets,
 } from '@/core/graph/widgets/valueControlWidgets'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 function intNode() {
   const graph = new LGraph()

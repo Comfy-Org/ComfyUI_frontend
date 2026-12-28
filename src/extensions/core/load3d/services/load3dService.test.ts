@@ -1,3 +1,5 @@
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { QuadWireframeOverlay } from '@comfyorg/viewport3d/load3d/quadWireframe/QuadWireframeManager'
 import * as THREE from 'three'
@@ -10,8 +12,6 @@ import {
   removeLoad3d,
 } from '@/extensions/core/load3d/load3dInstances'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 const { nodeMap, useLoad3dViewerMock, skeletonCloneMock } = vi.hoisted(() => ({
   nodeMap: new Map<LGraphNode, Load3d>(),

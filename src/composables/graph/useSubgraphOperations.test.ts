@@ -1,22 +1,22 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import { useToast } from '@/components/ui/toast/toastStore'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { bindMountedNodeSize } from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import type { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import {
   LGraphNode,
   LiteGraph,
   SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'

@@ -7,11 +7,11 @@ import {
   throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
 import { zDesktopLoginCodeExchangeResponse } from '@comfyorg/ingest-types/zod'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { ref } from 'vue'
 import { z } from 'zod'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
 import { clearInteractiveSignIn } from '@/platform/auth/session/interactiveSignInMarker'
 import { isSsoSession } from '@/platform/auth/session/ssoReentryStorage'

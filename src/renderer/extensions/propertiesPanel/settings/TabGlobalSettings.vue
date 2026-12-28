@@ -8,12 +8,12 @@ import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldIn
 import Slider from '@comfyorg/design-system/slider/Slider'
 import type { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { WidgetInputBaseClass } from '@/renderer/extensions/vueNodes/widgets/components/layout'

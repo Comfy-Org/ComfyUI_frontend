@@ -10,7 +10,7 @@ import {
   zRelayedNodeErrors,
   zTaskOutput,
 } from '@comfyorg/api-client/executionTypes'
-import { resultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import { resultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 import {
   zJobBudgetHold,
   zJobDetailResponse,

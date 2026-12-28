@@ -1,9 +1,9 @@
 import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { effectScope, shallowRef, watch } from 'vue'
 import type { EffectScope } from 'vue'
 import type { Router } from 'vue-router'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/platform/auth/stores/authStore'

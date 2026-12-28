@@ -1,11 +1,11 @@
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
-import {
-  safeLocalStorage,
-  safeSessionStorage,
-} from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUserAccess } from '@/platform/auth/currentUserAccess'
 import {

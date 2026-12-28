@@ -4,15 +4,15 @@ import {
   lanesAlong,
 } from '@comfyorg/graph-model/arrange/arrange'
 import type { AlignAction, Axis } from '@comfyorg/graph-model/arrange/arrange'
+import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { isResizable, placementsOf } from '@comfyorg/litegraph/utils/arrange'
 import { computed } from 'vue'
 
 import { useSelectionState } from '@/composables/graph/useSelectionState'
-import { isResizable, placementsOf } from '@/lib/litegraph/src/utils/arrange'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
-import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
-import { LayoutSource } from '@/renderer/core/layout/types'
 
 const DISTRIBUTE_AXIS: Partial<Record<AlignAction, Axis>> = {
   distributeX: 'x',

@@ -1,3 +1,4 @@
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { tryOnScopeDispose } from '@vueuse/core'
 import { readonly, ref } from 'vue'
 
@@ -12,7 +13,6 @@ import type {
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useGapDragSession } from '@/components/graph/selectionGrid/useGapDragSession'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
 

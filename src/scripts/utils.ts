@@ -1,8 +1,9 @@
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import {
   safeLocalStorage,
   safeSessionStorage,
-} from '@/base/storage/safeStorage'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/shared-frontend-utils/safeStorage'
+
 import { applyTextReplacements as _applyTextReplacements } from '@/utils/searchAndReplace'
 
 import { api } from './api'

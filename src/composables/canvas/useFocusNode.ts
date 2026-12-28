@@ -1,11 +1,11 @@
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { getNodeByExecutionId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { nextTick } from 'vue'
 
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
 async function waitForAnimationFrame() {
   await new Promise<void>((resolve) => {

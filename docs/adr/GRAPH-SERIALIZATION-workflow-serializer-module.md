@@ -20,7 +20,7 @@ re-applies those patches to every root graph.
 ## Decision
 
 Workflow serialization lives in
-`src/core/graph/serialization/graphSerializer.ts`. `LGraph.ts` imports it
+`packages/litegraph/src/serialization/graphSerializer.ts`. `LGraph.ts` imports it
 directly. `serialize`, `asSerialisable` and `toJSON` stay on `LGraph` (and
 `asSerialisable` on `Subgraph`) as one-line delegators. Internal callers keep
 calling the methods, and the serializer calls `graph.asSerialisable()` rather

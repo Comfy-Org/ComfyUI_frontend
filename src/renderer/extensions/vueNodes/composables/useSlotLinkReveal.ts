@@ -1,15 +1,15 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { onScopeDispose } from 'vue'
-
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import {
   clearRevealedLinks,
   setRevealedLinks,
-} from '@/lib/litegraph/src/canvas/linkRevealState'
-import type { LinkRevealKind } from '@/lib/litegraph/src/canvas/linkRevealState'
+} from '@comfyorg/litegraph/canvas/linkRevealState'
+import type { LinkRevealKind } from '@comfyorg/litegraph/canvas/linkRevealState'
+import { onScopeDispose } from 'vue'
+
 import { useApp } from '@/scripts/appInstance'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkStore } from '@/stores/linkStore'
 
 interface SlotLinkRevealOptions {
   nodeId?: NodeId

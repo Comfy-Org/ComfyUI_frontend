@@ -6,6 +6,14 @@ import type {
   ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 import type {
+  LGraph,
+  LGraphNodeConstructor,
+  LGraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { outputLinks } from '@comfyorg/litegraph/node/slotLinks'
+import { slotTypeKey } from '@comfyorg/litegraph/utils/type'
+import type {
   ComfyNodeDef,
   ComfyOutputTypesSpec,
   InputSpec,
@@ -13,14 +21,6 @@ import type {
 
 import { PREFIX, SEPARATOR } from '@/constants/groupNodeConstants'
 import { t } from '@/i18n'
-import type {
-  LGraph,
-  LGraphNodeConstructor,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'

@@ -1,12 +1,12 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useEventListener } from '@vueuse/core'
-
-import { useToast } from '@/components/ui/toast/toastStore'
 import {
   copyToCanvasClipboard,
   discardCanvasCopy,
   forgetCanvasCopy,
-} from '@/core/graph/clipboard/canvasClipboard'
+} from '@comfyorg/litegraph/clipboard/canvasClipboard'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { useEventListener } from '@vueuse/core'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { hasTextSelection } from '@/workbench/eventHelpers'

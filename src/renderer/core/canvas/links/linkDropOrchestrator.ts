@@ -3,14 +3,14 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { parseSlotId } from '@comfyorg/graph-model/slotId'
 import type { SlotId } from '@comfyorg/graph-model/slotId'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { getGraphSlotLayout } from '@comfyorg/litegraph/canvas/slotCalculations'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
 
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LinkConnectorAdapter } from '@/renderer/core/canvas/links/linkConnectorAdapter'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import type { SlotDropCandidate } from '@/renderer/core/canvas/links/slotLinkDragUIState'
-import { getGraphSlotLayout } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import type { SlotLinkDragContext } from '@/renderer/extensions/vueNodes/composables/slotLinkDragContext'
 
 interface DropResolutionContext {

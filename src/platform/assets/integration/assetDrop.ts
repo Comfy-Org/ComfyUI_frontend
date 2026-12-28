@@ -1,6 +1,6 @@
-import { zResultItem } from '@comfyorg/api-client/executionTypes'
 import type { MediaKind } from '@comfyorg/assets-core/media'
 import { zMediaKindSchema } from '@comfyorg/assets-core/media'
+import { zResultItem } from '@comfyorg/graph-model/nodeOutput'
 import { z } from 'zod'
 
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'

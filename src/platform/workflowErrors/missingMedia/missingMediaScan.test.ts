@@ -1,11 +1,11 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { IComboWidget } from '@comfyorg/graph-model/widgets'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
@@ -29,7 +29,7 @@ import {
 } from './missingMediaScan'
 import type { MissingMediaCandidate } from './types'
 
-vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
+vi.mock<unknown>(import('@comfyorg/litegraph/utils/graphTraversalUtil'), () => {
   type TestNode = LGraphNode & { _testExecutionId?: string }
   type TestGraph = { _testNodes: TestNode[] }
   const isTestGraph = (graph: LGraph | TestGraph): graph is TestGraph =>

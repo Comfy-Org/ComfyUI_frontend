@@ -1,15 +1,15 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { setRevealedLinks } from '@comfyorg/litegraph/canvas/linkRevealState'
+import { LGraph, LGraphNode, LLink } from '@comfyorg/litegraph/litegraph'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import { setRevealedLinks } from '@/lib/litegraph/src/canvas/linkRevealState'
-import { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import {
   isRerouteVisibleForLinkDrag,
   resolvePointerTarget,
 } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 
 describe('isRerouteVisibleForLinkDrag', () => {
   it('accepts a shared reroute kept visible by a disconnected floating branch', () => {

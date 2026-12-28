@@ -1,8 +1,8 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { partition } from 'es-toolkit'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { parseAssetInfo } from '@/platform/assets/integration/assetDrop'
 import { withHdrImageType } from '@/utils/eventUtils'
 import { getPathDetails } from '@/utils/formatUtil'

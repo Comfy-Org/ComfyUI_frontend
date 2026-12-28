@@ -1,8 +1,7 @@
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
-
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 
 type ViewsWindow = Window & {
   __secondView?: LGraphCanvas

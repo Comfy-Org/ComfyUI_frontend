@@ -1,6 +1,17 @@
 import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { useSelectionStore } from '@comfyorg/graph-state/selection/selectionStore'
+import { resolveSelectable } from '@comfyorg/litegraph/canvas/selectionAdapter'
+import type {
+  LGraph,
+  LGraphCanvas,
+  LGraphGroup,
+  LGraphNode,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
 import type {
   PointTuple as Point,
   ReadOnlyRect,
@@ -12,18 +23,7 @@ import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useAppMode } from '@/composables/useAppMode'
-import { useSelectionStore } from '@/core/selection/selectionStore'
-import type {
-  LGraph,
-  LGraphCanvas,
-  LGraphGroup,
-  LGraphNode,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
 import { provideViewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
-import { resolveSelectable } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
-import { LayoutSource } from '@/renderer/core/layout/types'
 import { useApp } from '@/scripts/appInstance'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { createPositionBounds } from '@/utils/positionBounds'
