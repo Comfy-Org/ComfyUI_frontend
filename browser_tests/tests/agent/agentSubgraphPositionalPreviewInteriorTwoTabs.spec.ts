@@ -1,8 +1,3 @@
-// A reopened tab pairs stamped document interiors with its live nodes on type,
-// position and saved widget values. When the document keeps only positional
-// `widgets_values` (no catalog entry, no named values), a display-only image
-// preview mounted ahead of the saved control must not shift those positions,
-// or the node is built a second time.
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -58,7 +53,6 @@ interface Saver {
   previewFirst: boolean
 }
 
-/** Every saver in the open subgraph, by position, then prefix. */
 function savers(page: Page): Promise<Saver[]> {
   return page.evaluate((preview) => {
     const graph = window.app!.canvas.graph!
@@ -105,7 +99,6 @@ interface Tab {
   nodes: VueNodeHelpers
 }
 
-/** Every tab shows exactly the expected saver nodes. */
 async function expectEveryTab(tabs: Tab[], value: Saver[]): Promise<void> {
   await Promise.all(
     tabs.map(async ({ page, nodes }) => {
@@ -184,10 +177,6 @@ function addSaver(id: number) {
   }
 }
 
-/**
- * The workflow minted without `ids` against an empty catalog, which a peer
- * then adds, so the document stamps each one as a post-mint node.
- */
 function hostWithAddedSavers(...ids: number[]): HostDoc {
   const minted = structuredClone(seed)
   const definition = minted.definitions.subgraphs[0]
@@ -199,7 +188,6 @@ function hostWithAddedSavers(...ids: number[]): HostDoc {
   return host
 }
 
-/** A peer deleted an added saver and its undo restored it, still stamped. */
 function hostWithRestoredSaver(id: number): HostDoc {
   const host = hostWithAddedSavers(id)
   host.apply([
@@ -298,8 +286,6 @@ test.describe(
     }) => {
       test.setTimeout(90000)
       const doc = hostWithAddedSavers(UPPER_ID, LOWER_ID)
-      // An undo re-appends the restored saver at the end of the live node
-      // list, and autosave keeps that order. The document order differs.
       const saved = structuredClone(seed)
       const nodes = saved.definitions.subgraphs[0].nodes
       nodes.push(...nodes.splice(2, 1))

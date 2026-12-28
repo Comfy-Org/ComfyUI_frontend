@@ -4963,10 +4963,6 @@ function interiorEvidence(interior: DocInterior, node: LGraphNode): number {
   return evidence
 }
 
-/**
- * Compares against the widgets `LGraphNode.serialize` saves, so a display-only
- * preview mounted ahead of a saved widget does not shift positional values.
- */
 function widgetsMatch(
   widgets: DocInterior['widgets'],
   node: LGraphNode,
@@ -4978,7 +4974,6 @@ function widgetsMatch(
       widgets.every((value, index) => isEqual(live[index]?.value, value))
     )
   }
-  // Named values can be replicated even when a widget opts out of positional saves.
   const live = node.widgets ?? []
   const named = Object.entries(widgets ?? {})
   return (
@@ -5366,10 +5361,6 @@ function hasEvidence(
   )
 }
 
-/**
- * Whether the node saves a widget value the document could carry. Buttons are
- * never replicated, and a node without `serialize_widgets` saves no values.
- */
 function carriesDocumentWidgets(node: LGraphNode): boolean {
   return (
     !!node.serialize_widgets &&
@@ -5583,10 +5574,6 @@ interface RecoveredPairingInput {
   takenElsewhere: ReadonlySet<string>
   /** Interior ids the document recorded deleting from this definition. */
   removed: ReadonlySet<string>
-  /**
-   * Node ids the document recorded deleting outside this definition: root
-   * nodes and other definitions' interiors.
-   */
   removedElsewhere?: ReadonlyMap<string, StampKey | undefined>
   /** The interiors whose document links a live node holds. */
   evidenceOf?: (node: LGraphNode) => ReadonlySet<string>

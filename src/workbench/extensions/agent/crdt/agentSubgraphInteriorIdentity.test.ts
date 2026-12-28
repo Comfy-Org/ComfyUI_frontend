@@ -59,7 +59,6 @@ class PreviewNode extends LGraphNode {
   }
 }
 
-/** A sink that saves one value by position only, like `SaveImage`'s prefix. */
 class PositionalSinkNode extends LGraphNode {
   constructor() {
     super('positional_sink')
@@ -69,7 +68,6 @@ class PositionalSinkNode extends LGraphNode {
   }
 }
 
-/** Saves its prefix by name only, like an extension that opts out of positions. */
 class SaverNode extends LGraphNode {
   constructor() {
     super('saver')
@@ -100,14 +98,9 @@ const CATALOG: WidgetCatalog = {
   },
 }
 
-/**
- * No catalog entries, so the document keeps opaque positional
- * `widgets_values` (an uncatalogued custom node or an older workflow).
- */
 const EMPTY_CATALOG: WidgetCatalog = { types: {} }
 
 interface StartOptions {
-  /** Drop `widgets_values_named` and mint against `EMPTY_CATALOG`. */
   positional?: boolean
 }
 
@@ -238,10 +231,6 @@ function byValue(state: State, value: number): LGraphNode {
   return node!
 }
 
-/**
- * A mounted preview: a display-only widget the node never saves, like
- * `$$canvas-image-preview` on `PreviewImage`.
- */
 function mountPreview(node: LGraphNode, at = node.widgets?.length ?? 0) {
   const widget = node.addWidget('text', '$$canvas-image-preview', '', () => {})
   widget.serialize = false
@@ -249,7 +238,6 @@ function mountPreview(node: LGraphNode, at = node.widgets?.length ?? 0) {
   node.widgets!.splice(at, 0, widget)
 }
 
-/** A peer adds a saver at the shared position whose prefix is saved by name only. */
 function addSaver(state: State, id: number, prefix: string, version: number) {
   apply(
     state,

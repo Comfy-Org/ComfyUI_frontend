@@ -2,7 +2,6 @@
 // A reopened tab pairs stamped document interiors with its live nodes.
 // A saved ID collision can explain a renumbered sink, but matching position
 // alone must not transfer edits to a deleted sink.
-// Display-only previews contribute no saved widget values.
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -102,11 +101,6 @@ interface Tab {
 
 const PREVIEW_WIDGET = '$$canvas-image-preview'
 
-/**
- * Shows an image preview on every interior sink through the app's own
- * draw-time preview path, as after a run, so each sink carries the
- * display-only `$$canvas-image-preview` widget before the document arrives.
- */
 async function mountSinkPreviews(page: Page): Promise<void> {
   const mounted = await page.evaluate(async (name) => {
     const image = new Image()
@@ -128,7 +122,6 @@ async function mountSinkPreviews(page: Page): Promise<void> {
   expect(mounted, 'sinks showing a display-only preview').toBe(2)
 }
 
-/** How many sinks in the open subgraph still show their preview. */
 function previewedSinks(page: Page): Promise<number> {
   return page.evaluate(
     (name) =>
@@ -139,7 +132,6 @@ function previewedSinks(page: Page): Promise<number> {
   )
 }
 
-/** Every tab shows `count` sink previews, the ones mounted before the document arrived. */
 function expectPreviews(tabs: Tab[], count: number): Promise<unknown> {
   return Promise.all(
     tabs.map(({ page }) =>
@@ -317,7 +309,6 @@ function wire(
   to.inputs[0].link = link.id
 }
 
-/** Removes interior `id` and its links from a saved definition, as a deletion and autosave would. */
 function removeInterior(
   definition: (typeof seed)['definitions']['subgraphs'][number],
   id: number,
@@ -631,8 +622,6 @@ test.describe(
       }) => {
         test.setTimeout(90000)
         const doc = hostWithAddedSinks(UPPER_ID, LOWER_ID)
-        // An undo re-appends the restored sink at the end of the live node
-        // list, and autosave keeps that order. The document order differs.
         const saved = structuredClone(seed)
         const nodes = saved.definitions.subgraphs[0].nodes
         nodes.push(...nodes.splice(2, 1))
@@ -723,9 +712,6 @@ test.describe(
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
-      // Load renumbered restored sink 14 to 15 because root node 14 held its
-      // id. The user then deleted interior prompt 10 and root node 14, and
-      // autosave kept 15 without the prompt.
       const RENUMBERED_ID = 15
       const PROMPT_ID = 10
       const saved = structuredClone(seed)
@@ -770,7 +756,6 @@ test.describe(
         )
       try {
         await expectSinks(layout(false))
-        // A fresh host edit to sink 14 lands on the restored sink.
         fresh.broadcast(feedSink(doc, LOWER_ID, 40))
         await expectSinks(layout(true))
       } finally {
