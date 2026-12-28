@@ -6195,6 +6195,11 @@ function joinKey(
 /**
  * The live index of document IO slot `slot`, by name when the document names
  * it, since the canvas may order a definition's IO differently.
+ * The canvas does not take a definition replacement's IO renames, so a
+ * document name the canvas lacks still resolves to the live slot at the same
+ * index when that slot's live name is one the document no longer declares:
+ * the slot was renamed in place. Every link of a frame, surviving or dropped,
+ * is then read against the one live layout.
  */
 function liveIoSlot(
   live: readonly { name: string }[],
@@ -6209,7 +6214,16 @@ function liveIoSlot(
   const declared = documentNames.filter((candidate) => candidate === name)
   // A name declared more than once cannot pick one slot; keep the index.
   if (matches.length > 1 || declared.length > 1) return slot
-  return matches.at(0) ?? -1
+  return matches.at(0) ?? renamedInPlace(live, documentNames, slot)
+}
+
+function renamedInPlace(
+  live: readonly { name: string }[],
+  documentNames: readonly string[],
+  slot: number,
+): number {
+  const liveName = live.at(slot)?.name
+  return liveName === undefined || documentNames.includes(liveName) ? -1 : slot
 }
 
 /**

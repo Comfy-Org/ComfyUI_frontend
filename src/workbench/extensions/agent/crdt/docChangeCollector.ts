@@ -6,6 +6,11 @@ import {
 import * as Y from 'yjs'
 
 import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
+
+import {
   definitionsObserverRoot,
   ioNamesOf,
   readInteriorLink,
@@ -391,7 +396,17 @@ export class DocChangeCollector {
       if (!after?.nodes.has(key)) addKeyed(this.interiorDeletes, id, key)
     if (after) this.collectReplacementAdditions(id, before, after)
     for (const [key, link] of before.links) {
-      if (after?.links.has(key)) continue
+      // A surviving key that now joins other slots leaves the cable of its
+      // previous record on the canvas; it is a delete candidate the applier
+      // keeps when the key still joins it.
+      if (
+        after?.links.has(key) &&
+        !movedLink(link, after.links.get(key), {
+          before: before.io,
+          after: after.io,
+        })
+      )
+        continue
       addKeyed(this.interiorLinkDeletes, id, key)
       if (!link) continue
       // A key can be dropped, reused and dropped again before take(); the
@@ -574,6 +589,36 @@ interface InteriorKeys {
   /** Boundary slot names, so a replacement's dropped records keep their slots. */
   io: DefinitionIoNames
 }
+
+/**
+ * Whether a key's replacement record joins other endpoints or slots. A
+ * boundary slot is the same slot when its name is, or when it sits at the
+ * same index and its old name is gone (renamed in place), so a reorder or
+ * rename alone does not move a link.
+ */
+function movedLink(
+  before: InteriorLink | null,
+  after: InteriorLink | null | undefined,
+  io: { before: DefinitionIoNames; after: DefinitionIoNames },
+): boolean {
+  if (!before || !after) return false
+  if (before.origin !== after.origin || before.target !== after.target)
+    return true
+  const sameSlot = (end: 'origin' | 'target', kind: 'inputs' | 'outputs') => {
+    const boundary = end === 'origin' ? BOUNDARY_INPUT : BOUNDARY_OUTPUT
+    const from = end === 'origin' ? before.originSlot : before.targetSlot
+    const to = end === 'origin' ? after.originSlot : after.targetSlot
+    if (before[end] !== boundary) return from === to
+    const old = io.before[kind].at(from)
+    const next = io.after[kind].at(to)
+    if (old === undefined || next === undefined) return from === to
+    return old === next || (from === to && !io.after[kind].includes(old))
+  }
+  return !sameSlot('origin', 'inputs') || !sameSlot('target', 'outputs')
+}
+
+const BOUNDARY_INPUT = String(SUBGRAPH_INPUT_ID)
+const BOUNDARY_OUTPUT = String(SUBGRAPH_OUTPUT_ID)
 
 function definitionKeys(
   definition: Y.Map<unknown>,

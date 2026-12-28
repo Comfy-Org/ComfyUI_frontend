@@ -1,5 +1,6 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053518707
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765442
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6530120501
 // A peer deletion of a subgraph boundary link, in either direction: a direct
 // boundary input to boundary output pass-through, and an interior origin into
 // a boundary output. Each deletion must leave both boundary slot lists free
@@ -220,6 +221,28 @@ function addOutputLink(def: Definition, link: Link): void {
   const origin = def.nodes.find((n) => n.id === link.origin_id)
   origin?.outputs?.[link.origin_slot].links?.push(link.id)
   def.state.lastLinkId = Math.max(def.state.lastLinkId, link.id)
+}
+
+/**
+ * The seed definition with `seed_out` renamed, its link dropped, and the
+ * primitive's existing sampler-seed link key moved onto the same join: the
+ * collector reports only the dropped key.
+ */
+function renamedSeedOutWithMovedKey(): ExportedSubgraph {
+  const def = structuredClone(definitionOf(boundarySeed()))
+  dropLinks(def, new Set([BOUNDARY_LINK_ID, SEED_LINK_ID]))
+  def.outputs[SEED_OUT].name = 'seed_renamed'
+  addOutputLink(def, toOutput(SEED_LINK_ID, PRIMITIVE_ID, 0, SEED_OUT))
+  return def as unknown as ExportedSubgraph
+}
+
+function samplerSeedLinked(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+    const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+    const seed = sampler.inputs.find((i) => i.name === 'seed')
+    return seed?.link != null && graph.links.has(seed.link)
+  })
 }
 
 interface BoundaryState {
@@ -541,6 +564,105 @@ test.describe(
         })
       } finally {
         await tab.close()
+      }
+    })
+
+    test('a renamed boundary output whose link key moves to an existing key', async ({
+      newIsolatedContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240_000)
+      const saved = boundarySeed()
+      const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, saved, catalog)
+      // The live cable keeps its id; the moved key's old sampler cable goes.
+      const moved: BoundaryState = {
+        ...CONNECTED,
+        primitive: { ...CONNECTED.primitive, links: 1 },
+      }
+      const disconnected: BoundaryState = {
+        ...unfed(moved, 'seed_out'),
+        primitive: { label: 'connect to widget input', type: '*', links: 0 },
+      }
+      let persisted: Seed
+      const tab = await openTab(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      try {
+        await expectState(tab.page, CONNECTED)
+
+        await test.step('a peer renames seed_out and moves a key onto it', async () => {
+          tab.socket.send(host.seedDefinition(renamedSeedOutWithMovedKey()))
+          await expectState(tab.page, moved)
+          await expect.poll(() => samplerSeedLinked(tab.page)).toBe(false)
+        })
+
+        await test.step('the human breaks it and undoes', async () => {
+          await breakOutputLink(tab.page, SEED_OUT)
+          await expect
+            .poll(async () => (await boundaryState(tab.page)).origins.seed_out)
+            .toBeNull()
+          await undo(tab.page)
+          await expectState(tab.page, moved)
+        })
+
+        persisted = await saveAndCapture(tab.page, 'boundary-renamed-survivor')
+
+        await test.step('the host keeps its promoted text widget', async () => {
+          await tab.page.getByTestId(TestIds.breadcrumb.back).click()
+          const hostNode = tab.nodes.getNodeLocator(HOST_ID)
+          await expect(hostNode).toBeVisible()
+          await expect(
+            hostNode.getByRole('textbox', { name: 'text', exact: true }),
+          ).toHaveValue(AGENT_SUBGRAPH_INITIAL_TEXT)
+        })
+      } finally {
+        await tab.close()
+      }
+
+      const def = definitionOf(persisted)
+      expect(def.outputs.map((o) => o.linkIds)).toEqual([
+        [PASS_LINK_ID],
+        [BOUNDARY_LINK_ID],
+        [LATENT_LINK_ID],
+      ])
+      expect(def.links.find((l) => l.id === BOUNDARY_LINK_ID)).toMatchObject({
+        origin_id: PRIMITIVE_ID,
+        target_id: -20,
+        target_slot: SEED_OUT,
+      })
+      expect(def.links.map((l) => l.id)).not.toContain(SEED_LINK_ID)
+
+      const reopened = await openTab(
+        newIsolatedContext,
+        agentFlagEnabled,
+        host,
+        persisted,
+      )
+      try {
+        await test.step('the reopened save keeps the cable', async () => {
+          await expectState(reopened.page, moved)
+          await expect.poll(() => samplerSeedLinked(reopened.page)).toBe(false)
+        })
+
+        await test.step('a later peer disconnect removes it', async () => {
+          reopened.socket.send(
+            host.seedDefinition(
+              (() => {
+                const next = structuredClone(
+                  renamedSeedOutWithMovedKey(),
+                ) as unknown as Definition
+                dropLinks(next, new Set([SEED_LINK_ID]))
+                return next as unknown as ExportedSubgraph
+              })(),
+            ),
+          )
+          await expectState(reopened.page, disconnected)
+        })
+      } finally {
+        await reopened.close()
       }
     })
   },

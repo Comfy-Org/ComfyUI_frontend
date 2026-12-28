@@ -26,6 +26,8 @@ class PipeNode extends LGraphNode {
   }
 }
 
+const PEER = { actor: 'peer', opIds: [] }
+
 type MutableLink = { id: number; target_slot: number }
 type MutableOutput = { name: string; linkIds?: number[] }
 
@@ -243,5 +245,146 @@ describe('LiveGraphApplier over two deferred boundary replacements', () => {
     collector.destroy()
     doc.destroy()
     host.destroy()
+  })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6530120501
+// A replacement renames `first`, drops its link key and moves the existing
+// `second` key onto the same join. The canvas does not take the rename, so
+// the dropped record and the surviving key must resolve on its layout.
+describe('LiveGraphApplier over a renamed output whose survivor key moves', () => {
+  beforeEach(() => {
+    LiteGraph.registerNodeType('Pipe', PipeNode)
+  })
+
+  function followerAtBase() {
+    const live = liveSetup()
+    const { graph, subgraph } = live
+    const [firstId] = subgraph.outputs[0].linkIds
+    const [secondId] = subgraph.outputs[1].linkIds
+    const base = subgraph.asSerialisable()
+    const host = mint(
+      {
+        nodes: [{ id: 10, type: subgraph.id }],
+        links: [],
+        definitions: { subgraphs: [base] },
+      },
+      { types: {} },
+    )
+    const doc = new Y.Doc()
+    const collector = new DocChangeCollector(doc)
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(host))
+    applier.applyChanges(doc, collector.take(), PEER, 'merge')
+    expect(graph.subgraphs.get(subgraph.id)?.links.size).toBe(2)
+    const dispose = () => {
+      collector.destroy()
+      doc.destroy()
+      host.destroy()
+    }
+    return {
+      ...live,
+      firstId,
+      secondId,
+      base,
+      host,
+      doc,
+      collector,
+      applier,
+      dispose,
+    }
+  }
+
+  /** `base` with `first` renamed and its key dropped; `second`'s key moved onto it. */
+  function renamedWithMovedSurvivor(
+    base: ExportedSubgraph,
+    firstId: number,
+    secondId: number,
+  ): ExportedSubgraph {
+    return withoutFirstLink(base, firstId, (outputs, links) => {
+      outputs[0].name = 'renamed'
+      outputs[0].linkIds = [secondId]
+      outputs[1].linkIds = []
+      links[0].target_slot = 0
+    })
+  }
+
+  const sinks = (g: Subgraph) =>
+    g.outputs.map((output) =>
+      output.linkIds.map((id) => {
+        const link = g.links.get(id)
+        return link && [link.origin_id, link.origin_slot]
+      }),
+    )
+
+  it('keeps the cable the moved key now names and drops its old cable', () => {
+    const f = followerAtBase()
+    Y.applyUpdate(
+      f.doc,
+      replace(f.host, renamedWithMovedSurvivor(f.base, f.firstId, f.secondId)),
+    )
+    const changes = f.collector.take()
+    expect(changes.interiorLinkAdds?.get(f.subgraph.id)).toBeUndefined()
+
+    f.applier.applyChanges(f.doc, changes, PEER, 'merge')
+
+    expect(f.subgraph.links.has(f.firstId)).toBe(true)
+    expect(f.subgraph.links.has(f.secondId)).toBe(false)
+    expect(sinks(f.subgraph)).toEqual([[[f.pipe.id, 0]], []])
+
+    const reloaded = new LGraph()
+    reloaded.configure(structuredClone(f.graph.serialize()))
+    const [reloadedSubgraph] = reloaded.subgraphs.values()
+    expect(sinks(reloadedSubgraph)).toEqual([[[f.pipe.id, 0]], []])
+    f.dispose()
+  })
+
+  it('removes the kept cable when a later frame disconnects the moved key', () => {
+    const f = followerAtBase()
+    const renamed = renamedWithMovedSurvivor(f.base, f.firstId, f.secondId)
+    Y.applyUpdate(f.doc, replace(f.host, renamed))
+    f.applier.applyChanges(f.doc, f.collector.take(), PEER, 'merge')
+    expect(f.subgraph.links.has(f.firstId)).toBe(true)
+
+    Y.applyUpdate(f.doc, replace(f.host, withoutLinks(renamed)))
+    f.applier.applyChanges(f.doc, f.collector.take(), PEER, 'merge')
+
+    expect(f.subgraph.links.size).toBe(0)
+    expect(sinks(f.subgraph)).toEqual([[], []])
+    f.dispose()
+  })
+
+  it('still deletes the renamed output cable when no key moves onto it', () => {
+    const f = followerAtBase()
+    const renamedOnly = withoutFirstLink(f.base, f.firstId, (outputs) => {
+      outputs[0].name = 'renamed'
+    })
+    Y.applyUpdate(f.doc, replace(f.host, renamedOnly))
+    f.applier.applyChanges(f.doc, f.collector.take(), PEER, 'merge')
+
+    expect(f.subgraph.links.has(f.firstId)).toBe(false)
+    expect(sinks(f.subgraph)).toEqual([[], [[f.pipe.id, 0]]])
+    f.dispose()
+  })
+
+  it('keeps the cable on the record-less numeric fallback', () => {
+    const f = followerAtBase()
+    Y.applyUpdate(
+      f.doc,
+      replace(f.host, renamedWithMovedSurvivor(f.base, f.firstId, f.secondId)),
+    )
+    const changes = f.collector.take()
+    const recordless = {
+      ...changes,
+      interiorLinkDeletes: new Map([
+        [f.subgraph.id, new Set([String(f.firstId)])],
+      ]),
+      interiorLinkDeleteRecords: new Map(),
+    }
+
+    f.applier.applyChanges(f.doc, recordless, PEER, 'merge')
+
+    expect(f.subgraph.links.has(f.firstId)).toBe(true)
+    f.dispose()
   })
 })
