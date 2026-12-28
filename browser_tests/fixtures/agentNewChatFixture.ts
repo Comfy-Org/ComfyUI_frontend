@@ -1,11 +1,13 @@
 import type { AgentThreadListResponse } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest } from '@e2e/fixtures/agentConversationFixture'
 import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 import type { Page, Request, Response, Route } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { zAgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -14,6 +16,90 @@ const NEW_CHAT_TURN_ID = '9f1d3b5c-7a2e-4c68-8d41-6e0a2b4c8d55'
 const FRESH_WORKFLOW_ID = 'c2d4e6f8-0a1b-4c3d-9e5f-7a8b9c0d1e2f'
 const MESSAGES_PATH = /\/api\/agent\/threads\/([^/]+)\/messages$/
 const SETTLE_PASSES = 10
+
+function completeNewChat(
+  harness: AgentConversationHarness,
+  reply: string,
+): void {
+  harness.sendAssistantReply(NEW_CHAT_THREAD_ID, NEW_CHAT_TURN_ID, reply)
+}
+
+export const returnToChatConversationCase = 'agent-rec-three-sequential-adds'
+
+type PrepareWorkflow = (harness: AgentConversationHarness) => Promise<void>
+
+const unsavedTab: PrepareWorkflow = async () => {}
+const savedTab: PrepareWorkflow = async (harness) => {
+  await harness.persistSavedWorkflow()
+  await harness.topbar.saveWorkflowAs('Unsaved Workflow')
+}
+
+type Step = (
+  harness: AgentConversationHarness,
+  tabName: string,
+) => Promise<void>
+const sameTab: Step = async () => {}
+const newTab: Step = async ({ topbar }, tabName) => {
+  await topbar.openBlankWorkflows(1)
+  await expect
+    .poll(async () => (await topbar.getActiveTabName()).trim())
+    .not.toBe(tabName)
+}
+
+type FillChat = (
+  harness: AgentConversationHarness,
+  postedCount: () => number,
+) => Promise<void>
+const leaveEmpty: FillChat = async () => {}
+const sendInNewChat: FillChat = async (harness, postedCount) => {
+  const { panel } = harness
+  const prompt = 'Second chat request'
+  await panel.getByRole('textbox').fill(prompt)
+  const accepted = panel.page().waitForResponse((response) => {
+    return (
+      isTurnAck(response) &&
+      zAgentPostMessageRequest.parse(response.request().postDataJSON())
+        .content === prompt
+    )
+  })
+  await panel.getByRole('button', { name: enMessages.agent.send }).click()
+  await expect(panel.getByTestId('user-message-bubble')).toHaveText([prompt])
+  const response = await accepted
+  expect(response.status()).toBe(202)
+  expect(await response.finished()).toBeNull()
+  await expect.poll(postedCount).toBe(2)
+  await expect(panel.getByTestId('pending-send-spinner')).toHaveCount(0)
+  const answer = 'Second chat reply'
+  completeNewChat(harness, answer)
+  const reply = panel.getByTestId('markdown-stream')
+  await expect(reply).toBeVisible()
+  await expect(reply).toHaveText(answer)
+  await harness.waitForTurnComplete()
+}
+
+const workflows = [
+  { label: 'unsaved tab', prepare: unsavedTab },
+  { label: 'saved tab', prepare: savedTab },
+]
+const places = [
+  { label: 'same tab', open: sameTab },
+  { label: 'new tab', open: newTab },
+]
+const newChats = [
+  { label: 'new chat left empty', fill: leaveEmpty, sends: 1 },
+  { label: 'new chat sent', fill: sendInNewChat, sends: 2 },
+]
+export const returnToChatCases = workflows.flatMap((workflow) =>
+  places.flatMap((place) =>
+    newChats.map((newChat) => ({
+      name: `${workflow.label}, ${place.label}, ${newChat.label}`,
+      prepare: workflow.prepare,
+      open: place.open,
+      fill: newChat.fill,
+      sends: newChat.sends,
+    })),
+  ),
+)
 
 interface PostedTurn {
   threadId: string

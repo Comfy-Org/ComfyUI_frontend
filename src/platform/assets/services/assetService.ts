@@ -37,6 +37,10 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { st } from '@/i18n'
 import { ASSETS_SEED_FAST_COMPLETE_EVENT } from '@/platform/assets/constants/assetEvents'
 import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
+import {
+  LOAD_VAE_NODE,
+  VAE_APPROX_FOLDER,
+} from '@/platform/assets/utils/loadVaeModels'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
 import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
@@ -65,6 +69,7 @@ export interface WorkspaceLibraryModels {
 
 interface AssetRequestOptions extends PaginationOptions {
   includeTags: string[]
+  anyTags?: string[]
   excludeTags?: string[]
   includePublic?: boolean
   workspaceLibrary?: boolean
@@ -323,6 +328,7 @@ function createAssetService() {
   ): Promise<AssetResponse> {
     const {
       includeTags,
+      anyTags,
       excludeTags = DEFAULT_EXCLUDED_ASSET_TAGS,
       limit = DEFAULT_LIMIT,
       offset,
@@ -340,6 +346,7 @@ function createAssetService() {
       limit: limit.toString(),
       ...cappedTotalParams(),
     })
+    if (anyTags) queryParams.set('tags_any', anyTags.join(','))
     if (normalizedExcludeTags.length > 0) {
       queryParams.set('exclude_tags', normalizedExcludeTags.join(','))
     }
@@ -640,9 +647,11 @@ function createAssetService() {
       return EMPTY_PAGE
     }
 
+    const listsVideoTaes = nodeType === LOAD_VAE_NODE
     return await handleAssetRequest(
       {
-        includeTags: [MODELS_TAG, category],
+        includeTags: listsVideoTaes ? [MODELS_TAG] : [MODELS_TAG, category],
+        anyTags: listsVideoTaes ? [category, VAE_APPROX_FOLDER] : undefined,
         limit,
         offset,
         after,

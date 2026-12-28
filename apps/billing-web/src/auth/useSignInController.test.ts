@@ -1,8 +1,12 @@
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { AccountUser } from '@comfyorg/account-core/session'
+import { ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { useSignInController } from '@/auth/useSignInController'
+import {
+  sessionClientPort,
+  useSignInController,
+} from '@/auth/useSignInController'
 import { bindEntryWorkspace } from '@/entry/workspaceBinding'
 
 const h = vi.hoisted(() => ({
@@ -44,7 +48,7 @@ beforeEach(() => {
   sessionStorage.clear()
   h.resolveIdentity.mockReset()
   h.ensureFresh.mockClear()
-  if (h.user) h.user.value = null
+  h.user = ref<AccountUser | null>(null)
 })
 
 describe('useSignInController identity availability', () => {
@@ -111,5 +115,52 @@ describe('mint workspace targeting', () => {
     expect(h.ensureFresh).toHaveBeenCalledWith(undefined, {
       workspaceId: 'ws-b',
     })
+  })
+
+  it('re-establishes a binding that changes during an interactive mint', async () => {
+    let finishFirst!: (result: { status: 'ok' }) => void
+    h.ensureFresh
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = resolve)),
+      )
+      .mockResolvedValueOnce({ status: 'ok' })
+    bindEntryWorkspace('ws-a')
+    const user = (await makeIdentity().signInWithGoogle()).user
+    h.user!.value = user
+
+    const establishing = sessionClientPort().establish(user)
+    await vi.waitFor(() => expect(h.ensureFresh).toHaveBeenCalledOnce())
+    bindEntryWorkspace('ws-b')
+    finishFirst({ status: 'ok' })
+
+    await expect(establishing).resolves.toEqual({ status: 'ok' })
+    expect(h.ensureFresh).toHaveBeenNthCalledWith(1, user, {
+      workspaceId: 'ws-a',
+    })
+    expect(h.ensureFresh).toHaveBeenNthCalledWith(2, user, {
+      workspaceId: 'ws-b',
+    })
+  })
+
+  it('does not retry a rebound mint after the requested user signs out', async () => {
+    let finishFirst!: (result: { status: 'ok' }) => void
+    h.ensureFresh.mockImplementationOnce(
+      () => new Promise((resolve) => (finishFirst = resolve)),
+    )
+    bindEntryWorkspace('ws-a')
+    const user = (await makeIdentity().signInWithGoogle()).user
+    h.user!.value = user
+
+    const establishing = sessionClientPort().establish(user)
+    await vi.waitFor(() => expect(h.ensureFresh).toHaveBeenCalledOnce())
+    bindEntryWorkspace('ws-b')
+    h.user!.value = null
+    finishFirst({ status: 'ok' })
+
+    await expect(establishing).resolves.toEqual({
+      status: 'error',
+      code: 'NOT_AUTHENTICATED',
+    })
+    expect(h.ensureFresh).toHaveBeenCalledOnce()
   })
 })

@@ -36,6 +36,7 @@ import {
 import { PERSIST_DEBOUNCE_MS } from '@/platform/workflow/persistence/base/draftTypes'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import {
+  allowNextSignOutDraftCleanup,
   clearAllWorkspaceStorage,
   clearUnscopedAgentStorage,
   clearUnscopedDraftStorage,
@@ -311,6 +312,7 @@ export function useWorkflowPersistenceV2() {
   })
   onUserResolved((user) => {
     if (!isCloud) return
+    allowNextSignOutDraftCleanup()
     void clearAfterNewUserCheck(clearUnscopedDraftStorage)
     clearUnscopedAgentStorage()
     stopPendingWorkspaceReadinessWatcher()

@@ -123,6 +123,29 @@ describe('extension loading', () => {
       expect(reportError).not.toHaveBeenCalled()
     })
 
+    it('does not hold startup open on rollback-alias persistence', async () => {
+      window.history.replaceState(null, '', '/?safe')
+      captureSafeExtensionBoot()
+      useSettingStore().$patch({
+        settingValues: {
+          'Comfy.Extension.DisabledPacks': ['/extensions/pack-a/'],
+        },
+      })
+      vi.spyOn(api, 'getExtensions').mockResolvedValue([
+        '/extensions/pack-a@v1-0123456789abcdef0123456789abcdef/main.js',
+      ])
+      let finishWrite!: (response: Response) => void
+      vi.spyOn(api, 'storeSetting').mockImplementation(
+        () => new Promise<Response>((resolve) => (finishWrite = resolve)),
+      )
+
+      await loadExtensions()
+
+      expect(useExtensionStore().isCoreExtension('core.test')).toBe(true)
+      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledOnce())
+      finishWrite(new Response())
+    })
+
     it('skips core extensions', async () => {
       vi.spyOn(api, 'getExtensions').mockResolvedValue([
         '/extensions/core/foo.js',

@@ -13,6 +13,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCoreCommands } from '@/composables/useCoreCommands'
@@ -31,6 +32,7 @@ import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStor
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -49,6 +51,11 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { useModelStore } from '@/stores/modelStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
+import {
+  PENDING_EXPORT_WAIT_MS,
+  recordUnsyncedHumanOps,
+} from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 vi.mock(import('@/core/graph/subgraph/promotionUtils'), { spy: true })
 
@@ -930,6 +937,117 @@ describe('useCoreCommands', () => {
   describe('Workflow lifecycle commands', () => {
     const findCmd = (id: string) =>
       useCoreCommands().find((cmd) => cmd.id === id)!
+
+    it('allows a metadata-free image while the active workflow has pending edits', async () => {
+      const bindings = useAgentWorkflowTabBindingStore()
+      vi.spyOn(bindings, 'documentWorkflowIdFor').mockReturnValue('a')
+      vi.spyOn(bindings, 'matchesWorkflow').mockReturnValue(true)
+      mockWorkflowStore.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+        path: 'a.json',
+      })
+      recordUnsyncedHumanOps('export', [], ['a'])
+      try {
+        await findCmd('Comfy.ExportWorkflowImage').function({
+          embedWorkflow: false,
+        })
+        expect(useWorkflowService().exportWorkflowImage).toHaveBeenCalledWith(
+          expect.objectContaining({ embedWorkflow: false }),
+        )
+      } finally {
+        recordUnsyncedHumanOps('export', [], [])
+      }
+    })
+
+    it.for([
+      { id: 'Comfy.ExportWorkflow', method: 'exportWorkflow' },
+      { id: 'Comfy.ExportWorkflowAPI', method: 'exportWorkflow' },
+      { id: 'Comfy.ExportWorkflowImage', method: 'exportWorkflowImage' },
+    ] as const)(
+      '$id exports another workflow immediately and the edited workflow after confirmation',
+      async ({ id, method }) => {
+        const bindings = useAgentWorkflowTabBindingStore()
+        vi.spyOn(bindings, 'documentWorkflowIdFor').mockImplementation((path) =>
+          path === 'a.json' ? 'a' : 'b',
+        )
+        vi.spyOn(bindings, 'matchesWorkflow').mockReturnValue(true)
+        const command = findCmd(id)
+        const download = useWorkflowService()[method]
+        const a = fromPartial<LoadedComfyWorkflow>({ path: 'a.json' })
+        recordUnsyncedHumanOps('export', [], ['a'])
+        try {
+          mockWorkflowStore.activeWorkflow = a
+          await command.function()
+          expect(download).not.toHaveBeenCalled()
+          mockWorkflowStore.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+            path: 'b.json',
+          })
+          await command.function()
+          expect(download).toHaveBeenCalledTimes(1)
+        } finally {
+          recordUnsyncedHumanOps('export', [], [])
+        }
+        mockWorkflowStore.activeWorkflow = a
+        await command.function()
+        expect(download).toHaveBeenCalledTimes(2)
+      },
+    )
+
+    it('holds the Save As original, not the copy, for its pending edits', async () => {
+      const sourcePath = 'workflows/original.json'
+      const copyPath = 'workflows/copy.json'
+      const store = useWorkflowStore()
+      const bindings = useAgentWorkflowTabBindingStore()
+      const source = new ComfyWorkflow({
+        path: sourcePath,
+        modified: 1,
+        size: 1,
+      })
+      source.originalContent = JSON.stringify({ id: 'graph-a', nodes: [] })
+      const copy = new ComfyWorkflow({ path: copyPath, modified: 1, size: 1 })
+      copy.originalContent = JSON.stringify({ id: 'graph-b', nodes: [] })
+      store.attachWorkflow(source, 0)
+      await nextTick()
+      bindings.bind('wf-source', sourcePath)
+      store.attachWorkflow(copy, 1)
+      await nextTick()
+      store.reportSavedAs(source, copy)
+      await nextTick()
+      const download = useWorkflowService().exportWorkflow
+      const command = findCmd('Comfy.ExportWorkflow')
+      recordUnsyncedHumanOps('export', [], ['wf-source'])
+      try {
+        mockWorkflowStore.activeWorkflow = source as LoadedComfyWorkflow
+        await command.function()
+        expect(download).not.toHaveBeenCalled()
+        mockWorkflowStore.activeWorkflow = copy as LoadedComfyWorkflow
+        await command.function()
+        expect(download).toHaveBeenCalledTimes(1)
+      } finally {
+        recordUnsyncedHumanOps('export', [], [])
+      }
+    })
+
+    it('exports once a pending edit has waited past the limit, e.g. a dropped connection', async () => {
+      vi.useFakeTimers()
+      const bindings = useAgentWorkflowTabBindingStore()
+      vi.spyOn(bindings, 'documentWorkflowIdFor').mockReturnValue('a')
+      vi.spyOn(bindings, 'matchesWorkflow').mockReturnValue(true)
+      mockWorkflowStore.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+        path: 'a.json',
+      })
+      const download = useWorkflowService().exportWorkflow
+      recordUnsyncedHumanOps('export', [], ['a'])
+      try {
+        await findCmd('Comfy.ExportWorkflow').function()
+        expect(download).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(PENDING_EXPORT_WAIT_MS)
+        await findCmd('Comfy.ExportWorkflow').function()
+        expect(download).toHaveBeenCalledTimes(1)
+      } finally {
+        recordUnsyncedHumanOps('export', [], [])
+        vi.useRealTimers()
+      }
+    })
 
     it('Comfy.OpenClipspace delegates to app.openClipspace', async () => {
       await findCmd('Comfy.OpenClipspace').function()

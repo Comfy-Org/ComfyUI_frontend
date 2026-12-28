@@ -22,7 +22,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import type { TurnOrigin, WorkflowTurnContext } from './useAgentSession'
 
 type WorkflowContextResolver = {
-  cloudIdFor(workflow: ComfyWorkflow): string | undefined
+  ownCloudIdFor(workflow: ComfyWorkflow): string | undefined
   cloudIdAmbiguous(workflow: ComfyWorkflow): boolean
   boundOrOpenWorkflowFor(workflowId: string): ComfyWorkflow | null
 }
@@ -36,6 +36,12 @@ interface AgentWorkflowContextOptions {
   resolver: WorkflowContextResolver
   boundWorkflowId: () => string | null
   crdtStatus: () => WorkflowContextCrdtStatus
+  /**
+   * The document sequence the live canvas of `documentId` reflects, or null
+   * when the follower cannot vouch for one (not bound to it, baseline not yet
+   * integrated, or the canvas may be stale).
+   */
+  appliedDocSequence: (documentId: string) => number | null
 }
 
 /** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
@@ -57,12 +63,13 @@ export function useAgentWorkflowContext({
   resolver,
   boundWorkflowId,
   crdtStatus,
+  appliedDocSequence,
 }: AgentWorkflowContextOptions) {
   const agentPanelStore = useAgentPanelStore()
   const workflowStore = useWorkflowStore()
   const bindingStore = useAgentWorkflowTabBindingStore()
   const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
-  const { cloudIdFor, cloudIdAmbiguous, boundOrOpenWorkflowFor } = resolver
+  const { ownCloudIdFor, cloudIdAmbiguous, boundOrOpenWorkflowFor } = resolver
 
   const detached = computed(() => selectedTarget.value === null)
 
@@ -82,7 +89,7 @@ export function useAgentWorkflowContext({
     if (origin === undefined && detached.value) return undefined
     const target = originWorkflow(origin)
     if (!target) return undefined
-    const id = cloudIdFor(target)
+    const id = ownCloudIdFor(target)
     const pinned = {
       tabPath: target.path,
       tabInstanceId: target.instanceId,
@@ -94,9 +101,16 @@ export function useAgentWorkflowContext({
   }
 
   function serializedCanvas(target: ComfyWorkflow) {
-    if (target.path === workflowStore.activeWorkflow?.path)
-      target.changeTracker?.prepareForSave()
-    return target.activeState
+    return captureCanvas(target).content
+  }
+
+  /** `captured` is true only when `content` was refreshed from the live canvas. */
+  function captureCanvas(target: ComfyWorkflow) {
+    const captured =
+      target.path === workflowStore.activeWorkflow?.path
+        ? (target.changeTracker?.prepareForSave() ?? false)
+        : false
+    return { content: target.activeState, captured }
   }
 
   function ambiguousTarget(origin?: TurnOrigin): boolean {
@@ -155,14 +169,24 @@ export function useAgentWorkflowContext({
     if (origin === undefined && detached.value) return undefined
     const target = originWorkflow(origin)
     if (!target) return undefined
-    const documentId = cloudIdFor(target)
+    const documentId = ownCloudIdFor(target)
     if (canvasMissedDocumentFrames(documentId)) {
       if (target.activeState) reportWithheldDraft(documentId)
       return undefined
     }
-    const content = serializedCanvas(target)
+    const { content, captured } = captureCanvas(target)
     if (!content) return undefined
-    return { content }
+    // The sequence vouches for the live canvas the follower projects onto, so
+    // it rides along only when this draft is that canvas, refreshed just now.
+    // A skipped capture (open change transaction, restore) or another tab with
+    // the same cloud id would pair stale content with a newer sequence.
+    const docSeq =
+      documentId !== undefined &&
+      captured &&
+      boundOrOpenWorkflowFor(documentId) === target
+        ? appliedDocSequence(documentId)
+        : null
+    return docSeq === null ? { content } : { content, doc_seq: docSeq }
   }
 
   function canvasFor(workflowId: string): Record<string, unknown> | null {
@@ -185,7 +209,8 @@ export function useAgentWorkflowContext({
   }
 
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
-    return bindingStore.workflowIdForGraph(rootGraph) ?? null
+    const id = bindingStore.workflowIdForGraph(rootGraph)
+    return id === undefined || bindingStore.followsSaveAs(id) ? null : id
   }
 
   function tabAt(

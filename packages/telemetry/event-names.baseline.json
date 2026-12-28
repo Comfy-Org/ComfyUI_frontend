@@ -205,6 +205,7 @@
     "TelemetryEvents.LINK_DEDUP_DROP": "app:link_dedup_drop",
     "TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN": "app:version_update_surface_shown",
     "TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED": "app:version_update_surface_resolved",
+    "TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED": "app:message_lifecycle_recorded",
     "TelemetryEvents.PAGE_VIEW": "app:page_view",
     "TelemetryEvents.FETCH_TIMEOUT": "app:fetch_timeout",
     "TelemetryEvents.FETCH_STATUS_RETRY": "app:fetch_status_retry",

@@ -2965,6 +2965,16 @@
       "count": 1
     }
   },
+  "src/platform/bootstrap/bootstrapStore.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/bootstrap/bootstrapTracer.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
   "src/platform/cloud/notification/composables/useDesktopCloudNotification.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -3334,14 +3344,6 @@
       "count": 1
     }
   },
-  "src/platform/settings/settingStore.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
   "src/platform/skills/api/skillsApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
@@ -3384,11 +3386,6 @@
   "src/platform/telemetry/imageFailureDiagnostics.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
-    }
-  },
-  "src/platform/telemetry/perf/bootstrapTracer.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider.test.ts": {
@@ -4499,11 +4496,6 @@
       "count": 1
     }
   },
-  "src/stores/bootstrapStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/stores/dialogStore.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
@@ -4841,11 +4833,6 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/composables/agent/useAgentSubmissionPrerequisites.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 11
@@ -4935,11 +4922,6 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/docOpMinter.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/workbench/extensions/agent/crdt/layoutFollowerBridge.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -5022,11 +5004,6 @@
     },
     "vitest/no-conditional-expect": {
       "count": 5
-    }
-  },
-  "src/workbench/extensions/agent/services/agent/agentAuth.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
     }
   },
   "src/workbench/extensions/agent/services/agent/agentEventSource.test.ts": {
@@ -5202,7 +5179,7 @@
       "count": 1
     }
   },
-  "tools/ci/src/cicd/sanitize-fork-storybook-artifact.test.ts": {
+  "tools/ci/src/cicd/sanitize-fork-pages-artifact.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }

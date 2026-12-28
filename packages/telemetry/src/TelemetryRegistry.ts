@@ -73,6 +73,7 @@ import type {
   HelpCenterOpenedMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   HelpResourceClickedMetadata,
   ImageLoadFailureMetadata,
   InAppSurveyEvent,
@@ -537,6 +538,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   ): void {
     this.dispatch((provider) =>
       provider.trackVersionUpdateSurfaceResolved?.(metadata),
+    )
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackMessageLifecycleRecorded?.(metadata),
     )
   }
 

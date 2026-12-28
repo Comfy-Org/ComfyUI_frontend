@@ -1,3 +1,5 @@
+import type { BillingProfileSessionRequest } from '@comfyorg/ingest-types'
+import { zBillingAddressStatus } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { BillingAddressSessionFailure } from '@comfyorg/telemetry/types'
 import { z } from 'zod'
@@ -6,15 +8,8 @@ import { api } from '@/scripts/api'
 
 import type { BillingAddressRead } from './billingAddressCorrection'
 
-const zAddressStatusBody = z.object({
+const zAddressStatusBody = zBillingAddressStatus.extend({
   workspace_id: z.string().min(1),
-  status: z.enum([
-    'correction_required',
-    'verified',
-    'not_required',
-    'unconfirmed',
-  ]),
-  skipped_reload_id: z.string().min(1).optional(),
 })
 
 const zProfileSessionBody = z.object({ url: z.url() })
@@ -112,7 +107,7 @@ export const httpBillingAddressPort: BillingAddressPort = {
           workspace_id: workspaceId,
           return_url: returnUrl,
           skipped_reload_id: skippedReloadId,
-        }),
+        } satisfies BillingProfileSessionRequest),
       })
       const session = parseBillingProfileSession(
         response.status,

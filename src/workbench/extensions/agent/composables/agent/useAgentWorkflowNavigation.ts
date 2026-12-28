@@ -77,6 +77,7 @@ type WorkflowNavigationResolver = Pick<
   ReturnType<typeof useAgentWorkflowResolver>,
   | 'cloudIdFor'
   | 'storedWorkflowFor'
+  | 'storedDocumentWorkflowFor'
   | 'openWorkflowFor'
   | 'boundOrOpenWorkflowFor'
   | 'refreshCloudWorkflowIds'
@@ -157,6 +158,7 @@ export function useAgentWorkflowNavigation({
   const {
     cloudIdFor,
     storedWorkflowFor,
+    storedDocumentWorkflowFor,
     openWorkflowFor,
     boundOrOpenWorkflowFor,
     refreshCloudWorkflowIds,
@@ -348,6 +350,22 @@ export function useAgentWorkflowNavigation({
     activeTabsDisposed = true
   }
 
+  /**
+   * A Save As copy keeps its source's chat under the source's ID. Binding the
+   * copy's own ID to that path would drop the record that carries the chat.
+   */
+  function carriesSaveAsChat(tab: ComfyWorkflow, workflowId: string): boolean {
+    const carrier = bindingStore.saveAsCarrierFor(tab)
+    return carrier !== undefined && carrier !== workflowId
+  }
+
+  /** Binds `workflowId` to `tab`, or routes it there when a Save As copy carries the chat. */
+  function bindOrRouteCopy(workflowId: string, tab: ComfyWorkflow): void {
+    if (carriesSaveAsChat(tab, workflowId))
+      bindingStore.routeSaveAsCopy(tab, workflowId)
+    else bindingStore.bind(workflowId, tab.path)
+  }
+
   async function navigateToReferenceWorkflow(
     workflowId: string,
   ): Promise<void> {
@@ -358,13 +376,14 @@ export function useAgentWorkflowNavigation({
           refreshCloudWorkflowIds(),
           workflowStore.syncWorkflows(),
         ])
-        target = storedWorkflowFor(workflowId)
+        target = storedDocumentWorkflowFor(workflowId)
       }
       if (target === null || !(await workflowService.openWorkflow(target))) {
         warnWorkflowUnavailable()
         return
       }
-      bindingStore.bind(workflowId, target.path)
+      if (!bindingStore.followsSaveAs(workflowId))
+        bindOrRouteCopy(workflowId, target)
     } catch {
       warnWorkflowUnavailable()
     }
@@ -485,7 +504,7 @@ export function useAgentWorkflowNavigation({
     }
     await applyAnnouncedTabName(bound, data.name)
     if (stale()) return false
-    bindingStore.bind(data.workflow_id, bound.path)
+    bindOrRouteCopy(data.workflow_id, bound)
     showTurnOn(bound)
     if (ownsSession()) {
       takeTarget(bound)

@@ -191,6 +191,22 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards in-app survey answers as PostHog survey properties', () => {
+    new HostTelemetrySink().trackInAppSurvey('sent', {
+      surveyId: 'agent-panel-nps',
+      responses: { score: '9', reason: 'fast fixes' },
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.IN_APP_SURVEY_SENT,
+      withBuild({
+        $survey_response_score: '9',
+        $survey_response_reason: 'fast fixes',
+        $survey_id: 'agent-panel-nps',
+      }),
+    )
+  })
+
   it('forwards resubscribe click telemetry to the host bridge', () => {
     new HostTelemetrySink().trackResubscribeClicked({
       source: 'pricing_dialog',
@@ -1006,6 +1022,27 @@ describe('HostTelemetrySink', () => {
         workspace_id: 'ws-paused',
         can_manage_billing: false,
         renewal_invoice_available: true,
+      }),
+    )
+  })
+
+  it('forwards pushed-message lifecycle steps to the host bridge', () => {
+    new HostTelemetrySink().trackMessageLifecycleRecorded({
+      message_id: 'whats_new:0.50.0',
+      message_version: 1,
+      kind: 'expired',
+      attempt_id: 'attempt-1',
+      reason: 'stopped',
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED,
+      withBuild({
+        message_id: 'whats_new:0.50.0',
+        message_version: 1,
+        kind: 'expired',
+        attempt_id: 'attempt-1',
+        reason: 'stopped',
       }),
     )
   })

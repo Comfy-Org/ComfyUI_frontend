@@ -474,6 +474,15 @@ describe('a billing handoff tab', () => {
       query: 'intent=subscription',
       fullPath: '/v1/subscription?product=comfyui&return_to=platform_billing',
     },
+    {
+      query: 'intent=subscription&correlation_id=journey-1&utm_source=comfyui',
+      fullPath:
+        '/v1/subscription?product=comfyui&return_to=platform_billing&correlation_id=journey-1',
+    },
+    {
+      query: 'intent=subscription&correlation_id=not%20an%20id',
+      fullPath: '/v1/subscription?product=comfyui&return_to=platform_billing',
+    },
     { query: 'intent=checkout', fullPath: '/' },
     { query: 'intent=checkout&plan=', fullPath: '/' },
     { query: 'intent=checkout&plan=a&plan=b', fullPath: '/' },

@@ -81,9 +81,16 @@ import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { createToastId } from '@/types/toastId'
 import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
 import { getAllNonIoNodesInSubgraph } from '@/utils/graphTraversalUtil'
+import {
+  PENDING_EXPORT_WAIT_MS,
+  hasPendingHumanOps,
+} from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
+const pendingExportToastId = createToastId()
 const moveSelectedNodesVersionAdded = '1.22.2'
 let onboardingReplayInProgress: Promise<void> | undefined
 
@@ -113,6 +120,26 @@ export function useCoreCommands(): ComfyCommand[] {
   const { getSelectedNodes, getSelectedNodesShallow, toggleSelectedNodesMode } =
     useSelectedLiteGraphItems()
   const getTracker = () => workflowStore.activeWorkflow?.changeTracker
+
+  const warnIfExportPending = () => {
+    const workflow = workflowStore.activeWorkflow
+    if (!workflow) return false
+    const bindings = useAgentWorkflowTabBindingStore()
+    const id = bindings.documentWorkflowIdFor(workflow.path)
+    if (
+      !id ||
+      !hasPendingHumanOps(id) ||
+      !bindings.matchesWorkflow(id, workflow)
+    ) {
+      toast.dismiss(pendingExportToastId)
+      return false
+    }
+    toast.warning(t('workflowService.pendingAgentExport'), {
+      id: pendingExportToastId,
+      duration: PENDING_EXPORT_WAIT_MS,
+    })
+    return true
+  }
 
   const moveSelectedNodes = (
     positionUpdater: (pos: Point, gridSize: number) => Point,
@@ -240,6 +267,7 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Export',
       category: 'essentials' as const,
       function: async () => {
+        if (warnIfExportPending()) return
         await workflowService.exportWorkflow('workflow', 'workflow')
       },
     },
@@ -249,6 +277,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Export Workflow (API Format)',
       menubarLabel: 'Export (API)',
       function: async () => {
+        if (warnIfExportPending()) return
         await workflowService.exportWorkflow('workflow_api', 'output')
       },
     },
@@ -258,6 +287,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Export Workflow Image',
       menubarLabel: 'Export (Workflow Image)',
       function: async (metadata?: Record<string, unknown>) => {
+        if (metadata?.embedWorkflow !== false && warnIfExportPending()) return
         await workflowService.exportWorkflowImage({
           filename: 'workflow',
           renderImage: () => renderWorkflowImage(useApp().canvas),

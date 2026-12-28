@@ -24,7 +24,7 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 const billingContext = useBillingContext()
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'),
 )
@@ -101,8 +101,12 @@ function openPanel() {
   return store
 }
 
-function renderPanel() {
+function renderPanel(props?: {
+  hasOpaqueNeighbor?: boolean
+  dockSide?: 'left' | 'right'
+}) {
   return render(DockedAgentPanel, {
+    props,
     global: { plugins: [i18n] },
   })
 }
@@ -315,6 +319,189 @@ describe('DockedAgentPanel', () => {
     await fireEvent(handle, new Event('lostpointercapture'))
     await user.pointer({ coords: { x: 800, y: 10 } })
     expect(store.width).toBe(420)
+  })
+
+  it('places the resize handle on the right edge and widens rightward when docked on the left', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 1920
+    const store = openPanel()
+    const user = userEvent.setup()
+    renderPanel({ dockSide: 'left' })
+
+    const panel = screen.getByTestId('docked-agent-panel')
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    expect(panel).toHaveAttribute('data-dock-side', 'left')
+    expect(handle).toHaveAttribute('data-handle-side', 'right')
+    expect(handle).toHaveClass('right-0')
+
+    handle.setPointerCapture = () => {}
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 600, y: 10 },
+    })
+    await user.pointer({ coords: { x: 660, y: 10 } })
+    expect(store.width).toBe(480)
+
+    await user.pointer({ coords: { x: 2000, y: 10 } })
+    expect(store.width).toBe(960)
+
+    await user.pointer({ coords: { x: 0, y: 10 } })
+    expect(store.width).toBe(420)
+  })
+
+  it.for([
+    { dockSide: 'right', dragToX: 0 },
+    { dockSide: 'left', dragToX: 1440 },
+  ] as const)(
+    'caps pointer drag below the overlay threshold when docked on the $dockSide so the resize handle survives close and reopen',
+    async ({ dockSide, dragToX }) => {
+      const realInnerWidth = window.innerWidth
+      onTestFinished(() => {
+        window.innerWidth = realInnerWidth
+      })
+      window.innerWidth = 1440
+      const store = openPanel()
+      store.setReservedWorkspaceWidth(610)
+      const user = userEvent.setup()
+      renderPanel({ dockSide })
+
+      const handle = screen.getByTestId('agent-panel-resize-handle')
+      handle.setPointerCapture = () => {}
+
+      await user.pointer({
+        keys: '[MouseLeft>]',
+        target: handle,
+        coords: { x: 700, y: 10 },
+      })
+      await user.pointer({
+        coords: { x: dragToX, y: 10 },
+      })
+
+      expect(store.width).toBe(670)
+      expect(store.isOverlay).toBe(false)
+      expect(screen.getByTestId('agent-panel-resize-handle')).toBeVisible()
+
+      await user.pointer({ keys: '[/MouseLeft]' })
+
+      store.close('topbar_button')
+      await nextTick()
+      store.open('topbar_button')
+      await nextTick()
+
+      expect(store.isOverlay).toBe(false)
+      expect(store.width).toBe(670)
+      expect(screen.getByTestId('agent-panel-resize-handle')).toBeVisible()
+    },
+  )
+
+  it('keeps displayed width and drag limit aligned when properties opens after widening agent', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 1440
+    const store = openPanel()
+    store.setReservedWorkspaceWidth(369)
+    store.setWidth(800)
+    const user = userEvent.setup()
+    renderPanel({ dockSide: 'right' })
+
+    expect(store.width).toBe(800)
+
+    store.setReservedWorkspaceWidth(610)
+    await nextTick()
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    handle.setPointerCapture = () => {}
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 700, y: 10 },
+    })
+    await user.pointer({ coords: { x: 699, y: 10 } })
+    await user.pointer({ keys: '[/MouseLeft]' })
+
+    expect(store.width).toBe(670)
+
+    store.setReservedWorkspaceWidth(369)
+    await nextTick()
+    expect(store.width).toBe(800)
+
+    store.setReservedWorkspaceWidth(610)
+    await nextTick()
+    expect(store.width).toBe(670)
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 700, y: 10 },
+    })
+    await user.pointer({ coords: { x: 720, y: 10 } })
+    await user.pointer({ keys: '[/MouseLeft]' })
+
+    expect(store.width).toBe(650)
+  })
+
+  it('stops a drag at the canvas floor at 700px when no outer side panel is open', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 700
+    const store = openPanel()
+    store.setReservedWorkspaceWidth(56)
+    const user = userEvent.setup()
+    renderPanel()
+
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    handle.setPointerCapture = () => {}
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 280, y: 10 },
+    })
+    await user.pointer({ coords: { x: 0, y: 10 } })
+
+    expect(store.isOverlay).toBe(false)
+    expect(store.width).toBe(700 - 56 - 160)
+    expect(screen.getByTestId('docked-agent-panel')).not.toHaveClass('fixed')
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
+    ).toBe(`${700 - 56 - 160}px`)
+  })
+
+  it('anchors overlay to the left and publishes zero right workspace inset when docked on the left', async () => {
+    const store = openPanel()
+    const { rerender } = renderPanel({ dockSide: 'left' })
+
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
+    ).toBe('0px')
+
+    await rerender({ dockSide: 'right' })
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
+    ).toBe(`${store.width}px`)
+
+    await rerender({ dockSide: 'left' })
+    window.innerWidth = 400
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+
+    const panel = screen.getByTestId('docked-agent-panel')
+    expect(panel).toHaveClass('left-0')
+    expect(panel).not.toHaveClass('right-0')
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
+    ).toBe('0px')
   })
 
   it.for(['pointerup', 'pointercancel'] as const)(
