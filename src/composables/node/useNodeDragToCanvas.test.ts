@@ -383,6 +383,7 @@ describe('useNodeDragToCanvas', () => {
             message: `Widget "${selector}" is missing from added node ${placedNode.type}`,
           }),
           {
+            surface: 'graph',
             errorType: 'failure_setting_dragged_node_widget',
             tags: {
               failure_kind: 'bad_state',
@@ -472,6 +473,7 @@ describe('useNodeDragToCanvas', () => {
           message: `Failed to add dragged node ${'n'.repeat(128)} to the graph`,
         }),
         {
+          surface: 'graph',
           errorType: 'failure_adding_dragged_node',
           tags: {
             failure_kind: 'bad_state',

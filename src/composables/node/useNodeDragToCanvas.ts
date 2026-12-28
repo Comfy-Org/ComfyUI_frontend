@@ -60,6 +60,7 @@ function applyWidgetValues(
           `Widget "${widgetName}" is missing from added node ${nodeType}`,
         ),
         {
+          surface: 'graph',
           errorType: 'failure_setting_dragged_node_widget',
           tags: {
             failure_kind: 'bad_state',
@@ -115,6 +116,7 @@ function addNodeAtPosition(clientX: number, clientY: number): boolean {
     reportError(
       new Error(`Failed to add dragged node ${nodeType} to the graph`),
       {
+        surface: 'graph',
         errorType: 'failure_adding_dragged_node',
         tags: {
           failure_kind: 'bad_state',
