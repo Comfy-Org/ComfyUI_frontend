@@ -40,6 +40,7 @@ describe('PRESERVED_QUERY_DEFINITIONS', () => {
   beforeEach(() => {
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID)
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.PROJECT)
+    clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.TEMPLATE)
   })
 
   it('preserves a workflow-id link through sign-in and onboarding redirects', async () => {
@@ -80,6 +81,68 @@ describe('PRESERVED_QUERY_DEFINITIONS', () => {
     expect(
       getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'workflowId'),
     ).toBe('82b98188-0c8f-41d2-9b91-617b9152b809')
+  })
+
+  it('preserves template search attribution params through sign-in and onboarding redirects only when template is present', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:pathMatch(.*)*', component: {} }],
+    })
+    installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
+
+    await router.push(
+      '/?template=flux_simple&source=default&mode=linear&search_id=search-redirect-1&search_session_id=session-redirect-1&open_source=launcher_search',
+    )
+    await router.push('/login')
+    await router.push('/onboarding')
+
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.TEMPLATE, 'template'),
+    ).toBe('flux_simple')
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.TEMPLATE, 'source'),
+    ).toBe('default')
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.TEMPLATE, 'mode'),
+    ).toBe('linear')
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.TEMPLATE, 'search_id'),
+    ).toBe('search-redirect-1')
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.TEMPLATE,
+        'search_session_id',
+      ),
+    ).toBe('session-redirect-1')
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.TEMPLATE,
+        'open_source',
+      ),
+    ).toBe('launcher_search')
+
+    clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.TEMPLATE)
+
+    await router.push(
+      '/?search_id=search-orphan-1&search_session_id=session-orphan-1&open_source=launcher_search',
+    )
+    await router.push('/login')
+
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.TEMPLATE, 'search_id'),
+    ).toBeUndefined()
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.TEMPLATE,
+        'search_session_id',
+      ),
+    ).toBeUndefined()
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.TEMPLATE,
+        'open_source',
+      ),
+    ).toBeUndefined()
   })
 
   it('registers each namespace once', () => {

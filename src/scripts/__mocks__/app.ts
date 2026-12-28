@@ -64,7 +64,7 @@ const canvasActions = vi.mockObject<
     copyToClipboard: () => '',
     pasteFromClipboard() {},
     selectItems() {},
-    deleteSelected() {},
+    deleteSelected: () => true,
     processSelect() {},
     processMouseDown() {},
     processMouseMove() {},

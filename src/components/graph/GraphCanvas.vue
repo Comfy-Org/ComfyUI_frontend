@@ -130,11 +130,12 @@
       <PromptPanel v-else-if="promptPanelStore.isPromptViewShown" />
       <PropertiesPanel v-else />
     </template>
-    <template v-if="showUI" #agent-panel="{ hasOpaqueNeighbor }">
+    <template v-if="showUI" #agent-panel="{ hasOpaqueNeighbor, dockSide }">
       <component
         :is="DockedAgentPanel"
         v-if="agentDocked && !linearMode"
         :has-opaque-neighbor="hasOpaqueNeighbor"
+        :dock-side="dockSide"
       />
     </template>
     <template #graph-canvas-panel>
@@ -233,6 +234,8 @@ import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
 import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
+import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
@@ -241,7 +244,6 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
   isWorkspaceTemplateEntryAbandoned,
   markWorkspaceRunEntryConsumed,
@@ -292,7 +294,6 @@ import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useNewUserService } from '@/services/useNewUserService'
-import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'

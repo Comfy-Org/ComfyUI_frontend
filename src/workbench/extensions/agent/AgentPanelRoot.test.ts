@@ -145,7 +145,6 @@ import {
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
-import { withAgentAuth } from './services/agent/agentAuth'
 import { createAgentEventSource } from './services/agent/agentEventSource'
 import type { AgentChatEvent } from './services/agent/agentEventTransport'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
@@ -372,6 +371,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
   spy: true,
 })
 
+import { withAgentAuth } from '@/platform/auth/agentAuth'
 const docOpMinterDeps = vi.hoisted(() => ({
   current: null as DocOpMinterDeps | null,
 }))

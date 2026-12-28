@@ -647,13 +647,11 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     if (!authUser) {
       throw new WorkspaceAuthError('Workspace identity changed during switch')
     }
-    unifiedTarget = { workspace_id: workspaceId }
+    const target: UnifiedMintBody = { workspace_id: workspaceId }
+    unifiedTarget = target
     const result = await unifiedSessionClient.remint(authUser, { workspaceId })
     if (result?.status === 'ok') return
-    // A workspace we could not enter must not become the next login's
-    // target, or an unreachable workspace locks the user out of the personal
-    // session that would have worked.
-    unifiedTarget = null
+    if (unifiedTarget === target) unifiedTarget = null
     if (result === undefined) {
       throw new WorkspaceAuthError('Workspace identity changed during switch')
     }

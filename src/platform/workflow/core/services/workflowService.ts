@@ -29,6 +29,10 @@ import {
   AuthStoreError,
   NOT_AUTHENTICATED,
 } from '@/platform/auth/stores/authStore'
+import {
+  bootstrapTracer,
+  countWorkflowNodes,
+} from '@/platform/bootstrap/bootstrapTracer'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import {
   graphsAwaitingNodeTypes,
@@ -39,6 +43,7 @@ import { useExtensionService } from '@/platform/extensions/services/extensionSer
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
 import {
   bindCanvasTracker,
   invalidateCanvasTracker,
@@ -99,6 +104,7 @@ import {
 } from '@/stores/subgraphNavigationStore'
 import { UserFileRequestError } from '@/stores/userFileStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import type { LoadGraphDataOptions } from '@/types/comfy'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import {
@@ -707,6 +713,7 @@ export const useWorkflowService = () => {
       }
       target.changeTracker?.prepareForSave()
       if (!(await saveNewWorkflowFile(target, newPath))) return false
+      if (target !== workflow) workflowStore.reportSavedAs(workflow, target)
     }
 
     useTelemetry()?.trackWorkflowSaved({ is_app: isApp, is_new: true })
@@ -860,48 +867,65 @@ export const useWorkflowService = () => {
     navigationIntentId?: number,
     isCurrent?: () => boolean,
   ): Promise<boolean> =>
-    useApp().enqueueGraphLoad(async () => {
-      if (
-        isCurrent?.() === false ||
-        workflow.graph !== graph ||
-        graphsAwaitingNodeTypes.has(graph)
+    useApp().enqueueGraphLoad(() =>
+      bootstrapTracer.traceWorkflowVital(
+        'workflow_switch',
+        () =>
+          presentRetainedGraph(workflow, graph, navigationIntentId, isCurrent),
+        (switched) =>
+          switched
+            ? { outcome: 'loaded', node_count: countWorkflowNodes(graph) }
+            : { outcome: 'skipped' },
+      ),
+    )
+
+  const presentRetainedGraph = async (
+    workflow: ComfyWorkflow,
+    graph: NonNullable<ComfyWorkflow['graph']>,
+    navigationIntentId?: number,
+    isCurrent?: () => boolean,
+  ): Promise<boolean> => {
+    if (
+      isCurrent?.() === false ||
+      workflow.graph !== graph ||
+      graphsAwaitingNodeTypes.has(graph)
+    )
+      return false
+    await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
+    if (
+      isCurrent?.() === false ||
+      workflow.graph !== graph ||
+      graphsAwaitingNodeTypes.has(graph)
+    ) {
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new DOMException('Workflow load was replaced', 'AbortError'),
       )
-        return false
-      await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
-      if (
-        isCurrent?.() === false ||
-        workflow.graph !== graph ||
-        graphsAwaitingNodeTypes.has(graph)
-      ) {
-        await useExtensionService().invokeExtensionsAsync(
-          'onGraphLoadError',
-          new DOMException('Workflow load was replaced', 'AbortError'),
-        )
-        return false
-      }
-      try {
-        beforeLoadNewGraph(true)()
-        const app = useApp()
-        presentRootGraph(app, graph)
-        const loaded = await workflowStore.openWorkflow(workflow)
-        bindCanvasTracker(loaded.changeTracker)
-        useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
-        loaded.changeTracker.restore()
-        if (loaded.changeTracker.leftEmpty)
-          app.frameNodesArrivingInEmptyWorkflow(graph)
-        useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
-        await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
-        requestAnimationFrame(() => {
-          app.canvas.setDirty(true, true)
-        })
-        return true
-      } finally {
-        void useSubgraphNavigationStore().updateHash(
-          'workflow-load',
-          navigationIntentId,
-        )
-      }
-    })
+      return false
+    }
+    try {
+      beforeLoadNewGraph(true)()
+      const app = useApp()
+      presentRootGraph(app, graph)
+      const loaded = await workflowStore.openWorkflow(workflow)
+      bindCanvasTracker(loaded.changeTracker)
+      useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
+      loaded.changeTracker.restore()
+      if (loaded.changeTracker.leftEmpty)
+        app.frameNodesArrivingInEmptyWorkflow(graph)
+      useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
+      await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
+      requestAnimationFrame(() => {
+        app.canvas.setDirty(true, true)
+      })
+      return true
+    } finally {
+      void useSubgraphNavigationStore().updateHash(
+        'workflow-load',
+        navigationIntentId,
+      )
+    }
+  }
 
   const loadWorkflowState = async (
     workflow: ComfyWorkflow,
@@ -1505,43 +1529,35 @@ export const useWorkflowService = () => {
     return invalidateCanvasTracker
   }
 
-  /**
-   * Set the active workflow after the new graph is loaded.
-   *
-   * The call relationship is
-   * useWorkflowService().openWorkflow -> app.loadGraphData -> useWorkflowService().afterLoadNewGraph
-   * app.loadApiJson -> useWorkflowService().afterLoadNewGraph
-   * app.importA1111 -> useWorkflowService().afterLoadNewGraph
-   *
-   * @param value The value to set as the active workflow.
-   * @param workflowData The initial workflow data loaded to the graph editor.
-   */
-  const afterLoadNewGraph = async (
-    value: string | ComfyWorkflow | null,
-    workflowData: ComfyWorkflowJSON,
-    graph: LGraph,
-    shareId?: string,
-    newWorkflow = false,
-  ) => {
-    await activateLoadedWorkflow(
-      value,
-      workflowData,
-      graph,
-      shareId,
-      newWorkflow,
-    )
+  type WorkflowSearchAttribution = Pick<
+    LoadGraphDataOptions,
+    'searchId' | 'searchSessionId' | 'templateName'
+  >
+
+  type AfterLoadNewGraphOptions = {
+    value: string | ComfyWorkflow | null
+    workflowData: ComfyWorkflowJSON
+    graph: LGraph
+    shareId?: string
+    newWorkflow?: boolean
+    searchAttribution?: WorkflowSearchAttribution
+  }
+
+  const afterLoadNewGraph = async (options: AfterLoadNewGraphOptions) => {
+    await activateLoadedWorkflow(options)
     useNodeOutputStore().restorePreviewsForWorkflow(
       useWorkspaceStore().workflow.activeWorkflow?.path,
     )
   }
 
-  const activateLoadedWorkflow = async (
-    value: string | ComfyWorkflow | null,
-    workflowData: ComfyWorkflowJSON,
-    graph: LGraph,
-    shareId?: string,
+  const activateLoadedWorkflow = async ({
+    value,
+    workflowData,
+    graph,
+    shareId,
     newWorkflow = false,
-  ) => {
+    searchAttribution,
+  }: AfterLoadNewGraphOptions) => {
     const workflowStore = useWorkspaceStore().workflow
     const { isAppMode } = useAppMode()
     const wasAppMode = isAppMode.value
@@ -1576,6 +1592,13 @@ export const useWorkflowService = () => {
       if (!wasAppMode && workflow.initialMode === 'app') {
         useTelemetry()?.trackEnterLinear({ source: 'workflow' })
       }
+    }
+
+    function applyFreshSearchAttribution(workflow: ComfyWorkflow) {
+      const normalized = normalizeSearchAttribution(searchAttribution)
+      workflow.searchId = normalized.searchId
+      workflow.searchSessionId = normalized.searchSessionId
+      workflow.templateName = searchAttribution?.templateName
     }
 
     if (value === null || typeof value === 'string') {
@@ -1621,6 +1644,7 @@ export const useWorkflowService = () => {
           if (shareId) {
             loadedWorkflow.shareId = shareId
           }
+          applyFreshSearchAttribution(loadedWorkflow)
           loadedWorkflow.legacyId ??= getLegacyWorkflowId(workflowData.id)
           resetAndRestoreTracker(
             loadedWorkflow,
@@ -1639,6 +1663,7 @@ export const useWorkflowService = () => {
       if (shareId) {
         tempWorkflow.shareId = shareId
       }
+      applyFreshSearchAttribution(tempWorkflow)
       trackIfEnteringApp(tempWorkflow)
       await bindToCanvas(tempWorkflow)
       return
@@ -1648,6 +1673,9 @@ export const useWorkflowService = () => {
     if (!loadedWorkflow) return
     if (shareId) {
       loadedWorkflow.shareId = shareId
+    }
+    if (searchAttribution !== undefined) {
+      applyFreshSearchAttribution(loadedWorkflow)
     }
     if (loadedWorkflow.initialMode === undefined) {
       loadedWorkflow.initialMode = freshLoadMode

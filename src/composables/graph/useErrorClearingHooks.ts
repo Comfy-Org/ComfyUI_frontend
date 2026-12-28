@@ -40,6 +40,7 @@ import { createPromotionErrorReconciler } from '@/core/graph/subgraph/createProm
 import { assetService } from '@/platform/assets/services/assetService'
 import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import {
+  hasMediaWidget,
   isMissingMediaCandidateActive,
   isMissingMediaCandidateScopeActive,
   scanNodeMediaCandidates,
@@ -292,7 +293,7 @@ function scanSingleNodeMedia(
 ): void {
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph) return
-  if (!getActiveExecutionId(rootGraph, node)) return
+  if (hasMediaWidget(node) && !getActiveExecutionId(rootGraph, node)) return
 
   const mediaCandidates = scanNodeMediaCandidates(rootGraph, node)
   const confirmedMedia = mediaCandidates.filter((c) => c.isMissing === true)

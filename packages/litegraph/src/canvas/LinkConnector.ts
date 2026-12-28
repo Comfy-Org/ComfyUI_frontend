@@ -807,11 +807,11 @@ export class LinkConnector {
         }
       }
     } else {
-      console.error(
-        'Invalid connectingTo state &/ ioNode',
+      console.error('Invalid connectingTo state &/ ioNode', {
         connectingTo,
-        ioNode,
-      )
+        ioNode: ioNode instanceof SubgraphInputNode ? 'input' : 'output',
+        subgraphId: ioNode.subgraph.id,
+      })
     }
   }
 

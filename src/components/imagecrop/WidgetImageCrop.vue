@@ -5,7 +5,6 @@
     @pointermove.stop
     @pointerup.stop
   >
-    <!-- Image preview container -->
     <div
       ref="containerEl"
       class="relative min-h-0 flex-1 overflow-hidden rounded-[5px] bg-node"
@@ -19,7 +18,13 @@
           class="mb-2 icon-[lucide--image] size-12"
           data-testid="crop-empty-icon"
         />
-        <p class="text-sm">{{ $t('imageCrop.noInputImage') }}</p>
+        <p class="text-sm">
+          {{
+            isInputConnected
+              ? $t('imageCrop.runToSeeInputImage')
+              : $t('imageCrop.noInputImage')
+          }}
+        </p>
       </div>
 
       <template v-else>
@@ -201,6 +206,7 @@ const ratioKeys = Object.keys(ASPECT_RATIOS)
 
 const {
   imageUrl,
+  isInputConnected,
   isLoading,
 
   selectedRatio,

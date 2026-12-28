@@ -4,7 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { app } from '@/scripts/app'
 
 import { canvasOrReport } from './touchCanvasAccess'

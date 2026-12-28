@@ -15,7 +15,7 @@ import { QUEUE_SETTINGS } from '@/platform/queue/settings/queueSettings'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { normalizeDisabledExtensionPaths } from '@/platform/settings/utils/extensionPath'
+import { validateDisabledExtensionPaths } from '@/platform/settings/utils/extensionPath'
 import { NodeBadgeMode } from '@/types/nodeSource'
 
 /**
@@ -774,7 +774,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     name: 'Disabled extension paths',
     type: 'hidden',
     defaultValue: [],
-    migrateDeprecatedValue: normalizeDisabledExtensionPaths,
+    migrateDeprecatedValue: validateDisabledExtensionPaths,
     versionAdded: '1.59.0',
   },
   {
