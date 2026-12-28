@@ -175,6 +175,7 @@ function memberLayout(
       reason: 'Duplicate widget names require positional occurrence identity',
     }
   const values = savedWidgetValues(member, layout, schema)
+  if ('kind' in values) return values
   if (member.widgets_values && values.length !== names.length)
     return {
       kind: 'refused',
@@ -188,7 +189,7 @@ function savedWidgetValues(
   node: ComfyNode,
   layout: Layout[],
   schema: ComfyNodeDef,
-): TWidgetValue[] {
+): TWidgetValue[] | Failure {
   const names = layout.flatMap((item) => item.names)
   const named = z
     .record(z.string(), z.custom<TWidgetValue>(isWidgetValue))
@@ -196,8 +197,14 @@ function savedWidgetValues(
       node.widgets_values_named ??
         (!Array.isArray(node.widgets_values) ? node.widgets_values : undefined),
     )
-  if (LiteGraph.namedValuesRestore && named.success)
+  if (LiteGraph.namedValuesRestore && named.success) {
+    if (names.some((name) => !Object.hasOwn(named.data, name)))
+      return {
+        kind: 'refused',
+        reason: `Incomplete named widgets: ${node.type}`,
+      }
     return names.map((name) => named.data[name])
+  }
   const inputs = getOrderedInputSpecs(
     schema,
     transformNodeDefV1ToV2(schema).inputs,
@@ -785,6 +792,7 @@ function migrateContainers(
       plan.outerLayout,
       plan.config.nodeDef,
     )
+    if ('kind' in values) return values
     if (values.length !== expected)
       return { kind: 'refused', reason: `Ambiguous outer widgets: ${name}` }
     const members = instantiateMembers(plan, values, () => {

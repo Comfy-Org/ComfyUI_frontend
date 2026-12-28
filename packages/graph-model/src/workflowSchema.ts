@@ -325,7 +325,7 @@ const zSavedNodeMode = z.union([
   z.number(),
   z
     .string()
-    .regex(/^\s*\d+\s*$/)
+    .regex(/^\s*0*[0-4]\s*$/)
     .transform(Number)
     .pipe(z.enum(LGraphEventMode)),
 ])

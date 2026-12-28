@@ -68,14 +68,18 @@ describe('insertItems legacy group detection', () => {
   it.for([
     {
       type: 'workflow>Registered legacy group',
-      registeredType: 'workflow>Registered legacy group',
+      arrange: () =>
+        LiteGraph.registerNodeType(
+          'workflow>Registered legacy group',
+          class extends LGraphNode {},
+        ),
     },
     {
       type: 'workflow/Unavailable legacy group',
-      registeredType: 'workflow/Export',
+      arrange: () => {},
     },
-  ])('refuses $type before changing the graph', ({ type, registeredType }) => {
-    LiteGraph.registerNodeType(registeredType, class extends LGraphNode {})
+  ])('refuses $type before changing the graph', ({ type, arrange }) => {
+    arrange()
     const graph = new LGraph()
     const retained = new LGraphNode('Retained')
     graph.add(retained)

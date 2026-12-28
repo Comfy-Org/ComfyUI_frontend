@@ -328,6 +328,42 @@ describe('serialized legacy migration', () => {
     },
   )
 
+  it.for(['instance', 'member'] as const)(
+    'refuses an incomplete named register on the $0 without changing saved data',
+    (target) => {
+      const saved = fixture()
+      const previous = LiteGraph.namedValuesRestore
+      onTestFinished(() => {
+        LiteGraph.namedValuesRestore = previous
+      })
+      LiteGraph.namedValuesRestore = true
+      saved[target].widgets_values_named = { first: 'named A' }
+      const before = structuredClone(saved.workflow)
+
+      expect(migrateLegacyGroups(saved.workflow, saved.defs)).toMatchObject({
+        kind: 'refused',
+      })
+      expect(saved.workflow).toEqual(before)
+    },
+  )
+
+  it.for([null, false, 0, ''])(
+    'preserves the named widget value %s instead of using its positional value',
+    (value) => {
+      const { workflow, defs, instance } = fixture()
+      const previous = LiteGraph.namedValuesRestore
+      onTestFinished(() => {
+        LiteGraph.namedValuesRestore = previous
+      })
+      LiteGraph.namedValuesRestore = true
+      instance.widgets_values_named = { first: value, second: 'named B' }
+
+      expect(
+        subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named,
+      ).toEqual({ first: value, second: 'named B' })
+    },
+  )
+
   it('removes pre-1.16 forceInput dummy values in members and hosts', () => {
     const { workflow, instance, member } = fixture()
     const defs = {

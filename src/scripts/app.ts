@@ -1566,6 +1566,13 @@ export class ComfyApp implements IComfyApp {
           graphData = getDefaultWorkflow()
           reset_invalid_values = true
         }
+        graphData = clone(graphData)
+        if (useSettingStore().get('Comfy.Validation.Workflows')) {
+          const { graphData: validatedGraphData } =
+            await useWorkflowValidation().validateWorkflow(graphData)
+
+          graphData = validatedGraphData ?? graphData
+        }
         const migration = migrateLegacyGroups(
           graphData,
           useNodeDefStore().nodeDefsByName,
@@ -1574,7 +1581,9 @@ export class ComfyApp implements IComfyApp {
           try {
             await this.reportGraphLoadFailure(
               new Error('Legacy group migration refused'),
-              { userMessage: migration.reason },
+              {
+                userMessage: `${t('toastMessages.legacyGroupMigrationRefused')}\n\n${migration.reason}`,
+              },
             )
           } finally {
             endGraphLoad(graph)
@@ -1599,15 +1608,6 @@ export class ComfyApp implements IComfyApp {
               keepResourceVerdicts: skipAssetScans,
             }),
           )
-        }
-
-        graphData = clone(graphData)
-
-        if (useSettingStore().get('Comfy.Validation.Workflows')) {
-          const { graphData: validatedGraphData } =
-            await useWorkflowValidation().validateWorkflow(graphData)
-
-          graphData = validatedGraphData ?? graphData
         }
         if (
           checkForRerouteMigration &&

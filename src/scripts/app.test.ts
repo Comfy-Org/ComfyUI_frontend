@@ -161,6 +161,7 @@ import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { createNode } from '@/utils/createNode'
 import { graphToPrompt } from '@/utils/executionUtil'
+import { fixBadLinks } from '@/utils/linkFixer'
 import * as litegraphUtil from '@/utils/litegraphUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
@@ -367,6 +368,34 @@ function createWorkflowGraphData(): ComfyWorkflowJSON {
   }
 }
 
+function createConvertibleLegacyWorkflow(): ComfyWorkflowJSON {
+  const name = 'BackgroundRestoreMember'
+  LiteGraph.registerNodeType(name, class extends LGraphNode {})
+  useNodeDefStore().addNodeDef({
+    name,
+    display_name: name,
+    description: '',
+    category: 'test',
+    python_module: 'test',
+    input: { required: {} },
+    output: [],
+    output_name: [],
+    output_is_list: [],
+    output_node: false,
+  })
+  const member = {
+    ...new LGraphNode('Restored member').serialize(),
+    id: 1,
+    type: name,
+  }
+  return zComfyWorkflow.parse({
+    ...createWorkflowGraphData(),
+    last_node_id: 1,
+    nodes: [{ ...member, type: 'workflow>Restored group' }],
+    extra: { groupNodes: { 'Restored group': { nodes: [member], links: [] } } },
+  })
+}
+
 describe('ComfyApp', () => {
   let app: ComfyApp
   let mockCanvas: LGraphCanvas
@@ -560,7 +589,7 @@ describe('ComfyApp', () => {
           props: expect.objectContaining({
             error: expect.objectContaining({
               exceptionMessage:
-                'Missing or cyclic group: Private client project',
+                'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.\n\nMissing or cyclic group: Private client project',
             }),
           }),
         }),
@@ -1393,9 +1422,20 @@ describe('ComfyApp', () => {
       )
       const owned = new LGraph()
       workflow.adoptGraph(owned)
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const visible = new LGraph()
+      visible.add(new LGraphNode('Retained visible node'))
+      Reflect.set(app, 'rootGraphInternal', visible)
+      const visibleBefore = visible.serialize()
+      const data = createConvertibleLegacyWorkflow()
+      let callbackData: ComfyWorkflowJSON | undefined
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook, graphData) => {
+          if (hook === 'beforeConfigureGraph')
+            callbackData = zComfyWorkflow.parse(graphData)
+        },
+      )
 
-      await app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
+      expect(await app.loadGraphData(data, false, false, workflow)).toBe(true)
 
       const target = { graph: owned, workflow }
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
@@ -1409,7 +1449,76 @@ describe('ComfyApp', () => {
         [],
         target,
       )
+      assert.exists(callbackData)
+      const converted = callbackData.nodes[0]
+      assert.exists(converted)
+      expect(callbackData.extra).not.toHaveProperty('groupNodes')
+      expect(callbackData.definitions?.subgraphs).toEqual([
+        expect.objectContaining({
+          id: converted.type,
+          nodes: [expect.objectContaining({ type: 'BackgroundRestoreMember' })],
+        }),
+      ])
+      const restored = owned.nodes[0]
+      assert.instanceOf(restored, SubgraphNode)
+      expect(restored.type).toBe(converted.type)
+      expect(restored.subgraph.nodes.map((node) => node.type)).toEqual([
+        'BackgroundRestoreMember',
+      ])
+      expect(app.rootGraph).toBe(visible)
+      expect(visible.serialize()).toEqual(visibleBefore)
     })
+
+    it.for([
+      { validate: true, loaded: true, subgraphNodes: [true] },
+      { validate: false, loaded: false, subgraphNodes: [] },
+    ])(
+      'handles a legacy group with a stale parent slot when validation is $validate',
+      async ({ validate, loaded, subgraphNodes }) => {
+        app.canvasElRef.value = document.createElement('canvas')
+        const graph = new LGraph()
+        Reflect.set(app, 'rootGraphInternal', graph)
+        const data = createConvertibleLegacyWorkflow()
+        data.last_link_id = 1
+        data.links = [[1, 1, 99, 1, 99, '*']]
+        const before = structuredClone(data)
+        useSettingStore().settingValues['Comfy.Validation.Workflows'] = validate
+        mockValidateWorkflow.mockImplementation(async (workflow) => {
+          const parsed = zComfyWorkflow.parse(workflow)
+          const repaired = fixBadLinks(
+            {
+              ...graph.serialize(),
+              nodes: parsed.nodes.map((node) => ({
+                ...node,
+                widgets_values: Array.isArray(node.widgets_values)
+                  ? node.widgets_values
+                  : undefined,
+              })),
+              links: parsed.links,
+            },
+            {
+              fix: true,
+              silent: true,
+            },
+          )
+          return {
+            graphData: zComfyWorkflow.parse({
+              ...parsed,
+              nodes: repaired.graph.nodes,
+              links: repaired.graph.links,
+            }),
+          }
+        })
+
+        expect(await app.loadGraphData(data, false, false, null)).toBe(loaded)
+
+        expect(graph.nodes.map((node) => node.isSubgraphNode())).toEqual(
+          subgraphNodes,
+        )
+        expect(graph.links.size).toBe(0)
+        expect(data).toEqual(before)
+      },
+    )
 
     it.for([
       {

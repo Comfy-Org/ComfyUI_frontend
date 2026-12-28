@@ -6,6 +6,15 @@ Date: 2026-11-17
 
 Accepted
 
+## Amendments
+
+The group-bearing-template compatibility boundary is amended by
+[ADR-GRAPH-MIGRATION-convert-legacy-groups-before-construction](GRAPH-MIGRATION-convert-legacy-groups-before-construction.md).
+Those templates are translated into serialized workflows and inserted through
+ordinary graph transfer. Their intermediate callback ordering is no longer a
+compatibility guarantee. Ordinary non-group templates retain relative node
+indices and configure-before-add ordering in the legacy importer.
+
 ## Context
 
 Graph duplication and template insertion used a browser clipboard cache as an
@@ -28,9 +37,10 @@ refused cache write does not prevent a keyboard copy. Feature callers retain
 history, notifications, and template persistence.
 
 Keep extension-facing canvas methods as delegates. Retain the legacy importer
-separately because its relative node indices and configure-before-add ordering
-are part of the group-node compatibility contract. Graph data contracts remain
-in graph-model. Generic text transport belongs below graph and renderer code.
+separately for ordinary non-group templates, preserving their relative node
+indices and configure-before-add ordering. Group-bearing templates follow the
+amendment above. Graph data contracts remain in graph-model. Generic text
+transport belongs below graph and renderer code.
 
 ## Alternatives
 

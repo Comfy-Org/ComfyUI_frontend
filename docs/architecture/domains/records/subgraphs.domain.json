@@ -7,9 +7,6 @@
       "path": "src/components/breadcrumb/**"
     },
     {
-      "path": "src/constants/groupNodeConstants.ts"
-    },
-    {
       "path": "src/core/graph/subgraph/liftNodeErrorsToBoundary.ts"
     },
     {
