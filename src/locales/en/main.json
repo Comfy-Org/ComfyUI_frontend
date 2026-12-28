@@ -5756,6 +5756,7 @@
       "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
     "identicalTo": "This file is identical to {file}.",
+    "identicalToSameName": "This file is identical to another file named {file}.",
     "noInputs": "Made without any files",
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
