@@ -133,6 +133,14 @@
           :src="resultItemUrl(item)"
           :save-thumbnail="false"
         />
+        <Button
+          variant="secondary"
+          class="absolute top-4 left-4"
+          @click="openGalleryControls"
+        >
+          <i class="icon-[lucide--sliders-horizontal]" />
+          {{ $t('assetDetails.controls') }}
+        </Button>
       </div>
     </template>
   </MediaLightbox>
@@ -160,6 +168,7 @@
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import Button from '@comfyorg/design-system/button/Button'
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
@@ -617,6 +626,11 @@ const galleryItems = computed<AugmentedResultItem[]>(() =>
       : item
   }),
 )
+
+function openGalleryControls() {
+  const asset = previewableVisibleAssets.value[galleryActiveIndex.value]
+  if (asset) openDedicatedViewer(asset)
+}
 
 function opensInDetailsModal(asset: AssetItem): boolean {
   return (

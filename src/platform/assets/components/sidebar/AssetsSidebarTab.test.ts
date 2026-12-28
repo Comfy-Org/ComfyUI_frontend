@@ -601,6 +601,50 @@ it.for([
   },
 )
 
+it('opens Controls for the model stepped to without closing the gallery', async () => {
+  useAssetsStore().outputAssets.items = [
+    { ...folderAsset, id: 'photo', name: 'photo.png' },
+    { ...folderAsset, id: 'mesh', name: 'mesh.glb' },
+  ]
+  renderTab({ realGallery: true })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+  const gallery = within(screen.getByRole('dialog', { name: 'g.gallery' }))
+  await userEvent.click(gallery.getByRole('button', { name: 'g.next' }))
+  expect(
+    await gallery.findByRole('status', { name: '3D model URL' }),
+  ).toHaveTextContent('filename=mesh.glb')
+  await userEvent.click(
+    gallery.getByRole('button', { name: 'assetDetails.controls' }),
+  )
+
+  const { modelUrl } = useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
+  expect(
+    new URL(String(modelUrl), location.href).searchParams.get('filename'),
+  ).toBe('mesh.glb')
+  expect(screen.getByRole('dialog', { name: 'g.gallery' })).toBeVisible()
+})
+
+it('does not show Controls when stepping from a model to an image', async () => {
+  useAssetsStore().outputAssets.items = [
+    { ...folderAsset, id: 'mesh', name: 'mesh.glb' },
+    { ...folderAsset, id: 'photo', name: 'photo.png' },
+  ]
+  renderTab({ realGallery: true })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+  const gallery = within(screen.getByRole('dialog', { name: 'g.gallery' }))
+  expect(
+    gallery.getByRole('button', { name: 'assetDetails.controls' }),
+  ).toBeVisible()
+  await userEvent.click(gallery.getByRole('button', { name: 'g.next' }))
+
+  expect(gallery.getByRole('img', { name: 'photo.png' })).toBeVisible()
+  expect(
+    gallery.queryByRole('button', { name: 'assetDetails.controls' }),
+  ).not.toBeInTheDocument()
+})
+
 it('opens a 3D asset through a URL that names its file when the assets API is on', async () => {
   distribution.isCloud = true
   useAssetsStore().outputAssets.items = [
