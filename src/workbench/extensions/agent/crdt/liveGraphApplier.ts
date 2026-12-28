@@ -5849,10 +5849,20 @@ function removedOutside(
   const interiorStamps = readInteriorNodeStamps(doc)
   for (const [id, interiors] of removed)
     if (id !== definitionId)
-      for (const node of interiors.nodes)
-        if (!ids.has(node))
-          ids.set(node, stampKeyOf(interiorStamps.get(id)?.get(node)))
+      for (const node of interiors.nodes) {
+        const removal = stampKeyOf(interiorStamps.get(id)?.get(node))
+        if (!ids.has(node) || isLaterRemoval(removal, ids.get(node)))
+          ids.set(node, removal)
+      }
   return ids
+}
+
+function isLaterRemoval(
+  candidate: StampKey | undefined,
+  current: StampKey | undefined,
+): boolean {
+  if (candidate === undefined) return false
+  return current === undefined || safeCompareStamps(candidate, current) > 0
 }
 
 /** Ids of the workflow's nodes outside subgraph definition `definitionId`. */
