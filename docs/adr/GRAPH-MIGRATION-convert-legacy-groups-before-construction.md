@@ -8,7 +8,7 @@ Proposed
 
 ## Context
 
-Amends the legacy-import compatibility boundary in
+Proposes an amendment to the legacy-import compatibility boundary in
 [ADR-GRAPH-CLIPBOARD-storage-independent-graph-transfer](GRAPH-CLIPBOARD-storage-independent-graph-transfer.md).
 
 Deprecated group migration constructs temporary nodes, expands them into a live

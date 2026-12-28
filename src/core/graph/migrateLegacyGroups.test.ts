@@ -598,6 +598,77 @@ describe('serialized legacy migration', () => {
     )
   })
 
+  it('loads an owned subgraph inside a legacy group before its type is registered', async () => {
+    const { workflow, defs, group, instance } = fixture()
+    useWidgetStore().registerCustomWidgets(ComfyWidgets)
+    await useLitegraphService().registerNodeDef('Pair', defs.Pair)
+    const owned = subgraphs(converted(workflow, defs))[0]
+    group.nodes = [
+      {
+        ...node(owned.id),
+        inputs: [{ name: 'renamed in', type: 'IMAGE', link: null }],
+        outputs: [{ name: 'renamed out', type: 'IMAGE', links: [] }],
+      },
+    ]
+    instance.widgets_values = []
+    const saved = { ...workflow, definitions: { subgraphs: [owned] } }
+    const before = structuredClone(saved)
+    const result = converted(saved, defs)
+    const items = workflowToClipboardItems(result)
+    assert(items)
+    const graph = receivingGraph()
+    graph.configure({
+      ...graph.asSerialisable(),
+      nodes: items.nodes,
+      links: items.links,
+      definitions: { subgraphs: items.subgraphs },
+    })
+    const host = graph.nodes[0]
+    assert.instanceOf(host, SubgraphNode)
+    const nested = host.subgraph.nodes[0]
+    assert.instanceOf(nested, SubgraphNode)
+    expect(nested.subgraph.id).toBe(owned.id)
+    expect(widgetValues(nested.subgraph.nodes[0])).toEqual({
+      first: 'edited A',
+      second: 'edited B',
+    })
+    expect(host.subgraph.links.size).toBe(2)
+    expect(saved).toEqual(before)
+  })
+
+  it('retains an owned subgraph member’s promoted widget registers', () => {
+    const raw: unknown = JSON.parse(
+      readFileSync(
+        'browser_tests/assets/subgraphs/subgraph-dynamic-combo-promoted-child.json',
+        'utf8',
+      ),
+    )
+    const saved = zComfyWorkflow.parse(raw)
+    const member = saved.nodes[1]
+    member.widgets_values_named = { 'resize_type.multiplier': 4 }
+    const workflow = {
+      ...saved,
+      nodes: [node('workflow>Promoted')],
+      links: [],
+      extra: { groupNodes: { Promoted: { nodes: [member], links: [] } } },
+    }
+    const before = structuredClone(workflow)
+    const result = converted(workflow, {})
+    const migrated = subgraphs(result).find(
+      (definition) => definition.name === 'Promoted',
+    )
+    expect(migrated?.nodes[0]).toMatchObject({
+      type: '7c0d9e16-1d55-4f2e-9a61-fe2580258001',
+      widgets_values: [4],
+      widgets_values_named: { 'resize_type.multiplier': 4 },
+      properties: { proxyWidgets: [['57', 'resize_type.multiplier']] },
+    })
+    expect(migrated?.nodes[0].properties).not.toHaveProperty(
+      'legacyGroupWidgetNames',
+    )
+    expect(workflow).toEqual(before)
+  })
+
   it('refuses a foreign subgraph member even when another workflow registered its schema', () => {
     const { workflow, defs, member } = fixture()
     member.type = '11111111-1111-4111-8111-111111111111'

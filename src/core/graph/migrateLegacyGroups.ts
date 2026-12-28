@@ -79,7 +79,9 @@ type Container = {
   links?: ComfyWorkflowJSON['links']
   floatingLinks?: ComfyWorkflowJSON['floatingLinks']
 }
-type Subgraphs = NonNullable<ComfyWorkflowJSON['definitions']>['subgraphs']
+type Subgraphs = NonNullable<
+  ComfyWorkflowJSON['definitions']
+>['subgraphs'][number][]
 type Port = { id: string; name: string; type: string; linkIds: number[] }
 
 function controlWidgetName(
@@ -162,6 +164,7 @@ function memberLayout(
   member: ComfyNode,
   schema: ComfyNodeDef | undefined,
 ): Layout[] | Failure {
+  if (z.string().uuid().safeParse(member.type).success) return []
   if (!schema)
     return { kind: 'refused', reason: `Unknown member schema: ${member.type}` }
   const layout = widgetLayout(schema)
@@ -282,15 +285,23 @@ export function migrateLegacyGroups(
     .safeParse(workflow.extra?.groupNodes)
   if (!parsedGroups.success)
     return { kind: 'refused', reason: 'Invalid legacy group definitions' }
-  const containers = collectContainers(workflow)
-  if ('kind' in containers) return containers
-  const plans = preparePlans(containers, parsedGroups.data, nodeDefs)
+  const collected = collectContainers(workflow)
+  if ('kind' in collected) return collected
+  const plans = preparePlans(
+    collected.containers,
+    parsedGroups.data,
+    nodeDefs,
+    collected.subgraphs,
+  )
   if ('kind' in plans) return plans
-  return migrateContainers(workflow, containers, plans, nodeDefs)
+  return migrateContainers(workflow, collected.containers, plans, nodeDefs)
 }
 
-function collectContainers(workflow: ComfyWorkflowJSON): Container[] | Failure {
+function collectContainers(
+  workflow: ComfyWorkflowJSON,
+): { containers: Container[]; subgraphs: Subgraphs } | Failure {
   const containers: Container[] = [workflow]
+  const subgraphs: Subgraphs = []
   function visit(definitions: Subgraphs): Failure | undefined {
     for (const definition of definitions) {
       const parsed = zComfyWorkflow1
@@ -303,12 +314,13 @@ function collectContainers(workflow: ComfyWorkflowJSON): Container[] | Failure {
         } satisfies Failure
       const container = Object.assign(definition, parsed.data)
       containers.push(container)
+      subgraphs.push(definition)
       const failure = visit(container.definitions?.subgraphs ?? [])
       if (failure) return failure
     }
   }
   const invalidSubgraph = visit(workflow.definitions?.subgraphs ?? [])
-  return invalidSubgraph ?? containers
+  return invalidSubgraph ?? { containers, subgraphs }
 }
 
 function validateMemberLinks(
@@ -334,18 +346,13 @@ function preparePlans(
   containers: Container[],
   groups: Partial<Record<string, Definition>>,
   nodeDefs: Partial<Record<string, ComfyNodeDef>>,
+  subgraphs: Subgraphs,
 ): Map<string, Plan> | Failure {
   const defs: Partial<Record<string, ComfyNodeDef>> = {}
   const plans = new Map<string, Plan>()
   const visiting = new Set<string>()
-  const ownedSubgraphs = new Set(
-    containers
-      .slice(1)
-      .flatMap((container) =>
-        'id' in container && typeof container.id === 'string'
-          ? [container.id]
-          : [],
-      ),
+  const ownedSubgraphs = new Map(
+    subgraphs.map((definition) => [definition.id, definition]),
   )
 
   function prepareSchema(member: ComfyNode): Failure | undefined {
@@ -357,10 +364,29 @@ function preparePlans(
       return
     }
     if (member.type === 'PrimitiveNode') return
-    if (
-      z.string().uuid().safeParse(member.type).success &&
-      !ownedSubgraphs.has(member.type)
-    )
+    const owned = ownedSubgraphs.get(member.type)
+    if (owned) {
+      defs[member.type] = {
+        name: owned.id,
+        display_name: owned.name,
+        description: owned.description ?? '',
+        category: 'subgraph',
+        python_module: 'nodes',
+        output_node: false,
+        input: {
+          required: Object.fromEntries(
+            (owned.inputs ?? []).map((input) => [
+              input.name,
+              [input.type, { forceInput: true }],
+            ]),
+          ),
+        },
+        output: (owned.outputs ?? []).map((output) => output.type),
+        output_name: (owned.outputs ?? []).map((output) => output.name),
+      }
+      return
+    }
+    if (z.string().uuid().safeParse(member.type).success)
       return {
         kind: 'refused',
         reason: 'Member subgraph definition is not owned by this workflow',
@@ -430,6 +456,7 @@ function storeMemberWidgets(
   layout: Layout[],
   values: TWidgetValue[],
 ) {
+  if (z.string().uuid().safeParse(member.type).success) return
   member.widgets_values = values
   if (member.type === 'PrimitiveNode' || groupName(member.type) !== undefined) {
     delete member.widgets_values_named
