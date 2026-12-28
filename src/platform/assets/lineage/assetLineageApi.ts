@@ -122,12 +122,12 @@ export async function readLineageFile(
   return { status: 'failed' }
 }
 
-/** Queues the ZIP of one file's history; its task id is polled like any other. */
+/** Queues one ZIP of these files' history; its task id is polled like any other. */
 export async function startHistoryExport(
-  assetId: string,
+  assetIds: string[],
   signal: AbortSignal,
 ): Promise<LineageRead<AssetDownloadResponse>> {
-  const body: CreateLineageTraceExportData['body'] = { asset_ids: [assetId] }
+  const body: CreateLineageTraceExportData['body'] = { asset_ids: assetIds }
   try {
     const auth = await requestAuth({ inSelectedProject: false })
     const response = await ingestApiClient.post<AssetDownloadResponse>(

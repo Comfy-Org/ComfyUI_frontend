@@ -40,6 +40,14 @@ export const GENERATED_FILE: Asset = {
   updated_at: '2026-12-02T09:00:00Z',
 }
 
+export const SECOND_OUTPUT: Asset = {
+  ...GENERATED_FILE,
+  id: '7c1f1c52-3b0e-4c39-9b8e-0d5f3f1f7a09',
+  name: 'harbor-upscaled.png',
+  hash: `blake3:${'c'.repeat(64)}`,
+  created_at: '2026-12-02T08:59:30Z',
+}
+
 export const GENERATED_FILE_LINEAGE: AssetLineageResponse = {
   asset: {
     id: GENERATED_FILE.id,

@@ -5738,7 +5738,15 @@
       "ids": "Asset IDs and content hashes",
       "people": "Names of people who ran each step",
       "excluded": "Not included",
-      "prompts": "Prompts"
+      "prompts": "Prompts",
+      "descriptionMany": "Download the history of these {count} files as one ZIP to keep or share.",
+      "tooMany": "You can export the history of up to {max} files at a time. Unselect {count} file to continue. | You can export the history of up to {max} files at a time. Unselect {count} files to continue.",
+      "exportingHistory": "Exporting history",
+      "historyOf": "History of {count} file | History of {count} files",
+      "preparing": "Preparing the ZIP for {count} file… | Preparing the ZIP for {count} files…",
+      "keepWorking": "You can keep working. The ZIP downloads when it is ready.",
+      "cancelExport": "Cancel export",
+      "canceled": "Export canceled. Nothing was downloaded."
     },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",

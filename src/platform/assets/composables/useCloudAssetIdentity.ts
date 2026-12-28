@@ -82,6 +82,13 @@ export async function resolveCloudAssetIdentity(
   return { id, hash: await findJobAssetHash(asset, id) }
 }
 
+/** The Cloud id of the file an item shows, without looking up its hash. */
+export async function resolveCloudAssetId(
+  asset: AssetItem,
+): Promise<string | undefined> {
+  return getCloudAssetId(asset) ?? (await findJobOutputIdentity(asset))?.id
+}
+
 /** Tracks {@link resolveCloudAssetIdentity} for the current asset; no asset, no lookup. */
 export function useCloudAssetIdentity(
   asset: MaybeRefOrGetter<AssetItem | undefined>,

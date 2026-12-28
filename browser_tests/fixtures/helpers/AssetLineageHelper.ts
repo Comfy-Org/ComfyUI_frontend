@@ -16,6 +16,7 @@ import {
   GENERATED_FILE_JOB,
   GENERATED_FILE_LINEAGE,
   HISTORY_UNAVAILABLE,
+  SECOND_OUTPUT,
   SOURCE_FILE,
   SOURCE_FILE_LINEAGE,
 } from '@e2e/fixtures/data/assetLineage'
@@ -29,17 +30,18 @@ import type { Page, Route } from '@playwright/test'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const FILES: Asset[] = [GENERATED_FILE, SOURCE_FILE]
+const FILES_OF_TWO_OUTPUT_RUN: Asset[] = [...FILES, SECOND_OUTPUT]
 
 const LINEAGES: AssetLineageResponse[] = [
   GENERATED_FILE_LINEAGE,
   SOURCE_FILE_LINEAGE,
 ]
 
-function listFiles(route: Route) {
+function listFiles(files: Asset[], route: Route) {
   const wanted =
     new URL(route.request().url()).searchParams.get('tags_any')?.split(',') ??
     []
-  const assets = FILES.filter(({ tags = [] }) =>
+  const assets = files.filter(({ tags = [] }) =>
     tags.some((tag) => wanted.includes(tag)),
   )
   const body: ListAssetsResponse = {
@@ -92,12 +94,30 @@ export class AssetLineageHelper {
     })
   }
 
-  async openGeneratedFile() {
+  /** Lists a second output of the run that made the generated file. */
+  async addSecondOutput() {
+    await this.page.route('**/api/assets?**', (route) =>
+      listFiles(FILES_OF_TWO_OUTPUT_RUN, route),
+    )
+  }
+
+  async openAssetsTab(): Promise<AssetsSidebarTab> {
     const started = this.waitForStartup()
     await this.page.goto(APP_URL)
     await started
     const assetsTab = new AssetsSidebarTab(this.page)
     await assetsTab.open()
+    return assetsTab
+  }
+
+  async selectGeneratedFile(): Promise<AssetsSidebarTab> {
+    const assetsTab = await this.openAssetsTab()
+    await assetsTab.getAssetCardByName('harbor-final').click()
+    return assetsTab
+  }
+
+  async openGeneratedFile() {
+    const assetsTab = await this.openAssetsTab()
     await assetsTab.getAssetCardByName('harbor-final').dblclick()
   }
 
@@ -162,7 +182,9 @@ export class AssetLineageHelper {
   }
 
   private async mockFiles() {
-    await this.page.route('**/api/assets?**', listFiles)
+    await this.page.route('**/api/assets?**', (route) =>
+      listFiles(FILES, route),
+    )
     for (const file of FILES) {
       await this.page.route(`**/api/assets/${file.id}`, (route) =>
         route.fulfill(jsonRoute(file)),
