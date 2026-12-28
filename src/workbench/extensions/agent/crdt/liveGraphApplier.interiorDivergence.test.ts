@@ -551,6 +551,38 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
     expect(disconnected).toHaveBeenCalledOnce()
   })
 
+  it('keeps the input and its other link when a pass-through link is deleted', () => {
+    const { graph, subgraph } = rootWithHost()
+    const pipe = addInterior(subgraph, 1, 'Pipe')
+    subgraph.addInput('in', 'INT')
+    subgraph.addOutput('out', 'INT')
+    const input = subgraph.inputs[0]
+    input.connect(pipe.inputs[0], pipe)
+    const kept = input.linkIds[0]
+    const live = new LLink(
+      toLinkId(32),
+      'INT',
+      SUBGRAPH_INPUT_ID,
+      0,
+      SUBGRAPH_OUTPUT_ID,
+      0,
+    )
+    subgraph._addLink(live)
+    input.linkIds.push(live.id)
+    subgraph.outputs[0].linkIds.push(live.id)
+    const disconnected = vi.fn()
+    input.events.addEventListener('input-disconnected', disconnected)
+
+    applyDelete(graph, subgraph, live)
+
+    expect(subgraph.links.has(live.id)).toBe(false)
+    expect(input.linkIds).toEqual([kept])
+    expect(subgraph.links.has(kept)).toBe(true)
+    expect(pipe.inputs[0].link).toBe(kept)
+    expect(subgraph.outputs[0].linkIds).toEqual([])
+    expect(disconnected).toHaveBeenCalledOnce()
+  })
+
   function deleteBoundaryOutput(
     references: number,
     records?: (

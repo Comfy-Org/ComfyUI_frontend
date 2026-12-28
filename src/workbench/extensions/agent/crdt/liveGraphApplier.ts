@@ -3526,13 +3526,46 @@ export class LiveGraphApplier {
    * replaces whatever fed that output before. An output already fed by the
    * same node and slot is left alone, so a replayed frame is a no-op.
    */
-  private buildInteriorOutputLink({
+  private buildInteriorOutputLink(build: InteriorLinkBuild): void {
+    const { definitionId, link } = build
+    const { origin, originSlot, slot, output, typeCompatible } =
+      this.interiorOutputLinkEnds(build)
+    if (!origin || !slot || !output || !typeCompatible) {
+      this.reportOnce(
+        `interior-link:${definitionId}:${link.id}`,
+        `Cannot resolve document interior link ${link.id} on the canvas`,
+        'agent_graph_link_unresolved',
+        {
+          definitionId,
+          linkId: link.id,
+          originFound: origin !== null,
+          outputFound: !!output,
+          typeCompatible,
+        },
+      )
+      return
+    }
+    if (
+      feedsBoundaryOutput(output, origin, originSlot) ||
+      output.connect(slot, origin)
+    )
+      return
+    this.reportOnce(
+      `interior-link:${definitionId}:${link.id}`,
+      `Live graph refused document interior link ${link.id}`,
+      'agent_graph_link_refused',
+      { definitionId, linkId: link.id },
+    )
+  }
+
+  /** The live origin slot and boundary output a document output link joins. */
+  private interiorOutputLinkEnds({
     outputBoundaries,
     subgraph,
     definitionId,
     link,
     slotNames,
-  }: InteriorLinkBuild): void {
+  }: InteriorLinkBuild) {
     const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
     const originSlot = origin
       ? liveOutputSlot(
@@ -3551,34 +3584,7 @@ export class LiveGraphApplier {
     })
     const typeCompatible =
       !!slot && !!output && LiteGraph.isValidConnection(slot.type, output.type)
-    if (!origin || !slot || !output || !typeCompatible) {
-      this.reportOnce(
-        `interior-link:${definitionId}:${link.id}`,
-        `Cannot resolve document interior link ${link.id} on the canvas`,
-        'agent_graph_link_unresolved',
-        {
-          definitionId,
-          linkId: link.id,
-          originFound: origin !== null,
-          outputFound: !!output,
-          typeCompatible,
-        },
-      )
-      return
-    }
-    const fed = output
-      .getLinks()
-      .some(
-        (live) =>
-          live.origin_id === origin.id && live.origin_slot === originSlot,
-      )
-    if (fed || output.connect(slot, origin)) return
-    this.reportOnce(
-      `interior-link:${definitionId}:${link.id}`,
-      `Live graph refused document interior link ${link.id}`,
-      'agent_graph_link_refused',
-      { definitionId, linkId: link.id },
-    )
+    return { origin, originSlot, slot, output, typeCompatible }
   }
 
   private buildInteriorLink(build: InteriorLinkBuild): void {
@@ -5906,44 +5912,83 @@ function joinsInteriorLink(
   )
 }
 
+type BoundaryOutput = Subgraph['outputs'][number]
+
+/** Whether `output` is already fed by `origin`'s output slot `originSlot`. */
+function feedsBoundaryOutput(
+  output: BoundaryOutput,
+  origin: LGraphNode,
+  originSlot: number,
+): boolean {
+  return output
+    .getLinks()
+    .some(
+      (live) => live.origin_id === origin.id && live.origin_slot === originSlot,
+    )
+}
+
 function disconnectInteriorLink(subgraph: Subgraph, live: LLink): void {
   const output =
     live.target_id === SUBGRAPH_OUTPUT_ID
       ? subgraph.outputs[live.target_slot]
       : undefined
-  const prune = (ids: LinkId[]) => {
-    for (let i = ids.length - 1; i >= 0; i--) {
-      if (ids[i] === live.id) ids.splice(i, 1)
-    }
-  }
-
-  // disconnect() walks the whole slot. Visit the live cable only once and
-  // never disconnect a replacement sharing the slot. disconnect() removes the
-  // link before notifying the origin node and clears the slot after, so a
-  // throwing callback must not leave the deleted id behind.
+  // removeInteriorLink() removes the link before notifying the origin node
+  // and clears the slot after, so a throwing callback must not leave the
+  // deleted id behind.
   try {
-    if (
-      output?.linkIds.length &&
-      output.linkIds.every((id) => id === live.id)
-    ) {
-      output.linkIds.length = 1
-      output.disconnect()
-    } else subgraph.removeLink(live.id)
+    removeInteriorLink(subgraph, live, output)
   } finally {
-    if (output) {
-      prune(output.linkIds)
-      if (!subgraph.links.has(live.id)) subgraph.incrementVersion()
-    }
-    if (live.origin_id === SUBGRAPH_INPUT_ID) {
-      const input = subgraph.inputs.at(live.origin_slot)
-      if (input) {
-        prune(input.linkIds)
-        if (output && !subgraph.links.has(live.id)) {
-          if (!input.linkIds.length) input.disconnect()
-          else input.events.dispatch('input-disconnected', { input })
-        }
-      }
-    }
+    settleDeletedInteriorLink(subgraph, live, output)
+  }
+}
+
+/**
+ * Removes `live`. A boundary output fed only by it is disconnected through
+ * the output, which notifies the origin node. disconnect() walks the whole
+ * slot, so it visits the live cable once and never runs while a replacement
+ * shares the slot.
+ */
+function removeInteriorLink(
+  subgraph: Subgraph,
+  live: LLink,
+  output: BoundaryOutput | undefined,
+): void {
+  if (!output?.linkIds.length || output.linkIds.some((id) => id !== live.id)) {
+    subgraph.removeLink(live.id)
+    return
+  }
+  output.linkIds.length = 1
+  output.disconnect()
+}
+
+/**
+ * Drops a deleted link's id from the boundary slots that listed it. When a
+ * boundary output link is gone, bumps the version and, for a direct
+ * pass-through, notifies the subgraph input as a human disconnect would.
+ */
+function settleDeletedInteriorLink(
+  subgraph: Subgraph,
+  live: LLink,
+  output: BoundaryOutput | undefined,
+): void {
+  const input =
+    live.origin_id === SUBGRAPH_INPUT_ID
+      ? subgraph.inputs.at(live.origin_slot)
+      : undefined
+  if (input) pruneLinkId(input.linkIds, live.id)
+  if (!output) return
+  pruneLinkId(output.linkIds, live.id)
+  if (subgraph.links.has(live.id)) return
+  subgraph.incrementVersion()
+  if (!input) return
+  if (input.linkIds.length) {
+    input.events.dispatch('input-disconnected', { input })
+  } else input.disconnect()
+}
+
+function pruneLinkId(ids: LinkId[], id: LinkId): void {
+  for (let i = ids.length - 1; i >= 0; i--) {
+    if (ids[i] === id) ids.splice(i, 1)
   }
 }
 
