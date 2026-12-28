@@ -102,12 +102,13 @@ const EMPTY_CATALOG: WidgetCatalog = { types: {} }
 
 interface StartOptions {
   positional?: boolean
+  otherDefinition?: boolean
 }
 
 /** A subgraph whose interior ids 7 and 8 collide with root nodes. */
 function workflow(
   types: [string, string] = ['prompt', 'prompt'],
-  { positional = false }: StartOptions = {},
+  { positional = false, otherDefinition = false }: StartOptions = {},
 ) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({ rootGraph: graph })
@@ -120,7 +121,20 @@ function workflow(
     subgraph.add(node)
   }
   graph.add(createTestSubgraphNode(subgraph, { id: 1 }))
+  if (otherDefinition) {
+    const other = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(other.id, other)
+    const node = LiteGraph.createNode('sink')!
+    node.pos = [100, 500]
+    other.add(node)
+    graph.add(createTestSubgraphNode(other, { id: 2, pos: [100, 400] }))
+  }
   const serialized = graph.serialize()
+  if (otherDefinition) {
+    const other = serialized.definitions?.subgraphs?.[1]
+    if (!other?.nodes?.[0]) throw new Error('Missing other definition')
+    other.nodes[0].id = 8
+  }
   if (positional)
     for (const definition of serialized.definitions?.subgraphs ?? [])
       for (const node of definition.nodes ?? [])
@@ -216,6 +230,20 @@ function apply(state: State, payload: GraphOperation, version: number) {
   expect(applyOps(state.hostDoc, [op], state.catalog).outcomes).toEqual([
     { op_id: op.op_id, outcome: 'applied' },
   ])
+}
+
+interface Removal {
+  at: number
+  op: GraphOperation
+  live: () => void
+}
+
+/** Applies each removal to the document and the canvas, lowest stamp first. */
+function removeInStampOrder(state: State, removals: Removal[]) {
+  for (const removal of [...removals].sort((a, b) => a.at - b.at)) {
+    apply(state, removal.op, removal.at)
+    removal.live()
+  }
 }
 
 function values(state: State): number[] {
@@ -505,6 +533,53 @@ describe('subgraph interior identity on reopen', () => {
     const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
     expect(sinks).toEqual([sink])
   })
+
+  it.for([
+    { label: 'the other definition', root: 20, other: 40 },
+    { label: 'the root', root: 40, other: 20 },
+  ])(
+    'keeps a renumbered stamped sink when $label removes its id latest, after the sink was stamped',
+    ({ root, other }) => {
+      const state = start(['prompt', 'sink'], { otherDefinition: true })
+      const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+      const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+      const otherInstance = state.graph.getNodeById(toNodeId(2)) as SubgraphNode
+      const otherSink = otherInstance.subgraph.nodes[0]
+      apply(
+        state,
+        { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+        1,
+      )
+      state.subgraph.remove(prompt)
+      removeInStampOrder(state, [
+        {
+          at: root,
+          op: { op: 'delete_node', node_id: 8, removed_links: [] },
+          live: () => state.graph.remove(state.graph.getNodeById(toNodeId(8))!),
+        },
+        {
+          at: other,
+          op: {
+            op: 'delete_node',
+            path: ['2'],
+            node_id: 8,
+            removed_links: [],
+          },
+          live: () => otherInstance.subgraph.remove(otherSink),
+        },
+      ])
+      state.hostDoc
+        .getMap('__stamps')
+        .set(JSON.stringify(['interior_node_order', state.subgraph.id, '8']), [
+          30,
+          'peer',
+          'undo-8',
+        ])
+      reopen(state)
+      const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+      expect(sinks).toEqual([sink])
+    },
+  )
 
   it('keeps a renumbered stamped widgetless node after an unrelated interior and its colliding root node are deleted', () => {
     const state = start(['prompt', 'sink'])
