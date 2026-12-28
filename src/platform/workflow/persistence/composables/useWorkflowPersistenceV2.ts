@@ -669,11 +669,20 @@ export function useWorkflowPersistenceV2() {
     const activePath = storedWorkflows[storedActiveIndex]
     // A confirmed exit can leave a tab path without a durable draft. Prefer a
     // surviving tab so startup does not reuse the lost name for a default graph.
-    const workflow =
-      workflowStore.getWorkflowByPath(activePath) ??
-      workflowStore.openWorkflows.at(-1)
-    if (workflow) {
-      await useWorkflowService().openWorkflow(workflow)
+    const activeWorkflow = workflowStore.getWorkflowByPath(activePath)
+    if (activeWorkflow) {
+      await useWorkflowService().openWorkflow(activeWorkflow)
+    } else {
+      // A failed read of a surviving tab must not abort startup before the
+      // default graph and startup links are handled; try the next tab.
+      for (const fallback of [...workflowStore.openWorkflows].reverse()) {
+        try {
+          await useWorkflowService().openWorkflow(fallback)
+          break
+        } catch (err) {
+          console.error('Error opening surviving workflow tab', err)
+        }
+      }
     }
     persistStartupDraftKeys(storedDraftKeys)
   }
