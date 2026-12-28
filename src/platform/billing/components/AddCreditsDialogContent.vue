@@ -427,6 +427,7 @@ async function createHostedTopupCheckout(
 
 const ports: AddCreditsPorts = {
   async quote(amountCents, signal) {
+    quotedPayment = undefined
     const generation = workspaceIdentity.workspaceTransitionGeneration
     const quoted = await quoteTopup(amountCents, signal)
     if (
@@ -434,10 +435,7 @@ const ports: AddCreditsPorts = {
       generation !== workspaceIdentity.workspaceTransitionGeneration
     )
       return { status: 'error' }
-    if (quoted === null) {
-      quotedPayment = undefined
-      return { status: 'error' }
-    }
+    if (quoted === null) return { status: 'error' }
     quotedPayment = {
       amountCents,
       generation,
