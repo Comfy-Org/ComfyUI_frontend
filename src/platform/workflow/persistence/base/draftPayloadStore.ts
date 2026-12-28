@@ -76,12 +76,23 @@ const remoteUnconfirmed = new Map<
 // Keep UI callbacks out of serialized payloads and cross-tab messages.
 const onDurabilityFailure = new WeakMap<DraftPayloadV2, () => void>()
 const warnedDrafts = new Set<string>()
+// Data last confirmed saved (IndexedDB or rescue copy), per draft.
+const settledData = new Map<string, string>()
 
 export function onDraftDurabilityFailure(
   payload: DraftPayloadV2,
   notify: () => void,
 ): void {
   onDurabilityFailure.set(payload, notify)
+}
+
+/** Moves the failure callback onto a payload that replaces `from`. */
+export function carryDraftDurabilityFailure(
+  from: DraftPayloadV2,
+  to: DraftPayloadV2,
+): void {
+  const notify = onDurabilityFailure.get(from)
+  if (notify) onDurabilityFailure.set(to, notify)
 }
 
 const pendingWrites = new Map<string, DraftPayloadV2>()
@@ -124,12 +135,14 @@ function setMirror(id: string, payload: DraftPayloadV2): void {
 
 function dropMirror(id: string): void {
   warnedDrafts.delete(id)
+  settledData.delete(id)
   totalBytes -= estimateBytes(mirror.get(id))
   mirror.delete(id)
 }
 
 function clearMirror(): void {
   warnedDrafts.clear()
+  settledData.clear()
   unconfirmed.clear()
   remoteUnconfirmed.clear()
   pendingWrites.clear()
@@ -443,6 +456,7 @@ function removeOwnRescueUpTo(id: string, updatedAt: number): void {
 
 function settle(id: string, payload: DraftPayloadV2): void {
   warnedDrafts.delete(id)
+  settledData.set(id, payload.data)
   unconfirmed.delete(id)
   post({ type: 'settled', id, updatedAt: payload.updatedAt, writer: writerId })
 }
@@ -480,6 +494,8 @@ function persist(id: string, payload: DraftPayloadV2): void {
       const notify = onDurabilityFailure.get(payload)
       if (!notify || warnedDrafts.has(id) || unconfirmed.get(id) !== payload)
         return
+      // A redundant re-save of already-confirmed data loses nothing.
+      if (settledData.get(id) === payload.data) return
       warnedDrafts.add(id)
       notify()
     },

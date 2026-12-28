@@ -1187,6 +1187,72 @@ describe('IndexedDB draft synchronization and recovery', () => {
     expect(toast.toasts).toHaveLength(2)
   })
 
+  describe('draft save warning', () => {
+    const blockRescue = () => {
+      const setItem = localStorage.setItem.bind(localStorage)
+      vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+        if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))
+          throw new DOMException('Full', 'QuotaExceededError')
+        setItem(key, value)
+      })
+    }
+
+    it('keeps the warning when lineage replaces the pending payload', async () => {
+      const { backend, failNextWrite } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const toast = useToast()
+      const path = 'workflows/lineage.json'
+      store.saveDraft(path, '{"a":1}', { name: 'Lineage', isTemporary: true })
+      await flushPromises()
+      blockRescue()
+      failNextWrite()
+      store.saveDraft(path, '{"a":2}', { name: 'Lineage', isTemporary: true })
+      store.setLineage(path, { workflowId: 'w1', lineageSeq: 1 })
+      await flushPromises()
+
+      expect(toast.toasts.map((item) => item.title)).toEqual(['Lineage'])
+    })
+
+    it('names the draft by its current name when the failure settles', async () => {
+      const { backend, failNextWrite } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const toast = useToast()
+      store.saveDraft('workflows/old.json', '{"a":1}', {
+        name: 'Old',
+        isTemporary: true,
+      })
+      await flushPromises()
+      blockRescue()
+      failNextWrite()
+      store.saveDraft('workflows/old.json', '{"a":2}', {
+        name: 'Old',
+        isTemporary: true,
+      })
+      store.moveDraft('workflows/old.json', 'workflows/new.json', 'New')
+      await flushPromises()
+
+      expect(toast.toasts.map((item) => item.title)).toEqual(['New'])
+    })
+
+    it('does not warn when a failed re-save carries already-saved data', async () => {
+      const { backend, failNextWrite } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const toast = useToast()
+      const meta = { name: 'Same', isTemporary: true }
+      store.saveDraft('workflows/same.json', '{"a":1}', meta)
+      await flushPromises()
+      blockRescue()
+      failNextWrite()
+      store.saveDraft('workflows/same.json', '{"a":1}', meta)
+      await flushPromises()
+
+      expect(toast.toasts).toHaveLength(0)
+    })
+  })
+
   it.for(['sessionStorage', 'memory'] satisfies (
     | 'sessionStorage'
     | 'memory'
