@@ -93,6 +93,36 @@ describe('useAudioService', () => {
       expect(mockConnect).toHaveBeenCalledTimes(2)
       expect(mockRegister).toHaveBeenCalledTimes(2)
     })
+
+    it('sends an encoder registration failure to telemetry', async () => {
+      const { reportError } = await import('@comfyorg/telemetry/reportError')
+      const failure = new DOMException('Not allowed by CSP', 'SecurityError')
+      mockRegister.mockRejectedValueOnce(failure)
+
+      await registerWavEncoder()
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({
+          surface: 'assets',
+          errorType: 'failure_registering_audio_encoder',
+          level: 'error',
+        }),
+      )
+    })
+
+    it('does not send an already-stored encoder to telemetry', async () => {
+      const { reportError } = await import('@comfyorg/telemetry/reportError')
+      mockRegister.mockRejectedValueOnce(
+        new Error(
+          'There is already an encoder stored which handles exactly the same mime types.',
+        ),
+      )
+
+      await registerWavEncoder()
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
   })
 
   describe('stopAllTracks', () => {

@@ -1,5 +1,7 @@
 <template>
-  <ButtonGroup class="queue-button-group h-8 rounded-lg bg-secondary">
+  <ButtonGroup
+    class="queue-button-group h-8 rounded-lg bg-secondary group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0"
+  >
     <BatchCountEdit />
     <Button
       :tooltip="queueButtonTooltip"
@@ -8,7 +10,7 @@
       size="unset"
       :class="
         cn(
-          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4',
+          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4 group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:shrink group-data-narrow/docked-actionbar:overflow-hidden group-data-narrow/docked-actionbar:px-2',
           !paymentRecoveryLock && 'font-light',
           blockedBy && 'opacity-50',
         )
@@ -31,6 +33,7 @@
               queueMenuTriggerClass,
               queueMenuTriggerVariantClass[queueMenuTriggerVariant],
               blockedBy && 'opacity-50',
+              'group-data-narrow/docked-actionbar:shrink-0',
             )
           "
           :aria-label="t('menu.runOptions')"
@@ -89,6 +92,7 @@ const UNREADY_TOOLTIP_KEYS: Record<UnreadyDeploymentReason, string> = {
   notReady: 'deploymentSwitcher.runBlocked.notReady',
   noPick: 'deploymentSwitcher.runBlocked.noPick',
   noTargets: 'deploymentSwitcher.runBlocked.noTargets',
+  noTargetsCanAdd: 'deploymentSwitcher.runBlocked.noTargetsCanAdd',
 }
 type QueueModeMenuKey = 'disabled' | 'change' | 'instant-idle'
 type PaymentRecoveryLock = 'owner' | 'member'

@@ -43,33 +43,42 @@ const test = comfyPageFixture.extend({
   },
 })
 
-test(
-  'a recursive blueprint copy shows seed before and after reload',
-  { tag: ['@subgraph', '@vue-nodes'] },
-  async ({ comfyPage }) => {
-    const tab = comfyPage.menu.nodeLibraryTabV2
-    const insertAndCheckSeed = async () => {
-      await tab.open()
-      await tab.getFolder('My Blueprints').click()
-      await tab.getFolder('User').click()
-      const item = tab.getNode(name)
-      await item.click()
-      await tab.close()
-      await comfyPage.subgraph.descendSubgraphs(2)
-      await expect(
-        comfyPage.page.getByText('Inner seed', { exact: true }).first(),
-      ).toBeVisible()
-      const row = comfyPage.vueNodes.getWidgetRowByLabel('Inner seed', 'seed')
-      await expect(
-        row.getByRole('spinbutton', { name: 'seed', exact: true }),
-      ).toBeVisible()
-    }
-    await insertAndCheckSeed()
-    await comfyPage.workflow.reloadAndWaitForApp()
-    await comfyPage.workflow.newBlankWorkflow()
-    await insertAndCheckSeed()
-  },
-)
+test.describe(() => {
+  // Two app boots and two sidebar insertions can exceed 30s on slow runners.
+  // https://github.com/Comfy-Org/ComfyUI_frontend/actions/jobs/160721724096
+  test.slow()
+
+  test(
+    'a recursive blueprint copy shows seed before and after reload',
+    { tag: ['@subgraph', '@vue-nodes'] },
+    async ({ comfyPage }) => {
+      const tab = comfyPage.menu.nodeLibraryTabV2
+      const insertAndCheckSeed = async () => {
+        await tab.open()
+        await tab.getFolder('My Blueprints').click()
+        await tab.getFolder('User').click()
+        const item = tab.getNode(name)
+        await item.click()
+        await tab.close()
+        const { vueNodes } = comfyPage
+        const enter = vueNodes.getSubgraphEnterButton()
+        await expect(enter).toBeVisible()
+        await enter.press('Enter')
+        await expect(vueNodes.getNodeByTitle('Middle')).toBeVisible()
+        await enter.press('Enter')
+        await expect(vueNodes.getNodeByTitle('Inner seed')).toBeVisible()
+        const row = vueNodes.getWidgetRowByLabel('Inner seed', 'seed')
+        const seed = row.getByRole('spinbutton', { name: 'seed', exact: true })
+        await expect(seed).toBeVisible()
+        await expect(seed).toHaveValue('0')
+      }
+      await insertAndCheckSeed()
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.workflow.newBlankWorkflow()
+      await insertAndCheckSeed()
+    },
+  )
+})
 
 test(
   'saving a recursive blueprint keeps the original hidden and exposes seed on a new copy',

@@ -325,6 +325,23 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         connector.events,
       )
     })
+
+    it('logs ids, not the IO node, when the drop direction does not match', () => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'number_input', type: 'number' }],
+      })
+      connector.state.connectingTo = 'input'
+
+      connector.dropOnIoNode(
+        subgraph.inputNode,
+        createMockCanvasPointerEvent(0, 0),
+      )
+
+      expect(console.error).toHaveBeenCalledWith(
+        'Invalid connectingTo state &/ ioNode',
+        { connectingTo: 'input', ioNode: 'input', subgraphId: subgraph.id },
+      )
+    })
   })
 
   describe('dropping moved output links on the empty subgraph input', () => {

@@ -223,6 +223,10 @@ import { SubgraphNode } from './subgraph/SubgraphNode'
 import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import { SubgraphOutput } from './subgraph/SubgraphOutput'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
+import {
+  moveCanvasesOffReleasedSubgraphs,
+  prepareSubgraphRemoval,
+} from './subgraph/subgraphRemovalViews'
 import { provideSubgraphGuard } from './subgraph/subgraphTypeGuards'
 import {
   findUnresolvableSubgraphLink,
@@ -686,11 +690,12 @@ export class LGraph
       this.id,
     ).config
   }
-  set config(value: LGraphConfig) {
+  /** Workflows saved with `"config": null` load as an empty config, so readers never see null. */
+  set config(value: LGraphConfig | null | undefined) {
     useGraphMetadataStore().get(
       getRuntimeRootGraph(this)?.id ?? this.id,
       this.id,
-    ).config = value
+    ).config = value ?? {}
   }
   vars: Dictionary<unknown> = {}
   nodes_executing = nodeStatusArray<boolean>()
@@ -955,10 +960,10 @@ export class LGraph
   detachCanvas(canvas: LGraphCanvas): void {
     canvas.graph = null
     const canvases = this.list_of_graphcanvas
-    if (canvases) {
-      const pos = canvases.indexOf(canvas)
-      if (pos !== -1) canvases.splice(pos, 1)
-    }
+    const pos = canvases ? canvases.indexOf(canvas) : -1
+    if (!canvases || pos === -1) return
+    canvases.splice(pos, 1)
+    this.rootGraph.events.dispatch('canvas:detached', { graph: this })
   }
 
   /**
@@ -1410,6 +1415,10 @@ export class LGraph
   }
 
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
+    if (node.isSubgraphNode() && !options.preserveSubgraphDefinitions) {
+      if (!prepareSubgraphRemoval(this, [node])) return
+    }
+
     this.beforeChange()
 
     this.events.dispatch('node:before-removed', { node })
@@ -1493,17 +1502,28 @@ export class LGraph
    *
    * Used when the last {@link SubgraphNode} of a definition is removed, and
    * to roll back a definition whose {@link createSubgraph} failed part-way so
-   * the same id can be registered again later.
+   * the same id can be registered again later. Canvases viewing a released
+   * definition move to the root graph first.
    */
   releaseSubgraphs(subgraphs: readonly Subgraph[]): void {
+    const { subgraphs: registered } = this.rootGraph
+    const wasRegistered = subgraphs.filter(
+      (subgraph) => registered.get(subgraph.id) === subgraph,
+    )
+    if (!moveCanvasesOffReleasedSubgraphs(this.rootGraph, subgraphs)) return
+    const pending = subgraphs.filter(
+      (subgraph) =>
+        !wasRegistered.includes(subgraph) ||
+        registered.get(subgraph.id) === subgraph,
+    )
     try {
-      for (const subgraph of subgraphs) {
+      for (const subgraph of pending) {
         const nodes: LGraphNode[] = []
         visitGraphNodes(subgraph, (node) => nodes.push(node))
         fireNodeRemovalLifecycles(nodes)
       }
     } finally {
-      for (const subgraph of subgraphs) {
+      for (const subgraph of pending) {
         retireMountedGraphSizes(subgraph)
         unregisterAllLinkTopologies(subgraph)
         unregisterAllRerouteChains(subgraph)
@@ -1512,7 +1532,7 @@ export class LGraph
         useGraphMetadataStore().clear(this.rootGraph.id, subgraph.id)
         this.rootGraph.subgraphs.delete(subgraph.id)
       }
-      detachGraphLayouts(subgraphs)
+      detachGraphLayouts(pending)
     }
   }
 
@@ -2454,6 +2474,12 @@ export class LGraph
       )
       return false
     }
+
+    if (
+      subgraphNode.ignore_remove ||
+      !prepareSubgraphRemoval(this, [subgraphNode])
+    )
+      return false
 
     this.beforeChange()
 

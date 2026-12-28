@@ -1,6 +1,7 @@
 import { installTouchPointerGuards } from '@/extensions/core/touchPointerGuards'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import {
-  getExtensionPath,
+  getExtensionSourcePath,
   loadCustomNodeScripts,
   shouldLoadCustomNodeScript,
 } from '@/platform/customNodes/customNodeScripts'
@@ -9,7 +10,6 @@ import { lateLoadingApplies } from '@/platform/customNodes/lateLoading/lateLoadi
 import { isSafeExtensionBootActive } from '@/platform/customNodes/safeExtensionBoot'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { api } from '@/scripts/api'
 import { installErrorNodeWidgets } from '@/scripts/errorNodeWidgets'
 
@@ -42,12 +42,11 @@ export async function loadExtensions(
         }),
       )
       .flatMap((extension) => {
-        const extensionPath = getExtensionPath(extension)
+        const extensionPath = getExtensionSourcePath(extension)
         return extensionPath === undefined ? [] : [extensionPath]
       }),
     disabledExtensionPaths,
   )
-
   installErrorNodeWidgets()
   installTouchPointerGuards()
   await bootstrapTracer.settle('bootstrap/extensions-load-core', async () => {
@@ -60,4 +59,7 @@ export async function loadExtensions(
     disabledExtensionPaths,
     disableAllCustomExtensions,
   })
+  // Alias persistence is rollback bookkeeping for a later boot. Never hold
+  // startup open on the settings endpoint just to refresh those aliases.
+  void extensionStore.refreshDisabledExtensionPathAliases()
 }
