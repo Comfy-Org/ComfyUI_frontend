@@ -853,7 +853,6 @@ test.describe(
         }
       })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25939#discussion_r5029149202
     test('a peer-added prompt with a named value excluded from positional saves stays unique', async ({
       browser,
       agentFlagEnabled,

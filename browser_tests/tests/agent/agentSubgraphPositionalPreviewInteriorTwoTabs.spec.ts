@@ -1,5 +1,3 @@
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#pullrequestreview-6473235750
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5028052324
 // A reopened tab pairs stamped document interiors with its live nodes on type,
 // position and saved widget values. When the document keeps only positional
 // `widgets_values` (no catalog entry, no named values), a display-only image
@@ -253,7 +251,6 @@ test.describe(
         }
       })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064627199
     test('a saver added with a saved list longer than its widgets keeps one copy across reopens', async ({
       browser,
       agentFlagEnabled,

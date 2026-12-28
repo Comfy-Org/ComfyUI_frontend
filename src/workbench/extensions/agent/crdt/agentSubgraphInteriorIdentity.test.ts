@@ -1,8 +1,5 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027057994
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027270349
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#pullrequestreview-6473235750
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5055777074
 // Pairing a document interior node with a live one needs evidence beyond a
 // matching count and array position.
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
@@ -521,7 +518,6 @@ describe('subgraph interior identity on reopen', () => {
     expect(sinks).toEqual([sink])
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5062424607
   it('keeps a renumbered stamped widgetless node after an unrelated interior and its colliding root node are deleted', () => {
     const state = start(['prompt', 'sink'])
     const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
@@ -577,7 +573,6 @@ describe('subgraph interior identity on reopen', () => {
     ).toBe(true)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064601144
   it.for([
     { label: 'a seed', stamped: [] },
     { label: 'a stamped peer sink', stamped: ['8'] },
@@ -1061,7 +1056,6 @@ describe('subgraph interior identity on reopen', () => {
       expect(savedValue(second!)).toBe(80)
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5062424607
     it.for([
       { label: 'reusing the deleted id', id: 8 },
       { label: 'under a new id', id: 50 },
@@ -1155,7 +1149,6 @@ describe('subgraph interior identity on reopen', () => {
       },
     )
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930
     it.for([
       { label: 'an undo restoring', value: 2, sinks: [1, 2], previewOn: 2 },
       {
@@ -1211,7 +1204,6 @@ describe('subgraph interior identity on reopen', () => {
       },
     )
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064627199
     it.for([
       { label: 'saved list is longer than its widgets', saved: [5, 'old'] },
       { label: 'saved number is stored as a string', saved: ['5'] },

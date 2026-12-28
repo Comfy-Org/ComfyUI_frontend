@@ -1,5 +1,4 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027057994
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027270349
 // A reopened tab pairs stamped document interiors with its live nodes.
 // A saved ID collision can explain a renumbered sink, but matching position
 // alone must not transfer edits to a deleted sink.
@@ -719,7 +718,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5062424607
     test('a restored renumbered sink is not duplicated after the prompt and the colliding root node are deleted', async ({
       browser,
       agentFlagEnabled,
@@ -780,7 +778,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064601144
     for (const { arm, readdedId, layout } of [
       {
         arm: 'an undo restores the deleted sink',
