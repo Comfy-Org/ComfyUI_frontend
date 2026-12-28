@@ -35,9 +35,11 @@ replacement's component and unregisters the old component after collision
 preflight. Graph teardown unregisters only its own memberships.
 
 Public slot arrays project adapters over ordered IDs. These compatibility views
-own neither records nor metadata. Numeric accessor properties and pinned numeric
-properties are refused because membership is plain identity data. Non-index
-extension properties and native length restrictions remain supported.
+own neither records nor metadata. Pinned numeric properties are refused because
+membership is plain identity data. An accessor defined on an index keeps its
+getter and setter for reads, writes and reflection, and membership stores the
+ID of the slot adapter its getter yields. Non-index extension properties and
+native length restrictions remain supported.
 
 An object written to an index becomes a slot record only after its name and type
 are checked. The type must be a number, a string or an array of strings. A

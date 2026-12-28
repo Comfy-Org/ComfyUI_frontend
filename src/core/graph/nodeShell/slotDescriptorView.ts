@@ -1,6 +1,7 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { ISlotType, OptionalProps } from '@comfyorg/graph-model/interfaces'
 import type { SlotMembership } from '@comfyorg/graph-model/slotMembership'
+import type { SlotRecordId } from '@comfyorg/graph-model/slotRecordId'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
@@ -56,6 +57,8 @@ function createSlotView(
   ) => NodeSlot,
   assignedViews?: WeakMap<object, INodeInputSlot>,
 ): SlotDescriptor[] {
+  const accessorGetters = new WeakMap<object, () => unknown>()
+
   function adapter(value: SlotRecord | undefined): unknown {
     if (!isSlot(value)) return value
     return slotAdapters.get(toRaw(value)) ?? new Slot(value, node, value)
@@ -92,9 +95,41 @@ function createSlotView(
     return (
       isArrayIndex(property) &&
       (attributes.configurable === false ||
-        (!Object.hasOwn(ids, property) && !attributes.configurable) ||
-        'get' in attributes ||
-        'set' in attributes)
+        (!Object.hasOwn(ids, property) && !attributes.configurable))
+    )
+  }
+
+  function ownAccessor(
+    property: string | symbol,
+  ): PropertyDescriptor | undefined {
+    if (!isArrayIndex(property)) return undefined
+    const descriptor = Reflect.getOwnPropertyDescriptor(ids, property)
+    if (!descriptor || 'value' in descriptor) return undefined
+    const get = descriptor.get && accessorGetters.get(descriptor.get)
+    return get ? { ...descriptor, get } : descriptor
+  }
+
+  function defineAccessor(
+    target: SlotDescriptor[],
+    property: string,
+    attributes: PropertyDescriptor,
+  ): boolean {
+    const { get } = attributes
+    if (!get) return defineMember(target, property, attributes)
+    const read: () => unknown = get
+    function yieldedRecord(): SlotRecord | undefined {
+      const value = Reflect.apply(read, view, [])
+      return value instanceof Slot ? value._state : undefined
+    }
+    function slotId(): SlotRecordId | undefined {
+      return yieldedRecord()?.id
+    }
+    accessorGetters.set(slotId, get)
+    return defineMember(
+      target,
+      property,
+      { ...attributes, get: slotId },
+      yieldedRecord(),
     )
   }
 
@@ -113,15 +148,29 @@ function createSlotView(
     )
   }
 
-  return new Proxy<SlotDescriptor[]>([], {
+  const view: SlotDescriptor[] = new Proxy<SlotDescriptor[]>([], {
     get(_target, property, receiver) {
       if (!Object.hasOwn(ids, property) && property in Array.prototype)
         return Reflect.get(Array.prototype, property, receiver)
+      const accessor = ownAccessor(property)
+      if (accessor)
+        return accessor.get && Reflect.apply(accessor.get, receiver, [])
       return isArrayIndex(property)
         ? adapter(slots.records[ids[Number(property)]])
         : Reflect.get(ids, property, receiver)
     },
     set(target, property, value: unknown, receiver) {
+      const accessor = ownAccessor(property)
+      if (accessor) {
+        const { set } = accessor
+        return (
+          !!set &&
+          useSlotStore().editMembership(slots, () => {
+            Reflect.apply(set, receiver, [value])
+            return true
+          })
+        )
+      }
       const entry = isArrayIndex(property) ? record(value) : undefined
       if (isArrayIndex(property) && !entry) return false
       return useSlotStore().editMembership(
@@ -146,6 +195,11 @@ function createSlotView(
     },
     defineProperty(target, property, attributes) {
       if (isRefusedIndexDescriptor(property, attributes)) return false
+      if (
+        isArrayIndex(property) &&
+        ('get' in attributes || 'set' in attributes)
+      )
+        return defineAccessor(target, property, attributes)
       if (!isArrayIndex(property) || !('value' in attributes))
         return defineMember(target, property, attributes)
       const entry = record(attributes.value)
@@ -165,6 +219,8 @@ function createSlotView(
       return false
     },
     getOwnPropertyDescriptor(_target, property) {
+      const accessor = ownAccessor(property)
+      if (accessor) return accessor
       const descriptor = Reflect.getOwnPropertyDescriptor(ids, property)
       if (descriptor && isArrayIndex(property) && 'value' in descriptor)
         return {
@@ -174,6 +230,7 @@ function createSlotView(
       return descriptor
     },
   })
+  return view
 }
 
 export function resolveInputSlotView(
