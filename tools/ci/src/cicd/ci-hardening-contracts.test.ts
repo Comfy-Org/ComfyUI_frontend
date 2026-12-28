@@ -254,7 +254,7 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
   })
 
   it.for(PUSH_JOBS)(
-    '$job checks out and leases the event SHA on the PR branch',
+    '$path checks out and leases the event SHA on the PR branch',
     (pushJob) => {
       const { checkout, push } = pushJobSteps(pushJob)
       expect(checkout.with?.ref).toBe(pushJob.checkoutRef)
@@ -263,7 +263,7 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
   )
 
   it.for(PUSH_SCENARIOS)(
-    '$pushJob.job $label',
+    '$pushJob.path $label',
     ({ pushJob, file, remoteChange, expected }) => {
       const { pushed, remote } = runPushStep(pushJob, file, remoteChange)
       expect({ pushed, remote }).toEqual(expected)
