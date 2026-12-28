@@ -1,65 +1,15 @@
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
-
-const MARKER = '255,0,0,255'
-const CLEAR = '0,0,0,0'
-
-async function nodeIdOfType(comfyPage: ComfyPage, type: string) {
-  const [ref] = await comfyPage.nodeOps.getNodeRefsByType(type)
-  return ref.id
-}
-
-function paintMarkers(comfyPage: ComfyPage, painter: NodeId, target: NodeId) {
-  return comfyPage.page.evaluate(
-    ({ painter, target }) => {
-      const graph = window.app!.graph
-      const node = graph.getNodeById(painter)!
-      const other = graph.getNodeById(target)!
-      node.onDrawForeground = (ctx) => {
-        ctx.fillStyle = '#f00'
-        ctx.fillRect(0, 0, 20, 20)
-        ctx.fillRect(
-          other.pos[0] - node.pos[0] + other.size[0] / 2 - 10,
-          other.pos[1] - node.pos[1] + other.size[1] / 2 - 10,
-          20,
-          20,
-        )
-      }
-      window.app!.canvas.setDirty(true, true)
-    },
-    { painter, target },
-  )
-}
-
-function overlayPixelAt(
-  comfyPage: ComfyPage,
-  nodeId: NodeId,
-  where: 'corner' | 'center',
-) {
-  return comfyPage.page.evaluate(
-    ({ nodeId, where }) => {
-      const canvas = window.app!.canvas
-      const overlay = canvas.overlayCanvas!
-      const node = canvas.graph!.getNodeById(nodeId)!
-      const graphPoint: [number, number] =
-        where === 'corner'
-          ? [node.pos[0] + 10, node.pos[1] + 10]
-          : [node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]
-      const [x, y] = canvas.ds.convertOffsetToCanvas(graphPoint)
-      const scale = overlay.width / overlay.clientWidth
-      const { data } = overlay
-        .getContext('2d')!
-        .getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1)
-      return Array.from(data).join(',')
-    },
-    { nodeId, where },
-  )
-}
+import {
+  CLEAR_PIXEL,
+  FOREGROUND_MARKER,
+  nodeIdOfType,
+  overlayPixelAt,
+  paintMarkers,
+} from '@e2e/fixtures/utils/nodeForeground'
 
 test.describe(
   'Vue node foreground hooks',
@@ -80,14 +30,14 @@ test.describe(
       await test.step('the marker over the painting node is visible', async () => {
         await expect
           .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
-          .toBe(MARKER)
+          .toBe(FOREGROUND_MARKER)
       })
 
       await test.step('a node stacked above hides the marker', async () => {
         await (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).select()
         await expect
           .poll(() => overlayPixelAt(comfyPage, target, 'center'))
-          .toBe(CLEAR)
+          .toBe(CLEAR_PIXEL)
       })
 
       await test.step('raising the painting node shows the marker again', async () => {
@@ -96,17 +46,20 @@ test.describe(
         ).select()
         await expect
           .poll(() => overlayPixelAt(comfyPage, target, 'center'))
-          .toBe(MARKER)
+          .toBe(FOREGROUND_MARKER)
       })
     })
 
-    test('a throwing hook does not stop other nodes drawing', async ({
+    test('a throwing hook that unbalances save and restore does not stop other nodes drawing', async ({
       comfyPage,
     }) => {
       const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
       const broken = await nodeIdOfType(comfyPage, 'KSampler')
       await comfyPage.page.evaluate((broken) => {
         window.app!.graph.getNodeById(broken)!.onDrawForeground = (ctx) => {
+          ctx.restore()
+          ctx.restore()
+          ctx.restore()
           ctx.translate(10_000, 10_000)
           ctx.save()
           ctx.save()
@@ -122,7 +75,7 @@ test.describe(
       await test.step('the healthy node still draws', async () => {
         await expect
           .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
-          .toBe(MARKER)
+          .toBe(FOREGROUND_MARKER)
       })
 
       await test.step('later frames still clear the whole overlay', async () => {
@@ -132,7 +85,7 @@ test.describe(
         }, painter)
         await expect
           .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
-          .toBe(CLEAR)
+          .toBe(CLEAR_PIXEL)
       })
     })
   },

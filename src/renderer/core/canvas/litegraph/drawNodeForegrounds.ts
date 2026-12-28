@@ -12,10 +12,16 @@ interface ForegroundStyle {
   outlineColor: string
 }
 
-const failedNodes = new WeakSet<LGraphNode>()
+const failedCallbacks = new WeakMap<
+  LGraphNode,
+  LGraphNode['onDrawForeground']
+>()
 
 function hasForeground(node: LGraphNode) {
-  return !!node.onDrawForeground && !failedNodes.has(node)
+  return (
+    !!node.onDrawForeground &&
+    failedCallbacks.get(node) !== node.onDrawForeground
+  )
 }
 
 function inStackingOrder(canvas: LGraphCanvas): LGraphNode[] {
@@ -51,6 +57,7 @@ function hideBehind(
   ctx.fillStyle = '#000'
   ctx.fillRect(x, y, width, height)
   ctx.globalCompositeOperation = 'source-over'
+  ctx.globalAlpha = 1
 }
 
 function drawForeground(
@@ -72,16 +79,17 @@ function drawForeground(
     save.call(ctx)
   }
   ctx.restore = () => {
+    if (unmatchedSaves === 0) return
     unmatchedSaves--
     restore.call(ctx)
   }
   try {
     node.onDrawForeground?.(ctx, canvas, canvas.canvas)
   } catch (error) {
-    failedNodes.add(node)
+    failedCallbacks.set(node, node.onDrawForeground)
     reportError(error, {
       surface: 'graph',
-      errorType: 'failure_drawing_node_foreground',
+      errorType: 'error_rendering_node_foreground',
       tags: { node_type: node.type },
     })
   } finally {
