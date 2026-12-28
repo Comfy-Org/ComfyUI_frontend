@@ -149,9 +149,9 @@ loading-time percentiles down. Failures are counted through the action's
 ADR-TELEMETRY-ROUTING-telemetry-routing-across-consumers routes dual-emission through `TelemetryRegistry`.
 This signal
 deviates for Datadog only: the registry does not exist during early startup,
-which is precisely when the signal matters. `bootstrapTracer.ts` sits under
-`src/platform/telemetry/**`, which `no-restricted-imports` permits to import
-the sinks behind an explicit disable comment.
+which is precisely when the signal matters. `bootstrapTracer.ts` lives in
+`src/platform/bootstrap` and reads the RUM instance directly through
+`getDatadogRum()` from `@comfyorg/telemetry/rumContext`.
 
 PostHog receives bootstrap rows through the registry, preserving that ADR's
 split: Datadog for alerting, PostHog for exploration. The two sinks are not

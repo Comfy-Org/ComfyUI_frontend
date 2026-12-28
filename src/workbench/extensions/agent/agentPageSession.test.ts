@@ -25,7 +25,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
 }))
 vi.mock(import('@/scripts/api'))
-vi.mock(import('./services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 vi.mock(import('./services/agent/agentEventSource'), { spy: true })
 vi.mock(import('./services/agent/agentIdentity'), { spy: true })
 vi.mock(import('./services/agent/agentOwnerHandoff'), { spy: true })

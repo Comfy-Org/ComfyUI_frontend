@@ -29,7 +29,6 @@ function recent(name: string): RecentRow {
     path: `workflows/${name}.json`,
     editedAt: 0,
     open: false,
-    unsaved: false,
     workflow: {} as RecentRow['workflow'],
   }
 }
