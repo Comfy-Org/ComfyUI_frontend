@@ -105,6 +105,11 @@ export function redactInviteToken(url: string): string {
   return url.replace(INVITE_PARAMETER, '$<plain>$<nested>[redacted]')
 }
 
+/** Hides the invite token in the path of every accept request, as in `/api/invites/abc/accept`. */
+export function redactInvitePathToken(text: string): string {
+  return text.replace(/(\/invites\/)[^/?#\s]+(?=\/accept)/g, '$1[redacted]')
+}
+
 const URL_PATTERN = /\bhttps?:\/\/[^\s"'<>()]*/g
 
 const SENSITIVE_TEXT_PATTERNS: readonly (readonly [RegExp, string])[] = [

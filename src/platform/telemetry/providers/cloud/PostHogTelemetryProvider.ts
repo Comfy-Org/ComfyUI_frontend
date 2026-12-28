@@ -20,6 +20,7 @@ import {
 import {
   COMFY_POSTHOG_OPTIONS,
   DEFAULT_POSTHOG_API_HOST,
+  redactInvitePathToken,
   redactInviteToken,
 } from '@comfyorg/shared-frontend-utils/telemetry'
 import type {
@@ -210,10 +211,7 @@ function redactReplayUrl(
 ): CapturedNetworkRequest {
   return {
     ...request,
-    name: redactInviteToken(request.name).replace(
-      /(\/invites\/)[^/?#]+(?=\/accept)/,
-      '$1[redacted]',
-    ),
+    name: redactInvitePathToken(redactInviteToken(request.name)),
   }
 }
 
