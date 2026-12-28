@@ -83,7 +83,35 @@ async function failAfterPeerSave(page: Page, attempt: string) {
         ?.getDraft('workflows/Orchid.json')?.data === expected,
     a,
   )
+  const barrier = await page.evaluateHandle((expected) => {
+    const channel = new BroadcastChannel('comfy-workflow-drafts')
+    return {
+      received: new Promise<void>((resolve) => {
+        let put: { id: string; writer: string; updatedAt: number } | undefined
+        channel.onmessage = ({ data }) => {
+          if (data.type === 'put' && data.payload.data === expected)
+            put = {
+              id: data.id,
+              writer: data.writer,
+              updatedAt: data.payload.updatedAt,
+            }
+          if (
+            data.type === 'settled' &&
+            put &&
+            data.id === put.id &&
+            data.writer === put.writer &&
+            data.updatedAt === put.updatedAt
+          ) {
+            channel.close()
+            resolve()
+          }
+        }
+      }),
+    }
+  }, b)
   await save(peer, b)
+  await barrier.evaluate(({ received }) => received)
+  await barrier.dispose()
   const disk = () => readPersistedDraftPayloads(page)
   await expect.poll(disk).toContainEqual(
     expect.objectContaining({
@@ -120,3 +148,38 @@ test('stays quiet when the peer already saved the draft', async ({
     }),
   ).toHaveCount(0)
 })
+
+for (const { attempt, count } of [
+  { attempt: a, count: 0 },
+  { attempt: b, count: 1 },
+]) {
+  test(`checkpoint rescue of A followed by failed ${attempt}`, async ({
+    comfyPage,
+  }) => {
+    const { page } = comfyPage
+    const warning = comfyPage.toast.toastErrors.filter({
+      hasText: 'Failed to save workflow draft',
+    })
+    await save(page, a, true)
+    await expect(warning).toContainText('Orchid')
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent('pagehide', { persisted: true }),
+      ),
+    )
+    expect(
+      await page.evaluate(() =>
+        Object.entries(localStorage).some(
+          ([key, value]) =>
+            key.startsWith('Comfy.Workflow.Draft.v3:') &&
+            JSON.parse(value).data === '{"revision":"A"}',
+        ),
+      ),
+    ).toBe(true)
+    await warning.getByTestId('toast-close').click()
+    await expect(warning).toHaveCount(0, { timeout: 15000 })
+    await save(page, attempt, true)
+    await expect(warning).toHaveCount(count)
+    await expect(warning.filter({ hasText: 'Orchid' })).toHaveCount(count)
+  })
+}

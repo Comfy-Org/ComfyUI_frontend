@@ -1190,11 +1190,13 @@ describe('IndexedDB draft synchronization and recovery', () => {
   describe('draft save warning', () => {
     const blockRescue = () => {
       const setItem = localStorage.setItem.bind(localStorage)
-      vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
-        if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))
-          throw new DOMException('Full', 'QuotaExceededError')
-        setItem(key, value)
-      })
+      return vi
+        .spyOn(localStorage, 'setItem')
+        .mockImplementation((key, value) => {
+          if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))
+            throw new DOMException('Full', 'QuotaExceededError')
+          setItem(key, value)
+        })
     }
 
     it('keeps the warning when lineage replaces the pending payload', async () => {
@@ -1236,6 +1238,48 @@ describe('IndexedDB draft synchronization and recovery', () => {
       expect(toast.toasts.map((item) => item.title)).toEqual(['New'])
     })
 
+    it.for(['delete', 'overwrite'] as const)(
+      'does not confirm a stale checkpoint after peer %s',
+      async (action) => {
+        using clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+        const path = 'workflows/stale.json'
+        const id = payloadId(path)
+        const { backend, failNextWrite } = createMemoryBackend()
+        await hydrateWith(backend)
+        const store = useWorkflowDraftStoreV2()
+        const toast = useToast()
+        const peer = openOtherTab()
+        const fail = async () => {
+          const refusal = blockRescue()
+          failNextWrite()
+          store.saveDraft(path, '{"a":1}', { name: 'Stale', isTemporary: true })
+          await flushPromises()
+          refusal.mockRestore()
+        }
+        await fail()
+        expect(toast.toasts).toHaveLength(1)
+        const updatedAt = Date.now() + 1000
+        const received = nextBroadcast()
+        peer.postMessage(
+          {
+            delete: { type: 'delete', id, updatedAt },
+            overwrite: {
+              type: 'put',
+              id,
+              payload: { data: '{"b":1}', updatedAt },
+              durable: true,
+              writer: 'peer',
+            },
+          }[action],
+        )
+        await received
+        expect(secureUnconfirmedPayloads()).toBe(true)
+        clock.mockReturnValue(updatedAt + 1000)
+        await fail()
+        expect(toast.toasts).toHaveLength(2)
+      },
+    )
+
     const modes = [
       'durable',
       'settled',
@@ -1243,6 +1287,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       'stale',
       'hydrated',
       'retained',
+      'checkpoint',
     ] as const
     async function prepareFailure(mode: (typeof modes)[number]) {
       const path = 'workflows/peer.json'
@@ -1283,9 +1328,14 @@ describe('IndexedDB draft synchronization and recovery', () => {
           await received
         }
       }
+      const secured =
+        mode === 'checkpoint' ? secureUnconfirmedPayloads() : undefined
+      expect(secured).not.toBe(false)
       blockRescue()
-      const saved = data.get(id)?.data
-      assert.isDefined(saved)
+      const persisted =
+        mode === 'pending' || mode === 'stale' || mode === 'checkpoint' ? a : b
+      expect(data.get(id)?.data).toBe(persisted)
+      const saved = mode === 'checkpoint' ? b : persisted
       async function fail(value: string) {
         failNextWrite()
         store.saveDraft(path, value, meta)
@@ -1297,7 +1347,9 @@ describe('IndexedDB draft synchronization and recovery', () => {
     it.for(modes)(
       'compares failures with the durable version after %s',
       async (mode) => {
+        using clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
         const { toast, saved, other, fail } = await prepareFailure(mode)
+        clock.mockReturnValue(Date.now() + 2000)
         await fail(saved)
         expect(toast.toasts).toHaveLength(0)
         await fail(other)

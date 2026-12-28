@@ -439,6 +439,8 @@ function writeRescueCopy(id: string, payload: DraftPayloadV2): boolean {
   }
   if (previous) safeLocalStorage.removeItem(previous.key)
   ownRescues.set(id, { key, payload })
+  // A skipped or superseded rescue can also return true. Confirm only the copy written.
+  confirmDurable(id, payload)
   return true
 }
 
@@ -504,7 +506,6 @@ function persist(id: string, payload: DraftPayloadV2): void {
       reportPersistFailure(error)
       if (unconfirmed.get(id) !== payload) return
       if (writeRescueCopy(id, payload)) {
-        confirmDurable(id, payload)
         settle(id, payload)
         return
       }
