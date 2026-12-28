@@ -1,4 +1,4 @@
-# ADR-TELEMETRY-DIAGNOSTICS-0179: Shared page-lifetime report suppression
+# ADR-TELEMETRY-DIAGNOSTICS-shared-page-lifetime-report-suppression: Shared page-lifetime report suppression
 
 Date: 2026-12-15
 
