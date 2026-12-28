@@ -10,6 +10,7 @@
 
 <script setup lang="ts">
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -31,14 +32,22 @@ const selectedCount = getTotalAssetOutputCount(assets)
 const isOverLimit = selectedCount > MAX_HISTORY_EXPORT_FILES
 const assetIds = shallowRef<string[]>()
 const request = shallowRef<AbortController>()
+let isClosed = false
 
 const fileCount = computed(() =>
   isOverLimit ? selectedCount : assetIds.value?.length,
 )
 
 async function findFiles() {
-  const ids = await resolveSelectedFileIds(assets)
-  if (ids.length > 0) {
+  const ids = await resolveSelectedFileIds(assets).catch((error: unknown) => {
+    reportError(error, {
+      errorType: 'failure_resolving_history_export_files',
+      surface: 'assets',
+    })
+    return undefined
+  })
+  if (isClosed) return
+  if (ids?.length) {
     assetIds.value = ids
     return
   }
@@ -59,6 +68,7 @@ async function start() {
 }
 
 function close() {
+  isClosed = true
   request.value?.abort()
   emit('close')
 }

@@ -1,3 +1,4 @@
+import type { JobAssetsResult } from '@comfyorg/api-client/jobs/jobTypes'
 import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -175,6 +176,57 @@ describe('ExportSelectedHistoryDialog', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(shownToasts()).toEqual([FAILED])
+  })
+
+  it.for([
+    {
+      failure: 'fails',
+      answer: async () => ({ assets: [], complete: false }),
+    },
+    {
+      failure: 'throws',
+      answer: () => {
+        throw new Error('lookup broke')
+      },
+    },
+  ])(
+    'sends nothing when reading the files of a card $failure',
+    async ({ answer }) => {
+      const post = startsTask()
+      vi.mocked(api.getJobAssets).mockImplementation(answer)
+      const card = {
+        ...file('job-1'),
+        user_metadata: { jobId: 'job-1', subfolder: '', outputCount: 3 },
+      }
+      openDialog([...files(1), card])
+
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(shownToasts()).toEqual([FAILED])
+      expect(post).not.toHaveBeenCalled()
+    },
+  )
+
+  it('stays quiet when the dialog is canceled before the files are read', async () => {
+    let finishRead = (_: JobAssetsResult) => {}
+    vi.mocked(api.getJobAssets).mockReturnValue(
+      new Promise((resolve) => {
+        finishRead = resolve
+      }),
+    )
+    const { cancelDialog } = openDialog([
+      {
+        ...file('job-1'),
+        user_metadata: { jobId: 'job-1', subfolder: '', outputCount: 3 },
+      },
+    ])
+
+    await cancelDialog()
+    finishRead({ assets: [], complete: false })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(shownToasts()).toEqual([])
   })
 
   it('moves progress to the panel, then downloads the ZIP', async () => {

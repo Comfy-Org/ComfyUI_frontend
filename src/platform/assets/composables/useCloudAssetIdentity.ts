@@ -27,7 +27,8 @@ function toContentHash(storedHash: string | null | undefined) {
   return digest && `blake3:${digest}`
 }
 
-function getCloudAssetId(asset: AssetItem): string | undefined {
+/** The Cloud id an item carries itself; never a job id or a client-made id. */
+export function getCloudAssetId(asset: AssetItem): string | undefined {
   const id = getStoredOutputIdentity(asset)?.assetId ?? getAssetContentId(asset)
   const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId
   if (id === jobId || id === asset.job_id) return undefined
@@ -80,13 +81,6 @@ export async function resolveCloudAssetIdentity(
   if (!identity || identity.hash) return identity
   const { id } = identity
   return { id, hash: await findJobAssetHash(asset, id) }
-}
-
-/** The Cloud id of the file an item shows, without looking up its hash. */
-export async function resolveCloudAssetId(
-  asset: AssetItem,
-): Promise<string | undefined> {
-  return getCloudAssetId(asset) ?? (await findJobOutputIdentity(asset))?.id
 }
 
 /** Tracks {@link resolveCloudAssetIdentity} for the current asset; no asset, no lookup. */
