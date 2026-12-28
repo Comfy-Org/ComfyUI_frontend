@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   DesktopHostAuthBridge,
-  DesktopHostAuthState
+  DesktopHostAuthState,
 } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -19,20 +19,20 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const signedIn: DesktopHostAuthState = {
   status: 'signed_in',
   userId: 'host-a',
-  workspaceId: 'ws-a'
+  workspaceId: 'ws-a',
 }
 
 async function startHostSession(
   state: DesktopHostAuthState,
-  getPartnerNodeToken?: DesktopHostAuthBridge['getPartnerNodeToken']
+  getPartnerNodeToken?: DesktopHostAuthBridge['getPartnerNodeToken'],
 ) {
   await startDesktopHostSession(
     fromPartial<DesktopHostAuthBridge>({
       getPartnerNodeToken,
       getState: async () => state,
       getWorkspaceToken: async () => 'host-oauth-token',
-      onChanged: () => () => {}
-    })
+      onChanged: () => () => {},
+    }),
   )
 }
 
@@ -50,7 +50,7 @@ describe('agentPartnerNodeToken', () => {
     await startHostSession(signedIn, getPartnerNodeToken)
 
     await expect(agentPartnerNodeToken()).resolves.toBe(
-      'desktop-partner-node-token'
+      'desktop-partner-node-token',
     )
     expect(getPartnerNodeToken).toHaveBeenCalledExactlyOnceWith('ws-a')
   })
@@ -104,7 +104,7 @@ describe('agentPartnerNodeToken', () => {
     await startHostSession(signedIn, getPartnerNodeToken)
 
     await expect(
-      agentPartnerNodeToken(AbortSignal.abort())
+      agentPartnerNodeToken(AbortSignal.abort()),
     ).resolves.toBeUndefined()
     expect(getPartnerNodeToken).not.toHaveBeenCalled()
   })
@@ -115,13 +115,13 @@ describe('agentPartnerNodeToken', () => {
       name: 'Desktop fails to read it',
       read: async (): Promise<string | null> => {
         throw new Error('bridge gone')
-      }
+      },
     },
     { name: 'the Desktop build cannot mint', read: undefined },
     {
       name: 'Desktop does not answer in time',
-      read: () => new Promise<string | null>(() => {})
-    }
+      read: () => new Promise<string | null>(() => {}),
+    },
   ])('returns nothing when $name', async ({ read }) => {
     await startHostSession(signedIn, read)
     vi.useFakeTimers()

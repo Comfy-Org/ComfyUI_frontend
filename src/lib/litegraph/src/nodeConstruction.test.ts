@@ -66,7 +66,7 @@ describe('node construction', () => {
     LiteGraph.registerNodeType(type, OriginalNode)
     const prepared = prepareNodeConstruction(LiteGraph, {
       type,
-      graph: new LGraph()
+      graph: new LGraph(),
     })
     assert(prepared.kind === 'ready')
     LiteGraph.registerNodeType(type, ReplacementNode)
@@ -74,7 +74,7 @@ describe('node construction', () => {
     expect(prepared.construct()).toEqual({
       kind: 'refused',
       reason: 'stale-preparation',
-      type
+      type,
     })
     expect(constructed).not.toHaveBeenCalled()
   })

@@ -1,11 +1,12 @@
-import { toRaw } from 'vue'
 import { extractWorkflow } from '@comfyorg/api-client/jobs/fetchJobs'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import type { ComfyApp } from '@/types/comfy'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { toRaw } from 'vue'
+
 import { useExtensionServiceAccess } from '@/platform/extensions/services/extensionServiceAccess'
 import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ComfyApp } from '@/types/comfy'
 export async function loadJobWorkflow(task: TaskItemImpl, app: ComfyApp) {
   if (!task.isHistory) {
     return
@@ -25,11 +26,11 @@ export async function loadJobWorkflow(task: TaskItemImpl, app: ComfyApp) {
     if (!nodeExecutionId) continue
     nodeOutputsStore.setNodeOutputsByExecutionId(
       nodeExecutionId,
-      rawOutputs[rawNodeExecutionId]
+      rawOutputs[rawNodeExecutionId],
     )
   }
   useExtensionServiceAccess().invokeExtensions(
     'onNodeOutputsUpdated',
-    app.nodeOutputs
+    app.nodeOutputs,
   )
 }

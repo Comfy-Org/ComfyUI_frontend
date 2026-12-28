@@ -1,38 +1,36 @@
-import type { Page, Route } from '@playwright/test'
-
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
   ErrorResponse,
-  WorkflowSidebarFileResponse
+  WorkflowSidebarFileResponse,
 } from '@comfyorg/ingest-types'
+import linkedWorkflow from '@e2e/assets/nodes/note_nodes.json' with { type: 'json' }
+import {
+  cloudAppExpect,
+  cloudAppFixture,
+  waitForCloudApp,
+} from '@e2e/fixtures/cloudAppFixture'
+import {
+  CLOUD_SELF_EMAIL,
+  CloudAuthHelper,
+} from '@e2e/fixtures/helpers/CloudAuthHelper'
+import {
+  bootCloud,
+  mockCloudBoot,
+  preselectCloudUser,
+} from '@e2e/fixtures/utils/cloudBootMocks'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Page, Route } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { operations } from '@/types/comfyRegistryTypes'
 
-import linkedWorkflow from '@e2e/assets/nodes/note_nodes.json' with { type: 'json' }
-import {
-  cloudAppExpect,
-  cloudAppFixture,
-  waitForCloudApp
-} from '@e2e/fixtures/cloudAppFixture'
-import {
-  CLOUD_SELF_EMAIL,
-  CloudAuthHelper
-} from '@e2e/fixtures/helpers/CloudAuthHelper'
-import {
-  bootCloud,
-  mockCloudBoot,
-  preselectCloudUser
-} from '@e2e/fixtures/utils/cloudBootMocks'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import type { WorkspaceStore } from '@e2e/types/globals'
-
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const BOOT_FEATURES = {} satisfies RemoteConfig
 const BOOT_SETTINGS = {
   'Comfy.TutorialCompleted': true,
-  'Comfy.Workflow.Persist': true
+  'Comfy.Workflow.Persist': true,
 }
 
 type CreateCustomerResponse =
@@ -42,7 +40,7 @@ export const workflowLinkScenario = {
   workflowId: '82b98188-0c8f-41d2-9b91-617b9152b809',
   path: 'workflows/links/linked-workflow.json',
   tabName: 'linked-workflow',
-  notOpenedToast: enMessages.toastMessages.linkedWorkflowNotOpened
+  notOpenedToast: enMessages.toastMessages.linkedWorkflowNotOpened,
 } as const
 
 const linkedWorkflowBody = JSON.stringify(linkedWorkflow)
@@ -50,18 +48,18 @@ const linkedWorkflowBody = JSON.stringify(linkedWorkflow)
 const listedFile: UserDataFullInfo = {
   path: workflowLinkScenario.path.slice('workflows/'.length),
   size: linkedWorkflowBody.length,
-  modified: 1_793_000_000_000
+  modified: 1_793_000_000_000,
 }
 
 const sidebarFile: WorkflowSidebarFileResponse = {
   ...listedFile,
-  path: workflowLinkScenario.path
+  path: workflowLinkScenario.path,
 }
 
 const outOfSync: ErrorResponse = {
   code: 'WORKFLOW_OUT_OF_SYNC',
   message: 'The workflow record does not match its sidebar file.',
-  details: { reason: 'content_mismatch' }
+  details: { reason: 'content_mismatch' },
 }
 
 function userdataFile(route: Route): string {
@@ -87,7 +85,7 @@ class WorkflowLinkHelper {
       if (route.request().method() !== 'POST') return route.fallback()
       return route.fulfill({
         status: 201,
-        json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse
+        json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse,
       })
     })
     await new CloudAuthHelper(this.page).mockLiveEmailSignIn()
@@ -95,14 +93,14 @@ class WorkflowLinkHelper {
 
   async serveLinkedFile(): Promise<void> {
     await this.page.route(this.sidebarFileUrl(), (route) =>
-      route.fulfill(jsonRoute(sidebarFile))
+      route.fulfill(jsonRoute(sidebarFile)),
     )
     await this.serveWorkflowsFolder()
   }
 
   async refuseLinkedFile(): Promise<void> {
     await this.page.route(this.sidebarFileUrl(), (route) =>
-      route.fulfill({ status: 409, json: outOfSync })
+      route.fulfill({ status: 409, json: outOfSync }),
     )
   }
 
@@ -119,7 +117,7 @@ class WorkflowLinkHelper {
 
   async signInWithEmail(): Promise<void> {
     await cloudAppExpect(
-      this.page.getByRole('heading', { name: 'Log in to your account' })
+      this.page.getByRole('heading', { name: 'Log in to your account' }),
     ).toBeVisible()
     await this.page.getByRole('button', { name: 'Use email instead' }).click()
     await this.page.locator('#cloud-sign-in-email').fill(CLOUD_SELF_EMAIL)
@@ -135,7 +133,7 @@ class WorkflowLinkHelper {
     return this.page.evaluate(
       () =>
         (window.app!.extensionManager as WorkspaceStore).workflow.activeWorkflow
-          ?.path
+          ?.path,
     )
   }
 
@@ -154,7 +152,7 @@ class WorkflowLinkHelper {
   private async mockBoot(): Promise<void> {
     await mockCloudBoot(this.page, {
       features: BOOT_FEATURES,
-      settings: BOOT_SETTINGS
+      settings: BOOT_SETTINGS,
     })
   }
 
@@ -173,7 +171,7 @@ class WorkflowLinkHelper {
       if (method === 'GET' && file === workflowLinkScenario.path)
         return route.fulfill({
           contentType: 'application/json',
-          body: linkedWorkflowBody
+          body: linkedWorkflowBody,
         })
       if (
         method !== 'POST' ||
@@ -183,7 +181,7 @@ class WorkflowLinkHelper {
         return route.fallback()
       this.savedPaths.push(file)
       return route.fulfill(
-        jsonRoute({ ...listedFile, path: file } satisfies UserDataFullInfo)
+        jsonRoute({ ...listedFile, path: file } satisfies UserDataFullInfo),
       )
     })
   }
@@ -194,7 +192,7 @@ export const workflowLinkFixture = cloudAppFixture.extend<{
 }>({
   workflowLink: async ({ page }, use) => {
     await use(new WorkflowLinkHelper(page))
-  }
+  },
 })
 
 export { cloudAppExpect as expect }

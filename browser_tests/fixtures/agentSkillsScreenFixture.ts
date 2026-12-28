@@ -2,26 +2,25 @@ import type {
   AgentBuiltinSkillListResponse,
   AgentRunMode,
   AgentSkill,
-  AgentSkillListResponse
+  AgentSkillListResponse,
 } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_COMPOSER_THREAD_ID,
   agentComposerRunMode,
   createAgentComposerConversation,
-  createAgentComposerThreadList
+  createAgentComposerThreadList,
 } from '@e2e/fixtures/data/agent/agentComposerPerformance'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 export const EXISTING_SKILL: AgentSkill = {
   id: 'landscape-skill-id',
@@ -30,7 +29,7 @@ export const EXISTING_SKILL: AgentSkill = {
   body: 'Prefer 16:9 framing and clean natural lighting.',
   body_hash: 'a'.repeat(64),
   created_at: '2026-11-22T00:00:00Z',
-  updated_at: '2026-11-22T00:00:00Z'
+  updated_at: '2026-11-22T00:00:00Z',
 }
 
 export const BUDGET_409_MESSAGE = 'total size 25601 exceeds 25600 by 1'
@@ -38,7 +37,7 @@ export const BUDGET_409_MESSAGE = 'total size 25601 exceeds 25600 by 1'
 const EMPTY_BUILTIN_SKILLS: AgentBuiltinSkillListResponse = { skills: [] }
 const DEFAULT_RUN_MODE: AgentRunMode = {
   mode: 'ask_approval',
-  credit_limit: null
+  credit_limit: null,
 }
 
 type AgentSkillsScreenFixtures = {
@@ -68,9 +67,9 @@ export const agentSkillsScreenTest =
         initialSkillList,
         publishConflictMessage,
         restoredThread,
-        postedMessages
+        postedMessages,
       },
-      use
+      use,
     ) => {
       const messages = restoredThread ? createAgentComposerConversation(1) : []
       const threads = restoredThread
@@ -83,25 +82,25 @@ export const agentSkillsScreenTest =
           ({ key, threadId }) => localStorage.setItem(key, threadId),
           {
             key: StorageKeys.agentThread(agentStorageScope()),
-            threadId: AGENT_COMPOSER_THREAD_ID
-          }
+            threadId: AGENT_COMPOSER_THREAD_ID,
+          },
         )
       }
 
       await bootAgentApp(page, true, {
         beforeNavigate: async (bootPage) => {
           await bootPage.route('**/api/experiment/models', (route) =>
-            route.fulfill(jsonRoute([]))
+            route.fulfill(jsonRoute([])),
           )
           await bootPage.route('**/api/agent/threads?*', (route) =>
-            route.fulfill(jsonRoute(threads))
+            route.fulfill(jsonRoute(threads)),
           )
           await bootPage.route('**/api/agent/run-mode', (route) =>
             route.fulfill(
               jsonRoute(
-                restoredThread ? agentComposerRunMode : DEFAULT_RUN_MODE
-              )
-            )
+                restoredThread ? agentComposerRunMode : DEFAULT_RUN_MODE,
+              ),
+            ),
           )
           await bootPage.route('**/api/agent/threads/*/messages', (route) => {
             if (route.request().method() === 'POST') {
@@ -115,7 +114,7 @@ export const agentSkillsScreenTest =
               if (publishConflictMessage !== null) {
                 return route.fulfill({
                   status: 409,
-                  json: { error: publishConflictMessage }
+                  json: { error: publishConflictMessage },
                 })
               }
               return route.fulfill(jsonRoute(EXISTING_SKILL))
@@ -123,9 +122,9 @@ export const agentSkillsScreenTest =
             return route.fulfill(jsonRoute(skillsResponse))
           })
           await bootPage.route('**/api/agent/skills/builtin', (route) =>
-            route.fulfill(jsonRoute(EMPTY_BUILTIN_SKILLS))
+            route.fulfill(jsonRoute(EMPTY_BUILTIN_SKILLS)),
           )
-        }
+        },
       })
 
       const panel = new AgentPanel(page)
@@ -142,26 +141,26 @@ export const agentSkillsScreenTest =
           .click()
         const skillsTrigger = page.getByRole('menuitem', {
           name: enMessages.agent.skills,
-          exact: true
+          exact: true,
         })
         await skillsTrigger.focus()
         await page.keyboard.press('ArrowRight')
         const submenu = page.getByRole('menu', {
           name: enMessages.agent.skills,
-          exact: true
+          exact: true,
         })
         await expect(submenu).toBeVisible()
         const manageSkills = submenu.getByRole('menuitem', {
           name: enMessages.agent.manageSkills,
-          exact: true
+          exact: true,
         })
         await manageSkills.click()
         await expect(
           agentPanel.root.getByRole('heading', {
             name: enMessages.agent.skills,
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
       })
-    }
+    },
   })

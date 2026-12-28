@@ -31,13 +31,13 @@ function refuse(refusal: WidgetFormRefusal): WidgetFormProof {
 }
 
 function serializingWidgets(
-  widgets: readonly WidgetForFormProof[]
+  widgets: readonly WidgetForFormProof[],
 ): WidgetForFormProof[] {
   return widgets.filter((widget) => widget.serialize !== false)
 }
 
 function preconditionRefusal(
-  options: WidgetFormOptions
+  options: WidgetFormOptions,
 ): WidgetFormRefusal | null {
   if (!options.coreIsLastWriter) return 'class_may_rewrite_payload'
   if (options.replayed) return 'replayed_serialization'
@@ -48,7 +48,7 @@ function provenValues(
   widgets: readonly WidgetForFormProof[] | undefined,
   serialized: { widgets_values?: unknown },
   producedValues: unknown,
-  options: WidgetFormOptions
+  options: WidgetFormOptions,
 ): { values: unknown[] } | { refusal: WidgetFormRefusal } {
   if (!widgets?.length || !options.serializeWidgets) {
     return { refusal: 'widgets_not_serialized' }
@@ -60,7 +60,7 @@ function provenValues(
     return {
       refusal: Array.isArray(values)
         ? 'values_replaced'
-        : 'values_not_positional'
+        : 'values_not_positional',
     }
   }
   if (!Array.isArray(values)) return { refusal: 'values_not_positional' }
@@ -68,7 +68,7 @@ function provenValues(
 }
 
 function addressableOrder(
-  serializing: readonly WidgetForFormProof[]
+  serializing: readonly WidgetForFormProof[],
 ): { order: string[] } | { refusal: WidgetFormRefusal } {
   const order: string[] = []
   const seen = new Set<string>()
@@ -94,7 +94,7 @@ export function proveWidgetForm(
   widgets: readonly WidgetForFormProof[] | undefined,
   serialized: { widgets_values?: unknown },
   producedValues: unknown,
-  options: WidgetFormOptions
+  options: WidgetFormOptions,
 ): WidgetFormProof {
   const precondition = preconditionRefusal(options)
   if (precondition !== null) return refuse(precondition)

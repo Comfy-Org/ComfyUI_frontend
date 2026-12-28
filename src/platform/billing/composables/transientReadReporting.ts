@@ -17,7 +17,7 @@ export function isUnansweredRead(error: unknown): boolean {
 
 /** Keeps an unanswered or session-ended background billing read out of Sentry. */
 export function transientReadReporting(
-  error: unknown
+  error: unknown,
 ): Pick<ReportErrorOptions, 'sentryMode'> {
   return isUnansweredRead(error)
     ? { sentryMode: 'never' }

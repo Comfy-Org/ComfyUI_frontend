@@ -3,7 +3,7 @@ let liveAgentTurn = false
 /** Runs `fn` with the live-Agent-turn flag set for every write it raises. */
 export function withLiveAgentTurnWrites<T>(
   { isLiveAgentTurn }: { isLiveAgentTurn: boolean },
-  fn: () => T
+  fn: () => T,
 ): T {
   const previous = liveAgentTurn
   liveAgentTurn = isLiveAgentTurn

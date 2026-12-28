@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest'
 import type { NodeInteractionProfile } from '@e2e/fixtures/customNode/interactionProfiles'
 import {
   comparePackProfiles,
   diffShapes,
-  interactionCorpusIdentity
+  interactionCorpusIdentity,
 } from '@e2e/fixtures/customNode/interactionProfiles'
+import { describe, expect, it } from 'vitest'
 
 const CONNECT_FIRST = ['+input:image2:IMAGE']
 const DISCONNECT = ['-input:image2:IMAGE']
@@ -12,34 +12,34 @@ const DISCONNECT = ['-input:image2:IMAGE']
 const GROWS: NodeInteractionProfile = {
   connectFirst: CONNECT_FIRST,
   connectLast: 'SAME_AS_FIRST',
-  disconnect: DISCONNECT
+  disconnect: DISCONNECT,
 }
 
 const MARKER_TRANSITIONS: Array<
   [
     NodeInteractionProfile['connectFirst'],
-    NodeInteractionProfile['connectFirst']
+    NodeInteractionProfile['connectFirst'],
   ]
 > = [
   ['NO_PRODUCER', []],
   [[], 'NO_PRODUCER'],
-  ['NO_INPUTS', 'NO_PRODUCER']
+  ['NO_INPUTS', 'NO_PRODUCER'],
 ]
 
 function committedWith(
   nodeTypes: string[],
-  nodes: Record<string, NodeInteractionProfile>
+  nodes: Record<string, NodeInteractionProfile>,
 ) {
   return {
     recordedAt: { core: 'abc123', pin: 'def456' },
     schema: 3 as const,
     corpus: interactionCorpusIdentity(nodeTypes),
-    nodes
+    nodes,
   }
 }
 
 function compareWithPin(
-  input: Parameters<typeof comparePackProfiles>[0] & { expectedPin: string }
+  input: Parameters<typeof comparePackProfiles>[0] & { expectedPin: string },
 ) {
   return comparePackProfiles(input)
 }
@@ -50,59 +50,59 @@ describe('S13 interaction profiles', () => {
     const before = {
       inputs: ['input:a:IMAGE', 'input:c:MASK'],
       outputs: ['output:out:IMAGE'],
-      widgets: ['widget:w:INT']
+      widgets: ['widget:w:INT'],
     }
     const after = {
       inputs: ['input:c:MASK', 'input:b:IMAGE'],
       outputs: ['output:out:IMAGE'],
-      widgets: ['widget:w:INT', 'widget:z:FLOAT']
+      widgets: ['widget:w:INT', 'widget:z:FLOAT'],
     }
     expect(diffShapes(before, after)).toEqual([
       '+input:b:IMAGE',
       '+widget:z:FLOAT',
-      '-input:a:IMAGE'
+      '-input:a:IMAGE',
     ])
     expect(diffShapes(before, { ...before })).toEqual([])
     const reordered = {
       ...before,
-      inputs: [...before.inputs].reverse()
+      inputs: [...before.inputs].reverse(),
     }
     expect(diffShapes(before, reordered)).toEqual([])
   })
 
   it('compare fails closed on every drift class', () => {
     const committed = committedWith(['NodeA'], {
-      NodeA: GROWS
+      NodeA: GROWS,
     })
     expect(
       compareWithPin({
         pack: 'p',
         expectedPin: 'def456',
         observed: {},
-        committed: null
-      })[0]
+        committed: null,
+      })[0],
     ).toContain('no committed interaction profiles')
     expect(
       compareWithPin({
         pack: 'p',
         expectedPin: 'def456',
         observed: {},
-        committed
-      })[0]
+        committed,
+      })[0],
     ).toContain('interaction corpus changed')
     expect(
       compareWithPin({
         pack: 'p',
         expectedPin: 'def456',
         observed: { NodeA: GROWS, NodeB: GROWS },
-        committed
-      })[0]
+        committed,
+      })[0],
     ).toContain('interaction corpus changed')
     const drifted = compareWithPin({
       pack: 'p',
       expectedPin: 'def456',
       observed: { NodeA: { ...GROWS, disconnect: [] } },
-      committed
+      committed,
     })
     expect(drifted[0]).toContain('interaction delta drifted')
     expect(drifted[0]).toContain('disconnect')
@@ -112,8 +112,8 @@ describe('S13 interaction profiles', () => {
         pack: 'p',
         expectedPin: 'def456',
         observed: { NodeA: GROWS },
-        committed
-      })
+        committed,
+      }),
     ).toEqual([])
   })
 
@@ -123,10 +123,10 @@ describe('S13 interaction profiles', () => {
         pack: 'p',
         expectedPin: 'new-pin',
         observed: { NodeA: GROWS },
-        committed: committedWith(['NodeA'], { NodeA: GROWS })
-      })
+        committed: committedWith(['NodeA'], { NodeA: GROWS }),
+      }),
     ).toEqual([
-      "S13: p profile pin is 'def456', expected 'new-pin' - re-record it"
+      "S13: p profile pin is 'def456', expected 'new-pin' - re-record it",
     ])
   })
 
@@ -137,8 +137,8 @@ describe('S13 interaction profiles', () => {
         pack: 'p',
         expectedPin: 'def456',
         observed: { NodeA: { ...GROWS, connectFirst: 'NO_PRODUCER' } },
-        committed
-      })[0]
+        committed,
+      })[0],
     ).toContain('connectFirst')
   })
 
@@ -147,20 +147,20 @@ describe('S13 interaction profiles', () => {
     ([expected, actual]) => {
       const baseline: NodeInteractionProfile = {
         ...GROWS,
-        connectFirst: expected
+        connectFirst: expected,
       }
       const observed: NodeInteractionProfile = {
         ...GROWS,
-        connectFirst: actual
+        connectFirst: actual,
       }
       expect(
         compareWithPin({
           pack: 'p',
           expectedPin: 'def456',
           observed: { NodeA: observed },
-          committed: committedWith(['NodeA'], { NodeA: baseline })
-        })[0]
+          committed: committedWith(['NodeA'], { NodeA: baseline }),
+        })[0],
       ).toContain('connectFirst')
-    }
+    },
   )
 })

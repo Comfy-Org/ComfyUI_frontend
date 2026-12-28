@@ -1,6 +1,6 @@
 import { checkGhAvailable } from '../pr/gh'
-import { detectPlatform } from './platform'
 import { pass, warn, info } from '../ui/logger'
+import { detectPlatform } from './platform'
 import type { CheckResult } from './types'
 
 export async function checkGh(): Promise<CheckResult> {
@@ -15,7 +15,7 @@ export async function checkGh(): Promise<CheckResult> {
     warn('GitHub CLI (gh)', 'installed but not authenticated')
     info([
       'Run `gh auth login` to authenticate.',
-      "Without auth, we'll help you create PRs manually."
+      "Without auth, we'll help you create PRs manually.",
     ])
     return { name: 'GitHub CLI', ok: false, optional: true }
   }
@@ -30,23 +30,23 @@ export async function checkGh(): Promise<CheckResult> {
           '',
           'To install (optional):',
           '  brew install gh',
-          '  gh auth login'
+          '  gh auth login',
         ]
       : platform === 'windows'
         ? [
             'gh CLI is optional. Install from: https://cli.github.com/',
-            "Without it, we'll help you create PRs via github.com."
+            "Without it, we'll help you create PRs via github.com.",
           ]
         : [
             'gh CLI is optional. Install:',
             '  sudo apt install gh    # Debian/Ubuntu',
-            '  gh auth login'
+            '  gh auth login',
           ]
   info(instructions)
   return {
     name: 'GitHub CLI',
     ok: false,
     optional: true,
-    installInstructions: instructions
+    installInstructions: instructions,
   }
 }

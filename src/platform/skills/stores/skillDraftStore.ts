@@ -10,11 +10,11 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 const zSkillDraftFields = z.object({
   name: z.string(),
   description: z.string(),
-  body: z.string()
+  body: z.string(),
 })
 
 const zSkillDrafts = z.object({
-  edits: z.record(z.string(), zSkillDraftFields)
+  edits: z.record(z.string(), zSkillDraftFields),
 })
 
 export type SkillDraftFields = z.infer<typeof zSkillDraftFields>
@@ -22,7 +22,7 @@ type SkillDrafts = z.infer<typeof zSkillDrafts>
 
 export function sameDraftFields(
   a: SkillDraftFields,
-  b: SkillDraftFields
+  b: SkillDraftFields,
 ): boolean {
   return (
     a.name === b.name && a.description === b.description && a.body === b.body
@@ -53,7 +53,7 @@ function writeDrafts(scope: string, drafts: SkillDrafts): void {
       ? safeLocalStorage.remove(key).ok
       : safeLocalStorage.setItem(
           key,
-          JSON.stringify({ newSkill: null, edits: drafts.edits })
+          JSON.stringify({ newSkill: null, edits: drafts.edits }),
         ) === 'ok'
   if (!saved) console.warn('Failed to persist the skill draft')
 }
@@ -83,7 +83,7 @@ export const useSkillDraftStore = defineStore('skillDrafts', () => {
     (scope) => {
       drafts.value = readDrafts(scope)
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   function editDraftFor(name: string): SkillDraftFields | undefined {
@@ -96,7 +96,7 @@ export const useSkillDraftStore = defineStore('skillDrafts', () => {
   function setDraft(
     scope: string,
     name: string,
-    fields: SkillDraftFields | null
+    fields: SkillDraftFields | null,
   ): void {
     if (fields && isIdentityTransition()) return
     const next = readDrafts(scope)
@@ -109,7 +109,7 @@ export const useSkillDraftStore = defineStore('skillDrafts', () => {
   function clearDraftIfUnchanged(
     scope: string,
     name: string,
-    submitted: SkillDraftFields
+    submitted: SkillDraftFields,
   ): void {
     const next = readDrafts(scope)
     const key = editKey(name)

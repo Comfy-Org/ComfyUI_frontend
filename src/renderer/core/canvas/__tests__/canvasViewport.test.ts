@@ -4,12 +4,12 @@ import {
   applyLogicalCanvasStyle,
   applyViewport,
   measureViewport,
-  measureViewportFromElement
+  measureViewportFromElement,
 } from '@/renderer/core/canvas/canvasViewport'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvasElement,
-  setIntrinsicCanvasLayout
+  setIntrinsicCanvasLayout,
 } from '@/utils/__tests__/canvasTestUtils'
 
 function createTransformTrackingCanvas(cssSize?: {
@@ -22,12 +22,12 @@ function createTransformTrackingCanvas(cssSize?: {
       a?: number | DOMMatrix2DInit,
       _b?: number,
       _c?: number,
-      d?: number
+      d?: number,
     ): void => {
       if (typeof a !== 'number' || typeof d !== 'number') return
       transform.x = a
       transform.y = d
-    }
+    },
   )
   const ctx = createMockCanvasRenderingContext2D({ setTransform })
   const canvas = createTestCanvasElement({ ctx })
@@ -40,12 +40,12 @@ function createTransformTrackingCanvas(cssSize?: {
         backingStore = value
         transform.x = 1
         transform.y = 1
-      }
+      },
     })
   }
   if (cssSize) {
     vi.spyOn(canvas, 'getBoundingClientRect').mockImplementation(
-      () => new DOMRect(0, 0, cssSize.width, cssSize.height)
+      () => new DOMRect(0, 0, cssSize.width, cssSize.height),
     )
   }
   return { canvas, transform }
@@ -58,7 +58,7 @@ describe('measureViewport', () => {
       cssHeight: 600,
       dpr: 2,
       physicalWidth: 1600,
-      physicalHeight: 1200
+      physicalHeight: 1200,
     })
   })
 
@@ -67,7 +67,7 @@ describe('measureViewport', () => {
     { rawDpr: -1, dpr: 1 },
     { rawDpr: Number.POSITIVE_INFINITY, dpr: 1 },
     { rawDpr: Number.NaN, dpr: 1 },
-    { rawDpr: 1.5, dpr: 1.5 }
+    { rawDpr: 1.5, dpr: 1.5 },
   ])('normalizes a raw DPR of $rawDpr to $dpr', ({ rawDpr, dpr }) => {
     expect(measureViewport(800, 600, rawDpr).dpr).toBe(dpr)
   })
@@ -76,7 +76,7 @@ describe('measureViewport', () => {
     const viewport = measureViewport(801, 601, 1.5)
 
     expect([viewport.physicalWidth, viewport.physicalHeight]).toEqual([
-      1202, 902
+      1202, 902,
     ])
   })
 
@@ -88,26 +88,26 @@ describe('measureViewport', () => {
 describe('measureViewportFromElement', () => {
   it.for([
     { name: 'a visible canvas', cssSize: [800, 600], expected: [800, 600] },
-    { name: 'a hidden canvas', cssSize: [0, 0], expected: [0, 0] }
+    { name: 'a hidden canvas', cssSize: [0, 0], expected: [0, 0] },
   ] as const)(
     'measures CSS dimensions independently of the backing store for $name',
     ({ cssSize, expected }) => {
       const canvas = createTestCanvasElement({
         width: 1600,
         height: 1200,
-        cssSize: [...cssSize]
+        cssSize: [...cssSize],
       })
 
       const viewport = measureViewportFromElement(canvas, 2)
 
       expect([viewport.cssWidth, viewport.cssHeight]).toEqual(expected)
-    }
+    },
   )
 
   it('does not multiply an intrinsically sized canvas across measurements', () => {
     const canvas = createTestCanvasElement()
     vi.spyOn(canvas, 'getBoundingClientRect').mockImplementation(
-      () => new DOMRect(0, 0, canvas.width, canvas.height)
+      () => new DOMRect(0, 0, canvas.width, canvas.height),
     )
 
     applyViewport(measureViewportFromElement(canvas, 2), canvas, canvas)
@@ -117,7 +117,7 @@ describe('measureViewportFromElement', () => {
       cssWidth: 800,
       cssHeight: 600,
       physicalWidth: 1600,
-      physicalHeight: 1200
+      physicalHeight: 1200,
     })
   })
 })
@@ -130,14 +130,14 @@ describe('applyViewport', () => {
     applyViewport(
       measureViewport(800, 600, 2),
       foreground.canvas,
-      background.canvas
+      background.canvas,
     )
 
     expect([
       foreground.canvas.width,
       foreground.canvas.height,
       background.canvas.width,
-      background.canvas.height
+      background.canvas.height,
     ]).toEqual([1600, 1200, 1600, 1200])
     expect(foreground.transform).toEqual({ x: 2, y: 2 })
     expect(background.transform).toEqual({ x: 2, y: 2 })
@@ -150,7 +150,7 @@ describe('applyViewport', () => {
       measureViewport(800, 600, 2),
       createTestCanvasElement(),
       createTestCanvasElement(),
-      consumer
+      consumer,
     )
 
     expect(consumer.dpr).toBe(2)
@@ -197,13 +197,13 @@ describe('applyViewport', () => {
       vi.spyOn(fg, 'width', 'set'),
       vi.spyOn(fg, 'height', 'set'),
       vi.spyOn(bg, 'width', 'set'),
-      vi.spyOn(bg, 'height', 'set')
+      vi.spyOn(bg, 'height', 'set'),
     ]
 
     applyViewport(viewport, fg, bg)
 
     expect(sizeWrites.map((write) => write.mock.calls.length)).toEqual([
-      0, 0, 0, 0
+      0, 0, 0, 0,
     ])
   })
 })
@@ -217,7 +217,7 @@ describe('applyLogicalCanvasStyle', () => {
 
     expect([canvas.style.width, canvas.style.height]).toEqual([
       '1000px',
-      '700px'
+      '700px',
     ])
   })
 
@@ -255,7 +255,7 @@ describe('applyLogicalCanvasStyle', () => {
 
     expect([canvas.style.width, canvas.style.height]).toEqual([
       '800px',
-      '600px'
+      '600px',
     ])
   })
 
@@ -263,7 +263,7 @@ describe('applyLogicalCanvasStyle', () => {
     const canvas = createTestCanvasElement()
     Object.defineProperties(canvas, {
       offsetWidth: { configurable: true, value: 800 },
-      offsetHeight: { configurable: true, value: 600 }
+      offsetHeight: { configurable: true, value: 600 },
     })
     vi.spyOn(canvas, 'getBoundingClientRect').mockImplementation(() => {
       const width = Number.parseFloat(canvas.style.width) || canvas.width
@@ -275,7 +275,7 @@ describe('applyLogicalCanvasStyle', () => {
 
     expect([canvas.style.width, canvas.style.height]).toEqual([
       '1600px',
-      '1200px'
+      '1200px',
     ])
   })
 
@@ -283,7 +283,7 @@ describe('applyLogicalCanvasStyle', () => {
     const canvas = createTestCanvasElement({
       width: 1600,
       height: 1200,
-      cssSize: [800, 600]
+      cssSize: [800, 600],
     })
     const backingStoreWrites = vi.spyOn(canvas, 'width', 'set')
 
@@ -301,7 +301,7 @@ describe('applyLogicalCanvasStyle', () => {
 
     expect([
       applyLogicalCanvasStyle(sizedByStylesheet, 800, 600),
-      applyLogicalCanvasStyle(sizedByAttributes, 800, 600)
+      applyLogicalCanvasStyle(sizedByAttributes, 800, 600),
     ]).toEqual([true, true])
   })
 
@@ -321,10 +321,10 @@ describe('applyLogicalCanvasStyle', () => {
     canvas.style.width = '100%'
     Object.defineProperties(canvas, {
       offsetWidth: { configurable: true, value: 800 },
-      offsetHeight: { configurable: true, get: () => canvas.height }
+      offsetHeight: { configurable: true, get: () => canvas.height },
     })
     vi.spyOn(canvas, 'getBoundingClientRect').mockImplementation(
-      () => new DOMRect(0, 0, 800, canvas.height)
+      () => new DOMRect(0, 0, 800, canvas.height),
     )
 
     applyLogicalCanvasStyle(canvas, 800, 600)

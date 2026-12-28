@@ -15,7 +15,7 @@ describe('FollowerDoc.applyRemoteUpdate', () => {
     follower.applyRemoteUpdate(update)
 
     expect(follower.doc.getMap('nodes').toJSON()).toEqual({
-      '1': { type: 'LoadImage' }
+      '1': { type: 'LoadImage' },
     })
     expect(follower.updatesApplied).toBe(1)
     expect(onUpdate).toHaveBeenCalledOnce()
@@ -27,7 +27,7 @@ describe('FollowerDoc.applyRemoteUpdate', () => {
     follower.addEventListener('update', onUpdate)
 
     expect(() => follower.applyRemoteUpdate(Uint8Array.of(0))).toThrow(
-      'Unexpected end of array'
+      'Unexpected end of array',
     )
 
     expect(onUpdate).not.toHaveBeenCalled()

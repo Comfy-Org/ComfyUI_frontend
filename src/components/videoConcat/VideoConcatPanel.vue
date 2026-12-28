@@ -80,18 +80,18 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import VideoConcatClipStrip from '@/components/videoConcat/VideoConcatClipStrip.vue'
 import VideoConcatPlaybackBar from '@/components/videoConcat/VideoConcatPlaybackBar.vue'
+import { useVideoEditFormats } from '@/composables/video/useVideoEditFormats'
 import { useSequencePlayback } from '@/composables/videoConcat/useSequencePlayback'
 import type {
   ClipMetadata,
-  ConcatClip
+  ConcatClip,
 } from '@/composables/videoConcat/useVideoConcatClips'
-import { useVideoEditFormats } from '@/composables/video/useVideoEditFormats'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { clips } = defineProps<{
   clips: ConcatClip[]
@@ -117,20 +117,20 @@ watch(
   (displayedUrls) => {
     metadata.value = Object.fromEntries(
       Object.entries(metadata.value).filter(([url]) =>
-        displayedUrls.includes(url)
-      )
+        displayedUrls.includes(url),
+      ),
     )
-  }
+  },
 )
 
 const clipMetadata = computed(() =>
-  clips.map((clip) => (clip.url ? metadata.value[clip.url] : undefined))
+  clips.map((clip) => (clip.url ? metadata.value[clip.url] : undefined)),
 )
 const playable = computed(() => clips.map((clip) => Boolean(clip.url)))
 const durations = computed(() =>
   clips.map((clip) =>
-    clip.url ? (metadata.value[clip.url]?.duration ?? 0) : 0
-  )
+    clip.url ? (metadata.value[clip.url]?.duration ?? 0) : 0,
+  ),
 )
 
 const {
@@ -143,7 +143,7 @@ const {
   reset,
   handleLoadedMetadata,
   handleTimeUpdate,
-  handleEnded
+  handleEnded,
 } = useSequencePlayback(videoRef, durations, playable)
 
 const currentClip = computed(() => clips[index.value])
@@ -162,7 +162,7 @@ function handlePreviewMetadata(event: Event) {
       duration: Number.isFinite(video.duration) ? video.duration : 0,
       width: video.videoWidth,
       height: video.videoHeight,
-      thumbnail: ''
+      thumbnail: '',
     })
   }
   handleLoadedMetadata()
@@ -177,17 +177,18 @@ const knownSizes = computed(() =>
             name: clip.name,
             position: index + 1,
             width: value.width,
-            height: value.height
-          }
+            height: value.height,
+          },
         ]
       : []
-  })
+  }),
 )
 
 const mismatchedSizes = computed(() => {
   const [reference, ...others] = knownSizes.value
   return others.filter(
-    (size) => size.width !== reference.width || size.height !== reference.height
+    (size) =>
+      size.width !== reference.width || size.height !== reference.height,
   )
 })
 
@@ -198,8 +199,8 @@ const sizeWarning = computed(() =>
     ...knownSizes.value[0],
     clips: mismatchedSizes.value
       .map((size) => t('videoConcat.clipSize', size))
-      .join(', ')
-  })
+      .join(', '),
+  }),
 )
 
 const aspectRatioStyle = computed(() => {
@@ -221,12 +222,12 @@ const metadataRows = computed(() => [
   { label: t('videoConcat.clips'), value: String(clips.length) },
   {
     label: t('videoEdit.duration'),
-    value: formatDuration(totalDuration.value)
+    value: formatDuration(totalDuration.value),
   },
   {
     label: t('videoEdit.dimensions'),
     value: dimensionsValue.value,
-    warning: hasMixedSizes.value
-  }
+    warning: hasMixedSizes.value,
+  },
 ])
 </script>

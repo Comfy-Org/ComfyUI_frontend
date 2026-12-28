@@ -5,7 +5,7 @@ import {
   getEntryByPath,
   moveEntry,
   removeEntry,
-  upsertEntry
+  upsertEntry,
 } from './draftCacheV2'
 import { hashPath } from './hashUtil'
 
@@ -17,12 +17,12 @@ function withBothDrafts() {
   index = upsertEntry(index, PATH_A, {
     name: 'draft-a',
     isTemporary: true,
-    updatedAt: 1
+    updatedAt: 1,
   }).index
   index = upsertEntry(index, PATH_B, {
     name: 'draft-b',
     isTemporary: true,
-    updatedAt: 2
+    updatedAt: 2,
   }).index
   return index
 }
@@ -38,11 +38,11 @@ describe('draft cache hash collisions', () => {
     expect(Object.keys(index.entries)).toHaveLength(2)
     expect(getEntryByPath(index, PATH_A)).toMatchObject({
       name: 'draft-a',
-      path: PATH_A
+      path: PATH_A,
     })
     expect(getEntryByPath(index, PATH_B)).toMatchObject({
       name: 'draft-b',
-      path: PATH_B
+      path: PATH_B,
     })
   })
 
@@ -55,7 +55,7 @@ describe('draft cache hash collisions', () => {
     expect(getEntryByPath(afterRemove, PATH_A)).toBeNull()
     expect(getEntryByPath(afterRemove, PATH_B)).toMatchObject({
       name: 'draft-b',
-      path: PATH_B
+      path: PATH_B,
     })
   })
 
@@ -66,11 +66,11 @@ describe('draft cache hash collisions', () => {
 
     expect(moved).not.toBeNull()
     expect(
-      getEntryByPath(moved!.index, 'workflows/renamed.json')
+      getEntryByPath(moved!.index, 'workflows/renamed.json'),
     ).toMatchObject({ name: 'renamed', path: 'workflows/renamed.json' })
     expect(getEntryByPath(moved!.index, PATH_A)).toMatchObject({
       name: 'draft-a',
-      path: PATH_A
+      path: PATH_A,
     })
     expect(getEntryByPath(moved!.index, PATH_B)).toBeNull()
   })

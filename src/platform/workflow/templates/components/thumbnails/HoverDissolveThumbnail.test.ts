@@ -9,9 +9,9 @@ vi.mock<unknown>(
     default: {
       name: 'BaseThumbnail',
       template: '<div class="base-thumbnail"><slot /></div>',
-      props: ['isHovered']
-    }
-  })
+      props: ['isHovered'],
+    },
+  }),
 )
 
 vi.mock<unknown>(import('@/components/common/LazyImage.vue'), () => ({
@@ -19,8 +19,8 @@ vi.mock<unknown>(import('@/components/common/LazyImage.vue'), () => ({
     name: 'LazyImage',
     template:
       '<img :src="src" :alt="alt" :class="imageClass" :style="imageStyle" draggable="false" />',
-    props: ['src', 'alt', 'imageClass', 'imageStyle']
-  }
+    props: ['src', 'alt', 'imageClass', 'imageStyle'],
+  },
 }))
 
 describe('HoverDissolveThumbnail', () => {
@@ -32,8 +32,8 @@ describe('HoverDissolveThumbnail', () => {
         alt: 'Dissolve Image',
         isHovered: false,
         isVideo: false,
-        ...props
-      }
+        ...props,
+      },
     })
   }
 

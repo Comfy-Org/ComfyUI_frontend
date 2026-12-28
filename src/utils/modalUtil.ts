@@ -14,18 +14,19 @@ function ancestorHidesDescendants(style: CSSStyleDeclaration): boolean {
 
 function closedDetailsHidesElement(
   ancestor: HTMLElement,
-  element: Element
+  element: Element,
 ): boolean {
   if (!(ancestor instanceof HTMLDetailsElement) || ancestor.open) return false
 
   const summary = Array.from(ancestor.children).find(
     (child): child is HTMLElement =>
-      child instanceof HTMLElement && child.tagName === 'SUMMARY'
+      child instanceof HTMLElement && child.tagName === 'SUMMARY',
   )
   return summary?.contains(element) !== true
 }
 
-function isRendered(element: Element): boolean {
+/** Whether an element is shown, accounting for hidden ancestors. */
+export function isRendered(element: Element): boolean {
   if (element.closest('[hidden], [aria-hidden="true"]') !== null) return false
 
   if (typeof element.checkVisibility !== 'function') {
@@ -52,13 +53,13 @@ function isOther(except: Element | undefined) {
 
 function hasOpenRekaDialog(except?: Element): boolean {
   return Array.from(
-    document.querySelectorAll('[role="dialog"][data-state="open"]')
+    document.querySelectorAll('[role="dialog"][data-state="open"]'),
   )
     .filter(isOther(except))
     .some(
       (dialog) =>
         dialog.closest('[data-reka-popper-content-wrapper]') === null &&
-        isRendered(dialog)
+        isRendered(dialog),
     )
 }
 
@@ -68,7 +69,7 @@ function hasOpenNativeDialog(): boolean {
 
 function hasVisibleAriaModal(except?: Element): boolean {
   return Array.from(
-    document.querySelectorAll('[role="dialog"][aria-modal="true"]')
+    document.querySelectorAll('[role="dialog"][aria-modal="true"]'),
   )
     .filter(isOther(except))
     .some(isRendered)
@@ -81,7 +82,7 @@ function hasVisibleLegacyModal(): boolean {
 /** Whether any modal is open. `except` leaves out one dialog, such as the one that is closing. */
 export function isModalOpen(
   managedDialogCount: number,
-  except?: Element
+  except?: Element,
 ): boolean {
   return (
     managedDialogCount > 0 ||

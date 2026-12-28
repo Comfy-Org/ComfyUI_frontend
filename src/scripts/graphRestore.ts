@@ -28,7 +28,7 @@ export function emitGraphRestored(restore: GraphRestore): void {
     } catch (error) {
       reportError(error, {
         surface: 'graph',
-        errorType: 'error_notifying_graph_restore_listener'
+        errorType: 'error_notifying_graph_restore_listener',
       })
     }
   }

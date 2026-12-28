@@ -1,11 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
 import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   automaticActivationVisitsComplete,
   claimAutomaticActivationVisit,
-  endAutomaticActivationVisits
+  endAutomaticActivationVisits,
 } from './automaticPanelOpens'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
@@ -49,7 +48,7 @@ describe('endAutomaticActivationVisits', () => {
       isSentryEnabled: () => true,
       isCloud: () => false,
       isHostTelemetryEnabled: () => false,
-      getDesktopTelemetry: () => undefined
+      getDesktopTelemetry: () => undefined,
     })
     const denied = new DOMException('denied', 'SecurityError')
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
@@ -61,15 +60,15 @@ describe('endAutomaticActivationVisits', () => {
 
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
       '[Reported error]: agent_panel_auto_open_end_not_saved',
-      denied
+      denied,
     )
     expect(captureException).toHaveBeenCalledExactlyOnceWith(denied, {
       tags: {
         surface: 'agent',
-        error_type: 'agent_panel_auto_open_end_not_saved'
+        error_type: 'agent_panel_auto_open_end_not_saved',
       },
       extra: {},
-      level: undefined
+      level: undefined,
     })
   })
 })

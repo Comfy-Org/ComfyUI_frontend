@@ -47,11 +47,11 @@
 </template>
 
 <script setup lang="ts">
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { storeToRefs } from 'pinia'
+import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed, useTemplateRef, watch } from 'vue'
 
-import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { useHelpCenter } from '@/composables/useHelpCenter'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { APP_MODE_FEEDBACK_TYPEFORM_ID } from '@/platform/surveys/appModeFeedback'
@@ -80,17 +80,17 @@ watch(
   (version) => {
     if (version) releaseStore.reportSurfaceShown('red_dot', version)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const settingStore = useSettingStore()
 const sidebarOnLeft = computed(
-  () => settingStore.get('Comfy.Sidebar.Location') === 'left'
+  () => settingStore.get('Comfy.Sidebar.Location') === 'left',
 )
 
 const feedbackRef = useTemplateRef<HTMLDivElement>('feedbackRef')
 const { typeformError, isValidTypeformId } = useTypeformEmbed(
   feedbackRef,
-  APP_MODE_FEEDBACK_TYPEFORM_ID
+  APP_MODE_FEEDBACK_TYPEFORM_ID,
 )
 </script>

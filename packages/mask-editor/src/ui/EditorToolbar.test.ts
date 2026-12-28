@@ -11,22 +11,22 @@ let mockStore: ReturnType<typeof useMaskEditorStore>
 
 const mockCanvasTools = vi.hoisted(() => ({
   invertMask: vi.fn(),
-  clearMask: vi.fn()
+  clearMask: vi.fn(),
 }))
 
 const mockCanvasTransform = vi.hoisted(() => ({
   rotateCounterclockwise: vi.fn().mockResolvedValue(undefined),
   rotateClockwise: vi.fn().mockResolvedValue(undefined),
   mirrorHorizontal: vi.fn().mockResolvedValue(undefined),
-  mirrorVertical: vi.fn().mockResolvedValue(undefined)
+  mirrorVertical: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock(import('#/useCanvasTools'), () => ({
-  useCanvasTools: () => fromPartial(mockCanvasTools)
+  useCanvasTools: () => fromPartial(mockCanvasTools),
 }))
 
 vi.mock(import('#/useCanvasTransform'), () => ({
-  useCanvasTransform: () => mockCanvasTransform
+  useCanvasTransform: () => mockCanvasTransform,
 }))
 
 const i18n = createI18n({
@@ -37,7 +37,7 @@ const i18n = createI18n({
       g: {
         save: 'Save',
         saving: 'Saving',
-        cancel: 'Cancel'
+        cancel: 'Cancel',
       },
       maskEditor: {
         title: 'Mask Editor',
@@ -50,10 +50,10 @@ const i18n = createI18n({
         rotateLeft: 'Rotate Left',
         rotateRight: 'Rotate Right',
         mirrorHorizontal: 'Mirror Horizontal',
-        mirrorVertical: 'Mirror Vertical'
-      }
-    }
-  }
+        mirrorVertical: 'Mirror Vertical',
+      },
+    },
+  },
 })
 
 const renderHeader = (saving = false) =>
@@ -98,7 +98,7 @@ describe('EditorToolbar', () => {
       ['Rotate Left', 'rotateCounterclockwise'],
       ['Rotate Right', 'rotateClockwise'],
       ['Mirror Horizontal', 'mirrorHorizontal'],
-      ['Mirror Vertical', 'mirrorVertical']
+      ['Mirror Vertical', 'mirrorVertical'],
     ] as const)(
       'should call canvasTransform.%s when %s is chosen',
       async ([label, method]) => {
@@ -109,14 +109,14 @@ describe('EditorToolbar', () => {
         await user.click(screen.getByRole('menuitem', { name: label }))
 
         expect(mockCanvasTransform[method]).toHaveBeenCalledTimes(1)
-      }
+      },
     )
 
     it.for([
       ['Rotate Left', 'rotateCounterclockwise', 'Rotate left failed:'],
       ['Rotate Right', 'rotateClockwise', 'Rotate right failed:'],
       ['Mirror Horizontal', 'mirrorHorizontal', 'Mirror horizontal failed:'],
-      ['Mirror Vertical', 'mirrorVertical', 'Mirror vertical failed:']
+      ['Mirror Vertical', 'mirrorVertical', 'Mirror vertical failed:'],
     ] as const)(
       'should swallow and log errors from %s',
       async ([label, method, expectedMsg]) => {
@@ -129,16 +129,16 @@ describe('EditorToolbar', () => {
 
         expect(console.error).toHaveBeenCalledWith(
           `[EditorToolbar] ${expectedMsg}`,
-          expect.any(Error)
+          expect.any(Error),
         )
-      }
+      },
     )
 
     it('names the trigger from its visible text', () => {
       renderHeader()
 
       expect(screen.getByRole('button', { name: 'Image' })).not.toHaveAttribute(
-        'aria-label'
+        'aria-label',
       )
     })
   })

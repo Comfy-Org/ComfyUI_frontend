@@ -1,6 +1,5 @@
-import { t } from '@/i18n'
-
 import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type { ComfyExtension } from '@/types/comfy'
 
@@ -15,7 +14,7 @@ export function useAgentExtensionActions() {
 
     const status = await extensionStore.setExtensionsEnabled(
       [extension.name],
-      false
+      false,
     )
     if (status !== 'saved' && status !== 'unchanged') {
       useToast().error(t('g.agentExtensionDisableFailed'))
@@ -33,7 +32,7 @@ export function useAgentExtensionActions() {
     const result = disableChain.then(() => disableExtensionNow(extension))
     disableChain = result.then(
       () => undefined,
-      () => undefined
+      () => undefined,
     )
     try {
       return await result

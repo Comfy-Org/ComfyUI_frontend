@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
 const { configureErrorReporter } =
@@ -14,7 +14,7 @@ beforeEach(() => {
     isSentryEnabled: () => true,
     isCloud: () => false,
     isHostTelemetryEnabled: () => false,
-    getDesktopTelemetry: () => undefined
+    getDesktopTelemetry: () => undefined,
   })
 })
 
@@ -22,7 +22,7 @@ import {
   getHostProactiveGreetingAdmission,
   requiresHostProactiveGreetingAdmission,
   subscribeToHostProactiveGreetingAdmission,
-  supportsHostProactiveGreeting
+  supportsHostProactiveGreeting,
 } from './hostProactiveGreeting'
 
 afterEach(() => {
@@ -31,7 +31,7 @@ afterEach(() => {
 
 function installHost(
   getProactiveGreetingAdmission: (userId: string) => Promise<unknown>,
-  onProactiveGreetingAdmissionChanged = () => () => undefined
+  onProactiveGreetingAdmissionChanged = () => () => undefined,
 ) {
   window.__comfyDesktop2 = {
     Telemetry: Object.assign(
@@ -40,9 +40,9 @@ function installHost(
         proactiveGreetingExperimentVersion: 2,
         getProactiveGreetingAdmission,
         enrollProactiveGreeting: async () => true,
-        onProactiveGreetingAdmissionChanged
-      }
-    )
+        onProactiveGreetingAdmissionChanged,
+      },
+    ),
   }
 }
 
@@ -50,14 +50,14 @@ it.for([
   { cloud: true, bridge: undefined, required: false },
   { cloud: false, bridge: undefined, required: true },
   { cloud: true, bridge: { Telemetry: { capture: vi.fn() } }, required: true },
-  { cloud: false, bridge: { Telemetry: { capture: vi.fn() } }, required: true }
+  { cloud: false, bridge: { Telemetry: { capture: vi.fn() } }, required: true },
 ])(
   'requires host admission for cloud=$cloud bridge=$bridge',
   ({ cloud, bridge, required }) => {
     distribution.isCloud = cloud
     window.__comfyDesktop2 = bridge
     expect(requiresHostProactiveGreetingAdmission()).toBe(required)
-  }
+  },
 )
 
 it('leaves ordinary browsers and old hosts outside the experiment', async () => {
@@ -69,9 +69,9 @@ it('leaves ordinary browsers and old hosts outside the experiment', async () => 
       { capture: vi.fn() },
       {
         proactiveGreetingExperimentVersion: 1,
-        canEnrollProactiveGreeting: async () => true
-      }
-    )
+        canEnrollProactiveGreeting: async () => true,
+      },
+    ),
   }
   expect(supportsHostProactiveGreeting()).toBe(false)
   expect(await getHostProactiveGreetingAdmission('user-a')).toBe('denied')
@@ -82,7 +82,7 @@ it.for([
   { response: 'verify-firebase', expected: 'verify-firebase' },
   { response: 'denied', expected: 'denied' },
   { response: true, expected: 'denied' },
-  { response: undefined, expected: 'denied' }
+  { response: undefined, expected: 'denied' },
 ])(
   'uses only supported Desktop admission outcomes: $response',
   async ({ response, expected }) => {
@@ -92,10 +92,10 @@ it.for([
     expect(await getHostProactiveGreetingAdmission('user-a')).toBe(expected)
     expect(getProactiveGreetingAdmission).toHaveBeenCalledExactlyOnceWith(
       'user-a',
-      undefined
+      undefined,
     )
     expect(captureException).not.toHaveBeenCalled()
-  }
+  },
 )
 
 it('does not warn when an aborted admission request later rejects', async () => {
@@ -105,14 +105,14 @@ it('does not warn when an aborted admission request later rejects', async () => 
       () =>
         new Promise((_resolve, reject) => {
           rejectAdmission = reject
-        })
-    )
+        }),
+    ),
   )
   const controller = new AbortController()
   const admission = getHostProactiveGreetingAdmission(
     'user-a',
     undefined,
-    controller.signal
+    controller.signal,
   )
 
   controller.abort()
@@ -124,14 +124,14 @@ it('does not warn when an aborted admission request later rejects', async () => 
 
 it('fails closed and reports a sanitized warning once when host admission throws', async () => {
   installHost(
-    vi.fn().mockRejectedValue(new Error('disconnected for user-a, token-a'))
+    vi.fn().mockRejectedValue(new Error('disconnected for user-a, token-a')),
   )
 
   expect(await getHostProactiveGreetingAdmission('user-a', 'token-a')).toBe(
-    'denied'
+    'denied',
   )
   expect(await getHostProactiveGreetingAdmission('user-b', 'token-b')).toBe(
-    'denied'
+    'denied',
   )
   expect(captureException).toHaveBeenCalledExactlyOnceWith(
     new Error('Desktop proactive greeting bridge call failed'),
@@ -141,9 +141,9 @@ it('fails closed and reports a sanitized warning once when host admission throws
       tags: {
         error_type: 'failure_in_desktop_proactive_greeting_bridge',
         surface: 'agent',
-        operation: 'admission'
-      }
-    }
+        operation: 'admission',
+      },
+    },
   )
 })
 
@@ -152,7 +152,7 @@ it('warns once when subscription setup or disposal throws', () => {
     async () => 'allowed',
     () => () => {
       throw new Error('disconnected during cleanup')
-    }
+    },
   )
   const unsubscribe = subscribeToHostProactiveGreetingAdmission(vi.fn())
   expect(unsubscribe).toEqual(expect.any(Function))
@@ -163,7 +163,7 @@ it('warns once when subscription setup or disposal throws', () => {
     async () => 'allowed',
     () => {
       throw new Error('unavailable for workspace-a')
-    }
+    },
   )
 
   expect(subscribeToHostProactiveGreetingAdmission(vi.fn())).toBeUndefined()
@@ -176,9 +176,9 @@ it('warns once when subscription setup or disposal throws', () => {
       tags: {
         error_type: 'failure_in_desktop_proactive_greeting_bridge',
         surface: 'agent',
-        operation: 'subscribe'
-      }
-    }
+        operation: 'subscribe',
+      },
+    },
   )
 })
 
@@ -188,6 +188,6 @@ it('uses live Desktop admission regardless of frontend telemetry config', async 
   expect(await getHostProactiveGreetingAdmission('user-a')).toBe('allowed')
   expect(getProactiveGreetingAdmission).toHaveBeenCalledExactlyOnceWith(
     'user-a',
-    undefined
+    undefined,
   )
 })

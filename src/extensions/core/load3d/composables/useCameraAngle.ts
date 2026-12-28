@@ -1,39 +1,39 @@
-import { computed, ref, toRaw, toValue, watch } from 'vue'
-import type { MaybeRef } from 'vue'
-
-import {
-  createSceneHoverHandlers,
-  useViewportNodeWiring
-} from '@/extensions/core/load3d/composables/useViewportNodeWiring'
-import { CameraAngleViewport } from '@comfyorg/viewport3d/cameraAngle/CameraAngleViewport'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import {
   clampState,
   describeCameraAngle,
-  roundState
+  roundState,
 } from '@comfyorg/viewport3d/cameraAngle/cameraAngleMath'
+import { CameraAngleViewport } from '@comfyorg/viewport3d/cameraAngle/CameraAngleViewport'
 import {
   CAMERA_ANGLE_WIDGET_NAMES,
-  DEFAULT_CAMERA_ANGLE_STATE
+  DEFAULT_CAMERA_ANGLE_STATE,
 } from '@comfyorg/viewport3d/cameraAngle/types'
 import type {
   CameraAngleField,
   CameraAngleState,
   CameraAngleViewMode,
-  SubjectFaceLabels
+  SubjectFaceLabels,
 } from '@comfyorg/viewport3d/cameraAngle/types'
+import { computed, ref, toRaw, toValue, watch } from 'vue'
+import type { MaybeRef } from 'vue'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
 import {
   readStateFromWidgets,
   readViewMode,
   writeStateToWidgets,
-  writeViewMode
+  writeViewMode,
 } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import type { NodeWithWidgets } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
+import {
+  createSceneHoverHandlers,
+  useViewportNodeWiring,
+} from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 
 const IMAGE_INPUT_NAME = 'image'
 const WIDGET_NAMES = Object.values(CAMERA_ANGLE_WIDGET_NAMES)
@@ -45,7 +45,7 @@ export interface UseCameraAngleOptions {
 
 export function useCameraAngle(
   nodeRef: MaybeRef<LGraphNode | undefined>,
-  options: UseCameraAngleOptions = {}
+  options: UseCameraAngleOptions = {},
 ) {
   const wiring = useViewportNodeWiring()
   let viewport: CameraAngleViewport | null = null
@@ -60,7 +60,7 @@ export function useCameraAngle(
   const subjectImageUrl = useWidgetInputImageUrl(
     rawNode,
     IMAGE_INPUT_NAME,
-    () => options.renderedNodeId?.() ?? rawNode()?.id ?? UNASSIGNED_NODE_ID
+    () => options.renderedNodeId?.() ?? rawNode()?.id ?? UNASSIGNED_NODE_ID,
   )
 
   const initialize = (container: HTMLElement): void => {
@@ -77,7 +77,7 @@ export function useCameraAngle(
         onStateChange: (next) => {
           state.value = roundState(next)
           writeStateToWidgets(target, next)
-        }
+        },
       })
       viewport.setViewMode(viewMode.value)
       viewport.setPreviewVisible(previewVisible.value)
@@ -87,7 +87,7 @@ export function useCameraAngle(
         viewport.applyState(state.value)
       })
       wiring.wireNode(raw, {
-        viewport: () => viewport?.viewport
+        viewport: () => viewport?.viewport,
       })
       void viewport.setImage(subjectImageUrl.value)
     } catch (error) {
@@ -104,7 +104,7 @@ export function useCameraAngle(
   }
 
   const { handleMouseEnter, handleMouseLeave } = createSceneHoverHandlers(
-    () => viewport?.viewport
+    () => viewport?.viewport,
   )
 
   const setViewMode = (mode: CameraAngleViewMode): void => {
@@ -142,6 +142,6 @@ export function useCameraAngle(
     state,
     viewMode,
     previewVisible,
-    prompt
+    prompt,
   }
 }

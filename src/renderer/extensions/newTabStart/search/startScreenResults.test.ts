@@ -1,7 +1,7 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import en from '@/locales/en/main.json'
 
 import type { RecentRow } from './recentWorkflows'
@@ -9,13 +9,13 @@ import type { StartScreenTarget } from './startScreenResults'
 import {
   groupStartScreenResults,
   resultsAnnouncement,
-  sameTarget
+  sameTarget,
 } from './startScreenResults'
 
 const { t } = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en }
+  messages: { en },
 }).global
 
 function template(name: string): TemplateInfo {
@@ -30,7 +30,7 @@ function recent(name: string): RecentRow {
     editedAt: 0,
     open: false,
     unsaved: false,
-    workflow: {} as RecentRow['workflow']
+    workflow: {} as RecentRow['workflow'],
   }
 }
 
@@ -47,7 +47,7 @@ describe('groupStartScreenResults', () => {
     const results = groupStartScreenResults({
       recent: [recent('street')],
       templates: [template('flux'), template('wan')],
-      canAskAgent: true
+      canAskAgent: true,
     })
 
     expect(names(results.targets)).toEqual(['street', 'flux', 'wan', 'agent'])
@@ -57,7 +57,7 @@ describe('groupStartScreenResults', () => {
     const results = groupStartScreenResults({
       recent: ['a', 'b', 'c'].map(recent),
       templates: ['1', '2', '3', '4', '5'].map(template),
-      canAskAgent: false
+      canAskAgent: false,
     })
 
     expect(names(results.targets)).toEqual(['a', 'b', '1', '2', '3'])
@@ -67,7 +67,7 @@ describe('groupStartScreenResults', () => {
     const results = groupStartScreenResults({
       recent: [],
       templates: ['1', '2', '3', '4', '5', '6'].map(template),
-      canAskAgent: false
+      canAskAgent: false,
     })
 
     expect(results.templates).toHaveLength(5)
@@ -77,7 +77,7 @@ describe('groupStartScreenResults', () => {
     const results = groupStartScreenResults({
       recent: [],
       templates: [template('flux')],
-      canAskAgent: false
+      canAskAgent: false,
     })
 
     expect(names(results.targets)).toEqual(['flux'])
@@ -89,14 +89,14 @@ describe('sameTarget', () => {
     expect(
       sameTarget(
         { kind: 'template', template: template('flux') },
-        { kind: 'template', template: template('flux') }
-      )
+        { kind: 'template', template: template('flux') },
+      ),
     ).toBe(true)
     expect(
       sameTarget(
         { kind: 'recent', row: recent('a') },
-        { kind: 'recent', row: recent('b') }
-      )
+        { kind: 'recent', row: recent('b') },
+      ),
     ).toBe(false)
     expect(sameTarget(null, { kind: 'agent' })).toBe(false)
   })
@@ -109,23 +109,23 @@ describe('resultsAnnouncement', () => {
     {
       matches: 0,
       canAskAgent: true,
-      heard: 'No matches. You can ask the agent instead.'
+      heard: 'No matches. You can ask the agent instead.',
     },
     { matches: 1, canAskAgent: false, heard: '1 result' },
     { matches: 3, canAskAgent: false, heard: '3 results' },
-    { matches: 0, canAskAgent: false, heard: 'No matches' }
+    { matches: 0, canAskAgent: false, heard: 'No matches' },
   ])(
     'says "$heard" for $matches matches, agent row $canAskAgent',
     ({ matches, canAskAgent, heard }) => {
       const results = groupStartScreenResults({
         recent: [],
         templates: Array.from({ length: matches }, (_, i) =>
-          template(`template-${i}`)
+          template(`template-${i}`),
         ),
-        canAskAgent
+        canAskAgent,
       })
 
       expect(resultsAnnouncement(results, t)).toBe(heard)
-    }
+    },
   )
 })

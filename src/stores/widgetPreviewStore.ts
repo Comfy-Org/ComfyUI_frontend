@@ -1,10 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
 
 import type { UUID } from '@/utils/uuid'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 /** Images a widget shows before its value reaches the backend, such as a painter's live drawing. */
 export const useWidgetPreviewStore = defineStore('widgetPreview', () => {
@@ -23,7 +23,7 @@ export const useWidgetPreviewStore = defineStore('widgetPreview', () => {
   }
 
   function releaseWhere(
-    owned: (owner: ReturnType<typeof parseWidgetId>) => boolean
+    owned: (owner: ReturnType<typeof parseWidgetId>) => boolean,
   ) {
     for (const id of imageUrls.keys()) {
       if (owned(parseWidgetId(id))) setImageUrl(id, undefined)
@@ -33,7 +33,7 @@ export const useWidgetPreviewStore = defineStore('widgetPreview', () => {
   function clearNode(graphId: UUID, nodeId: NodeId) {
     releaseWhere(
       (owner) =>
-        owner.graphId === graphId && String(owner.nodeId) === String(nodeId)
+        owner.graphId === graphId && String(owner.nodeId) === String(nodeId),
     )
   }
 

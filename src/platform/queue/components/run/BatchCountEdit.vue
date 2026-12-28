@@ -45,20 +45,18 @@
 </template>
 
 <script lang="ts" setup>
+import Button from '@comfyorg/design-system/button/Button'
+import TinyChevronIcon from '@comfyorg/design-system/icon/TinyChevronIcon'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-
+import { cn } from '@comfyorg/tailwind-utils'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import TinyChevronIcon from '@comfyorg/design-system/icon/TinyChevronIcon'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 const { t } = useI18n()
 
@@ -68,7 +66,7 @@ const { batchCount } = storeToRefs(queueSettingsStore)
 const settingStore = useSettingStore()
 const minQueueCount = 1
 const maxQueueCount = computed(() =>
-  settingStore.get('Comfy.QueueButton.BatchCountLimit')
+  settingStore.get('Comfy.QueueButton.BatchCountLimit'),
 )
 
 const batchCountInputRef = ref<HTMLInputElement | null>(null)
@@ -76,7 +74,7 @@ const batchCountInput = ref(String(batchCount.value))
 const isEditing = ref(false)
 
 const isIncrementDisabled = computed(
-  () => batchCount.value >= maxQueueCount.value
+  () => batchCount.value >= maxQueueCount.value,
 )
 const isDecrementDisabled = computed(() => batchCount.value <= minQueueCount)
 const inputClass =

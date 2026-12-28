@@ -10,16 +10,16 @@ const dialog: Awaited<ReturnType<AuthDialogs['showUpdatePasswordDialog']>> = {
   component: {},
   contentProps: {},
   dialogComponentProps: {},
-  priority: 1
+  priority: 1,
 }
 
 const authDialogs = vi.mockObject<AuthDialogs>(
   {
     showApiNodesSignInDialog: async () => false,
     showSignInDialog: async () => false,
-    showUpdatePasswordDialog: async () => dialog
+    showUpdatePasswordDialog: async () => dialog,
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const useAuthDialogs = vi.fn(() => authDialogs)

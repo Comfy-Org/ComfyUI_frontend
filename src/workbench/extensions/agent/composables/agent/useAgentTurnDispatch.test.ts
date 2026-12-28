@@ -20,19 +20,19 @@ import { useAgentTurnDispatch } from './useAgentTurnDispatch'
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(
   import('@/platform/telemetry/providers/host/HostTelemetrySink'),
-  () => ({ trackHostProactiveGreetingMessage: () => false })
+  () => ({ trackHostProactiveGreetingMessage: () => false }),
 )
 
 const telemetry = {
   trackAgentMessageSent: vi.fn(),
   trackAgentRunApprovalShown: vi.fn(),
   trackAgentRunApprovalResolved: vi.fn(),
-  trackAgentRunApprovalAnswerFailed: vi.fn()
+  trackAgentRunApprovalAnswerFailed: vi.fn(),
 }
 
 const workflow = {
   path: 'workflows/a.json',
-  instanceId: 'tab-a'
+  instanceId: 'tab-a',
 } as ComfyWorkflow
 
 function meta(clientMessageId = 'send-1'): SubmissionMeta {
@@ -40,7 +40,7 @@ function meta(clientMessageId = 'send-1'): SubmissionMeta {
     clientMessageId,
     inputMethod: 'typed',
     starterPrompt: null,
-    skillCount: 0
+    skillCount: 0,
   }
 }
 
@@ -53,7 +53,7 @@ function setup({
   sendMessage = vi.fn<SendMessage>(async (...args) => {
     args[6]?.()
     return true
-  })
+  }),
 }: {
   allowed?: boolean
   held?: boolean
@@ -68,13 +68,13 @@ function setup({
     threadId: computed<string | null>(() => 'thread-1'),
     sendMessage,
     stopTurn: vi.fn<AgentSession['stopTurn']>(async () => {}),
-    answerAsk: vi.fn<AgentSession['answerAsk']>(async () => true)
+    answerAsk: vi.fn<AgentSession['answerAsk']>(async () => true),
   }
   const proactive = {
     scope: ref('scope-1'),
     attribution: ref(null),
     accepted: vi.fn(),
-    refresh: vi.fn(async () => {})
+    refresh: vi.fn(async () => {}),
   }
   const withdrawSubmission = vi.fn()
   const refreshHistory = vi.fn(async () => undefined)
@@ -90,19 +90,19 @@ function setup({
           prerequisites: {
             ensureSendAllowed: vi.fn(async () => allowed),
             sendWithFundsRecheck: (
-              send: (onAccepted: () => void) => Promise<boolean>
-            ) => send(() => {})
+              send: (onAccepted: () => void) => Promise<boolean>,
+            ) => send(() => {}),
           },
           proactive: proactive as never,
           nodeReferences: {
             resolveSendSelection: () => ({
               selectionWorkflow: workflow,
-              sentNodes: []
-            })
+              sentNodes: [],
+            }),
           },
           resolver: {
             cloudIdFor: () => 'wf-1',
-            boundOrOpenWorkflowFor: () => workflow
+            boundOrOpenWorkflowFor: () => workflow,
           },
           originWorkflow: () => workflow,
           openWorkflow,
@@ -110,12 +110,12 @@ function setup({
           commitCanvasPlacement,
           refreshHistory,
           heldOnCurrentChat: () => held,
-          withdrawSubmission
+          withdrawSubmission,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   assert.exists(dispatch)
   return {
@@ -130,7 +130,7 @@ function setup({
     refreshHistory,
     openWorkflow,
     commitCanvasPlacement,
-    unmount
+    unmount,
   }
 }
 
@@ -138,7 +138,7 @@ function receipt(): AgentTurnReceipt {
   return {
     thread_id: 'thread-2',
     message_id: 'message-1',
-    workflow_id: 'wf-1'
+    workflow_id: 'wf-1',
   }
 }
 
@@ -150,11 +150,11 @@ describe('useAgentTurnDispatch', () => {
   describe('sendTurn', () => {
     it('withdraws without dispatching when prerequisites refuse', async () => {
       const { dispatch, session, commitCanvasPlacement } = setup({
-        allowed: false
+        allowed: false,
       })
 
       await expect(dispatch.sendTurn('hi', [], [], [], meta())).resolves.toBe(
-        'withdrawn'
+        'withdrawn',
       )
       expect(session.sendMessage).not.toHaveBeenCalled()
       expect(commitCanvasPlacement).not.toHaveBeenCalled()
@@ -174,8 +174,8 @@ describe('useAgentTurnDispatch', () => {
           meta(),
           releaseGate,
           undefined,
-          workflow
-        )
+          workflow,
+        ),
       ).resolves.toBe('sent')
 
       const args = session.sendMessage.mock.calls[0]
@@ -191,11 +191,11 @@ describe('useAgentTurnDispatch', () => {
 
     it('reports a failed send', async () => {
       const { dispatch } = setup({
-        sendMessage: vi.fn<SendMessage>(async () => false)
+        sendMessage: vi.fn<SendMessage>(async () => false),
       })
 
       await expect(dispatch.sendTurn('hi', [], [], [], meta())).resolves.toBe(
-        'failed'
+        'failed',
       )
     })
 
@@ -216,8 +216,8 @@ describe('useAgentTurnDispatch', () => {
           client_message_id: 'send-1',
           thread_id: 'thread-1',
           workflow_id: 'wf-1',
-          canvas_cleared_since_last_send: false
-        })
+          canvas_cleared_since_last_send: false,
+        }),
       )
     })
   })
@@ -229,7 +229,7 @@ describe('useAgentTurnDispatch', () => {
         return true
       })
       const { dispatch, openChats, history, refreshHistory } = setup({
-        sendMessage
+        sendMessage,
       })
       const version = openChats.versionFor('wf-1')
       const rememberIfCurrent = vi.spyOn(openChats, 'rememberIfCurrent')
@@ -240,10 +240,10 @@ describe('useAgentTurnDispatch', () => {
       expect(rememberIfCurrent).toHaveBeenCalledWith(
         'wf-1',
         'thread-2',
-        version
+        version,
       )
       expect(rememberSession).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'thread-2', workflowId: 'wf-1' })
+        expect.objectContaining({ id: 'thread-2', workflowId: 'wf-1' }),
       )
       expect(refreshHistory).toHaveBeenCalledWith('none')
     })
@@ -279,7 +279,7 @@ describe('useAgentTurnDispatch', () => {
         workflowReferences: [],
         targetTabPath: 'workflows/a.json',
         targetTabInstanceId: 'tab-a',
-        origin: { kind: 'thread', threadId: 'thread-1' }
+        origin: { kind: 'thread', threadId: 'thread-1' },
       } as never)
 
       const args = session.sendMessage.mock.calls[0]
@@ -293,7 +293,7 @@ describe('useAgentTurnDispatch', () => {
   describe('stop', () => {
     it('withdraws a held submission on the current chat instead of stopping', () => {
       const { dispatch, session, composerStore, withdrawSubmission } = setup({
-        held: true
+        held: true,
       })
       const snapshot: GateHoldSnapshot = {
         prompt: { text: 'held', references: [] },
@@ -301,13 +301,13 @@ describe('useAgentTurnDispatch', () => {
         nodes: [],
         targetInstanceId: 'tab-a',
         promptOrigin: 'typed',
-        starterPrompt: null
+        starterPrompt: null,
       }
       vi.spyOn(composerStore, 'cancelGateHold').mockReturnValue({
         id: 1,
         clientMessageId: 'send-1',
         snapshot,
-        revision: 3
+        revision: 3,
       })
 
       dispatch.stop('button')
@@ -345,14 +345,14 @@ describe('useAgentTurnDispatch', () => {
       expect(session.answerAsk).toHaveBeenCalledWith(
         'ask-1',
         { selected: ['run'] },
-        expect.any(Function)
+        expect.any(Function),
       )
       expect(telemetry.trackAgentRunApprovalResolved).toHaveBeenCalledWith(
         expect.objectContaining({
           ask_id: 'ask-1',
           turn_id: 'turn-1',
-          decision: 'run'
-        })
+          decision: 'run',
+        }),
       )
     })
 
@@ -369,7 +369,7 @@ describe('useAgentTurnDispatch', () => {
       expect(telemetry.trackAgentRunApprovalResolved).not.toHaveBeenCalled()
       expect(telemetry.trackAgentRunApprovalAnswerFailed).toHaveBeenCalledWith({
         ask_id: 'ask-1',
-        turn_id: 'turn-1'
+        turn_id: 'turn-1',
       })
     })
 
@@ -384,10 +384,10 @@ describe('useAgentTurnDispatch', () => {
       await dispatch.openApprovalWorkflow('ask-1', 'wf-1', 'A')
       expect(openWorkflow).toHaveBeenLastCalledWith({
         workflow_id: 'wf-1',
-        name: 'A'
+        name: 'A',
       })
       expect(telemetry.trackAgentRunApprovalResolved).toHaveBeenCalledWith(
-        expect.objectContaining({ decision: 'open_workflow' })
+        expect.objectContaining({ decision: 'open_workflow' }),
       )
     })
 

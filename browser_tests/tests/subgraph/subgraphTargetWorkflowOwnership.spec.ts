@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
@@ -11,7 +11,7 @@ test.describe(
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.setupWorkflowsDirectory({
         'visible-target.json': 'subgraphs/basic-subgraph.json',
-        'background-target.json': 'subgraphs/basic-subgraph.json'
+        'background-target.json': 'subgraphs/basic-subgraph.json',
       })
       await comfyPage.workflow.openPersistedWorkflow('visible-target')
       await comfyPage.workflow.openPersistedWorkflow('background-target')
@@ -30,8 +30,8 @@ test.describe(
             () =>
               window
                 .app!.canvas.graph!.nodes.find(({ id }) => String(id) === '1')
-                ?.widgets?.find(({ name }) => name === 'seed')?.value
-          )
+                ?.widgets?.find(({ name }) => name === 'seed')?.value,
+          ),
         )
         .toBe(24680)
       await comfyPage.page.evaluate(() => {
@@ -49,16 +49,16 @@ test.describe(
     })
 
     test('keeps edits workflow-local with a stale foreign registration across tab switches', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const graphIds = await comfyPage.page.evaluate(() => {
         const store = (window.app!.extensionManager as WorkspaceStore).workflow
         const workflow = store.workflows.find(({ path }) =>
-          path.endsWith('background-target.json')
+          path.endsWith('background-target.json'),
         )
         return {
           active: window.app!.rootGraph.id,
-          background: workflow?.graph?.id ?? null
+          background: workflow?.graph?.id ?? null,
         }
       })
       expect(graphIds.background).not.toBe(graphIds.active)
@@ -68,7 +68,7 @@ test.describe(
           const store = (window.app!.extensionManager as WorkspaceStore)
             .workflow
           const workflow = store.workflows.find(({ path }) =>
-            path.endsWith('background-target.json')
+            path.endsWith('background-target.json'),
           )
           if (!workflow?.graph)
             throw new Error('Background workflow not loaded')
@@ -78,7 +78,7 @@ test.describe(
             graphData,
             false,
             false,
-            workflow
+            workflow,
           )
           if (!loaded) throw new Error('Background workflow restore failed')
         })
@@ -86,7 +86,7 @@ test.describe(
           const subgraphId = window.app!.rootGraph.subgraphs.keys().next().value
           const registered = Reflect.get(
             window,
-            '__backgroundSubgraphNodeClass'
+            '__backgroundSubgraphNodeClass',
           )
           if (!subgraphId || !registered)
             throw new Error('Background subgraph registration not captured')
@@ -106,8 +106,8 @@ test.describe(
             undefined,
             {
               x: 250,
-              y: 250
-            }
+              y: 250,
+            },
           )
           const binding = await comfyPage.page.evaluate((nodeId) => {
             const graph = window.app!.rootGraph
@@ -117,12 +117,12 @@ test.describe(
             graph.setDirtyCanvas(true, true)
             return {
               nodeRoot: node.subgraph.rootGraph.id,
-              visibleRoot: graph.id
+              visibleRoot: graph.id,
             }
           }, addedSubgraph.id)
           expect(binding).toEqual({
             nodeRoot: graphIds.active,
-            visibleRoot: graphIds.active
+            visibleRoot: graphIds.active,
           })
           await comfyPage.nextFrame()
           await addedSubgraph.navigateIntoSubgraph()
@@ -137,10 +137,10 @@ test.describe(
                 () =>
                   window
                     .app!.canvas.graph!.nodes.find(
-                      ({ id }) => String(id) === '1'
+                      ({ id }) => String(id) === '1',
                     )
-                    ?.widgets?.find(({ name }) => name === 'seed')?.value
-              )
+                    ?.widgets?.find(({ name }) => name === 'seed')?.value,
+              ),
             )
             .toBe(13579)
           await comfyPage.subgraph.exitViaBreadcrumb()
@@ -157,8 +157,8 @@ test.describe(
               () =>
                 window
                   .app!.canvas.graph!.nodes.find(({ id }) => String(id) === '1')
-                  ?.widgets?.find(({ name }) => name === 'seed')?.value
-            )
+                  ?.widgets?.find(({ name }) => name === 'seed')?.value,
+            ),
           )
           .toBe(24680)
         await comfyPage.subgraph.exitViaBreadcrumb()
@@ -173,11 +173,11 @@ test.describe(
               () =>
                 window
                   .app!.canvas.graph!.nodes.find(({ id }) => String(id) === '1')
-                  ?.widgets?.find(({ name }) => name === 'seed')?.value
-            )
+                  ?.widgets?.find(({ name }) => name === 'seed')?.value,
+            ),
           )
           .toBe(13579)
       })
     })
-  }
+  },
 )

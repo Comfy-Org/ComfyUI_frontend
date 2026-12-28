@@ -215,12 +215,12 @@ import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import type {
   LayerEditorAlignOp,
-  LayerEditorSession
+  LayerEditorSession,
 } from '@comfyorg/layer-editor/vue'
 import {
   CANVAS_SIZE_MAX,
   CANVAS_SIZE_MIN,
-  DEFAULT_BACKGROUND_COLOR
+  DEFAULT_BACKGROUND_COLOR,
 } from '@comfyorg/layer-editor/vue'
 import type { BlendFn } from '@comfyorg/layer-editor/mode'
 import { LAYER_MODES } from '@comfyorg/layer-editor/mode'
@@ -233,11 +233,11 @@ const {
   activeNodeId,
   selectedContext,
   canvasSize,
-  backgroundLayer
+  backgroundLayer,
 } = session
 
 const isLayerContext = computed(
-  () => selectedContext.value === 'layer' && activeNode.value !== null
+  () => selectedContext.value === 'layer' && activeNode.value !== null,
 )
 
 const sectionClass = 'flex flex-col gap-2 border-b border-border p-3'
@@ -269,14 +269,14 @@ const BLEND_KEYS: Record<BlendFn, string> = {
   hue: 'hue',
   saturation: 'saturation',
   color: 'color',
-  luminosity: 'luminosity'
+  luminosity: 'luminosity',
 }
 
 const blendOptions = computed(() =>
   (Object.keys(LAYER_MODES) as BlendFn[]).map((mode) => ({
     label: t(`layerEditor.blend.${BLEND_KEYS[mode]}`),
-    value: mode
-  }))
+    value: mode,
+  })),
 )
 
 const alignItems = computed<
@@ -285,41 +285,41 @@ const alignItems = computed<
   {
     op: 'left',
     icon: 'icon-[lucide--align-start-vertical]',
-    label: t('layerEditor.alignLeft')
+    label: t('layerEditor.alignLeft'),
   },
   {
     op: 'centerH',
     icon: 'icon-[lucide--align-center-vertical]',
-    label: t('layerEditor.alignCenterHorizontal')
+    label: t('layerEditor.alignCenterHorizontal'),
   },
   {
     op: 'right',
     icon: 'icon-[lucide--align-end-vertical]',
-    label: t('layerEditor.alignRight')
+    label: t('layerEditor.alignRight'),
   },
   {
     op: 'top',
     icon: 'icon-[lucide--align-start-horizontal]',
-    label: t('layerEditor.alignTop')
+    label: t('layerEditor.alignTop'),
   },
   {
     op: 'centerV',
     icon: 'icon-[lucide--align-center-horizontal]',
-    label: t('layerEditor.alignCenterVertical')
+    label: t('layerEditor.alignCenterVertical'),
   },
   {
     op: 'bottom',
     icon: 'icon-[lucide--align-end-horizontal]',
-    label: t('layerEditor.alignBottom')
-  }
+    label: t('layerEditor.alignBottom'),
+  },
 ])
 
 const rotationDeg = computed(() =>
-  Math.round(((activeNode.value?.transform.rotation ?? 0) * 180) / Math.PI)
+  Math.round(((activeNode.value?.transform.rotation ?? 0) * 180) / Math.PI),
 )
 
 const opacityPercent = computed(() =>
-  Math.round((activeNode.value?.opacity ?? 1) * 100)
+  Math.round((activeNode.value?.opacity ?? 1) * 100),
 )
 
 function round(v: number): number {
@@ -382,8 +382,8 @@ const backgroundColorModel = computed({
   set: (hex: string) => {
     session.setBackgroundColor(hex.slice(0, 7))
     session.setBackgroundOpacity(
-      hex.length === 9 ? parseInt(hex.slice(7, 9), 16) / 255 : 1
+      hex.length === 9 ? parseInt(hex.slice(7, 9), 16) / 255 : 1,
     )
-  }
+  },
 })
 </script>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTemplateRef } from 'vue'
 
 defineProps<{
   afterUrl: string
@@ -58,7 +57,7 @@ function readNaturalSize(event: Event) {
     :class="
       cn(
         'pointer-events-none absolute inset-0 size-full',
-        align === 'cover' ? 'object-cover object-center' : 'object-fill'
+        align === 'cover' ? 'object-cover object-center' : 'object-fill',
       )
     "
     :style="clipStyle"

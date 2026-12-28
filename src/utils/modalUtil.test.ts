@@ -53,13 +53,13 @@ describe('isModalOpen', () => {
     {
       name: 'itself',
       markup:
-        '<div role="dialog" aria-modal="true" style="content-visibility: hidden"></div>'
+        '<div role="dialog" aria-modal="true" style="content-visibility: hidden"></div>',
     },
     {
       name: 'an ancestor',
       markup:
-        '<div style="content-visibility: hidden"><div role="dialog" aria-modal="true"></div></div>'
-    }
+        '<div style="content-visibility: hidden"><div role="dialog" aria-modal="true"></div></div>',
+    },
   ])('ignores a dialog hidden by content-visibility on $name', ({ markup }) => {
     document.body.innerHTML = markup
     const dialog = document.querySelector('[role="dialog"]')!

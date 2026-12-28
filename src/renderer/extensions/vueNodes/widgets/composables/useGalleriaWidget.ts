@@ -1,10 +1,11 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { IGalleriaWidget } from '@comfyorg/graph-model/widgets'
 import { isGalleriaInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type {
   GalleriaInputSpec,
-  InputSpec as InputSpecV2
+  InputSpec as InputSpecV2,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 export const useGalleriaWidget = (): ComfyWidgetConstructorV2 => {
@@ -18,7 +19,7 @@ export const useGalleriaWidget = (): ComfyWidgetConstructorV2 => {
     const images = galleriaSpec.images ?? galleriaSpec.options?.images ?? []
 
     const widget = node.addWidget('galleria', name, images, () => {}, {
-      serialize: true
+      serialize: true,
     }) as IGalleriaWidget
 
     return widget

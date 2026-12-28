@@ -9,21 +9,21 @@ type DraftStorageAction = 'read' | 'clear'
 
 function runDraftStorageAction(
   page: Pick<Page, 'evaluate'>,
-  action: DraftStorageAction
+  action: DraftStorageAction,
 ): Promise<PersistedDraftPayload[]> {
   return page.evaluate(async (action) => {
     const drafts: { id: string; payload: unknown }[] = []
     const payloadPrefixes = [
       'Comfy.Workflow.Draft.v2:',
-      'Comfy.Workflow.Draft.v3:'
+      'Comfy.Workflow.Draft.v3:',
     ]
     const indexPrefixes = [
       'Comfy.Workflow.DraftIndex.v2:',
-      'Comfy.Workflow.DraftIndex.v3:'
+      'Comfy.Workflow.DraftIndex.v3:',
     ]
     for (const key of Object.keys(localStorage)) {
       const prefix = payloadPrefixes.find((candidate) =>
-        key.startsWith(candidate)
+        key.startsWith(candidate),
       )
       if (action === 'clear') {
         if (prefix || indexPrefixes.some((p) => key.startsWith(p)))
@@ -36,7 +36,7 @@ function runDraftStorageAction(
       const rest = key.slice(prefix.length)
       drafts.push({
         id: rest.includes('|') ? rest.slice(rest.indexOf('|') + 1) : rest,
-        payload: JSON.parse(rawPayload)
+        payload: JSON.parse(rawPayload),
       })
     }
     if (typeof indexedDB === 'undefined') return drafts
@@ -59,7 +59,7 @@ function runDraftStorageAction(
       if (!db.objectStoreNames.contains('payloads')) return drafts
       const transaction = db.transaction(
         'payloads',
-        action === 'clear' ? 'readwrite' : 'readonly'
+        action === 'clear' ? 'readwrite' : 'readonly',
       )
       const store = transaction.objectStore('payloads')
       const read = <T>(request: IDBRequest<T>) =>
@@ -74,7 +74,7 @@ function runDraftStorageAction(
           transaction.onabort = () =>
             reject(
               transaction.error ??
-                new DOMException('Transaction aborted', 'AbortError')
+                new DOMException('Transaction aborted', 'AbortError'),
             )
         })
         store.clear()
@@ -83,10 +83,10 @@ function runDraftStorageAction(
       }
       const [keys, values] = await Promise.all([
         read(store.getAllKeys()),
-        read(store.getAll())
+        read(store.getAll()),
       ])
       keys.forEach((key, i) =>
-        drafts.push({ id: String(key), payload: values[i] })
+        drafts.push({ id: String(key), payload: values[i] }),
       )
       return drafts
     } finally {
@@ -96,13 +96,13 @@ function runDraftStorageAction(
 }
 
 export function readPersistedDraftPayloads(
-  page: Pick<Page, 'evaluate'>
+  page: Pick<Page, 'evaluate'>,
 ): Promise<PersistedDraftPayload[]> {
   return runDraftStorageAction(page, 'read')
 }
 
 export async function clearPersistedDraftStorage(
-  page: Pick<Page, 'evaluate'>
+  page: Pick<Page, 'evaluate'>,
 ): Promise<void> {
   await runDraftStorageAction(page, 'clear')
 }

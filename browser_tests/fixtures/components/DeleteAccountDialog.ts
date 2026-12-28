@@ -1,8 +1,7 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
 import type { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
+import type { Locator, Page } from '@playwright/test'
 
 export class DeleteAccountDialog extends BaseDialog {
   readonly emailInput: Locator
@@ -11,13 +10,13 @@ export class DeleteAccountDialog extends BaseDialog {
   constructor(page: Page) {
     super(
       page,
-      page.getByRole('dialog').filter({ hasText: 'Delete your account?' })
+      page.getByRole('dialog').filter({ hasText: 'Delete your account?' }),
     )
     this.emailInput = this.root.getByLabel(
-      `Type ${CLOUD_SELF_EMAIL} to confirm`
+      `Type ${CLOUD_SELF_EMAIL} to confirm`,
     )
     this.deleteButton = this.root.getByRole('button', {
-      name: 'Delete account'
+      name: 'Delete account',
     })
   }
 

@@ -12,8 +12,8 @@ const variedImages: FormDropdownItem[] = Object.entries(
   import.meta.glob<string>('@e2e/assets/images/picker-*', {
     eager: true,
     query: '?url',
-    import: 'default'
-  })
+    import: 'default',
+  }),
 ).map(([path, url]) => {
   const name = path.slice(path.lastIndexOf('/') + 1)
   return { id: name, name, preview_url: url }
@@ -24,7 +24,7 @@ const images: FormDropdownItem[] = [
   ...Array.from({ length: 16 }, (_, index) => {
     const name = `fennec-daisies-${String(index + 1).padStart(2, '0')}.png`
     return { id: name, name, preview_url: '/assets/images/fennec-daisies.png' }
-  })
+  }),
 ]
 
 const videos: FormDropdownItem[] = [
@@ -33,17 +33,17 @@ const videos: FormDropdownItem[] = [
     name: 'wide.webm',
     preview_url: new URL(
       '../../../../../../../../browser_tests/assets/video/video-preview-wide.webm',
-      import.meta.url
-    ).href
+      import.meta.url,
+    ).href,
   },
   {
     id: 'portrait',
     name: 'portrait.webm',
     preview_url: new URL(
       '../../../../../../../../browser_tests/assets/video/video-preview-portrait.webm',
-      import.meta.url
-    ).href
-  }
+      import.meta.url,
+    ).href,
+  },
 ]
 
 const meta: Meta<{
@@ -63,11 +63,11 @@ const meta: Meta<{
       const items = computed(() => (args.kind === 'image' ? images : videos))
       const selected = ref(new Set<string>())
       watch(items, (next) => (selected.value = new Set([next[0].id])), {
-        immediate: true
+        immediate: true,
       })
       provide(
         AssetKindKey,
-        computed(() => args.kind)
+        computed(() => args.kind),
       )
       return { args, items, selected }
     },
@@ -83,8 +83,8 @@ const meta: Meta<{
           :multiple="args.multiple"
         />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -99,5 +99,5 @@ export const BrowseMedia: Story = {
     const picker = within(canvasElement.ownerDocument.body).getByRole('dialog')
     await expect(picker).toBeVisible()
     await expect(within(picker).getByText(name)).toBeVisible()
-  }
+  },
 }

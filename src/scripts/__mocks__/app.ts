@@ -1,3 +1,4 @@
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { TestRunner, assert, vi } from 'vitest'
 import type { ShallowRef } from 'vue'
 import { shallowRef } from 'vue'
@@ -5,10 +6,9 @@ import { shallowRef } from 'vue'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type {
   ANIM_PREVIEW_WIDGET as realAnimationWidget,
-  ComfyApp as RealComfyApp
+  ComfyApp as RealComfyApp,
 } from '@/scripts/app'
 
 type Canvas = Pick<
@@ -73,9 +73,9 @@ const canvasActions = vi.mockObject<
     emitBeforeChange() {},
     emitAfterChange() {},
     finalizeGhostPlacement() {},
-    getWidgetAtCursor: () => undefined
+    getWidgetAtCursor: () => undefined,
   },
-  { spy: true }
+  { spy: true },
 )
 
 const actions = vi.mockObject<
@@ -139,9 +139,9 @@ const actions = vi.mockObject<
     getRandParam: () => '',
     async handleFile() {},
     hasPendingCamera: () => false,
-    showErrorOnFileLoad() {}
+    showErrorOnFileLoad() {},
   },
-  { spy: true }
+  { spy: true },
 )
 
 const apiActions: Pick<
@@ -149,7 +149,7 @@ const apiActions: Pick<
   'addEventListener' | 'removeEventListener'
 > = {
   addEventListener: vi.fn(),
-  removeEventListener: vi.fn()
+  removeEventListener: vi.fn(),
 }
 
 const settings: Pick<
@@ -159,16 +159,16 @@ const settings: Pick<
   addSetting: vi.fn(() => {
     assert.fail('Configure app.ui.settings.addSetting for this test')
   }),
-  dispatchChange: vi.fn()
+  dispatchChange: vi.fn(),
 }
 
 const setting: RealComfyApp['extensionManager']['setting'] = {
   get: vi.fn(() => undefined),
-  set: vi.fn()
+  set: vi.fn(),
 }
 
 const uiActions: Pick<RealComfyApp['ui'], 'restoreMenuPosition'> = {
-  restoreMenuPosition: vi.fn()
+  restoreMenuPosition: vi.fn(),
 }
 
 type AppState = {
@@ -211,7 +211,7 @@ function createState(): AppState {
       settings: { ...settings },
       autoQueueEnabled: false,
       autoQueueMode: 'instant',
-      menuContainer: document.createElement('div')
+      menuContainer: document.createElement('div'),
     },
     menu: { element: document.createElement('div') },
     extensionManager: { setting: { ...setting } },
@@ -231,8 +231,8 @@ function createState(): AppState {
       read_only: false,
       selectOnly: false,
       isDragging: false,
-      linkConnector: new LinkConnector(() => {})
-    }
+      linkConnector: new LinkConnector(() => {}),
+    },
   }
 }
 
@@ -331,7 +331,7 @@ export const app = {
   },
   get extensionManager() {
     return state().extensionManager
-  }
+  },
 }
 
 export const ComfyApp = {
@@ -348,9 +348,9 @@ export const ComfyApp = {
       copyToClipspace() {},
       pasteFromClipspace() {},
       onClipspaceEditorSave() {},
-      onClipspaceEditorClosed() {}
+      onClipspaceEditorClosed() {},
     },
-    { spy: true }
+    { spy: true },
   ),
   get clipspace() {
     return state().clipspace.clipspace
@@ -363,7 +363,7 @@ export const ComfyApp = {
   },
   set clipspace_return_node(value: typeof RealComfyApp.clipspace_return_node) {
     state().clipspace.clipspace_return_node = value
-  }
+  },
 }
 
 export const ANIM_PREVIEW_WIDGET: typeof realAnimationWidget =

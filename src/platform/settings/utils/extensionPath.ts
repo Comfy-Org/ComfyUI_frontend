@@ -23,8 +23,8 @@ export function normalizeDisabledExtensionPaths(value: unknown): string[] {
     {
       errorType: 'invalid_extension_path_setting',
       surface: 'platform',
-      level: 'warning'
-    }
+      level: 'warning',
+    },
   )
   return []
 }

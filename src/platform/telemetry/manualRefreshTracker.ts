@@ -23,7 +23,7 @@ function nextRefreshCount(sessionId: string): number {
  */
 export function trackUserManualRefresh(): void {
   const [navigationEntry] = performance.getEntriesByType(
-    'navigation'
+    'navigation',
   ) as PerformanceNavigationTiming[]
   if (navigationEntry.type !== 'reload') return
 
@@ -31,6 +31,6 @@ export function trackUserManualRefresh(): void {
   if (!sessionId) return
 
   datadogRum.addAction('user_manual_refresh', {
-    refresh_count: nextRefreshCount(sessionId)
+    refresh_count: nextRefreshCount(sessionId),
   })
 }

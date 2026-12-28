@@ -6,7 +6,7 @@
         cn(
           WidgetInputBaseClass,
           'flex items-center gap-2 pr-2 pl-3 not-disabled:bg-transparent',
-          useWidgetHeight()
+          useWidgetHeight(),
         )
       "
     >
@@ -44,37 +44,37 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
-import GradientSlider from '@comfyorg/design-system/slider/GradientSlider'
 import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
+import GradientSlider from '@comfyorg/design-system/slider/GradientSlider'
 import type { ColorStop } from '@comfyorg/graph-model/interfaces'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type {
   IWidgetGradientSliderOptions,
-  IWidgetOptions
+  IWidgetOptions,
 } from '@comfyorg/graph-model/widgets'
-import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
+
 import {
   numericFormatOptions,
-  precisionOption
+  precisionOption,
 } from '@/lib/litegraph/src/utils/numericWidget'
-
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'
 import {
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetHeight } from '@/types/widgetTypes'
+
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
 
 const DEFAULT_GRADIENT_STOPS: ColorStop[] = [
   { offset: 0, color: [0, 0, 0] },
-  { offset: 1, color: [255, 255, 255] }
+  { offset: 1, color: [255, 255, 255] },
 ]
 
 const { widgetId, displayLabel } = defineProps<{
@@ -97,7 +97,7 @@ const gradientStops = computed<ColorStop[]>(() => {
 
 const precision = computed(() => precisionOption(options.value.precision))
 const trimZeros = computed(() =>
-  useSettingStore().get('Comfy.TrimFloatTrailingZeros')
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros'),
 )
 
 const step = useNumberStepCalculation(options, precision, true)

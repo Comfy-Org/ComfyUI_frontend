@@ -1,18 +1,17 @@
-import type { Pinia } from 'pinia'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { getActivePinia } from 'pinia'
-import { useDialogStore } from '@/stores/dialogStore'
+import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-container */
 /* oxlint-disable testing-library/no-node-access */
 import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
+import type { Pinia } from 'pinia'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
 import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
 
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-
+import { useToast } from '@/components/ui/toast/toastStore'
 import TeamWorkspacesDialogContent from '@/platform/account/components/dialogs/TeamWorkspacesDialogContent.vue'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const flushPromises = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -24,8 +23,8 @@ let workspaceStore: ReturnType<typeof useTeamWorkspaceStore>
 
 vi.mock(import('@/platform/workspace/composables/useWorkspaceSwitch'), () => ({
   useWorkspaceSwitch: () => ({
-    switchWorkspace: mockSwitchWorkspace
-  })
+    switchWorkspace: mockSwitchWorkspace,
+  }),
 }))
 
 vi.mock<unknown>(
@@ -33,9 +32,9 @@ vi.mock<unknown>(
   () => ({
     useWorkspaceTierLabel: () => ({
       getTierLabel: (w: { subscriptionTier: string | null }) =>
-        w.subscriptionTier === 'PRO' ? 'Pro' : null
-    })
-  })
+        w.subscriptionTier === 'PRO' ? 'Pro' : null,
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -43,7 +42,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function mountComponent(props: Record<string, unknown> = {}) {
@@ -53,9 +52,9 @@ function mountComponent(props: Record<string, unknown> = {}) {
     global: {
       plugins: [pinia, i18n],
       stubs: {
-        WorkspaceProfilePic: true
-      }
-    }
+        WorkspaceProfilePic: true,
+      },
+    },
   })
   return { container, user }
 }
@@ -63,7 +62,7 @@ function mountComponent(props: Record<string, unknown> = {}) {
 function findCreateButton(container: Element): HTMLButtonElement {
   const buttons = container.querySelectorAll('button')
   return Array.from(buttons).find(
-    (btn) => !btn.closest('header') && !btn.closest('li')
+    (btn) => !btn.closest('header') && !btn.closest('li'),
   ) as HTMLButtonElement
 }
 
@@ -71,7 +70,7 @@ function createTeamWorkspace({
   id,
   name,
   role,
-  subscriptionTier = null
+  subscriptionTier = null,
 }: {
   id: string
   name: string
@@ -89,7 +88,7 @@ function createTeamWorkspace({
     members: [],
     pendingInvites: [],
     membersLoaded: true,
-    pendingInvitesLoaded: true
+    pendingInvitesLoaded: true,
   }
 }
 
@@ -99,13 +98,13 @@ function setOwnedWorkspaces() {
       id: 'ws-1',
       name: 'Team Alpha',
       role: 'owner',
-      subscriptionTier: 'PRO'
+      subscriptionTier: 'PRO',
     }),
     createTeamWorkspace({
       id: 'ws-2',
       name: 'Team Beta',
-      role: 'member'
-    })
+      role: 'member',
+    }),
   ]
 }
 
@@ -148,7 +147,7 @@ describe('TeamWorkspacesDialogContent', () => {
       const { container } = mountComponent()
       const subtitle = container.querySelector('header p')
       expect(subtitle?.textContent).toBe(
-        'teamWorkspacesDialog.subtitleNoWorkspaces'
+        'teamWorkspacesDialog.subtitleNoWorkspaces',
       )
     })
 
@@ -172,7 +171,7 @@ describe('TeamWorkspacesDialogContent', () => {
 
       expect(mockSwitchWorkspace).toHaveBeenCalledWith('ws-1')
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: 'team-workspaces'
+        key: 'team-workspaces',
       })
     })
 
@@ -188,7 +187,7 @@ describe('TeamWorkspacesDialogContent', () => {
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(
         'workspaceSwitcher.failedToSwitch',
-        { description: 'Network error' }
+        { description: 'Network error' },
       )
     })
   })
@@ -197,26 +196,26 @@ describe('TeamWorkspacesDialogContent', () => {
     function expectNoCreateControls() {
       expect(
         screen.queryByLabelText(
-          'workspacePanel.createWorkspaceDialog.nameLabel'
-        )
+          'workspacePanel.createWorkspaceDialog.nameLabel',
+        ),
       ).toBeNull()
       expect(
         screen.queryByRole('button', {
-          name: 'teamWorkspacesDialog.createWorkspace'
-        })
+          name: 'teamWorkspacesDialog.createWorkspace',
+        }),
       ).toBeNull()
     }
 
     it.for([
       {
         reason: 'organization_managed',
-        notice: 'workspaceSwitcher.managedByOrganization'
+        notice: 'workspaceSwitcher.managedByOrganization',
       },
       {
         reason: 'owned_workspace_limit',
-        notice: 'workspaceSwitcher.maxWorkspacesReached'
+        notice: 'workspaceSwitcher.maxWorkspacesReached',
       },
-      { reason: undefined, notice: 'workspaceSwitcher.cannotCreateWorkspace' }
+      { reason: undefined, notice: 'workspaceSwitcher.cannotCreateWorkspace' },
     ] as const)(
       'replaces the create form with the served $reason notice',
       ({ reason, notice }) => {
@@ -227,18 +226,22 @@ describe('TeamWorkspacesDialogContent', () => {
         expectNoCreateControls()
         expect(screen.getByText(notice)).toBeInTheDocument()
         expect(screen.getByText('Team Alpha')).toBeInTheDocument()
-      }
+      },
     )
 
     it('keeps the create form when the server allows creation at any owned count', () => {
       workspaceStore.workspaces = Array.from({ length: 10 }, (_, i) =>
-        createTeamWorkspace({ id: `ws-${i}`, name: `Team ${i}`, role: 'owner' })
+        createTeamWorkspace({
+          id: `ws-${i}`,
+          name: `Team ${i}`,
+          role: 'owner',
+        }),
       )
       mountComponent()
       expect(
         screen.getByRole('button', {
-          name: 'teamWorkspacesDialog.createWorkspace'
-        })
+          name: 'teamWorkspacesDialog.createWorkspace',
+        }),
       ).toBeInTheDocument()
     })
   })
@@ -252,7 +255,7 @@ describe('TeamWorkspacesDialogContent', () => {
     it('enables create button for valid name', async () => {
       const { container, user } = mountComponent()
       const input = container.querySelector(
-        '#workspace-name-input'
+        '#workspace-name-input',
       ) as HTMLInputElement
       await user.clear(input)
       await user.type(input, 'My Team')
@@ -264,7 +267,7 @@ describe('TeamWorkspacesDialogContent', () => {
     it('disables create button for name with special characters', async () => {
       const { container, user } = mountComponent()
       const input = container.querySelector(
-        '#workspace-name-input'
+        '#workspace-name-input',
       ) as HTMLInputElement
       await user.clear(input)
       await user.type(input, '!@#$%')
@@ -276,7 +279,7 @@ describe('TeamWorkspacesDialogContent', () => {
     it('disables create button for name exceeding 50 characters', async () => {
       const { container, user } = mountComponent()
       const input = container.querySelector(
-        '#workspace-name-input'
+        '#workspace-name-input',
       ) as HTMLInputElement
       await user.clear(input)
       await user.type(input, 'a'.repeat(51))
@@ -290,10 +293,10 @@ describe('TeamWorkspacesDialogContent', () => {
     async function typeAndCreate(
       container: Element,
       user: ReturnType<typeof userEvent.setup>,
-      name: string
+      name: string,
     ) {
       const input = container.querySelector(
-        '#workspace-name-input'
+        '#workspace-name-input',
       ) as HTMLInputElement
       await user.clear(input)
       await user.type(input, name)
@@ -306,8 +309,8 @@ describe('TeamWorkspacesDialogContent', () => {
         createTeamWorkspace({
           id: 'new-ws',
           name: 'New Team',
-          role: 'owner'
-        })
+          role: 'owner',
+        }),
       )
       const onConfirm = vi.fn()
       const { container, user } = mountComponent({ onConfirm })
@@ -317,13 +320,13 @@ describe('TeamWorkspacesDialogContent', () => {
       expect(workspaceStore.createWorkspace).toHaveBeenCalledWith('New Team')
       expect(onConfirm).toHaveBeenCalledWith('New Team')
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: 'team-workspaces'
+        key: 'team-workspaces',
       })
     })
 
     it('shows error toast when creation fails', async () => {
       vi.mocked(workspaceStore.createWorkspace).mockRejectedValue(
-        new Error('Limit reached')
+        new Error('Limit reached'),
       )
       const { container, user } = mountComponent()
 
@@ -331,7 +334,7 @@ describe('TeamWorkspacesDialogContent', () => {
 
       expect(useToast().error).toHaveBeenCalledWith(
         'workspacePanel.toast.failedToCreateWorkspace',
-        { description: 'Limit reached' }
+        { description: 'Limit reached' },
       )
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     })
@@ -341,8 +344,8 @@ describe('TeamWorkspacesDialogContent', () => {
         createTeamWorkspace({
           id: 'new-ws',
           name: 'New Team',
-          role: 'owner'
-        })
+          role: 'owner',
+        }),
       )
       const onConfirm = vi.fn().mockRejectedValue(new Error('Setup failed'))
       const { container, user } = mountComponent({ onConfirm })
@@ -352,16 +355,16 @@ describe('TeamWorkspacesDialogContent', () => {
       expect(workspaceStore.createWorkspace).toHaveBeenCalledWith('New Team')
       expect(useToast().error).toHaveBeenCalledWith(
         'teamWorkspacesDialog.confirmCallbackFailed',
-        { description: 'Setup failed' }
+        { description: 'Setup failed' },
       )
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: 'team-workspaces'
+        key: 'team-workspaces',
       })
     })
 
     it('does not call onConfirm when createWorkspace fails', async () => {
       vi.mocked(workspaceStore.createWorkspace).mockRejectedValue(
-        new Error('Limit reached')
+        new Error('Limit reached'),
       )
       const onConfirm = vi.fn()
       const { container, user } = mountComponent({ onConfirm })
@@ -381,7 +384,7 @@ describe('TeamWorkspacesDialogContent', () => {
 
     it('resets loading state after createWorkspace fails', async () => {
       vi.mocked(workspaceStore.createWorkspace).mockRejectedValue(
-        new Error('Limit reached')
+        new Error('Limit reached'),
       )
       const { container, user } = mountComponent()
 
@@ -395,8 +398,8 @@ describe('TeamWorkspacesDialogContent', () => {
         createTeamWorkspace({
           id: 'new-ws',
           name: 'New Team',
-          role: 'owner'
-        })
+          role: 'owner',
+        }),
       )
       const onConfirm = vi.fn().mockRejectedValue(new Error('Setup failed'))
       const { container, user } = mountComponent({ onConfirm })
@@ -414,7 +417,7 @@ describe('TeamWorkspacesDialogContent', () => {
       await user.click(closeBtn)
 
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: 'team-workspaces'
+        key: 'team-workspaces',
       })
     })
   })

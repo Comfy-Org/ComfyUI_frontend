@@ -1,6 +1,6 @@
-import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -11,13 +11,13 @@ import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import NodeLibrarySidebarTabV2 from './NodeLibrarySidebarTabV2.vue'
 
 const hoisted = vi.hoisted(() => ({
-  mockSearchNode: vi.fn<(query: string) => unknown[]>(() => [])
+  mockSearchNode: vi.fn<(query: string) => unknown[]>(() => []),
 }))
 
 vi.mock<unknown>(import('@/services/nodeSearchService'), () => ({
   NodeSearchService: class {
     searchNode = hoisted.mockSearchNode
-  }
+  },
 }))
 
 vi.mock(import('@/platform/storage/useSafeStorage'), { spy: true })
@@ -27,7 +27,7 @@ vi.mock(import('@/composables/node/useNodeDragToCanvas'))
 import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
 
 vi.mock(import('@/components/searchbox/nodeSearchAgentContext'), {
-  spy: true
+  spy: true,
 })
 
 vi.mock<unknown>(import('@/services/nodeOrganizationService'), () => ({
@@ -35,24 +35,24 @@ vi.mock<unknown>(import('@/services/nodeOrganizationService'), () => ({
   DEFAULT_SORTING_ID: 'alphabetical',
   nodeOrganizationService: {
     organizeNodesTab: vi.fn(() => []),
-    getSortingStrategies: vi.fn(() => [])
-  }
+    getSortingStrategies: vi.fn(() => []),
+  },
 }))
 
 vi.mock<unknown>(import('./nodeLibrary/AllNodesPanel.vue'), () => ({
   default: {
     name: 'AllNodesPanel',
     template: '<div data-testid="all-panel"><slot /></div>',
-    props: ['sections', 'expandedKeys', 'fillNodeInfo']
-  }
+    props: ['sections', 'expandedKeys', 'fillNodeInfo'],
+  },
 }))
 
 vi.mock<unknown>(import('./nodeLibrary/EssentialNodesPanel.vue'), () => ({
   default: {
     name: 'EssentialNodesPanel',
     template: '<div data-testid="essential-panel"><slot /></div>',
-    props: ['root', 'expandedKeys', 'flatNodes']
-  }
+    props: ['root', 'expandedKeys', 'flatNodes'],
+  },
 }))
 
 const i18n = createI18n({
@@ -62,21 +62,21 @@ const i18n = createI18n({
     en: {
       sideToolbar: {
         nodeLibraryTab: {
-          noMatchingNodes: 'No nodes match "{query}"'
-        }
+          noMatchingNodes: 'No nodes match "{query}"',
+        },
       },
       nodeSearch: {
-        askAgent: { findAndInstall: 'Ask agent to find and install it' }
-      }
-    }
-  }
+        askAgent: { findAndInstall: 'Ask agent to find and install it' },
+      },
+    },
+  },
 })
 
 describe('NodeLibrarySidebarTabV2', () => {
   beforeEach(() => {
     vi.mocked(useCanInstallNodePacks).mockReturnValue(computed(() => true))
     vi.mocked(useSafeLocalStorage).mockImplementation((_key, defaultValue) =>
-      ref(defaultValue)
+      ref(defaultValue),
     )
     hoisted.mockSearchNode.mockReturnValue([])
     askAgentPort.canAskAgent.value = false
@@ -106,8 +106,8 @@ describe('NodeLibrarySidebarTabV2', () => {
       expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
         expect.objectContaining({
           entryPoint: 'node_search',
-          label: 'ipadapter'
-        })
+          label: 'ipadapter',
+        }),
       )
     })
 
@@ -129,7 +129,7 @@ describe('NodeLibrarySidebarTabV2', () => {
 
   const askAgentPort = {
     canAskAgent: ref(false),
-    askAgentAboutIssues: vi.fn(async () => {})
+    askAgentAboutIssues: vi.fn(async () => {}),
   }
 
   function renderComponent() {
@@ -138,9 +138,9 @@ describe('NodeLibrarySidebarTabV2', () => {
         plugins: [getActivePinia()!, i18n],
         provide: { [AskAgentPortKey]: askAgentPort },
         stubs: {
-          teleport: true
-        }
-      }
+          teleport: true,
+        },
+      },
     })
   }
 

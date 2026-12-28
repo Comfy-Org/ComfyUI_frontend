@@ -15,7 +15,7 @@ const { item } = defineProps<{
 const disabled = computed(
   () =>
     toValue(item.disabled) ||
-    (item.items ?? item.radioGroup.options).length === 0
+    (item.items ?? item.radioGroup.options).length === 0,
 )
 </script>
 

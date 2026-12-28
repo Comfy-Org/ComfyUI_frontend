@@ -1,41 +1,42 @@
-import { useThemeStore } from '@/platform/theme/themeStore'
-import { beforeEach, describe, expect, it, test, vi } from 'vitest'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-
-import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
-import { MinimapDataSource } from './data/MinimapDataSource'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
-import {
-  MINIMAP_DECORATION_POP_MS,
-  renderMinimapToCanvas
-} from '@/renderer/extensions/minimap/minimapCanvasRenderer'
-import type { MinimapRenderContext } from '@/renderer/extensions/minimap/types'
-import { useLinkStore } from '@/stores/linkStore'
-import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
-import {
-  createMockLGraph,
-  createMockLGraphNode,
-  createMockNodeOutputSlot
-} from '@/utils/__tests__/litegraphTestUtils'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, test, vi } from 'vitest'
+
+import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
+import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import {
+  MINIMAP_DECORATION_POP_MS,
+  renderMinimapToCanvas,
+} from '@/renderer/extensions/minimap/minimapCanvasRenderer'
+import type { MinimapRenderContext } from '@/renderer/extensions/minimap/types'
+import { useLinkStore } from '@/stores/linkStore'
+import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
+import {
+  createMockLGraph,
+  createMockLGraphNode,
+  createMockNodeOutputSlot,
+} from '@/utils/__tests__/litegraphTestUtils'
 import type { UUID } from '@/utils/uuid'
 
+import { MinimapDataSource } from './data/MinimapDataSource'
+
 vi.mock(import('@comfyorg/shared-frontend-utils/colorUtil'), () => ({
-  adjustColor: vi.fn((color: string) => color + '_adjusted')
+  adjustColor: vi.fn((color: string) => color + '_adjusted'),
 }))
 
 const GRAPH_ID: UUID = 'renderer-graph'
 const GRAPH_SCOPE = {
   rootGraphId: toRootGraphId(GRAPH_ID),
-  owningGraphId: toOwningGraphId(GRAPH_ID)
+  owningGraphId: toOwningGraphId(GRAPH_ID),
 }
 
 describe('minimapCanvasRenderer', () => {
@@ -58,7 +59,7 @@ describe('minimapCanvasRenderer', () => {
       strokeStyle: '',
       lineWidth: 1,
       save: vi.fn(),
-      restore: vi.fn()
+      restore: vi.fn(),
     })
 
     mockCanvas = createTestCanvasElement({ ctx: mockContext })
@@ -72,7 +73,7 @@ describe('minimapCanvasRenderer', () => {
           bgcolor: '#FF0000',
           mode: LGraphEventMode.ALWAYS,
           has_errors: false,
-          outputs: []
+          outputs: [],
         }),
         createMockLGraphNode({
           id: '2',
@@ -81,14 +82,14 @@ describe('minimapCanvasRenderer', () => {
           bgcolor: '#00FF00',
           mode: LGraphEventMode.BYPASS,
           has_errors: true,
-          outputs: []
-        })
+          outputs: [],
+        }),
       ],
       _groups: [],
       id: GRAPH_ID,
       rootGraph: fromPartial<LGraph>({ id: GRAPH_ID }),
       isRootGraph: true,
-      getNodeById: vi.fn()
+      getNodeById: vi.fn(),
     })
 
     useThemeStore().activePresetId = 'dark'
@@ -103,10 +104,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: true,
-        renderError: true
+        renderError: true,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -127,10 +128,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: false,
-        renderError: false
+        renderError: false,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -148,10 +149,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: false,
-        renderError: false
+        renderError: false,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -165,7 +166,7 @@ describe('minimapCanvasRenderer', () => {
       set: (value: string) => {
         currentStyle = value
         fillStyleCalls.push(value)
-      }
+      },
     })
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -182,10 +183,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: true,
-        renderError: false
+        renderError: false,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -202,10 +203,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: false,
-        renderError: true
+        renderError: true,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -219,8 +220,8 @@ describe('minimapCanvasRenderer', () => {
       fromPartial<LGraphGroup>({
         pos: [50, 50],
         size: [400, 300],
-        color: '#0000FF'
-      })
+        color: '#0000FF',
+      }),
     ]
 
     const context: MinimapRenderContext = {
@@ -231,10 +232,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: true,
         renderBypass: false,
-        renderError: false
+        renderError: false,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -247,8 +248,8 @@ describe('minimapCanvasRenderer', () => {
       createMockNodeOutputSlot({
         name: 'output',
         type: 'number',
-        boundingRect: new Float64Array([0, 0, 10, 10])
-      })
+        boundingRect: new Float64Array([0, 0, 10, 10]),
+      }),
     ]
 
     useLinkStore().registerLink(GRAPH_SCOPE, {
@@ -258,7 +259,7 @@ describe('minimapCanvasRenderer', () => {
       originSlot: 0,
       targetNodeId: toNodeId('2'),
       targetSlot: 0,
-      type: 'number'
+      type: 'number',
     })
 
     const context: MinimapRenderContext = {
@@ -269,10 +270,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: true,
         showGroups: false,
         renderBypass: false,
-        renderError: false
+        renderError: false,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -297,10 +298,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: false,
-        renderError: false
+        renderError: false,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -313,13 +314,13 @@ describe('minimapCanvasRenderer', () => {
       fromPartial<LGraphGroup>({
         pos: [50, 50],
         size: [400, 300],
-        color: '#0000FF'
-      })
+        color: '#0000FF',
+      }),
     ]
     const fillStyles: unknown[] = []
     Object.defineProperty(mockContext, 'fillStyle', {
       set: (value) => fillStyles.push(value),
-      get: () => fillStyles.at(-1)
+      get: () => fillStyles.at(-1),
     })
     const context: MinimapRenderContext = {
       bounds: { minX: 0, minY: 0, width: 500, height: 400 },
@@ -329,15 +330,15 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: true,
         renderBypass: false,
-        renderError: false
+        renderError: false,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
     const themeStore = useThemeStore()
     themeStore.addCustomPreset({
       ...BUILT_IN_THEME_PRESETS.dark,
-      id: 'reused-id'
+      id: 'reused-id',
     })
     function renderWithLightness(nodeLightness?: number) {
       themeStore.customPresets['reused-id'] = {
@@ -347,22 +348,22 @@ describe('minimapCanvasRenderer', () => {
           ...BUILT_IN_THEME_PRESETS.dark.colors,
           litegraph_base: {
             ...BUILT_IN_THEME_PRESETS.dark.colors.litegraph_base,
-            NODE_LIGHTNESS: nodeLightness
-          }
-        }
+            NODE_LIGHTNESS: nodeLightness,
+          },
+        },
       }
       fillStyles.length = 0
       renderMinimapToCanvas(
         mockCanvas,
         new MinimapDataSource(mockGraph),
-        context
+        context,
       )
       return fillStyles[0]
     }
 
     expect([renderWithLightness(), renderWithLightness(0.5)]).toEqual([
       '#0000FF',
-      'color-mix(in srgb, #0000FF 50%, transparent)'
+      'color-mix(in srgb, #0000FF 50%, transparent)',
     ])
   })
 
@@ -375,10 +376,10 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: false,
-        renderError: false
+        renderError: false,
       },
       width: 250,
-      height: 200
+      height: 200,
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
@@ -390,7 +391,7 @@ describe('minimapCanvasRenderer', () => {
     const themeStore = useThemeStore()
     themeStore.addCustomPreset({
       ...BUILT_IN_THEME_PRESETS.dark,
-      id: 'minimap-custom'
+      id: 'minimap-custom',
     })
     const context: MinimapRenderContext = {
       bounds: { minX: 0, minY: 0, width: 500, height: 400 },
@@ -400,16 +401,16 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: false,
-        renderError: false
+        renderError: false,
       },
       width: 250,
       height: 200,
-      decorations: [{ target: { ...GRAPH_SCOPE, nodeId: toNodeId('1') } }]
+      decorations: [{ target: { ...GRAPH_SCOPE, nodeId: toNodeId('1') } }],
     }
 
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
     expect(mockContext.strokeStyle).toBe(
-      themeStore.activeTheme.canvas.nodeSelectedTitleColor
+      themeStore.activeTheme.canvas.nodeSelectedTitleColor,
     )
 
     themeStore.customPresets['minimap-custom'] = {
@@ -419,9 +420,9 @@ describe('minimapCanvasRenderer', () => {
         ...BUILT_IN_THEME_PRESETS.dark.colors,
         litegraph_base: {
           ...BUILT_IN_THEME_PRESETS.dark.colors.litegraph_base,
-          NODE_SELECTED_TITLE_COLOR: '#123456'
-        }
-      }
+          NODE_SELECTED_TITLE_COLOR: '#123456',
+        },
+      },
     }
     renderMinimapToCanvas(mockCanvas, new MinimapDataSource(mockGraph), context)
 
@@ -432,7 +433,7 @@ describe('minimapCanvasRenderer', () => {
   test.for([
     { state: 'running', color: '#00FF00' },
     { state: 'finished', color: '#239B23' },
-    { state: 'error', color: '#FF0000' }
+    { state: 'error', color: '#FF0000' },
   ] satisfies Array<{
     state: 'running' | 'finished' | 'error'
     color: string
@@ -440,7 +441,7 @@ describe('minimapCanvasRenderer', () => {
     'renders $state execution outlines from the data source',
     ({ state, color }) => {
       const source = new MinimapDataSource(mockGraph, {
-        [createNodeLocatorId(null, toNodeId('1'))]: { state }
+        [createNodeLocatorId(null, toNodeId('1'))]: { state },
       })
       mockGraph._nodes[1].has_errors = false
 
@@ -452,10 +453,10 @@ describe('minimapCanvasRenderer', () => {
           showLinks: false,
           showGroups: false,
           renderBypass: false,
-          renderError: true
+          renderError: true,
         },
         width: 250,
-        height: 200
+        height: 200,
       })
 
       expect(mockContext.strokeStyle).toBe(color)
@@ -463,9 +464,9 @@ describe('minimapCanvasRenderer', () => {
         50,
         50,
         75,
-        40
+        40,
       )
-    }
+    },
   )
 
   it('renders a scoped semantic decoration after the base node fill', () => {
@@ -477,7 +478,7 @@ describe('minimapCanvasRenderer', () => {
         showLinks: false,
         showGroups: false,
         renderBypass: false,
-        renderError: true
+        renderError: true,
       },
       width: 250,
       height: 200,
@@ -485,16 +486,16 @@ describe('minimapCanvasRenderer', () => {
         {
           target: { ...GRAPH_SCOPE, nodeId: toNodeId('1') },
           enter: 'pop',
-          enteredAt: 1_000
-        }
+          enteredAt: 1_000,
+        },
       ],
-      now: 2_000
+      now: 2_000,
     })
 
     expect(mockContext.fillRect).toHaveBeenCalledTimes(3)
     expect(mockContext.fillRect).toHaveBeenLastCalledWith(50, 50, 75, 40)
     expect(mockContext.strokeRect).toHaveBeenCalledAfter(
-      vi.mocked(mockContext.fillRect)
+      vi.mocked(mockContext.fillRect),
     )
   })
 
@@ -509,7 +510,7 @@ describe('minimapCanvasRenderer', () => {
           showLinks: false,
           showGroups: false,
           renderBypass: false,
-          renderError: true
+          renderError: true,
         },
         width: 250,
         height: 200,
@@ -517,10 +518,10 @@ describe('minimapCanvasRenderer', () => {
           {
             target: { ...GRAPH_SCOPE, nodeId: toNodeId('1') },
             enter: 'pop',
-            enteredAt: 1_000
-          }
+            enteredAt: 1_000,
+          },
         ],
-        now: 1_000 + elapsed
+        now: 1_000 + elapsed,
       })
 
       const marker = vi
@@ -532,6 +533,6 @@ describe('minimapCanvasRenderer', () => {
       expect(height).toBe(2)
       expect(x + width / 2).toBeCloseTo(0.875)
       expect(y + height / 2).toBeCloseTo(0.7)
-    }
+    },
   )
 })

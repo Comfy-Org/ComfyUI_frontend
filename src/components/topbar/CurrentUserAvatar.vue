@@ -31,8 +31,8 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { isCloud } from '@/platform/distribution/types'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
@@ -48,14 +48,14 @@ const { flags } = useFeatureFlags()
 const {
   workspaceName: teamWorkspaceName,
   initState,
-  isInPersonalWorkspace
+  isInPersonalWorkspace,
 } = storeToRefs(useTeamWorkspaceStore())
 const { activeSummary } = storeToRefs(useWorkspaceBillingStateStore())
 
 const showWorkspaceSkeleton = computed(
-  () => isCloud && initState.value === 'loading'
+  () => isCloud && initState.value === 'loading',
 )
 const showWorkspaceIcon = computed(
-  () => initState.value === 'ready' && !isInPersonalWorkspace.value
+  () => initState.value === 'ready' && !isInPersonalWorkspace.value,
 )
 </script>

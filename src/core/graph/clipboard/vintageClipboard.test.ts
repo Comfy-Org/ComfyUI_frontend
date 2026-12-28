@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
-  createTestSubgraph
+  createTestSubgraph,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useSubgraphService } from '@/services/subgraphService'
@@ -46,7 +46,7 @@ it('keeps clipboard indices stable when a target graph refuses a node', () => {
     size: [100, 80],
     flags: {},
     order: id,
-    mode: 0
+    mode: 0,
   })
 
   const createdNodes = deserializeIntoGraph(
@@ -54,16 +54,16 @@ it('keeps clipboard indices stable when a target graph refuses a node', () => {
       nodes: [
         node(0, sourceType, 0),
         node(1, foreignDefinition.id, 120),
-        node(2, sinkType, 240)
+        node(2, sinkType, 240),
       ],
       links: [
         [0, 0, 2, 0, '*'],
         [0, 0, 1, 0, '*'],
-        [1, 0, 2, 0, '*']
-      ]
+        [1, 0, 2, 0, '*'],
+      ],
     }),
     graph,
-    [0, 0]
+    [0, 0],
   )
 
   expect(createdNodes.map(({ type }) => type)).toEqual([sourceType, sinkType])
@@ -98,22 +98,22 @@ it('connects each link by slot name when its node definition reordered both ends
     pos: [x, 0],
     inputs: [
       { name: 'second', type: '*', link: null },
-      { name: 'first', type: '*', link: null }
+      { name: 'first', type: '*', link: null },
     ],
     outputs: [
       { name: 'second', type: '*', links: null },
-      { name: 'first', type: '*', links: null }
-    ]
+      { name: 'first', type: '*', links: null },
+    ],
   })
   const graph = new LGraph()
 
   const [, target] = deserializeIntoGraph(
     JSON.stringify({
       nodes: [savedNode(0), savedNode(200)],
-      links: [[0, 0, 1, 0, '*']]
+      links: [[0, 0, 1, 0, '*']],
     }),
     graph,
-    [0, 0]
+    [0, 0],
   )
 
   expect(
@@ -123,7 +123,7 @@ it('connects each link by slot name when its node definition reordered both ends
         pasted &&
         graph.getNodeById(pasted.origin_id)?.outputs[pasted.origin_slot].name
       )
-    })
+    }),
   ).toEqual([undefined, 'second'])
 })
 
@@ -144,23 +144,23 @@ it('configures actual extension nodes before adding them and preserves relative 
     JSON.stringify({
       nodes: [
         { type, pos: [10, 20] },
-        { type, pos: [130, 70] }
+        { type, pos: [130, 70] },
       ],
-      links: []
+      links: [],
     }),
     graph,
-    [60, 90]
+    [60, 90],
   )
 
   expect(createdNodes.map((node) => node instanceof ExtensionNode)).toEqual([
     true,
-    true
+    true,
   ])
   expect(
-    createdNodes.map((node) => node.properties.observedConfiguration)
+    createdNodes.map((node) => node.properties.observedConfiguration),
   ).toEqual([true, true])
   expect(createdNodes.map((node) => [...node.pos])).toEqual([
     [60, 90],
-    [180, 140]
+    [180, 140],
   ])
 })

@@ -8,13 +8,13 @@ export interface LocalAgentPanelPort {
 }
 
 export const LocalAgentPanelPortKey: InjectionKey<LocalAgentPanelPort> = Symbol(
-  'localAgentPanelPort'
+  'localAgentPanelPort',
 )
 
 const NO_AGENT: LocalAgentPanelPort = {
   enabled: ref(false),
   isOpening: ref(false),
-  open: async () => false
+  open: async () => false,
 }
 
 export function useLocalAgentPanelPort(): LocalAgentPanelPort {

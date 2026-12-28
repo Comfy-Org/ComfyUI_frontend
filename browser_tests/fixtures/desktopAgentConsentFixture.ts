@@ -1,12 +1,11 @@
 import type { ComfyDesktop2AuthState } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
-import { mergeTests } from '@playwright/test'
-
-import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
-
 import { agentConsentTest } from '@e2e/fixtures/agentConsentFixture'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
+
+import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 
 declare global {
   interface Window {
@@ -18,7 +17,7 @@ declare global {
 const SIGNED_IN: ComfyDesktop2AuthState = {
   status: 'signed_in',
   userId: 'test-user-e2e',
-  workspaceId: 'ws-personal'
+  workspaceId: 'ws-personal',
 }
 
 class DesktopConsentSignIn {
@@ -51,7 +50,7 @@ class DesktopConsentSignIn {
 
 export const desktopAgentConsentTest = mergeTests(
   agentConsentTest,
-  webSocketFixture
+  webSocketFixture,
 ).extend<{
   desktopConsentSignIn: DesktopConsentSignIn
   desktopSignedIn: boolean
@@ -69,17 +68,17 @@ export const desktopAgentConsentTest = mergeTests(
       page,
       desktopConsentSignIn,
       desktopWorkspaceToken,
-      desktopPartnerNodeToken
+      desktopPartnerNodeToken,
     },
-    use
+    use,
   ) => {
     await mockWorkspace(page, workspace('personal', 'owner'), [])
     await page.exposeFunction('__desktopConsentSignIn', () =>
-      desktopConsentSignIn.request()
+      desktopConsentSignIn.request(),
     )
     await page.exposeFunction(
       '__desktopConsentAuthState',
-      () => desktopConsentSignIn.state
+      () => desktopConsentSignIn.state,
     )
     await page.addInitScript(
       ({ workspaceToken, partnerNodeToken }) => {
@@ -94,7 +93,7 @@ export const desktopAgentConsentTest = mergeTests(
           getElectronVersion: async () => '1.0.0',
           getComfyUIVersion: () => '0.0.0',
           getPlatform: () => 'win32',
-          changeTheme: () => {}
+          changeTheme: () => {},
         } satisfies Partial<ElectronAPI>
         const auth = {
           getState: async () =>
@@ -117,21 +116,21 @@ export const desktopAgentConsentTest = mergeTests(
                   state?.status === 'signed_in' &&
                   state.workspaceId === workspaceId
                     ? partnerNodeToken
-                    : null
-              })
+                    : null,
+              }),
         } satisfies DesktopHostAuthBridge
         Object.assign(window, {
           electronAPI,
           __comfyDesktop2: {
             isRemote: () => false,
-            Auth: auth
-          }
+            Auth: auth,
+          },
         })
       },
       {
         workspaceToken: desktopWorkspaceToken,
-        partnerNodeToken: desktopPartnerNodeToken
-      }
+        partnerNodeToken: desktopPartnerNodeToken,
+      },
     )
     page.on('request', (request) => {
       if (
@@ -139,10 +138,10 @@ export const desktopAgentConsentTest = mergeTests(
         new URL(request.url()).pathname.endsWith('/api/global-settings')
       ) {
         desktopConsentSignIn.consentAuthorizationHeaders.push(
-          request.headers()['authorization'] ?? ''
+          request.headers()['authorization'] ?? '',
         )
       }
     })
     await use(page)
-  }
+  },
 })

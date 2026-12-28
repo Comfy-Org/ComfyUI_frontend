@@ -1,18 +1,18 @@
+import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access -- stubs lack ARIA roles; data attributes for props */
 /* oxlint-disable testing-library/prefer-user-event -- fireEvent needed: fake timers require fireEvent for mouseEnter/mouseLeave */
 import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import './testUtils/mockTanstackVirtualizer'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   JobGroup,
-  JobListItem
+  JobListItem,
 } from '@/platform/queue/presentation/queueDisplay'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
@@ -25,18 +25,18 @@ const hoisted = vi.hoisted(() => ({
     name: 'JobDetailsPopover',
     props: {
       jobId: { type: String, required: true },
-      workflowId: { type: String, default: undefined }
+      workflowId: { type: String, default: undefined },
     },
     template:
-      '<div data-testid="job-details" :data-job-id="jobId" :data-workflow-id="workflowId" />'
-  }
+      '<div data-testid="job-details" :data-job-id="jobId" :data-workflow-id="workflowId" />',
+  },
 }))
 
 vi.mock<unknown>(
   import('@/platform/queue/components/job/JobDetailsPopover.vue'),
   () => ({
-    default: hoisted.jobDetailsPopoverStub
-  })
+    default: hoisted.jobDetailsPopoverStub,
+  }),
 )
 
 const AssetsListItemStub = defineComponent({
@@ -50,7 +50,7 @@ const AssetsListItemStub = defineComponent({
     primaryText: { type: String, default: undefined },
     secondaryText: { type: String, default: undefined },
     progressTotalPercent: { type: Number, default: undefined },
-    progressCurrentPercent: { type: Number, default: undefined }
+    progressCurrentPercent: { type: Number, default: undefined },
   },
   setup(_, { emit }) {
     return { emitPreviewClick: () => emit('preview-click') }
@@ -65,13 +65,13 @@ const AssetsListItemStub = defineComponent({
       <i v-if="iconName && !previewUrl" :class="iconName" @click="emitPreviewClick" />
       <slot name="actions" />
     </div>
-  `
+  `,
 })
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 type TestPreviewOutput = {
@@ -100,31 +100,31 @@ type TestJobGroup = Omit<JobGroup, 'items'> & {
 
 const createPreviewOutput = (
   filename: string,
-  mediaType: string = 'images'
+  mediaType: string = 'images',
 ): TestPreviewOutput => {
   const url = `/api/view/${filename}`
   return {
     filename,
     mediaType,
     url,
-    previewUrl: mediaType === 'images' ? `${url}?res=512` : url
+    previewUrl: mediaType === 'images' ? `${url}?res=512` : url,
   }
 }
 
 const createTaskRef = (preview?: TestPreviewOutput): TestTaskRef => ({
   workflowId: 'workflow-1',
-  ...(preview && { previewOutput: preview })
+  ...(preview && { previewOutput: preview }),
 })
 
 const buildJob = (
-  overrides: Partial<TestJobListItem> = {}
+  overrides: Partial<TestJobListItem> = {},
 ): TestJobListItem => ({
   id: 'job-1',
   title: 'Job 1',
   meta: 'meta',
   state: 'completed',
   taskRef: createTaskRef(createPreviewOutput('job-1.png')),
-  ...overrides
+  ...overrides,
 })
 
 function renderJobAssetsList({
@@ -135,7 +135,7 @@ function renderJobAssetsList({
   onResumeItem,
   selectedJobIds,
   onUpdateSelectedJobIds,
-  heldJobActions
+  heldJobActions,
 }: {
   jobs?: TestJobListItem[]
   displayedJobGroups?: TestJobGroup[]
@@ -154,24 +154,24 @@ function renderJobAssetsList({
         {
           key: 'group-1',
           label: 'Group 1',
-          items: jobs
-        }
+          items: jobs,
+        },
       ]) as JobGroup[],
       ...(onViewItem && { onViewItem }),
       ...(onResumeItem && { onResumeItem }),
       ...(heldJobActions !== undefined && { heldJobActions }),
       ...(selectedJobIds && { selectedJobIds }),
       ...(onUpdateSelectedJobIds && {
-        'onUpdate:selectedJobIds': onUpdateSelectedJobIds
-      })
+        'onUpdate:selectedJobIds': onUpdateSelectedJobIds,
+      }),
     },
     attrs,
     global: {
       plugins: [i18n],
       stubs: {
-        AssetsListItem: AssetsListItemStub
-      }
-    }
+        AssetsListItem: AssetsListItemStub,
+      },
+    },
   })
 
   return { ...result, user }
@@ -183,13 +183,13 @@ describe('JobAssetsList', () => {
       {
         key: 'today',
         label: 'Today',
-        items: [buildJob({ id: 'job-1' })]
+        items: [buildJob({ id: 'job-1' })],
       },
       {
         key: 'yesterday',
         label: 'Yesterday',
-        items: [buildJob({ id: 'job-2', title: 'Job 2' })]
-      }
+        items: [buildJob({ id: 'job-2', title: 'Job 2' })],
+      },
     ]
 
     const { container } = renderJobAssetsList({ displayedJobGroups })
@@ -202,7 +202,7 @@ describe('JobAssetsList', () => {
 
   it('lets keyboard users focus the scroll container', async () => {
     const { user } = renderJobAssetsList({
-      jobs: [buildJob({ id: 'job-1' })]
+      jobs: [buildJob({ id: 'job-1' })],
     })
 
     await user.tab()
@@ -213,7 +213,7 @@ describe('JobAssetsList', () => {
   it('lets callers opt the scroll container out of the tab order', async () => {
     const { user } = renderJobAssetsList({
       attrs: { tabindex: '-1' },
-      jobs: [buildJob({ id: 'job-1' })]
+      jobs: [buildJob({ id: 'job-1' })],
     })
 
     await user.tab()
@@ -237,15 +237,15 @@ describe('JobAssetsList', () => {
   it('forwards parent attrs to the scroll container', () => {
     renderJobAssetsList({
       attrs: {
-        class: 'min-h-0 flex-1'
+        class: 'min-h-0 flex-1',
       },
       displayedJobGroups: [
         {
           key: 'today',
           label: 'Today',
-          items: [buildJob({ id: 'job-1' })]
-        }
-      ]
+          items: [buildJob({ id: 'job-1' })],
+        },
+      ],
     })
 
     expect(screen.getByTestId('job-assets-list').className.split(' ')).toEqual(
@@ -254,8 +254,8 @@ describe('JobAssetsList', () => {
         'flex-1',
         'h-full',
         'overflow-y-auto',
-        'pb-4'
-      ])
+        'pb-4',
+      ]),
     )
   })
 
@@ -272,7 +272,7 @@ describe('JobAssetsList', () => {
   it('uses thumbnail preview URLs for completed image rows', () => {
     const preview = createPreviewOutput('job-1.png')
     const job = buildJob({
-      taskRef: createTaskRef(preview)
+      taskRef: createTaskRef(preview),
     })
     const { container } = renderJobAssetsList({ jobs: [job] })
 
@@ -295,14 +295,14 @@ describe('JobAssetsList', () => {
   it('emits viewItem on double-click for completed video jobs without icon image', async () => {
     const job = buildJob({
       iconImageUrl: undefined,
-      taskRef: createTaskRef(createPreviewOutput('job-1.webm', 'video'))
+      taskRef: createTaskRef(createPreviewOutput('job-1.webm', 'video')),
     })
     const onViewItem = vi.fn()
     const { container, user } = renderJobAssetsList({ jobs: [job], onViewItem })
 
     const stubRoot = container.querySelector('.assets-list-item-stub')!
     expect(stubRoot.getAttribute('data-preview-url')).toBe(
-      '/api/view/job-1.webm'
+      '/api/view/job-1.webm',
     )
     expect(stubRoot.getAttribute('data-is-video')).toBe('true')
 
@@ -314,7 +314,7 @@ describe('JobAssetsList', () => {
   it('emits viewItem on icon click for completed 3D jobs without preview tile', async () => {
     const job = buildJob({
       iconImageUrl: undefined,
-      taskRef: createTaskRef(createPreviewOutput('job-1.glb', 'model'))
+      taskRef: createTaskRef(createPreviewOutput('job-1.glb', 'model')),
     })
     const onViewItem = vi.fn()
     const { container, user } = renderJobAssetsList({ jobs: [job], onViewItem })
@@ -328,7 +328,7 @@ describe('JobAssetsList', () => {
   it('does not emit viewItem on double-click for non-completed jobs', async () => {
     const job = buildJob({
       state: 'running',
-      taskRef: createTaskRef(createPreviewOutput('job-1.png'))
+      taskRef: createTaskRef(createPreviewOutput('job-1.png')),
     })
     const onViewItem = vi.fn()
     const { container, user } = renderJobAssetsList({ jobs: [job], onViewItem })
@@ -342,7 +342,7 @@ describe('JobAssetsList', () => {
   it('emits viewItem from the View button for completed jobs without preview output', async () => {
     const job = buildJob({
       iconImageUrl: undefined,
-      taskRef: createTaskRef()
+      taskRef: createTaskRef(),
     })
     const onViewItem = vi.fn()
     const { container } = renderJobAssetsList({ jobs: [job], onViewItem })
@@ -421,13 +421,13 @@ describe('JobAssetsList', () => {
 
   it.for([
     { rowX: 20, side: 'right' },
-    { rowX: 860, side: 'left' }
+    { rowX: 860, side: 'left' },
   ])('places the popover $side of a row at x=$rowX', async ({ rowX, side }) => {
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(
-      1024
+      1024,
     )
     vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(
-      768
+      768,
     )
     const job = buildJob()
     const { container } = renderJobAssetsList({ jobs: [job] })
@@ -452,7 +452,7 @@ describe('JobAssetsList', () => {
     const firstJob = buildJob({ id: 'job-1' })
     const secondJob = buildJob({ id: 'job-2', title: 'Job 2' })
     const { container } = renderJobAssetsList({
-      jobs: [firstJob, secondJob]
+      jobs: [firstJob, secondJob],
     })
 
     const firstRow = container.querySelector('[data-job-id="job-1"]')!
@@ -481,7 +481,7 @@ describe('JobAssetsList', () => {
     const firstJob = buildJob({ id: 'job-1' })
     const secondJob = buildJob({ id: 'job-2', title: 'Job 2' })
     const { container } = renderJobAssetsList({
-      jobs: [firstJob, secondJob]
+      jobs: [firstJob, secondJob],
     })
 
     const firstRow = container.querySelector('[data-job-id="job-1"]')!
@@ -500,13 +500,13 @@ describe('JobAssetsList', () => {
     await nextTick()
 
     expect(screen.getByTestId('job-details').getAttribute('data-job-id')).toBe(
-      'job-2'
+      'job-2',
     )
 
     await vi.advanceTimersByTimeAsync(200)
     await nextTick()
     expect(screen.getByTestId('job-details').getAttribute('data-job-id')).toBe(
-      'job-2'
+      'job-2',
     )
   })
 
@@ -535,12 +535,12 @@ describe('JobAssetsList', () => {
         meta: 'Budget used up',
         state: 'held',
         taskRef: createTaskRef(),
-        ...overrides
+        ...overrides,
       })
 
     async function hoverRow(container: Element, jobId: string) {
       await fireEvent.mouseEnter(
-        container.querySelector(`[data-job-id="${jobId}"]`)!
+        container.querySelector(`[data-job-id="${jobId}"]`)!,
       )
     }
 
@@ -550,7 +550,7 @@ describe('JobAssetsList', () => {
       const { container, user } = renderJobAssetsList({
         jobs: [job],
         onResumeItem,
-        heldJobActions: true
+        heldJobActions: true,
       })
 
       await hoverRow(container, job.id)
@@ -563,16 +563,16 @@ describe('JobAssetsList', () => {
       const job = heldJob({ canResume: false })
       const { container } = renderJobAssetsList({
         jobs: [job],
-        heldJobActions: true
+        heldJobActions: true,
       })
 
       await hoverRow(container, job.id)
 
       expect(
-        screen.queryByRole('button', { name: 'Resume' })
+        screen.queryByRole('button', { name: 'Resume' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByRole('checkbox', { name: 'Select job' })
+        screen.getByRole('checkbox', { name: 'Select job' }),
       ).toBeInTheDocument()
     })
 
@@ -582,13 +582,13 @@ describe('JobAssetsList', () => {
         jobs: [heldJob({ canResume: true })],
         selectedJobIds: ['other'],
         onUpdateSelectedJobIds,
-        heldJobActions: true
+        heldJobActions: true,
       })
 
       await user.click(screen.getByRole('checkbox', { name: 'Select job' }))
       expect(onUpdateSelectedJobIds).toHaveBeenLastCalledWith([
         'other',
-        'held-1'
+        'held-1',
       ])
 
       await rerender({ selectedJobIds: ['other', 'held-1'] })
@@ -600,8 +600,8 @@ describe('JobAssetsList', () => {
       { caller: 'Job History, which wires no held-job actions', props: {} },
       {
         caller: 'the queue overlay with budget hard caps off',
-        props: { heldJobActions: false }
-      }
+        props: { heldJobActions: false },
+      },
     ])(
       'shows neither Resume nor a checkbox on a resumable held row for $caller',
       async ({ props }) => {
@@ -611,17 +611,17 @@ describe('JobAssetsList', () => {
         await hoverRow(container, job.id)
 
         expect(
-          screen.queryByRole('button', { name: 'Resume' })
+          screen.queryByRole('button', { name: 'Resume' }),
         ).not.toBeInTheDocument()
         expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-      }
+      },
     )
   })
 
   describe('project per-job permissions', () => {
     async function hoverRow(container: Element, jobId: string) {
       await fireEvent.mouseEnter(
-        container.querySelector(`[data-job-id="${jobId}"]`)!
+        container.querySelector(`[data-job-id="${jobId}"]`)!,
       )
     }
 
@@ -633,7 +633,7 @@ describe('JobAssetsList', () => {
         'running',
         { can_cancel: true, can_delete: true },
         'Cancel',
-        true
+        true,
       ],
       [
         'editor on another member running job',
@@ -642,7 +642,7 @@ describe('JobAssetsList', () => {
         'running',
         { can_cancel: false, can_delete: false },
         'Cancel',
-        false
+        false,
       ],
       [
         'project admin on another member running job',
@@ -651,7 +651,7 @@ describe('JobAssetsList', () => {
         'running',
         { can_cancel: true, can_delete: false },
         'Cancel',
-        true
+        true,
       ],
       [
         'editor on own failed job',
@@ -660,7 +660,7 @@ describe('JobAssetsList', () => {
         'failed',
         { can_cancel: true, can_delete: true },
         'Delete',
-        true
+        true,
       ],
       [
         'editor on another member failed job',
@@ -669,7 +669,7 @@ describe('JobAssetsList', () => {
         'failed',
         { can_cancel: false, can_delete: false },
         'Delete',
-        false
+        false,
       ],
       [
         'projects off honors explicit can_cancel false',
@@ -678,7 +678,7 @@ describe('JobAssetsList', () => {
         'running',
         { can_cancel: false, can_delete: false },
         'Cancel',
-        false
+        false,
       ],
       [
         'projects off defaults to true when can_cancel is absent',
@@ -687,8 +687,8 @@ describe('JobAssetsList', () => {
         'running',
         {},
         'Cancel',
-        true
-      ]
+        true,
+      ],
     ] as const)(
       'gates row action button for %s',
       async ([, response, projectId, state, jobFlags, label, expected]) => {
@@ -702,7 +702,7 @@ describe('JobAssetsList', () => {
           const job = buildJob({
             id: 'perm-job',
             state,
-            taskRef: { job: jobFlags }
+            taskRef: { job: jobFlags },
           })
           const { container } = renderJobAssetsList({ jobs: [job] })
 
@@ -713,7 +713,7 @@ describe('JobAssetsList', () => {
         } finally {
           setSelectedProjectId(undefined)
         }
-      }
+      },
     )
 
     it.for([
@@ -721,20 +721,20 @@ describe('JobAssetsList', () => {
         'editor on own held job',
         listProjectsByRole.editor,
         { can_cancel: true },
-        true
+        true,
       ],
       [
         'editor on another member held job',
         listProjectsByRole.editor,
         { can_cancel: false },
-        false
+        false,
       ],
       [
         'runner with can_cancel_runs false even when job can_cancel is true',
         listProjectsByRole.runner,
         { can_cancel: true },
-        false
-      ]
+        false,
+      ],
     ] as const)(
       'gates held-job selection checkbox for %s',
       async ([, response, jobFlags, expected]) => {
@@ -746,18 +746,18 @@ describe('JobAssetsList', () => {
           const job = buildJob({
             id: 'held-perm',
             state: 'held',
-            taskRef: { job: jobFlags }
+            taskRef: { job: jobFlags },
           })
           renderJobAssetsList({ jobs: [job], heldJobActions: true })
 
           const checkbox = screen.queryByRole('checkbox', {
-            name: 'Select job'
+            name: 'Select job',
           })
           expect(checkbox !== null).toBe(expected)
         } finally {
           setSelectedProjectId(undefined)
         }
-      }
+      },
     )
   })
 })

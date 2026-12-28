@@ -23,7 +23,7 @@ const statusMap: Record<string, ExecutionStatusKey> = {
   CreateVideo: 'processingVideo',
 
   // Training
-  TrainLoraNode: 'training'
+  TrainLoraNode: 'training',
 }
 
 /**
@@ -41,14 +41,14 @@ const identifierRules: [RegExp, ExecutionStatusKey][] = [
   [pascalId('Compile', 'Conditioning', 'Merge'), 'processing'],
   [pascalId('Upscale', 'Resize'), 'resizing'],
   [pascalId('ToVideo'), 'generatingVideo'],
-  [pascalId('Sampler'), 'generating']
+  [pascalId('Sampler'), 'generating'],
 ]
 
 export function getExecutionStatusMessage(
   t: (key: string) => string,
   nodeType: string,
   nodeDef?: ComfyNodeDefImpl | null,
-  properties?: Record<string, unknown>
+  properties?: Record<string, unknown>,
 ): string | null {
   const customMessage = properties?.['Execution Message']
   if (typeof customMessage === 'string' && customMessage.trim()) {

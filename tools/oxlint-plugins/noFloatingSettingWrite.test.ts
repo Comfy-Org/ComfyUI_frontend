@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-floating-setting-write', noFloatingSettingWrite, {
   valid: [
     {
@@ -37,8 +37,8 @@ const c = computed({
 const d = computed({ get: () => 1, set: (v) => map.set('A', v) })
 const e = { save: () => settingStore.set('A', 1) }
 const api = { set: (k, v) => useSettingStore().set(k, v) }
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -53,8 +53,8 @@ void deps.workspaceSettingStore.set('A', 1)
         { messageId: 'floating' },
         { messageId: 'floating' },
         { messageId: 'floating' },
-        { messageId: 'floating' }
-      ]
+        { messageId: 'floating' },
+      ],
     },
     {
       name: 'computed setter returning the set promise',
@@ -64,7 +64,7 @@ const c = computed({
   set: (v) => settingStore.set('A', v)
 })
 `,
-      errors: [{ messageId: 'floating' }]
+      errors: [{ messageId: 'floating' }],
     },
     {
       name: 'success-only chains and block-bodied computed setters',
@@ -88,8 +88,8 @@ const d = computed({
         { messageId: 'floating' },
         { messageId: 'floating' },
         { messageId: 'floating' },
-        { messageId: 'floating' }
-      ]
-    }
-  ]
+        { messageId: 'floating' },
+      ],
+    },
+  ],
 })

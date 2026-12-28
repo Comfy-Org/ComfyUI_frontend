@@ -6,7 +6,7 @@ import { parseDocument } from 'yaml'
 import { z } from 'zod'
 
 const workflow = parseDocument(
-  readFileSync('.github/workflows/ci-tests-unit.yaml', 'utf8')
+  readFileSync('.github/workflows/ci-tests-unit.yaml', 'utf8'),
 )
 const command = z
   .string()
@@ -16,7 +16,7 @@ const command = z
 // measuring the merge before it, which is the bug this key exists to fix.
 it('gives every main push its own concurrency group', () => {
   expect(workflow.getIn(['concurrency', 'group'])).toBe(
-    "${{ github.workflow }}-unit-${{ github.ref }}-${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && github.sha || '' }}"
+    "${{ github.workflow }}-unit-${{ github.ref }}-${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && github.sha || '' }}",
   )
 })
 
@@ -34,21 +34,21 @@ it.for`
   ({ job, artifact }) => {
     const steps = z
       .array(
-        z.object({ uses: z.string().optional(), with: z.unknown().optional() })
+        z.object({ uses: z.string().optional(), with: z.unknown().optional() }),
       )
       .parse(workflow.toJS().jobs[job].steps)
     const upload = steps.find(
       (step) =>
         step.uses?.startsWith('actions/upload-artifact@') &&
-        z.object({ name: z.string() }).parse(step.with).name === artifact
+        z.object({ name: z.string() }).parse(step.with).name === artifact,
     )
 
     expect(
       z.object({ 'retention-days': z.number() }).parse(upload?.with)[
         'retention-days'
-      ]
+      ],
     ).toBeGreaterThanOrEqual(7)
-  }
+  },
 )
 
 it('runs the required check even when a dependency fails or is skipped', () => {
@@ -56,17 +56,17 @@ it('runs the required check even when a dependency fails or is skipped', () => {
     jobs: {
       test: {
         if: '${{ always() }}',
-        needs: ['changes', 'test-shards', 'test-packages', 'test-report']
+        needs: ['changes', 'test-shards', 'test-packages', 'test-report'],
       },
       'test-packages': {
         needs: 'changes',
-        if: "${{ needs.changes.outputs.should-run == 'true' }}"
+        if: "${{ needs.changes.outputs.should-run == 'true' }}",
       },
       'test-report': {
         needs: ['changes', 'test-shards', 'test-packages'],
-        if: "${{ !cancelled() && needs.changes.outputs.should-run == 'true' }}"
-      }
-    }
+        if: "${{ !cancelled() && needs.changes.outputs.should-run == 'true' }}",
+      },
+    },
   })
 })
 
@@ -99,10 +99,10 @@ it.for`
         SHOULD_RUN: shouldRun,
         SHARDS: shards,
         PACKAGES: packages,
-        REPORT: report
-      }
+        REPORT: report,
+      },
     })
 
     expect(result.status).toBe(status)
-  }
+  },
 )

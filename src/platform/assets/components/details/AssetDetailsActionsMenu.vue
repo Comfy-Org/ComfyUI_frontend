@@ -17,8 +17,8 @@
 <script setup lang="ts">
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -29,7 +29,7 @@ import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loader
 const {
   asset,
   canDelete = false,
-  hasWorkflow = false
+  hasWorkflow = false,
 } = defineProps<{
   asset: AssetItem
   canDelete?: boolean
@@ -48,12 +48,12 @@ const {
   addWorkflow,
   addToSelectedNode,
   exportWorkflow,
-  copyFileName
+  copyFileName,
 } = useMediaAssetActions()
 const { canEditCanvas, findSelectedLoader } = useAssetEditorActions()
 
 const loaderNodeType = computed(
-  () => detectNodeTypeFromFilename(asset.name).nodeType
+  () => detectNodeTypeFromFilename(asset.name).nodeType,
 )
 
 async function thenLeave(done: boolean | Promise<boolean>) {
@@ -64,7 +64,7 @@ const items = computed<MenuItem[]>(() => [
   {
     label: t('mediaAsset.actions.download'),
     icon: 'icon-[lucide--download]',
-    command: () => downloadAssets([asset])
+    command: () => downloadAssets([asset]),
   },
   {
     label: t('assetDetails.insertIntoWorkflow'),
@@ -73,36 +73,36 @@ const items = computed<MenuItem[]>(() => [
     items: [
       {
         label: t('assetDetails.asNewNode', {
-          nodeType: loaderNodeType.value
+          nodeType: loaderNodeType.value,
         }),
         icon: 'icon-[lucide--plus]',
         disabled: () => !canEditCanvas(),
-        command: () => thenLeave(canEditCanvas() && addWorkflow(asset))
+        command: () => thenLeave(canEditCanvas() && addWorkflow(asset)),
       },
       {
         label: t('assetDetails.intoSelectedNode'),
         icon: 'icon-[lucide--image-plus]',
         disabled: () => !findSelectedLoader(asset),
-        command: () => thenLeave(addToSelectedNode(asset))
-      }
-    ]
+        command: () => thenLeave(addToSelectedNode(asset)),
+      },
+    ],
   },
   {
     label: t('mediaAsset.actions.openWorkflow'),
     icon: 'icon-[comfy--workflow]',
     visible: hasWorkflow,
-    command: () => emit('openWorkflow')
+    command: () => emit('openWorkflow'),
   },
   {
     label: t('mediaAsset.actions.exportWorkflow'),
     icon: 'icon-[lucide--file-output]',
     visible: hasWorkflow,
-    command: () => exportWorkflow(asset)
+    command: () => exportWorkflow(asset),
   },
   {
     label: t('assetDetails.copyFileName'),
     icon: 'icon-[lucide--copy]',
-    command: () => copyFileName(asset)
+    command: () => copyFileName(asset),
   },
   { separator: true, visible: canDelete },
   {
@@ -110,7 +110,7 @@ const items = computed<MenuItem[]>(() => [
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
     visible: canDelete,
-    command: () => emit('delete', asset)
-  }
+    command: () => emit('delete', asset),
+  },
 ])
 </script>

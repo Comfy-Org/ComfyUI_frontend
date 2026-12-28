@@ -22,7 +22,7 @@ describe('useUserFileStore', () => {
     it('should add new files', async () => {
       const mockFiles = [
         { path: 'file1.txt', modified: 123, size: 100 },
-        { path: 'file2.txt', modified: 456, size: 200 }
+        { path: 'file2.txt', modified: 456, size: 200 },
       ]
       vi.mocked(api.listUserDataFullInfo).mockResolvedValue(mockFiles)
 
@@ -50,7 +50,7 @@ describe('useUserFileStore', () => {
     it('should remove non-existent files', async () => {
       const initialFiles = [
         { path: 'file1.txt', modified: 123, size: 100 },
-        { path: 'file2.txt', modified: 456, size: 200 }
+        { path: 'file2.txt', modified: 456, size: 200 },
       ]
       vi.mocked(api.listUserDataFullInfo).mockResolvedValue(initialFiles)
       await store.syncFiles('dir')
@@ -81,7 +81,7 @@ describe('useUserFileStore', () => {
         const file = new UserFile('file1.txt', 123, 100)
         vi.mocked(api.getUserData).mockResolvedValue({
           status: 200,
-          text: () => Promise.resolve('file content')
+          text: () => Promise.resolve('file content'),
         } as Response)
 
         await file.load()
@@ -96,11 +96,11 @@ describe('useUserFileStore', () => {
         const file = new UserFile('file1.txt', 123, 100)
         vi.mocked(api.getUserData).mockResolvedValue({
           status: 404,
-          statusText: 'Not Found'
+          statusText: 'Not Found',
         } as Response)
 
         await expect(file.load()).rejects.toThrow(
-          'Failed to load file: 404 Not Found'
+          'Failed to load file: 404 Not Found',
         )
       })
     })
@@ -112,7 +112,7 @@ describe('useUserFileStore', () => {
         file.originalContent = 'original content'
         vi.mocked(api.storeUserData).mockResolvedValue({
           status: 200,
-          json: () => Promise.resolve({ modified: 456, size: 200 })
+          json: () => Promise.resolve({ modified: 456, size: 200 }),
         } as Response)
 
         await file.save()
@@ -124,8 +124,8 @@ describe('useUserFileStore', () => {
             throwOnError: true,
             full_info: true,
             overwrite: true,
-            reportConflict: false
-          }
+            reportConflict: false,
+          },
         )
         expect(file.lastModified).toBe(456)
         expect(file.size).toBe(200)
@@ -135,7 +135,7 @@ describe('useUserFileStore', () => {
         const file = UserFile.createTemporary('file1.txt')
         file.content = 'content'
         vi.mocked(api.storeUserData).mockResolvedValue(
-          Response.json({ modified: 456, size: 200 })
+          Response.json({ modified: 456, size: 200 }),
         )
 
         await file.save({ overwrite: true })
@@ -143,7 +143,7 @@ describe('useUserFileStore', () => {
         expect(api.storeUserData).toHaveBeenCalledWith(
           'file1.txt',
           'content',
-          expect.objectContaining({ overwrite: true })
+          expect.objectContaining({ overwrite: true }),
         )
       })
 
@@ -162,7 +162,7 @@ describe('useUserFileStore', () => {
       it('should delete file', async () => {
         const file = new UserFile('file1.txt', 123, 100)
         vi.mocked(api.deleteUserData).mockResolvedValue({
-          status: 204
+          status: 204,
         } as Response)
 
         await file.delete()
@@ -176,14 +176,14 @@ describe('useUserFileStore', () => {
         const file = new UserFile('file1.txt', 123, 100)
         vi.mocked(api.moveUserData).mockResolvedValue({
           status: 200,
-          json: () => Promise.resolve({ modified: 456, size: 200 })
+          json: () => Promise.resolve({ modified: 456, size: 200 }),
         } as Response)
 
         await file.rename('newfile.txt')
 
         expect(api.moveUserData).toHaveBeenCalledWith(
           'file1.txt',
-          'newfile.txt'
+          'newfile.txt',
         )
         expect(file.path).toBe('newfile.txt')
         expect(file.lastModified).toBe(456)
@@ -197,7 +197,7 @@ describe('useUserFileStore', () => {
         file.content = 'file content'
         vi.mocked(api.storeUserData).mockResolvedValue({
           status: 200,
-          json: () => Promise.resolve({ modified: 456, size: 200 })
+          json: () => Promise.resolve({ modified: 456, size: 200 }),
         } as Response)
 
         const newFile = await file.saveAs('newfile.txt')
@@ -211,8 +211,8 @@ describe('useUserFileStore', () => {
             throwOnError: true,
             full_info: true,
             overwrite: false,
-            reportConflict: false
-          }
+            reportConflict: false,
+          },
         )
         expect(newFile).toBeInstanceOf(UserFile)
         expect(newFile.path).toBe('newfile.txt')

@@ -42,6 +42,6 @@ export function useWorkspaceIdentity(): WorkspaceIdentityAccess {
     },
     get identityGeneration() {
       return workspace.identityGeneration
-    }
+    },
   }
 }

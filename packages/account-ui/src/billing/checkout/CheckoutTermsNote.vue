@@ -27,10 +27,10 @@ const { copy } = defineProps<{ copy: CheckoutTermsCopy }>()
 
 const LINKS = {
   terms: 'https://comfy.org/terms-of-service/',
-  privacy: 'https://comfy.org/privacy-policy/'
+  privacy: 'https://comfy.org/privacy-policy/',
 } as const
 
 const segments = computed(() =>
-  splitPlaceholders(copy.agreement, ['terms', 'privacy'] as const)
+  splitPlaceholders(copy.agreement, ['terms', 'privacy'] as const),
 )
 </script>

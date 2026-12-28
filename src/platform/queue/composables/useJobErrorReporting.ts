@@ -1,8 +1,8 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import type { ExecutionErrorDialogInput } from '@/services/dialogService'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 type CopyHandler = (value: string) => void | Promise<unknown>
 
@@ -13,7 +13,7 @@ export type JobErrorDialogService = {
     options?: {
       reportType?: string
       [key: string]: unknown
-    }
+    },
   ) => void
 }
 
@@ -26,7 +26,7 @@ type UseJobErrorReportingOptions = {
 export const useJobErrorReporting = ({
   taskForJob,
   copyToClipboard,
-  dialog
+  dialog,
 }: UseJobErrorReportingOptions) => {
   const errorMessageValue = computed(() => taskForJob.value?.errorMessage ?? '')
 
@@ -45,7 +45,7 @@ export const useJobErrorReporting = ({
 
     if (errorMessageValue.value) {
       dialog.showErrorDialog(new Error(errorMessageValue.value), {
-        reportType: 'queueJobError'
+        reportType: 'queueJobError',
       })
     }
   }
@@ -53,6 +53,6 @@ export const useJobErrorReporting = ({
   return {
     errorMessageValue,
     copyErrorMessage,
-    reportJobError
+    reportJobError,
   }
 }

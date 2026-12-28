@@ -20,7 +20,7 @@ export const RESERVED_BY_BROWSER = new Set([
   'F7',
   'F11',
   'F12',
-  'Alt + F4'
+  'Alt + F4',
 ])
 
 export const RESERVED_BY_TEXT_INPUT = new Set([
@@ -56,5 +56,5 @@ export const RESERVED_BY_TEXT_INPUT = new Set([
   'ArrowUp',
   'Shift + ArrowUp',
   'ArrowDown',
-  'Shift + ArrowDown'
+  'Shift + ArrowDown',
 ])

@@ -1,14 +1,14 @@
-import { expect } from '@playwright/test'
-
+import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
+import { TARGET_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
+import { TestIds } from '@e2e/fixtures/selectors'
 import {
   agentExecutionStoryTest as test,
   runToolCallFrame,
   settleStoryTurn,
-  startStoryTurn
+  startStoryTurn,
 } from '@e2e/tests/agent/agentExecutionStoryFixture'
-import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
-import { TARGET_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
-import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
@@ -17,7 +17,7 @@ test.describe(
   () => {
     test('a run that fails after the turn ends names its error and leaves the panel idle', async ({
       rig: { harness, execution },
-      page
+      page,
     }) => {
       const jobId = 'agent-surfaced-failed-run-1'
       const failureMessage = 'deterministic fixture failure'
@@ -30,7 +30,7 @@ test.describe(
 
       await execution.failJob(jobId, {
         nodeId: TARGET_ID,
-        message: failureMessage
+        message: failureMessage,
       })
 
       const queuePanel = new QueuePanel(page)
@@ -38,15 +38,15 @@ test.describe(
       await queuePanel.jobRow(jobId).hover()
       const details = page.getByTestId(TestIds.queue.jobDetailsPopover)
       await expect(
-        details.getByText(enMessages.queue.jobDetails.errorMessage)
+        details.getByText(enMessages.queue.jobDetails.errorMessage),
       ).toBeVisible()
       await expect(details.getByText(failureMessage)).toBeVisible()
       await expect(
-        harness.panel.getByRole('button', { name: enMessages.agent.stop })
+        harness.panel.getByRole('button', { name: enMessages.agent.stop }),
       ).toHaveCount(0)
       await expect(
-        harness.panel.getByText(enMessages.agent.thinking)
+        harness.panel.getByText(enMessages.agent.thinking),
       ).toHaveCount(0)
     })
-  }
+  },
 )

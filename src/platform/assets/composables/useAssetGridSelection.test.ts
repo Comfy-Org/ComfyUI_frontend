@@ -1,22 +1,21 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
-
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 import { useAssetGridSelection } from './useAssetGridSelection'
 
 const assets: AssetItem[] = [
   fromPartial({ id: 'a', name: 'a.png', tags: [] }),
   fromPartial({ id: 'b', name: 'b.png', tags: [] }),
-  fromPartial({ id: 'c', name: 'c.png', tags: [] })
+  fromPartial({ id: 'c', name: 'c.png', tags: [] }),
 ]
 
 const cardBoxes: Record<string, { left: number; right: number }> = {
   a: { left: 0, right: 50 },
   b: { left: 60, right: 110 },
-  c: { left: 120, right: 170 }
+  c: { left: 120, right: 170 },
 }
 
 function pointer(type: string, init: PointerEventInit = {}) {
@@ -26,7 +25,7 @@ function pointer(type: string, init: PointerEventInit = {}) {
     button: 0,
     pointerId: 1,
     isPrimary: true,
-    ...init
+    ...init,
   })
 }
 
@@ -36,7 +35,7 @@ function createCallbacks(overrides: Record<string, unknown> = {}) {
     getSelectedIds: vi.fn(() => [] as string[]),
     setSelectedIds: vi.fn(),
     selectAll: vi.fn(),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -51,7 +50,7 @@ async function renderHarness(callbacks: ReturnType<typeof createCallbacks>) {
         getAssets: callbacks.getAssets,
         getSelectedIds: callbacks.getSelectedIds,
         setSelectedIds: callbacks.setSelectedIds,
-        selectAll: callbacks.selectAll
+        selectAll: callbacks.selectAll,
       })
       return { gridContainerRef, hoverTargetRef, marqueeStyle }
     },
@@ -72,25 +71,25 @@ async function renderHarness(callbacks: ReturnType<typeof createCallbacks>) {
           :style="marqueeStyle"
         ></div>
       </div>
-    `
+    `,
   })
 
   render(Harness)
   await nextTick()
   vi.spyOn(screen.getByTestId('grid'), 'getBoundingClientRect').mockReturnValue(
-    fromPartial<DOMRect>({ left: 0, top: 0, right: 1000, bottom: 1000 })
+    fromPartial<DOMRect>({ left: 0, top: 0, right: 1000, bottom: 1000 }),
   )
   for (const id of Object.keys(cardBoxes)) {
     vi.spyOn(
       screen.getByTestId(`card-${id}`),
-      'getBoundingClientRect'
+      'getBoundingClientRect',
     ).mockReturnValue(
       fromPartial<DOMRect>({
         left: cardBoxes[id].left,
         right: cardBoxes[id].right,
         top: 0,
-        bottom: 50
-      })
+        bottom: 50,
+      }),
     )
   }
 }
@@ -107,12 +106,12 @@ describe('useAssetGridSelection', () => {
 
       grid().dispatchEvent(pointer('pointerdown', { clientX: 0, clientY: 0 }))
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 110, clientY: 50 })
+        pointer('pointermove', { clientX: 110, clientY: 50 }),
       )
 
       expect(callbacks.setSelectedIds).toHaveBeenLastCalledWith(
         ['a', 'b'],
-        assets
+        assets,
       )
     })
 
@@ -121,20 +120,20 @@ describe('useAssetGridSelection', () => {
       await renderHarness(callbacks)
 
       grid().dispatchEvent(
-        pointer('pointerdown', { clientX: 0, clientY: 0, shiftKey: true })
+        pointer('pointerdown', { clientX: 0, clientY: 0, shiftKey: true }),
       )
       window.dispatchEvent(pointer('pointermove', { clientX: 55, clientY: 50 }))
 
       expect(
         [...callbacks.setSelectedIds.mock.lastCall![0]].sort(
-          (a: string, b: string) => a.localeCompare(b)
-        )
+          (a: string, b: string) => a.localeCompare(b),
+        ),
       ).toEqual(['a', 'c'])
     })
 
     it('removes covered cards from the selection when Ctrl+Shift is held (subtractive)', async () => {
       const callbacks = createCallbacks({
-        getSelectedIds: vi.fn(() => ['a', 'b'])
+        getSelectedIds: vi.fn(() => ['a', 'b']),
       })
       await renderHarness(callbacks)
 
@@ -143,8 +142,8 @@ describe('useAssetGridSelection', () => {
           clientX: 0,
           clientY: 0,
           ctrlKey: true,
-          shiftKey: true
-        })
+          shiftKey: true,
+        }),
       )
       window.dispatchEvent(pointer('pointermove', { clientX: 55, clientY: 50 }))
 
@@ -153,7 +152,7 @@ describe('useAssetGridSelection', () => {
 
     it('removes covered cards when Cmd+Shift is held (macOS subtractive)', async () => {
       const callbacks = createCallbacks({
-        getSelectedIds: vi.fn(() => ['a', 'b'])
+        getSelectedIds: vi.fn(() => ['a', 'b']),
       })
       await renderHarness(callbacks)
 
@@ -162,8 +161,8 @@ describe('useAssetGridSelection', () => {
           clientX: 0,
           clientY: 0,
           metaKey: true,
-          shiftKey: true
-        })
+          shiftKey: true,
+        }),
       )
       window.dispatchEvent(pointer('pointermove', { clientX: 55, clientY: 50 }))
 
@@ -172,7 +171,7 @@ describe('useAssetGridSelection', () => {
 
     it('restores cards when the subtractive marquee shrinks back off them', async () => {
       const callbacks = createCallbacks({
-        getSelectedIds: vi.fn(() => ['a', 'b'])
+        getSelectedIds: vi.fn(() => ['a', 'b']),
       })
       await renderHarness(callbacks)
 
@@ -181,8 +180,8 @@ describe('useAssetGridSelection', () => {
           clientX: 55,
           clientY: 55,
           ctrlKey: true,
-          shiftKey: true
-        })
+          shiftKey: true,
+        }),
       )
       window.dispatchEvent(pointer('pointermove', { clientX: 5, clientY: 45 }))
       expect(callbacks.setSelectedIds.mock.lastCall![0]).toEqual(['b'])
@@ -206,7 +205,7 @@ describe('useAssetGridSelection', () => {
       await renderHarness(callbacks)
 
       card('a').dispatchEvent(
-        pointer('pointerdown', { clientX: 5, clientY: 5 })
+        pointer('pointerdown', { clientX: 5, clientY: 5 }),
       )
       window.dispatchEvent(pointer('pointermove', { clientX: 80, clientY: 40 }))
 
@@ -218,11 +217,11 @@ describe('useAssetGridSelection', () => {
       await renderHarness(callbacks)
 
       card('a').dispatchEvent(
-        pointer('pointerdown', { clientX: 5, clientY: 5, ctrlKey: true })
+        pointer('pointerdown', { clientX: 5, clientY: 5, ctrlKey: true }),
       )
       const dragEvent = new DragEvent('dragstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       card('a').dispatchEvent(dragEvent)
       window.dispatchEvent(pointer('pointermove', { clientX: 65, clientY: 40 }))
@@ -237,7 +236,7 @@ describe('useAssetGridSelection', () => {
 
       const dragEvent = new DragEvent('dragstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       card('a').dispatchEvent(dragEvent)
 
@@ -267,7 +266,7 @@ describe('useAssetGridSelection', () => {
 
       grid().dispatchEvent(pointer('pointerdown', { clientX: 10, clientY: 10 }))
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 2000, clientY: 2000 })
+        pointer('pointermove', { clientX: 2000, clientY: 2000 }),
       )
       await nextTick()
 
@@ -302,7 +301,7 @@ describe('useAssetGridSelection', () => {
 
       const trailing = new MouseEvent('click', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       window.dispatchEvent(trailing)
       expect(trailing.defaultPrevented).toBe(true)
@@ -317,10 +316,10 @@ describe('useAssetGridSelection', () => {
       await renderHarness(callbacks)
 
       grid().dispatchEvent(
-        pointer('pointerdown', { clientX: 0, clientY: 0, button: 2 })
+        pointer('pointerdown', { clientX: 0, clientY: 0, button: 2 }),
       )
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 110, clientY: 50 })
+        pointer('pointermove', { clientX: 110, clientY: 50 }),
       )
 
       expect(callbacks.setSelectedIds).not.toHaveBeenCalled()
@@ -334,7 +333,7 @@ describe('useAssetGridSelection', () => {
         .getByTestId('grid-button')
         .dispatchEvent(pointer('pointerdown', { clientX: 0, clientY: 0 }))
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 110, clientY: 50 })
+        pointer('pointermove', { clientX: 110, clientY: 50 }),
       )
 
       expect(callbacks.setSelectedIds).not.toHaveBeenCalled()
@@ -345,7 +344,7 @@ describe('useAssetGridSelection', () => {
       await renderHarness(callbacks)
 
       card('a').dispatchEvent(
-        pointer('pointerdown', { clientX: 5, clientY: 5, metaKey: true })
+        pointer('pointerdown', { clientX: 5, clientY: 5, metaKey: true }),
       )
       window.dispatchEvent(pointer('pointermove', { clientX: 65, clientY: 40 }))
 
@@ -357,10 +356,10 @@ describe('useAssetGridSelection', () => {
       await renderHarness(callbacks)
 
       grid().dispatchEvent(
-        pointer('pointerdown', { clientX: 300, clientY: 300 })
+        pointer('pointerdown', { clientX: 300, clientY: 300 }),
       )
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 400, clientY: 400 })
+        pointer('pointermove', { clientX: 400, clientY: 400 }),
       )
 
       expect(callbacks.setSelectedIds).toHaveBeenLastCalledWith([], assets)
@@ -377,20 +376,20 @@ describe('useAssetGridSelection', () => {
 
       const duringDrag = new Event('selectstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       grid().dispatchEvent(duringDrag)
       expect(duringDrag.defaultPrevented).toBe(true)
 
       window.dispatchEvent(
-        pointer('pointercancel', { clientX: 30, clientY: 40 })
+        pointer('pointercancel', { clientX: 30, clientY: 40 }),
       )
       await nextTick()
       expect(screen.queryByTestId('marquee')).toBeNull()
 
       const afterEnd = new Event('selectstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       grid().dispatchEvent(afterEnd)
       expect(afterEnd.defaultPrevented).toBe(false)
@@ -403,14 +402,14 @@ describe('useAssetGridSelection', () => {
       grid().dispatchEvent(pointer('pointerdown', { clientX: 0, clientY: 0 }))
       window.dispatchEvent(pointer('pointermove', { clientX: 80, clientY: 40 }))
       window.dispatchEvent(
-        pointer('pointercancel', { clientX: 80, clientY: 40 })
+        pointer('pointercancel', { clientX: 80, clientY: 40 }),
       )
 
       await new Promise((resolve) => setTimeout(resolve))
 
       const laterClick = new MouseEvent('click', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       window.dispatchEvent(laterClick)
       expect(laterClick.defaultPrevented).toBe(false)
@@ -426,14 +425,14 @@ describe('useAssetGridSelection', () => {
 
       const insideGrid = new Event('selectstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       card('a').dispatchEvent(insideGrid)
       expect(insideGrid.defaultPrevented).toBe(true)
 
       const outsideGrid = new Event('selectstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       screen.getByTestId('search').dispatchEvent(outsideGrid)
       expect(outsideGrid.defaultPrevented).toBe(false)
@@ -448,7 +447,7 @@ describe('useAssetGridSelection', () => {
 
       const duringDrag = new Event('selectstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       card('a').dispatchEvent(duringDrag)
       expect(duringDrag.defaultPrevented).toBe(true)
@@ -457,7 +456,7 @@ describe('useAssetGridSelection', () => {
 
       const afterRelease = new Event('selectstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       card('a').dispatchEvent(afterRelease)
       expect(afterRelease.defaultPrevented).toBe(false)
@@ -487,7 +486,7 @@ describe('useAssetGridSelection', () => {
             getAssets: () => assets,
             getSelectedIds: () => ['a'],
             setSelectedIds,
-            selectAll: vi.fn()
+            selectAll: vi.fn(),
           })
           return { containerRef }
         },
@@ -495,7 +494,7 @@ describe('useAssetGridSelection', () => {
           <div ref="containerRef" data-testid="list">
             <div data-testid="row">a.png</div>
           </div>
-        `
+        `,
       })
       render(Harness)
       await nextTick()
@@ -504,7 +503,7 @@ describe('useAssetGridSelection', () => {
         .getByTestId('list')
         .dispatchEvent(pointer('pointerdown', { clientX: 0, clientY: 0 }))
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 110, clientY: 50 })
+        pointer('pointermove', { clientX: 110, clientY: 50 }),
       )
 
       expect(setSelectedIds).not.toHaveBeenCalled()
@@ -522,7 +521,7 @@ describe('useAssetGridSelection', () => {
             getSelectedIds: () => [],
             setSelectedIds,
             selectAll: vi.fn(),
-            isEnabled: () => false
+            isEnabled: () => false,
           })
           return { containerRef }
         },
@@ -531,7 +530,7 @@ describe('useAssetGridSelection', () => {
             <div data-asset-id="a"></div>
             <div data-asset-id="b"></div>
           </div>
-        `
+        `,
       })
       render(Harness)
       await nextTick()
@@ -540,7 +539,7 @@ describe('useAssetGridSelection', () => {
         .getByTestId('disabled-grid')
         .dispatchEvent(pointer('pointerdown', { clientX: 0, clientY: 0 }))
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 110, clientY: 50 })
+        pointer('pointermove', { clientX: 110, clientY: 50 }),
       )
 
       expect(setSelectedIds).not.toHaveBeenCalled()
@@ -556,7 +555,7 @@ describe('useAssetGridSelection', () => {
 
       const selection = new Event('selectstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       grid().dispatchEvent(selection)
       expect(selection.defaultPrevented).toBe(false)
@@ -568,7 +567,7 @@ describe('useAssetGridSelection', () => {
       const capture = vi.spyOn(grid(), 'setPointerCapture')
 
       card('a').dispatchEvent(
-        pointer('pointerdown', { clientX: 5, clientY: 5 })
+        pointer('pointerdown', { clientX: 5, clientY: 5 }),
       )
       expect(capture).not.toHaveBeenCalled()
 
@@ -576,7 +575,7 @@ describe('useAssetGridSelection', () => {
       expect(capture).not.toHaveBeenCalled()
 
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 110, clientY: 50 })
+        pointer('pointermove', { clientX: 110, clientY: 50 }),
       )
       expect(capture).toHaveBeenCalledWith(1)
     })
@@ -587,7 +586,7 @@ describe('useAssetGridSelection', () => {
       const capture = vi.spyOn(grid(), 'setPointerCapture')
 
       card('a').dispatchEvent(
-        pointer('pointerdown', { clientX: 5, clientY: 5, ctrlKey: true })
+        pointer('pointerdown', { clientX: 5, clientY: 5, ctrlKey: true }),
       )
       window.dispatchEvent(pointer('pointerup', { clientX: 5, clientY: 5 }))
 
@@ -603,11 +602,11 @@ describe('useAssetGridSelection', () => {
 
       grid().dispatchEvent(pointer('pointerdown', { clientX: 0, clientY: 0 }))
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 110, clientY: 50 })
+        pointer('pointermove', { clientX: 110, clientY: 50 }),
       )
       expect(callbacks.setSelectedIds).toHaveBeenLastCalledWith(
         ['a', 'b'],
-        assets
+        assets,
       )
 
       window.dispatchEvent(pointer('pointerup', { clientX: 110, clientY: 50 }))
@@ -623,7 +622,7 @@ describe('useAssetGridSelection', () => {
         ctrlKey: true,
         bubbles: true,
         cancelable: true,
-        ...init
+        ...init,
       })
       window.dispatchEvent(event)
       return event
@@ -669,13 +668,13 @@ describe('useAssetGridSelection', () => {
           right: 500,
           bottom: 500,
           width: 500,
-          height: 500
-        })
+          height: 500,
+        }),
       )
 
       panel().dispatchEvent(new MouseEvent('mouseenter'))
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 100, clientY: 100 })
+        pointer('pointermove', { clientX: 100, clientY: 100 }),
       )
       // The selection bar under the cursor unmounts on "deselect all", which
       // latches useElementHover false while the pointer is still inside.
@@ -697,12 +696,12 @@ describe('useAssetGridSelection', () => {
           right: 500,
           bottom: 500,
           width: 500,
-          height: 500
-        })
+          height: 500,
+        }),
       )
 
       window.dispatchEvent(
-        pointer('pointermove', { clientX: 900, clientY: 900 })
+        pointer('pointermove', { clientX: 900, clientY: 900 }),
       )
       panel().dispatchEvent(new MouseEvent('mouseleave'))
 

@@ -1,7 +1,8 @@
 import { execSync } from 'node:child_process'
+
+import { fail, info, pass, warn } from '../ui/logger'
 import { describeRange, readEngines, readNvmrc, satisfies } from './engines'
 import { detectPlatform } from './platform'
-import { fail, info, pass, warn } from '../ui/logger'
 import type { CheckResult } from './types'
 
 function installSteps(target: string): string[] {
@@ -13,7 +14,7 @@ function installSteps(target: string): string[] {
       '',
       'Then open a NEW terminal and run:',
       `  nvm install ${target}`,
-      `  nvm use ${target}`
+      `  nvm use ${target}`,
     ]
   }
   const sourceLine =
@@ -24,7 +25,7 @@ function installSteps(target: string): string[] {
     '  curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash',
     sourceLine,
     `  nvm install ${target}`,
-    `  nvm use ${target}`
+    `  nvm use ${target}`,
   ]
 }
 
@@ -50,14 +51,14 @@ export async function checkNode(): Promise<CheckResult> {
       '',
       ...installSteps(target),
       '',
-      'Then re-run this command in the same terminal.'
+      'Then re-run this command in the same terminal.',
     ]
     info(instructions)
     return {
       name: 'Node.js',
       ok: false,
       version,
-      installInstructions: instructions
+      installInstructions: instructions,
     }
   }
 

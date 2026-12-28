@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 
@@ -15,8 +15,8 @@ function renderToggle(collapsed: boolean, show = true) {
       modelValue: isAllCollapsed.value,
       'onUpdate:modelValue': (value: boolean) => {
         isAllCollapsed.value = value
-      }
-    }
+      },
+    },
   })
   return isAllCollapsed
 }

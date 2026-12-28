@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
+
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
@@ -17,7 +18,7 @@ function clipboardOf(...files: File[]): DataTransfer {
 function mount() {
   return render(Composer, {
     props: { hasWorkflowTarget: true },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -43,15 +44,15 @@ describe('pasting files into the composer', () => {
       clipboardOf(
         new File(['x'], 'first.png', { type: 'image/png' }),
         new File(['x'], 'notes.md', { type: '' }),
-        new File(['x'], 'archive.zip', { type: 'application/zip' })
-      )
+        new File(['x'], 'archive.zip', { type: 'application/zip' }),
+      ),
     )
 
     const [[attached]] = view.emitted<[File[]]>().attachFiles
     expect(attached.map((file) => file.name)).toEqual([
       'first.png',
       'notes.md',
-      'archive.zip'
+      'archive.zip',
     ])
   })
 
@@ -60,7 +61,7 @@ describe('pasting files into the composer', () => {
     const view = mount()
     const editor = screen.getByRole('textbox')
     const clipboard = clipboardOf(
-      new File(['x'], 'chart.png', { type: 'image/png' })
+      new File(['x'], 'chart.png', { type: 'image/png' }),
     )
     clipboard.setData('text/plain', 'Quarterly revenue')
 
@@ -80,7 +81,7 @@ describe('pasting files into the composer', () => {
     await user.paste('keep me')
     await user.keyboard('{Control>}a{/Control}')
     await user.paste(
-      clipboardOf(new File(['x'], 'image.png', { type: 'image/png' }))
+      clipboardOf(new File(['x'], 'image.png', { type: 'image/png' })),
     )
 
     expect(view.emitted().attachFiles).toHaveLength(1)
@@ -99,6 +100,6 @@ describe('pasting files into the composer', () => {
 
       expect(view.emitted().attachFiles).toBeUndefined()
       expect(editor).toHaveTextContent(text)
-    }
+    },
   )
 })

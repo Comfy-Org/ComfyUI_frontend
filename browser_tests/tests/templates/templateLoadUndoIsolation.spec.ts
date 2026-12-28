@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -17,7 +17,7 @@ test.describe(
           test.slow()
           await comfyPage.workflow.loadWorkflow('nodes/string_node_id')
           const priorIds = await comfyPage.page.evaluate(() =>
-            window.app!.graph.nodes.map(({ id }) => String(id))
+            window.app!.graph.nodes.map(({ id }) => String(id)),
           )
 
           await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
@@ -42,18 +42,18 @@ test.describe(
               link.origin_id,
               link.origin_slot,
               link.target_id,
-              link.target_slot
-            ])
+              link.target_slot,
+            ]),
           }))
           expect(loadedState.types).toEqual([
             'MarkdownNote',
             'LoadImage',
             'SaveVideo',
-            '2454ad83-157c-40dd-9f19-5daaf4041ce0'
+            '2454ad83-157c-40dd-9f19-5daaf4041ce0',
           ])
           expect(loadedState.links).toHaveLength(2)
           expect(loadedState.ids.some((id) => priorIds.includes(id))).toBe(
-            false
+            false,
           )
 
           await comfyPage.command.executeCommand('Comfy.Undo')
@@ -62,14 +62,14 @@ test.describe(
               comfyPage.page.evaluate(
                 (previousIds) =>
                   window.app!.graph.nodes.some(({ id }) =>
-                    previousIds.includes(String(id))
+                    previousIds.includes(String(id)),
                   ),
-                priorIds
-              )
+                priorIds,
+              ),
             )
             .toBe(false)
-        }
+        },
       )
     }
-  }
+  },
 )

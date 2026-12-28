@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { AGENT_COST_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
@@ -12,7 +12,7 @@ const { isAuthInitialized, resolvedUserInfo } = useCurrentUser()
 const dismissed = useSafeLocalStorage(
   () => agentCostNoticeDismissedKey(resolvedUserInfo.value?.id),
   false,
-  { writeDefaults: false }
+  { writeDefaults: false },
 )
 
 const visible = computed(() => isAuthInitialized.value && !dismissed.value)

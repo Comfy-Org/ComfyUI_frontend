@@ -30,9 +30,9 @@ function proveRealSerialization(node: LGraphNode) {
       {
         serializeWidgets: node.serialize_widgets,
         replayed: node.last_serialization !== undefined,
-        coreIsLastWriter: coreIsLastWriter(node)
-      }
-    )
+        coreIsLastWriter: coreIsLastWriter(node),
+      },
+    ),
   }
 }
 
@@ -45,7 +45,7 @@ describe('proveWidgetForm, driven through LGraphNode.serialize', () => {
       'control_after_generate',
       'randomize',
       () => undefined,
-      { serialize: false, values: ['randomize', 'fixed'] }
+      { serialize: false, values: ['randomize', 'fixed'] },
     )
 
     const { serialised: serialized, proof } = proveRealSerialization(node)
@@ -64,7 +64,7 @@ describe('proveWidgetForm, driven through LGraphNode.serialize', () => {
       'audioUI',
       '',
       () => undefined,
-      {}
+      {},
     )
     widgetFlagged.serialize = false
 

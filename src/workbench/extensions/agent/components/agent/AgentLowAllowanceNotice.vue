@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { watch } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { watch } from 'vue'
 
 import type { AgentPaywallRemediation } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 
@@ -21,7 +20,7 @@ watch(
   (isVisible) => {
     if (isVisible) emit('shown')
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>
 
@@ -56,7 +55,7 @@ watch(
           $t(
             remediation === 'subscribe'
               ? 'agent.paywall.subscribe'
-              : 'agent.paywall.addCredits'
+              : 'agent.paywall.addCredits',
           )
         }}
       </Button>

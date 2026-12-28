@@ -2,7 +2,7 @@ import type {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  Vector2
+  Vector2,
 } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
@@ -11,7 +11,7 @@ import { liveSlotByName } from './graphTransfer'
 
 function topLeftPosition(
   nodes: readonly { pos?: Readonly<Vector2> }[],
-  fallback: Readonly<Vector2>
+  fallback: Readonly<Vector2>,
 ): Vector2 {
   const topLeft: Vector2 = [Infinity, Infinity]
   for (const { pos = fallback } of nodes) {
@@ -26,7 +26,7 @@ function topLeftPosition(
 export function deserializeIntoGraph(
   data: string,
   graph: LGraph,
-  position: Readonly<Vector2>
+  position: Readonly<Vector2>,
 ): LGraphNode[] {
   const deserialized = JSON.parse(data)
   const nodesBySourceIndex: (LGraphNode | null)[] = []
@@ -35,14 +35,14 @@ export function deserializeIntoGraph(
   const topLeft = topLeftPosition(deserialized.nodes, position)
   for (const info of deserialized.nodes) {
     const node = LiteGraph.createNode(info.type, undefined, {
-      targetGraph: graph
+      targetGraph: graph,
     })
     nodesBySourceIndex.push(node)
     savedInputNames.push(
-      (info.inputs ?? []).map(({ name }: { name: string }) => name)
+      (info.inputs ?? []).map(({ name }: { name: string }) => name),
     )
     savedOutputNames.push(
-      (info.outputs ?? []).map(({ name }: { name: string }) => name)
+      (info.outputs ?? []).map(({ name }: { name: string }) => name),
     )
     if (!node) continue
 
@@ -50,7 +50,7 @@ export function deserializeIntoGraph(
 
     node.pos = [
       node.pos[0] + position[0] - topLeft[0],
-      node.pos[1] + position[1] - topLeft[1]
+      node.pos[1] + position[1] - topLeft[1],
     ]
 
     withNodeAddSource('paste', () => graph.add(node, true))
@@ -66,19 +66,19 @@ export function deserializeIntoGraph(
         liveSlotByName(
           outNode.outputs,
           savedOutputNames[outIndex]?.[outSlot],
-          outSlot
+          outSlot,
         ),
         inNode,
         liveSlotByName(
           inNode.inputs,
           savedInputNames[inIndex]?.[inSlot],
-          inSlot
-        )
+          inSlot,
+        ),
       )
     else console.warn('Warning, nodes missing on pasting')
   }
   const createdNodes = nodesBySourceIndex.filter(
-    (node): node is LGraphNode => node !== null
+    (node): node is LGraphNode => node !== null,
   )
   return createdNodes
 }

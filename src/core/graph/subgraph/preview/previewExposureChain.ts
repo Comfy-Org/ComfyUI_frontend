@@ -1,5 +1,6 @@
-import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+
+import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
 import type { UUID } from '@/utils/uuid'
 
 interface ResolvedPreviewChainStep {
@@ -20,12 +21,12 @@ export interface ResolvedPreviewChain {
 export interface PreviewExposureChainContext {
   getExposures(
     rootGraphId: UUID,
-    hostNodeLocator: string
+    hostNodeLocator: string,
   ): readonly PreviewExposure[]
   resolveNestedHost(
     rootGraphId: UUID,
     hostNodeLocator: string,
-    sourceNodeId: NodeId
+    sourceNodeId: NodeId,
   ): { rootGraphId: UUID; hostNodeLocator: string } | undefined
 }
 
@@ -39,7 +40,7 @@ export function resolvePreviewExposureChain(
   rootGraphId: UUID,
   hostNodeLocator: string,
   name: string,
-  ctx: PreviewExposureChainContext
+  ctx: PreviewExposureChainContext,
 ): ResolvedPreviewChain | undefined {
   const steps: ResolvedPreviewChainStep[] = []
   const visited = new Set<string>()
@@ -56,8 +57,8 @@ export function resolvePreviewExposureChain(
       leaf: {
         rootGraphId: lastStep.rootGraphId,
         sourceNodeId: exposureSourceNodeId(lastStep.exposure),
-        sourcePreviewName: lastStep.exposure.sourcePreviewName
-      }
+        sourcePreviewName: lastStep.exposure.sourcePreviewName,
+      },
     }
   }
 
@@ -65,7 +66,7 @@ export function resolvePreviewExposureChain(
     const key = `${currentRootGraphId}|${currentHost}|${currentName}`
     if (visited.has(key)) {
       console.warn(
-        `[previewExposureChain] cycle detected at ${key}; terminating walk`
+        `[previewExposureChain] cycle detected at ${key}; terminating walk`,
       )
       return chainFromLastStep()
     }
@@ -79,13 +80,13 @@ export function resolvePreviewExposureChain(
     steps.push({
       rootGraphId: currentRootGraphId,
       hostNodeLocator: currentHost,
-      exposure
+      exposure,
     })
 
     const nested = ctx.resolveNestedHost(
       currentRootGraphId,
       currentHost,
-      exposureSourceNodeId(exposure)
+      exposureSourceNodeId(exposure),
     )
     if (!nested) {
       return {
@@ -93,8 +94,8 @@ export function resolvePreviewExposureChain(
         leaf: {
           rootGraphId: currentRootGraphId,
           sourceNodeId: exposureSourceNodeId(exposure),
-          sourcePreviewName: exposure.sourcePreviewName
-        }
+          sourcePreviewName: exposure.sourcePreviewName,
+        },
       }
     }
 
@@ -104,7 +105,7 @@ export function resolvePreviewExposureChain(
   }
 
   console.warn(
-    `[previewExposureChain] max chain depth (${MAX_CHAIN_DEPTH}) reached; terminating walk`
+    `[previewExposureChain] max chain depth (${MAX_CHAIN_DEPTH}) reached; terminating walk`,
   )
   return chainFromLastStep()
 }

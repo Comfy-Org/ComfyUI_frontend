@@ -1,5 +1,6 @@
 import type { IComboWidget } from '@comfyorg/graph-model/widgets'
 import type { WorkspaceDeployment } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -11,37 +12,35 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { assetService } from '@/platform/assets/services/assetService'
 import type { WorkspaceLibraryModels } from '@/platform/assets/services/assetService'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-
-import { ComfyWidgets } from '@/scripts/widgets'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
+import { ComfyWidgets } from '@/scripts/widgets'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/platform/assets/composables/useAssetBrowserDialog'), () => ({
   registerAssetBrowserModalComponent: vi.fn(),
-  useAssetBrowserDialog: () => ({ show: vi.fn(), browse: vi.fn() })
+  useAssetBrowserDialog: () => ({ show: vi.fn(), browse: vi.fn() }),
 }))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/core/graph/widgets/syncPromotedComboHostOptions'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'localhost' as const,
   isDesktop: false,
   isNightly: false,
-  isCloud: true
+  isCloud: true,
 }))
 
 const deployment: WorkspaceDeployment = {
@@ -49,7 +48,7 @@ const deployment: WorkspaceDeployment = {
   release_id: 'release-1',
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 describe('model widgets on a deployment', () => {
@@ -57,7 +56,7 @@ describe('model widgets on a deployment', () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = false
     useNodeDefStore().nodeDefsByName = {
       CheckpointLoaderSimple: fromPartial({ name: 'CheckpointLoaderSimple' }),
-      LoraLoader: fromPartial({ name: 'LoraLoader' })
+      LoraLoader: fromPartial({ name: 'LoraLoader' }),
     }
   })
 
@@ -67,7 +66,7 @@ describe('model widgets on a deployment', () => {
     { nodeType: 'VAELoader', input: 'vae_name' },
     { nodeType: 'UNETLoader', input: 'unet_name' },
     { nodeType: 'DualCLIPLoader', input: 'clip_name1' },
-    { nodeType: 'CustomModelLoader', input: 'custom_model' }
+    { nodeType: 'CustomModelLoader', input: 'custom_model' },
   ])(
     'constructs $nodeType with the catalog options and default',
     ({ nodeType, input }) => {
@@ -78,16 +77,16 @@ describe('model widgets on a deployment', () => {
         node,
         input,
         [['release.safetensors', 'other.safetensors'], {}],
-        app
+        app,
       )
 
       expect(widget.type).toBe('combo')
       expect(widget.options.values).toEqual([
         'release.safetensors',
-        'other.safetensors'
+        'other.safetensors',
       ])
       expect(widget.value).toBe('release.safetensors')
-    }
+    },
   )
 
   it('keeps the Cloud asset picker when assets are enabled and the page booted without a deployment', () => {
@@ -99,7 +98,7 @@ describe('model widgets on a deployment', () => {
       node,
       'ckpt_name',
       [['catalog.safetensors'], {}],
-      app
+      app,
     )
 
     expect(widget.type).toBe('asset')
@@ -126,7 +125,7 @@ describe('model widgets on a deployment', () => {
         node,
         'lora_name',
         [options, {}],
-        app
+        app,
       )
       return widget as IComboWidget
     }
@@ -150,7 +149,7 @@ describe('model widgets on a deployment', () => {
         node,
         'lora_name',
         [['release.safetensors'], {}],
-        app
+        app,
       )
       input.widget = { name: widget.name }
       subgraph.add(node)
@@ -164,7 +163,7 @@ describe('model widgets on a deployment', () => {
       library.clear()
       vi.mocked(reportError).mockImplementation(() => undefined)
       vi.spyOn(assetService, 'getWorkspaceLibraryModels').mockImplementation(
-        async (folder) => ({ names: library.get(folder) ?? [], blocked: [] })
+        async (folder) => ({ names: library.get(folder) ?? [], blocked: [] }),
       )
       onWorkspace('ws-1')
       useDeploymentPickStore().bootDeployment = deployment
@@ -191,7 +190,7 @@ describe('model widgets on a deployment', () => {
       await libraryLoaded(widget)
       expect(widget.options.values).toEqual([
         'release.safetensors',
-        'my_style_v2.safetensors'
+        'my_style_v2.safetensors',
       ])
 
       vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = false
@@ -206,17 +205,17 @@ describe('model widgets on a deployment', () => {
 
       expect(widget.options.values).toEqual([
         'release.safetensors',
-        'other.safetensors'
+        'other.safetensors',
       ])
       await libraryLoaded(widget)
 
       expect(assetService.getWorkspaceLibraryModels).toHaveBeenCalledWith(
-        'loras'
+        'loras',
       )
       expect(widget.options.values).toEqual([
         'release.safetensors',
         'other.safetensors',
-        'my_style_v2.safetensors'
+        'my_style_v2.safetensors',
       ])
       expect(widget.options.values).toBe(widget.options.values)
     })
@@ -224,14 +223,14 @@ describe('model widgets on a deployment', () => {
     it("offers no library model the Build's model rules block", async () => {
       vi.mocked(assetService.getWorkspaceLibraryModels).mockResolvedValueOnce({
         names: ['my_style_v2.safetensors'],
-        blocked: ['banned_style.safetensors']
+        blocked: ['banned_style.safetensors'],
       })
       const widget = loraWidget()
       await libraryLoaded(widget)
 
       expect(widget.options.values).toEqual([
         'release.safetensors',
-        'my_style_v2.safetensors'
+        'my_style_v2.safetensors',
       ])
     })
 
@@ -246,13 +245,13 @@ describe('model widgets on a deployment', () => {
 
     it('offers no library models in a custom-node folder the deployment worker does not stage', async () => {
       useNodeDefStore().nodeDefsByName = {
-        IPAdapterModelLoader: fromPartial({ name: 'IPAdapterModelLoader' })
+        IPAdapterModelLoader: fromPartial({ name: 'IPAdapterModelLoader' }),
       }
       expect(
         assetService.isAssetBrowserEligible(
           'IPAdapterModelLoader',
-          'ipadapter_file'
-        )
+          'ipadapter_file',
+        ),
       ).toBe(true)
       library.set('ipadapter', ['ip_style.safetensors'])
       const node = new LGraphNode('IPAdapterModelLoader')
@@ -261,15 +260,15 @@ describe('model widgets on a deployment', () => {
         node,
         'ipadapter_file',
         [['release_ipadapter.safetensors'], {}],
-        app
+        app,
       )
       await libraryAnswered()
 
       expect(
         useDeploymentLibraryModelsStore().folderFor(
           'IPAdapterModelLoader',
-          'ipadapter_file'
-        )
+          'ipadapter_file',
+        ),
       ).toBeUndefined()
       expect(assetService.getWorkspaceLibraryModels).not.toHaveBeenCalled()
       expect(widget.options.values).toEqual(['release_ipadapter.safetensors'])
@@ -282,14 +281,14 @@ describe('model widgets on a deployment', () => {
         'nested/my_style.safetensors',
         'flux..v2.safetensors',
         '.hidden.safetensors',
-        'Upper_Case.SAFETENSORS'
+        'Upper_Case.SAFETENSORS',
       ])
       const widget = loraWidget()
       await libraryLoaded(widget)
 
       expect(widget.options.values).toEqual([
         'release.safetensors',
-        'Upper_Case.SAFETENSORS'
+        'Upper_Case.SAFETENSORS',
       ])
     })
 
@@ -304,29 +303,29 @@ describe('model widgets on a deployment', () => {
     it.for([
       {
         removal: 'its node is deleted',
-        remove: (node: LGraphNode) => node.graph?.remove(node)
+        remove: (node: LGraphNode) => node.graph?.remove(node),
       },
       {
         removal: 'its widget is removed',
         remove: (node: LGraphNode) => {
           const [widget] = node.widgets ?? []
           node.removeWidget(widget)
-        }
-      }
+        },
+      },
     ])(
       'stops reading the library for a loader once $removal',
       async ({ remove }) => {
         const graph = new LGraph()
         const loras = [
           loaderNode('LoraLoader', 'lora_name'),
-          loaderNode('LoraLoader', 'lora_name')
+          loaderNode('LoraLoader', 'lora_name'),
         ]
         const checkpoint = loaderNode('CheckpointLoaderSimple', 'ckpt_name')
         for (const node of [...loras, checkpoint]) graph.add(node)
         await Promise.all(
           vi
             .mocked(assetService.getWorkspaceLibraryModels)
-            .mock.results.map((result) => result.value)
+            .mock.results.map((result) => result.value),
         )
 
         remove(loras[0])
@@ -336,9 +335,9 @@ describe('model widgets on a deployment', () => {
         await nextTick()
 
         expect(
-          vi.mocked(assetService.getWorkspaceLibraryModels).mock.calls
+          vi.mocked(assetService.getWorkspaceLibraryModels).mock.calls,
         ).toEqual([['loras']])
-      }
+      },
     )
 
     it.for([
@@ -348,14 +347,14 @@ describe('model widgets on a deployment', () => {
           useAssetDownloadStore().lastCompletedDownload = {
             taskId: 'task-1',
             modelType: 'loras',
-            timestamp: 1
+            timestamp: 1,
           }
-        }
+        },
       },
       {
         change: 'the workspace changes',
-        apply: () => onWorkspace('ws-2')
-      }
+        apply: () => onWorkspace('ws-2'),
+      },
     ])(
       'keeps a loader deleted and added back in step with the library when $change',
       async ({ apply }) => {
@@ -373,9 +372,9 @@ describe('model widgets on a deployment', () => {
         await libraryAnswered()
 
         expect(syncPromotedComboHostOptions).toHaveBeenLastCalledWith(
-          graph.rootGraph
+          graph.rootGraph,
         )
-      }
+      },
     )
 
     it('adds one removal handler to a node however many library dropdowns come and go', () => {
@@ -387,7 +386,7 @@ describe('model widgets on a deployment', () => {
           node,
           'lora_name',
           [['release.safetensors'], {}],
-          app
+          app,
         )
         node.removeWidget(widget)
       }
@@ -400,7 +399,7 @@ describe('model widgets on a deployment', () => {
       vi.mocked(assetService.getWorkspaceLibraryModels).mockReturnValueOnce(
         new Promise((resolve) => {
           answer = resolve
-        })
+        }),
       )
       const widget = loraWidget()
       const inventory = getComboWidgetInventory(widget)
@@ -419,7 +418,7 @@ describe('model widgets on a deployment', () => {
       vi.mocked(assetService.getWorkspaceLibraryModels).mockReturnValueOnce(
         new Promise((resolve) => {
           answerA = resolve
-        })
+        }),
       )
       const widget = loraWidget()
 
@@ -431,7 +430,7 @@ describe('model widgets on a deployment', () => {
 
       expect(widget.options.values).toEqual([
         'release.safetensors',
-        'b_lora.safetensors'
+        'b_lora.safetensors',
       ])
     })
 
@@ -456,7 +455,7 @@ describe('model widgets on a deployment', () => {
       expect(widget.options.values).toEqual([
         'release.safetensors',
         'release_v2.safetensors',
-        'uploaded.safetensors'
+        'uploaded.safetensors',
       ])
     })
 
@@ -468,7 +467,7 @@ describe('model widgets on a deployment', () => {
       useAssetDownloadStore().lastCompletedDownload = {
         taskId: 'task-1',
         modelType: 'loras',
-        timestamp: 1
+        timestamp: 1,
       }
       await nextTick()
       await libraryAnswered()
@@ -486,19 +485,19 @@ describe('model widgets on a deployment', () => {
               name: 'imported.safetensors',
               tags: ['models', 'loras'],
               created_at: '2026-10-29T00:00:00Z',
-              updated_at: '2026-10-29T00:00:00Z'
+              updated_at: '2026-10-29T00:00:00Z',
             }),
-            { status: 200 }
-          )
+            { status: 200 },
+          ),
       },
       {
         answer: 'the import task is already complete (202)',
         response: () =>
           new Response(
             JSON.stringify({ task_id: 'task-1', status: 'completed' }),
-            { status: 202 }
-          )
-      }
+            { status: 202 },
+          ),
+      },
     ])(
       'reads the library again when an import finishes at once because $answer',
       async ({ response }) => {
@@ -509,15 +508,15 @@ describe('model widgets on a deployment', () => {
         vi.mocked(api.fetchApi).mockResolvedValueOnce(response())
         await assetService.uploadAssetAsync({
           source_url: 'https://civitai.com/api/download/models/1',
-          tags: ['models', 'loras']
+          tags: ['models', 'loras'],
         })
         await libraryAnswered()
 
         expect(widget.options.values).toEqual([
           'release.safetensors',
-          'imported.safetensors'
+          'imported.safetensors',
         ])
-      }
+      },
     )
 
     it('lets the newest read of the library win when an older one answers last', async () => {
@@ -526,7 +525,7 @@ describe('model widgets on a deployment', () => {
         answerOlder = resolve
       })
       vi.mocked(assetService.getWorkspaceLibraryModels).mockReturnValueOnce(
-        olderRead
+        olderRead,
       )
       const widget = loraWidget()
       library.set('loras', ['uploaded.safetensors'])
@@ -538,21 +537,21 @@ describe('model widgets on a deployment', () => {
 
       expect(widget.options.values).toEqual([
         'release.safetensors',
-        'uploaded.safetensors'
+        'uploaded.safetensors',
       ])
     })
 
     it('drops a deleted model from the dropdown once the deletion succeeds', async () => {
       library.set('loras', [
         'my_style_v2.safetensors',
-        'teammate_portrait.safetensors'
+        'teammate_portrait.safetensors',
       ])
       const widget = loraWidget()
       await libraryLoaded(widget)
       expect(widget.options.values).toContain('my_style_v2.safetensors')
 
       vi.mocked(api.fetchApi).mockResolvedValueOnce(
-        new Response(null, { status: 204 })
+        new Response(null, { status: 204 }),
       )
       library.set('loras', ['teammate_portrait.safetensors'])
       await assetService.deleteAsset('3f0b6c1e-0000-4000-8000-000000000001')
@@ -560,7 +559,7 @@ describe('model widgets on a deployment', () => {
 
       expect(widget.options.values).toEqual([
         'release.safetensors',
-        'teammate_portrait.safetensors'
+        'teammate_portrait.safetensors',
       ])
     })
 
@@ -568,19 +567,19 @@ describe('model widgets on a deployment', () => {
       {
         change: 'the workspace changes',
         expected: ['release.safetensors', 'newer.safetensors'],
-        apply: () => onWorkspace('ws-2')
+        apply: () => onWorkspace('ws-2'),
       },
       {
         change: 'the member signs out',
         expected: ['release.safetensors'],
-        apply: () => onWorkspace(null)
+        apply: () => onWorkspace(null),
       },
       {
         change: 'the flag turns off',
         expected: ['release.safetensors'],
         apply: () => {
           vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = false
-        }
+        },
       },
       {
         change: 'an upload reads the folder again',
@@ -589,23 +588,23 @@ describe('model widgets on a deployment', () => {
           useAssetDownloadStore().lastCompletedDownload = {
             taskId: 'task-1',
             modelType: 'loras',
-            timestamp: 1
+            timestamp: 1,
           }
-        }
-      }
+        },
+      },
     ])(
       'settles a missing-model wait when $change while the first read never answers',
       async ({ expected, apply }) => {
         vi.mocked(assetService.getWorkspaceLibraryModels).mockReturnValueOnce(
-          new Promise(() => {})
+          new Promise(() => {}),
         )
         const widget = loraWidget()
         const settled = libraryLoaded(widget)
         await expect(
           Promise.race([
             settled?.then(() => 'settled'),
-            nextTick(() => 'waiting')
-          ])
+            nextTick(() => 'waiting'),
+          ]),
         ).resolves.toBe('waiting')
 
         library.set('loras', ['newer.safetensors'])
@@ -614,7 +613,7 @@ describe('model widgets on a deployment', () => {
 
         expect(getComboWidgetInventory(widget)?.getStatus()).toBe('ready')
         expect(widget.options.values).toEqual(expected)
-      }
+      },
     )
 
     it('keeps a loader promoted out of a subgraph in step with the library', async () => {
@@ -622,10 +621,10 @@ describe('model widgets on a deployment', () => {
       vi.mocked(assetService.getWorkspaceLibraryModels).mockReturnValueOnce(
         new Promise((resolve) => {
           answer = resolve
-        })
+        }),
       )
       const promoted = promotedLoader(
-        createTestSubgraph({ inputs: [{ name: 'outer_lora', type: 'COMBO' }] })
+        createTestSubgraph({ inputs: [{ name: 'outer_lora', type: 'COMBO' }] }),
       )
       expect(promoted.options.values).toEqual(['release.safetensors'])
 
@@ -633,7 +632,7 @@ describe('model widgets on a deployment', () => {
       await libraryAnswered()
       expect(promoted.options.values).toEqual([
         'release.safetensors',
-        'my_style_v2.safetensors'
+        'my_style_v2.safetensors',
       ])
 
       vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = false
@@ -643,16 +642,16 @@ describe('model widgets on a deployment', () => {
 
     it('copies a library change to every promoted loader in one pass over the graph', async () => {
       const first = createTestSubgraph({
-        inputs: [{ name: 'outer_lora', type: 'COMBO' }]
+        inputs: [{ name: 'outer_lora', type: 'COMBO' }],
       })
       const promoted = [
         first,
         ...[1, 2].map(() =>
           createTestSubgraph({
             rootGraph: first.rootGraph,
-            inputs: [{ name: 'outer_lora', type: 'COMBO' }]
-          })
-        )
+            inputs: [{ name: 'outer_lora', type: 'COMBO' }],
+          }),
+        ),
       ].map(promotedLoader)
       await libraryAnswered()
       vi.mocked(syncPromotedComboHostOptions).mockClear()
@@ -661,25 +660,25 @@ describe('model widgets on a deployment', () => {
       useAssetDownloadStore().lastCompletedDownload = {
         taskId: 'task-1',
         modelType: 'loras',
-        timestamp: 1
+        timestamp: 1,
       }
       await nextTick()
       await libraryAnswered()
 
       expect(syncPromotedComboHostOptions).toHaveBeenCalledExactlyOnceWith(
-        first.rootGraph
+        first.rootGraph,
       )
       const withUpload = ['release.safetensors', 'uploaded.safetensors']
       expect(promoted.map((widget) => widget.options.values)).toEqual([
         withUpload,
         withUpload,
-        withUpload
+        withUpload,
       ])
     })
 
     it('keeps the Release models and reports when the library cannot be read', async () => {
       vi.mocked(assetService.getWorkspaceLibraryModels).mockRejectedValueOnce(
-        new Error('Server returned 500')
+        new Error('Server returned 500'),
       )
       const widget = loraWidget()
       await libraryLoaded(widget)
@@ -688,7 +687,7 @@ describe('model widgets on a deployment', () => {
       expect(getComboWidgetInventory(widget)?.getStatus()).toBe('error')
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'error_loading_library_models' })
+        expect.objectContaining({ errorType: 'error_loading_library_models' }),
       )
     })
   })

@@ -7,17 +7,17 @@ import { backHomeAction } from './backHome'
 
 const runtime = vi.hoisted(() => ({
   isCloud: false,
-  workspaceOrigin: 'https://app.comfy.org' as string | null
+  workspaceOrigin: 'https://app.comfy.org' as string | null,
 }))
 
 vi.mock(import('./types'), () => ({
   get isCloud() {
     return runtime.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyWorkspaceOrigin: () => runtime.workspaceOrigin
+  getComfyWorkspaceOrigin: () => runtime.workspaceOrigin,
 }))
 
 function setActiveWorkspace(id: string | null) {
@@ -32,7 +32,7 @@ afterEach(() => {
 describe('backHomeAction', () => {
   it.for([
     { place: 'a local build', isCloud: false },
-    { place: 'a cloud build', isCloud: true }
+    { place: 'a cloud build', isCloud: true },
   ])('asks Desktop to show Home from $place', ({ isCloud }) => {
     runtime.isCloud = isCloud
     const showHome = vi.fn()
@@ -47,7 +47,7 @@ describe('backHomeAction', () => {
 
   it.for([
     { place: 'a local build', isCloud: false },
-    { place: 'a cloud build', isCloud: true }
+    { place: 'a cloud build', isCloud: true },
   ])(
     'offers nothing in $place of a Desktop that cannot show Home',
     ({ isCloud }) => {
@@ -55,7 +55,7 @@ describe('backHomeAction', () => {
       vi.stubGlobal('__comfyDesktop2', {})
 
       expect(backHomeAction()).toBeUndefined()
-    }
+    },
   )
 
   function workspaceTab(href: () => string) {
@@ -65,10 +65,10 @@ describe('backHomeAction', () => {
         get href() {
           return href()
         },
-        replace
+        replace,
       },
       focus: vi.fn(),
-      postMessage: vi.fn()
+      postMessage: vi.fn(),
     }
     return { tab, replace }
   }
@@ -137,7 +137,7 @@ describe('backHomeAction', () => {
 
     expect(tab.postMessage).toHaveBeenCalledExactlyOnceWith(
       { type: 'comfy:show-workspace', workspace: 'ws_team-2' },
-      'https://app.comfy.org'
+      'https://app.comfy.org',
     )
   })
 
@@ -163,7 +163,7 @@ describe('backHomeAction', () => {
 
     expect(assign).toHaveBeenCalledOnce()
     expect(new URL(String(assign.mock.calls[0][0])).origin).toBe(
-      'https://app.comfy.org'
+      'https://app.comfy.org',
     )
   })
 

@@ -23,7 +23,7 @@ const SIGN: Record<HandleId, Vec2> = {
   s: { x: 0, y: 1 },
   sw: { x: -1, y: 1 },
   w: { x: -1, y: 0 },
-  rotate: { x: 0, y: -1 }
+  rotate: { x: 0, y: -1 },
 }
 
 const OPP: Record<HandleId, HandleId> = {
@@ -35,7 +35,7 @@ const OPP: Record<HandleId, HandleId> = {
   s: 'n',
   sw: 'ne',
   w: 'e',
-  rotate: 'rotate'
+  rotate: 'rotate',
 }
 
 function rot(p: Vec2, a: number): Vec2 {
@@ -72,7 +72,7 @@ export function toLocalFrame(t: Transform, pt: Vec2): Vec2 {
 export function hitHandle(
   t: Transform,
   pt: Vec2,
-  tol: number
+  tol: number,
 ): HandleId | null {
   const order: HandleId[] = [
     'rotate',
@@ -83,7 +83,7 @@ export function hitHandle(
     'n',
     'e',
     's',
-    'w'
+    'w',
   ]
   for (const h of order) {
     const hp = handlePos(t, h)
@@ -106,7 +106,7 @@ export function applyResize(
   h: HandleId,
   pt: Vec2,
   minSize = 1,
-  keepAspect = false
+  keepAspect = false,
 ): Transform {
   if (h === 'rotate') return t
   const anchor = handlePos(t, OPP[h])
@@ -122,7 +122,7 @@ export function applyResize(
   const oc = center(t)
   const ocRel = {
     x: (oc.x - anchor.x) * ex.x + (oc.y - anchor.y) * ex.y,
-    y: (oc.x - anchor.x) * ey.x + (oc.y - anchor.y) * ey.y
+    y: (oc.x - anchor.x) * ey.x + (oc.y - anchor.y) * ey.y,
   }
 
   if (keepAspect && t.w > 0 && t.h > 0) {
@@ -143,14 +143,14 @@ export function applyResize(
     const newH = t.h * s
     const nc = {
       x: anchor.x + ex.x * relX + ey.x * relY,
-      y: anchor.y + ex.y * relX + ey.y * relY
+      y: anchor.y + ex.y * relX + ey.y * relY,
     }
     return {
       x: nc.x - newW / 2,
       y: nc.y - newH / 2,
       w: newW,
       h: newH,
-      rotation: t.rotation
+      rotation: t.rotation,
     }
   }
 
@@ -162,14 +162,14 @@ export function applyResize(
 
   const nc = {
     x: anchor.x + ex.x * relX + ey.x * relY,
-    y: anchor.y + ex.y * relX + ey.y * relY
+    y: anchor.y + ex.y * relX + ey.y * relY,
   }
   return {
     x: nc.x - newW / 2,
     y: nc.y - newH / 2,
     w: newW,
     h: newH,
-    rotation: t.rotation
+    rotation: t.rotation,
   }
 }
 
@@ -183,7 +183,7 @@ export function applyRotate(
   baseRotation: number,
   grabAngle: number,
   pt: Vec2,
-  snap = 0
+  snap = 0,
 ): Transform {
   let rotation = baseRotation + (angleTo(t, pt) - grabAngle)
   if (snap > 0) rotation = Math.round(rotation / snap) * snap
@@ -211,12 +211,12 @@ export function unionBounds(boxes: Transform[]): Transform {
 export function scaleAround(
   t: Transform,
   anchor: Vec2,
-  scale: number
+  scale: number,
 ): Transform {
   const c = center(t)
   const nc = {
     x: anchor.x + (c.x - anchor.x) * scale,
-    y: anchor.y + (c.y - anchor.y) * scale
+    y: anchor.y + (c.y - anchor.y) * scale,
   }
   const w = t.w * scale
   const h = t.h * scale
@@ -226,7 +226,7 @@ export function scaleAround(
 export function rotateAround(
   t: Transform,
   pivot: Vec2,
-  theta: number
+  theta: number,
 ): Transform {
   const c = center(t)
   const cos = Math.cos(theta)
@@ -235,14 +235,14 @@ export function rotateAround(
   const dy = c.y - pivot.y
   const nc = {
     x: pivot.x + dx * cos - dy * sin,
-    y: pivot.y + dx * sin + dy * cos
+    y: pivot.y + dx * sin + dy * cos,
   }
   return {
     x: nc.x - t.w / 2,
     y: nc.y - t.h / 2,
     w: t.w,
     h: t.h,
-    rotation: t.rotation + theta
+    rotation: t.rotation + theta,
   }
 }
 
@@ -250,7 +250,7 @@ export function groupResize(
   gizmo: Transform,
   handle: HandleId,
   pt: Vec2,
-  minSize = 1
+  minSize = 1,
 ): { gizmo: Transform; anchor: Vec2; scale: number } {
   const next = applyResize(gizmo, handle, pt, minSize, true)
   const anchor = handlePos(gizmo, OPP[handle])
@@ -261,7 +261,7 @@ export function groupResize(
 export function alignedTo(
   rotation: number,
   frameRotation: number,
-  eps = 1e-6
+  eps = 1e-6,
 ): boolean {
   const k = (rotation - frameRotation) / (Math.PI / 2)
   return Math.abs(k - Math.round(k)) < eps
@@ -271,7 +271,7 @@ export function groupScale(
   gizmo: Transform,
   handle: HandleId,
   pt: Vec2,
-  minSize = 1
+  minSize = 1,
 ): { gizmo: Transform; anchor: Vec2; sx: number; sy: number } {
   const next = applyResize(gizmo, handle, pt, minSize, false)
   const anchor = handlePos(gizmo, OPP[handle])
@@ -285,7 +285,7 @@ export function scaleAroundFrame(
   anchor: Vec2,
   frameRotation: number,
   sx: number,
-  sy: number
+  sy: number,
 ): Transform {
   const c = center(t)
   const cos = Math.cos(frameRotation)
@@ -296,7 +296,7 @@ export function scaleAroundFrame(
   const fy = (-dx * sin + dy * cos) * sy
   const nc = {
     x: anchor.x + fx * cos - fy * sin,
-    y: anchor.y + fx * sin + fy * cos
+    y: anchor.y + fx * sin + fy * cos,
   }
   const swap =
     Math.round((t.rotation - frameRotation) / (Math.PI / 2)) % 2 !== 0

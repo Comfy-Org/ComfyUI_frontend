@@ -51,7 +51,7 @@ interface ResolverInternals {
     auth: unknown,
     provider: unknown,
     authType: unknown,
-    eventId?: string
+    eventId?: string,
   ): Promise<unknown>
 }
 
@@ -117,7 +117,7 @@ function stopPolling(attempt: WatchedAttempt): void {
 
 function deliver(
   original: AuthEventManagerLike['onEvent'],
-  event: AuthEventLike
+  event: AuthEventLike,
 ): boolean {
   const attempt =
     event.type === 'signInViaPopup' && typeof event.eventId === 'string'
@@ -150,7 +150,7 @@ function shouldDiscard(attempt: WatchedAttempt): boolean {
 function watchWindow(
   attempt: WatchedAttempt,
   eventId: string,
-  popup: PopupWindowLike
+  popup: PopupWindowLike,
 ): void {
   stopPolling(attempt)
   if (attempt.eventId) attemptsByEventId.delete(attempt.eventId)
@@ -182,7 +182,7 @@ function watchingResolver(Base: ResolverClass): ResolverClass {
       auth: unknown,
       provider: unknown,
       authType: unknown,
-      eventId?: string
+      eventId?: string,
     ): Promise<unknown> {
       const popup = await super._openPopup(auth, provider, authType, eventId)
       const attempt = isObject(provider)
@@ -215,7 +215,7 @@ export const watchedPopupRedirectResolver: PopupRedirectResolver =
 export async function runWatchedPopup<T>(
   provider: object,
   signIn: () => Promise<T>,
-  callbacks: PopupWatchCallbacks
+  callbacks: PopupWatchCallbacks,
 ): Promise<T> {
   const attempt: WatchedAttempt = { callbacks, abandoned: false }
   attemptsByProvider.set(provider, attempt)

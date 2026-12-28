@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 import type { InputGroupAddonVariants } from './inputGroup.variants'
 import { inputGroupAddonVariants } from './inputGroup.variants'

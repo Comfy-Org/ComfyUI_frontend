@@ -1,5 +1,4 @@
 import { computed, readonly, ref, shallowRef } from 'vue'
-
 import { z } from 'zod'
 
 import type {
@@ -7,7 +6,7 @@ import type {
   DesktopHostAuthState,
   DesktopHostBillingHandoff,
   DesktopHostBillingIntent,
-  DesktopHostBillingReceiver
+  DesktopHostBillingReceiver,
 } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 
 interface DesktopHostUser {
@@ -60,7 +59,7 @@ function apply(state: DesktopHostAuthState): void {
 
 /** The Desktop account signed in to this view, or null. */
 export const desktopHostUser = computed(() =>
-  session.value.status === 'signed_in' ? session.value.user : null
+  session.value.status === 'signed_in' ? session.value.user : null,
 )
 
 /** True while Desktop shares its session with this view, signed in or not. */
@@ -85,7 +84,7 @@ export function isDesktopHostSignedIn(): boolean {
  */
 export async function startDesktopHostSession(
   hostBridge: DesktopHostAuthBridge,
-  { reportsSignInFailures = false }: { reportsSignInFailures?: boolean } = {}
+  { reportsSignInFailures = false }: { reportsSignInFailures?: boolean } = {},
 ): Promise<void> {
   stopDesktopHostSession()
   bridge = hostBridge
@@ -120,10 +119,10 @@ export function stopDesktopHostSession(): void {
  * scoped to exactly that workspace. This is the API-node credential.
  */
 export function desktopHostWorkspaceToken(
-  workspaceId: string
+  workspaceId: string,
 ): Promise<string | undefined> {
   return fetchToken((current) => current.getWorkspaceToken(workspaceId), {
-    tracksRecovery: true
+    tracksRecovery: true,
   })
 }
 
@@ -133,17 +132,17 @@ export function desktopHostWorkspaceToken(
  * Desktop has none or its build cannot mint one.
  */
 export function desktopHostPartnerNodeToken(
-  workspaceId: string
+  workspaceId: string,
 ): Promise<string | undefined> {
   return fetchToken(
     async (current) =>
-      (await current.getPartnerNodeToken?.(workspaceId)) ?? null
+      (await current.getPartnerNodeToken?.(workspaceId)) ?? null,
   )
 }
 
 async function fetchToken(
   read: (current: DesktopHostAuthBridge) => Promise<string | null>,
-  { tracksRecovery = false }: { tracksRecovery?: boolean } = {}
+  { tracksRecovery = false }: { tracksRecovery?: boolean } = {},
 ): Promise<string | undefined> {
   const current = bridge
   if (!current || session.value.status !== 'signed_in') return undefined
@@ -180,15 +179,15 @@ export async function requestDesktopHostSignOut(): Promise<boolean> {
 const zDesktopHostBillingHandoff = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('issued'),
-    entryUrl: z.url({ protocol: /^https$/ })
+    entryUrl: z.url({ protocol: /^https$/ }),
   }),
   z.object({ status: z.literal('sign_in_again') }),
   z.object({
     status: z.literal('refused'),
     code: z.string().optional(),
-    message: z.string().optional()
+    message: z.string().optional(),
   }),
-  z.object({ status: z.literal('disabled') })
+  z.object({ status: z.literal('disabled') }),
 ])
 
 const UNEXPLAINED_REFUSAL: DesktopHostBillingHandoff = { status: 'refused' }
@@ -215,7 +214,7 @@ export async function issueDesktopHostBillingHandoff(
   workspaceId: string,
   receiver: DesktopHostBillingReceiver,
   intent?: DesktopHostBillingIntent,
-  amountCents?: number
+  amountCents?: number,
 ): Promise<DesktopHostBillingHandoff> {
   const current = bridge
   if (!current?.issueBillingHandoff || !isDesktopHostSignedIn())
@@ -228,11 +227,11 @@ export async function issueDesktopHostBillingHandoff(
           workspaceId,
           receiver,
           intent,
-          amountCents
-        )
+          amountCents,
+        ),
       )
       .catch(() => UNEXPLAINED_REFUSAL),
-    deadline.refusal
+    deadline.refusal,
   ]).finally(deadline.cancel)
   const parsed = zDesktopHostBillingHandoff.safeParse(answer)
   return parsed.success ? parsed.data : UNEXPLAINED_REFUSAL
@@ -248,7 +247,7 @@ export function canDesktopHostSwitchWorkspace(): boolean {
  * consent. Resolves true once the session is on that workspace.
  */
 export async function requestDesktopHostWorkspaceSwitch(
-  workspaceId: string
+  workspaceId: string,
 ): Promise<boolean> {
   const current = bridge
   if (!current?.switchWorkspace || !isDesktopHostSignedIn()) return false

@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { jobOutputInsertionCases } from '@e2e/fixtures/data/jobOutputInsertion'
 import { expectNoErrorUiAfterVerification } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { jobOutputInsertionTest as test } from '@e2e/fixtures/jobOutputInsertionFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Job output insertion',
@@ -18,7 +17,7 @@ test.describe(
       const panel = new PropertiesPanel(comfyPage.page)
       await panel.open(comfyPage.actionbar.propertiesButton)
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
       await expect(panel.errorsTab).toBeHidden()
       await comfyPage.queuePanel.open()
@@ -26,7 +25,7 @@ test.describe(
 
     for (const scenario of jobOutputInsertionCases) {
       test(`does not surface errors when inserting the owned ${scenario.mediaKind} job asset`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const panel = new PropertiesPanel(comfyPage.page)
         await expect(panel.root).toBeVisible()
@@ -39,12 +38,12 @@ test.describe(
           .poll(
             async () =>
               (await comfyPage.nodeOps.getNodeRefsByType(scenario.nodeType))
-                .length
+                .length,
           )
           .toBe(initialLoaderCount + 1)
 
         await expectNoErrorUiAfterVerification(comfyPage, panel)
       })
     }
-  }
+  },
 )

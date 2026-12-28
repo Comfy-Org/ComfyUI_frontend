@@ -8,9 +8,9 @@ describe('detectNodeTypeFromFilename', () => {
     (filename) => {
       expect(detectNodeTypeFromFilename(filename)).toEqual({
         nodeType: 'LoadImage',
-        widgetName: 'image'
+        widgetName: 'image',
       })
-    }
+    },
   )
 
   it('has no loader for 3D files', () => {

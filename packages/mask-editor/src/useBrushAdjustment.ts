@@ -62,8 +62,9 @@ export function useBrushAdjustment(initialSettings?: {
       1,
       Math.min(
         500,
-        initialBrushSize.value + (finalDeltaX / 35) * brushAdjustmentSpeed.value
-      )
+        initialBrushSize.value +
+          (finalDeltaX / 35) * brushAdjustmentSpeed.value,
+      ),
     )
 
     const newHardness = Math.max(
@@ -71,8 +72,8 @@ export function useBrushAdjustment(initialSettings?: {
       Math.min(
         1,
         initialBrushHardness.value -
-          (finalDeltaY / 4000) * brushAdjustmentSpeed.value
-      )
+          (finalDeltaY / 4000) * brushAdjustmentSpeed.value,
+      ),
     )
 
     store.setBrushSize(newSize)

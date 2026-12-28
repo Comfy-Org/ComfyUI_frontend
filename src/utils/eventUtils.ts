@@ -9,7 +9,7 @@ export interface DroppedFile {
 export function getDroppedUri(dataTransfer: DataTransfer): string | undefined {
   const validTypes = ['text/uri-list', 'text/x-moz-url']
   const match = [...dataTransfer.types].find((type) =>
-    validTypes.includes(type)
+    validTypes.includes(type),
   )
   return match && dataTransfer.getData(match).split('\n')[0]
 }
@@ -39,14 +39,14 @@ export function fileNameFromUri(uri: string): string {
 function sourceFileName(
   { name, ref }: DroppedFile,
   uri: string,
-  responseUrl: string
+  responseUrl: string,
 ): string {
   const resolvedUrl = new URL(responseUrl || uri, 'http://localhost')
   const named = [
     resolvedUrl.searchParams.get('filename'),
     ref,
     decodedBasename(resolvedUrl.pathname),
-    name
+    name,
   ].find((candidate) => candidate && /\.[a-z0-9]{1,8}$/i.test(candidate))
   return named || name
 }
@@ -63,11 +63,11 @@ export interface OversizedDrop {
 
 export function fetchDroppedFile(
   asset: DroppedFile,
-  options?: FetchDroppedFileOptions & { maxBytes?: never }
+  options?: FetchDroppedFileOptions & { maxBytes?: never },
 ): Promise<File | undefined>
 export function fetchDroppedFile(
   asset: DroppedFile,
-  options: FetchDroppedFileOptions & { maxBytes: number }
+  options: FetchDroppedFileOptions & { maxBytes: number },
 ): Promise<File | OversizedDrop | undefined>
 export async function fetchDroppedFile(
   asset: DroppedFile,
@@ -75,8 +75,8 @@ export async function fetchDroppedFile(
     signal,
     nameFromSource = false,
     inferJsonType = false,
-    maxBytes
-  }: FetchDroppedFileOptions & { maxBytes?: number } = {}
+    maxBytes,
+  }: FetchDroppedFileOptions & { maxBytes?: number } = {},
 ): Promise<File | OversizedDrop | undefined> {
   const { name, uri } = asset
   if (!uri) return undefined

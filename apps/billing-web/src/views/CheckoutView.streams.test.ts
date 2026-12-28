@@ -1,16 +1,15 @@
-import { datadogRum } from '@datadog/browser-rum'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { defineComponent, h, ref } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-
-import type { BillingStatusResponse } from '@comfyorg/ingest-types'
 import type { BillingSession } from '@comfyorg/account-core/billing'
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import {
   BILLING_CLIENT_KEY,
-  disposeBillingClient
+  disposeBillingClient,
 } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import type { BillingStatusResponse } from '@comfyorg/ingest-types'
+import { datadogRum } from '@datadog/browser-rum'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { defineComponent, h, ref } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
@@ -24,13 +23,13 @@ vi.mock(import('@datadog/browser-rum'))
 
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
-  CLOUD_BASE_URL: 'https://testcloud.comfy.org'
+  CLOUD_BASE_URL: 'https://testcloud.comfy.org',
 }))
 
 vi.mock(import('@/config/stripeKey'), () => ({
   awaitBillingWebStripeKey: () => Promise.resolve('pk_test_example'),
   useBillingWebStripeKey: () => ref('pk_test_example'),
-  billingWebStripeKey: () => 'pk_test_example'
+  billingWebStripeKey: () => 'pk_test_example',
 }))
 
 vi.mock(import('@/session/billingWebSession'), async () => {
@@ -40,26 +39,26 @@ vi.mock(import('@/session/billingWebSession'), async () => {
       phase: computed(() => 'signed-out' as const),
       user: computed(() => null),
       session: computed(() => undefined),
-      failure: computed(() => undefined)
-    })
+      failure: computed(() => undefined),
+    }),
   }
 })
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
   boundWorkspaceId: () => undefined,
-  bindEntryWorkspace: () => false
+  bindEntryWorkspace: () => false,
 }))
 
 vi.mock(import('@/session/stripeChallengePort'), () => ({
   createDeferredStripeChallengePort: () => ({
     handleNextAction: async () => ({}),
-    leavesPage: () => Promise.resolve(true)
-  })
+    leavesPage: () => Promise.resolve(true),
+  }),
 }))
 
 let reportConfirm: (
   confirmationToken: string,
-  methodType: string
+  methodType: string,
 ) => void = () => {}
 
 const PaymentFormStub = defineComponent({
@@ -67,7 +66,7 @@ const PaymentFormStub = defineComponent({
   props: {
     submitLabel: { type: String, default: '' },
     canSubmit: { type: Boolean, default: true },
-    isLoading: { type: Boolean, default: false }
+    isLoading: { type: Boolean, default: false },
   },
   emits: ['confirm', 'phase'],
   setup(props, { emit }) {
@@ -76,9 +75,9 @@ const PaymentFormStub = defineComponent({
       h(
         'button',
         { type: 'submit', disabled: !props.canSubmit || props.isLoading },
-        props.submitLabel
+        props.submitLabel,
       )
-  }
+  },
 })
 
 const CREDENTIAL: AccountCredential = {
@@ -87,7 +86,7 @@ const CREDENTIAL: AccountCredential = {
   expiresAt: Date.now() + 3_600_000,
   uid: 'uid-1',
   workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
-  role: 'owner'
+  role: 'owner',
 }
 
 function authenticatedSession(): BillingSession {
@@ -95,15 +94,15 @@ function authenticatedSession(): BillingSession {
     getSnapshot: () => ({
       phase: 'authenticated',
       user: { uid: 'uid-1', getIdToken: async () => 'id-token' },
-      session: CREDENTIAL
+      session: CREDENTIAL,
     }),
     subscribe: () => () => {},
     ensureFresh: vi.fn(),
-    remint: vi.fn()
+    remint: vi.fn(),
   }
   vi.mocked(session.ensureFresh).mockResolvedValue({
     status: 'ok',
-    session: CREDENTIAL
+    session: CREDENTIAL,
   })
   return session
 }
@@ -129,23 +128,23 @@ function stubBillingRoutes() {
       occupied_seats: 1,
       scheduled_change: null,
       next_charge: null,
-      team_credit_stop: null
+      team_credit_stop: null,
     } satisfies BillingStatusResponse,
     '/api/billing/preview-subscribe': previewOf({
       quote_id: 'q_1',
       quote_version: 3,
       amount_due_cents: 2800,
-      currency: 'usd'
+      currency: 'usd',
     }),
     '/api/billing/subscribe': {
       billing_op_id: 'op_1',
-      status: 'pending_payment'
+      status: 'pending_payment',
     },
     '/api/billing/ops/op_1': {
       id: 'op_1',
       started_at: '2026-09-14T00:00:00.000Z',
-      status: 'succeeded'
-    }
+      status: 'succeeded',
+    },
   }
   vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
     const url = String(input)
@@ -155,7 +154,7 @@ function stubBillingRoutes() {
     const body = answers[pathname]
     return new Response(JSON.stringify(body ?? {}), {
       status: body === undefined ? 404 : 200,
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' },
     })
   })
   return answerPoll
@@ -164,7 +163,7 @@ function stubBillingRoutes() {
 const FAMILIES = [
   'billing.checkout.',
   'billing.subscription_checkout.',
-  'billing.operation.'
+  'billing.operation.',
 ]
 
 /** Everything a Pay reports: the journey, the attempt and the SDK stream, in the order RUM got it. */
@@ -172,14 +171,14 @@ function reported() {
   return vi
     .mocked(datadogRum.addAction)
     .mock.calls.filter(([name]) =>
-      FAMILIES.some((family) => name.startsWith(family))
+      FAMILIES.some((family) => name.startsWith(family)),
     )
     .map(([name, context]) => ({
       name,
       billingOpId:
         context !== undefined && 'billing_op_id' in context
           ? context.billing_op_id
-          : undefined
+          : undefined,
     }))
 }
 
@@ -194,7 +193,7 @@ describe('the embedded checkout journey beside the attempt and the SDK stream', 
   it('orders one successful Pay across all three, joined by the operation it issued', async () => {
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
     const answerPoll = stubBillingRoutes()
     const path =
@@ -202,7 +201,7 @@ describe('the embedded checkout journey beside the attempt and the SDK stream', 
     recordBillingEntry(parseBillingEntry(path))
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/v1/checkout', component: CheckoutView }]
+      routes: [{ path: '/v1/checkout', component: CheckoutView }],
     })
     client = createBillingWebClient(authenticatedSession())
     await router.push(path)
@@ -212,29 +211,29 @@ describe('the embedded checkout journey beside the attempt and the SDK stream', 
         plugins: [createBillingI18n(), router],
         provide: {
           [BILLING_CLIENT_KEY]: client,
-          [WORKSPACE_INVITES_KEY]: client.invites
+          [WORKSPACE_INVITES_KEY]: client.invites,
         },
-        stubs: { CheckoutPaymentForm: PaymentFormStub }
-      }
+        stubs: { CheckoutPaymentForm: PaymentFormStub },
+      },
     })
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Pay and subscribe' })
-      ).toBeEnabled()
+        screen.getByRole('button', { name: 'Pay and subscribe' }),
+      ).toBeEnabled(),
     )
 
     reportConfirm('ctoken_1', 'card')
 
     await waitFor(() =>
       expect(reported().map(({ name }) => name)).toContain(
-        'billing.checkout.operation_linked'
-      )
+        'billing.checkout.operation_linked',
+      ),
     )
     answerPoll()
     await waitFor(() =>
       expect(reported().map(({ name }) => name)).toContain(
-        'billing.subscription_checkout.succeeded'
-      )
+        'billing.subscription_checkout.succeeded',
+      ),
     )
 
     expect(reported()).toEqual([
@@ -248,7 +247,7 @@ describe('the embedded checkout journey beside the attempt and the SDK stream', 
       { name: 'billing.checkout.operation_linked', billingOpId: 'op_1' },
       { name: 'billing.operation.succeeded', billingOpId: 'op_1' },
       { name: 'billing.checkout.ended', billingOpId: 'op_1' },
-      { name: 'billing.subscription_checkout.succeeded', billingOpId: 'op_1' }
+      { name: 'billing.subscription_checkout.succeeded', billingOpId: 'op_1' },
     ])
   })
 })

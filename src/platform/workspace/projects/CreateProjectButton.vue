@@ -11,13 +11,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-
 import { isCloud } from '@/platform/distribution/types'
-import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const projectsStore = useProjectsStore()
@@ -29,6 +28,6 @@ watch(
   () => {
     if (isCloud) void projectsStore.load()
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

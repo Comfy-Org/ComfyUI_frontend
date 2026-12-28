@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -5,37 +6,38 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope } from 'vue'
-import { useCopy } from './useCopy'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   copyToCanvasClipboard,
   discardCanvasCopy,
   forgetCanvasCopy,
-  isCurrentCanvasCopy
+  isCurrentCanvasCopy,
 } from '@/core/graph/clipboard/canvasClipboard'
-import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   CANVAS_CLIPBOARD_ID_KEY,
   CANVAS_CLIPBOARD_KEY,
-  readClipboardStorage
+  readClipboardStorage,
 } from '@/core/graph/clipboard/clipboardStorage'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
-import { fromPartial } from '@total-typescript/shoehorn'
+
+import { useCopy } from './useCopy'
 
 const copyMocks = {
   canvas: {
-    selectedItems: new Set<object>([{}])
-  }
+    selectedItems: new Set<object>([{}]),
+  },
 }
 
 vi.mock(import('@/core/graph/clipboard/graphTransfer'), { spy: true })
@@ -51,7 +53,7 @@ function mountCopy(): void {
 function dispatchCopy(target: EventTarget = document): DataTransfer {
   const dataTransfer = new DataTransfer()
   target.dispatchEvent(
-    new ClipboardEvent('copy', { clipboardData: dataTransfer, bubbles: true })
+    new ClipboardEvent('copy', { clipboardData: dataTransfer, bubbles: true }),
   )
 
   return dataTransfer
@@ -94,7 +96,7 @@ function readClipboardPayload(dataTransfer: DataTransfer): unknown {
 
   const base64Data = html.slice(
     releasedHtmlPrefix.length,
-    -releasedHtmlSuffix.length
+    -releasedHtmlSuffix.length,
   )
   const bytes = Uint8Array.from(atob(base64Data), (char) => char.charCodeAt(0))
   return JSON.parse(new TextDecoder().decode(bytes))
@@ -117,8 +119,8 @@ describe('useCopy', () => {
           throw new Error('Clipboard refused')
         })
         return data
-      }
-    }
+      },
+    },
   ])(
     'reports complete copy refusal when system clipboard data is $name',
     ({ data }) => {
@@ -127,16 +129,16 @@ describe('useCopy', () => {
       })
 
       document.dispatchEvent(
-        new ClipboardEvent('copy', { clipboardData: data() })
+        new ClipboardEvent('copy', { clipboardData: data() }),
       )
 
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'error',
-          description: 'Failed to copy to clipboard'
-        })
+          description: 'Failed to copy to clipboard',
+        }),
       )
-    }
+    },
   )
 
   it('reports serialization refusal without replacing either clipboard', () => {
@@ -161,8 +163,8 @@ describe('useCopy', () => {
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'error',
-        description: 'Failed to copy to clipboard'
-      })
+        description: 'Failed to copy to clipboard',
+      }),
     )
   })
 
@@ -181,19 +183,19 @@ describe('useCopy', () => {
           type: 'Subgraph',
           title: 'Large Subgraph',
           localized_name: '이미지 그룹 图像 🎨',
-          payload: 'x'.repeat(multiChunkPayloadLength)
-        }
+          payload: 'x'.repeat(multiChunkPayloadLength),
+        },
       ],
       groups: [{ title: '预处理组 🔧' }],
       reroutes: [],
       links: [],
-      subgraphs: []
+      subgraphs: [],
     })
 
     const dataTransfer = copySerializedData(serializedData)
 
     expect(readClipboardPayload(dataTransfer)).toMatchObject(
-      JSON.parse(serializedData)
+      JSON.parse(serializedData),
     )
   })
 
@@ -201,8 +203,8 @@ describe('useCopy', () => {
     { methods: ['setItem'], fault: 'QuotaExceededError' },
     {
       methods: ['getItem', 'setItem', 'removeItem'],
-      fault: 'SecurityError'
-    }
+      fault: 'SecurityError',
+    },
   ] satisfies {
     methods: ('getItem' | 'setItem' | 'removeItem')[]
     fault: string
@@ -213,7 +215,7 @@ describe('useCopy', () => {
       const node = createTestNode(graph)
       const canvas = createTestCanvas(
         graph,
-        createMockCanvasRenderingContext2D()
+        createMockCanvasRenderingContext2D(),
       )
       onTestFinished(() => canvas.unbindEvents())
       canvas.selectItems([node])
@@ -221,19 +223,19 @@ describe('useCopy', () => {
       const spies = methods.map((method) =>
         vi.spyOn(localStorage, method).mockImplementation(() => {
           throw new DOMException('Storage unavailable', fault)
-        })
+        }),
       )
 
       try {
         const dataTransfer = dispatchCopy()
 
         expect(readClipboardPayload(dataTransfer)).toMatchObject({
-          nodes: [{ id: Number(node.id), type: node.type }]
+          nodes: [{ id: Number(node.id), type: node.type }],
         })
       } finally {
         for (const spy of spies) spy.mockRestore()
       }
-    }
+    },
   )
 
   describe('copy on a target the canvas ignores', () => {
@@ -252,7 +254,7 @@ describe('useCopy', () => {
     }
 
     function copyNodeFromContextMenu(
-      serializedData: string = contextMenuNode
+      serializedData: string = contextMenuNode,
     ): void {
       writeCanvasClipboard(serializedData)
     }
@@ -271,21 +273,21 @@ describe('useCopy', () => {
         writeSlot: copyNodeWithKeyboard,
         selection: 'selected document text',
         selectedCharacters: 'Transcript'.length,
-        slotAfter: null
+        slotAfter: null,
       },
       {
         slot: 'a keyboard node copy',
         writeSlot: copyNodeWithKeyboard,
         selection: 'a collapsed caret',
         selectedCharacters: 0,
-        slotAfter: expect.objectContaining({ nodes: [{ type: 'LoadImage' }] })
+        slotAfter: expect.objectContaining({ nodes: [{ type: 'LoadImage' }] }),
       },
       {
         slot: 'a context-menu copy',
         writeSlot: () => copyNodeFromContextMenu(),
         selection: 'selected document text',
         selectedCharacters: 'Transcript'.length,
-        slotAfter: { nodes: [{ type: 'SaveImage' }] }
+        slotAfter: { nodes: [{ type: 'SaveImage' }] },
       },
       {
         slot: 'a context-menu copy after a keyboard node copy',
@@ -295,7 +297,7 @@ describe('useCopy', () => {
         },
         selection: 'selected document text',
         selectedCharacters: 'Transcript'.length,
-        slotAfter: { nodes: [{ type: 'SaveImage' }] }
+        slotAfter: { nodes: [{ type: 'SaveImage' }] },
       },
       {
         slot: 'an equal context-menu copy after a keyboard node copy',
@@ -305,8 +307,8 @@ describe('useCopy', () => {
         },
         selection: 'selected document text',
         selectedCharacters: 'Transcript'.length,
-        slotAfter: expect.objectContaining({ nodes: [{ type: 'LoadImage' }] })
-      }
+        slotAfter: expect.objectContaining({ nodes: [{ type: 'LoadImage' }] }),
+      },
     ])(
       'with $selection after $slot leaves the canvas clipboard slot as $slotAfter',
       ({ writeSlot, selectedCharacters, slotAfter }) => {
@@ -322,14 +324,14 @@ describe('useCopy', () => {
         expect(JSON.parse(readClipboardStorage() ?? 'null')).toEqual(slotAfter)
         expect(dataTransfer.getData('text/html')).toBe('')
         expect(serializeItems).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
       {
         name: 'the keyboard copy',
         laterCopy: () => {},
-        slotAfter: null
+        slotAfter: null,
       },
       {
         name: 'a later equal context-menu copy',
@@ -338,15 +340,15 @@ describe('useCopy', () => {
           assert.exists(canvas)
           copyToCanvasClipboard(canvas)
         },
-        slotAfter: expect.objectContaining({ nodes: [{ type: 'LoadImage' }] })
+        slotAfter: expect.objectContaining({ nodes: [{ type: 'LoadImage' }] }),
       },
       {
         name: 'a later unstamped copy from another tab',
         laterCopy: () => {
           localStorage.setItem(CANVAS_CLIPBOARD_KEY, contextMenuNode)
         },
-        slotAfter: { nodes: [{ type: 'SaveImage' }] }
-      }
+        slotAfter: { nodes: [{ type: 'SaveImage' }] },
+      },
     ])(
       'keeps ownership of $name when invalidation writes fail',
       ({ laterCopy, slotAfter }) => {
@@ -370,7 +372,7 @@ describe('useCopy', () => {
         dispatchCopy(input)
 
         expect(JSON.parse(readClipboardStorage() ?? 'null')).toEqual(slotAfter)
-      }
+      },
     )
 
     it('preserves another tab copy interleaved with the payload write', () => {
@@ -459,8 +461,8 @@ describe('useCopy', () => {
       {
         name: 'search input',
         make: () =>
-          Object.assign(document.createElement('input'), { type: 'search' })
-      }
+          Object.assign(document.createElement('input'), { type: 'search' }),
+      },
     ])(
       'clears a keyboard node copy after copying selected $name text',
       ({ make }) => {
@@ -473,7 +475,7 @@ describe('useCopy', () => {
         dispatchCopy(input)
 
         expect(readClipboardStorage()).toBeNull()
-      }
+      },
     )
   })
 })

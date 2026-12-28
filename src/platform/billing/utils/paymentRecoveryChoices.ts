@@ -11,7 +11,7 @@ interface PaymentRecoveryChoice {
 /** A paused owner's payment buttons, left to right; Pay invoice leads once an invoice is served. */
 export function paymentRecoveryChoices({
   offersInvoice,
-  updatePaymentLabelKey
+  updatePaymentLabelKey,
 }: {
   offersInvoice: boolean
   updatePaymentLabelKey: string
@@ -21,19 +21,19 @@ export function paymentRecoveryChoices({
       {
         action: 'update_payment',
         variant: 'inverted',
-        labelKey: updatePaymentLabelKey
-      }
+        labelKey: updatePaymentLabelKey,
+      },
     ]
   return [
     {
       action: 'update_payment',
       variant: 'secondary',
-      labelKey: updatePaymentLabelKey
+      labelKey: updatePaymentLabelKey,
     },
     {
       action: 'pay_invoice',
       variant: 'inverted',
-      labelKey: 'subscription.paymentRecovery.payInvoiceCta'
-    }
+      labelKey: 'subscription.paymentRecovery.payInvoiceCta',
+    },
   ]
 }

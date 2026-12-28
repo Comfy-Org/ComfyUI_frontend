@@ -6,7 +6,7 @@ function installOpenRecorder() {
     dataset.openedUrl = url
     dataset.openedUrls = JSON.stringify([
       ...JSON.parse(dataset.openedUrls ?? '[]'),
-      url
+      url,
     ])
   }
   const standInTab = new Proxy(window, {
@@ -18,10 +18,12 @@ function installOpenRecorder() {
             },
             set href(destination: string) {
               record(destination)
-            }
+            },
           }
-        : Reflect.get(target, property),
-    set: () => true
+        : property === 'close'
+          ? () => {}
+          : Reflect.get(target, property),
+    set: () => true,
   })
   window.open = (url) => {
     if (url) record(String(url))
@@ -41,6 +43,6 @@ export async function allowPopups(page: Page): Promise<void> {
 /** Every `window.open` destination recorded since the page loaded, oldest first. */
 export async function openedUrls(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    JSON.parse(document.documentElement.dataset.openedUrls ?? '[]')
+    JSON.parse(document.documentElement.dataset.openedUrls ?? '[]'),
   )
 }

@@ -7,7 +7,7 @@ import WidgetGrid from '@/renderer/extensions/vueNodes/components/WidgetGrid.vue
 import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import {
   growableRegionsKey,
-  useGrowableRegions
+  useGrowableRegions,
 } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
 
 const { source, label, status, resizable } = defineProps<{
@@ -25,21 +25,21 @@ const emit = defineEmits<{
 const { processedWidgets } = useProcessedWidgets(
   () => source?.node,
   () => source && [source.widgetId],
-  { contextMenu: false }
+  { contextMenu: false },
 )
 const widgets = computed(() =>
-  processedWidgets.value.map((widget) => omit(widget, ['slotMetadata']))
+  processedWidgets.value.map((widget) => omit(widget, ['slotMetadata'])),
 )
 
 const growable = useGrowableRegions({
   regionId: () => source?.widgetId,
   resizeNode: (height) => emit('resize', height),
   onCommit: () => emit('commit'),
-  rootSelector: '[data-subgraph-io-panel]'
+  rootSelector: '[data-subgraph-io-panel]',
 })
 provide(growableRegionsKey, {
   heightOf: growable.heightOf,
-  handle: computed(() => (resizable ? growable.handle : undefined))
+  handle: computed(() => (resizable ? growable.handle : undefined)),
 })
 </script>
 

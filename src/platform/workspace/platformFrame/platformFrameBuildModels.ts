@@ -1,7 +1,7 @@
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import type {
   BuildModelStep,
-  BuildModelUpdate
+  BuildModelUpdate,
 } from '@/platform/assets/stores/assetDownloadStore'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
@@ -19,14 +19,14 @@ function stepOf(build: FollowedBuild): BuildModelStep {
         kind: 'building',
         ...(build.progress && {
           step: build.progress.step,
-          of: build.progress.of
-        })
+          of: build.progress.of,
+        }),
       }
 }
 
 function rowUpdateFor(
   build: FollowedBuild,
-  message: FrameMessage
+  message: FrameMessage,
 ): BuildModelUpdate | null {
   if (message.type === 'build-failed' || message.type === 'deploy-failed')
     return { status: 'failed', error: message.reason }
@@ -41,14 +41,14 @@ export function showBuildModels(build: FollowedBuild): boolean {
   useAssetDownloadStore().trackBuildModels(
     build.releaseId,
     build.models,
-    stepOf(build)
+    stepOf(build),
   )
   return true
 }
 
 export function reflectInBuildModels(
   build: FollowedBuild,
-  message: FrameMessage
+  message: FrameMessage,
 ) {
   if (!addsModels(build)) return
   const update = rowUpdateFor(build, message)
@@ -58,7 +58,7 @@ export function reflectInBuildModels(
 export function finishBuildModels(build: FollowedBuild) {
   if (!addsModels(build)) return
   useAssetDownloadStore().updateBuildModels(build.releaseId, {
-    status: 'completed'
+    status: 'completed',
   })
 }
 

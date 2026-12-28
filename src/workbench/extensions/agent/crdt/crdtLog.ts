@@ -1,9 +1,10 @@
 import { shallowRef, triggerRef } from 'vue'
+
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
-
 import { sanitizeDevEventDetail } from '@/platform/telemetry/redact'
+
 import type { CrdtLogLevel } from './crdtLogLevel'
 import { CRDT_LOG_LEVELS } from './crdtLogLevel'
 
@@ -32,14 +33,14 @@ export function startCrdtLog(): () => void {
 
 const SCOPE_STYLE: Record<CrdtLogScope, string> = {
   wire: 'color:#7dd3fc',
-  doc: 'color:#a5b4fc'
+  doc: 'color:#a5b4fc',
 }
 
 const CONSOLE_METHOD: Record<CrdtLogLevel, 'warn' | 'info' | 'debug'> = {
   warn: 'warn',
   info: 'info',
   debug: 'debug',
-  trace: 'debug'
+  trace: 'debug',
 }
 
 interface CrdtLogEntry {
@@ -73,7 +74,7 @@ function scopedCrdtLog(scope: CrdtLogScope) {
     warn: at('warn'),
     info: at('info'),
     debug: at('debug'),
-    trace: at('trace')
+    trace: at('trace'),
   }
 }
 
@@ -108,7 +109,8 @@ export const DEV_EVENT_KINDS = [
   'frame_send_failed',
   'agent_node_adapters_materialized',
   'local_widget_write_held',
-  'agent_write_overwritten'
+  'local_link_write_held',
+  'agent_write_overwritten',
 ] as const
 export type DevEventKind = (typeof DEV_EVENT_KINDS)[number]
 export interface DevEvent {
@@ -130,7 +132,7 @@ export const devEvents = shallowRef<readonly DevEvent[]>([])
 export function recordDevEvent(
   kind: DevEventKind,
   detail: unknown,
-  options: DevEventOptions = {}
+  options: DevEventOptions = {},
 ): void {
   if (!flags.agentCrdtDebugEnabled) return
   const events = buffer ?? (buffer = [])
@@ -140,7 +142,7 @@ export function recordDevEvent(
     kind,
     scope: options.scope ?? 'doc',
     level: options.level ?? 'info',
-    detail: sanitizeDevEventDetail(detail)
+    detail: sanitizeDevEventDetail(detail),
   })
   if (events.length > CAPACITY) events.splice(0, events.length - CAPACITY)
   if (devEvents.value !== events) devEvents.value = events
@@ -157,7 +159,7 @@ export function stringifyDevEvents(events: readonly DevEvent[]): string {
 export function devEventReplacer(): (
   this: unknown,
   key: string,
-  value: unknown
+  value: unknown,
 ) => unknown {
   const ancestors: unknown[] = []
   return function (this: unknown, _key, value) {

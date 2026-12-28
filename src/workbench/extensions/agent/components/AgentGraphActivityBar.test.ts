@@ -1,22 +1,21 @@
-import { markRaw, nextTick } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { fromPartial } from '@total-typescript/shoehorn'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { markRaw, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { ComfyApp } from '@/scripts/app'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-
-import AgentGraphActivityBar from './AgentGraphActivityBar.vue'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
+
+import AgentGraphActivityBar from './AgentGraphActivityBar.vue'
 
 const TARGET = { workflowId: 'wf-1', rootGraphId: toRootGraphId('graph-1') }
 const BATCH_SETTLED_MS = 150
@@ -27,12 +26,12 @@ const UNCOVERED_PANEL_RECT = new DOMRect(0, 0, 800, 800)
 const node = createMockLGraphNode({
   id: toNodeId(1),
   pos: [10, 20],
-  size: [100, 80]
+  size: [100, 80],
 })
 const secondNode = createMockLGraphNode({
   id: toNodeId(2),
   pos: [7400, 6500],
-  size: [100, 80]
+  size: [100, 80],
 })
 for (const graphNode of [node, secondNode]) {
   Object.defineProperties(graphNode, {
@@ -44,18 +43,18 @@ for (const graphNode of [node, secondNode]) {
               graphNode.pos[0],
               graphNode.pos[1],
               graphNode.size[0],
-              graphNode.size[1]
-            ]
+              graphNode.size[1],
+            ],
     },
-    boundingOffset: { value: [0, 0] }
+    boundingOffset: { value: [0, 0] },
   })
 }
 const graph = markRaw(
-  fromPartial<LGraph>({ id: 'graph-1', nodes: [node, secondNode] })
+  fromPartial<LGraph>({ id: 'graph-1', nodes: [node, secondNode] }),
 )
 const dragAndScale = createTestDragAndScale(
   CANVAS_RECT.width,
-  CANVAS_RECT.height
+  CANVAS_RECT.height,
 )
 const canvasElement = dragAndScale.element
 canvasElement.getBoundingClientRect = () => CANVAS_RECT
@@ -64,22 +63,22 @@ const canvas = markRaw(
     graph,
     canvas: canvasElement,
     ds: dragAndScale,
-    animateToBounds: vi.fn()
-  })
+    animateToBounds: vi.fn(),
+  }),
 )
 node.graph = canvas.graph
 secondNode.graph = canvas.graph
 
 vi.mock(import('@/scripts/app'), () => ({
   app: fromPartial<ComfyApp>({
-    rootGraphOrUndefined: fromPartial<LGraph>({ id: 'graph-1' })
-  })
+    rootGraphOrUndefined: fromPartial<LGraph>({ id: 'graph-1' }),
+  }),
 }))
 vi.mock(import('@/utils/graphTraversalUtil'))
 function mount(displayedGraph: LGraph = graph) {
   return render(AgentGraphActivityBar, {
     props: { canvas, graph: displayedGraph },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -104,7 +103,7 @@ describe('AgentGraphActivityBar', () => {
   beforeEach(() => {
     vi.mocked(getNodeByLocatorId).mockImplementation(
       (_root, locator) =>
-        [node, secondNode].find((n) => String(n.id) === locator) ?? null
+        [node, secondNode].find((n) => String(n.id) === locator) ?? null,
     )
     mountGraphCanvasPanel()
     setPanelRect(UNCOVERED_PANEL_RECT)
@@ -135,7 +134,7 @@ describe('AgentGraphActivityBar', () => {
     await settle()
     expect(
       canvas.animateToBounds,
-      'a later materialization in the same turn must not drag the camera again'
+      'a later materialization in the same turn must not drag the camera again',
     ).toHaveBeenCalledTimes(1)
     remountedView.unmount()
   })
@@ -174,7 +173,7 @@ describe('AgentGraphActivityBar', () => {
     expect(canvas.animateToBounds).toHaveBeenCalledTimes(1)
     expect(
       Array.from(vi.mocked(canvas.animateToBounds).mock.calls[0][0]),
-      'the camera must fit every node of the batch, not only the first to arrive'
+      'the camera must fit every node of the batch, not only the first to arrive',
     ).toEqual([6960, 6460, 580, 160])
     view.unmount()
   })
@@ -190,7 +189,7 @@ describe('AgentGraphActivityBar', () => {
     await settle()
 
     expect(
-      Array.from(vi.mocked(canvas.animateToBounds).mock.calls[0][0])
+      Array.from(vi.mocked(canvas.animateToBounds).mock.calls[0][0]),
     ).toEqual([-40, -110, 120, 110])
     view.unmount()
   })
@@ -203,7 +202,7 @@ describe('AgentGraphActivityBar', () => {
     activity.recordMaterialized(
       TARGET,
       [toNodeId(1), toNodeId(2)],
-      toTurnId('turn-1')
+      toTurnId('turn-1'),
     )
     await settle()
     expect(canvas.animateToBounds).toHaveBeenCalledTimes(1)
@@ -213,7 +212,7 @@ describe('AgentGraphActivityBar', () => {
     activity.recordMaterialized(
       TARGET,
       [toNodeId(1), toNodeId(2)],
-      toTurnId('turn-2')
+      toTurnId('turn-2'),
     )
     await settle()
     expect(canvas.animateToBounds).toHaveBeenCalledTimes(2)
@@ -300,8 +299,8 @@ describe('AgentGraphActivityBar', () => {
     const subgraph = markRaw(
       fromPartial<LGraph>({
         id: 'subgraph-1',
-        nodes: [overlappingNode]
-      })
+        nodes: [overlappingNode],
+      }),
     )
     overlappingNode.graph = subgraph
     canvas.graph = subgraph
@@ -352,7 +351,7 @@ describe('AgentGraphActivityBar', () => {
     activity.startTurn()
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: toRootGraphId('another-graph') },
-      [toNodeId(1)]
+      [toNodeId(1)],
     )
     await settle()
 

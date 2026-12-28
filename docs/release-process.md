@@ -27,13 +27,10 @@ file.
 branched from the commit _before_ the bump. Nightly patch
 bumps on `main` are convenience snapshots — no branches created.
 
-The minor bump is scheduled automatically: `release-version-bump.yaml` runs a
-**minor** bump on `main` every Monday 20:00 UTC (one release a week) and enables
-auto-merge on the resulting `version-bump-*` PR (marked with the
-`weekly-release-cut` label, which exempts it from the nightly stale-PR closer),
-so once its checks pass the merge
-triggers `release-branch-create.yaml` and the `core/` cut is
-hands-off. The separate nightly `0 0 * * *` cron stays a **patch** bump.
+Minor bumps are manual: dispatch `release-version-bump.yaml` with
+`version_type: minor` on `main`. Merging the resulting `version-bump-*` PR
+triggers `release-branch-create.yaml`, which cuts the `core/` branch. The only
+scheduled bump is the nightly `0 0 * * *` cron, which is always a **patch**.
 
 **Patch on `core/X.Y`**: publishes a hotfix draft release. Must not be marked
 "latest" so `main` stays current.
@@ -58,7 +55,7 @@ Cloud uses continuous delivery from `main`; numbered cloud release branches
 are retired. Core backports remain available for the current ComfyUI frontend
 pin, upcoming release lines, and previous lines within the 72-hour rollback
 window. Older lines are frozen. See
-[the core backport policy](adr/RELEASES-0059-core-backports-follow-the-consumer-pin.md).
+[the core backport policy](adr/RELEASES-core-backports-follow-the-consumer-pin.md).
 
 Add `needs-backport` before or after merging a PR to `main`. The workflow
 tries to cherry-pick the fix to every eligible core branch. Close a generated

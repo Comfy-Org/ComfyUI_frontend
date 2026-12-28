@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -6,23 +8,21 @@ import { useI18n } from 'vue-i18n'
 import { promotedInputWidgets } from '@/core/graph/subgraph/promotedInputWidget'
 import {
   isWidgetPromotedOnSubgraphNode,
-  reorderSubgraphInputsByWidgetOrder
+  reorderSubgraphInputsByWidgetOrder,
 } from '@/core/graph/subgraph/promotionUtils'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import {
   deriveWidgetVisibility,
-  isWidgetVisibleOnSurface
+  isWidgetVisibleOnSurface,
 } from '@/types/widgetVisibility'
 
-import { searchWidgets } from './widgetSearch'
-import type { NodeWidgetsList } from './widgetSections'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgets } from './widgetSearch'
+import type { NodeWidgetsList } from './widgetSections'
 
 const { node } = defineProps<{
   node: SubgraphNode
@@ -47,7 +47,7 @@ const isAllCollapsed = computed({
   set(collapse: boolean) {
     firstSectionCollapsed.value = collapse
     advancedInputsCollapsed.value = collapse
-  }
+  },
 })
 const advancedInputsSectionRef = useTemplateRef('advancedInputsSectionRef')
 
@@ -69,7 +69,7 @@ watch(
       }
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function isPromotedWidgetVisibleInPanel(widget: IBaseWidget): boolean {
@@ -98,8 +98,8 @@ const advancedInputsWidgets = computed((): NodeWidgetsList => {
         isWidgetVisibleOnSurface(
           widget.visibility ?? deriveWidgetVisibility(widget),
           'panel',
-          { showAdvanced: true }
-        )
+          { showAdvanced: true },
+        ),
       )
       .map((widget) => ({ node: interiorNode, widget }))
   })
@@ -108,8 +108,8 @@ const advancedInputsWidgets = computed((): NodeWidgetsList => {
     ({ node: interiorNode, widget }) =>
       !isWidgetPromotedOnSubgraphNode(node, {
         sourceNodeId: interiorNode.id,
-        sourceWidgetName: widget.name
-      })
+        sourceWidgetName: widget.name,
+      }),
   )
 })
 
@@ -123,7 +123,7 @@ async function searcher(query: string) {
 
 function handleReorder({
   fromIndex,
-  toIndex
+  toIndex,
 }: {
   fromIndex: number
   toIndex: number

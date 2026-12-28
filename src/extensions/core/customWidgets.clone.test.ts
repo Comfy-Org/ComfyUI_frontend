@@ -1,7 +1,7 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
 
 import { customWidgetsExtension } from './customWidgets'
@@ -16,7 +16,7 @@ class TestCustomComboNode extends LGraphNode {
     this.serialize_widgets = true
     this.addOutput('value', '*')
     this.addWidget('combo', 'value', '', () => {}, {
-      values: [] as string[]
+      values: [] as string[],
     })
   }
 }
@@ -30,7 +30,7 @@ describe('CustomCombo copy/paste', () => {
     await customWidgetsExtension.beforeRegisterNodeDef?.(
       TestCustomComboNode,
       { name: 'CustomCombo' } as ComfyNodeDef,
-      app
+      app,
     )
   })
 
@@ -69,7 +69,7 @@ describe('CustomCombo copy/paste', () => {
       expect(findWidget(pasted, 'value')!.options.values).toEqual([
         'alpha',
         'beta',
-        'gamma'
+        'gamma',
       ])
     } finally {
       appWithRootGraph.rootGraphInternal = previousRootGraph

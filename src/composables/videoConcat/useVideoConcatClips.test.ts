@@ -16,7 +16,7 @@ function producer(graph: LGraph, filename: string) {
   node.addOutput('VIDEO', 'VIDEO')
   graph.add(node)
   useNodeOutputStore().nodeOutputs[String(node.id)] = {
-    images: [{ filename, type: 'input' }]
+    images: [{ filename, type: 'input' }],
   }
   return node
 }
@@ -32,7 +32,7 @@ function buildConcat(inputNames: string[]) {
 function summarize(clips: ReturnType<typeof useVideoConcatClips>['value']) {
   return clips.map(({ name, url }) => ({
     name,
-    file: url && new URL(url, 'http://x').searchParams.get('filename')
+    file: url && new URL(url, 'http://x').searchParams.get('filename'),
   }))
 }
 
@@ -47,7 +47,7 @@ describe('useVideoConcatClips', () => {
       'videos.video0',
       'videos.video1',
       'videos.video2',
-      'complete_audio'
+      'complete_audio',
     ])
     producer(graph, 'a.mp4').connect(0, concat, 0)
     producer(graph, 'b.mp4').connect(0, concat, 1)
@@ -55,15 +55,15 @@ describe('useVideoConcatClips', () => {
 
     const clips = useVideoConcatClips(
       computed(() => concat),
-      'videos'
+      'videos',
     )
 
     expect(summarize(clips.value)).toEqual([
       { name: 'video0', file: 'a.mp4' },
-      { name: 'video1', file: 'b.mp4' }
+      { name: 'video1', file: 'b.mp4' },
     ])
     expect(clips.value.map((clip) => clip.linkId)).toEqual(
-      concat.inputs.slice(0, 2).map((_, slot) => concat.getInputLink(slot)?.id)
+      concat.inputs.slice(0, 2).map((_, slot) => concat.getInputLink(slot)?.id),
     )
   })
 
@@ -71,7 +71,7 @@ describe('useVideoConcatClips', () => {
     const { graph, concat } = buildConcat(['videos.video0'])
     const clips = useVideoConcatClips(
       computed(() => concat),
-      'videos'
+      'videos',
     )
     expect(clips.value).toEqual([])
 
@@ -87,7 +87,7 @@ describe('useVideoConcatClips', () => {
     const source = ref('videos')
     const clips = useVideoConcatClips(
       computed(() => concat),
-      source
+      source,
     )
 
     source.value = 'clips'
@@ -103,10 +103,10 @@ describe('useVideoConcatClips', () => {
     create.connect(0, concat, 0)
     const clips = useVideoConcatClips(
       computed(() => concat),
-      'videos'
+      'videos',
     )
     expect(summarize(clips.value)).toEqual([
-      { name: 'video0', file: undefined }
+      { name: 'video0', file: undefined },
     ])
 
     useNodeOutputStore().nodeOutputs[String(concat.id)] = {
@@ -114,13 +114,13 @@ describe('useVideoConcatClips', () => {
         [
           'video0',
           [String(create.id), 0],
-          { filename: 'segment.mp4', subfolder: '', type: 'temp' }
-        ]
-      ]
+          { filename: 'segment.mp4', subfolder: '', type: 'temp' },
+        ],
+      ],
     }
 
     expect(summarize(clips.value)).toEqual([
-      { name: 'video0', file: 'segment.mp4' }
+      { name: 'video0', file: 'segment.mp4' },
     ])
   })
 
@@ -130,7 +130,7 @@ describe('useVideoConcatClips', () => {
 
     const clips = useVideoConcatClips(
       computed(() => concat),
-      'videos'
+      'videos',
     )
 
     expect(clips.value).toEqual([])

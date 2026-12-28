@@ -43,7 +43,7 @@ describe('fork Storybook artifact contract', () => {
   it('uploads the artifact consumed by the trusted fork deployment workflow', () => {
     const producer = readWorkflow('.github/workflows/ci-tests-storybook.yaml')
     const consumer = readWorkflow(
-      '.github/workflows/ci-tests-storybook-forks.yaml'
+      '.github/workflows/ci-tests-storybook-forks.yaml',
     )
     const upload = findStep(producer, 'Upload Storybook build')
     const download = findStep(consumer, 'Download and Deploy Storybook')
@@ -59,19 +59,19 @@ describe('fork Storybook artifact contract', () => {
 
   it('strips server-side code from the downloaded artifact before deploying it', () => {
     const consumer = readWorkflow(
-      '.github/workflows/ci-tests-storybook-forks.yaml'
+      '.github/workflows/ci-tests-storybook-forks.yaml',
     )
     const steps = Object.values(consumer.jobs ?? {}).flatMap(
-      (job) => job.steps ?? []
+      (job) => job.steps ?? [],
     )
     const download = findStep(consumer, 'Download and Deploy Storybook')
     const sanitize = findStep(
       consumer,
-      'Strip server-side code from the fork artifact'
+      'Strip server-side code from the fork artifact',
     )
     const deploy = findStep(
       consumer,
-      'Handle Storybook Completion — deploy and generate section'
+      'Handle Storybook Completion — deploy and generate section',
     )
 
     expect(sanitize.run).toContain('sanitize-fork-storybook-artifact.sh')
@@ -83,17 +83,17 @@ describe('fork Storybook artifact contract', () => {
 
   it('deploys only to the branch derived from the verified PR number', () => {
     const consumer = readWorkflow(
-      '.github/workflows/ci-tests-storybook-forks.yaml'
+      '.github/workflows/ci-tests-storybook-forks.yaml',
     )
     const deploy = findStep(
       consumer,
-      'Handle Storybook Completion — deploy and generate section'
+      'Handle Storybook Completion — deploy and generate section',
     )
 
     expect(deploy.env?.DEPLOY_BRANCH).toBe('${{ steps.target.outputs.branch }}')
     expect(deploy.env).not.toHaveProperty('BRANCH_NAME')
     const steps = Object.values(consumer.jobs ?? {}).flatMap(
-      (job) => job.steps ?? []
+      (job) => job.steps ?? [],
     )
     expect(JSON.stringify(steps)).not.toContain('head_branch')
     expect(deploy.run).not.toContain('${{')
@@ -101,7 +101,7 @@ describe('fork Storybook artifact contract', () => {
 
   it('pins every remote action in the privileged job by commit SHA', () => {
     const consumer = readWorkflow(
-      '.github/workflows/ci-tests-storybook-forks.yaml'
+      '.github/workflows/ci-tests-storybook-forks.yaml',
     )
     const remoteUses = Object.values(consumer.jobs ?? {})
       .flatMap((job) => job.steps ?? [])

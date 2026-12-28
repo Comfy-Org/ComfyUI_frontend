@@ -1,14 +1,14 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Node search box V2', { tag: '@node' }, () => {
   test.use({
     initialSettings: {
       'Comfy.LinkRelease.Action': 'search box',
-      'Comfy.LinkRelease.ActionShift': 'search box'
-    }
+      'Comfy.LinkRelease.ActionShift': 'search box',
+    },
   })
 
   test('Can open search and add node', async ({ comfyPage }) => {
@@ -47,7 +47,7 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
 
   test.describe('Category navigation', () => {
     test('Leaf category labels align with expandable category labels', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
       await searchBoxV2.open()
@@ -67,11 +67,11 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
     })
 
     test('Bookmarked filter shows only bookmarked nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
       await comfyPage.settings.setSetting('Comfy.NodeLibrary.Bookmarks.V2', [
-        'KSampler'
+        'KSampler',
       ])
 
       await searchBoxV2.open()
@@ -82,7 +82,7 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
     })
 
     test('Category filters results to matching nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
 
@@ -150,7 +150,7 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
         await searchBoxV2.input.hover()
         await comfyPage.page.keyboard.press('ArrowDown')
         await expect(
-          searchBoxV2.dialog.getByRole('option', { selected: true })
+          searchBoxV2.dialog.getByRole('option', { selected: true }),
         ).toBeInViewport()
       })
 
@@ -173,7 +173,7 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
 
   test.describe('Category sidebar', () => {
     test('Sidebar toggle hides and shows the category sidebar', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
       await searchBoxV2.open()
@@ -182,26 +182,26 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       await expect(modelCategory).toBeVisible()
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',
-        'true'
+        'true',
       )
 
       await searchBoxV2.sidebarToggle.click()
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',
-        'false'
+        'false',
       )
       await expect(modelCategory).toBeHidden()
 
       await searchBoxV2.sidebarToggle.click()
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',
-        'true'
+        'true',
       )
       await expect(modelCategory).toBeVisible()
     })
 
     test('Filter bar scrolls horizontally while the sidebar toggle stays pinned', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
       // Narrow viewport so the chips overflow the filter bar
@@ -211,7 +211,7 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       const scrollEl = searchBoxV2.filterChipsScroll
       const dims = await scrollEl.evaluate((el) => ({
         scrollWidth: el.scrollWidth,
-        clientWidth: el.clientWidth
+        clientWidth: el.clientWidth,
       }))
       expect(dims.scrollWidth).toBeGreaterThan(dims.clientWidth)
 
@@ -225,20 +225,20 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
     })
 
     test('@mobile Sidebar is collapsed by default on mobile', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
       await searchBoxV2.open()
 
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',
-        'false'
+        'false',
       )
       await expect(searchBoxV2.categoryButton('model')).toBeHidden()
     })
 
     test('@mobile Clicking outside the sidebar closes it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
       await searchBoxV2.open()
@@ -246,7 +246,7 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       await searchBoxV2.sidebarToggle.click()
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',
-        'true'
+        'true',
       )
       await expect(searchBoxV2.categoryButton('model')).toBeVisible()
       await expect(searchBoxV2.sidebarBackdrop).toBeVisible()
@@ -258,14 +258,14 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
 
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',
-        'false'
+        'false',
       )
       await expect(searchBoxV2.categoryButton('model')).toBeHidden()
       await expect(searchBoxV2.sidebarBackdrop).toBeHidden()
     })
 
     test('@mobile Focusing the search input closes the sidebar', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
       await searchBoxV2.open()
@@ -273,19 +273,19 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       await searchBoxV2.sidebarToggle.click()
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',
-        'true'
+        'true',
       )
 
       await searchBoxV2.input.focus()
 
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',
-        'false'
+        'false',
       )
     })
 
     test('Sidebar state across mobile/desktop resizes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { searchBoxV2 } = comfyPage
       const switchToDesktop = () =>
@@ -295,7 +295,7 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       const expectExpanded = (value: 'true' | 'false') =>
         expect(searchBoxV2.sidebarToggle).toHaveAttribute(
           'aria-expanded',
-          value
+          value,
         )
 
       await switchToDesktop()

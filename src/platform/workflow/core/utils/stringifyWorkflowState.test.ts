@@ -1,7 +1,6 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
 
@@ -24,21 +23,21 @@ describe('stringifyWorkflowState', () => {
       isSentryEnabled: () => true,
       isCloud: () => false,
       isHostTelemetryEnabled: () => false,
-      getDesktopTelemetry: () => undefined
+      getDesktopTelemetry: () => undefined,
     })
   })
 
   it('encodes ordinary state', async () => {
     const { stringifyWorkflowState } = await import('./stringifyWorkflowState')
     expect(stringifyWorkflowState({ nodes: [{ id: 1, mode: 0 }] }, 'a')).toBe(
-      '{"nodes":[{"id":1,"mode":0}]}'
+      '{"nodes":[{"id":1,"mode":0}]}',
     )
   })
 
   it('returns undefined for a cyclic graph instead of throwing', async () => {
     const { stringifyWorkflowState } = await import('./stringifyWorkflowState')
     expect(() =>
-      stringifyWorkflowState(cyclicWorkflow(), 'persist')
+      stringifyWorkflowState(cyclicWorkflow(), 'persist'),
     ).not.toThrow()
     expect(stringifyWorkflowState(cyclicWorkflow(), 'persist')).toBeUndefined()
   })
@@ -57,15 +56,15 @@ describe('stringifyWorkflowState', () => {
           surface: 'graph',
           error_type: 'failure_serializing_workflow_state',
           site: 'persist',
-          outcome: 'skipped'
-        })
-      })
+          outcome: 'skipped',
+        }),
+      }),
     )
     expect(captureException).toHaveBeenCalledWith(
       expect.any(TypeError),
       expect.objectContaining({
-        tags: expect.objectContaining({ site: 'squash' })
-      })
+        tags: expect.objectContaining({ site: 'squash' }),
+      }),
     )
   })
 
@@ -74,7 +73,7 @@ describe('stringifyWorkflowState', () => {
     const state = {
       toJSON() {
         throw Object.create(null)
-      }
+      },
     }
     expect(stringifyWorkflowState(state, 'odd')).toBeUndefined()
   })
@@ -85,17 +84,17 @@ describe('stringifyWorkflowState', () => {
     Object.defineProperty(hostile, 'message', {
       get() {
         throw new Error('no')
-      }
+      },
     })
     const state = {
       toJSON() {
         throw hostile
-      }
+      },
     }
     expect(stringifyWorkflowState(state, 'hostile')).toBeUndefined()
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining('failure_serializing_workflow_state'),
-      hostile
+      hostile,
     )
   })
 
@@ -106,7 +105,7 @@ describe('stringifyWorkflowState', () => {
     expect(copy).toEqual(state)
     expect(copy).not.toBe(state)
     expect(
-      cloneWorkflowState(fromAny(cyclicWorkflow()), 'clone')
+      cloneWorkflowState(fromAny(cyclicWorkflow()), 'clone'),
     ).toBeUndefined()
   })
 })

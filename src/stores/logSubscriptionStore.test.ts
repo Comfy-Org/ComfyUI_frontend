@@ -11,7 +11,7 @@ function deferredWrites() {
     () =>
       new Promise<void>((resolve) => {
         resolvers.push(resolve)
-      })
+      }),
   )
   return { subscribe, resolvers }
 }
@@ -141,7 +141,7 @@ describe('useLogSubscriptionStore', () => {
       () =>
         new Promise<void>((_, reject) => {
           failStalled = reject
-        })
+        }),
     )
     const { setSubscribed } = useLogSubscriptionStore()
     const task = Symbol('task')

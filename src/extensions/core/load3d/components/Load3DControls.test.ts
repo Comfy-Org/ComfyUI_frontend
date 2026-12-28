@@ -1,19 +1,19 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
-import Load3DControls from '@/extensions/core/load3d/components/Load3DControls.vue'
 import type {
   CameraConfig,
   LightConfig,
   MaterialMode,
   ModelConfig,
-  SceneConfig
+  SceneConfig,
 } from '@comfyorg/viewport3d/load3d/interfaces'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import Load3DControls from '@/extensions/core/load3d/components/Load3DControls.vue'
 
 vi.mock(import('@/composables/useDismissableOverlay'), () => ({
-  useDismissableOverlay: vi.fn()
+  useDismissableOverlay: vi.fn(),
 }))
 
 const i18n = createI18n({
@@ -28,10 +28,10 @@ const i18n = createI18n({
         camera: 'Camera',
         light: 'Light',
         gizmo: { label: 'Gizmo' },
-        export: 'Export'
-      }
-    }
-  }
+        export: 'Export',
+      },
+    },
+  },
 })
 
 const childStubs = {
@@ -40,33 +40,33 @@ const childStubs = {
     emits: ['update-background-image'],
     template: `<div data-testid="scene-controls">
       <button data-testid="scene-emit-bg" @click="$emit('update-background-image', null)" />
-    </div>`
+    </div>`,
   },
   ModelControls: {
     name: 'ModelControls',
-    template: '<div data-testid="model-controls" />'
+    template: '<div data-testid="model-controls" />',
   },
   CameraControls: {
     name: 'CameraControls',
-    template: '<div data-testid="camera-controls" />'
+    template: '<div data-testid="camera-controls" />',
   },
   LightControls: {
     name: 'LightControls',
-    template: '<div data-testid="light-controls" />'
+    template: '<div data-testid="light-controls" />',
   },
   HDRIControls: {
     name: 'HDRIControls',
     emits: ['update-hdri-file'],
     template: `<div data-testid="hdri-controls">
       <button data-testid="hdri-emit-file" @click="$emit('update-hdri-file', null)" />
-    </div>`
+    </div>`,
   },
   ExportControls: {
     name: 'ExportControls',
     emits: ['export-model'],
     template: `<div data-testid="export-controls">
       <button data-testid="export-emit-glb" @click="$emit('export-model', 'glb')" />
-    </div>`
+    </div>`,
   },
   GizmoControls: {
     name: 'GizmoControls',
@@ -75,15 +75,15 @@ const childStubs = {
       <button data-testid="gizmo-emit-toggle" @click="$emit('toggle-gizmo', true)" />
       <button data-testid="gizmo-emit-mode" @click="$emit('set-gizmo-mode', 'rotate')" />
       <button data-testid="gizmo-emit-reset" @click="$emit('reset-gizmo-transform')" />
-    </div>`
-  }
+    </div>`,
+  },
 }
 
 const defaultSceneConfig: SceneConfig = {
   showGrid: true,
   backgroundColor: '#000000',
   backgroundImage: '',
-  backgroundRenderMode: 'tiled'
+  backgroundRenderMode: 'tiled',
 }
 
 const defaultModelConfig: ModelConfig = {
@@ -95,13 +95,13 @@ const defaultModelConfig: ModelConfig = {
     mode: 'translate',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 }
-  }
+    scale: { x: 1, y: 1, z: 1 },
+  },
 }
 
 const defaultCameraConfig: CameraConfig = {
   cameraType: 'perspective',
-  fov: 75
+  fov: 75,
 }
 
 const defaultLightConfig: LightConfig = {
@@ -110,8 +110,8 @@ const defaultLightConfig: LightConfig = {
     enabled: false,
     hdriPath: '',
     showAsBackground: false,
-    intensity: 1
-  }
+    intensity: 1,
+  },
 }
 
 type RenderProps = {
@@ -144,12 +144,12 @@ function renderControls(overrides: RenderProps = {}) {
       canExport: true,
       materialModes: ['original', 'normal', 'wireframe'],
       hasSkeleton: false,
-      ...overrides
+      ...overrides,
     },
     global: {
       plugins: [i18n],
-      stubs: childStubs
-    }
+      stubs: childStubs,
+    },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -169,7 +169,7 @@ describe('Load3DControls', () => {
       const { user } = renderControls()
 
       expect(
-        screen.queryByRole('button', { name: 'Scene' })
+        screen.queryByRole('button', { name: 'Scene' }),
       ).not.toBeInTheDocument()
 
       await openMenu(user)
@@ -187,7 +187,7 @@ describe('Load3DControls', () => {
         'Camera',
         'Light',
         'Gizmo',
-        'Export'
+        'Export',
       ]) {
         expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
       }
@@ -198,7 +198,7 @@ describe('Load3DControls', () => {
       await openMenu(user)
 
       expect(
-        screen.queryByRole('button', { name: 'Light' })
+        screen.queryByRole('button', { name: 'Light' }),
       ).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Scene' })).toBeInTheDocument()
     })
@@ -208,7 +208,7 @@ describe('Load3DControls', () => {
       await openMenu(user)
 
       expect(
-        screen.queryByRole('button', { name: 'Gizmo' })
+        screen.queryByRole('button', { name: 'Gizmo' }),
       ).not.toBeInTheDocument()
     })
 
@@ -217,7 +217,7 @@ describe('Load3DControls', () => {
       await openMenu(user)
 
       expect(
-        screen.queryByRole('button', { name: 'Export' })
+        screen.queryByRole('button', { name: 'Export' }),
       ).not.toBeInTheDocument()
     })
 
@@ -228,7 +228,7 @@ describe('Load3DControls', () => {
       await user.click(screen.getByRole('button', { name: 'Model' }))
 
       expect(
-        screen.queryByRole('button', { name: 'Scene' })
+        screen.queryByRole('button', { name: 'Scene' }),
       ).not.toBeInTheDocument()
       expect(screen.getByTestId('model-controls')).toBeInTheDocument()
       expect(screen.queryByTestId('scene-controls')).not.toBeInTheDocument()
@@ -238,7 +238,7 @@ describe('Load3DControls', () => {
   describe('control visibility', () => {
     async function selectCategory(
       user: ReturnType<typeof userEvent.setup>,
-      label: string
+      label: string,
     ) {
       await openMenu(user)
       await user.click(screen.getByRole('button', { name: label }))
@@ -246,7 +246,7 @@ describe('Load3DControls', () => {
 
     it.for([
       ['Model', 'model-controls'],
-      ['Camera', 'camera-controls']
+      ['Camera', 'camera-controls'],
     ])('%s category renders only %s', async ([label, testId]) => {
       const { user } = renderControls()
       await selectCategory(user, label)
@@ -282,7 +282,7 @@ describe('Load3DControls', () => {
         sceneConfig: undefined,
         modelConfig: undefined,
         cameraConfig: undefined,
-        lightConfig: undefined
+        lightConfig: undefined,
       })
 
       expect(screen.queryByTestId('scene-controls')).not.toBeInTheDocument()
@@ -304,13 +304,13 @@ describe('Load3DControls', () => {
 
       await openMenu(user)
       expect(
-        screen.queryByRole('button', { name: 'Light' })
+        screen.queryByRole('button', { name: 'Light' }),
       ).not.toBeInTheDocument()
     })
 
     it.for([
       ['Gizmo', 'gizmo-controls', 'canUseGizmo' as const],
-      ['Export', 'export-controls', 'canExport' as const]
+      ['Export', 'export-controls', 'canExport' as const],
     ])(
       'hides the %s panel when its capability flips off at runtime',
       async ([label, testId, capabilityProp]) => {
@@ -324,7 +324,7 @@ describe('Load3DControls', () => {
 
         expect(screen.queryByTestId(testId)).not.toBeInTheDocument()
         expect(screen.getByTestId('scene-controls')).toBeInTheDocument()
-      }
+      },
     )
 
     it('does not reset activeCategory when capabilities change but the active one is still available', async () => {
@@ -380,7 +380,7 @@ describe('Load3DControls', () => {
       const { user } = renderControls({
         onToggleGizmo,
         onSetGizmoMode,
-        onResetGizmoTransform
+        onResetGizmoTransform,
       })
       await openMenu(user)
       await user.click(screen.getByRole('button', { name: 'Gizmo' }))

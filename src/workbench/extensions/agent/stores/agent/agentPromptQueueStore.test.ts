@@ -24,6 +24,23 @@ function queueTwoWaiting(): ReturnType<typeof useAgentPromptQueueStore> {
 }
 
 describe('useAgentPromptQueueStore', () => {
+  it('drops kept queues and the edit backup before a chat key is reused', () => {
+    const composer = useAgentComposerStore()
+    const queue = queueTwoWaiting()
+    queue.activateQueue('blank:first')
+    queue.activateQueue('blank:second')
+    queueTwoWaiting()
+    composer.setText('private draft')
+    expect(queue.startEdit(queue.items[1].id)).toBe(true)
+    queue.clearAccountQueues()
+    composer.clearAccountDrafts('account-a')
+    expect(queue.cancelEdit()).toBe(false)
+    expect(queue.count).toBe(0)
+    queue.activateQueue('blank:first')
+    expect(queue.count).toBe(0)
+    expect(composer.draft).toBe('')
+  })
+
   it('stashes the current draft when a waiting item is edited and restores it on cancel', () => {
     const composer = useAgentComposerStore()
     const queue = queueTwoWaiting()
@@ -53,7 +70,7 @@ describe('useAgentPromptQueueStore', () => {
 
     expect(queue.items.map((item) => item.text)).toEqual([
       'first',
-      'second revised'
+      'second revised',
     ])
     expect(queue.editingId).toBeNull()
     expect(composer.draft).toBe('unsent draft')
@@ -127,7 +144,7 @@ describe('useAgentPromptQueueStore', () => {
   it('records the workflow target each prompt was queued for', () => {
     const target = { path: 'workflows/a.json' } as ComfyWorkflow
     vi.spyOn(useAgentPanelStore(), 'selectedWorkflow', 'get').mockReturnValue(
-      target
+      target,
     )
     const queue = useAgentPromptQueueStore()
     useAgentComposerStore().setText('first')
@@ -166,7 +183,7 @@ describe('useAgentPromptQueueStore', () => {
     composer.activateDraft('thread:a')
     expect(queue.items.map((item) => item.text)).toEqual([
       'running on A',
-      'follow-up on A'
+      'follow-up on A',
     ])
     expect(queue.editingId).toBeNull()
     expect(composer.draft).toBe('unsent draft on A')
@@ -220,7 +237,7 @@ describe('useAgentPromptQueueStore', () => {
       id: 'queued-blob-1',
       name: 'cat.png',
       ref: 'cat.png',
-      previewUrl: 'blob:queued-cat'
+      previewUrl: 'blob:queued-cat',
     }
 
     queue.activateQueue('thread:a')

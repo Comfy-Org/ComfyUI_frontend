@@ -14,7 +14,7 @@ describe('useDismissableOverlay', () => {
 
   const mountComposable = ({
     dismissOnScroll = false,
-    getTriggerEl
+    getTriggerEl,
   }: {
     dismissOnScroll?: boolean
     getTriggerEl?: () => HTMLElement | null
@@ -28,8 +28,8 @@ describe('useDismissableOverlay', () => {
         onDismiss: () => {
           dismissCount += 1
         },
-        dismissOnScroll
-      })
+        dismissOnScroll,
+      }),
     )
   }
 
@@ -65,7 +65,7 @@ describe('useDismissableOverlay', () => {
 
   it('ignores pointerdown inside the trigger', () => {
     mountComposable({
-      getTriggerEl: () => triggerEl
+      getTriggerEl: () => triggerEl,
     })
 
     triggerEl.dispatchEvent(new Event('pointerdown', { bubbles: true }))
@@ -75,7 +75,7 @@ describe('useDismissableOverlay', () => {
 
   it('dismisses on scroll when enabled', () => {
     mountComposable({
-      dismissOnScroll: true
+      dismissOnScroll: true,
     })
 
     window.dispatchEvent(new Event('scroll'))
@@ -85,7 +85,7 @@ describe('useDismissableOverlay', () => {
 
   it('ignores scroll inside the overlay', () => {
     mountComposable({
-      dismissOnScroll: true
+      dismissOnScroll: true,
     })
 
     overlayEl.dispatchEvent(new Event('scroll'))
@@ -96,7 +96,7 @@ describe('useDismissableOverlay', () => {
   it('does not dismiss when closed', () => {
     isOpen.value = false
     mountComposable({
-      dismissOnScroll: true
+      dismissOnScroll: true,
     })
 
     outsideEl.dispatchEvent(new Event('pointerdown', { bubbles: true }))

@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   classifyRun,
-  describeRunOutcome
+  describeRunOutcome,
 } from '@e2e/fixtures/customNode/runResult'
+import { describe, expect, it } from 'vitest'
 
 describe('classifyRun', () => {
   it('PASS when every expected node appears in the executing stream', () => {
@@ -13,9 +12,9 @@ describe('classifyRun', () => {
         { type: 'executing', node: '1' },
         { type: 'executing', node: '2' },
         { type: 'executing', node: null },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
-      expectedNodeIds: ['1', '2']
+      expectedNodeIds: ['1', '2'],
     })
     expect(result.outcome).toBe('PASS')
     expect(result.executedNodes).toEqual(['1', '2'])
@@ -26,9 +25,9 @@ describe('classifyRun', () => {
       events: [
         { type: 'executing', node: '1' },
         { type: 'execution_cached', nodes: ['2'] },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
-      expectedNodeIds: ['1', '2']
+      expectedNodeIds: ['1', '2'],
     })
     expect(result.outcome).toBe('PASS')
     expect(result.executedNodes).toEqual(['1', '2'])
@@ -38,9 +37,9 @@ describe('classifyRun', () => {
     const result = classifyRun({
       events: [
         { type: 'execution_cached', nodes: ['1'] },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
-      expectedNodeIds: ['1', '2']
+      expectedNodeIds: ['1', '2'],
     })
     expect(result.outcome).toBe('PARTIAL')
     expect(result.executedNodes).toEqual(['1'])
@@ -50,10 +49,10 @@ describe('classifyRun', () => {
     const result = classifyRun({
       events: [
         { type: 'executed', node: 'sink', output: { text: ['value'] } },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
       expectedNodeIds: ['source'],
-      proofOutputNodeByExpectedNode: { source: 'sink' }
+      proofOutputNodeByExpectedNode: { source: 'sink' },
     })
     expect(result.outcome).toBe('PASS')
   })
@@ -63,10 +62,10 @@ describe('classifyRun', () => {
       const result = classifyRun({
         events: [
           { type: 'executed', node: 'sink', output },
-          { type: 'execution_success' }
+          { type: 'execution_success' },
         ],
         expectedNodeIds: ['source'],
-        proofOutputNodeByExpectedNode: { source: 'sink' }
+        proofOutputNodeByExpectedNode: { source: 'sink' },
       })
       expect(result.outcome).toBe('PARTIAL')
     }
@@ -77,9 +76,9 @@ describe('classifyRun', () => {
       events: [
         { type: 'executing', node: '1' },
         { type: 'execution_cached', nodes: ['1', '2'] },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
-      expectedNodeIds: ['1', '2']
+      expectedNodeIds: ['1', '2'],
     })
     expect(result.outcome).toBe('PASS')
     expect(result.executedNodes).toEqual(['1', '2'])
@@ -95,16 +94,16 @@ describe('classifyRun', () => {
             exceptionMessage: 'inputs have different channel counts',
             exceptionType: 'ValueError',
             nodeId: '1',
-            nodeType: 'AudioConcatenate'
-          }
-        }
+            nodeType: 'AudioConcatenate',
+          },
+        },
       ],
-      expectedNodeIds: ['1']
+      expectedNodeIds: ['1'],
     })
     expect(result.outcome).toBe('EXECUTION_ERROR')
     expect(result.error?.exceptionType).toBe('ValueError')
     expect(describeRunOutcome(result)).toBe(
-      'EXECUTION_ERROR (AudioConcatenate: ValueError - inputs have different channel counts)'
+      'EXECUTION_ERROR (AudioConcatenate: ValueError - inputs have different channel counts)',
     )
   })
 
@@ -114,8 +113,8 @@ describe('classifyRun', () => {
         outcome: 'EXECUTION_ERROR',
         executedNodes: [],
         outputsByNode: {},
-        error: { exceptionMessage: 'allocation failed' }
-      })
+        error: { exceptionMessage: 'allocation failed' },
+      }),
     ).toBe('EXECUTION_ERROR (allocation failed)')
   })
 
@@ -124,10 +123,10 @@ describe('classifyRun', () => {
       events: [
         { type: 'executing', node: '1' },
         { type: 'executing', node: '2' },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
       expectedNodeIds: ['1', '2'],
-      graphNodeIds: ['1']
+      graphNodeIds: ['1'],
     })
     expect(result.executedNodes).toEqual(['1'])
     expect(result.outcome).toBe('PARTIAL')
@@ -137,11 +136,11 @@ describe('classifyRun', () => {
     const result = classifyRun({
       events: [
         { type: 'executed', node: 'sink', output: { text: ['value'] } },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
       expectedNodeIds: ['source'],
       proofOutputNodeByExpectedNode: { source: 'sink' },
-      graphNodeIds: ['source']
+      graphNodeIds: ['source'],
     })
     expect(result.outputsByNode).toEqual({})
     expect(result.outcome).toBe('PARTIAL')
@@ -151,10 +150,10 @@ describe('classifyRun', () => {
     const result = classifyRun({
       events: [
         { type: 'execution_cached', nodes: ['1', '99'] },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
       expectedNodeIds: ['1'],
-      graphNodeIds: ['1']
+      graphNodeIds: ['1'],
     })
     expect(result.executedNodes).toEqual(['1'])
     expect(result.outcome).toBe('PASS')
@@ -166,12 +165,12 @@ describe('classifyRun', () => {
         { type: 'executing', node: '1' },
         {
           type: 'execution_error',
-          error: { exceptionMessage: 'stray', nodeId: '99' }
+          error: { exceptionMessage: 'stray', nodeId: '99' },
         },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
       expectedNodeIds: ['1'],
-      graphNodeIds: ['1']
+      graphNodeIds: ['1'],
     })
     expect(result.outcome).toBe('PASS')
     expect(result.error).toBeUndefined()
@@ -183,21 +182,21 @@ describe('classifyRun', () => {
         { type: 'executing', node: '1' },
         {
           type: 'execution_error',
-          error: { exceptionMessage: 'ours', nodeId: '1' }
+          error: { exceptionMessage: 'ours', nodeId: '1' },
         },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
       expectedNodeIds: ['1'],
-      graphNodeIds: ['1']
+      graphNodeIds: ['1'],
     })
     const anonymous = classifyRun({
       events: [
         { type: 'executing', node: '1' },
         { type: 'execution_error', error: { exceptionMessage: 'allocation' } },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
       expectedNodeIds: ['1'],
-      graphNodeIds: ['1']
+      graphNodeIds: ['1'],
     })
     expect(inGraph.outcome).toBe('EXECUTION_ERROR')
     expect(inGraph.error?.exceptionMessage).toBe('ours')
@@ -212,13 +211,13 @@ describe('classifyRun', () => {
         { type: 'executed', node: '1', output: { images: ['a.png'] } },
         { type: 'executed', node: '2', output: { images: ['b.png'] } },
         { type: 'executed', node: null, output: { images: [] } },
-        { type: 'execution_success' }
+        { type: 'execution_success' },
       ],
-      expectedNodeIds: ['1', '2']
+      expectedNodeIds: ['1', '2'],
     })
     expect(result.outputsByNode).toEqual({
       '1': { images: ['a.png'] },
-      '2': { images: ['b.png'] }
+      '2': { images: ['b.png'] },
     })
     expect(result.executedNodes).toEqual(['1'])
     expect(result.outcome).toBe('PARTIAL')
@@ -228,9 +227,9 @@ describe('classifyRun', () => {
     const result = classifyRun({
       events: [
         { type: 'executing', node: '1' },
-        { type: 'execution_interrupted' }
+        { type: 'execution_interrupted' },
       ],
-      expectedNodeIds: ['1']
+      expectedNodeIds: ['1'],
     })
     expect(result.outcome).toBe('EXECUTION_ERROR')
   })
@@ -239,11 +238,11 @@ describe('classifyRun', () => {
     const flagged = classifyRun({
       events: [{ type: 'executing', node: '1' }],
       expectedNodeIds: ['1'],
-      timedOut: true
+      timedOut: true,
     })
     const noTerminal = classifyRun({
       events: [{ type: 'executing', node: '1' }],
-      expectedNodeIds: ['1']
+      expectedNodeIds: ['1'],
     })
     expect(flagged.outcome).toBe('TIMEOUT')
     expect(noTerminal.outcome).toBe('TIMEOUT')

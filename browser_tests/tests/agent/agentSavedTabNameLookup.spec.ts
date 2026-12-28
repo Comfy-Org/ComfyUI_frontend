@@ -1,18 +1,17 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { workflowSelectionTest as test } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const TAB_NAME = 'Unsaved Workflow'
 const RENAMED = 'Renamed Study'
 const LATER_LISTING_NAME = 'Landscape'
 const OTHER_WORKFLOW = {
   id: 'c4a7e1d2-9b3f-4e6a-8d15-7f0c2b9a4e68',
-  name: TAB_NAME
+  name: TAB_NAME,
 }
 
 test.describe(
@@ -31,7 +30,7 @@ test.describe(
       await panel.root
         .getByRole('menuitem', {
           name: enMessages.agent.workflows,
-          exact: true
+          exact: true,
         })
         .click()
       await panel.root
@@ -41,7 +40,7 @@ test.describe(
 
     test('references the single saved match found by name', async ({
       page,
-      workflowSelection
+      workflowSelection,
     }) => {
       const panel = new AgentPanel(page)
       await pickTab(panel)
@@ -49,7 +48,7 @@ test.describe(
       workflowSelection.finishSave(true)
 
       await expect(
-        panel.root.getByTestId('workflow-reference-chip')
+        panel.root.getByTestId('workflow-reference-chip'),
       ).toContainText(TAB_NAME)
       expect(workflowSelection.nameLookups()).toEqual([TAB_NAME])
     })
@@ -57,7 +56,7 @@ test.describe(
     test('does not reference another workflow when the tab is renamed during the lookup', async ({
       page,
       toast,
-      workflowSelection
+      workflowSelection,
     }) => {
       const panel = new AgentPanel(page)
       const topbar = new Topbar(page)
@@ -77,17 +76,17 @@ test.describe(
       workflowSelection.answerNameLookups([OTHER_WORKFLOW])
 
       await expect(
-        toast.withText(enMessages.agent.targetNavigationUnavailable)
+        toast.withText(enMessages.agent.targetNavigationUnavailable),
       ).toBeVisible()
       await expect(
-        panel.root.getByTestId('workflow-reference-chip')
+        panel.root.getByTestId('workflow-reference-chip'),
       ).toHaveCount(0)
     })
 
     test('does not reference a workflow that a newer listing names differently', async ({
       page,
       toast,
-      workflowSelection
+      workflowSelection,
     }) => {
       const panel = new AgentPanel(page)
       workflowSelection.holdNameLookups()
@@ -111,17 +110,17 @@ test.describe(
       await expect(
         panel.root.getByRole('menuitem', {
           name: enMessages.agent.workflows,
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       workflowSelection.answerNameLookups([{ id: savedId, name: TAB_NAME }])
 
       await expect(
-        toast.withText(enMessages.agent.targetNavigationUnavailable)
+        toast.withText(enMessages.agent.targetNavigationUnavailable),
       ).toBeVisible()
       await expect(
-        panel.root.getByTestId('workflow-reference-chip')
+        panel.root.getByTestId('workflow-reference-chip'),
       ).toHaveCount(0)
     })
-  }
+  },
 )

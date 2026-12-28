@@ -4,7 +4,7 @@
     :class="
       cn(
         'flex flex-col gap-2 rounded-lg border border-solid border-warning/60 bg-warning/10 p-3 text-sm',
-        calloutClass
+        calloutClass,
       )
     "
     data-testid="plan-required-callout"
@@ -27,7 +27,7 @@
       :class="
         cn(
           buttonVariants({ variant: 'secondary', size: 'sm' }),
-          'self-start no-underline'
+          'self-start no-underline',
         )
       "
       data-testid="plan-required-choose-plan"

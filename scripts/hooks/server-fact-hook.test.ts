@@ -5,7 +5,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -33,15 +33,15 @@ function runBrokenGuard(root: string) {
     tool_input: {
       file_path: path.join(root, PANEL),
       old_string: 'canTopUp.value',
-      new_string: 'canTopUp.value || isOwner.value'
-    }
+      new_string: 'canTopUp.value || isOwner.value',
+    },
   }
   const { GIT_DIR: _gitDir, ...env } = process.env
   return spawnSync(process.execPath, ['--import', 'tsx', WRITE_GUARD], {
     cwd: path.resolve(import.meta.dirname, '../..'),
     input: JSON.stringify(event),
     encoding: 'utf8',
-    env: { ...env, SERVER_FACT_OXLINT_CONFIG: BROKEN_CONFIG }
+    env: { ...env, SERVER_FACT_OXLINT_CONFIG: BROKEN_CONFIG },
   })
 }
 
@@ -56,7 +56,7 @@ describe('server-fact hook skip log', () => {
 
     expect([first.status, second.status]).toEqual([0, 0])
     expect(second.stderr).toContain(
-      `server-fact guard skipped (2 skips in the last 7 days, see ${logPath})`
+      `server-fact guard skipped (2 skips in the last 7 days, see ${logPath})`,
     )
     const entries = readFileSync(logPath, 'utf8')
       .trim()
@@ -65,9 +65,9 @@ describe('server-fact hook skip log', () => {
     expect(entries).toEqual([
       expect.objectContaining({
         hook: 'write-guard',
-        reason: expect.stringContaining('oxlint did not produce a report')
+        reason: expect.stringContaining('oxlint did not produce a report'),
       }),
-      expect.objectContaining({ hook: 'write-guard' })
+      expect.objectContaining({ hook: 'write-guard' }),
     ])
   })
 
@@ -79,7 +79,7 @@ describe('server-fact hook skip log', () => {
 
     expect(result.status).toBe(0)
     expect(result.stderr).toMatch(
-      /^server-fact guard skipped \(skip log unavailable\): /
+      /^server-fact guard skipped \(skip log unavailable\): /,
     )
   })
 })
@@ -92,7 +92,7 @@ describe('recentSkipCount', () => {
       JSON.stringify({ ts: '2026-10-03T12:00:01Z', hook: 'approve-guard' }),
       JSON.stringify({ ts: '2026-10-02T11:59:59Z', hook: 'write-guard' }),
       'not json',
-      ''
+      '',
     ].join('\n')
 
     expect(recentSkipCount(log, now)).toBe(2)

@@ -1,6 +1,7 @@
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { fullResolutionSrc } from '@/utils/hdrFormatUtil'
@@ -29,7 +30,7 @@ export const clipspace: {
   current: null,
   invalidateHandler: null,
   returnNode: null,
-  maskEditorIsOpened: null
+  maskEditorIsOpened: null,
 }
 
 export function copyToClipspace(node: LGraphNode) {
@@ -38,7 +39,7 @@ export function copyToClipspace(node: LGraphNode) {
     widgets = node.widgets.map(({ type, name, value }) => ({
       type,
       name,
-      value
+      value,
     }))
   }
 
@@ -74,7 +75,7 @@ export function copyToClipspace(node: LGraphNode) {
     selectedIndex: selectedIndex,
     img_paste_mode: 'selected', // reset to default im_paste_mode state on copy action
     paintedIndex: paintedIndex,
-    combinedIndex: combinedIndex
+    combinedIndex: combinedIndex,
   }
 
   clipspace.returnNode = null
@@ -109,7 +110,7 @@ export function pasteFromClipspace(node: LGraphNode) {
       // deep-copy to cut link with clipspace
       if (clipspace.current['img_paste_mode'] == 'selected') {
         const selectedPreview = clipspace.current.imgs.at(
-          clipspace.current.selectedIndex
+          clipspace.current.selectedIndex,
         )
         if (clipspace.current.selectedIndex >= 0 && selectedPreview) {
           const img = new Image()
@@ -163,7 +164,7 @@ export function pasteFromClipspace(node: LGraphNode) {
       if (clipspace.current.widgets) {
         clipspace.current.widgets.forEach(({ type, name, value }) => {
           const prop = node.widgets?.find(
-            (obj) => obj.type === type && obj.name === name
+            (obj) => obj.type === type && obj.name === name,
           )
           if (prop && prop.type != 'button') {
             const valueObj = value as Record<string, unknown> | undefined

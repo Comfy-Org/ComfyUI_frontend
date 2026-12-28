@@ -7,7 +7,7 @@
         :class="
           cn(
             'workflow-tab group/tab relative h-full min-w-22.5 motion-safe:transition-[flex-shrink] motion-safe:duration-200 motion-safe:ease-out',
-            isActiveTab ? 'shrink-0' : 'shrink'
+            isActiveTab ? 'shrink-0' : 'shrink',
           )
         "
         v-bind="$attrs"
@@ -54,7 +54,7 @@
                 :class="
                   cn(
                     'absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] @max-[0.25rem]/close-space:group-focus-within/tab:invisible @max-[0.25rem]/close-space:group-hover/tab:invisible',
-                    isActiveTab ? 'bg-foreground' : 'bg-muted-foreground'
+                    isActiveTab ? 'bg-foreground' : 'bg-muted-foreground',
                   )
                 "
               />
@@ -65,7 +65,7 @@
           :class="
             cn(
               'close-button absolute top-1/2 right-2 size-4 -translate-y-1/2 rounded-none p-0 group-focus-within/tab:visible group-hover/tab:visible',
-              closeButtonVisibility
+              closeButtonVisibility,
             )
           "
           variant="muted-textonly"
@@ -96,38 +96,38 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import ContextMenuContent from '@comfyorg/design-system/menu/ContextMenuContent'
+import MenuItems from '@comfyorg/design-system/menu/MenuItems'
+import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useEventListener } from '@vueuse/core'
 import { ContextMenuRoot, ContextMenuTrigger } from 'reka-ui'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import MenuItems from '@comfyorg/design-system/menu/MenuItems'
-import ContextMenuContent from '@comfyorg/design-system/menu/ContextMenuContent'
-import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
 import {
   usePragmaticDraggable,
-  usePragmaticDroppable
+  usePragmaticDroppable,
 } from '@/composables/usePragmaticDragAndDrop'
 import { useWorkflowActionsMenu } from '@/composables/useWorkflowActionsMenu'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { WorkflowMenuItem } from '@/types/workflowMenuItem'
-import { cn } from '@comfyorg/tailwind-utils'
 
+import WorkflowTabPopover from './WorkflowTabPopover.vue'
 import {
   TAB_POPOVER_STATUS_I18N_KEYS,
   resolvePrimaryTabStatus,
-  resolveTabPopoverStatuses
+  resolveTabPopoverStatuses,
 } from './workflowTabStatus'
-import WorkflowTabPopover from './WorkflowTabPopover.vue'
 import WorkflowTabStatus from './WorkflowTabStatus.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -142,7 +142,7 @@ const {
   isFirst,
   isLast,
   compact = false,
-  triggerId
+  triggerId,
 } = defineProps<{
   workflowOption: WorkflowOption
   isFirst: boolean
@@ -175,10 +175,10 @@ const workflowThumbnail = useWorkflowThumbnail()
 
 // Use computed refs to cache autosave settings
 const autoSaveSetting = computed(() =>
-  settingStore.get('Comfy.Workflow.AutoSave')
+  settingStore.get('Comfy.Workflow.AutoSave'),
 )
 const autoSaveDelay = computed(() =>
-  settingStore.get('Comfy.Workflow.AutoSaveDelay')
+  settingStore.get('Comfy.Workflow.AutoSaveDelay'),
 )
 
 const shouldShowUnsavedIndicator = computed(() => {
@@ -221,7 +221,7 @@ const showModeIcon = computed(() => !compact || isActiveTab.value)
 const workflowStatus = computed(() =>
   isActiveTab.value
     ? undefined
-    : executionStore.getWorkflowStatus(workflowOption.workflow)
+    : executionStore.getWorkflowStatus(workflowOption.workflow),
 )
 
 const statusSignals = computed(() => {
@@ -232,16 +232,16 @@ const statusSignals = computed(() => {
     agentReplied: tabActivity.unseenModifiedPaths.has(path),
     editWaiting: tabActivity.waitingEditPaths.has(path),
     workflowStatus: workflowStatus.value,
-    unsaved: shouldShowUnsavedIndicator.value
+    unsaved: shouldShowUnsavedIndicator.value,
   }
 })
 
 const primaryStatus = computed(() =>
-  resolvePrimaryTabStatus(statusSignals.value)
+  resolvePrimaryTabStatus(statusSignals.value),
 )
 
 const popoverStatuses = computed(() =>
-  isActiveTab.value ? [] : resolveTabPopoverStatuses(statusSignals.value)
+  isActiveTab.value ? [] : resolveTabPopoverStatuses(statusSignals.value),
 )
 
 const popoverStatusDescription = computed(() =>
@@ -249,17 +249,17 @@ const popoverStatusDescription = computed(() =>
     ? popoverStatuses.value
         .map((status) => t(TAB_POPOVER_STATUS_I18N_KEYS[status]))
         .join(', ')
-    : undefined
+    : undefined,
 )
 
 const popoverFocusPreview = computed(
-  () => popoverFocused.value && popoverStatuses.value.length > 0
+  () => popoverFocused.value && popoverStatuses.value.length > 0,
 )
 
 const closeButtonVisibility = computed(() =>
   isActiveTab.value && !shouldShowUnsavedIndicator.value
     ? 'visible'
-    : 'invisible'
+    : 'invisible',
 )
 
 const thumbnailUrl = computed(() => {
@@ -299,7 +299,7 @@ const onCloseWorkflow = (option: WorkflowOption) =>
   useWorkflowService().closeWorkflows([option.workflow], {
     warnIfUnsaved: !workspaceStore.shiftDown,
     hint: t('sideToolbar.workflowTab.dirtyCloseHint'),
-    initiator: 'user'
+    initiator: 'user',
   })
 
 const commandStore = useCommandStore()
@@ -307,7 +307,7 @@ const workflow = computed(() => workflowOption.workflow)
 
 const { menuItems: baseMenuItems } = useWorkflowActionsMenu(
   () => commandStore.execute('Comfy.RenameWorkflow'),
-  { includeDelete: false, workflow }
+  { includeDelete: false, workflow },
 )
 
 const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
@@ -317,7 +317,7 @@ const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
     id: 'close-tab',
     label: t('tabMenu.closeTab'),
     icon: 'icon-[lucide--x]',
-    command: () => onCloseWorkflow(workflowOption)
+    command: () => onCloseWorkflow(workflowOption),
   },
   {
     id: 'close-tabs-to-left',
@@ -327,10 +327,10 @@ const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
       subIcon: 'icon-[lucide--arrow-left]',
       positionX: 'right',
       positionY: 'bottom',
-      subIconScale: 0.5
+      subIconScale: 0.5,
     },
     command: () => emit('closeToLeft'),
-    disabled: isFirst
+    disabled: isFirst,
   },
   {
     id: 'close-tabs-to-right',
@@ -340,10 +340,10 @@ const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
       subIcon: 'icon-[lucide--arrow-right]',
       positionX: 'right',
       positionY: 'bottom',
-      subIconScale: 0.5
+      subIconScale: 0.5,
     },
     command: () => emit('closeToRight'),
-    disabled: isLast
+    disabled: isLast,
   },
   {
     id: 'close-other-tabs',
@@ -353,11 +353,11 @@ const contextMenuItems = computed<WorkflowMenuItem[]>(() => [
       subIcon: 'icon-[lucide--move-horizontal]',
       positionX: 'right',
       positionY: 'bottom',
-      subIconScale: 0.5
+      subIconScale: 0.5,
     },
     command: () => emit('closeOthers'),
-    disabled: isFirst && isLast
-  }
+    disabled: isFirst && isLast,
+  },
 ])
 
 const tabGetter = () => workflowTabRef.value as HTMLElement
@@ -365,27 +365,27 @@ const tabGetter = () => workflowTabRef.value as HTMLElement
 usePragmaticDraggable(tabGetter, {
   getInitialData: () => {
     return {
-      workflowKey: workflowOption.workflow.key
+      workflowKey: workflowOption.workflow.key,
     }
-  }
+  },
 })
 
 usePragmaticDroppable(tabGetter, {
   getData: () => {
     return {
-      workflowKey: workflowOption.workflow.key
+      workflowKey: workflowOption.workflow.key,
     }
   },
   onDrop: (e) => {
     const fromIndex = workflowStore.openWorkflows.findIndex(
-      (wf) => wf.key === e.source.data.workflowKey
+      (wf) => wf.key === e.source.data.workflowKey,
     )
     const toIndex = workflowStore.openWorkflows.findIndex(
-      (wf) => wf.key === e.location.current.dropTargets[0]?.data.workflowKey
+      (wf) => wf.key === e.location.current.dropTargets[0]?.data.workflowKey,
     )
     if (fromIndex !== toIndex) {
       workflowStore.reorderWorkflows(fromIndex, toIndex)
     }
-  }
+  },
 })
 </script>

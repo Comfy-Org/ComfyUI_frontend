@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 const HOST_OWNED_COMBO_TYPE = 'TestTalkMode'
 const HOST_OWNED_INT_TYPE = 'TestTalkInt'
@@ -12,7 +12,7 @@ export const HOST_OWNED_COMBO_SAVED_VALUES = ['depth', 2, 4]
 
 const ASSET_PATH = path.resolve(
   import.meta.dirname,
-  '../../../assets/agent/subgraph-host-owned-dynamic-combo.json'
+  '../../../assets/agent/subgraph-host-owned-dynamic-combo.json',
 )
 
 const comboDef: ComfyNodeDef = {
@@ -33,20 +33,20 @@ const comboDef: ComfyNodeDef = {
           options: [
             {
               key: 'depth',
-              inputs: { required: { normalization: ['INT', { default: 2 }] } }
+              inputs: { required: { normalization: ['INT', { default: 2 }] } },
             },
             {
               key: 'two speakers',
               inputs: {
-                required: { mask_1: ['MASK', {}], mask_2: ['MASK', {}] }
-              }
-            }
-          ]
-        }
-      ]
-    }
+                required: { mask_1: ['MASK', {}], mask_2: ['MASK', {}] },
+              },
+            },
+          ],
+        },
+      ],
+    },
   },
-  input_order: { required: ['mode'] }
+  input_order: { required: ['mode'] },
 }
 
 const intDef: ComfyNodeDef = {
@@ -60,19 +60,19 @@ const intDef: ComfyNodeDef = {
   output_is_list: [false],
   output_name: ['MODEL'],
   input: { required: { value: ['INT', { default: 4 }] } },
-  input_order: { required: ['value'] }
+  input_order: { required: ['value'] },
 }
 
 export const hostOwnedDynamicComboDefs: Record<string, ComfyNodeDef> = {
   [HOST_OWNED_COMBO_TYPE]: comboDef,
-  [HOST_OWNED_INT_TYPE]: intDef
+  [HOST_OWNED_INT_TYPE]: intDef,
 }
 
 export const hostOwnedDynamicComboCatalog: WidgetCatalog = {
   types: {
     [HOST_OWNED_COMBO_TYPE]: { widget_order: ['mode'] },
-    [HOST_OWNED_INT_TYPE]: { widget_order: ['value'] }
-  }
+    [HOST_OWNED_INT_TYPE]: { widget_order: ['value'] },
+  },
 }
 
 /**

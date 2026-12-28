@@ -1,5 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 
@@ -9,20 +11,17 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { assetService } from '@/platform/assets/services/assetService'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useAssetExportStore } from '@/platform/assets/stores/assetExportStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-
-import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/assets/services/assetService'))
 vi.mock(import('@/base/common/downloadUtil'), () => ({
   downloadFile: vi.fn(),
-  downloadFileAsBlob: vi.fn()
+  downloadFileAsBlob: vi.fn(),
 }))
 
 function mountComposable(): ReturnType<typeof useNodeOutputsExport> {
@@ -32,9 +31,9 @@ function mountComposable(): ReturnType<typeof useNodeOutputsExport> {
       setup() {
         composable = useNodeOutputsExport()
         return () => h(GlobalDialog)
-      }
+      },
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return composable
 }
@@ -70,13 +69,13 @@ describe('useNodeOutputsExport', () => {
     {
       name: 'outputs without filenames',
       images: [{ filename: 'a.png' }, { subfolder: 'x' }],
-      expected: false
+      expected: false,
     },
     {
       name: 'two outputs',
       images: [{ filename: 'a.png' }, { filename: 'b.png' }],
-      expected: true
-    }
+      expected: true,
+    },
   ])(
     'offers exporting outputs with $name: $expected',
     ({ images, expected }) => {
@@ -84,24 +83,24 @@ describe('useNodeOutputsExport', () => {
       const { hasMultipleOutputs } = mountComposable()
 
       expect(hasMultipleOutputs(node)).toBe(expected)
-    }
+    },
   )
 
   it('lists the saved outputs of the node in the export dialog', async () => {
     const node = nodeWithOutputs([
       { filename: 'a.png', subfolder: 'shots', type: 'output' },
       { subfolder: 'unsaved' },
-      { filename: 'b.png', subfolder: '', type: 'temp' }
+      { filename: 'b.png', subfolder: '', type: 'temp' },
     ])
 
     const { dialog } = await openExportDialog(node)
 
     expect(within(dialog).getAllByRole('checkbox')).toHaveLength(3)
     expect(
-      within(dialog).getByRole('checkbox', { name: 'a.png' })
+      within(dialog).getByRole('checkbox', { name: 'a.png' }),
     ).toBeVisible()
     expect(
-      within(dialog).getByRole('checkbox', { name: 'b.png' })
+      within(dialog).getByRole('checkbox', { name: 'b.png' }),
     ).toBeVisible()
   })
 
@@ -109,12 +108,12 @@ describe('useNodeOutputsExport', () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
     vi.mocked(assetService.createAssetExport).mockResolvedValue({
       task_id: 'task-1',
-      status: 'created'
+      status: 'created',
     })
     const node = nodeWithOutputs([
       { filename: 'f1.exr', subfolder: 'EXR', type: 'output', id: 'asset-1' },
       { filename: 'f2.exr', subfolder: 'EXR', type: 'output', id: 'asset-2' },
-      { filename: 'f3.exr', subfolder: 'EXR', type: 'output', id: 'asset-3' }
+      { filename: 'f3.exr', subfolder: 'EXR', type: 'output', id: 'asset-3' },
     ])
 
     await exportFromDialog(node, ['f2.exr'])
@@ -124,16 +123,16 @@ describe('useNodeOutputsExport', () => {
         expect.objectContaining({
           kind: 'info',
           title: 'Preparing ZIP download...',
-          description: 'Preparing ZIP export for 2 files'
-        })
+          description: 'Preparing ZIP export for 2 files',
+        }),
       ])
     })
     expect(assetService.createAssetExport).toHaveBeenCalledWith({
       asset_ids: ['asset-1', 'asset-3'],
-      naming_strategy: 'preserve'
+      naming_strategy: 'preserve',
     })
     expect(useAssetExportStore().exportList.map((e) => e.taskId)).toEqual([
-      'task-1'
+      'task-1',
     ])
     expect(downloadFile).not.toHaveBeenCalled()
   })
@@ -142,14 +141,14 @@ describe('useNodeOutputsExport', () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
     const node = nodeWithOutputs([
       { filename: 'a.png', subfolder: 'shots', type: 'output', id: 'asset-a' },
-      { filename: 'b.png', subfolder: 'shots', type: 'output', id: 'asset-b' }
+      { filename: 'b.png', subfolder: 'shots', type: 'output', id: 'asset-b' },
     ])
 
     await exportFromDialog(node, ['a.png'])
 
     await vi.waitFor(() => {
       expect(vi.mocked(downloadFile).mock.calls).toEqual([
-        ['/api/view?filename=b.png&subfolder=shots&type=output', 'b.png']
+        ['/api/view?filename=b.png&subfolder=shots&type=output', 'b.png'],
       ])
     })
     expect(assetService.createAssetExport).not.toHaveBeenCalled()
@@ -176,9 +175,9 @@ describe('useNodeOutputsExport', () => {
     {
       name: 'the assets system is disabled',
       assetsEnabled: false,
-      secondAssetId: 'asset-b'
+      secondAssetId: 'asset-b',
     },
-    { name: 'an output has no asset id', assetsEnabled: true }
+    { name: 'an output has no asset id', assetsEnabled: true },
   ]
 
   it.for(separateDownloadCases)(
@@ -190,9 +189,9 @@ describe('useNodeOutputsExport', () => {
           filename: 'a.png',
           subfolder: 'shots',
           type: 'output',
-          id: 'asset-a'
+          id: 'asset-a',
         },
-        { filename: 'b.png', subfolder: '', type: 'temp', id: secondAssetId }
+        { filename: 'b.png', subfolder: '', type: 'temp', id: secondAssetId },
       ])
 
       await exportFromDialog(node)
@@ -200,11 +199,11 @@ describe('useNodeOutputsExport', () => {
       await vi.waitFor(() => {
         expect(vi.mocked(downloadFile).mock.calls).toEqual([
           ['/api/view?filename=a.png&subfolder=shots&type=output', 'a.png'],
-          ['/api/view?filename=b.png&subfolder=&type=temp', 'b.png']
+          ['/api/view?filename=b.png&subfolder=&type=temp', 'b.png'],
         ])
       })
       expect(assetService.createAssetExport).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('reports a failed export request and tells the user', async () => {
@@ -213,7 +212,7 @@ describe('useNodeOutputsExport', () => {
     vi.mocked(assetService.createAssetExport).mockRejectedValue(failure)
     const node = nodeWithOutputs([
       { filename: 'a.png', id: 'asset-a' },
-      { filename: 'b.png', id: 'asset-b' }
+      { filename: 'b.png', id: 'asset-b' },
     ])
 
     await exportFromDialog(node)
@@ -222,14 +221,14 @@ describe('useNodeOutputsExport', () => {
       expect(reportError).toHaveBeenCalledWith(failure, {
         errorType: 'error_exporting_assets',
         surface: 'assets',
-        context: { count: 2 }
+        context: { count: 2 },
       })
     })
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        description: 'Failed to create ZIP export'
-      })
+        description: 'Failed to create ZIP export',
+      }),
     ])
     expect(useAssetExportStore().exportList).toEqual([])
   })
@@ -238,7 +237,7 @@ describe('useNodeOutputsExport', () => {
     const node = nodeWithOutputs([
       { filename: 'sky.exr', type: 'output', preview_id: 'sky-preview' },
       { filename: 'dusk.exr', type: 'output' },
-      { filename: 'a.png', type: 'output' }
+      { filename: 'a.png', type: 'output' },
     ])
 
     const { dialog } = await openExportDialog(node)
@@ -246,7 +245,7 @@ describe('useNodeOutputsExport', () => {
     const thumbnails = within(dialog).getAllByTestId('output-thumbnail')
     expect(thumbnails.map((img) => img.getAttribute('src'))).toEqual([
       expect.stringContaining('/assets/sky-preview/content'),
-      expect.stringContaining('filename=a.png')
+      expect.stringContaining('filename=a.png'),
     ])
   })
 })

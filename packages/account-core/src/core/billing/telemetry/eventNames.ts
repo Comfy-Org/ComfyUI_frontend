@@ -58,5 +58,5 @@ export const BILLING_TELEMETRY_EVENTS = {
   BILLING_BUDGET_CHECK_UNAVAILABLE_VIEWED:
     'billing.budget_check_unavailable.viewed',
   BILLING_BUDGET_CHECK_UNAVAILABLE_RETRIED:
-    'billing.budget_check_unavailable.retried'
+    'billing.budget_check_unavailable.retried',
 } as const satisfies Record<string, BillingTelemetryEventName>

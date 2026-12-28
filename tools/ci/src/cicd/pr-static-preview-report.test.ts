@@ -15,19 +15,19 @@ const workflow = z
     jobs: z.object({
       comment: z.object({
         steps: z.array(
-          z.object({ id: z.string().optional(), run: z.string().optional() })
-        )
-      })
-    })
+          z.object({ id: z.string().optional(), run: z.string().optional() }),
+        ),
+      }),
+    }),
   })
   .parse(
     parse(
-      readFileSync('.github/workflows/pr-static-preview-report.yaml', 'utf8')
-    )
+      readFileSync('.github/workflows/pr-static-preview-report.yaml', 'utf8'),
+    ),
   )
 function resolveStepScript(): string {
   const run = workflow.jobs.comment.steps.find(
-    (step) => step.id === 'preview'
+    (step) => step.id === 'preview',
   )?.run
   if (!run) throw new Error('Missing preview resolve step')
   return run
@@ -43,7 +43,7 @@ type PullRequest = { number: number; state: string; headRepo: string | null }
 const openSameRepo: PullRequest = {
   number: 42,
   state: 'open',
-  headRepo: REPOSITORY
+  headRepo: REPOSITORY,
 }
 
 function resolve({
@@ -52,7 +52,7 @@ function resolve({
   sender = BOT,
   expectedSender = BOT,
   domain = 'previews.example.dev',
-  sha = SHA
+  sha = SHA,
 }: {
   pulls?: PullRequest[]
   targetUrl?: string
@@ -71,7 +71,7 @@ function resolve({
   writeFileSync(
     join(directory, 'gh'),
     '#!/bin/sh\nprintf "%s" "$*" > "$GH_ARGS"\nprintf "%s" "$FAKE_PULLS"\n',
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
   const result = spawnSync('bash', ['--noprofile', '--norc', '-c', script], {
     encoding: 'utf8',
@@ -92,31 +92,31 @@ function resolve({
           state: pull.state,
           head: {
             sha: SHA,
-            repo: pull.headRepo === null ? null : { full_name: pull.headRepo }
-          }
-        }))
-      )
-    }
+            repo: pull.headRepo === null ? null : { full_name: pull.headRepo },
+          },
+        })),
+      ),
+    },
   })
   const outputs = Object.fromEntries(
     readFileSync(output, 'utf8')
       .trim()
       .split('\n')
       .filter(Boolean)
-      .map((line) => line.split(/=(.*)/s).slice(0, 2))
+      .map((line) => line.split(/=(.*)/s).slice(0, 2)),
   )
   return {
     status: result.status,
     outputs,
     report,
-    ghArgs: readFileSync(ghArgs, 'utf8')
+    ghArgs: readFileSync(ghArgs, 'utf8'),
   }
 }
 
 describe('static preview report', () => {
   it.for([
     'https://pr-42.previews.example.dev',
-    'https://pr-42.previews.example.dev/'
+    'https://pr-42.previews.example.dev/',
   ])('reports the preview of the open same-repo PR for %s', (targetUrl) => {
     const result = resolve({ targetUrl })
 
@@ -124,23 +124,23 @@ describe('static preview report', () => {
     expect(result.outputs).toEqual({
       skip: 'false',
       number: '42',
-      report: result.report
+      report: result.report,
     })
     expect(readFileSync(result.report, 'utf8')).toContain(
-      'Preview: https://pr-42.previews.example.dev @ `abcdef1`'
+      'Preview: https://pr-42.previews.example.dev @ `abcdef1`',
     )
   })
 
   it('reads every page of the PRs that contain the commit', () => {
     expect(resolve().ghArgs).toBe(
-      `api --paginate repos/${REPOSITORY}/commits/${SHA}/pulls`
+      `api --paginate repos/${REPOSITORY}/commits/${SHA}/pulls`,
     )
   })
 
   it('picks the PR whose URL the status names when several share the commit', () => {
     const result = resolve({
       pulls: [openSameRepo, { ...openSameRepo, number: 43 }],
-      targetUrl: 'https://pr-43.previews.example.dev'
+      targetUrl: 'https://pr-43.previews.example.dev',
     })
 
     expect(result.outputs.number).toBe('43')
@@ -149,29 +149,29 @@ describe('static preview report', () => {
   it.for([
     {
       case: 'the domain is still the placeholder',
-      domain: 'PREVIEW_DOMAIN_TBD.example'
+      domain: 'PREVIEW_DOMAIN_TBD.example',
     },
     { case: 'no sender is configured', expectedSender: '' },
     { case: 'another account sent the status', sender: 'someone-else' },
     { case: 'the SHA is abbreviated', sha: 'abcdef1' },
     {
       case: 'the URL names another PR',
-      targetUrl: 'https://pr-7.previews.example.dev'
+      targetUrl: 'https://pr-7.previews.example.dev',
     },
     {
       case: 'the URL names another host',
-      targetUrl: 'https://pr-42.evil.example'
+      targetUrl: 'https://pr-42.evil.example',
     },
     { case: 'the PR is closed', pulls: [{ ...openSameRepo, state: 'closed' }] },
     {
       case: 'the PR comes from a fork',
-      pulls: [{ ...openSameRepo, headRepo: 'someone/ComfyUI_frontend' }]
+      pulls: [{ ...openSameRepo, headRepo: 'someone/ComfyUI_frontend' }],
     },
     {
       case: 'the fork was deleted',
-      pulls: [{ ...openSameRepo, headRepo: null }]
+      pulls: [{ ...openSameRepo, headRepo: null }],
     },
-    { case: 'no PR has the commit', pulls: [] }
+    { case: 'no PR has the commit', pulls: [] },
   ])('writes nothing when $case', ({ case: _, ...scenario }) => {
     const result = resolve(scenario)
 
@@ -190,31 +190,31 @@ describe('static preview report', () => {
 describe('static preview report concurrency', () => {
   const groupFor = (event: { context: string; target_url?: string }) =>
     renderTemplate(workflow.concurrency.group, {
-      github: { run_id: 'run-1', event: { sha: SHA, ...event } }
+      github: { run_id: 'run-1', event: { sha: SHA, ...event } },
     })
   const preview = (targetUrl: string) => ({
     context: 'preview/static',
-    target_url: targetUrl
+    target_url: targetUrl,
   })
 
   it('lets a newer status for the same preview replace an older one', () => {
     expect(groupFor(preview('https://pr-42.previews.example.dev'))).toBe(
-      groupFor(preview('https://pr-42.previews.example.dev'))
+      groupFor(preview('https://pr-42.previews.example.dev')),
     )
   })
 
   it('keeps reports for two PRs at one commit apart', () => {
     expect(groupFor(preview('https://pr-42.previews.example.dev'))).not.toBe(
-      groupFor(preview('https://pr-43.previews.example.dev'))
+      groupFor(preview('https://pr-43.previews.example.dev')),
     )
   })
 
   it('never lets another status at the commit cancel a preview report', () => {
     expect(groupFor({ context: 'codecov/patch' })).not.toBe(
-      groupFor(preview('https://pr-42.previews.example.dev'))
+      groupFor(preview('https://pr-42.previews.example.dev')),
     )
     expect(groupFor({ context: 'codecov/patch' })).toBe(
-      'pr-static-preview-report-run-1'
+      'pr-static-preview-report-run-1',
     )
   })
 })

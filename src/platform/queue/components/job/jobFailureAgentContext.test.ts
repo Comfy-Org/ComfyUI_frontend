@@ -1,13 +1,12 @@
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
-import { describe, expect, it } from 'vitest'
-
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { describe, expect, it } from 'vitest'
 
 import { jobFailureAgentContext } from './jobFailureAgentContext'
 
 function failedTask(
   execution_error?: JobListItem['execution_error'],
-  workflow_id?: string
+  workflow_id?: string,
 ) {
   return new TaskItemImpl({
     id: 'job-7',
@@ -15,7 +14,7 @@ function failedTask(
     create_time: 0,
     priority: 0,
     execution_error,
-    workflow_id
+    workflow_id,
   })
 }
 
@@ -29,9 +28,9 @@ describe('jobFailureAgentContext', () => {
         exception_type: 'RuntimeError',
         traceback: ['line 1\n', 'line 2\n'],
         current_inputs: {},
-        current_outputs: {}
+        current_outputs: {},
       }),
-      'Failed job'
+      'Failed job',
     )
 
     expect(context).toEqual({
@@ -45,9 +44,9 @@ describe('jobFailureAgentContext', () => {
           message: 'RuntimeError: GPU out of memory',
           nodeId: '12',
           nodeType: 'KSampler',
-          details: 'line 1\nline 2\n'
-        }
-      ]
+          details: 'line 1\nline 2\n',
+        },
+      ],
     })
   })
 
@@ -58,8 +57,8 @@ describe('jobFailureAgentContext', () => {
       {
         category: 'execution_failure',
         jobId: 'job-7',
-        message: 'The job failed without an error message.'
-      }
+        message: 'The job failed without an error message.',
+      },
     ])
   })
 })

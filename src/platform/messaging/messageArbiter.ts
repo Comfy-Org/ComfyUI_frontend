@@ -4,7 +4,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 const COOLDOWN_MS: Partial<Record<MessageClass, number>> = {
   research: 30 * DAY_MS,
-  promotion: 30 * DAY_MS
+  promotion: 30 * DAY_MS,
 }
 
 const EARLY_USER_MS = 7 * DAY_MS
@@ -25,7 +25,7 @@ const CLASS_RANK: Record<MessageClass, number> = {
   recommended_update: 3,
   announcement: 4,
   research: 5,
-  promotion: 6
+  promotion: 6,
 }
 const BOOSTED_RANK = 2
 
@@ -131,11 +131,11 @@ export interface ArbiterDecision {
 
 const suppress = (reason: ArbiterReason): ArbiterOutcome => ({
   result: 'suppress',
-  reason
+  reason,
 })
 const defer = (reason: ArbiterReason): ArbiterOutcome => ({
   result: 'defer',
-  reason
+  reason,
 })
 
 export const usesBudget = (m: MessageEnvelope) =>
@@ -167,7 +167,7 @@ const ended = (m: MessageEnvelope, input: ArbiterInput) =>
   m.endsAt !== undefined && input.now >= m.endsAt
 const isLiveReplacement = (
   m: MessageEnvelope,
-  input: ArbiterInput
+  input: ArbiterInput,
 ): m is MessageEnvelope & { replaces: string } =>
   m.replaces !== undefined &&
   !missingRecord(m) &&
@@ -199,18 +199,18 @@ const inCooldown = (m: MessageEnvelope, { lastShownAt, now }: ArbiterInput) => {
 const RECORD_RULES: Rule[] = [
   {
     when: (m) => missingRecord(m),
-    outcome: suppress('missing_record')
+    outcome: suppress('missing_record'),
   },
   { when: (m) => m.switchedOff, outcome: suppress('turned_off') },
   {
     when: (m, c) => ended(m, c.input),
-    outcome: suppress('ended')
+    outcome: suppress('ended'),
   },
   { when: (m) => !m.forUser, outcome: suppress('not_for_user') },
   { when: (m, c) => c.replacedIds.has(m.id), outcome: suppress('replaced') },
   {
     when: (m, c) => c.supersededIds.has(m.id),
-    outcome: suppress('superseded')
+    outcome: suppress('superseded'),
   },
   { when: (_, c) => c.seen?.done === true, outcome: suppress('dismissed') },
   {
@@ -218,39 +218,39 @@ const RECORD_RULES: Rule[] = [
       isPushed(m) &&
       m.class !== 'critical' &&
       (c.seen?.showings ?? 0) >= MAX_SHOWINGS,
-    outcome: suppress('shown_out')
+    outcome: suppress('shown_out'),
   },
   {
     when: (m, c) =>
       m.class === 'critical' && c.seen?.closedThisSession === true,
-    outcome: defer('next_session')
+    outcome: defer('next_session'),
   },
   {
     when: (m, c) => notStarted(m, c.input),
-    outcome: defer('too_early')
+    outcome: defer('too_early'),
   },
   {
     when: (_, c) => before(c.input.now, c.seen?.snoozedUntil),
-    outcome: defer('snoozed')
-  }
+    outcome: defer('snoozed'),
+  },
 ]
 
 const PUSHED_RULES: Rule[] = [
   {
     when: (m, c) => c.input.user.firstSession && m.class === 'announcement',
-    outcome: suppress('not_for_user')
+    outcome: suppress('not_for_user'),
   },
   {
     when: (m, c) =>
       (m.class === 'research' || m.class === 'promotion') &&
       isEarlyUser(c.input),
-    outcome: defer('too_early')
+    outcome: defer('too_early'),
   },
   { when: (m, c) => inCooldown(m, c.input), outcome: defer('cooldown') },
   {
     when: (m, c) => m.class === 'promotion' && c.input.budget.payAskToday,
-    outcome: defer('budget_used')
-  }
+    outcome: defer('budget_used'),
+  },
 ]
 
 const MOMENT_RULES: Rule[] = [
@@ -259,28 +259,28 @@ const MOMENT_RULES: Rule[] = [
       input.moment === 'hidden' ||
       input.moment === 'working' ||
       input.screen.dialogOpen,
-    outcome: defer('not_quiet')
+    outcome: defer('not_quiet'),
   },
   {
     when: (m, c) => c.input.screen.unresolvedError && m.class !== 'critical',
-    outcome: defer('after_error')
+    outcome: defer('after_error'),
   },
   {
     when: (m, c) =>
       c.input.screen.onboardingRunning && m.class !== 'onboarding',
-    outcome: defer('in_onboarding')
+    outcome: defer('in_onboarding'),
   },
   {
     when: (m, c) => c.input.moment !== 'session_start' && m.form !== 'card',
-    outcome: defer('not_quiet')
+    outcome: defer('not_quiet'),
   },
-  { when: (m, c) => budgetHold(m, c.input), outcome: defer('budget_used') }
+  { when: (m, c) => budgetHold(m, c.input), outcome: defer('budget_used') },
 ]
 
 function firstMatch(
   rules: readonly Rule[],
   m: MessageEnvelope,
-  c: GateContext
+  c: GateContext,
 ): ArbiterOutcome | null {
   const outcome = rules.find((r) => r.when(m, c))?.outcome
   return outcome ? { ...outcome } : null
@@ -311,11 +311,11 @@ function rank(m: MessageEnvelope, now: number): number {
 function pickPushed(
   pushed: MessageEnvelope[],
   c: GateContext,
-  outcomes: Map<string, ArbiterOutcome>
+  outcomes: Map<string, ArbiterOutcome>,
 ): MessageEnvelope | null {
   const { now } = c.input
   const ordered = [...pushed].sort(
-    (a, b) => rank(a, now) - rank(b, now) || a.id.localeCompare(b.id)
+    (a, b) => rank(a, now) - rank(b, now) || a.id.localeCompare(b.id),
   )
   let winner: MessageEnvelope | null = null
   for (const m of ordered) {
@@ -333,7 +333,7 @@ function pickPushed(
 function startedOutcome(
   m: MessageEnvelope,
   input: ArbiterInput,
-  winner: MessageEnvelope | null
+  winner: MessageEnvelope | null,
 ): ArbiterOutcome {
   if (input.moment === 'hidden' || input.screen.dialogOpen)
     return defer('not_quiet')
@@ -350,7 +350,7 @@ const closesFor = (m: MessageEnvelope, winner: MessageEnvelope) =>
 
 function collectReplacedIds(
   candidates: readonly MessageEnvelope[],
-  input: ArbiterInput
+  input: ArbiterInput,
 ): Set<string> {
   const replacedIds = new Set<string>()
   for (const m of candidates) {
@@ -362,14 +362,14 @@ function collectReplacedIds(
 function collectSupersededIds(
   candidates: readonly MessageEnvelope[],
   input: ArbiterInput,
-  replacedIds: ReadonlySet<string>
+  replacedIds: ReadonlySet<string>,
 ): Set<string> {
   const live = candidates.filter(
-    (m) => isLiveAnnouncement(m, input) && !replacedIds.has(m.id)
+    (m) => isLiveAnnouncement(m, input) && !replacedIds.has(m.id),
   )
   const newest = live.reduce<MessageEnvelope | undefined>(
     (best, m) => (best && isNewerAnnouncement(best, m) ? best : m),
-    undefined
+    undefined,
   )
   return new Set(live.filter((m) => m.id !== newest?.id).map((m) => m.id))
 }
@@ -398,7 +398,7 @@ export function decideMessages(input: ArbiterInput): ArbiterDecision {
   let winner = pickPushed(
     pushed,
     { input, seen: undefined, replacedIds, supersededIds },
-    outcomes
+    outcomes,
   )
   for (const m of started) {
     const outcome = startedOutcome(m, input, winner)
@@ -411,7 +411,7 @@ export function decideMessages(input: ArbiterInput): ArbiterDecision {
 
   return {
     outcomes: Object.fromEntries(outcomes),
-    pushedSlot: winner?.id ?? null
+    pushedSlot: winner?.id ?? null,
   }
 }
 
@@ -421,12 +421,12 @@ export function decideMessages(input: ArbiterInput): ArbiterDecision {
  */
 export function mergeExposure(
   account: MessageExposure | undefined,
-  install: MessageExposure | undefined
+  install: MessageExposure | undefined,
 ): MessageExposure {
   const a = account ?? { done: false, showings: 0 }
   const b = install ?? { done: false, showings: 0 }
   const snoozes = [a.snoozedUntil, b.snoozedUntil].filter(
-    (v): v is number => v !== undefined
+    (v): v is number => v !== undefined,
   )
   return {
     done: a.done || b.done,
@@ -434,6 +434,6 @@ export function mergeExposure(
     ...(snoozes.length ? { snoozedUntil: Math.max(...snoozes) } : {}),
     ...(a.closedThisSession || b.closedThisSession
       ? { closedThisSession: true }
-      : {})
+      : {}),
   }
 }

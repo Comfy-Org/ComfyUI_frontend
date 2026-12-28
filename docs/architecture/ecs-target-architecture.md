@@ -1,6 +1,6 @@
 # ECS Target Architecture
 
-This document describes the target ECS architecture for the litegraph entity system. It shows how the entities and interactions from the [current system](entity-interactions.md) transform under ECS, and how the [structural problems](entity-problems.md) are resolved. For the full design rationale, see [ADR-ECS-0008](../adr/ECS-0008-entity-component-system.md).
+This document describes the target ECS architecture for the litegraph entity system. It shows how the entities and interactions from the [current system](entity-interactions.md) transform under ECS, and how the [structural problems](entity-problems.md) are resolved. For the full design rationale, see [ADR-ECS-entity-component-system](../adr/ECS-entity-component-system.md).
 
 ## 1. Store Overview
 
@@ -89,7 +89,7 @@ rootGraphId:rerouteId in layout"]
 ```
 
 `WidgetId = graphId:nodeId:name` is itself a branded string (see
-`src/types/widgetId.ts`). `nodeLocatorId = subgraphDefinitionUUID:nodeId`
+`packages/graph-model/src/widgetId.ts`). `nodeLocatorId = subgraphDefinitionUUID:nodeId`
 addresses node outputs, where the first segment is the subgraph definition's
 UUID and the second is the node's sequential integer ID (not a UUID).
 `layoutStore` keys persistent node, group, and reroute geometry with

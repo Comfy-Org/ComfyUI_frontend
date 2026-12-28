@@ -18,7 +18,7 @@ export function slideProgress({
   currentTime,
   duration,
   elapsedMs,
-  fallbackMs
+  fallbackMs,
 }: SlideProgressInput): number {
   const ratio =
     Number.isFinite(duration) && duration > 0
@@ -41,7 +41,7 @@ interface ProgressBarPainterOptions {
 export function useProgressBarPainter({
   target,
   progress,
-  active
+  active,
 }: ProgressBarPainterOptions): void {
   const paint = () => {
     const el = toValue(target)
@@ -58,6 +58,6 @@ export function useProgressBarPainter({
       paint()
       if (isActive) resume()
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

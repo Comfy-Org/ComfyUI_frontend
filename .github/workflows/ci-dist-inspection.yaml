@@ -272,3 +272,38 @@ jobs:
 
       - name: Wait for license validation
         wait: licenses
+
+  pypi-wheel-size:
+    needs: changes
+    if: ${{ needs.changes.outputs.should-run == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup frontend
+        uses: ./.github/actions/setup-frontend
+
+      - name: Build project
+        run: pnpm build:dist
+        env:
+          ENABLE_MINIFY: 'true'
+          USE_PROD_CONFIG: 'true'
+          GENERATE_SOURCEMAP: 'false'
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.x'
+
+      - name: Build pypi package
+        run: |
+          set -euo pipefail
+          mkdir -p comfyui_frontend_package/comfyui_frontend_package/static/
+          cp -r dist/* comfyui_frontend_package/comfyui_frontend_package/static/
+          python -m pip install build
+          python -m build --wheel comfyui_frontend_package
+
+      - name: Verify pypi package size
+        run: python3 tools/ci/src/cicd/verify-pypi-wheel.py comfyui_frontend_package/dist --max-bytes 20971520

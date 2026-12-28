@@ -1,13 +1,13 @@
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
-import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import {
   PROJECT_OUTPUTS_REFRESH_MS,
-  useProjectOutputsRefresh
+  useProjectOutputsRefresh,
 } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { api } from '@/scripts/api'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PagedList } from '@/utils/pagedList'
 
 vi.mock(import('@/scripts/api'))
@@ -22,7 +22,7 @@ function asset(id: string, name = `${id}.png`, tags = ['output']): AssetItem {
     loader_path: name,
     tags,
     created_at: '2026-12-15T00:00:00Z',
-    updated_at: '2026-12-15T00:00:00Z'
+    updated_at: '2026-12-15T00:00:00Z',
   }
 }
 
@@ -30,10 +30,10 @@ function newest(...assets: (string | AssetItem)[]): Response {
   const body: AssetResponse = {
     assets: assets.map((a) => (typeof a === 'string' ? asset(a) : a)),
     total: assets.length,
-    has_more: false
+    has_more: false,
   }
   return new Response(JSON.stringify(body), {
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -44,14 +44,14 @@ function outputList(ids: string[]) {
     items: ref(ids.map((id) => asset(id))),
     invalidate: vi.fn(async () => undefined),
     loadMore: vi.fn(async () => false),
-    loadNew: vi.fn(async () => undefined)
+    loadNew: vi.fn(async () => undefined),
   } satisfies PagedList<AssetItem>
 }
 
 function setVisibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
-    get: () => state
+    get: () => state,
   })
   document.dispatchEvent(new Event('visibilitychange'))
 }
@@ -114,7 +114,7 @@ describe('useProjectOutputsRefresh', () => {
   it('compares against the newest output the list would show, skipping compare copies', async () => {
     const list = outputList(['a'])
     fetchApiMock.mockImplementation(async () =>
-      newest(asset('c', 'comfy.compare.c.png', ['temp']), 'a')
+      newest(asset('c', 'comfy.compare.c.png', ['temp']), 'a'),
     )
     const scope = start(() => true, list)
 
@@ -144,7 +144,7 @@ describe('useProjectOutputsRefresh', () => {
     const list = outputList(['a'])
     let release!: (r: Response) => void
     fetchApiMock.mockReturnValueOnce(
-      new Promise<Response>((resolve) => (release = resolve))
+      new Promise<Response>((resolve) => (release = resolve)),
     )
     const scope = start(() => true, list)
 

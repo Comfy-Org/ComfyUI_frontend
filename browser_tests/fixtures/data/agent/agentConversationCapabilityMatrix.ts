@@ -12,13 +12,13 @@ const recordingsWithActiveTab = [
   'agent-rec-three-sequential-adds',
   'agent-rec-tool-error',
   'agent-rec-two-turn-dependent-edit',
-  'agent-workflow-editing-05'
+  'agent-workflow-editing-05',
 ] as const
 
 const everyRecording = [
   ...recordingsWithActiveTab,
   'agent-rec-batched-ops',
-  'agent-rec-core-only-standard-node'
+  'agent-rec-core-only-standard-node',
 ] as const
 
 type AgentConversationCapability =
@@ -60,8 +60,8 @@ export const agentConversationCapabilityMatrix: readonly AgentConversationCapabi
         'agent-rec-replace-prompt-encoder',
         'agent-rec-three-sequential-adds',
         'agent-rec-two-turn-dependent-edit',
-        'agent-workflow-editing-05'
-      ]
+        'agent-workflow-editing-05',
+      ],
     },
     {
       capability: 'connect',
@@ -73,8 +73,8 @@ export const agentConversationCapabilityMatrix: readonly AgentConversationCapabi
         'agent-rec-refiner-between',
         'agent-rec-replace-prompt-encoder',
         'agent-rec-two-turn-dependent-edit',
-        'agent-workflow-editing-05'
-      ]
+        'agent-workflow-editing-05',
+      ],
     },
     {
       capability: 'set_widget',
@@ -86,21 +86,21 @@ export const agentConversationCapabilityMatrix: readonly AgentConversationCapabi
         'agent-rec-refiner-between',
         'agent-rec-replace-prompt-encoder',
         'agent-rec-set-widget-existing',
-        'agent-rec-two-turn-dependent-edit'
-      ]
+        'agent-rec-two-turn-dependent-edit',
+      ],
     },
     {
       capability: 'delete_node',
       status: 'supported',
       recordings: [
         'agent-rec-add-set-delete',
-        'agent-rec-replace-prompt-encoder'
-      ]
+        'agent-rec-replace-prompt-encoder',
+      ],
     },
     {
       capability: 'clear',
       status: 'supported',
-      recordings: ['agent-rec-clear-workflow']
+      recordings: ['agent-rec-clear-workflow'],
     },
     {
       capability: 'agent_thinking',
@@ -119,28 +119,28 @@ export const agentConversationCapabilityMatrix: readonly AgentConversationCapabi
         'agent-rec-three-sequential-adds',
         'agent-rec-tool-error',
         'agent-rec-two-turn-dependent-edit',
-        'agent-workflow-editing-05'
-      ]
+        'agent-workflow-editing-05',
+      ],
     },
     {
       capability: 'agent_tool_call',
       status: 'supported',
-      recordings: everyRecording
+      recordings: everyRecording,
     },
     {
       capability: 'agent_message_delta',
       status: 'supported',
-      recordings: everyRecording
+      recordings: everyRecording,
     },
     {
       capability: 'agent_message_done',
       status: 'supported',
-      recordings: everyRecording
+      recordings: everyRecording,
     },
     {
       capability: 'agent_active_tab',
       status: 'supported',
-      recordings: recordingsWithActiveTab
+      recordings: recordingsWithActiveTab,
     },
     {
       capability: 'tool_error',
@@ -149,18 +149,18 @@ export const agentConversationCapabilityMatrix: readonly AgentConversationCapabi
         'agent-l4-zimage-string-node-prompt',
         'agent-rec-refiner-between',
         'agent-rec-tool-error',
-        'agent-workflow-editing-05'
-      ]
+        'agent-workflow-editing-05',
+      ],
     },
     {
       capability: 'clarifying_question',
       status: 'supported',
-      recordings: ['agent-rec-clarifying-question']
+      recordings: ['agent-rec-clarifying-question'],
     },
     {
       capability: 'cancelled_turn',
       status: 'supported',
-      recordings: ['agent-rec-cancelled-turn']
+      recordings: ['agent-rec-cancelled-turn'],
     },
     {
       capability: 'multi_turn_dependent_edit',
@@ -168,42 +168,42 @@ export const agentConversationCapabilityMatrix: readonly AgentConversationCapabi
       recordings: [
         'agent-rec-add-set-delete',
         'agent-rec-clarifying-question',
-        'agent-rec-two-turn-dependent-edit'
-      ]
+        'agent-rec-two-turn-dependent-edit',
+      ],
     },
     {
       capability: 'asset_url_in_reply_text',
       status: 'supported',
-      recordings: ['agent-rec-asset-url-reply']
+      recordings: ['agent-rec-asset-url-reply'],
     },
     {
       capability: 'agent_asset',
       status: 'blocked',
-      reason: 'panel-does-not-render-event'
+      reason: 'panel-does-not-render-event',
     },
     {
       capability: 'agent_ask',
       status: 'recordable',
-      reason: 'recording-not-yet-captured'
+      reason: 'recording-not-yet-captured',
     },
     {
       capability: 'agent_ask_resolved',
       status: 'recordable',
-      reason: 'recording-not-yet-captured'
+      reason: 'recording-not-yet-captured',
     },
     {
       capability: 'reset_doc',
       status: 'blocked',
-      reason: 'deferred-by-op-vocabulary'
+      reason: 'deferred-by-op-vocabulary',
     },
     {
       capability: 'promoted_subgraph_widget',
       status: 'recordable',
-      reason: 'recording-not-yet-captured'
+      reason: 'recording-not-yet-captured',
     },
     {
       capability: 'subgraph_internals',
       status: 'out_of_scope',
-      reason: 'decided 2026-09-04: internals are not part of the suite.'
-    }
+      reason: 'decided 2026-09-04: internals are not part of the suite.',
+    },
   ]

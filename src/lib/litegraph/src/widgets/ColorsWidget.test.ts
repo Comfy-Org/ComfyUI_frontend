@@ -15,7 +15,7 @@ function fakeCtx() {
     strokeStyle: '',
     font: '',
     textAlign: '',
-    textBaseline: ''
+    textBaseline: '',
   } as unknown as CanvasRenderingContext2D
 }
 
@@ -24,7 +24,7 @@ describe('ColorsWidget', () => {
     const node = new LGraphNode('Test')
     const widget = new ColorsWidget(
       { type: 'colors', name: 'palette', value: [], options: {}, y: 0 },
-      node
+      node,
     )
     expect(widget.type).toBe('colors')
     const ctx = fakeCtx()

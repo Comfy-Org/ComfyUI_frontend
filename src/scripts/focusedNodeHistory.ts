@@ -18,7 +18,7 @@ export function travelFocusedNodeHistory(direction: HistoryDirection): boolean {
   if (nodeId === undefined || !canvas.graph) return false
   const step = useWidgetHistoryStore().latestTraveler(
     { rootGraphId: rootGraph.id, graphId: canvas.graph.id, nodeId },
-    direction
+    direction,
   )
   if (!step) return false
   void step.travel()

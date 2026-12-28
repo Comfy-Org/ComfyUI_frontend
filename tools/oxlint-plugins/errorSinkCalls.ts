@@ -11,7 +11,7 @@ type SinkImport =
 
 function sinkImportOf(
   source: string,
-  specifier: AnyNode
+  specifier: AnyNode,
 ): SinkImport | undefined {
   if (specifier.type === 'ImportNamespaceSpecifier') {
     if (SENTRY_MODULE.test(source)) return 'sentryNamespace'
@@ -49,12 +49,12 @@ export const noDirectErrorSinkCall: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Report failures through reportError() instead of calling captureException or datadogRum.addError'
+        'Report failures through reportError() instead of calling captureException or datadogRum.addError',
     },
     schema: [],
     messages: {
-      call: "Do not call {{name}} directly. Use reportError() from '@comfyorg/telemetry/reportError', which reaches both Sentry and Datadog. Tests may import the mocked sink to assert what reaches it; only the call is banned."
-    }
+      call: "Do not call {{name}} directly. Use reportError() from '@comfyorg/telemetry/reportError', which reaches both Sentry and Datadog. Tests may import the mocked sink to assert what reaches it; only the call is banned.",
+    },
   },
   create(context) {
     function importedSink(node: AnyNode): SinkImport | undefined {
@@ -106,7 +106,7 @@ export const noDirectErrorSinkCall: Rule = {
       CallExpression(node) {
         const name = calledSinkName(node.callee)
         if (name) context.report({ node, messageId: 'call', data: { name } })
-      }
+      },
     }
-  }
+  },
 }

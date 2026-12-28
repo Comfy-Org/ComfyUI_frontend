@@ -1,8 +1,7 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('Checkbox', () => {
   it('exposes its state and requests the opposite value when activated', async () => {
@@ -12,9 +11,9 @@ describe('Checkbox', () => {
     render(Checkbox, {
       props: {
         modelValue: false,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Show links' }
+      attrs: { 'aria-label': 'Show links' },
     })
 
     const control = screen.getByRole('checkbox', { name: 'Show links' })
@@ -34,9 +33,9 @@ describe('Checkbox', () => {
       props: {
         disabled: true,
         modelValue: true,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Show links' }
+      attrs: { 'aria-label': 'Show links' },
     })
 
     const control = screen.getByRole('checkbox', { name: 'Show links' })

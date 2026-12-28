@@ -1,12 +1,11 @@
-import type { Page } from '@playwright/test'
-
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
 import { cleanupFakeModel } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { Page } from '@playwright/test'
 
 test.describe('Error overlay', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })
@@ -21,7 +20,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
 
   test.describe('Labels', () => {
     test('Should display single error copy and View details action', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
 
@@ -29,10 +28,10 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
       await expect(overlay).toBeVisible()
       await expect(overlay).not.toContainText(/1 ERROR/i)
       await expect(
-        overlay.getByTestId(TestIds.dialogs.errorOverlayMessages)
+        overlay.getByTestId(TestIds.dialogs.errorOverlayMessages),
       ).toHaveText(/\S/)
       await expect(getDetailsButton(comfyPage.page)).toContainText(
-        /View details/i
+        /View details/i,
       )
     })
   })
@@ -40,7 +39,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
   test.describe('Warning appearance', { tag: '@screenshot' }, () => {
     for (const palette of ['dark', 'light'] as const) {
       test(`shows a visible warning stripe in the ${palette} palette`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.settings.setSetting('Comfy.ColorPalette', palette)
         await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
@@ -51,13 +50,13 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
           const style = getComputedStyle(el)
           return {
             border: style.borderLeftColor,
-            background: style.backgroundColor
+            background: style.backgroundColor,
           }
         })
         expect(stripe.border).not.toBe(stripe.background)
         await expectElementScreenshot(
           overlay,
-          `error-overlay-warning-${palette}.png`
+          `error-overlay-warning-${palette}.png`,
         )
       })
     }
@@ -65,7 +64,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
 
   test.describe('Persistence', () => {
     test('Does not resurface missing nodes on undo/redo', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
 
@@ -93,11 +92,11 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
     })
 
     test('Does not resurface error overlay when switching back to workflow with missing nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.WorkflowTabsPosition',
-        'Sidebar'
+        'Sidebar',
       )
       await comfyPage.menu.workflowsTab.open()
 
@@ -169,7 +168,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
     })
 
     test('"Dismiss" closes overlay without opening panel', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await triggerExecutionError(comfyPage)
 
@@ -204,7 +203,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
     })
 
     test('missing model count stays constant when a node is selected', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Regression: ErrorOverlay previously read the selection-filtered
       // missingModelGroups from useErrorGroups, so selecting one of two
@@ -216,7 +215,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
       await expect(overlay).toBeVisible()
       await expect(overlay).toContainText(/2 issues found/i)
       await expect(
-        overlay.getByTestId(TestIds.dialogs.errorOverlayMessages)
+        overlay.getByTestId(TestIds.dialogs.errorOverlayMessages),
       ).toHaveText(/Resolve these issues before running the workflow\./i)
 
       const node = await comfyPage.nodeOps.getNodeRefById('1')
@@ -224,7 +223,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
 
       await expect(overlay).toContainText(/2 issues found/i)
       await expect(
-        overlay.getByTestId(TestIds.dialogs.errorOverlayMessages)
+        overlay.getByTestId(TestIds.dialogs.errorOverlayMessages),
       ).toHaveText(/Resolve these issues before running the workflow\./i)
     })
   })

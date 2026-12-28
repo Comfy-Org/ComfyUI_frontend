@@ -17,7 +17,7 @@ function erroredBodyResponse() {
   const body = new ReadableStream({
     start(controller) {
       controller.error(new TypeError('connection reset'))
-    }
+    },
   })
   return new Response(body, { status: 200 })
 }
@@ -77,7 +77,7 @@ describe('loadUserStylesheet', () => {
       await loadUserStylesheet(multiUser)
 
       expect(document.querySelectorAll(`#${USER_STYLESHEET_ID}`)).toHaveLength(
-        1
+        1,
       )
       expect(styleEl()?.textContent).toBe('b {}')
     })
@@ -101,7 +101,7 @@ describe('loadUserStylesheet', () => {
         .mockReturnValueOnce(
           new Promise<Response>((resolve) => {
             resolveNext = resolve
-          })
+          }),
         )
 
       await loadUserStylesheet(multiUser)
@@ -121,7 +121,7 @@ describe('loadUserStylesheet', () => {
         .mockReturnValueOnce(
           new Promise<Response>((resolve) => {
             resolveFirst = resolve
-          })
+          }),
         )
         .mockResolvedValueOnce(cssResponse('b {}'))
 
@@ -135,7 +135,7 @@ describe('loadUserStylesheet', () => {
 
     it('reports an unexpected status once without installing CSS', async () => {
       vi.spyOn(api, 'getUserData').mockResolvedValue(
-        new Response('', { status: 500 })
+        new Response('', { status: 500 }),
       )
 
       await loadUserStylesheet(multiUser)
@@ -145,20 +145,20 @@ describe('loadUserStylesheet', () => {
         expect.anything(),
         expect.objectContaining({
           errorType: 'failure_loading_user_stylesheet',
-          tags: { status: 500 }
-        })
+          tags: { status: 500 },
+        }),
       )
     })
 
     it.for([
       {
         name: 'a rejected request',
-        respond: () => Promise.reject(new TypeError('offline'))
+        respond: () => Promise.reject(new TypeError('offline')),
       },
       {
         name: 'a failed body read',
-        respond: () => Promise.resolve(erroredBodyResponse())
-      }
+        respond: () => Promise.resolve(erroredBodyResponse()),
+      },
     ])('reports $name once without installing CSS', async ({ respond }) => {
       vi.spyOn(api, 'getUserData').mockImplementation(respond)
 
@@ -168,8 +168,8 @@ describe('loadUserStylesheet', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         expect.anything(),
         expect.objectContaining({
-          errorType: 'failure_loading_user_stylesheet'
-        })
+          errorType: 'failure_loading_user_stylesheet',
+        }),
       )
     })
   })

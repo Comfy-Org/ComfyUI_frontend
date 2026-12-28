@@ -9,17 +9,17 @@ import PackStatusMessage from './PackStatusMessage.vue'
 
 function renderStatus(
   statusType: PackStatusType,
-  opts: { hasCompatibilityIssues?: boolean; importFailed?: boolean } = {}
+  opts: { hasCompatibilityIssues?: boolean; importFailed?: boolean } = {},
 ) {
   return render(PackStatusMessage, {
     props: {
       statusType,
       hasCompatibilityIssues: opts.hasCompatibilityIssues,
-      hasImportFailed: opts.importFailed
+      hasImportFailed: opts.importFailed,
     },
     global: {
-      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
-    }
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+    },
   })
 }
 
@@ -36,7 +36,7 @@ describe('PackStatusMessage', () => {
 
   it('shows "banned" rather than "conflicting" for a banned pack with issues', () => {
     renderStatus('NodeStatusBanned', {
-      hasCompatibilityIssues: true
+      hasCompatibilityIssues: true,
     })
     const alert = screen.getByRole('alert')
 
@@ -46,7 +46,7 @@ describe('PackStatusMessage', () => {
 
   it('still shows "conflicting" for a non-security status with issues', () => {
     renderStatus('NodeVersionStatusActive', {
-      hasCompatibilityIssues: true
+      hasCompatibilityIssues: true,
     })
     const alert = screen.getByRole('alert')
 
@@ -55,7 +55,7 @@ describe('PackStatusMessage', () => {
 
   it('lets an import failure outrank every status', () => {
     renderStatus('NodeVersionStatusBanned', {
-      importFailed: true
+      importFailed: true,
     })
     const alert = screen.getByRole('alert')
 
@@ -67,15 +67,17 @@ describe('PackStatusMessage', () => {
       props: { statusType: 'NodeVersionStatusActive', isVersionVerified: true },
       attrs: { class: 'mt-2', 'data-testid': 'pack-status' },
       global: {
-        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
-      }
+        plugins: [
+          createI18n({ legacy: false, locale: 'en', messages: { en } }),
+        ],
+      },
     })
     const root = screen.getByTestId('pack-status')
 
     expect(root).toHaveClass('mt-2')
     expect(within(root).getByRole('alert')).toHaveTextContent('Active')
     expect(
-      within(root).getByRole('img', { name: en.manager.status.verified })
+      within(root).getByRole('img', { name: en.manager.status.verified }),
     ).toBeVisible()
   })
 })

@@ -10,7 +10,7 @@ function mkRaster(
   y: number,
   w: number,
   h: number,
-  contentId = id
+  contentId = id,
 ): RasterData {
   return {
     id,
@@ -23,7 +23,7 @@ function mkRaster(
     locks: { content: false, position: false, visibility: false },
     contentId,
     naturalWidth: w,
-    naturalHeight: h
+    naturalHeight: h,
   }
 }
 
@@ -32,7 +32,7 @@ function mkText(
   x: number,
   y: number,
   w: number,
-  h: number
+  h: number,
 ): SceneNode {
   return {
     id,
@@ -43,31 +43,31 @@ function mkText(
     mode: {},
     transform: { x, y, w, h, rotation: 0 },
     locks: { content: false, position: false, visibility: false },
-    text: 'hi'
+    text: 'hi',
   } as unknown as SceneNode
 }
 
 function fakeContent(
-  canvases: Partial<Record<string, HTMLCanvasElement>>
+  canvases: Partial<Record<string, HTMLCanvasElement>>,
 ): ContentStore {
   return {
-    get: (id: string) => (canvases[id] ? { canvas: canvases[id] } : undefined)
+    get: (id: string) => (canvases[id] ? { canvas: canvases[id] } : undefined),
   } as unknown as ContentStore
 }
 
 function fakeCanvas(
   w: number,
   h: number,
-  alphaAt: (x: number, y: number) => number
+  alphaAt: (x: number, y: number) => number,
 ): HTMLCanvasElement {
   return {
     width: w,
     height: h,
     getContext: () => ({
       getImageData: (x: number, y: number) => ({
-        data: [0, 0, 0, Math.round(alphaAt(x, y) * 255)]
-      })
-    })
+        data: [0, 0, 0, Math.round(alphaAt(x, y) * 255)],
+      }),
+    }),
   } as unknown as HTMLCanvasElement
 }
 
@@ -92,7 +92,7 @@ describe('layerOpacityAt', () => {
       transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
       locks: { content: false, position: false, visibility: false },
       children: [child],
-      passThrough: false
+      passThrough: false,
     } as unknown as SceneNode
     expect(layerOpacityAt(group, { x: 50, y: 50 }, content)).toBeCloseTo(0.2)
     expect(pickLayerAt([group], { x: 50, y: 50 }, content)).toBeNull()
@@ -102,7 +102,7 @@ describe('layerOpacityAt', () => {
     const content = fakeContent({ a: fakeCanvas(10, 10, () => 1) })
     expect(layerOpacityAt(node, { x: 500, y: 50 }, content)).toBe(0)
     expect(
-      layerOpacityAt({ ...node, visible: false }, { x: 50, y: 50 }, content)
+      layerOpacityAt({ ...node, visible: false }, { x: 50, y: 50 }, content),
     ).toBe(0)
   })
   it('maps through rotation', () => {
@@ -120,10 +120,10 @@ describe('layerOpacityAt', () => {
   it('text layers use their box', () => {
     const content = fakeContent({})
     expect(
-      layerOpacityAt(mkText('t', 0, 0, 100, 40), { x: 50, y: 20 }, content)
+      layerOpacityAt(mkText('t', 0, 0, 100, 40), { x: 50, y: 20 }, content),
     ).toBe(1)
     expect(
-      layerOpacityAt(mkText('t', 0, 0, 100, 40), { x: 50, y: 90 }, content)
+      layerOpacityAt(mkText('t', 0, 0, 100, 40), { x: 50, y: 90 }, content),
     ).toBe(0)
   })
   it('groups take the max over children', () => {
@@ -138,10 +138,10 @@ describe('layerOpacityAt', () => {
       transform: { x: 0, y: 0, w: 0, h: 0, rotation: 0 },
       locks: { content: false, position: false, visibility: false },
       children: [mkRaster('a', 0, 0, 100, 100)],
-      passThrough: false
+      passThrough: false,
     } as unknown as SceneNode
     expect(
-      layerOpacityAt(group, { x: 50, y: 50 }, fakeContent({ a: canvas }))
+      layerOpacityAt(group, { x: 50, y: 50 }, fakeContent({ a: canvas })),
     ).toBeCloseTo(0.5, 2)
   })
 })
@@ -152,13 +152,13 @@ describe('pickLayerAt — GIMP pick semantics', () => {
     const above = mkRaster('above', 0, 0, 100, 100)
     const content = fakeContent({
       below: fakeCanvas(100, 100, () => 1),
-      above: fakeCanvas(100, 100, (x) => (x < 50 ? 0 : 1))
+      above: fakeCanvas(100, 100, (x) => (x < 50 ? 0 : 1)),
     })
     expect(pickLayerAt([below, above], { x: 25, y: 50 }, content)?.id).toBe(
-      'below'
+      'below',
     )
     expect(pickLayerAt([below, above], { x: 75, y: 50 }, content)?.id).toBe(
-      'above'
+      'above',
     )
   })
   it('honors the 25% opacity threshold', () => {
@@ -166,17 +166,17 @@ describe('pickLayerAt — GIMP pick semantics', () => {
     const above = mkRaster('above', 0, 0, 100, 100)
     const content = fakeContent({
       below: fakeCanvas(100, 100, () => 1),
-      above: fakeCanvas(100, 100, () => 0.2)
+      above: fakeCanvas(100, 100, () => 0.2),
     })
     expect(pickLayerAt([below, above], { x: 50, y: 50 }, content)?.id).toBe(
-      'below'
+      'below',
     )
     const content2 = fakeContent({
       below: fakeCanvas(100, 100, () => 1),
-      above: fakeCanvas(100, 100, () => 0.3)
+      above: fakeCanvas(100, 100, () => 0.3),
     })
     expect(pickLayerAt([below, above], { x: 50, y: 50 }, content2)?.id).toBe(
-      'above'
+      'above',
     )
     expect(PICK_OPACITY_THRESHOLD).toBe(0.25)
   })

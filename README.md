@@ -280,8 +280,8 @@ const toastId = toast.warning('Model missing', {
     onClick: () => {
       startDownload()
       toast.dismiss(toastId)
-    }
-  }
+    },
+  },
 })
 ```
 
@@ -363,9 +363,9 @@ app.registerExtension({
     {
       label: 'Test Badge',
       url: 'https://example.com',
-      icon: 'icon-[lucide--box]'
-    }
-  ]
+      icon: 'icon-[lucide--box]',
+    },
+  ],
 })
 ```
 
@@ -386,9 +386,9 @@ app.registerExtension({
       type: 'custom',
       render: (el) => {
         el.innerHTML = '<div>Custom tab</div>'
-      }
-    }
-  ]
+      },
+    },
+  ],
 })
 ```
 
@@ -407,7 +407,7 @@ app.ui.settings.addSetting({
   id: 'TestSetting',
   name: 'Test Setting',
   type: 'text',
-  defaultValue: 'Hello, world!'
+  defaultValue: 'Hello, world!',
 })
 
 // Get the value of a setting
@@ -428,9 +428,9 @@ app.registerExtension({
       id: 'TestSetting',
       name: 'Test Setting',
       type: 'text',
-      defaultValue: 'Hello, world!'
-    }
-  ]
+      defaultValue: 'Hello, world!',
+    },
+  ],
 })
 
 // Get the value of a setting
@@ -457,15 +457,15 @@ app.registerExtension({
       id: 'TestCommand',
       function: () => {
         alert('TestCommand')
-      }
-    }
+      },
+    },
   ],
   keybindings: [
     {
       combo: { key: 'k' },
-      commandId: 'TestCommand'
-    }
-  ]
+      commandId: 'TestCommand',
+    },
+  ],
 })
 ```
 
@@ -485,15 +485,15 @@ app.registerExtension({
       label: 'foo',
       function: () => {
         alert(1)
-      }
-    }
+      },
+    },
   ],
   menuCommands: [
     {
       path: ['ext', 'ext2'],
-      commands: ['foo-id']
-    }
-  ]
+      commands: ['foo-id'],
+    },
+  ],
 })
 ```
 
@@ -511,7 +511,7 @@ app.extensionManager.toast.add({
   severity: 'info',
   summary: 'Loaded!',
   detail: 'Extension loaded!',
-  life: 3000
+  life: 3000,
 })
 ```
 
@@ -537,7 +537,7 @@ app.extensionManager.registerSidebarTab({
   type: 'custom',
   render: (el) => {
     el.innerHTML = '<div>Custom search tab</div>'
-  }
+  },
 })
 ```
 
@@ -564,12 +564,12 @@ app.registerExtension({
       icon: 'icon-[lucide--star]',
       function: () => {
         // Command logic here
-      }
-    }
+      },
+    },
   ],
   // Return an array of command IDs to show in the selection toolbox
   // when an item is selected
-  getSelectionToolboxCommands: (selectedItem) => ['test.selection.command']
+  getSelectionToolboxCommands: (selectedItem) => ['test.selection.command'],
 })
 ```
 

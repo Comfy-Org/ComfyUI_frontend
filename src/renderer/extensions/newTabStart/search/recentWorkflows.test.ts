@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatEditedAgo,
   matchRecentWorkflows,
-  workflowFolder
+  workflowFolder,
 } from './recentWorkflows'
 
 const NOW = Date.UTC(2026, 11, 1, 12, 0, 0)
@@ -16,7 +16,7 @@ describe('matchRecentWorkflows', () => {
     { path: 'workflows/krea-street.json', editedAt: 3 },
     { path: 'workflows/portraits/hero-shot.json', editedAt: 9 },
     { path: 'workflows/tree-house.json', editedAt: 1 },
-    { path: 'workflows/oak-tree.json', editedAt: 5 }
+    { path: 'workflows/oak-tree.json', editedAt: 5 },
   ]
   const paths = (query: string, limit = 5) =>
     matchRecentWorkflows(rows, query, limit).map((row) => row.path)
@@ -38,7 +38,7 @@ describe('matchRecentWorkflows', () => {
   it('lists the newest edit first and stops at the limit', () => {
     expect(paths('tree', 2)).toEqual([
       'workflows/oak-tree.json',
-      'workflows/krea-street.json'
+      'workflows/krea-street.json',
     ])
   })
 
@@ -67,8 +67,8 @@ describe('formatEditedAgo', () => {
       formatEditedAgo(Date.UTC(2026, 10, 20, 12), {
         now: NOW,
         justNow,
-        timeZone: 'UTC'
-      })
+        timeZone: 'UTC',
+      }),
     ).toBe('Nov 20')
   })
 })
@@ -76,7 +76,7 @@ describe('formatEditedAgo', () => {
 describe('workflowFolder', () => {
   it.for([
     { path: 'workflows/client/acme/hero.json', folder: 'client/acme' },
-    { path: 'workflows/hero.json', folder: undefined }
+    { path: 'workflows/hero.json', folder: undefined },
   ])('reads $folder from $path', ({ path, folder }) => {
     expect(workflowFolder(path)).toBe(folder)
   })

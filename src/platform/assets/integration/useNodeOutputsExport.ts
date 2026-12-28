@@ -1,3 +1,4 @@
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { useI18n } from 'vue-i18n'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -9,13 +10,12 @@ import type { DownloadableOutput } from '@/platform/assets/utils/outputExportUti
 import {
   buildOutputsExportRequest,
   isDownloadableOutput,
-  outputFileUrl
+  outputFileUrl,
 } from '@/platform/assets/utils/outputExportUtil'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { getGridThumbnailUrl } from '@/utils/imageUtil'
 
 const EXPORT_DIALOG_KEY = 'node-outputs-export'
@@ -31,7 +31,7 @@ export function useNodeOutputsExport() {
 
   function getDownloadableOutputs(node: LGraphNode): DownloadableOutput[] {
     return (nodeOutputStore.getNodeOutputs(node)?.images ?? []).filter(
-      isDownloadableOutput
+      isDownloadableOutput,
     )
   }
 
@@ -61,14 +61,14 @@ export function useNodeOutputsExport() {
       props: {
         items: outputs.map((output) => ({
           name: output.filename,
-          thumbnailUrl: thumbnailUrl(output)
+          thumbnailUrl: thumbnailUrl(output),
         })),
         onCancel: closeExportDialog,
         onExport: (selectedIndices: number[]) => {
           closeExportDialog()
           void exportOutputs(selectedIndices.map((index) => outputs[index]))
-        }
-      }
+        },
+      },
     })
   }
 
@@ -86,8 +86,8 @@ export function useNodeOutputsExport() {
       outputs.map((output) => ({
         mode: 'direct',
         url: outputFileUrl(output),
-        filename: output.filename
-      }))
+        filename: output.filename,
+      })),
     )
   }
 

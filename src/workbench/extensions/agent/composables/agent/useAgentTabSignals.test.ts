@@ -16,7 +16,7 @@ import { useAgentTabSignals } from './useAgentTabSignals'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { agentInputNeededShort: 'Input needed' } } }
+  messages: { en: { g: { agentInputNeededShort: 'Input needed' } } },
 })
 
 const tabA = 'workflows/a.json'
@@ -28,14 +28,14 @@ function openTab(path: string) {
     instanceId: path,
     path,
     isTemporary: false,
-    unload: vi.fn()
+    unload: vi.fn(),
   })
   workflowStore.attachWorkflow(tab, workflowStore.openWorkflows.length)
   return tab
 }
 
 function mountSignals(
-  onIdentityChange: (listener: () => void) => () => void = () => () => {}
+  onIdentityChange: (listener: () => void) => () => void = () => () => {},
 ) {
   let signals!: ReturnType<typeof useAgentTabSignals>
   const view = render(
@@ -43,9 +43,9 @@ function mountSignals(
       setup() {
         signals = useAgentTabSignals({ onIdentityChange })
         return () => null
-      }
+      },
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return { ...view, signals }
 }
@@ -64,7 +64,7 @@ describe('useAgentTabSignals', () => {
     const conversation = useAgentConversationStore()
     conversation.setTurnTabResolver(() => ({
       status: 'known',
-      workflowInstanceId: a.instanceId
+      workflowInstanceId: a.instanceId,
     }))
     mountSignals()
 
@@ -72,7 +72,7 @@ describe('useAgentTabSignals', () => {
     conversation.startTurn(toTurnId('m-1'))
     conversation.ingest({
       type: 'agent_message_done',
-      data: { thread_id: 'th-a', message_id: 'm-1', usage: null }
+      data: { thread_id: 'th-a', message_id: 'm-1', usage: null },
     })
     await nextTick()
     expect(activity.unseenModifiedPaths.has(tabA)).toBe(false)
@@ -81,10 +81,10 @@ describe('useAgentTabSignals', () => {
     workflowStore.activeWorkflow = b
     conversation.ingest({
       type: 'agent_message_done',
-      data: { thread_id: 'th-a', message_id: 'm-2', usage: null }
+      data: { thread_id: 'th-a', message_id: 'm-2', usage: null },
     })
     await vi.waitFor(() =>
-      expect(activity.unseenModifiedPaths.has(tabA)).toBe(true)
+      expect(activity.unseenModifiedPaths.has(tabA)).toBe(true),
     )
   })
 
@@ -105,8 +105,8 @@ describe('useAgentTabSignals', () => {
         options: [{ id: 'run', label: 'Run' }],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
+        allow_other: false,
+      },
     })
     let identityListener: (() => void) | undefined
     const unsubscribe = vi.fn()
@@ -144,8 +144,8 @@ describe('useAgentTabSignals', () => {
           min_selections: 1,
           max_selections: 1,
           allow_other: false,
-          ...(expiresAt === undefined ? {} : { expires_at: expiresAt })
-        }
+          ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
+        },
       })
     }
 

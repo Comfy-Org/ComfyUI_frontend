@@ -20,7 +20,7 @@ export function computeStats(values: number[]): MetricStats {
     stddev: Math.sqrt(variance),
     min: Math.min(...values),
     max: Math.max(...values),
-    n
+    n,
   }
 }
 
@@ -42,7 +42,7 @@ export function classifyChange(
   z: number | null,
   historicalCV: number,
   absDelta?: number,
-  minAbsDelta?: number
+  minAbsDelta?: number,
 ): Significance {
   if (historicalCV > 50) return 'noisy'
   if (z === null) return 'neutral'
@@ -60,7 +60,7 @@ export function classifyChange(
 
 export function formatSignificance(
   sig: Significance,
-  z: number | null
+  z: number | null,
 ): string {
   switch (sig) {
     case 'regression':

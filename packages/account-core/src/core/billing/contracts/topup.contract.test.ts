@@ -1,6 +1,6 @@
 import {
   zCreateTopupRequest,
-  zCreateTopupResponse
+  zCreateTopupResponse,
 } from '@comfyorg/ingest-types/zod'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
@@ -18,21 +18,21 @@ function topupRequest(): TopupRequestBody {
 }
 
 function topupResponse(
-  overrides: Partial<TopupResponseBody> = {}
+  overrides: Partial<TopupResponseBody> = {},
 ): TopupResponseBody {
   return {
     amount_cents: BigInt(MINIMUM_AMOUNT_CENTS),
     billing_op_id: 'op-1',
     status: 'pending',
     topup_id: 'topup-1',
-    ...overrides
+    ...overrides,
   }
 }
 
 const TOPUP_STATUSES = [
   'pending',
   'completed',
-  'failed'
+  'failed',
 ] as const satisfies readonly TopupResponse['status'][]
 
 // Compile-time pins: a regen that moves these fails the package typecheck.
@@ -52,17 +52,17 @@ expectTypeOf<TopupResponse['billing_op_id']>().toEqualTypeOf<string>()
 describe('topup contract', () => {
   it('accepts a request carrying only the amount', () => {
     expect(zCreateTopupRequest.safeParse(topupRequest())).toMatchObject({
-      success: true
+      success: true,
     })
   })
 
   it('validates the JSON number the command sends and coerces it to an int64 the transport never serializes', () => {
     const parsed = zCreateTopupRequest.safeParse({
-      amount_cents: MINIMUM_AMOUNT_CENTS
+      amount_cents: MINIMUM_AMOUNT_CENTS,
     })
 
     expect(parsed.success && parsed.data.amount_cents).toBe(
-      BigInt(MINIMUM_AMOUNT_CENTS)
+      BigInt(MINIMUM_AMOUNT_CENTS),
     )
   })
 
@@ -71,27 +71,27 @@ describe('topup contract', () => {
 
     expect(zCreateTopupRequest.safeParse(below).success).toBe(false)
     expect(
-      zCreateTopupRequest.safeParse({ amount_cents: MINIMUM_AMOUNT_CENTS })
+      zCreateTopupRequest.safeParse({ amount_cents: MINIMUM_AMOUNT_CENTS }),
     ).toMatchObject({ success: true })
   })
 
   it('rejects an amount past the int64 ceiling the command reports as invalid', () => {
     expect(
-      zCreateTopupRequest.safeParse({ amount_cents: INT64_MAX })
+      zCreateTopupRequest.safeParse({ amount_cents: INT64_MAX }),
     ).toMatchObject({ success: true })
     expect(
-      zCreateTopupRequest.safeParse({ amount_cents: INT64_MAX + 1n }).success
+      zCreateTopupRequest.safeParse({ amount_cents: INT64_MAX + 1n }).success,
     ).toBe(false)
   })
 
   it('coerces the JSON number the wire carries for the response amount', () => {
     const parsed = zCreateTopupResponse.safeParse({
       ...topupResponse(),
-      amount_cents: MINIMUM_AMOUNT_CENTS
+      amount_cents: MINIMUM_AMOUNT_CENTS,
     })
 
     expect(parsed.success && parsed.data.amount_cents).toBe(
-      BigInt(MINIMUM_AMOUNT_CENTS)
+      BigInt(MINIMUM_AMOUNT_CENTS),
     )
   })
 
@@ -111,6 +111,6 @@ describe('topup contract', () => {
       const parsed = zCreateTopupResponse.safeParse(topupResponse({ status }))
 
       expect(parsed.success && parsed.data.billing_op_id).toBe('op-1')
-    }
+    },
   )
 })

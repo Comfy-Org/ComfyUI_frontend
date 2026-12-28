@@ -8,7 +8,7 @@ const TERMS = [
   'first_month',
   'first_year',
   'months',
-  'ongoing'
+  'ongoing',
 ] as const
 
 expectTypeOf<
@@ -18,7 +18,7 @@ expectTypeOf<
 const discount = (term?: unknown) => ({
   kind: 'promotion',
   code: 'SAVE20',
-  ...(term === undefined ? {} : { term })
+  ...(term === undefined ? {} : { term }),
 })
 
 describe('SubscriptionDiscountSchema term', () => {
@@ -28,13 +28,13 @@ describe('SubscriptionDiscountSchema term', () => {
 
   it('leaves the term out when the server does not know it', () => {
     expect(SubscriptionDiscountSchema.parse(discount())).not.toHaveProperty(
-      'term'
+      'term',
     )
   })
 
   it('rejects a term outside the spec', () => {
     expect(
-      SubscriptionDiscountSchema.safeParse(discount('first_week')).success
+      SubscriptionDiscountSchema.safeParse(discount('first_week')).success,
     ).toBe(false)
   })
 })

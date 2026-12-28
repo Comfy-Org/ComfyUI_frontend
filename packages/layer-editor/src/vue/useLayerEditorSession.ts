@@ -2,7 +2,7 @@ import type {
   CompactSize,
   Point2D,
   CompactRect as Rect,
-  Point2D as Vec2
+  Point2D as Vec2,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { clamp } from 'es-toolkit'
 import { computed, reactive, ref } from 'vue'
@@ -99,7 +99,7 @@ function visualBounds(t: Transform): Rect {
 
 function flipCanvasAxis(
   src: HTMLCanvasElement,
-  axis: 'h' | 'v'
+  axis: 'h' | 'v',
 ): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas')
   canvas.width = src.width
@@ -135,7 +135,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
 
   const session = createSession({
     createCompositor: opts.createCompositor,
-    onChange
+    onChange,
   })
   const { editor, compositor } = session
   glOk.value = session.glOk
@@ -148,7 +148,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
   const panZoom = createPanZoom(() =>
     viewportEl && containerEl
       ? { viewport: viewportEl, container: containerEl }
-      : null
+      : null,
   )
   panZoom.onChange(() => {
     zoomRatio.value = panZoom.zoom()
@@ -163,7 +163,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
     return first.kind === 'fill' ? { ...first } : null
   })
   const imageLayers = computed<SceneNode[]>(() =>
-    layers.value.filter((n) => n.kind !== 'fill')
+    layers.value.filter((n) => n.kind !== 'fill'),
   )
   const activeNode = computed<SceneNode | null>(() => {
     void version.value
@@ -225,7 +225,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       ctx.putImageData(
         img,
         Math.max(0, Math.floor(dmg.rect.x)),
-        Math.max(0, Math.floor(dmg.rect.y))
+        Math.max(0, Math.floor(dmg.rect.y)),
       )
       return
     }
@@ -237,7 +237,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
   function drawItem(
     ctx: CanvasRenderingContext2D,
     item: CanvasItem,
-    hs: number
+    hs: number,
   ): void {
     switch (item.type) {
       case 'handle':
@@ -257,7 +257,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       case 'polyline':
         ctx.beginPath()
         item.points.forEach((p, i) =>
-          i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)
+          i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y),
         )
         if (item.closed) ctx.closePath()
         if (item.ants) {
@@ -296,7 +296,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
           item.rect.x,
           item.rect.y,
           item.rect.w,
-          item.rect.h
+          item.rect.h,
         )
         break
     }
@@ -313,7 +313,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
         previewLayers.push({
           bitmap,
           opacity: node.opacity,
-          transform: node.transform
+          transform: node.transform,
         })
     }
     return previewLayers
@@ -338,13 +338,13 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       0,
       z * dpr,
       containerEl.offsetLeft * dpr,
-      containerEl.offsetTop * dpr
+      containerEl.offsetTop * dpr,
     )
     const { width, height } = editor.document()
     drawOutsideCanvasPreview(
       ctx,
       { w: width, h: height },
-      selectedOutsideCanvasPreviewLayers()
+      selectedOutsideCanvasPreviewLayers(),
     )
     ctx.lineWidth = 1 / z
     ctx.strokeStyle = '#3b82f6'
@@ -400,9 +400,9 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
         fill: { type: 'solid', color: DEFAULT_BACKGROUND_COLOR },
         opacity: 1,
         visible: false,
-        locks: { content: true, position: true, visibility: false }
+        locks: { content: true, position: true, visibility: false },
       }),
-      0
+      0,
     )
   }
 
@@ -436,8 +436,8 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
           y: 0,
           w: canvas.width,
           h: canvas.height,
-          rotation: 0
-        }
+          rotation: 0,
+        },
       })
       editor.addNode(layer)
       inputOrderIds.push(layer.id)
@@ -462,13 +462,13 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
     get: () => T,
     set: (v: T) => void,
     value: T,
-    mergeKey?: string
+    mergeKey?: string,
   ): void {
     const before = get()
     if (before === value) return
     set(value)
     editor.history.push(
-      new PropCommand(label, dirty, get, set, before, value, mergeKey)
+      new PropCommand(label, dirty, get, set, before, value, mergeKey),
     )
     editor.invalidate()
   }
@@ -481,7 +481,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
   function batch(
     label: string,
     ids: string[],
-    apply: (id: string) => void
+    apply: (id: string) => void,
   ): void {
     if (ids.length > 1) editor.history.beginGroup(label)
     for (const tid of ids) apply(tid)
@@ -498,7 +498,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
         () => n.opacity,
         (x) => (n.opacity = x),
         clamp(v, 0, 1),
-        `opacity:${tid}`
+        `opacity:${tid}`,
       )
     })
   }
@@ -513,7 +513,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
         () => n.mode,
         (m) => (n.mode = m),
         defaultMode(Object.hasOwn(LAYER_MODES, v) ? v : 'normal'),
-        `blend:${tid}`
+        `blend:${tid}`,
       )
     })
   }
@@ -526,7 +526,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       Dirty.META,
       () => n.visible,
       (x) => (n.visible = x),
-      !n.visible
+      !n.visible,
     )
   }
 
@@ -538,7 +538,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       Dirty.META,
       () => n.name,
       (x) => (n.name = x),
-      name.trim() || n.name
+      name.trim() || n.name,
     )
   }
 
@@ -595,7 +595,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       () => bg.fill,
       (v) => (bg.fill = v),
       { type: 'solid', color },
-      `bg-color:${bg.id}`
+      `bg-color:${bg.id}`,
     )
   }
 
@@ -608,7 +608,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       () => bg.opacity,
       (x) => (bg.opacity = x),
       clamp(v, 0, 1),
-      `bg-opacity:${bg.id}`
+      `bg-opacity:${bg.id}`,
     )
   }
 
@@ -620,7 +620,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       Dirty.META,
       () => bg.visible,
       (x) => (bg.visible = x),
-      visible
+      visible,
     )
   }
 
@@ -635,7 +635,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       n.transform = {
         ...n.transform,
         x: n.transform.x + dx,
-        y: n.transform.y + dy
+        y: n.transform.y + dy,
       }
       if (n.kind === 'group') shiftLayers(n.children, dx, dy)
     }
@@ -665,8 +665,8 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
         () => ({ w: doc.width, h: doc.height }),
         apply,
         before,
-        { w: width, h: height }
-      )
+        { w: width, h: height },
+      ),
     )
     editor.invalidate()
   }
@@ -674,7 +674,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
   function pushLayerTransform(
     label: string,
     id: string,
-    patch: Partial<Transform>
+    patch: Partial<Transform>,
   ): void {
     const n = engineNode(id)
     if (!n || n.locks.position) return
@@ -717,12 +717,12 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
           break
         case 'centerH':
           pushLayerTransform('Align', tid, {
-            x: n.transform.x + ((doc.width - b.w) / 2 - b.x)
+            x: n.transform.x + ((doc.width - b.w) / 2 - b.x),
           })
           break
         case 'right':
           pushLayerTransform('Align', tid, {
-            x: n.transform.x + (doc.width - b.w - b.x)
+            x: n.transform.x + (doc.width - b.w - b.x),
           })
           break
         case 'top':
@@ -730,12 +730,12 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
           break
         case 'centerV':
           pushLayerTransform('Align', tid, {
-            y: n.transform.y + ((doc.height - b.h) / 2 - b.y)
+            y: n.transform.y + ((doc.height - b.h) / 2 - b.y),
           })
           break
         case 'bottom':
           pushLayerTransform('Align', tid, {
-            y: n.transform.y + (doc.height - b.h - b.y)
+            y: n.transform.y + (doc.height - b.h - b.y),
           })
           break
       }
@@ -761,7 +761,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
         n.mask = {
           ...n.mask,
           contentId: content.register(flippedMask),
-          url: undefined
+          url: undefined,
         }
       }
     }
@@ -776,7 +776,13 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
     setParity(parityAfter)
     editor.history.beginGroup('Flip Layer')
     editor.history.push(
-      new BakeRasterCommand('Flip Layer', n, before, snapshotRaster(n), content)
+      new BakeRasterCommand(
+        'Flip Layer',
+        n,
+        before,
+        snapshotRaster(n),
+        content,
+      ),
     )
     editor.history.push(
       new PropCommand(
@@ -785,8 +791,8 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
         () => layerFlips(id),
         setParity,
         parityBefore,
-        parityAfter
-      )
+        parityAfter,
+      ),
     )
     editor.history.endGroup()
     editor.invalidate()
@@ -848,7 +854,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       editor.document().root.children,
       pt,
       content,
-      opts.alphaSampler
+      opts.alphaSampler,
     )
     if (!picked) {
       if (!additive) editor.setSelectedNodes([])
@@ -859,7 +865,7 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
       editor.setSelectedNodes(
         sel.includes(picked.id)
           ? sel.filter((sid) => sid !== picked.id)
-          : [...sel, picked.id]
+          : [...sel, picked.id],
       )
     } else if (!sel.includes(picked.id)) {
       editor.setSelectedNodes([picked.id])
@@ -1067,6 +1073,6 @@ export function useLayerEditorSession(opts: LayerEditorSessionOptions = {}) {
     onWheel,
     onKeyDown,
     onKeyUp,
-    dispose
+    dispose,
   }
 }

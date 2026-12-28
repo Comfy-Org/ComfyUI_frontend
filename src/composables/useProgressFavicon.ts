@@ -17,10 +17,10 @@ export const useProgressFavicon = () => {
       } else {
         const frame = Math.min(
           Math.max(0, Math.floor(progress * totalFrames)),
-          totalFrames - 1
+          totalFrames - 1,
         )
         favicon.value = `/assets/images/favicon_progress_16x16/frame_${frame}.png`
       }
-    }
+    },
   )
 }

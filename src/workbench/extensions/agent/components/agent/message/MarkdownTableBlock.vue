@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import { refAutoReset, useResizeObserver } from '@vueuse/core'
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
 import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
@@ -14,6 +8,10 @@ import DialogHeader from '@comfyorg/design-system/dialog/DialogHeader'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { cn } from '@comfyorg/tailwind-utils'
+import { refAutoReset, useResizeObserver } from '@vueuse/core'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { tablesToTsv } from '@/workbench/extensions/agent/utils/tableText'
@@ -37,10 +35,10 @@ function tables(): HTMLTableElement[] {
 
 function measure(): void {
   const regions = block.value?.querySelectorAll<HTMLElement>(
-    '.agent-markdown-table-scroll'
+    '.agent-markdown-table-scroll',
   )
   wide.value = Array.from(regions ?? []).some(
-    (region) => region.scrollWidth > region.clientWidth
+    (region) => region.scrollWidth > region.clientWidth,
   )
 }
 
@@ -48,13 +46,13 @@ useResizeObserver(block, measure)
 watch(
   () => html,
   () => void nextTick(measure),
-  { immediate: true }
+  { immediate: true },
 )
 
 async function copyTables(): Promise<void> {
   copied.value = false
   copied.value = await copyToClipboard(tablesToTsv(tables()), {
-    toastOnSuccess: false
+    toastOnSuccess: false,
   })
 }
 
@@ -82,7 +80,7 @@ function restoreExpandFocus(event: Event): void {
           :class="
             cn(
               'size-3.5',
-              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
             )
           "
         />
@@ -126,7 +124,7 @@ function restoreExpandFocus(event: Event): void {
                   :class="
                     cn(
                       'size-3.5',
-                      copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+                      copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
                     )
                   "
                 />
@@ -149,7 +147,7 @@ function restoreExpandFocus(event: Event): void {
             :class="
               cn(
                 proseClass,
-                'min-h-0 overflow-auto px-4 pb-4 [&_table]:w-max [&_table]:min-w-full'
+                'min-h-0 overflow-auto px-4 pb-4 [&_table]:w-max [&_table]:min-w-full',
               )
             "
           >

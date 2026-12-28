@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed } from 'vue'
 
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import ChatConversation from './ChatConversation.vue'
@@ -12,7 +12,7 @@ const canvas = useCanvasStore()
 const sessions = useChatSessionStore()
 const root = computed(() => canvas.currentGraph?.rootGraph)
 const session = computed(
-  () => root.value && sessions.getSession(root.value.id, nodeId)
+  () => root.value && sessions.getSession(root.value.id, nodeId),
 )
 </script>
 

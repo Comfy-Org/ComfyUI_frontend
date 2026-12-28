@@ -1,20 +1,30 @@
-import type { APIRequestContext } from '@playwright/test'
-import { expect, test as base } from '@playwright/test'
-import { config as dotenvConfig } from 'dotenv'
-
-import { HERO_SLIDES } from '@/platform/cloud/onboarding/constants/heroSlides'
 import { installSeededServerFlags } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import type { LiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBillingConfig'
-import { installLiveCloudBillingRouting } from '@e2e/fixtures/utils/liveCloudBillingContext'
+import {
+  getLiveCloudMutationViolation,
+  installLiveCloudBillingRouting,
+} from '@e2e/fixtures/utils/liveCloudBillingContext'
 import {
   getBlockedRequestViolation,
+  getLiveCloudDestinationViolation,
   isLiveCloudMutationAllowed,
-  isReportedViolation
+  isReportedViolation,
 } from '@e2e/fixtures/utils/liveCloudBillingPolicy'
 import type { NetworkPolicy } from '@e2e/fixtures/utils/networkPolicy'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockDeploymentRolloutRefusal } from '@e2e/fixtures/utils/workspaceMocks'
+import type {
+  APIRequestContext,
+  BrowserContext,
+  Page,
+  Request,
+  Route,
+} from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
+import { config as dotenvConfig } from 'dotenv'
+
+import { HERO_SLIDES } from '@/platform/cloud/onboarding/constants/heroSlides'
 
 dotenvConfig()
 
@@ -23,13 +33,13 @@ function guardApiRequests(
   origins: Set<string>,
   unexpected: Set<string>,
   baseURL?: string,
-  liveCloudBillingConfig?: LiveCloudBillingConfig
+  liveCloudBillingConfig?: LiveCloudBillingConfig,
 ) {
   const fetch = request.fetch.bind(request)
   request.fetch = async (urlOrRequest, options) => {
     const url = new URL(
       typeof urlOrRequest === 'string' ? urlOrRequest : urlOrRequest.url(),
-      baseURL
+      baseURL,
     )
     if (!origins.has(url.origin)) {
       const message = `API ${url.origin}${url.pathname}`
@@ -44,7 +54,7 @@ function guardApiRequests(
       !isLiveCloudMutationAllowed(
         url,
         method.toUpperCase(),
-        liveCloudBillingConfig
+        liveCloudBillingConfig,
       )
     ) {
       const message = `Mutation ${method} ${url.origin}${url.pathname}`
@@ -56,6 +66,33 @@ function guardApiRequests(
   return () => {
     request.fetch = fetch
   }
+}
+
+function blockAndRecord({ unexpected, violation }: NetworkPolicy) {
+  return (route: Route) => {
+    const entry = violation(route.request())
+    if (entry) unexpected.add(entry)
+    return route.abort('blockedbyclient')
+  }
+}
+
+async function blockPage(page: Page, block: (route: Route) => Promise<void>) {
+  try {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await page.route('**/*', block)
+  } catch (error) {
+    if (!page.isClosed()) throw error
+  }
+}
+
+async function dropRoutesInFlight(
+  context: BrowserContext,
+  networkPolicy: NetworkPolicy,
+) {
+  const block = blockAndRecord(networkPolicy)
+  for (const page of context.pages()) await blockPage(page, block)
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.route('**/*', block)
 }
 
 export const networkIsolationFixture = base.extend<{
@@ -73,7 +110,7 @@ export const networkIsolationFixture = base.extend<{
     async (
       { baseURL, liveCloudBillingConfig, liveNetworkOrigins },
       use,
-      testInfo
+      testInfo,
     ) => {
       const frontend =
         process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
@@ -84,7 +121,7 @@ export const networkIsolationFixture = base.extend<{
             liveCloudBillingConfig.customerOrigin,
             'https://identitytoolkit.googleapis.com',
             'https://securetoken.googleapis.com',
-            'https://dreamboothy-dev.firebaseapp.com'
+            'https://dreamboothy-dev.firebaseapp.com',
           ])
         : new Set(
             [
@@ -92,16 +129,35 @@ export const networkIsolationFixture = base.extend<{
               baseURL,
               process.env.PLAYWRIGHT_SETUP_API_URL,
               process.env.DEV_SERVER_COMFYUI_URL,
-              ...liveNetworkOrigins
-            ].flatMap((url) => (url ? [new URL(url).origin] : []))
+              ...liveNetworkOrigins,
+            ].flatMap((url) => (url ? [new URL(url).origin] : [])),
           )
       const unexpected = new Set<string>()
-      await use({ origins, unexpected })
+      function violation(request: Request) {
+        const url = new URL(request.url())
+        return (
+          getLiveCloudDestinationViolation(
+            url,
+            origins,
+            request.isNavigationRequest(),
+          ) ??
+          (liveCloudBillingConfig &&
+            getLiveCloudMutationViolation(
+              request,
+              origins,
+              liveCloudBillingConfig,
+            )) ??
+          (origins.has(url.origin)
+            ? undefined
+            : getBlockedRequestViolation(url, request.method()))
+        )
+      }
+      await use({ origins, unexpected, violation })
       const blocked = [...unexpected]
       if (liveCloudBillingConfig) {
         await testInfo.attach('blocked-egress.json', {
           body: JSON.stringify(blocked),
-          contentType: 'application/json'
+          contentType: 'application/json',
         })
       }
       expect(
@@ -110,26 +166,26 @@ export const networkIsolationFixture = base.extend<{
           ? 'Forbidden live Cloud requests'
           : liveNetworkOrigins.length > 0
             ? 'Unexpected external requests during a live test'
-            : 'Unexpected external requests. Add a local mock.'
+            : 'Unexpected external requests. Add a local mock.',
       ).toEqual([])
     },
-    { auto: true }
+    { auto: true },
   ],
   request: async (
     {
       request,
       baseURL,
       networkPolicy: { origins, unexpected },
-      liveCloudBillingConfig
+      liveCloudBillingConfig,
     },
-    use
+    use,
   ) => {
     const restore = guardApiRequests(
       request,
       origins,
       unexpected,
       baseURL,
-      liveCloudBillingConfig
+      liveCloudBillingConfig,
     )
     await use(request)
     restore()
@@ -141,13 +197,13 @@ export const networkIsolationFixture = base.extend<{
       networkPolicy,
       liveCloudBillingConfig,
       liveNetworkOrigins,
-      billingNewUx
+      billingNewUx,
     },
-    use
+    use,
   ) => {
     if (billingNewUx) {
       await context.addInitScript(installSeededServerFlags, {
-        billing_new_ux_enabled: billingNewUx
+        billing_new_ux_enabled: billingNewUx,
       })
     }
     const { origins, unexpected } = networkPolicy
@@ -156,7 +212,7 @@ export const networkIsolationFixture = base.extend<{
       origins,
       unexpected,
       baseURL,
-      liveCloudBillingConfig
+      liveCloudBillingConfig,
     )
     await context.route('**/*', async (route) => {
       const url = new URL(route.request().url())
@@ -173,25 +229,26 @@ export const networkIsolationFixture = base.extend<{
         const url = new URL(socket.url())
         unexpected.add(`WebSocket ${url.origin}${url.pathname}`)
         await socket.close()
-      }
+      },
     )
     if (liveNetworkOrigins.length > 0) {
       await use(context)
+      await dropRoutesInFlight(context, networkPolicy)
       restore()
       return
     }
     await context.route('https://huggingface.co/**/resolve/**', (route) =>
       route.request().method() === 'HEAD'
         ? route.fulfill({ status: 200, body: '' })
-        : route.fallback()
+        : route.fallback(),
     )
     await context.route(
       'https://utt.impactcdn.com/A6951770-3747-434a-9ac7-4e582e67d91f1.js',
       (route) =>
-        route.fulfill({ contentType: 'application/javascript', body: '' })
+        route.fulfill({ contentType: 'application/javascript', body: '' }),
     )
     await context.route('https://apis.google.com/js/api.js**', (route) =>
-      route.fulfill({ status: 503, body: '' })
+      route.fulfill({ status: 503, body: '' }),
     )
     await context.route(
       'https://ajax.googleapis.com/ajax/libs/model-viewer/**',
@@ -199,27 +256,27 @@ export const networkIsolationFixture = base.extend<{
         route.fulfill({
           contentType: 'application/javascript',
           headers: { 'Access-Control-Allow-Origin': '*' },
-          body: ''
-        })
+          body: '',
+        }),
     )
     await context.route('https://cloud.comfy.org/cdn-cgi/trace', (route) =>
-      route.fulfill({ contentType: 'text/plain', body: 'loc=US\n' })
+      route.fulfill({ contentType: 'text/plain', body: 'loc=US\n' }),
     )
     for (const slide of HERO_SLIDES) {
       await context.route(slide.poster, (route) =>
-        route.fulfill({ path: assetPath('image32x32.webp') })
+        route.fulfill({ path: assetPath('image32x32.webp') }),
       )
       await context.route(slide.src, (route) =>
-        route.fulfill({ path: assetPath('video/video-preview-portrait.webm') })
+        route.fulfill({ path: assetPath('video/video-preview-portrait.webm') }),
       )
     }
     await context.route(
       'https://{api,stagingapi}.comfy.org/comfy-nodes/*/node',
-      (route) => route.fulfill({ status: 404, body: '' })
+      (route) => route.fulfill({ status: 404, body: '' }),
     )
     await context.route(
       'https://{api,stagingapi}.comfy.org/nodes{,?*}',
-      (route) => route.fulfill({ status: 404, body: '' })
+      (route) => route.fulfill({ status: 404, body: '' }),
     )
 
     let endLiveCloudBillingRouting: (() => void) | undefined
@@ -227,7 +284,7 @@ export const networkIsolationFixture = base.extend<{
       endLiveCloudBillingRouting = await installLiveCloudBillingRouting(
         context,
         networkPolicy,
-        liveCloudBillingConfig
+        liveCloudBillingConfig,
       )
     } else {
       await context.route(
@@ -236,17 +293,18 @@ export const networkIsolationFixture = base.extend<{
           route.request().method() === 'GET'
             ? route.fulfill({
                 headers: { 'access-control-allow-origin': '*' },
-                json: {}
+                json: {},
               })
-            : route.fallback()
+            : route.fallback(),
       )
       await mockDeploymentRolloutRefusal(context)
     }
     await use(context)
+    await dropRoutesInFlight(context, networkPolicy)
     endLiveCloudBillingRouting?.()
     restore()
   },
   toast: async ({ page }, use) => {
     await use(new ToastHelper(page))
-  }
+  },
 })

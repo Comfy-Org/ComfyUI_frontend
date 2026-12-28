@@ -123,28 +123,28 @@
 
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
+import HighlightedText from '@comfyorg/design-system/common/HighlightedText'
+import TextTicker from '@comfyorg/design-system/common/TextTicker'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
-import TextTicker from '@comfyorg/design-system/common/TextTicker'
 import NodePricingBadge from '@/components/node/NodePricingBadge.vue'
 import NodeProviderBadge from '@/components/node/NodeProviderBadge.vue'
-import HighlightedText from '@comfyorg/design-system/common/HighlightedText'
 import { NODE_TO_ESSENTIALS_CATEGORY } from '@/constants/essentialsNodes'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import { CORE_NODE_MODULES, NodeSourceType } from '@/types/nodeSource'
 import { getProviderIcon, getProviderName } from '@/utils/categoryUtil'
 import { formatNumberWithSuffix } from '@/utils/formatUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   nodeDef,
   currentQuery,
   showDescription = false,
   showSourceBadge = false,
-  hideBookmarkIcon = false
+  hideBookmarkIcon = false,
 } = defineProps<{
   nodeDef: ComfyNodeDefImpl
   currentQuery: string
@@ -158,26 +158,26 @@ const badgePillClass =
 
 const settingStore = useSettingStore()
 const showCategory = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.ShowCategory')
+  settingStore.get('Comfy.NodeSearchBoxImpl.ShowCategory'),
 )
 const showIdName = computed(
   () =>
     settingStore.get('Comfy.NodeSearchBoxImpl.ShowIdName') &&
-    nodeDef.nodeSource.type !== NodeSourceType.Blueprint
+    nodeDef.nodeSource.type !== NodeSourceType.Blueprint,
 )
 const showNodeFrequency = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.ShowNodeFrequency')
+  settingStore.get('Comfy.NodeSearchBoxImpl.ShowNodeFrequency'),
 )
 const nodeFrequencyStore = useNodeFrequencyStore()
 const nodeFrequency = computed(() =>
-  nodeFrequencyStore.getNodeFrequency(nodeDef)
+  nodeFrequencyStore.getNodeFrequency(nodeDef),
 )
 
 const nodeBookmarkStore = useNodeBookmarkStore()
 const isBookmarked = computed(() => nodeBookmarkStore.isBookmarked(nodeDef))
 const providerName = computed(() => getProviderName(nodeDef.category))
 const isCore = computed(() =>
-  CORE_NODE_MODULES.includes(nodeDef.python_module.split('.')[0])
+  CORE_NODE_MODULES.includes(nodeDef.python_module.split('.')[0]),
 )
 const isEssential = computed(() => !!NODE_TO_ESSENTIALS_CATEGORY[nodeDef.name])
 </script>

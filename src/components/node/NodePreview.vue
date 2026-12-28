@@ -15,7 +15,7 @@ https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c6830
         :title="nodeDef.display_name"
         :style="{
           backgroundColor: litegraphColors.nodeDefaultColor,
-          color: litegraphColors.nodeTitleColor
+          color: litegraphColors.nodeTitleColor,
         }"
       >
         <div class="_sb_dot headdot pr-3" data-testid="head-dot" />
@@ -39,7 +39,7 @@ https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c6830
         <div
           class="_sb_col _sb_inherit"
           :style="{
-            color: litegraphColors.nodeTextColor
+            color: litegraphColors.nodeTextColor,
           }"
         >
           {{ slotOutput ? slotOutput.name : '' }}
@@ -59,7 +59,7 @@ https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c6830
         <div
           class="_sb_col"
           :style="{
-            color: litegraphColors.widgetSecondaryTextColor
+            color: litegraphColors.widgetSecondaryTextColor,
           }"
         >
           {{ widgetInput.name }}
@@ -80,7 +80,7 @@ https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c6830
       data-testid="node-description"
       :style="{
         color: litegraphColors.widgetSecondaryTextColor,
-        backgroundColor: litegraphColors.widgetBackgroundColor
+        backgroundColor: litegraphColors.widgetBackgroundColor,
       }"
       :html="renderedDescription"
     />
@@ -88,17 +88,17 @@ https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c6830
 </template>
 
 <script setup lang="ts">
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { cn } from '@comfyorg/tailwind-utils'
 import { truncate, zip } from 'es-toolkit/compat'
 import { computed } from 'vue'
 
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
-import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
-import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { flattenInputSpecs } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import { useWidgetStore } from '@/stores/widgetStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
+import { useWidgetStore } from '@/stores/widgetStore'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 const { nodeDef, position = 'absolute' } = defineProps<{
@@ -122,14 +122,14 @@ const renderedDescription = computed(() => {
 const allInputDefs = flattenInputSpecs(nodeDef.inputs)
 const allOutputDefs = nodeDef.outputs
 const slotInputDefs = allInputDefs.filter(
-  (input) => !widgetStore.inputIsWidget(input)
+  (input) => !widgetStore.inputIsWidget(input),
 )
 const widgetInputDefs = allInputDefs.filter((input) =>
-  widgetStore.inputIsWidget(input)
+  widgetStore.inputIsWidget(input),
 )
 const truncateDefaultValue = (
   value: unknown,
-  charLimit: number = 32
+  charLimit: number = 32,
 ): string => {
   let stringValue: string
 

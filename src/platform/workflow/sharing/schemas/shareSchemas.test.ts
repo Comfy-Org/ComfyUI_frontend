@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   zHubProfileResponse,
-  zSharedWorkflowResponse
+  zSharedWorkflowResponse,
 } from '@/platform/workflow/sharing/schemas/shareSchemas'
 
 describe('Hub profile compatibility', () => {
@@ -12,13 +12,13 @@ describe('Hub profile compatibility', () => {
       payload: {
         name: 'Legacy creator',
         cover_image_url: 'https://example.com/cover.png',
-        profile_picture_url: 'https://example.com/profile.png'
+        profile_picture_url: 'https://example.com/profile.png',
       },
       expected: {
         name: 'Legacy creator',
         coverImageUrl: 'https://example.com/cover.png',
-        profilePictureUrl: 'https://example.com/profile.png'
-      }
+        profilePictureUrl: 'https://example.com/profile.png',
+      },
     },
     {
       name: 'camel-case fields take precedence',
@@ -26,21 +26,21 @@ describe('Hub profile compatibility', () => {
         name: 'Preferred name',
         display_name: 'Fallback name',
         profilePictureUrl: 'https://example.com/preferred.png',
-        avatar_url: 'https://example.com/fallback.png'
+        avatar_url: 'https://example.com/fallback.png',
       },
       expected: {
         name: 'Preferred name',
-        profilePictureUrl: 'https://example.com/preferred.png'
-      }
+        profilePictureUrl: 'https://example.com/preferred.png',
+      },
     },
     {
       name: 'nullable images without optional profile details',
       payload: { avatar_url: null, cover_image_url: null },
-      expected: { profilePictureUrl: null, coverImageUrl: null }
-    }
+      expected: { profilePictureUrl: null, coverImageUrl: null },
+    },
   ])('accepts $name', ({ payload, expected }) => {
     expect(
-      zHubProfileResponse.parse({ username: 'creator', ...payload })
+      zHubProfileResponse.parse({ username: 'creator', ...payload }),
     ).toEqual({ username: 'creator', ...expected })
   })
 })
@@ -53,21 +53,21 @@ function makePayload(name: string) {
     listed: false,
     publish_time: null,
     workflow_json: {},
-    assets: []
+    assets: [],
   }
 }
 
 describe('zSharedWorkflowResponse name sanitization', () => {
   it('strips forward slashes from name', () => {
     const result = zSharedWorkflowResponse.parse(
-      makePayload('../../malicious/path')
+      makePayload('../../malicious/path'),
     )
     expect(result.name).toBe('.._.._malicious_path')
   })
 
   it('strips backslashes from name', () => {
     const result = zSharedWorkflowResponse.parse(
-      makePayload('..\\..\\malicious\\path')
+      makePayload('..\\..\\malicious\\path'),
     )
     expect(result.name).toBe('.._.._malicious_path')
   })
@@ -85,7 +85,7 @@ describe('zSharedWorkflowResponse name sanitization', () => {
 
   it('preserves safe names unchanged', () => {
     const result = zSharedWorkflowResponse.parse(
-      makePayload('My Cool Workflow (v2)')
+      makePayload('My Cool Workflow (v2)'),
     )
     expect(result.name).toBe('My Cool Workflow (v2)')
   })

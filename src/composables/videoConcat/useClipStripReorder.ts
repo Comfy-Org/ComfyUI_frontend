@@ -24,7 +24,7 @@ export function useClipStripReorder({
   stripRef,
   tileSelector,
   onReorder,
-  onSelect
+  onSelect,
 }: ClipStripReorderOptions) {
   const dragFrom = ref<number>()
   const dragTo = ref<number>()
@@ -54,7 +54,7 @@ export function useClipStripReorder({
       x: event.clientX - rect.left,
       y: event.clientY - rect.top,
       width: rect.width,
-      height: rect.height
+      height: rect.height,
     }
     moved = false
   }
@@ -67,7 +67,7 @@ export function useClipStripReorder({
       left: event.clientX - grab.x,
       top: event.clientY - grab.y,
       width: grab.width,
-      height: grab.height
+      height: grab.height,
     }
     dragTo.value = dropIndex(event.clientX, tileCenters(), dragTo.value)
   }

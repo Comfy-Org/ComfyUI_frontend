@@ -14,9 +14,9 @@ test.describe('Vue Reroute Node Size', { tag: '@vue-nodes' }, () => {
     async ({ comfyPage }) => {
       const region = await screenshotRegion(
         comfyPage.page,
-        await comfyPage.vueNodes.nodes.all()
+        await comfyPage.vueNodes.nodes.all(),
       )
       await region.expectScreenshot('vue-reroute-node-compact.png')
-    }
+    },
   )
 })

@@ -22,7 +22,7 @@ import { peekLastAgentCredential } from './agentAuth'
 let pendingPreviousCredential: string | null = null
 
 export function rememberPreviousCredentialForHandoff(
-  credential: string | null
+  credential: string | null,
 ): void {
   pendingPreviousCredential = credential
 }

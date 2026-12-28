@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-app-singleton-import', noAppSingletonImport, {
   valid: [
     {
@@ -20,8 +20,8 @@ import { useApp } from '@/scripts/appInstance'
 import { app } from '@/stores/app'
 import { app as other } from './apps'
 import { app as json } from '@/scripts/app.json'
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -40,8 +40,8 @@ import { app as withJs } from '../scripts/app.js'
         { messageId: 'singleton' },
         { messageId: 'singleton' },
         { messageId: 'singleton' },
-        { messageId: 'singleton' }
-      ]
-    }
-  ]
+        { messageId: 'singleton' },
+      ],
+    },
+  ],
 })

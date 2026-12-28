@@ -1,26 +1,26 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { createLoad3d as createLoad3dContract } from '@comfyorg/viewport3d/load3d/createLoad3d'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type * as THREE from 'three'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import type { createLoad3d as createLoad3dContract } from '@comfyorg/viewport3d/load3d/createLoad3d'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { generateModelThumbnail } from './modelThumbnail'
 
 type ThumbnailLoad3d = Pick<Load3d, 'loadModel' | 'captureThumbnail' | 'remove'>
 
 const isAssetPreviewSupported = vi.hoisted(() => vi.fn(() => false))
 const persistThumbnail = vi.hoisted(() =>
-  vi.fn(async (_assetName: string, _blob: Blob) => {})
+  vi.fn(async (_assetName: string, _blob: Blob) => {}),
 )
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   isAssetPreviewSupported,
-  persistThumbnail
+  persistThumbnail,
 }))
 
 const createLoad3d = vi.hoisted(() => vi.fn<typeof createLoad3dContract>())
 vi.mock(import('@comfyorg/viewport3d/load3d/createLoad3d'), () => ({
-  createLoad3d
+  createLoad3d,
 }))
 
 const reportErrorMock = vi.mocked(reportError)
@@ -35,7 +35,7 @@ function mockInstance(overrides: Partial<ThumbnailLoad3d> = {}): Load3d {
     loadModel: vi.fn().mockResolvedValue('loaded'),
     captureThumbnail: vi.fn().mockResolvedValue('data:image/png;base64,thumb'),
     remove: vi.fn(),
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -55,7 +55,7 @@ describe('generateModelThumbnail', () => {
   beforeEach(() => {
     vi.mocked(acquireSharedRenderer).mockReturnValue({
       renderer: fromPartial<THREE.WebGLRenderer>({}),
-      release: releaseSharedRenderer
+      release: releaseSharedRenderer,
     })
     isAssetPreviewSupported.mockReturnValue(false)
   })
@@ -66,17 +66,17 @@ describe('generateModelThumbnail', () => {
 
     const result = await generateModelThumbnail(
       '/api/view?filename=a.glb',
-      'a.glb'
+      'a.glb',
     )
 
     expect(result).toEqual({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,thumb'
+      dataUrl: 'data:image/png;base64,thumb',
     })
     expect(instance.loadModel).toHaveBeenCalledWith(
       '/api/view?filename=a.glb',
       undefined,
-      { signal: expect.any(AbortSignal), silent: true }
+      { signal: expect.any(AbortSignal), silent: true },
     )
     expect(instance.remove).toHaveBeenCalledTimes(1)
     expect(persistThumbnail).not.toHaveBeenCalled()
@@ -88,12 +88,12 @@ describe('generateModelThumbnail', () => {
       controller.abort()
       return {
         renderer: fromPartial<THREE.WebGLRenderer>({}),
-        release: releaseSharedRenderer
+        release: releaseSharedRenderer,
       }
     })
 
     await expect(
-      generateModelThumbnail('/cancel.glb', 'cancel.glb', controller.signal)
+      generateModelThumbnail('/cancel.glb', 'cancel.glb', controller.signal),
     ).resolves.toEqual({ status: 'cancelled' })
     expect(createLoad3d).not.toHaveBeenCalled()
   })
@@ -101,7 +101,7 @@ describe('generateModelThumbnail', () => {
   it('advances the queue and bounds underlying work slot retention', async () => {
     const pendingLoad = deferred<'cancelled'>()
     const stalled = mockInstance({
-      loadModel: vi.fn<Load3d['loadModel']>(() => pendingLoad.promise)
+      loadModel: vi.fn<Load3d['loadModel']>(() => pendingLoad.promise),
     })
     const next = mockInstance()
     createLoad3d.mockReturnValueOnce(stalled).mockReturnValueOnce(next)
@@ -110,7 +110,7 @@ describe('generateModelThumbnail', () => {
     const abortedRun = generateModelThumbnail(
       '/slow.glb',
       'slow.glb',
-      controller.signal
+      controller.signal,
     )
     const nextRun = generateModelThumbnail('/next.glb', 'next.glb')
     await vi.advanceTimersByTimeAsync(0)
@@ -122,7 +122,7 @@ describe('generateModelThumbnail', () => {
     await expect(abortedRun).resolves.toEqual({ status: 'cancelled' })
     await expect(nextRun).resolves.toEqual({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,thumb'
+      dataUrl: 'data:image/png;base64,thumb',
     })
     expect(stalled.remove).toHaveBeenCalledOnce()
     expect(reportErrorMock).not.toHaveBeenCalled()
@@ -139,7 +139,7 @@ describe('generateModelThumbnail', () => {
   it('skips a queued render whose caller aborted before its turn', async () => {
     const pendingLoad = deferred<'cancelled'>()
     const blocked = mockInstance({
-      loadModel: vi.fn<Load3d['loadModel']>(() => pendingLoad.promise)
+      loadModel: vi.fn<Load3d['loadModel']>(() => pendingLoad.promise),
     })
     const skipped = mockInstance()
     createLoad3d.mockReturnValueOnce(blocked).mockReturnValueOnce(skipped)
@@ -149,7 +149,7 @@ describe('generateModelThumbnail', () => {
     const skippedRun = generateModelThumbnail(
       '/next.glb',
       'next.glb',
-      controller.signal
+      controller.signal,
     )
     controller.abort()
     await vi.advanceTimersByTimeAsync(15_000)
@@ -163,7 +163,7 @@ describe('generateModelThumbnail', () => {
 
   it('reports a failed render and still disposes the instance', async () => {
     const instance = mockInstance({
-      loadModel: vi.fn().mockRejectedValue(new Error('bad model'))
+      loadModel: vi.fn().mockRejectedValue(new Error('bad model')),
     })
     createLoad3d.mockReturnValue(instance)
 
@@ -173,56 +173,71 @@ describe('generateModelThumbnail', () => {
     expect(instance.remove).toHaveBeenCalledTimes(1)
   })
 
+  it('returns missing without reporting when the model file is gone (404)', async () => {
+    const instance = mockInstance({
+      loadModel: vi
+        .fn()
+        .mockRejectedValue(new Error('Failed to fetch model: 404')),
+    })
+    createLoad3d.mockReturnValue(instance)
+
+    await expect(
+      generateModelThumbnail('/api/view?filename=gone.glb', 'gone.glb'),
+    ).resolves.toEqual({ status: 'missing' })
+    expect(reportErrorMock).not.toHaveBeenCalled()
+    expect(instance.remove).toHaveBeenCalledTimes(1)
+  })
+
   it('reports non-Error loader rejections as sanitized errors', async () => {
     const instance = mockInstance({
       loadModel: vi
         .fn()
         .mockRejectedValue(
-          'failed https://user:secret@example.com/model.glb?token=private'
-        )
+          'failed https://user:secret@example.com/model.glb?token=private',
+        ),
     })
     createLoad3d.mockReturnValue(instance)
 
     await expect(
-      generateModelThumbnail('/broken.glb', 'broken.glb')
+      generateModelThumbnail('/broken.glb', 'broken.glb'),
     ).resolves.toEqual({ status: 'failed' })
     expect(reportErrorMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'failed https://example.com/model.glb'
+        message: 'failed https://example.com/model.glb',
       }),
       {
         errorType: 'agent_model_thumbnail_generation_failure',
-        surface: 'agent'
-      }
+        surface: 'agent',
+      },
     )
   })
 
   it('reports non-stringifiable loader rejections as sanitized errors', async () => {
     const instance = mockInstance({
-      loadModel: vi.fn().mockRejectedValue(Object.create(null))
+      loadModel: vi.fn().mockRejectedValue(Object.create(null)),
     })
     createLoad3d.mockReturnValue(instance)
 
     await expect(
-      generateModelThumbnail('/broken.glb', 'broken.glb')
+      generateModelThumbnail('/broken.glb', 'broken.glb'),
     ).resolves.toEqual({ status: 'failed' })
     expect(reportErrorMock).toHaveBeenCalledWith(
       expect.objectContaining({ message: '[Redacted]' }),
       {
         errorType: 'agent_model_thumbnail_generation_failure',
-        surface: 'agent'
-      }
+        surface: 'agent',
+      },
     )
   })
 
   it('reports a non-loaded model outcome as a failure', async () => {
     const instance = mockInstance({
-      loadModel: vi.fn().mockResolvedValue('empty')
+      loadModel: vi.fn().mockResolvedValue('empty'),
     })
     createLoad3d.mockReturnValue(instance)
 
     await expect(
-      generateModelThumbnail('/unknown.bin', 'unknown.bin')
+      generateModelThumbnail('/unknown.bin', 'unknown.bin'),
     ).resolves.toEqual({ status: 'failed' })
     expect(reportErrorMock).toHaveBeenCalledOnce()
   })
@@ -233,7 +248,7 @@ describe('generateModelThumbnail', () => {
     })
 
     await expect(
-      generateModelThumbnail('/model.glb', 'model.glb')
+      generateModelThumbnail('/model.glb', 'model.glb'),
     ).resolves.toEqual({ status: 'failed' })
     expect(reportErrorMock).toHaveBeenCalledOnce()
     expect(createLoad3d).not.toHaveBeenCalled()
@@ -241,25 +256,25 @@ describe('generateModelThumbnail', () => {
 
   it('redacts credentials from protocol-relative URLs before reporting', async () => {
     const failure = new Error(
-      'Could not load //user:secret@example.com/model.glb?token=private'
+      'Could not load //user:secret@example.com/model.glb?token=private',
     )
     failure.name =
       'AssetLoadError https://user:secret@example.com/name?token=private'
     const instance = mockInstance({
-      loadModel: vi.fn().mockRejectedValue(failure)
+      loadModel: vi.fn().mockRejectedValue(failure),
     })
     createLoad3d.mockReturnValue(instance)
 
     await generateModelThumbnail(
       '//user:secret@example.com/model.glb?token=private',
-      'model.glb'
+      'model.glb',
     )
 
     const [reportedError] = reportErrorMock.mock.calls[0]
-    if (!(reportedError instanceof Error)) throw new Error('Expected an Error')
+    assert.instanceOf(reportedError, Error, 'Expected an Error')
     expect(reportedError).toMatchObject({
       message: 'Could not load //example.com/model.glb',
-      name: 'AssetLoadError https://example.com/name'
+      name: 'AssetLoadError https://example.com/name',
     })
     expect(reportedError.stack).not.toContain('secret')
     expect(reportedError.stack).not.toContain('private')
@@ -272,8 +287,8 @@ describe('generateModelThumbnail', () => {
         () =>
           new Promise<'loaded'>((resolve) => {
             releaseFirst = () => resolve('loaded')
-          })
-      )
+          }),
+      ),
     })
     const second = mockInstance()
     createLoad3d.mockReturnValueOnce(first).mockReturnValueOnce(second)
@@ -296,7 +311,7 @@ describe('generateModelThumbnail', () => {
     const queuedController = new AbortController()
     const controllers = [
       firstController,
-      ...Array.from({ length: 31 }, () => queuedController)
+      ...Array.from({ length: 31 }, () => queuedController),
     ]
     let settleLoad!: (outcome: 'cancelled') => void
     const stalled = mockInstance({
@@ -304,8 +319,8 @@ describe('generateModelThumbnail', () => {
         () =>
           new Promise((resolve) => {
             settleLoad = resolve
-          })
-      )
+          }),
+      ),
     })
     createLoad3d.mockReturnValueOnce(stalled).mockReturnValue(mockInstance())
 
@@ -313,25 +328,25 @@ describe('generateModelThumbnail', () => {
       generateModelThumbnail(
         `/queued-${index}.glb`,
         `queued-${index}.glb`,
-        controller.signal
-      )
+        controller.signal,
+      ),
     )
     await vi.waitFor(() => expect(stalled.loadModel).toHaveBeenCalledOnce())
 
     await expect(
-      generateModelThumbnail('/busy.glb', 'busy.glb')
+      generateModelThumbnail('/busy.glb', 'busy.glb'),
     ).resolves.toEqual({ status: 'busy' })
 
     controllers[0].abort()
     await expect(accepted[0]).resolves.toEqual({ status: 'cancelled' })
 
     await expect(
-      generateModelThumbnail('/still-busy.glb', 'still-busy.glb')
+      generateModelThumbnail('/still-busy.glb', 'still-busy.glb'),
     ).resolves.toEqual({ status: 'busy' })
     queuedController.abort()
 
     await expect(Promise.all(accepted.slice(1))).resolves.toEqual(
-      Array.from({ length: 31 }, () => ({ status: 'cancelled' }))
+      Array.from({ length: 31 }, () => ({ status: 'cancelled' })),
     )
     expect(createLoad3d).toHaveBeenCalledOnce()
     expect(releaseSharedRenderer).not.toHaveBeenCalled()
@@ -340,10 +355,10 @@ describe('generateModelThumbnail', () => {
     await vi.waitFor(() => expect(releaseSharedRenderer).toHaveBeenCalledOnce())
 
     await expect(
-      generateModelThumbnail('/restored.glb', 'restored.glb')
+      generateModelThumbnail('/restored.glb', 'restored.glb'),
     ).resolves.toEqual({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,thumb'
+      dataUrl: 'data:image/png;base64,thumb',
     })
     expect(releaseSharedRenderer).toHaveBeenCalledTimes(2)
   })
@@ -351,7 +366,7 @@ describe('generateModelThumbnail', () => {
   it('keeps unsettled background work charged after its grace period', async () => {
     const pendingLoad = deferred<'cancelled'>()
     const stalled = mockInstance({
-      loadModel: vi.fn<Load3d['loadModel']>(() => pendingLoad.promise)
+      loadModel: vi.fn<Load3d['loadModel']>(() => pendingLoad.promise),
     })
     createLoad3d.mockReturnValueOnce(stalled).mockReturnValue(mockInstance())
 
@@ -360,10 +375,10 @@ describe('generateModelThumbnail', () => {
     await expect(timedOut).resolves.toEqual({ status: 'timedOut' })
 
     const accepted = Array.from({ length: 31 }, (_, index) =>
-      generateModelThumbnail(`/next-${index}.glb`, `next-${index}.glb`)
+      generateModelThumbnail(`/next-${index}.glb`, `next-${index}.glb`),
     )
     await expect(
-      generateModelThumbnail('/busy.glb', 'busy.glb')
+      generateModelThumbnail('/busy.glb', 'busy.glb'),
     ).resolves.toEqual({ status: 'busy' })
 
     pendingLoad.resolve('cancelled')
@@ -373,7 +388,7 @@ describe('generateModelThumbnail', () => {
   it('times out a stuck load, disposes it, and advances the queue', async () => {
     const pendingLoad = deferred<'cancelled'>()
     const stuck = mockInstance({
-      loadModel: vi.fn<Load3d['loadModel']>(() => pendingLoad.promise)
+      loadModel: vi.fn<Load3d['loadModel']>(() => pendingLoad.promise),
     })
     const next = mockInstance()
     createLoad3d.mockReturnValueOnce(stuck).mockReturnValueOnce(next)
@@ -387,12 +402,12 @@ describe('generateModelThumbnail', () => {
     await expect(stuckRun).resolves.toEqual({ status: 'timedOut' })
     await expect(nextRun).resolves.toEqual({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,thumb'
+      dataUrl: 'data:image/png;base64,thumb',
     })
     expect(stuck.remove).toHaveBeenCalledTimes(1)
     expect(reportErrorMock).not.toHaveBeenCalled()
     expect(vi.mocked(stuck.loadModel).mock.calls[0][2]?.signal?.aborted).toBe(
-      true
+      true,
     )
     pendingLoad.resolve('cancelled')
     await vi.advanceTimersByTimeAsync(0)
@@ -401,7 +416,7 @@ describe('generateModelThumbnail', () => {
   it('times out a stuck capture and advances the queue', async () => {
     const pendingCapture = deferred<string>()
     const stuck = mockInstance({
-      captureThumbnail: vi.fn(() => pendingCapture.promise)
+      captureThumbnail: vi.fn(() => pendingCapture.promise),
     })
     const next = mockInstance()
     createLoad3d.mockReturnValueOnce(stuck).mockReturnValueOnce(next)
@@ -415,7 +430,7 @@ describe('generateModelThumbnail', () => {
     await expect(stuckRun).resolves.toEqual({ status: 'timedOut' })
     await expect(nextRun).resolves.toEqual({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,thumb'
+      dataUrl: 'data:image/png;base64,thumb',
     })
     expect(stuck.remove).toHaveBeenCalledOnce()
     expect(reportErrorMock).not.toHaveBeenCalled()

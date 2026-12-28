@@ -7,7 +7,7 @@ import { claimPushedSlot, createTabLocalLocks } from './pushedSlot'
 import type { BudgetStore, DailyBudget } from './pushedSlot'
 import {
   gateUpdateToastDelivery,
-  updateToastMessageId
+  updateToastMessageId,
 } from './updateToastDelivery'
 
 const DAY = '2026-12-12'
@@ -19,7 +19,7 @@ function memoryStore(initial: DailyBudget | null = null): BudgetStore {
     read: () => value,
     write: (next) => {
       value = next
-    }
+    },
   }
 }
 
@@ -30,7 +30,7 @@ async function settle() {
 
 function setup(
   initial: string | null = null,
-  budget: DailyBudget | null = null
+  budget: DailyBudget | null = null,
 ) {
   const wanted = shallowRef<string | null>(initial)
   const locks = createTabLocalLocks()
@@ -42,20 +42,20 @@ function setup(
     (event) => {
       events.push(event)
     },
-    () => `id-${++id}`
+    () => `id-${++id}`,
   )
   const delivery = gateUpdateToastDelivery(wanted, {
     locks,
     store,
     tracker,
     today: () => DAY,
-    now: () => NOW
+    now: () => NOW,
   })
   const otherTabClaim = () =>
     claimPushedSlot(locks, store, {
       messageId: 'other',
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
   const kinds = () => events.map((event) => [event.kind, event.reason])
   return { wanted, store, delivery, otherTabClaim, kinds, events }
@@ -75,7 +75,7 @@ describe('gateUpdateToastDelivery', () => {
     expect(delivery.allowed.value).toBe('1.2.3')
     expect(events[0]).toMatchObject({
       kind: 'eligible',
-      messageId: updateToastMessageId('1.2.3')
+      messageId: updateToastMessageId('1.2.3'),
     })
     delivery.stop()
   })
@@ -93,7 +93,7 @@ describe('gateUpdateToastDelivery', () => {
     expect(kinds()).toEqual([
       ['eligible', undefined],
       ['shown', undefined],
-      ['dismissed', undefined]
+      ['dismissed', undefined],
     ])
   })
 
@@ -108,7 +108,7 @@ describe('gateUpdateToastDelivery', () => {
     expect(delivery.allowed.value).toBeNull()
     expect(kinds()).toEqual([
       ['eligible', undefined],
-      ['collision', 'slot_held']
+      ['collision', 'slot_held'],
     ])
     if (other.claimed) other.claim.release()
   })

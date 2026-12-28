@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
-import { test } from '@e2e/tests/agent/agentVhsSavedWorkflowFixture'
 import {
   VHS_LOAD_ID,
   editedVhsCanvas,
   editedVhsLoadRecord,
-  restoredVhsCanvas
+  restoredVhsCanvas,
 } from '@e2e/fixtures/data/agent/agentVhsSavedWorkflow'
+import { test } from '@e2e/tests/agent/agentVhsSavedWorkflowFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'A saved custom-node workflow opened by the Agent (PM-2018)',
@@ -15,7 +14,7 @@ test.describe(
     test.describe.configure({ timeout: 60_000 })
 
     test('the canvas keeps the output node and the saved widget values, then follows an Agent edit to them', async ({
-      vhsAgent: { panel, host, canvas }
+      vhsAgent: { panel, host, canvas },
     }) => {
       await panel.sendMessage('Load my saved VHS workflow.')
       await host.subscribed()
@@ -26,5 +25,5 @@ test.describe(
       host.replaceRecord(VHS_LOAD_ID, editedVhsLoadRecord)
       await expect.poll(() => canvas.state()).toEqual(editedVhsCanvas)
     })
-  }
+  },
 )

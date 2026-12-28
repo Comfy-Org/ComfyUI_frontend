@@ -56,7 +56,7 @@ export function decodePng(bytes: Uint8Array): DecodedPng {
     }
     pixels.set(
       raw.subarray(rowStart + 1, rowStart + 1 + bytesPerRow),
-      y * bytesPerRow
+      y * bytesPerRow,
     )
   }
 

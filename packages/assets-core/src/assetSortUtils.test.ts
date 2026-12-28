@@ -6,7 +6,7 @@ function createItem(
   options: {
     label?: string
     created_at?: string
-  } = {}
+  } = {},
 ): SortableItem {
   return { name, ...options }
 }
@@ -28,7 +28,7 @@ describe('sortAssets', () => {
       const items = [
         createItem('cherry'),
         createItem('apple'),
-        createItem('banana')
+        createItem('banana'),
       ]
       const result = sortAssets(items, 'name-asc')
       expect(result.map((i) => i.name)).toEqual(['apple', 'banana', 'cherry'])
@@ -37,13 +37,13 @@ describe('sortAssets', () => {
       const items = [
         createItem('file_c.png', { label: 'Cherry' }),
         createItem('file_a.png', { label: 'Apple' }),
-        createItem('file_b.png', { label: 'Banana' })
+        createItem('file_b.png', { label: 'Banana' }),
       ]
       const result = sortAssets(items, 'name-asc')
       expect(result.map((i) => i.name)).toEqual([
         'file_a.png',
         'file_b.png',
-        'file_c.png'
+        'file_c.png',
       ])
     })
     it('uses natural sort for numeric values', () => {
@@ -51,21 +51,21 @@ describe('sortAssets', () => {
         createItem('img_10.png'),
         createItem('img_2.png'),
         createItem('img_1.png'),
-        createItem('img_20.png')
+        createItem('img_20.png'),
       ]
       const result = sortAssets(items, 'name-asc')
       expect(result.map((i) => i.name)).toEqual([
         'img_1.png',
         'img_2.png',
         'img_10.png',
-        'img_20.png'
+        'img_20.png',
       ])
     })
     it('is case-insensitive', () => {
       const items = [
         createItem('Banana'),
         createItem('apple'),
-        createItem('CHERRY')
+        createItem('CHERRY'),
       ]
       const result = sortAssets(items, 'name-asc')
       expect(result.map((i) => i.name)).toEqual(['apple', 'Banana', 'CHERRY'])
@@ -76,7 +76,7 @@ describe('sortAssets', () => {
       const items = [
         createItem('apple'),
         createItem('cherry'),
-        createItem('banana')
+        createItem('banana'),
       ]
       const result = sortAssets(items, 'name-desc')
       expect(result.map((i) => i.name)).toEqual(['cherry', 'banana', 'apple'])
@@ -87,7 +87,7 @@ describe('sortAssets', () => {
       const items = [
         createItem('old', { created_at: '2024-01-01T00:00:00Z' }),
         createItem('newest', { created_at: '2024-03-01T00:00:00Z' }),
-        createItem('middle', { created_at: '2024-02-01T00:00:00Z' })
+        createItem('middle', { created_at: '2024-02-01T00:00:00Z' }),
       ]
       const result = sortAssets(items, 'recent')
       expect(result.map((i) => i.name)).toEqual(['newest', 'middle', 'old'])
@@ -96,7 +96,7 @@ describe('sortAssets', () => {
       const items = [
         createItem('no-date'),
         createItem('has-date', { created_at: '2024-01-01T00:00:00Z' }),
-        createItem('undefined-date', { created_at: undefined })
+        createItem('undefined-date', { created_at: undefined }),
       ]
       const result = sortAssets(items, 'recent')
       expect(result[0].name).toBe('has-date')

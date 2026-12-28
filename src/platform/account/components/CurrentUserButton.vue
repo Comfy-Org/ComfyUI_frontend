@@ -16,7 +16,7 @@
             :class="
               cn(
                 'flex items-center justify-center gap-1 rounded-full hover:bg-accent',
-                compact && 'size-full'
+                compact && 'size-full',
               )
             "
           >
@@ -35,7 +35,7 @@
         :class="
           cn(
             'overflow-visible border-border p-0 data-[state=closed]:animate-none data-[state=open]:animate-none',
-            popoverSizeClass
+            popoverSizeClass,
           )
         "
       >
@@ -53,29 +53,29 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import { unrefElement } from '@vueuse/core'
-import { computed, ref } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { cn } from '@comfyorg/tailwind-utils'
+import { unrefElement } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { computed, ref } from 'vue'
+
+import CurrentUserAvatar from '@/components/topbar/CurrentUserAvatar.vue'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import CurrentUserPopoverWorkspace from '@/platform/account/components/CurrentUserPopoverWorkspace.vue'
+import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isCloud } from '@/platform/distribution/types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import CurrentUserPopoverWorkspace from '@/platform/account/components/CurrentUserPopoverWorkspace.vue'
-import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import CurrentUserAvatar from '@/components/topbar/CurrentUserAvatar.vue'
 import CurrentUserPopoverLegacy from './CurrentUserPopoverLegacy.vue'
 
 const {
   showArrow = true,
   compact = false,
-  side = 'bottom'
+  side = 'bottom',
 } = defineProps<{
   showArrow?: boolean
   compact?: boolean
@@ -87,11 +87,13 @@ const { isLoggedIn } = useCurrentUser()
 const { initState } = storeToRefs(useTeamWorkspaceStore())
 const { flags } = useFeatureFlags()
 const workspaceMenu = computed(() =>
-  flags.billingNewUxEnabled ? ProfileMenuWorkspace : CurrentUserPopoverWorkspace
+  flags.billingNewUxEnabled
+    ? ProfileMenuWorkspace
+    : CurrentUserPopoverWorkspace,
 )
 const flyoutSide = computed(() => (side === 'right' ? 'right' : 'left'))
 const showWorkspacePopover = computed(
-  () => isCloud || initState.value === 'ready'
+  () => isCloud || initState.value === 'ready',
 )
 const popoverSizeClass = computed(() => {
   if (!showWorkspacePopover.value) return 'w-80 rounded-lg'
@@ -112,7 +114,7 @@ const sidebarReference = computed(() => {
       const rect = trigger?.getBoundingClientRect() ?? new DOMRect()
       const sidebar = trigger?.closest('nav')?.getBoundingClientRect() ?? rect
       return new DOMRect(sidebar.x, rect.y, sidebar.width, rect.height)
-    }
+    },
   }
 })
 

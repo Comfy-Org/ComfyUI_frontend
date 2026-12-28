@@ -6,31 +6,31 @@ import { AGENT_ENTRY_POINTS } from '@/platform/workflowErrors/agentEntryPoint'
 import {
   entryPointAskDistribution,
   entryPointAskKey,
-  entryPointRowKeys
+  entryPointRowKeys,
 } from './agentEntryPoints'
 
 describe('entryPointAskKey', () => {
   it.for(AGENT_ENTRY_POINTS)('has an English ask for %s', (entryPoint) => {
     expect(i18n.global.te(entryPointAskKey(entryPoint, 'local'), 'en')).toBe(
-      true
+      true,
     )
     expect(i18n.global.te(entryPointAskKey(entryPoint, 'cloud'), 'en')).toBe(
-      true
+      true,
     )
   })
 
   it('uses the Cloud ask where Cloud cannot install', () => {
     expect(entryPointAskKey('node_search', 'cloud')).toBe(
-      'agent.entryPoints.node_search.askCloud'
+      'agent.entryPoints.node_search.askCloud',
     )
     expect(entryPointAskKey('model_search', 'cloud')).toBe(
-      'agent.entryPoints.model_search.askCloud'
+      'agent.entryPoints.model_search.askCloud',
     )
     expect(entryPointAskKey('workflow_issues', 'cloud')).toBe(
-      'agent.entryPoints.workflow_issues.ask'
+      'agent.entryPoints.workflow_issues.ask',
     )
     expect(entryPointAskKey('job_failure', 'cloud')).toBe(
-      'agent.entryPoints.job_failure.ask'
+      'agent.entryPoints.job_failure.ask',
     )
   })
 
@@ -52,8 +52,8 @@ describe('entryPointAskKey', () => {
     expect(
       entryPointAskDistribution(
         { prefersAlternative: true },
-        { isCloud: false }
-      )
+        { isCloud: false },
+      ),
     ).toBe('cloud')
     expect(entryPointAskDistribution({}, { isCloud: false })).toBe('local')
     expect(entryPointAskDistribution({}, { isCloud: true })).toBe('cloud')
@@ -64,22 +64,22 @@ describe('entryPointRowKeys', () => {
   it('words the node search row for installing or for an alternative', () => {
     expect(entryPointRowKeys('node_search', 'local')).toEqual({
       label: 'nodeSearch.askAgent.findAndInstall',
-      description: 'nodeSearch.askAgent.findAndInstallDescription'
+      description: 'nodeSearch.askAgent.findAndInstallDescription',
     })
     expect(entryPointRowKeys('node_search', 'cloud')).toEqual({
       label: 'nodeSearch.askAgent.findAlternative',
-      description: 'nodeSearch.askAgent.findAlternativeDescription'
+      description: 'nodeSearch.askAgent.findAlternativeDescription',
     })
   })
 
   it('words the model search row and link for downloading or a similar model', () => {
     expect(entryPointRowKeys('model_search', 'local')).toEqual({
       label: 'modelSearch.askAgent.findAndDownload',
-      link: 'assetBrowser.askAgent.findAndDownload'
+      link: 'assetBrowser.askAgent.findAndDownload',
     })
     expect(entryPointRowKeys('model_search', 'cloud')).toEqual({
       label: 'modelSearch.askAgent.findSimilar',
-      link: 'assetBrowser.askAgent.findSimilar'
+      link: 'assetBrowser.askAgent.findSimilar',
     })
   })
 
@@ -88,9 +88,9 @@ describe('entryPointRowKeys', () => {
     (entryPoint) => {
       for (const distribution of ['local', 'cloud'] as const)
         for (const key of Object.values(
-          entryPointRowKeys(entryPoint, distribution)
+          entryPointRowKeys(entryPoint, distribution),
         ))
           expect(i18n.global.te(key, 'en')).toBe(true)
-    }
+    },
   )
 })

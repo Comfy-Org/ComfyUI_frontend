@@ -7,10 +7,11 @@ import {
   realpathSync,
   rmSync,
   statSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
+
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { TranslationPipelineConfig } from './config'
@@ -26,8 +27,8 @@ const config: TranslationPipelineConfig = {
   existingCopy: { kind: 'preserve', excludedKeyPrefixes: ['tos'] },
   outputLocales: [
     { code: 'zh-CN', name: 'Simplified Chinese' },
-    { code: 'ja', name: 'Japanese' }
-  ]
+    { code: 'ja', name: 'Japanese' },
+  ],
 }
 const manifestFile = '.source-manifest.json'
 
@@ -38,7 +39,7 @@ function json(value: unknown): string {
 function createTranslator(
   respond: (locale: string, item: TranslationItem) => string = (locale, item) =>
     `[${locale}] ${item.source}`,
-  shouldFail: (locale: string, item: TranslationItem) => boolean = () => false
+  shouldFail: (locale: string, item: TranslationItem) => boolean = () => false,
 ) {
   const requests: { locale: string; items: TranslationItem[] }[] = []
   const translate: TranslateBatch = async (locale, items) => {
@@ -46,15 +47,15 @@ function createTranslator(
     if (items.some((item) => shouldFail(locale.code, item)))
       throw new Error('provider unavailable')
     return Object.fromEntries(
-      items.map((item) => [item.id, respond(locale.code, item)])
+      items.map((item) => [item.id, respond(locale.code, item)]),
     )
   }
   const sourcesByLocale = () =>
     Object.fromEntries(
       requests.map(({ locale, items }) => [
         locale,
-        items.map(({ source }) => source)
-      ])
+        items.map(({ source }) => source),
+      ]),
     )
   return { translate, requests, sourcesByLocale }
 }
@@ -100,7 +101,7 @@ function createCatalogRepo(target: TranslationPipelineConfig = config) {
     },
     recordEnglish(
       files: Record<string, LocaleObject>,
-      knownViolations?: Record<string, string[]>
+      knownViolations?: Record<string, string[]>,
     ) {
       writeText(
         manifestFile,
@@ -109,11 +110,11 @@ function createCatalogRepo(target: TranslationPipelineConfig = config) {
           files: Object.fromEntries(
             Object.entries(files).map(([name, english]) => [
               name,
-              storeBlob(english)
-            ])
+              storeBlob(english),
+            ]),
           ),
-          knownViolations
-        })
+          knownViolations,
+        }),
       )
     },
     readManifest(): unknown {
@@ -125,13 +126,13 @@ function createCatalogRepo(target: TranslationPipelineConfig = config) {
           .filter(
             (file) =>
               !file.split('/').includes('.git') &&
-              statSync(join(root, file)).isFile()
+              statSync(join(root, file)).isFile(),
           )
           .sort()
           .map((file) => [
             relative(catalogs, join(root, file)),
-            readFileSync(join(root, file), 'utf8')
-          ])
+            readFileSync(join(root, file), 'utf8'),
+          ]),
       )
     },
     async run(check: boolean, translateBatch?: TranslateBatch) {
@@ -145,13 +146,13 @@ function createCatalogRepo(target: TranslationPipelineConfig = config) {
           repoRoot: root,
           config: target,
           check,
-          translateBatch
+          translateBatch,
         })
         return { status, output: output.join('') }
       } finally {
         vi.mocked(process.stdout.write).mockRestore()
       }
-    }
+    },
   }
 }
 
@@ -160,7 +161,7 @@ describe('updateLocales generation', () => {
     const repo = createCatalogRepo(translationTargets.app)
     const english = { greeting: 'Hi {n}', title: '<b>{n}</b> and {n}' }
     repo.recordEnglish({
-      'main.json': { greeting: 'Hi {n}', title: 'Old {n}' }
+      'main.json': { greeting: 'Hi {n}', title: 'Old {n}' },
     })
     repo.writeCatalog('en/main.json', english)
     repo.writeCatalog('zh/main.json', { greeting: '你好', title: '人工 {n}' })
@@ -169,11 +170,11 @@ describe('updateLocales generation', () => {
 
     expect(repo.readCatalog('zh/main.json')).toEqual({
       greeting: '你好 {n}',
-      title: '生成 {n}'
+      title: '生成 {n}',
     })
     expect(repo.readManifest()).toEqual({
       version: 1,
-      files: { 'main.json': repo.blobId(english) }
+      files: { 'main.json': repo.blobId(english) },
     })
   })
 
@@ -182,8 +183,8 @@ describe('updateLocales generation', () => {
     const repo = createCatalogRepo({
       ...appConfig,
       outputLocales: appConfig.outputLocales.filter(({ code }) =>
-        ['ru', 'zh'].includes(code)
-      )
+        ['ru', 'zh'].includes(code),
+      ),
     })
     const russian = '{n} кредит | {n} кредита | {n} кредитов | {n} кредита'
     repo.recordEnglish({ 'main.json': {} })
@@ -195,7 +196,7 @@ describe('updateLocales generation', () => {
     await repo.run(false, translator.translate)
 
     expect(translator.sourcesByLocale()).toEqual({
-      zh: ['{n} credit | {n} credits']
+      zh: ['{n} credit | {n} credits'],
     })
     expect(repo.readCatalog('ru/main.json')).toEqual({ used: russian })
   })
@@ -204,26 +205,28 @@ describe('updateLocales generation', () => {
     const appConfig = translationTargets.app
     const repo = createCatalogRepo({
       ...appConfig,
-      outputLocales: appConfig.outputLocales.filter(({ code }) => code === 'ru')
+      outputLocales: appConfig.outputLocales.filter(
+        ({ code }) => code === 'ru',
+      ),
     })
     repo.recordEnglish({ 'main.json': {} })
     repo.writeCatalog('en/main.json', { used: '{n} credit | {n} credits' })
     repo.writeCatalog('ru/main.json', {
-      used: '{count} кредит | {count} кредита | {count} кредитов | {count} кредита'
+      used: '{count} кредит | {count} кредита | {count} кредитов | {count} кредита',
     })
     const translator = createTranslator()
 
     await repo.run(false, translator.translate)
 
     expect(translator.sourcesByLocale()).toEqual({
-      ru: ['{n} credit | {n} credits']
+      ru: ['{n} credit | {n} credits'],
     })
   })
 
   it('writes only catalogs and a blob-ID manifest, then reruns without translating or rewriting', async () => {
     const repo = createCatalogRepo()
     const english = {
-      hero: { title: 'Hello {name}', subtitle: 'Build anything' }
+      hero: { title: 'Hello {name}', subtitle: 'Build anything' },
     }
     repo.writeText('en/main.json', JSON.stringify(english, null, 2))
     repo.writeCatalog('ja/removed.json', { gone: '消えた' })
@@ -234,22 +237,22 @@ describe('updateLocales generation', () => {
     const tree = repo.readTree()
     expect({
       ...tree,
-      [manifestFile]: JSON.parse(tree[manifestFile])
+      [manifestFile]: JSON.parse(tree[manifestFile]),
     }).toEqual({
       [manifestFile]: {
         version: 1,
-        files: { 'main.json': repo.blobId(english) }
+        files: { 'main.json': repo.blobId(english) },
       },
       'en/main.json': json(english),
       'ja/main.json': json({
-        hero: { subtitle: '[ja] Build anything', title: '[ja] Hello {name}' }
+        hero: { subtitle: '[ja] Build anything', title: '[ja] Hello {name}' },
       }),
       'zh-CN/main.json': json({
         hero: {
           subtitle: '[zh-CN] Build anything',
-          title: '[zh-CN] Hello {name}'
-        }
-      })
+          title: '[zh-CN] Hello {name}',
+        },
+      }),
     })
     expect(repo.catBlob(repo.blobId(english))).toBe(json(english))
 
@@ -262,7 +265,7 @@ describe('updateLocales generation', () => {
   it('asks the translator to preserve HTML without inventing localized routes', async () => {
     const repo = createCatalogRepo()
     repo.writeCatalog('en/main.json', {
-      cta: 'See <a href="/pricing">pricing</a>'
+      cta: 'See <a href="/pricing">pricing</a>',
     })
     repo.writeText(manifestFile, json({ version: 1, files: {} }))
     const translator = createTranslator()
@@ -274,9 +277,9 @@ describe('updateLocales generation', () => {
       items: [
         expect.objectContaining({
           source: 'See <a href="/pricing">pricing</a>',
-          preserve: ['</a>', '<a href="/pricing">']
-        })
-      ]
+          preserve: ['</a>', '<a href="/pricing">'],
+        }),
+      ],
     })
   })
 
@@ -286,7 +289,12 @@ describe('updateLocales generation', () => {
     repo.writeText(manifestFile, json({ version: 1, files: {} }))
     await repo.run(false, createTranslator().translate)
     const english = {
-      cta: { label: 'Start now', note: 'Note', prefix: 'Read the ', suffix: '' }
+      cta: {
+        label: 'Start now',
+        note: 'Note',
+        prefix: 'Read the ',
+        suffix: '',
+      },
     }
     repo.writeCatalog('en/main.json', english)
     repo.writeCatalog('ja/main.json', {
@@ -294,8 +302,8 @@ describe('updateLocales generation', () => {
         label: '今すぐ開始',
         note: '',
         prefix: '',
-        suffix: 'をお読みください'
-      }
+        suffix: 'をお読みください',
+      },
     })
     const translator = createTranslator()
 
@@ -303,27 +311,27 @@ describe('updateLocales generation', () => {
 
     expect(translator.sourcesByLocale()).toEqual({
       ja: ['Start now'],
-      'zh-CN': ['Start now', 'Read the ']
+      'zh-CN': ['Start now', 'Read the '],
     })
     expect(repo.readCatalog('ja/main.json')).toEqual({
       cta: {
         label: '[ja] Start now',
         note: '',
         prefix: '',
-        suffix: 'をお読みください'
-      }
+        suffix: 'をお読みください',
+      },
     })
     expect(repo.readCatalog('zh-CN/main.json')).toEqual({
       cta: {
         label: '[zh-CN] Start now',
         note: '[zh-CN] Note',
         prefix: '[zh-CN] Read the ',
-        suffix: ''
-      }
+        suffix: '',
+      },
     })
     expect(repo.readManifest()).toEqual({
       version: 1,
-      files: { 'main.json': repo.blobId(english) }
+      files: { 'main.json': repo.blobId(english) },
     })
 
     const tree = repo.readTree()
@@ -338,23 +346,23 @@ describe('updateLocales generation', () => {
     {
       name: 'duplicates the previous English',
       copied: 'Terms v1',
-      kept: false
+      kept: false,
     },
-    { name: 'is a translation', copied: '規約', kept: true }
+    { name: 'is a translation', copied: '規約', kept: true },
   ])(
     'never generates excluded legal copy; drops it for fallback when it $name',
     async ({ copied, kept }) => {
       const repo = createCatalogRepo()
       repo.recordEnglish({
-        'main.json': { nav: { home: 'Home' }, tos: { title: 'Terms v1' } }
+        'main.json': { nav: { home: 'Home' }, tos: { title: 'Terms v1' } },
       })
       repo.writeCatalog('en/main.json', {
         nav: { home: 'Home' },
-        tos: { title: 'Terms v2' }
+        tos: { title: 'Terms v2' },
       })
       repo.writeCatalog('ja/main.json', {
         nav: { home: 'ホーム' },
-        tos: { title: copied }
+        tos: { title: copied },
       })
       repo.writeCatalog('zh-CN/main.json', { nav: { home: '首页' } })
       const translator = createTranslator()
@@ -364,19 +372,19 @@ describe('updateLocales generation', () => {
 
       expect(
         check.output.includes(
-          'ja/main.json: 1 keys will be pruned or use English fallback'
-        )
+          'ja/main.json: 1 keys will be pruned or use English fallback',
+        ),
       ).toBe(!kept)
       expect(generation.status).toBe(0)
       expect(translator.requests).toEqual([])
       expect(repo.readCatalog('ja/main.json')).toEqual({
         nav: { home: 'ホーム' },
-        ...(kept && { tos: { title: copied } })
+        ...(kept && { tos: { title: copied } }),
       })
       expect(repo.readCatalog('zh-CN/main.json')).toEqual({
-        nav: { home: '首页' }
+        nav: { home: '首页' },
       })
-    }
+    },
   )
 
   it.for([
@@ -384,26 +392,26 @@ describe('updateLocales generation', () => {
       target: config,
       section: 'product',
       japanese: 'プラン {name}',
-      expected: ''
+      expected: '',
     },
     {
       target: config,
       section: 'tos',
       japanese: '規約 {name}',
-      expected: '規約 {name}'
+      expected: '規約 {name}',
     },
     {
       target: translationTargets.app,
       section: 'product',
       japanese: 'プラン {name}',
-      expected: ''
-    }
+      expected: '',
+    },
   ])(
     'writes $target.output $section copy whose English became empty without blocking',
     async ({ target, section, japanese, expected }) => {
       const repo = createCatalogRepo(target)
       repo.recordEnglish({
-        'main.json': { [section]: { title: 'Title {name}' } }
+        'main.json': { [section]: { title: 'Title {name}' } },
       })
       repo.writeCatalog('en/main.json', { [section]: { title: '' } })
       repo.writeCatalog('ja/main.json', { [section]: { title: japanese } })
@@ -414,9 +422,9 @@ describe('updateLocales generation', () => {
 
       expect(translator.requests).toEqual([])
       expect(repo.readCatalog('ja/main.json')).toEqual({
-        [section]: { title: expected }
+        [section]: { title: expected },
       })
-    }
+    },
   )
 })
 
@@ -425,7 +433,7 @@ describe('failure isolation', () => {
     const repo = createCatalogRepo()
     repo.recordEnglish(
       { 'a.json': { alpha: 'Alpha' }, 'b.json': { gamma: 'Gamma' } },
-      { 'a.json': ['["alpha"]'] }
+      { 'a.json': ['["alpha"]'] },
     )
     repo.writeCatalog('en/a.json', { alpha: 'Alpha', beta: 'Beta {name}' })
     repo.writeCatalog('ja/a.json', { alpha: 'アルファ' })
@@ -445,21 +453,21 @@ describe('failure isolation', () => {
         createTranslator(
           undefined,
           (locale, item) =>
-            locale === 'zh-CN' && item.context.startsWith('a.json:')
+            locale === 'zh-CN' && item.context.startsWith('a.json:'),
         ),
-      failures: ['zh-CN/a.json: provider unavailable']
+      failures: ['zh-CN/a.json: provider unavailable'],
     },
     {
       label: 'every attempt corrupts a protected token',
       translator: () =>
         createTranslator((locale, item) =>
-          `[${locale}] ${item.source}`.replace(' {name}', '')
+          `[${locale}] ${item.source}`.replace(' {name}', ''),
         ),
       failures: [
         'ja/a.json: Translation into ja failed for 1 strings after 3 attempts',
-        'zh-CN/a.json: Translation into zh-CN failed for 1 strings after 3 attempts'
-      ]
-    }
+        'zh-CN/a.json: Translation into zh-CN failed for 1 strings after 3 attempts',
+      ],
+    },
   ])(
     'discards one entry file when $label while another file is written',
     async ({ translator, failures }) => {
@@ -469,34 +477,34 @@ describe('failure isolation', () => {
 
       const error = await repo.run(false, translator().translate).then(
         () => undefined,
-        (rejection: unknown) => String(rejection)
+        (rejection: unknown) => String(rejection),
       )
 
       expect(error).toContain(`Translation failed for ${failures.length}`)
       expect(error?.split('\n')).toEqual(
         expect.arrayContaining(
-          failures.map((failure) => expect.stringContaining(failure))
-        )
+          failures.map((failure) => expect.stringContaining(failure)),
+        ),
       )
       const after = repo.readTree()
       expect(aFiles.map((file) => after[file])).toEqual(
-        aFiles.map((file) => before[file])
+        aFiles.map((file) => before[file]),
       )
       expect(after['ja/b.json']).toBe(
-        json({ delta: '[ja] Delta', gamma: 'ガンマ' })
+        json({ delta: '[ja] Delta', gamma: 'ガンマ' }),
       )
       expect(after['zh-CN/b.json']).toBe(
-        json({ delta: '[zh-CN] Delta', gamma: '伽马' })
+        json({ delta: '[zh-CN] Delta', gamma: '伽马' }),
       )
       expect(repo.readManifest()).toEqual({
         version: 1,
         files: {
           'a.json': recordedA,
-          'b.json': repo.blobId({ delta: 'Delta', gamma: 'Gamma' })
+          'b.json': repo.blobId({ delta: 'Delta', gamma: 'Gamma' }),
         },
-        knownViolations: { 'a.json': ['["alpha"]'] }
+        knownViolations: { 'a.json': ['["alpha"]'] },
       })
-    }
+    },
   )
 })
 
@@ -504,7 +512,7 @@ describe('edits during generation', () => {
   it.for([
     { file: 'en/main.json', edit: json({ title: 'Newer English' }) },
     { file: 'ja/main.json', edit: json({ title: '人が直した' }) },
-    { file: manifestFile, edit: json({ version: 1, files: {} }) }
+    { file: manifestFile, edit: json({ version: 1, files: {} }) },
   ])(
     'refuses to write anything when $file changes during translation',
     async ({ file, edit }) => {
@@ -520,11 +528,11 @@ describe('edits during generation', () => {
       }
 
       await expect(repo.run(false, translate)).rejects.toThrow(
-        `${repo.absolute(file)} changed during translation`
+        `${repo.absolute(file)} changed during translation`,
       )
 
       expect(repo.readTree()).toEqual({ ...before, [file]: edit })
-    }
+    },
   )
 })
 
@@ -538,12 +546,12 @@ describe('protected-token baselines', () => {
     const source = { group: { title: 'Hi {name}' }, list: ['Bye {name}'] }
     repo.recordEnglish(
       { 'main.json': source },
-      { 'main.json': ['["group"]', '["list"]'] }
+      { 'main.json': ['["group"]', '["list"]'] },
     )
     repo.writeCatalog('en/main.json', source)
     repo.writeCatalog('ja/main.json', {
       group: { title: 'こんにちは' },
-      list: ['さようなら']
+      list: ['さようなら'],
     })
 
     const check = await repo.run(true)
@@ -557,7 +565,7 @@ describe('protected-token baselines', () => {
     const repo = createCatalogRepo()
     repo.recordEnglish(
       { 'main.json': english },
-      { 'main.json': ['["farewell"]', '["greeting"]'] }
+      { 'main.json': ['["farewell"]', '["greeting"]'] },
     )
     repo.writeCatalog('en/main.json', english)
     repo.writeCatalog('ja/main.json', japanese)
@@ -575,11 +583,11 @@ describe('protected-token baselines', () => {
     expect(repo.readManifest()).toEqual({
       version: 1,
       files: { 'main.json': repo.blobId(english) },
-      knownViolations: { 'main.json': ['["greeting"]'] }
+      knownViolations: { 'main.json': ['["greeting"]'] },
     })
     expect(after).toEqual({
       status: 0,
-      output: expect.stringContaining('All locales are up to date')
+      output: expect.stringContaining('All locales are up to date'),
     })
   })
 
@@ -587,19 +595,19 @@ describe('protected-token baselines', () => {
     const repo = createCatalogRepo()
     repo.recordEnglish(
       { 'main.json': english },
-      { 'main.json': ['["greeting"]'] }
+      { 'main.json': ['["greeting"]'] },
     )
     repo.writeCatalog('en/main.json', { ...english, cta: 'Start' })
     repo.writeCatalog('ja/main.json', {
       farewell: 'さようなら',
-      greeting: 'こんにちは'
+      greeting: 'こんにちは',
     })
     repo.writeCatalog('zh-CN/main.json', chinese)
     const before = repo.readTree()
     const translator = createTranslator()
 
     await expect(repo.run(false, translator.translate)).rejects.toThrow(
-      'Fix retained copy before generation:\nja/main.json: farewell: missing {name}'
+      'Fix retained copy before generation:\nja/main.json: farewell: missing {name}',
     )
     expect(translator.requests).toEqual([])
     expect(repo.readTree()).toEqual(before)
@@ -609,24 +617,24 @@ describe('protected-token baselines', () => {
     const repo = createCatalogRepo()
     const source = {
       cta: 'See <a href="/pricing">pricing</a>',
-      help: '<strong>Ask</strong> us'
+      help: '<strong>Ask</strong> us',
     }
     repo.recordEnglish({ 'main.json': source })
     repo.writeCatalog('en/main.json', source)
     repo.writeCatalog('ja/main.json', {
       cta: '<a href="/ja/pricing">料金</a>を見る',
-      help: '<strong>聞く'
+      help: '<strong>聞く',
     })
     repo.writeCatalog('zh-CN/main.json', {
       cta: '查看<a href="/pricing">价格</a>',
-      help: '<strong>询问</strong>我们'
+      help: '<strong>询问</strong>我们',
     })
 
     const check = await repo.run(true)
 
     expect(check.status).toBe(1)
     expect(check.output).toContain(
-      'ja/main.json: help: missing </strong>\nja/main.json: help: malformed HTML nesting at <strong>\nPending: 0 translations, 0 prunable keys, 2 protected-token violations'
+      'ja/main.json: help: missing </strong>\nja/main.json: help: malformed HTML nesting at <strong>\nPending: 0 translations, 0 prunable keys, 2 protected-token violations',
     )
   })
 })
@@ -634,7 +642,7 @@ describe('protected-token baselines', () => {
 describe('unusable source metadata', () => {
   function seed(
     repo: ReturnType<typeof createCatalogRepo>,
-    manifest: string | null = null
+    manifest: string | null = null,
   ) {
     repo.writeCatalog('en/main.json', { greeting: 'Hi {name}' })
     repo.writeCatalog('ja/main.json', { greeting: 'こんにちは' })
@@ -646,9 +654,13 @@ describe('unusable source metadata', () => {
     {
       label: 'a malformed blob ID',
       manifest: json({ version: 1, files: { 'main.json': 'not-a-blob' } }),
-      message: 'Cannot load source manifest'
+      message: 'Cannot load source manifest',
     },
-    { label: 'no manifest', manifest: null, message: 'Missing source manifest' }
+    {
+      label: 'no manifest',
+      manifest: null,
+      message: 'Missing source manifest',
+    },
   ])(
     'fails check and generation closed with $label',
     async ({ manifest, message }) => {
@@ -658,13 +670,13 @@ describe('unusable source metadata', () => {
       const translator = createTranslator()
 
       await expect(repo.run(false, translator.translate)).rejects.toThrow(
-        message
+        message,
       )
       await expect(repo.run(true)).rejects.toThrow(message)
 
       expect(translator.requests).toEqual([])
       expect(repo.readTree()).toEqual(before)
-    }
+    },
   )
 
   it('warns and skips token auditing in check, but refuses generation, when the recorded blob is missing', async () => {
@@ -673,7 +685,7 @@ describe('unusable source metadata', () => {
     const missing = repo.blobId({ greeting: 'Hello {name}' })
     repo.writeText(
       manifestFile,
-      json({ version: 1, files: { 'main.json': missing } })
+      json({ version: 1, files: { 'main.json': missing } }),
     )
     const before = repo.readTree()
     const translator = createTranslator()
@@ -682,11 +694,11 @@ describe('unusable source metadata', () => {
 
     expect(check.status).toBe(0)
     expect(check.output).toContain(
-      `WARNING: main.json: the recorded English source (${missing}) is unavailable`
+      `WARNING: main.json: the recorded English source (${missing}) is unavailable`,
     )
     expect(check.output).not.toContain('missing {name}')
     await expect(repo.run(false, translator.translate)).rejects.toThrow(
-      `Cannot read the recorded English source for main.json (${missing})`
+      `Cannot read the recorded English source for main.json (${missing})`,
     )
     expect(translator.requests).toEqual([])
     expect(repo.readTree()).toEqual(before)

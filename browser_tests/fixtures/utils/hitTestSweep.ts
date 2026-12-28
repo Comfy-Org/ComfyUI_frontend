@@ -23,9 +23,9 @@ export function findCoveredButtonPoints(buttons: Locator) {
         {
           button: `${row?.getAttribute('data-widget-name')} ${button.getAttribute('aria-label') ?? button.textContent.trim()}`,
           coveredPoints: covered.length,
-          firstCovered: covered.slice(0, 3)
-        }
+          firstCovered: covered.slice(0, 3),
+        },
       ]
-    })
+    }),
   )
 }

@@ -3,7 +3,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import type {
   RunImageOutputMetadata,
-  RunImageOutputOutcome
+  RunImageOutputOutcome,
 } from '@comfyorg/telemetry/types'
 
 import { isDesktop } from '@/platform/distribution/types'
@@ -17,7 +17,7 @@ type RunImageOutputBridge = ComfyDesktop2TelemetryBridge & {
       started_at_unix_ms: number
       duration_ms: number
       outcome?: RunImageOutputOutcome
-    }
+    },
   ) => void
 }
 
@@ -36,7 +36,7 @@ export function getDesktopRunImageOutputBridge() {
 let reportedDispatchFailure = false
 
 export function forwardDesktopRunImageOutput(
-  metadata: RunImageOutputMetadata
+  metadata: RunImageOutputMetadata,
 ): void {
   const { started_at_unix_ms, duration_ms } = metadata
   try {
@@ -47,8 +47,8 @@ export function forwardDesktopRunImageOutput(
       {
         started_at_unix_ms,
         duration_ms,
-        ...(metadata.phase === 'resolved' && { outcome: metadata.outcome })
-      }
+        ...(metadata.phase === 'resolved' && { outcome: metadata.outcome }),
+      },
     )
   } catch (error) {
     if (reportedDispatchFailure) return
@@ -56,7 +56,7 @@ export function forwardDesktopRunImageOutput(
     reportError(error, {
       errorType: 'failure_dispatching_desktop_run_image_output',
       surface: 'platform',
-      level: 'warning'
+      level: 'warning',
     })
   }
 }

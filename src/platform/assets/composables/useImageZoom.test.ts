@@ -10,7 +10,7 @@ beforeEach(() => {
   vi.mocked(useElementSize).mockReturnValue({
     width: ref(800),
     height: ref(600),
-    stop: () => {}
+    stop: () => {},
   })
 })
 
@@ -23,7 +23,7 @@ function wheel(deltaY: number, at: { clientX: number; clientY: number }) {
   const event = new WheelEvent('wheel', { deltaY, cancelable: true })
   Object.defineProperties(event, {
     clientX: { value: at.clientX },
-    clientY: { value: at.clientY }
+    clientY: { value: at.clientY },
   })
   return event
 }
@@ -99,7 +99,7 @@ describe('useImageZoom', () => {
       pointerId: 1,
       button: 0,
       clientX: 100,
-      clientY: 100
+      clientY: 100,
     })
     Object.defineProperty(down, 'currentTarget', { value: target })
 
@@ -109,8 +109,8 @@ describe('useImageZoom', () => {
         pointerId: 1,
         buttons: 1,
         clientX: 150,
-        clientY: 5000
-      })
+        clientY: 5000,
+      }),
     )
 
     expect(zoom.dragging.value).toBe(true)
@@ -137,7 +137,7 @@ describe('useImageZoom', () => {
         pointerId,
         button: 0,
         clientX: 100,
-        clientY: 100
+        clientY: 100,
       })
 
     zoom.onPointerDown(pointerDown(1))
@@ -156,8 +156,8 @@ describe('useImageZoom', () => {
           pointerId: 1,
           button: 0,
           clientX: 100,
-          clientY: 100
-        })
+          clientY: 100,
+        }),
       )
       return zoom
     }
@@ -166,7 +166,7 @@ describe('useImageZoom', () => {
       const zoom = startDrag()
 
       zoom.onPointerMove(
-        new PointerEvent('pointermove', { pointerId: 1, buttons: 0 })
+        new PointerEvent('pointermove', { pointerId: 1, buttons: 0 }),
       )
 
       expect(zoom.dragging.value).toBe(false)
@@ -201,7 +201,7 @@ describe('useImageZoom', () => {
     const zoom = zoomOn(1600, 1200)
     const event = new WheelEvent('wheel', {
       deltaY: -1,
-      deltaMode: WheelEvent.DOM_DELTA_PAGE
+      deltaMode: WheelEvent.DOM_DELTA_PAGE,
     })
 
     zoom.onWheel(event)

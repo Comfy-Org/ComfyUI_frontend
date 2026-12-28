@@ -28,7 +28,7 @@ const AGENT_GRANT_FALLBACK_MS = 15 * 60_000
 export function configValueOrDefault<K extends keyof RemoteConfig>(
   remoteConfig: RemoteConfig,
   key: K,
-  defaultValue: NonNullable<RemoteConfig[K]>
+  defaultValue: NonNullable<RemoteConfig[K]>,
 ): NonNullable<RemoteConfig[K]> {
   const configValue = remoteConfig[key]
   return configValue || defaultValue
@@ -49,12 +49,12 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   const cachedBillingControlEnabled = useSafeLocalStorage<boolean | undefined>(
     'billing_control_enabled' satisfies `${ServerFeatureFlag.BILLING_CONTROL_ENABLED}`,
     undefined,
-    { serializer: StorageSerializers.boolean }
+    { serializer: StorageSerializers.boolean },
   )
   const cachedV1PaymentRecovery = useSafeLocalStorage<boolean | undefined>(
     'v1_payment_recovery' satisfies `${ServerFeatureFlag.V1_PAYMENT_RECOVERY}`,
     undefined,
-    { serializer: StorageSerializers.boolean }
+    { serializer: StorageSerializers.boolean },
   )
 
   function publishConfig(next: RemoteConfig): void {
@@ -85,7 +85,7 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   }
 
   function abandonAuthenticatedLoad(
-    previous: AuthenticatedRemoteConfigLoadState
+    previous: AuthenticatedRemoteConfigLoadState,
   ): void {
     authenticatedLoadState.value = previous
   }
@@ -108,7 +108,7 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
 
   function failLoad(
     authenticated: boolean,
-    reason: RemoteConfigFailure | null = null
+    reason: RemoteConfigFailure | null = null,
   ): void {
     failure.value = reason
     const status = reason?.reason === 'http' ? reason.status : undefined
@@ -128,13 +128,13 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
       assets,
       comfy_api_base_url,
       comfy_cloud_base_url,
-      comfy_platform_base_url
+      comfy_platform_base_url,
     } = config.value
     publishConfig({
       ...(assets !== undefined && { assets }),
       ...(comfy_api_base_url && { comfy_api_base_url }),
       ...(comfy_cloud_base_url && { comfy_cloud_base_url }),
-      ...(comfy_platform_base_url && { comfy_platform_base_url })
+      ...(comfy_platform_base_url && { comfy_platform_base_url }),
     })
     errorStatus.value = null
     failure.value = null
@@ -148,20 +148,20 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
     loadState: computed(() => loadState.value),
     authenticatedLoadState: computed(() => authenticatedLoadState.value),
     isAuthenticatedConfigLoaded: computed(
-      () => authenticatedLoadState.value === 'authenticated'
+      () => authenticatedLoadState.value === 'authenticated',
     ),
     errorStatus: computed(() => errorStatus.value),
     failure: computed(() => failure.value),
     agentGrant: computed(() => agentGrant.value),
     agentGrantValidUntil: computed(() => agentGrantValidUntil.value),
     cachedBillingControlEnabled: computed(
-      () => cachedBillingControlEnabled.value
+      () => cachedBillingControlEnabled.value,
     ),
     cachedV1PaymentRecovery: computed(() => cachedV1PaymentRecovery.value),
     beginAuthenticatedLoad,
     abandonAuthenticatedLoad,
     acceptConfig,
     failLoad,
-    invalidate
+    invalidate,
   }
 })

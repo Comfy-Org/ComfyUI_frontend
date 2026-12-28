@@ -1,7 +1,7 @@
 import type {
   ReadOnlyRect,
   PointTuple,
-  Bounds
+  Bounds,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 /**
@@ -18,7 +18,7 @@ export function normalize(value: number, min: number, max: number): number {
 export function denormalize(
   normalized: number,
   min: number,
-  max: number
+  max: number,
 ): number {
   return min + normalized * (max - min)
 }
@@ -41,7 +41,7 @@ export function decimalUnit(places: number): number {
 export function roundToMultiple(
   value: number,
   multiple: number,
-  places = decimalPlaces(multiple)
+  places = decimalPlaces(multiple),
 ): number {
   return Number((Math.round(value / multiple) * multiple).toFixed(places))
 }
@@ -49,7 +49,7 @@ export function roundToMultiple(
 /** Decimal places, from 0 to 100, that show `value` to `digits` significant digits. */
 export function significantFractionDigits(
   value: number,
-  digits: number
+  digits: number,
 ): number {
   const magnitude =
     Number.isFinite(value) && value !== 0
@@ -119,7 +119,7 @@ export const lcm = (a: number, b: number): number => {
  * @returns Bounds object with union rectangle, or null if no rectangles provided
  */
 export function computeUnionBounds(
-  rectangles: readonly ReadOnlyRect[]
+  rectangles: readonly ReadOnlyRect[],
 ): Bounds | null {
   const n = rectangles.length
   if (n === 0) {
@@ -149,7 +149,7 @@ export function computeUnionBounds(
     x: minX,
     y: minY,
     width: maxX - minX,
-    height: maxY - minY
+    height: maxY - minY,
   }
 }
 
@@ -161,7 +161,7 @@ export function computeUnionBounds(
  */
 export function anyItemOverlapsRect(
   items: Iterable<{ pos: Vec2; size: Vec2 }>,
-  rect: ReadOnlyRect
+  rect: ReadOnlyRect,
 ): boolean {
   const rectRight = rect[0] + rect[2]
   const rectBottom = rect[1] + rect[3]

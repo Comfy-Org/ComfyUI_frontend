@@ -1,7 +1,7 @@
 import type {
   AgentBuiltinSkill,
   AgentSkill,
-  AgentSkillPublishRequest
+  AgentSkillPublishRequest,
 } from '@comfyorg/ingest-types'
 
 /** The list route returns the user's packs with their full instruction bodies. */

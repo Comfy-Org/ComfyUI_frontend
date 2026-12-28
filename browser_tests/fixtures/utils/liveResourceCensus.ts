@@ -7,16 +7,16 @@ export type LiveResourceCensus = {
 
 async function countDocumentListeners(
   page: Page,
-  type: string
+  type: string,
 ): Promise<number> {
   const cdp = await page.context().newCDPSession(page)
   try {
     const { result } = await cdp.send('Runtime.evaluate', {
-      expression: 'document'
+      expression: 'document',
     })
     if (!result.objectId) throw new Error('document has no remote object id')
     const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
-      objectId: result.objectId
+      objectId: result.objectId,
     })
     return listeners.filter((listener) => listener.type === type).length
   } finally {
@@ -25,10 +25,10 @@ async function countDocumentListeners(
 }
 
 export async function takeLiveResourceCensus(
-  page: Page
+  page: Page,
 ): Promise<LiveResourceCensus> {
   return {
     workers: page.workers().length,
-    documentKeydownListeners: await countDocumentListeners(page, 'keydown')
+    documentKeydownListeners: await countDocumentListeners(page, 'keydown'),
   }
 }

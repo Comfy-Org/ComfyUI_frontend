@@ -24,6 +24,6 @@ export const useWorkflowsSidebarTab = (): SidebarTabExtension => {
     tooltip: 'sideToolbar.workflows',
     label: 'sideToolbar.labels.workflows',
     component: markRaw(WorkflowsSidebarTab),
-    type: 'vue'
+    type: 'vue',
   }
 }

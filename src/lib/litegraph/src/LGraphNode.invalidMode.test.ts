@@ -1,6 +1,6 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { describe, expect, it } from 'vitest'
 
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { LGraph, LGraphNode } from './litegraph'
 
 function attachedNode() {
@@ -29,7 +29,7 @@ describe('LGraphNode mode guard', () => {
 
       expect(() => Reflect.set(node, 'mode', value)).not.toThrow()
       expect(node.mode).toBe(LGraphEventMode.BYPASS)
-    }
+    },
   )
 
   it('still accepts numeric modes', () => {

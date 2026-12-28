@@ -1,12 +1,10 @@
-import { expect } from '@playwright/test'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -29,9 +27,10 @@ import {
   removedSeedControlThreadId,
   removedSeedControlWorkflowId,
   seedValue,
-  seedWidget
+  seedWidget,
 } from '@e2e/fixtures/data/agent/agentFollowerRemovedSeedControl'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent follower on a seed control the node pack removed on purpose',
@@ -39,24 +38,24 @@ test.describe(
     tag: ['@cloud', '@agent', '@vue-nodes', '@widget'],
     annotation: {
       type: 'source',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24049'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24049',
+    },
   },
   () => {
     test('stays quiet about the removed control while a real missing widget is still reported', async ({
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
       const host = new HostDoc(
         removedSeedControlWorkflowId,
         removedSeedControlSeed,
-        removedSeedControlCatalog
+        removedSeedControlCatalog,
       )
       const hostSocket = new AgentFollowerHostSocket(
         page,
         removedSeedControlWorkflowId,
-        host
+        host,
       )
       await hostSocket.install()
 
@@ -67,15 +66,15 @@ test.describe(
           await mockAgentTurnApi(page, {
             thread_id: removedSeedControlThreadId,
             message_id: removedSeedControlMessageId,
-            workflow_id: removedSeedControlWorkflowId
+            workflow_id: removedSeedControlWorkflowId,
           })
           await mockWorkflowPersistence(page, removedSeedControlWorkflowId)
-        }
+        },
       })
 
       await page.evaluate(removeControlInOnNodeCreated, {
         nodeTypeName: packSeedNodeType,
-        controlName: controlWidget
+        controlName: controlWidget,
       })
 
       const missingWidgetReports: string[] = []
@@ -95,8 +94,8 @@ test.describe(
           type: 'agent_message_done',
           data: {
             message_id: removedSeedControlMessageId,
-            thread_id: removedSeedControlThreadId
-          }
+            thread_id: removedSeedControlThreadId,
+          },
         })
         await hostSocket.waitForSubscribe()
       })
@@ -105,7 +104,7 @@ test.describe(
       await expect(node).toBeVisible()
       const seedInput = node.getByRole('spinbutton', {
         name: seedWidget,
-        exact: true
+        exact: true,
       })
       const labelInput = node.getByRole('textbox', { name: labelWidget })
 
@@ -117,12 +116,12 @@ test.describe(
 
       await test.step('an edit to the control the pack removed is dropped without a report', async () => {
         hostSocket.send(
-          host.setDocumentWidget(packSeedNodeId, controlWidget, refusedMode)
+          host.setDocumentWidget(packSeedNodeId, controlWidget, refusedMode),
         )
         hostSocket.send(host.apply([createDeliveryBarrierAdd(controlMarkerId)]))
 
         await expect(
-          vueNodes.getNodeLocator(String(controlMarkerId))
+          vueNodes.getNodeLocator(String(controlMarkerId)),
         ).toBeVisible()
         await expect(seedInput).toHaveValue(seedValue)
         await expect(labelInput).toHaveValue(labelValue)
@@ -137,9 +136,9 @@ test.describe(
               op: 'set_widget',
               node_id: packSeedNodeId,
               widget: labelWidget,
-              value: laterLabelValue
-            }
-          ])
+              value: laterLabelValue,
+            },
+          ]),
         )
 
         await expect(labelInput).toHaveValue(laterLabelValue)
@@ -151,11 +150,11 @@ test.describe(
         hostSocket.send(host.apply([createDeliveryBarrierAdd(absentMarkerId)]))
 
         await expect(
-          vueNodes.getNodeLocator(String(absentMarkerId))
+          vueNodes.getNodeLocator(String(absentMarkerId)),
         ).toBeVisible()
         await expect(labelInput).toHaveValue(laterLabelValue)
         await expect.poll(() => missingWidgetReports).not.toHaveLength(0)
       })
     })
-  }
+  },
 )

@@ -5,7 +5,7 @@ const STORAGE_KEY = 'comfy.billing-web.checkout-promo-auto-applied.v1'
 /** Whether checkout applies the link's `code` itself: it is the promotion's own code and the promotion auto-applies. */
 export function autoAppliesCode(
   promotion: ServedPromotion | null,
-  code: string | undefined
+  code: string | undefined,
 ): boolean {
   return (
     promotion?.autoApply === true &&
@@ -16,7 +16,7 @@ export function autoAppliesCode(
 /** Claims a checkout's one automatic Apply for this tab; `false` once claimed or without storage, so a removed code stays removed on reload. */
 export function createAutoApplyClaim(
   identity: () => string,
-  storage: () => Storage = () => globalThis.sessionStorage
+  storage: () => Storage = () => globalThis.sessionStorage,
 ): () => boolean {
   return () => {
     try {

@@ -7,11 +7,11 @@ import { assertReachable } from './dev-agent-supervisor'
 export async function preflightAgent(
   options: Options,
   requiredFiles: string[],
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ agentDir: string; agentUrl: string }> {
   const agentDir = resolve(options.cloudRepo, 'services/agent')
   await Promise.all(
-    requiredFiles.map((path) => access(resolve(agentDir, path)))
+    requiredFiles.map((path) => access(resolve(agentDir, path))),
   )
   if (options.target === 'local') {
     await assertReachable(`${options.comfyUrl.replace(/\/$/, '')}/system_stats`)
@@ -21,6 +21,6 @@ export async function preflightAgent(
   }
   return {
     agentDir,
-    agentUrl: `http://127.0.0.1:${options.agentPort}`
+    agentUrl: `http://127.0.0.1:${options.agentPort}`,
   }
 }

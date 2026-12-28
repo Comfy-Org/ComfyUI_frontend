@@ -26,13 +26,13 @@ export function evaluateExpression(expression: string, context: object) {
     ...context,
     format,
     contains,
-    fromJSON: JSON.parse
+    fromJSON: JSON.parse,
   })
 }
 
 /** Renders a `${{ }}` template string, such as a concurrency group. */
 export function renderTemplate(template: string, context: object) {
   return template.replace(/\$\{\{(.*?)\}\}/g, (_, expression: string) =>
-    String(evaluateExpression(expression, context))
+    String(evaluateExpression(expression, context)),
   )
 }

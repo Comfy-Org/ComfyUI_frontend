@@ -4,14 +4,14 @@ import { computed } from 'vue'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import {
   isInFlight,
-  isStale
+  isStale,
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 
 const RECHECK_MS = 30_000
 
 export function useRunningBuild(
-  matches: (build: FollowedBuild, followed: boolean) => boolean
+  matches: (build: FollowedBuild, followed: boolean) => boolean,
 ) {
   const platformFrames = usePlatformFrameStore()
   const now = useTimestamp({ interval: RECHECK_MS })
@@ -22,7 +22,7 @@ export function useRunningBuild(
         (build) =>
           isInFlight(build) &&
           !isStale(build, now.value) &&
-          matches(build, build === platformFrames.build)
+          matches(build, build === platformFrames.build),
       ) ?? null
     )
   })

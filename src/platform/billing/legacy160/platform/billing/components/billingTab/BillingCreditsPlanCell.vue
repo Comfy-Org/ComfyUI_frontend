@@ -43,7 +43,7 @@
         >
           {{
             $t('workspacePanel.billingTab.credits.planUsed', {
-              percent: planUsedPercent
+              percent: planUsedPercent,
             })
           }}
         </span>
@@ -74,11 +74,11 @@ import { useI18n } from 'vue-i18n'
 import {
   centsToCredits,
   formatCredits,
-  formatCreditsFromCents
+  formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
+import { useLongDate } from '@/platform/billing/composables/useLongDate'
 import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
 import type { PlanCreditsState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
-import { useLongDate } from '@/platform/billing/composables/useLongDate'
 
 const { plan } = defineProps<{ plan: PlanCreditsState }>()
 
@@ -89,14 +89,14 @@ const WHOLE = { maximumFractionDigits: 0 }
 
 const PLAN_DATE_KEY = {
   refills: 'subscription.refillsDate',
-  availableUntil: 'workspacePanel.billingTab.credits.availableUntil'
+  availableUntil: 'workspacePanel.billingTab.credits.availableUntil',
 } as const
 
 function credits(cents: number) {
   return formatCreditsFromCents({
     cents,
     locale: locale.value,
-    numberOptions: WHOLE
+    numberOptions: WHOLE,
   })
 }
 
@@ -105,9 +105,9 @@ const planTotal = computed(() =>
     ? formatCredits({
         value: plan.planPoolCredits,
         locale: locale.value,
-        numberOptions: WHOLE
+        numberOptions: WHOLE,
       })
-    : null
+    : null,
 )
 
 const planUsedPercent = computed(() => {

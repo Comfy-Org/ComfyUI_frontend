@@ -1,16 +1,16 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
-
-import type { INodeInputSlot } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useLinkStore } from '@/stores/linkStore'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { INodeInputSlot } from '@/lib/litegraph/src/litegraph'
+import { useLinkStore } from '@/stores/linkStore'
 import type { UUID } from '@/utils/uuid'
 
 vi.mock(import('@/scripts/app'))
@@ -23,19 +23,19 @@ type TargetNode = Pick<LGraphNode, 'id' | 'inputs' | 'widgets'>
 const GRAPH_ID: UUID = 'graph-test'
 const GRAPH_SCOPE = {
   rootGraphId: toRootGraphId(GRAPH_ID),
-  owningGraphId: toOwningGraphId(GRAPH_ID)
+  owningGraphId: toOwningGraphId(GRAPH_ID),
 }
 const SOURCE_NODE_ID = toNodeId(1)
 
 function createWidget(
   name: string,
   value: IBaseWidget['value'],
-  callback = vi.fn()
+  callback = vi.fn(),
 ): IBaseWidget {
   return fromPartial<IBaseWidget>({
     name,
     value,
-    callback
+    callback,
   })
 }
 
@@ -44,10 +44,10 @@ function createTargetNode(widget: IBaseWidget, id = 7): TargetNode {
     id: toNodeId(id),
     inputs: [
       fromPartial<INodeInputSlot>({
-        widget: { name: widget.name }
-      })
+        widget: { name: widget.name },
+      }),
     ],
-    widgets: [widget]
+    widgets: [widget],
   })
 }
 
@@ -62,7 +62,7 @@ function createSourceNode(options: {
     originSlot: 0,
     targetNodeId: options.targetNode.id,
     targetSlot: 0,
-    type: 'INT'
+    type: 'INT',
   })
   return {
     id: SOURCE_NODE_ID,
@@ -70,10 +70,10 @@ function createSourceNode(options: {
       id: GRAPH_ID,
       rootGraph: { id: GRAPH_ID },
       getNodeById: vi.fn((id: TargetNode['id']) =>
-        id === options.targetNode.id ? options.targetNode : null
-      )
+        id === options.targetNode.id ? options.targetNode : null,
+      ),
     } as unknown as NonNullable<LGraphNode['graph']>,
-    widgets: options.widgets ?? []
+    widgets: options.widgets ?? [],
   }
 }
 
@@ -95,7 +95,7 @@ describe('applyFirstWidgetValueToGraph', () => {
     const targetNode = createTargetNode(targetWidget)
     const sourceNode = createSourceNode({
       targetNode,
-      widgets: [createWidget('source', 'new value')]
+      widgets: [createWidget('source', 'new value')],
     })
 
     applyFirstWidgetValueToGraph(sourceNode)
@@ -107,7 +107,7 @@ describe('applyFirstWidgetValueToGraph', () => {
       expect.anything(),
       targetNode,
       [0, 0],
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -116,7 +116,7 @@ describe('applyFirstWidgetValueToGraph', () => {
     const targetNode = createTargetNode(targetWidget)
     const sourceNode = createSourceNode({
       targetNode,
-      widgets: [createWidget('source', 'draft')]
+      widgets: [createWidget('source', 'draft')],
     })
 
     applyFirstWidgetValueToGraph(sourceNode, [], (value) => `${value}-saved`)

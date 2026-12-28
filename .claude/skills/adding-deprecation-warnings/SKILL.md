@@ -47,7 +47,7 @@ defineDeprecatedProperty(
   obj,
   'oldProp',
   'newProp',
-  'obj.oldProp is deprecated. Use obj.newProp instead.'
+  'obj.oldProp is deprecated. Use obj.newProp instead.',
 )
 ```
 

@@ -43,18 +43,18 @@ interface ImportFailedPackage {
 const importFailedPackages = computed((): ImportFailedPackage[] => {
   return conflictedPackages
     .filter((pkg) =>
-      pkg.conflicts.some((conflict) => conflict.type === 'import_failed')
+      pkg.conflicts.some((conflict) => conflict.type === 'import_failed'),
     )
     .map((pkg) => {
       const importFailedConflict = pkg.conflicts.find(
-        (conflict) => conflict.type === 'import_failed'
+        (conflict) => conflict.type === 'import_failed',
       )
       if (!importFailedConflict) {
         return {
           packageId: pkg.package_id,
           packageName: pkg.package_name,
           errorMessage: 'Unknown import error',
-          traceback: ''
+          traceback: '',
         }
       }
 
@@ -63,7 +63,7 @@ const importFailedPackages = computed((): ImportFailedPackage[] => {
         packageName: pkg.package_name,
         errorMessage:
           importFailedConflict.current_value || 'Unknown import error',
-        traceback: importFailedConflict.required_value || ''
+        traceback: importFailedConflict.required_value || '',
       }
     })
 })

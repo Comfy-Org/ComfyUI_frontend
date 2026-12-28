@@ -7,11 +7,11 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useStartScreenShown } from './startScreenShell'
 import {
   fitWhenSidePanelReturns,
-  useStartScreenSidePanel
+  useStartScreenSidePanel,
 } from './useStartScreenSidePanel'
 
 vi.mock(import('@/services/litegraphService'), () => ({
-  useLitegraphService: vi.fn()
+  useLitegraphService: vi.fn(),
 }))
 vi.mock(import('@vueuse/core'), { spy: true })
 
@@ -39,8 +39,8 @@ function setup() {
   activeScope.run(() =>
     useStartScreenSidePanel({
       panelOpen: ref(true),
-      panelElementId: () => 'last-side-panel'
-    })
+      panelElementId: () => 'last-side-panel',
+    }),
   )
   return { panel, stop: () => activeScope?.stop() }
 }
@@ -53,11 +53,11 @@ async function showScreen(shown: boolean): Promise<void> {
 
 beforeEach(() => {
   vi.mocked(VueUse.usePreferredReducedMotion).mockReturnValue(
-    computed(() => 'reduce')
+    computed(() => 'reduce'),
   )
   frames = new Map()
   vi.mocked(useLitegraphService).mockReturnValue({
-    fitView
+    fitView,
   } as unknown as ReturnType<typeof useLitegraphService>)
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
     frames.set(++nextFrame, callback)
@@ -94,8 +94,8 @@ describe('useStartScreenSidePanel', () => {
     { name: 'the screen shows again', interrupt: () => showScreen(true) },
     {
       name: 'the scope is torn down',
-      interrupt: async (stop: () => void) => stop()
-    }
+      interrupt: async (stop: () => void) => stop(),
+    },
   ])(
     'reveals the panel and skips fitView if interrupted when $name before frames finish',
     async ({ interrupt }) => {
@@ -109,6 +109,6 @@ describe('useStartScreenSidePanel', () => {
 
       expect(panel.style.visibility).toBe('')
       expect(fitView).not.toHaveBeenCalled()
-    }
+    },
   )
 })

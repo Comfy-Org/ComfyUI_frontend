@@ -1,15 +1,16 @@
-import type { LGraphNode, Subgraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   NodeExecutionId,
-  NodeLocatorId
+  NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
+import type { LGraphNode, Subgraph } from '@/lib/litegraph/src/litegraph'
 
 import type {
   ChangeTrackerConstructor,
   ComfyWorkflow,
-  LoadedComfyWorkflow
+  LoadedComfyWorkflow,
 } from './comfyWorkflow'
 
 export type WorkflowRenameResult = boolean | 'bookmarks-not-updated'
@@ -20,7 +21,7 @@ export interface WorkflowStore {
   attachWorkflow: (workflow: ComfyWorkflow, openIndex?: number) => void
   forkProjectWorkflow: (
     workflow: ComfyWorkflow,
-    name: string
+    name: string,
   ) => Promise<ComfyWorkflow | null>
   isActive: (workflow: ComfyWorkflow) => boolean
   openWorkflows: ComfyWorkflow[]
@@ -36,26 +37,26 @@ export interface WorkflowStore {
   closeWorkflow: (workflow: ComfyWorkflow) => Promise<void>
   createTemporary: (
     path?: string,
-    workflowData?: ComfyWorkflowJSON
+    workflowData?: ComfyWorkflowJSON,
   ) => ComfyWorkflow
   createNewTemporary: (
     path?: string,
-    workflowData?: ComfyWorkflowJSON
+    workflowData?: ComfyWorkflowJSON,
   ) => ComfyWorkflow
   isPathClaimable: (workflow: ComfyWorkflow, path: string) => boolean
   renameWorkflow: (
     workflow: ComfyWorkflow,
-    newPath: string
+    newPath: string,
   ) => Promise<WorkflowRenameResult>
   /** `onFileRemoved` runs once the file is gone, before local cleanup. */
   deleteWorkflow: (
     workflow: ComfyWorkflow,
-    options?: { onFileRemoved?: () => void }
+    options?: { onFileRemoved?: () => void },
   ) => Promise<boolean>
   saveAs: (existingWorkflow: ComfyWorkflow, path: string) => ComfyWorkflow
   saveWorkflow: (
     workflow: ComfyWorkflow,
-    options?: { overwrite?: boolean }
+    options?: { overwrite?: boolean },
   ) => Promise<void>
 
   workflows: ComfyWorkflow[]
@@ -88,7 +89,7 @@ export interface WorkflowStore {
   nodeLocatorIdToNodeId: (locatorId: NodeLocatorId) => NodeId | null
   nodeLocatorIdToNodeExecutionId: (
     locatorId: NodeLocatorId,
-    targetSubgraph?: Subgraph
+    targetSubgraph?: Subgraph,
   ) => NodeExecutionId | null
 }
 

@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   BillingDeclineReason,
-  BillingRecoveryAction
+  BillingRecoveryAction,
 } from './operationState'
 import type { DeclineDetailKey } from './paymentCopy'
 import {
   DEFAULT_PAYMENT_COPY,
   createPaymentCopy,
   declineDetailKey,
-  paymentCopyKeys
+  paymentCopyKeys,
 } from './paymentCopy'
 import type { PaymentProjection } from './paymentProjection'
 
@@ -19,7 +19,7 @@ function failedWithUnknownRecoveryAction(): PaymentProjection {
     step: 'declined',
     reasonKey: 'card_declined',
     recoveryAction: serverAddedAction as BillingRecoveryAction,
-    noChargeConfirmed: false
+    noChargeConfirmed: false,
   }
 }
 
@@ -27,12 +27,12 @@ describe('createPaymentCopy', () => {
   it('accepts host overrides but never the safety line', () => {
     const copy = createPaymentCopy({
       'billing.safety.nothing_was_charged': 'Relax, you were not billed.',
-      'billing.step.success.header': 'Done'
+      'billing.step.success.header': 'Done',
     })
 
     expect(copy['billing.step.success.header']).toBe('Done')
     expect(copy['billing.safety.nothing_was_charged']).toBe(
-      DEFAULT_PAYMENT_COPY['billing.safety.nothing_was_charged']
+      DEFAULT_PAYMENT_COPY['billing.safety.nothing_was_charged'],
     )
   })
 })
@@ -40,13 +40,13 @@ describe('createPaymentCopy', () => {
 describe('paymentCopyKeys', () => {
   it('unlocks the safety line only for a canceled step with a confirmed no-charge', () => {
     expect(
-      paymentCopyKeys({ step: 'canceled', noChargeConfirmed: false }).safety
+      paymentCopyKeys({ step: 'canceled', noChargeConfirmed: false }).safety,
     ).toBeUndefined()
     expect(
-      paymentCopyKeys({ step: 'success', noChargeConfirmed: true }).safety
+      paymentCopyKeys({ step: 'success', noChargeConfirmed: true }).safety,
     ).toBeUndefined()
     expect(
-      paymentCopyKeys({ step: 'canceled', noChargeConfirmed: true }).safety
+      paymentCopyKeys({ step: 'canceled', noChargeConfirmed: true }).safety,
     ).toBe('billing.safety.nothing_was_charged')
   })
 
@@ -55,18 +55,18 @@ describe('paymentCopyKeys', () => {
       paymentCopyKeys({
         step: 'declined',
         reasonKey: 'insufficient_funds',
-        noChargeConfirmed: false
-      })
+        noChargeConfirmed: false,
+      }),
     ).toEqual({
       header: 'billing.step.declined.header',
       body: 'billing.step.declined.body',
-      reason: 'billing.reason.insufficient_funds'
+      reason: 'billing.reason.insufficient_funds',
     })
     expect(
-      paymentCopyKeys({ step: 'verifying', noChargeConfirmed: false })
+      paymentCopyKeys({ step: 'verifying', noChargeConfirmed: false }),
     ).toEqual({
       header: 'billing.step.verifying.header',
-      body: 'billing.step.verifying.body'
+      body: 'billing.step.verifying.body',
     })
   })
 
@@ -75,12 +75,12 @@ describe('paymentCopyKeys', () => {
       step: 'declined',
       reasonKey: 'payment_not_completed',
       recoveryAction: 'retry',
-      noChargeConfirmed: false
+      noChargeConfirmed: false,
     })
 
     expect(keys.reason).toBe('billing.reason.payment_not_completed')
     expect(createPaymentCopy()['billing.reason.payment_not_completed']).toBe(
-      'The payment was not completed.'
+      'The payment was not completed.',
     )
   })
 
@@ -88,7 +88,7 @@ describe('paymentCopyKeys', () => {
     'retry',
     'replace_payment_method',
     'authenticate_payment',
-    'contact_support'
+    'contact_support',
   ] as const)(
     'reads the body from the server recovery action %s',
     (recoveryAction) => {
@@ -97,10 +97,10 @@ describe('paymentCopyKeys', () => {
           step: 'processing_error',
           reasonKey: 'generic',
           recoveryAction,
-          noChargeConfirmed: false
-        }).body
+          noChargeConfirmed: false,
+        }).body,
       ).toBe(`billing.recovery.${recoveryAction}`)
-    }
+    },
   )
 
   it('falls back to the step body for a recovery action this build does not know', () => {
@@ -121,7 +121,7 @@ describe('declineDetailKey', () => {
     ['authentication_required', 'authenticationFailedDetail'],
     ['authentication_failed', 'authenticationFailedDetail'],
     ['payment_not_completed', 'authenticationFailedDetail'],
-    ['processing_error', 'processingErrorDetail']
+    ['processing_error', 'processingErrorDetail'],
   ])('reads a %s decline as %s', ([reason, key]) => {
     expect(declineDetailKey(reason)).toBe(key)
   })

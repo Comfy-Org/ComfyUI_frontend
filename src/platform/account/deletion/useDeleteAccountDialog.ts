@@ -11,7 +11,7 @@ export function useDeleteAccountDialog() {
       key: DELETE_ACCOUNT_DIALOG_KEY,
       component,
       props: { email },
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
   }
 

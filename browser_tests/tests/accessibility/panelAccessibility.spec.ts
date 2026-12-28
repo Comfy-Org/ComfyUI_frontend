@@ -1,8 +1,7 @@
-import { mergeTests } from '@playwright/test'
-
 import { accessibilityFixture } from '@e2e/fixtures/accessibilityFixture'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { helpCenterFixture } from '@e2e/fixtures/helpers/HelpCenterHelper'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(helpCenterFixture, accessibilityFixture)
 
@@ -13,20 +12,20 @@ test.describe('Panel accessibility', { tag: '@a11y' }, () => {
     await accessibility.expectOnlyKnownViolations({
       'color-contrast': 1,
       'meta-viewport': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
   test('model library sidebar', async ({ comfyPage, accessibility }) => {
     await comfyPage.menu.modelLibraryTab.open()
     await expect(
-      comfyPage.menu.modelLibraryTab.getFolderByLabel('checkpoints')
+      comfyPage.menu.modelLibraryTab.getFolderByLabel('checkpoints'),
     ).toBeVisible()
 
     await accessibility.expectOnlyKnownViolations({
       'color-contrast': 1,
       'meta-viewport': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
@@ -36,7 +35,7 @@ test.describe('Panel accessibility', { tag: '@a11y' }, () => {
     await accessibility.expectOnlyKnownViolations({
       'color-contrast': 1,
       'meta-viewport': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
@@ -47,7 +46,7 @@ test.describe('Panel accessibility', { tag: '@a11y' }, () => {
     await accessibility.expectOnlyKnownViolations({
       'color-contrast': 2,
       'meta-viewport': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
@@ -59,13 +58,13 @@ test.describe('Panel accessibility', { tag: '@a11y' }, () => {
       'aria-required-children': 1,
       'color-contrast': 1,
       'meta-viewport': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
   test('keyboard shortcuts bottom panel', async ({
     comfyPage,
-    accessibility
+    accessibility,
   }) => {
     await comfyPage.bottomPanel.keyboardShortcutsButton.click()
     await expect(comfyPage.bottomPanel.shortcuts.essentialsTab).toBeVisible()
@@ -75,7 +74,7 @@ test.describe('Panel accessibility', { tag: '@a11y' }, () => {
       'color-contrast': 1,
       'meta-viewport': 1,
       'scrollable-region-focusable': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
@@ -88,7 +87,7 @@ test.describe('Panel accessibility', { tag: '@a11y' }, () => {
       'color-contrast': 1,
       'landmark-unique': 1,
       'meta-viewport': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
@@ -98,7 +97,7 @@ test.describe('Panel accessibility', { tag: '@a11y' }, () => {
     await accessibility.expectOnlyKnownViolations({
       'color-contrast': 1,
       'meta-viewport': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
@@ -110,7 +109,7 @@ test.describe('Panel accessibility', { tag: '@a11y' }, () => {
       'color-contrast': 1,
       'meta-viewport': 1,
       region: 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 })

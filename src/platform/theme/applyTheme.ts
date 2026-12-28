@@ -2,7 +2,7 @@ import type { Theme } from '@comfyorg/theme-core/resolveTheme'
 import { usesThemeAliases } from '@comfyorg/theme-core/resolveTheme'
 import {
   comfyBaseSchema,
-  themeSchema
+  themeSchema,
 } from '@comfyorg/theme-core/themePresetSchema'
 
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -20,7 +20,7 @@ const THEME_ALIASED_LEGACY_KEYS: ReadonlySet<string> = new Set([
   'content-bg',
   'content-fg',
   'content-hover-bg',
-  'content-hover-fg'
+  'content-hover-fg',
 ])
 
 type ThemeTarget = {
@@ -38,7 +38,7 @@ function applyCssTokens(theme: Theme, style: CSSStyleDeclaration) {
   }
   style.setProperty(
     '--node-widget-gap',
-    `${theme.preset.colors.litegraph_base.NODE_WIDGET_GAP}px`
+    `${theme.preset.colors.litegraph_base.NODE_WIDGET_GAP}px`,
   )
   style.colorScheme = theme.colorScheme
 }
@@ -66,8 +66,8 @@ function applyLiteGraphGlobals(theme: Theme) {
       `litegraph_base.NODE_DEFAULT_SHAPE only accepts [${[
         LiteGraph.BOX_SHAPE,
         LiteGraph.ROUND_SHAPE,
-        LiteGraph.CARD_SHAPE
-      ].join(', ')}] but got ${values.NODE_DEFAULT_SHAPE}`
+        LiteGraph.CARD_SHAPE,
+      ].join(', ')}] but got ${values.NODE_DEFAULT_SHAPE}`,
     )
   }
   Object.assign(LiteGraph, {
@@ -77,14 +77,14 @@ function applyLiteGraphGlobals(theme: Theme) {
     NODE_DEFAULT_SHAPE:
       typeof values.NODE_DEFAULT_SHAPE === 'string'
         ? LiteGraph.ROUND_SHAPE
-        : values.NODE_DEFAULT_SHAPE
+        : values.NODE_DEFAULT_SHAPE,
   })
 }
 
 function applyCanvasColors(
   theme: Theme,
   canvas: LGraphCanvas,
-  wallpaper: string
+  wallpaper: string,
 ) {
   canvas.node_title_color = theme.canvas.nodeTitleColor
   canvas.default_link_color = theme.canvas.linkColor

@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { NumberFieldDecrementProps } from 'reka-ui'
 import { NumberFieldDecrement, useForwardProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { class: className, ...restProps } = defineProps<
   NumberFieldDecrementProps & {
@@ -20,7 +19,7 @@ const forwarded = useForwardProps(restProps)
     :class="
       cn(
         'flex h-full w-6 shrink-0 cursor-pointer items-center justify-center rounded-l-lg border-none bg-transparent text-muted-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-30',
-        className
+        className,
       )
     "
   >

@@ -4,7 +4,7 @@ import {
   THUMBNAIL_SIZE,
   thumbnailSizeSerializer,
   wheelZoomFactor,
-  zoomThumbnail
+  zoomThumbnail,
 } from './useThumbnailZoom'
 
 describe('wheelZoomFactor', () => {
@@ -21,22 +21,22 @@ describe('wheelZoomFactor', () => {
 
   it('treats a line delta like sixteen pixels', () => {
     expect(wheelZoomFactor({ deltaY: 2, deltaMode: 1 })).toBeCloseTo(
-      wheelZoomFactor({ deltaY: 32, deltaMode: 0 })
+      wheelZoomFactor({ deltaY: 32, deltaMode: 0 }),
     )
   })
 
   it('treats a page delta as a full step', () => {
     expect(wheelZoomFactor({ deltaY: 1, deltaMode: 2 })).toBe(
-      wheelZoomFactor({ deltaY: 500, deltaMode: 0 })
+      wheelZoomFactor({ deltaY: 500, deltaMode: 0 }),
     )
     expect(wheelZoomFactor({ deltaY: -1, deltaMode: 2 })).toBe(
-      wheelZoomFactor({ deltaY: -500, deltaMode: 0 })
+      wheelZoomFactor({ deltaY: -500, deltaMode: 0 }),
     )
   })
 
   it('limits a single mouse notch to the same step as a large pixel delta', () => {
     expect(wheelZoomFactor({ deltaY: 4, deltaMode: 1 })).toBe(
-      wheelZoomFactor({ deltaY: 500, deltaMode: 0 })
+      wheelZoomFactor({ deltaY: 500, deltaMode: 0 }),
     )
     expect(wheelZoomFactor({ deltaY: 500, deltaMode: 0 })).toBeGreaterThan(0.7)
   })
@@ -55,7 +55,7 @@ describe('thumbnailSizeSerializer', () => {
     { stored: '180', size: 180 },
     { stored: 'standard', size: THUMBNAIL_SIZE.default },
     { stored: '9000', size: THUMBNAIL_SIZE.max },
-    { stored: '10', size: THUMBNAIL_SIZE.min }
+    { stored: '10', size: THUMBNAIL_SIZE.min },
   ])('loads $stored as $size', ({ stored, size }) => {
     expect(thumbnailSizeSerializer.read(stored)).toBe(size)
   })

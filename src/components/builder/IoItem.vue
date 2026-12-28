@@ -1,15 +1,13 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import EditableText from '@comfyorg/design-system/common/EditableText'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import EditableText from '@comfyorg/design-system/common/EditableText'
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
 
@@ -43,13 +41,13 @@ const entries = computed(() => {
     items.push({
       label: t('g.rename'),
       command: () => (isEditing.value = true),
-      icon: 'icon-[lucide--pencil]'
+      icon: 'icon-[lucide--pencil]',
     })
   if (remove)
     items.push({
       label: t('g.delete'),
       command: remove,
-      icon: 'icon-[lucide--trash-2]'
+      icon: 'icon-[lucide--trash-2]',
     })
   return items
 })
@@ -68,7 +66,7 @@ const entries = computed(() => {
           cn(
             'drag-handle h-5 text-sm',
             isEditing && 'relative -top-0.5 -left-1 -mt-px mb-px -ml-px',
-            !isEditing && 'truncate'
+            !isEditing && 'truncate',
           )
         "
         data-testid="builder-io-item-title"

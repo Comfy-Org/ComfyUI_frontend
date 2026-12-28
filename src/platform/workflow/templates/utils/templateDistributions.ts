@@ -1,7 +1,7 @@
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 
 export function templateDistributions(
-  serverOs: () => string | undefined
+  serverOs: () => string | undefined,
 ): TemplateIncludeOnDistributionEnum[] {
   switch (__DISTRIBUTION__) {
     case 'cloud':
@@ -14,7 +14,7 @@ export function templateDistributions(
         TemplateIncludeOnDistributionEnum.Desktop,
         serverOs() === 'darwin'
           ? TemplateIncludeOnDistributionEnum.Mac
-          : TemplateIncludeOnDistributionEnum.Windows
+          : TemplateIncludeOnDistributionEnum.Windows,
       ]
   }
 }

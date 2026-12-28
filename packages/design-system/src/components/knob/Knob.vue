@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { HTMLAttributes } from 'vue'
 import { computed, useTemplateRef } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   min = 0,
   max = 100,
   step = 1,
   disabled = false,
-  class: className
+  class: className,
 } = defineProps<{
   class?: HTMLAttributes['class']
   disabled?: boolean
@@ -22,7 +21,7 @@ const modelValue = defineModel<number>({ required: true })
 const root = useTemplateRef('root')
 
 const progress = computed(() =>
-  max === min ? 0 : (modelValue.value - min) / (max - min)
+  max === min ? 0 : (modelValue.value - min) / (max - min),
 )
 const dashOffset = computed(() => 75 * (1 - progress.value))
 
@@ -89,7 +88,7 @@ function onKeydown(event: KeyboardEvent) {
       cn(
         'size-12 cursor-pointer touch-none outline-none',
         disabled && 'cursor-not-allowed opacity-50',
-        className
+        className,
       )
     "
     @keydown="onKeydown"

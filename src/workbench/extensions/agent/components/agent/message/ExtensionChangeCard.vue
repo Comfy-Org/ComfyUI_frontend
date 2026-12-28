@@ -14,24 +14,24 @@ const ACTIONS: Record<
 > = {
   enabled: {
     titleKey: 'agent.extensionChange.enabled',
-    icon: 'icon-[lucide--toggle-right]'
+    icon: 'icon-[lucide--toggle-right]',
   },
   disabled: {
     titleKey: 'agent.extensionChange.disabled',
-    icon: 'icon-[lucide--toggle-left]'
+    icon: 'icon-[lucide--toggle-left]',
   },
   removed: {
     titleKey: 'agent.extensionChange.removed',
-    icon: 'icon-[lucide--package-minus]'
-  }
+    icon: 'icon-[lucide--package-minus]',
+  },
 }
 
 const title = computed(() =>
   t(
     ACTIONS[part.action].titleKey,
     { pack: part.pack },
-    { escapeParameter: false }
-  )
+    { escapeParameter: false },
+  ),
 )
 </script>
 

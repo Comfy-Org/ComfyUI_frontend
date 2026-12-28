@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { SelectItemProps } from 'reka-ui'
 import { SelectItem, SelectItemIndicator, SelectItemText } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: className,
@@ -33,7 +32,7 @@ const {
         'data-[state=checked]:bg-muted',
         'data-[state=checked]:hover:bg-muted',
         'data-disabled:pointer-events-none data-disabled:opacity-50',
-        className
+        className,
       )
     "
   >
@@ -45,7 +44,7 @@ const {
       :class="
         cn(
           'flex shrink-0 items-center justify-center',
-          reserveIndicator ? 'w-4' : 'empty:hidden'
+          reserveIndicator ? 'w-4' : 'empty:hidden',
         )
       "
     >

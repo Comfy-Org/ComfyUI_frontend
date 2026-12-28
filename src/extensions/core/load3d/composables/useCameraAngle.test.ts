@@ -1,14 +1,13 @@
-import { effectScope, nextTick, shallowRef } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, shallowRef } from 'vue'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 interface ViewportInstance {
@@ -38,8 +37,8 @@ const { ViewportMock, instances } = vi.hoisted(() => {
       viewport: {
         updateStatusMouseOnScene: vi.fn(),
         updateStatusMouseOnNode: vi.fn(),
-        refreshViewport: vi.fn()
-      }
+        refreshViewport: vi.fn(),
+      },
     }
     instances.push(instance)
     return instance
@@ -52,8 +51,8 @@ vi.mock(import('@/scripts/app'))
 vi.mock<unknown>(
   import('@comfyorg/viewport3d/cameraAngle/CameraAngleViewport'),
   () => ({
-    CameraAngleViewport: ViewportMock
-  })
+    CameraAngleViewport: ViewportMock,
+  }),
 )
 
 import { useCameraAngle } from './useCameraAngle'
@@ -66,7 +65,7 @@ function makeNode(values: Record<string, number | string>): LGraphNode {
       name,
       value,
       null,
-      {}
+      {},
     )
   return node
 }
@@ -107,7 +106,7 @@ const DEFAULT_WIDGETS = {
   horizontal_angle: 30,
   vertical_angle: 10,
   zoom: 2,
-  view: 'object'
+  view: 'object',
 }
 
 beforeEach(() => {
@@ -130,13 +129,13 @@ describe('useCameraAngle', () => {
     expect(ctorState(instances[0])).toEqual({
       horizontal: 30,
       vertical: 10,
-      zoom: 2
+      zoom: 2,
     })
     expect(instances[0].setViewMode).toHaveBeenCalledWith('object')
     expect(instances[0].setPreviewVisible).toHaveBeenCalledWith(false)
     expect(camera.viewMode.value).toBe('object')
     expect(camera.prompt.value).toBe(
-      'front-right quarter view eye-level shot medium shot'
+      'front-right quarter view eye-level shot medium shot',
     )
   })
 
@@ -158,8 +157,8 @@ describe('useCameraAngle', () => {
       expect.objectContaining({
         kind: 'warning',
         title:
-          'Failed to initialize Camera Angle viewer. Try reloading the page.'
-      })
+          'Failed to initialize Camera Angle viewer. Try reloading the page.',
+      }),
     )
   })
 
@@ -171,7 +170,7 @@ describe('useCameraAngle', () => {
     ctorOptions(instances[0]).onStateChange({
       horizontal: 180,
       vertical: 50,
-      zoom: 9
+      zoom: 9,
     })
 
     expect(widget(node, 'horizontal_angle').value).toBe(180)
@@ -195,7 +194,7 @@ describe('useCameraAngle', () => {
     expect(instances[0].applyState).toHaveBeenLastCalledWith({
       horizontal: 30,
       vertical: 10,
-      zoom: 8
+      zoom: 8,
     })
     expect(camera.state.value.zoom).toBe(8)
   })
@@ -211,7 +210,7 @@ describe('useCameraAngle', () => {
     expect(instances[0].applyState).toHaveBeenLastCalledWith({
       horizontal: 30,
       vertical: 60,
-      zoom: 2
+      zoom: 2,
     })
   })
 
@@ -246,13 +245,13 @@ describe('useCameraAngle', () => {
     graph.add(target)
     source.connect(0, target, 0)
     vi.spyOn(useNodeOutputStore(), 'getNodeImageUrls').mockImplementation(
-      (node) => (node === source ? ['http://example/upstream.png'] : undefined)
+      (node) => (node === source ? ['http://example/upstream.png'] : undefined),
     )
     const camera = cameraAngle(target)
     camera.initialize(document.createElement('div'))
 
     expect(instances[0].setImage).toHaveBeenCalledWith(
-      'http://example/upstream.png'
+      'http://example/upstream.png',
     )
 
     target.disconnectInput(0)
@@ -277,14 +276,14 @@ describe('useCameraAngle', () => {
     source.connect(0, bypassed, 0)
     bypassed.connect(0, target, 0)
     vi.spyOn(useNodeOutputStore(), 'getNodeImageUrls').mockImplementation(
-      (node) => (node === source ? ['http://example/upstream.png'] : undefined)
+      (node) => (node === source ? ['http://example/upstream.png'] : undefined),
     )
     const camera = cameraAngle(target)
 
     camera.initialize(document.createElement('div'))
 
     expect(instances[0].setImage).toHaveBeenCalledWith(
-      'http://example/upstream.png'
+      'http://example/upstream.png',
     )
   })
 
@@ -298,13 +297,13 @@ describe('useCameraAngle', () => {
     node.onMouseEnter?.(fromPartial<CanvasPointerEvent>({}))
 
     expect(instances[0].viewport.updateStatusMouseOnScene).toHaveBeenCalledWith(
-      true
+      true,
     )
     expect(instances[0].viewport.updateStatusMouseOnScene).toHaveBeenCalledWith(
-      false
+      false,
     )
     expect(instances[0].viewport.updateStatusMouseOnNode).toHaveBeenCalledWith(
-      true
+      true,
     )
   })
 

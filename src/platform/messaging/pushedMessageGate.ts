@@ -49,7 +49,7 @@ interface PushedMessageOptions {
 export function gatePushedMessage(
   wanted: WatchSource<string | null>,
   options: PushedMessageOptions,
-  deps: PushedMessageDeps
+  deps: PushedMessageDeps,
 ): PushedMessageGate {
   const allowed = shallowRef<string | null>(null)
   let run: PushedRun | null = null
@@ -74,7 +74,7 @@ export function gatePushedMessage(
       message: options.message(key),
       at,
       day: deps.today(),
-      budget: options.budget
+      budget: options.budget,
     }).then((result) => {
       if (!result.ready) return
       if (current.ended) {
@@ -98,7 +98,7 @@ export function gatePushedMessage(
       }
       if (key && !run) start(key)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -123,7 +123,7 @@ export function gatePushedMessage(
       stopWanted()
       if (run) end(run, 'stopped')
       run = null
-    }
+    },
   }
 }
 
@@ -135,9 +135,9 @@ export function defaultPushedMessageDeps(): PushedMessageDeps {
     tracker: createAttemptTracker(
       { installId: 'local' },
       () => undefined,
-      createUuidv4
+      createUuidv4,
     ),
     today: () => localDay(),
-    now: () => Date.now()
+    now: () => Date.now(),
   }
 }

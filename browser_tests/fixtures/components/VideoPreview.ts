@@ -11,19 +11,19 @@ export class VideoPreview {
   constructor(loadVideoNode: Locator) {
     this.preview = loadVideoNode.locator('.video-preview')
     this.navigationDots = this.preview.getByRole('button', {
-      name: 'View video'
+      name: 'View video',
     })
     this.upload = loadVideoNode.locator('input')
     this.video = this.preview.locator('video')
     this.download = loadVideoNode.getByRole('button', {
-      name: 'Download video'
+      name: 'Download video',
     })
   }
   async uploadAndLoad(path: string) {
     await this.upload.setInputFiles(path)
     await expect
       .poll(() =>
-        this.video.evaluate((video: HTMLVideoElement) => video.videoWidth)
+        this.video.evaluate((video: HTMLVideoElement) => video.videoWidth),
       )
       .toBeGreaterThan(0)
   }

@@ -1,7 +1,7 @@
 import {
   linksMap,
   nodesMap,
-  OPAQUE_WIDGETS_KEY
+  OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
@@ -10,7 +10,7 @@ import { DocChangeCollector } from './docChangeCollector'
 
 function docNode(fields: Record<string, unknown> = {}): Y.Map<unknown> {
   return new Y.Map<unknown>(
-    Object.entries({ type: 'Test', pos: [0, 0], ...fields })
+    Object.entries({ type: 'Test', pos: [0, 0], ...fields }),
   )
 }
 
@@ -42,7 +42,7 @@ describe('DocChangeCollector', () => {
     expect([...collector.take().nodes]).toEqual([
       ['3', 'add'],
       ['2', 'update'],
-      ['1', 'delete']
+      ['1', 'delete'],
     ])
   })
 
@@ -61,7 +61,7 @@ describe('DocChangeCollector', () => {
 
     expect([...collector.take().nodes]).toEqual([
       ['2', 'delete'],
-      ['4', 'delete']
+      ['4', 'delete'],
     ])
   })
 
@@ -75,7 +75,7 @@ describe('DocChangeCollector', () => {
       widgets.set('seed', 2)
     })
     expect(collector.take().widgets).toEqual(
-      new Map([['1', new Set(['steps', 'seed'])]])
+      new Map([['1', new Set(['steps', 'seed'])]]),
     )
 
     doc.transact(() => {
@@ -126,7 +126,7 @@ describe('DocChangeCollector', () => {
 
     const changes = collector.take()
     expect(changes.resyncNodes).toEqual(
-      new Map([['1', new Set(['flags.collapsed'])]])
+      new Map([['1', new Set(['flags.collapsed'])]]),
     )
     expect(changes.widgets.size).toBe(0)
   })
@@ -137,12 +137,12 @@ describe('DocChangeCollector', () => {
       const definitions = doc.getMap<Y.Map<unknown>>('definitions')
       const interior = new Y.Map<unknown>([
         ['type', 'Test'],
-        ['widgets', new Y.Map<unknown>([['value', 1]])]
+        ['widgets', new Y.Map<unknown>([['value', 1]])],
       ])
       const nodes = new Y.Map<unknown>([['7', interior]])
       const definition = new Y.Map<unknown>([
         ['id', 'def-1'],
-        ['nodes', nodes]
+        ['nodes', nodes],
       ])
       definitions.set('def-1', definition)
     })
@@ -159,7 +159,7 @@ describe('DocChangeCollector', () => {
 
     const changes = collector.take()
     expect(changes.interiors?.get('def-1')?.get('7')).toEqual(
-      new Set(['value'])
+      new Set(['value']),
     )
     expect(changes.nodes.size).toBe(0)
   })
@@ -169,14 +169,14 @@ describe('DocChangeCollector', () => {
     doc.transact(() => {
       const nodes = new Y.Map<unknown>([
         ['7', new Y.Map<unknown>([['type', 'Test']])],
-        ['8', new Y.Map<unknown>([['type', 'Test']])]
+        ['8', new Y.Map<unknown>([['type', 'Test']])],
       ])
       doc.getMap<Y.Map<unknown>>('definitions').set(
         'def-1',
         new Y.Map<unknown>([
           ['id', 'def-1'],
-          ['nodes', nodes]
-        ])
+          ['nodes', nodes],
+        ]),
       )
     })
     collector.take()
@@ -191,12 +191,51 @@ describe('DocChangeCollector', () => {
     expect(collector.take().interiorDeletes?.size).toBe(0)
   })
 
+  it('records interior node and link adds under their definition', () => {
+    const { doc, collector } = setup()
+    doc.transact(() => {
+      doc.getMap<Y.Map<unknown>>('definitions').set(
+        'def-1',
+        new Y.Map<unknown>([
+          ['id', 'def-1'],
+          ['nodes', new Y.Map<unknown>([['7', new Y.Map<unknown>()]])],
+          ['links', new Y.Map<unknown>()],
+        ]),
+      )
+    })
+    collector.take()
+
+    const definition = doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get('def-1') as Y.Map<unknown>
+    doc.transact(() => {
+      ;(definition.get('nodes') as Y.Map<unknown>).set(
+        '8',
+        new Y.Map<unknown>([['type', 'Test']]),
+      )
+      ;(definition.get('links') as Y.Map<unknown>).set('3', [
+        3,
+        8,
+        0,
+        7,
+        0,
+        '*',
+      ])
+    })
+
+    const changes = collector.take()
+    expect(changes.interiorAdds?.get('def-1')).toEqual(new Set(['8']))
+    expect(changes.interiorLinkAdds?.get('def-1')).toEqual(new Set(['3']))
+    expect(changes.interiorDeletes?.size).toBe(0)
+    expect(collector.take().interiorAdds?.size).toBe(0)
+  })
+
   it('records the group ids meta.groups gains or loses, ignoring other meta keys', () => {
     const { doc, collector } = setup()
     const group = (id: number) => ({
       id,
       title: `Group ${id}`,
-      bounding: [0, 0, 200, 100]
+      bounding: [0, 0, 200, 100],
     })
     const meta = doc.getMap<unknown>('meta')
     doc.transact(() => meta.set('groups', [group(7), group(9)]))

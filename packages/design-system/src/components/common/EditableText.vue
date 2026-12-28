@@ -25,15 +25,14 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-
 import Input from '@comfyorg/design-system/input/Input'
+import { nextTick, ref, watch } from 'vue'
 
 const {
   modelValue,
   isEditing = false,
   inputAttrs = {},
-  labelType = 'span'
+  labelType = 'span',
 } = defineProps<{
   modelValue: string
   isEditing?: boolean
@@ -75,10 +74,10 @@ watch(
       })
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const vFocus = {
-  mounted: (el: HTMLElement) => el.focus()
+  mounted: (el: HTMLElement) => el.focus(),
 }
 </script>

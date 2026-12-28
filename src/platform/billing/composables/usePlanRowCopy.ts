@@ -32,7 +32,7 @@ export function usePlanRowCopy() {
       manage: t(`${k}.actions.manage`),
       subscribe: t(`${k}.actions.subscribe`),
       choosePlan: t(`${k}.actions.choosePlan`),
-      contactSales: t(`${k}.actions.contactSales`)
-    }
+      contactSales: t(`${k}.actions.contactSales`),
+    },
   }))
 }

@@ -1,8 +1,8 @@
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
 import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
 
@@ -10,14 +10,14 @@ const KEY_STEPS: Partial<Record<string, number>> = {
   ArrowUp: 1,
   ArrowDown: -1,
   PageUp: 10,
-  PageDown: -10
+  PageDown: -10,
 }
 
 /** Writes slider and key steps to `modelValue` snapped to the widget's round or step, and clamped to its range. */
 export function useSliderStepping(
   modelValue: Ref<number>,
   options: MaybeRefOrGetter<IWidgetOptions>,
-  step: MaybeRefOrGetter<number | undefined>
+  step: MaybeRefOrGetter<number | undefined>,
 ) {
   const { locale } = useI18n()
 

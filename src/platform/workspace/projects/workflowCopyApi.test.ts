@@ -4,23 +4,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   ingestApiClient,
-  setIngestApiAuth
+  setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
   mirrorNameOf,
-  workflowCopyApi
+  workflowCopyApi,
 } from '@/platform/workspace/projects/workflowCopyApi'
 
 vi.mock(import('@comfyorg/api-client/webSessionFetch'), () => ({
   webSessionRequests: vi.fn(() => undefined),
-  webSessionSend: vi.fn(async () => vi.fn())
+  webSessionSend: vi.fn(async () => vi.fn()),
 }))
 
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
   getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
-  attachRetryInterceptor: () => {}
+  attachRetryInterceptor: () => {},
 })
 
 function row(id: string, name: string): WorkflowResponse {
@@ -30,7 +30,7 @@ function row(id: string, name: string): WorkflowResponse {
     latest_version: 2,
     created_at: '2026-01-01T00:00:00Z',
     created_by: 'u-alice',
-    updated_at: '2026-01-01T00:00:00Z'
+    updated_at: '2026-01-01T00:00:00Z',
   }
 }
 
@@ -46,7 +46,7 @@ describe('mirrorNameOf', () => {
     { key: '.json', name: undefined },
     { key: 'portraits/.json', name: undefined },
     { key: 'portraits/...json', name: undefined },
-    { key: 'notes.txt', name: undefined }
+    { key: 'notes.txt', name: undefined },
   ])('maps $key to $name', ({ key, name }) => {
     expect(mirrorNameOf(key)).toBe(name)
   })
@@ -54,7 +54,7 @@ describe('mirrorNameOf', () => {
 
 function page(rows: WorkflowResponse[], hasMore = false) {
   return fromPartial<Awaited<ReturnType<typeof ingestApiClient.get>>>({
-    data: { data: rows, pagination: { has_more: hasMore } }
+    data: { data: rows, pagination: { has_more: hasMore } },
   })
 }
 
@@ -64,18 +64,18 @@ describe('workflowCopyApi.findMirror', () => {
     const get = vi
       .spyOn(ingestApiClient, 'get')
       .mockResolvedValue(
-        page([row('wf-1', 'relight v2'), row('wf-2', 'relight')])
+        page([row('wf-1', 'relight v2'), row('wf-2', 'relight')]),
       )
 
     expect(await workflowCopyApi.findMirror('relight')).toEqual(
-      row('wf-2', 'relight')
+      row('wf-2', 'relight'),
     )
     expect(get).toHaveBeenCalledWith(
       expect.stringContaining('/workflows'),
       expect.objectContaining({
         headers: { Authorization: 'Bearer token' },
-        params: { name: 'relight', limit: 100, offset: 0 }
-      })
+        params: { name: 'relight', limit: 100, offset: 0 },
+      }),
     )
     expect(get.mock.calls[0][1]).not.toHaveProperty('adapter')
   })
@@ -87,10 +87,10 @@ describe('workflowCopyApi.findMirror', () => {
       .mockResolvedValueOnce(page([row('wf-2', 'relight')]))
 
     expect(await workflowCopyApi.findMirror('relight')).toEqual(
-      row('wf-2', 'relight')
+      row('wf-2', 'relight'),
     )
     expect(get.mock.calls[1][1]).toMatchObject({
-      params: { name: 'relight', limit: 100, offset: 100 }
+      params: { name: 'relight', limit: 100, offset: 100 },
     })
   })
 
@@ -98,18 +98,18 @@ describe('workflowCopyApi.findMirror', () => {
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue(
       page([
         { ...row('wf-9', 'relight'), project_id: 'proj-brand' },
-        row('wf-2', 'relight')
-      ])
+        row('wf-2', 'relight'),
+      ]),
     )
 
     expect(await workflowCopyApi.findMirror('relight')).toEqual(
-      row('wf-2', 'relight')
+      row('wf-2', 'relight'),
     )
   })
 
   it('finds nothing when no row has exactly that name', async () => {
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue(
-      page([row('wf-1', 'relight v2')])
+      page([row('wf-1', 'relight v2')]),
     )
 
     expect(await workflowCopyApi.findMirror('relight')).toBeUndefined()
@@ -131,9 +131,9 @@ describe('workflowCopyApi.fork', () => {
       expect.objectContaining({
         headers: {
           Authorization: 'Bearer token',
-          'X-Comfy-Project-ID': 'proj-brand'
-        }
-      })
+          'X-Comfy-Project-ID': 'proj-brand',
+        },
+      }),
     )
     expect(post.mock.calls[0][2]).not.toHaveProperty('adapter')
   })

@@ -7,7 +7,7 @@ function makeQuadGeometry() {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)
+    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3),
   )
   geometry.setIndex([0, 1, 2, 0, 2, 3])
   return geometry
@@ -15,7 +15,7 @@ function makeQuadGeometry() {
 
 function makeEdgeDisjointTriangleGeometry(vertexCount: number) {
   const positions = Float32Array.from({ length: vertexCount * 3 }, (_, i) =>
-    i % 3 === 0 ? i / 3 : 0
+    i % 3 === 0 ? i / 3 : 0,
   )
   const corners = new Uint32Array(((vertexCount - 1) * (vertexCount - 2)) / 2)
   let written = 0
@@ -41,7 +41,7 @@ describe('computeModelStats', () => {
     await expect(computeModelStats(mesh)).resolves.toEqual({
       vertices: 4,
       edges: 5,
-      triangles: 2
+      triangles: 2,
     })
   })
 
@@ -51,7 +51,7 @@ describe('computeModelStats', () => {
     await expect(computeModelStats(mesh)).resolves.toEqual({
       vertices: 4,
       edges: 5,
-      triangles: 2
+      triangles: 2,
     })
   })
 
@@ -61,15 +61,15 @@ describe('computeModelStats', () => {
       'position',
       new THREE.Float32BufferAttribute(
         [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0],
-        3
-      )
+        3,
+      ),
     )
     geometry.setIndex([0, 1, 2, 3, 4, 5])
 
     await expect(computeModelStats(new THREE.Mesh(geometry))).resolves.toEqual({
       vertices: 4,
       edges: 5,
-      triangles: 2
+      triangles: 2,
     })
   })
 
@@ -77,14 +77,14 @@ describe('computeModelStats', () => {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute(
       'position',
-      new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)
+      new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3),
     )
     geometry.setIndex([0, 1, 2, 0, 2, 3, 2, 0, 1, 0, 0, 3])
 
     await expect(computeModelStats(new THREE.Mesh(geometry))).resolves.toEqual({
       vertices: 4,
       edges: 5,
-      triangles: 2
+      triangles: 2,
     })
   })
 
@@ -98,7 +98,7 @@ describe('computeModelStats', () => {
     await expect(computeModelStats(root)).resolves.toEqual({
       vertices: 16,
       edges: 20,
-      triangles: 8
+      triangles: 8,
     })
   })
 
@@ -108,7 +108,7 @@ describe('computeModelStats', () => {
     await expect(computeModelStats(mesh)).resolves.toEqual({
       vertices: 5800,
       edges: 16_811_301,
-      triangles: 5_603_767
+      triangles: 5_603_767,
     })
   }, 60_000)
 
@@ -118,7 +118,7 @@ describe('computeModelStats', () => {
     await expect(computeModelStats(points)).resolves.toEqual({
       vertices: 4,
       edges: 0,
-      triangles: 0
+      triangles: 0,
     })
   })
 
@@ -127,13 +127,13 @@ describe('computeModelStats', () => {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute(
       'position',
-      new THREE.Float32BufferAttribute(new Float32Array(vertexCount * 3), 3)
+      new THREE.Float32BufferAttribute(new Float32Array(vertexCount * 3), 3),
     )
     const controller = new AbortController()
 
     const pending = computeModelStats(
       new THREE.Mesh(geometry),
-      controller.signal
+      controller.signal,
     )
     controller.abort()
 
@@ -144,7 +144,7 @@ describe('computeModelStats', () => {
     const controller = new AbortController()
     const pending = computeModelStats(
       new THREE.Mesh(makeQuadGeometry()),
-      controller.signal
+      controller.signal,
     )
     controller.abort()
 
@@ -153,7 +153,10 @@ describe('computeModelStats', () => {
 
   it('rejects immediately for an already aborted signal', async () => {
     await expect(
-      computeModelStats(new THREE.Mesh(makeQuadGeometry()), AbortSignal.abort())
+      computeModelStats(
+        new THREE.Mesh(makeQuadGeometry()),
+        AbortSignal.abort(),
+      ),
     ).rejects.toThrow(/abort/i)
   })
 

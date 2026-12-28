@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -8,14 +8,14 @@ import SignedOutPreviewBanner from '@/platform/cloud/signedOutPreview/SignedOutP
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
-  blockForSignUp: vi.fn(() => true)
+  blockForSignUp: vi.fn(() => true),
 }))
 
 function renderBanner() {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
   render(SignedOutPreviewBanner, { global: { plugins: [i18n] } })
 }
@@ -25,7 +25,7 @@ describe('SignedOutPreviewBanner', () => {
     renderBanner()
 
     expect(
-      screen.getByText("You're exploring Comfy Cloud without an account")
+      screen.getByText("You're exploring Comfy Cloud without an account"),
     ).toBeInTheDocument()
   })
 
@@ -33,7 +33,7 @@ describe('SignedOutPreviewBanner', () => {
     renderBanner()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Sign in to run' })
+      screen.getByRole('button', { name: 'Sign in to run' }),
     )
 
     expect(blockForSignUp).toHaveBeenCalledOnce()

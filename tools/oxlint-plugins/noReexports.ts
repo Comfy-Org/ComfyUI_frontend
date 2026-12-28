@@ -11,13 +11,13 @@ export const noReexports: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Import from the defining source module instead of re-exporting it through another one'
+        'Import from the defining source module instead of re-exporting it through another one',
     },
     schema: [],
     messages: {
       reexport:
-        'Do not re-export another source module. Import from the module that defines it; see docs/guidance/engineering.md (no barrel files).'
-    }
+        'Do not re-export another source module. Import from the module that defines it; see docs/guidance/engineering.md (no barrel files).',
+    },
   },
   create(context) {
     const sourceImports = new Set<string>()
@@ -48,7 +48,7 @@ export const noReexports: Rule = {
           reportsIfImported.push({
             name: specifier.local.name,
             report: () =>
-              context.report({ node: specifier, messageId: 'reexport' })
+              context.report({ node: specifier, messageId: 'reexport' }),
           })
         }
       },
@@ -57,14 +57,14 @@ export const noReexports: Rule = {
         if (declaration.type !== 'Identifier') return
         reportsIfImported.push({
           name: declaration.name,
-          report: () => context.report({ node, messageId: 'reexport' })
+          report: () => context.report({ node, messageId: 'reexport' }),
         })
       },
       'Program:exit'() {
         for (const { name, report } of reportsIfImported) {
           if (sourceImports.has(name)) report()
         }
-      }
+      },
     }
-  }
+  },
 }

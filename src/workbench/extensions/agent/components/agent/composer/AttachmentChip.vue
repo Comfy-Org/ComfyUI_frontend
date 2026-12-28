@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
+import type { MediaKind } from '@comfyorg/assets-core/media'
 import TagRemoveButton from '@comfyorg/design-system/chip/TagRemoveButton'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import type { MediaKind } from '@comfyorg/assets-core/media'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { AttachmentValidationError } from '@/workbench/extensions/agent/types/composerAttachment'
+import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import type { AssetPreviewMode } from '@/workbench/extensions/agent/types/assetPreview'
+import type { AttachmentValidationError } from '@/workbench/extensions/agent/types/composerAttachment'
+
 import AssetHoverPreview from './AssetHoverPreview.vue'
 import AssetThumbnail from './AssetThumbnail.vue'
 
@@ -23,7 +22,7 @@ const {
   mediaKind,
   uploading = false,
   validationError,
-  highlighted = false
+  highlighted = false,
 } = defineProps<{
   name: string
   previewUrl?: string
@@ -35,7 +34,7 @@ const {
 }>()
 const emit = defineEmits<{ remove: [] }>()
 const previewMode = defineModel<AssetPreviewMode>('previewMode', {
-  default: 'closed'
+  default: 'closed',
 })
 
 const { t } = useI18n()
@@ -43,17 +42,17 @@ const { t } = useI18n()
 const kind = computed(() => mediaKind ?? getMediaTypeFromFilename(name))
 const VALIDATION_MESSAGES = {
   'invalid-video': 'agent.attachmentInvalidVideo',
-  'unsupported-type': 'agent.attachmentUnsupportedType'
+  'unsupported-type': 'agent.attachmentUnsupportedType',
 } as const satisfies Record<AttachmentValidationError, string>
 
 const outlined = computed(
-  () => !!validationError || (kind.value === 'image' && !previewUrl)
+  () => !!validationError || (kind.value === 'image' && !previewUrl),
 )
 const invalidThumbnailKind = computed(() =>
-  validationError === 'unsupported-type' ? 'other' : mediaKind
+  validationError === 'unsupported-type' ? 'other' : mediaKind,
 )
 const validationMessage = computed(
-  () => validationError && t(VALIDATION_MESSAGES[validationError], { name })
+  () => validationError && t(VALIDATION_MESSAGES[validationError], { name }),
 )
 </script>
 
@@ -67,7 +66,7 @@ const validationMessage = computed(
     :class="
       cn(
         'group/attachment relative flex size-20 shrink-0 items-center justify-center rounded-lg p-1 data-highlighted:ring-2 data-highlighted:ring-foreground data-highlighted:ring-inset',
-        outlined && 'ring-1 ring-border ring-inset'
+        outlined && 'ring-1 ring-border ring-inset',
       )
     "
   >

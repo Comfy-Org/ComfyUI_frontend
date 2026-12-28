@@ -1,9 +1,8 @@
-import { expect, mergeTests } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { subgraphBreadcrumbFixture } from '@e2e/fixtures/helpers/SubgraphBreadcrumbHelper'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, subgraphBreadcrumbFixture)
 
@@ -30,7 +29,7 @@ const MISSING_NODES_SUBGRAPH_NODE_ID = '2'
  */
 const enterNestedSubgraphs = async (comfyPage: ComfyPage) => {
   const outerNode = await comfyPage.nodeOps.getNodeRefById(
-    OUTER_SUBGRAPH_NODE_ID_IN_NESTED
+    OUTER_SUBGRAPH_NODE_ID_IN_NESTED,
   )
   await outerNode.navigateIntoSubgraph()
 
@@ -51,7 +50,7 @@ const enterNestedSubgraphs = async (comfyPage: ComfyPage) => {
 test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
   test('hides back button at root graph and shows it inside a subgraph', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await test.step('Load workflow with a subgraph', async () => {
       await comfyPage.workflow.loadWorkflow(BASIC_WORKFLOW)
@@ -63,7 +62,7 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
 
     await test.step('Entering a subgraph reveals the back button', async () => {
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById(
-        BASIC_SUBGRAPH_NODE_ID
+        BASIC_SUBGRAPH_NODE_ID,
       )
       await subgraphNode.navigateIntoSubgraph()
 
@@ -73,7 +72,7 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
 
   test('clicking the back button exits one subgraph level', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await comfyPage.workflow.loadWorkflow(NESTED_WORKFLOW)
 
@@ -100,7 +99,7 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
 
   test('clicking a non-active breadcrumb item navigates directly to that level', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await comfyPage.workflow.loadWorkflow(NESTED_WORKFLOW)
     await enterNestedSubgraphs(comfyPage)
@@ -116,36 +115,36 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
     await test.step('Active item reflects the new level', async () => {
       await expect(subgraphBreadcrumb.panel.activeItem).toHaveAttribute(
         'data-testid',
-        `subgraph-breadcrumb-item-subgraph-${SUBGRAPH_2_ID}`
+        `subgraph-breadcrumb-item-subgraph-${SUBGRAPH_2_ID}`,
       )
     })
   })
 
   test('activating the root breadcrumb with Enter returns to the root graph', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await comfyPage.workflow.loadWorkflow(BASIC_WORKFLOW)
 
     const rootGraphId = await comfyPage.subgraph.getRootGraphId()
     expect(
       rootGraphId,
-      'Root graph id should be readable before navigating'
+      'Root graph id should be readable before navigating',
     ).not.toBeNull()
 
     const subgraphNode = await comfyPage.nodeOps.getNodeRefById(
-      BASIC_SUBGRAPH_NODE_ID
+      BASIC_SUBGRAPH_NODE_ID,
     )
     await subgraphNode.navigateIntoSubgraph()
     await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
 
     await expect(subgraphBreadcrumb.panel.rootItem).not.toHaveAttribute(
       'aria-haspopup',
-      'menu'
+      'menu',
     )
     await expect(subgraphBreadcrumb.panel.activeItem).toHaveAttribute(
       'aria-haspopup',
-      'menu'
+      'menu',
     )
     await subgraphBreadcrumb.activateRootWithKeyboard()
 
@@ -157,12 +156,12 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
 
   test('clicking the active breadcrumb item opens the workflow actions menu', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await comfyPage.workflow.loadWorkflow(BASIC_WORKFLOW)
 
     const subgraphNode = await comfyPage.nodeOps.getNodeRefById(
-      BASIC_SUBGRAPH_NODE_ID
+      BASIC_SUBGRAPH_NODE_ID,
     )
     await subgraphNode.navigateIntoSubgraph()
     await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
@@ -174,24 +173,24 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
     await subgraphBreadcrumb.openActiveItemMenu(menuKey)
 
     await expect(
-      subgraphBreadcrumb.panel.menuItemByLabel(menuKey, 'Rename')
+      subgraphBreadcrumb.panel.menuItemByLabel(menuKey, 'Rename'),
     ).toBeVisible()
   })
 
   test('double-clicking the active item renames the subgraph', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await comfyPage.workflow.loadWorkflow(NESTED_WORKFLOW)
     const outerNode = await comfyPage.nodeOps.getNodeRefById(
-      OUTER_SUBGRAPH_NODE_ID_IN_NESTED
+      OUTER_SUBGRAPH_NODE_ID_IN_NESTED,
     )
     await outerNode.navigateIntoSubgraph()
     await expect
       .poll(() => comfyPage.subgraph.getActiveGraphId())
       .toBe(SUBGRAPH_2_ID)
     await expect(subgraphBreadcrumb.panel.activeItem).toContainText(
-      SUBGRAPH_2_NAME
+      SUBGRAPH_2_NAME,
     )
 
     const newName = 'Renamed Subgraph'
@@ -209,7 +208,7 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
 
       const rootNodeTitle = await comfyPage.page.evaluate(
         (nodeId) => window.app!.graph.getNodeById(nodeId)?.title ?? null,
-        toNodeId(OUTER_SUBGRAPH_NODE_ID_IN_NESTED)
+        toNodeId(OUTER_SUBGRAPH_NODE_ID_IN_NESTED),
       )
       expect(rootNodeTitle).toBe(newName)
     })
@@ -217,11 +216,11 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
 
   test('pressing Escape while renaming cancels the change', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await comfyPage.workflow.loadWorkflow(NESTED_WORKFLOW)
     const outerNode = await comfyPage.nodeOps.getNodeRefById(
-      OUTER_SUBGRAPH_NODE_ID_IN_NESTED
+      OUTER_SUBGRAPH_NODE_ID_IN_NESTED,
     )
     await outerNode.navigateIntoSubgraph()
 
@@ -230,21 +229,21 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
     await subgraphBreadcrumb.cancelRename()
 
     await expect(subgraphBreadcrumb.panel.activeItem).toContainText(
-      SUBGRAPH_2_NAME
+      SUBGRAPH_2_NAME,
     )
     await expect(subgraphBreadcrumb.panel.activeItem).not.toContainText(
-      'Discarded Name'
+      'Discarded Name',
     )
   })
 
   test('root breadcrumb item shows missing-nodes warning for a workflow with missing nodes', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await comfyPage.workflow.loadWorkflow(MISSING_NODES_WORKFLOW)
 
     const subgraphNode = await comfyPage.nodeOps.getNodeRefById(
-      MISSING_NODES_SUBGRAPH_NODE_ID
+      MISSING_NODES_SUBGRAPH_NODE_ID,
     )
     await subgraphNode.navigateIntoSubgraph()
 
@@ -257,29 +256,29 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
 
   test('nested breadcrumb renders root + each subgraph level', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     await comfyPage.workflow.loadWorkflow(NESTED_WORKFLOW)
     await enterNestedSubgraphs(comfyPage)
 
     await expect(subgraphBreadcrumb.panel.rootItem).toBeAttached()
     await expect(
-      subgraphBreadcrumb.panel.subgraphItem(SUBGRAPH_2_ID)
+      subgraphBreadcrumb.panel.subgraphItem(SUBGRAPH_2_ID),
     ).toContainText(SUBGRAPH_2_NAME)
     await expect(
-      subgraphBreadcrumb.panel.subgraphItem(SUBGRAPH_3_ID)
+      subgraphBreadcrumb.panel.subgraphItem(SUBGRAPH_3_ID),
     ).toContainText(SUBGRAPH_3_NAME)
 
     await expect(subgraphBreadcrumb.panel.activeItem).toHaveAttribute(
       'data-testid',
-      `subgraph-breadcrumb-item-subgraph-${SUBGRAPH_3_ID}`
+      `subgraph-breadcrumb-item-subgraph-${SUBGRAPH_3_ID}`,
     )
   })
 
   test(
     'shows Blueprint tag only when editing a published blueprint',
     {
-      tag: ['@vue-nodes']
+      tag: ['@vue-nodes'],
     },
     async ({ comfyPage, subgraphBreadcrumb }) => {
       const { panel } = subgraphBreadcrumb
@@ -326,12 +325,12 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
       await test.step('Blueprint tag renders on the root breadcrumb', async () => {
         await expect(panel.rootBlueprintTag).toBeVisible()
       })
-    }
+    },
   )
 
   test('collapses when overflowing and expands when there is room', async ({
     comfyPage,
-    subgraphBreadcrumb
+    subgraphBreadcrumb,
   }) => {
     const { panel } = subgraphBreadcrumb
     const rootItem = panel.rootItem
@@ -340,7 +339,7 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
     const originalViewport = comfyPage.page.viewportSize()
     expect(
       originalViewport,
-      'Viewport size should be known before resizing'
+      'Viewport size should be known before resizing',
     ).not.toBeNull()
 
     await comfyPage.workflow.loadWorkflow(NESTED_WORKFLOW)
@@ -356,7 +355,7 @@ test.describe('Subgraph Breadcrumb', { tag: ['@subgraph'] }, () => {
     await test.step('Shrinking the viewport collapses middle items', async () => {
       await comfyPage.page.setViewportSize({
         width: 680,
-        height: originalViewport!.height
+        height: originalViewport!.height,
       })
 
       await expect(panel.root).toHaveAttribute('data-collapsed')

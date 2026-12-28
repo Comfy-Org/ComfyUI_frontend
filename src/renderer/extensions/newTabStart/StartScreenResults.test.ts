@@ -1,26 +1,26 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { i18n } from '@/i18n'
 
-import StartScreenResults from './StartScreenResults.vue'
 import type { RecentRow } from './search/recentWorkflows'
 import type { StartScreenTarget } from './search/startScreenResults'
 import { groupStartScreenResults } from './search/startScreenResults'
+import StartScreenResults from './StartScreenResults.vue'
 
 const template = (
   name: string,
   title: string,
-  mediaType = 'image'
+  mediaType = 'image',
 ): TemplateInfo => ({
   name,
   title,
   description: '',
   mediaType,
   mediaSubtype: mediaType === 'audio' ? 'mp3' : 'webp',
-  sourceModule: 'default'
+  sourceModule: 'default',
 })
 
 const streetNight: RecentRow = {
@@ -30,7 +30,7 @@ const streetNight: RecentRow = {
   editedAt: Date.now(),
   open: true,
   unsaved: true,
-  workflow: {} as RecentRow['workflow']
+  workflow: {} as RecentRow['workflow'],
 }
 
 const fluxStreet = template('flux_street', 'Street photo')
@@ -42,7 +42,7 @@ function renderResults(
     recent?: RecentRow[]
     templates?: TemplateInfo[]
     canAskAgent?: boolean
-  }
+  },
 ) {
   const canAskAgent = overrides?.canAskAgent ?? true
   return render(StartScreenResults, {
@@ -51,12 +51,12 @@ function renderResults(
       results: groupStartScreenResults({
         recent: overrides?.recent ?? [streetNight],
         templates: overrides?.templates ?? [fluxStreet],
-        canAskAgent
+        canAskAgent,
       }),
       activeTarget,
-      canAskAgent
+      canAskAgent,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -67,21 +67,21 @@ describe('StartScreenResults', () => {
     expect(screen.getByRole('group', { name: 'Recent' })).toBeVisible()
     expect(screen.getByRole('group', { name: 'Templates' })).toBeVisible()
     expect(
-      screen.getByTestId('new-tab-start-recent-street-night')
+      screen.getByTestId('new-tab-start-recent-street-night'),
     ).toHaveTextContent('Open')
     expect(screen.getByTestId('new-tab-start-ask-agent-row')).toHaveTextContent(
-      'Ask the agent “street”'
+      'Ask the agent “street”',
     )
 
     const options = within(screen.getByRole('listbox')).getAllByRole('option')
     expect(
-      options.map((option) => option.getAttribute('aria-selected'))
+      options.map((option) => option.getAttribute('aria-selected')),
     ).toEqual(['false', 'true', 'false'])
     expect(screen.getAllByTestId('new-tab-start-enter-badge')).toHaveLength(1)
     expect(
       within(
-        screen.getByTestId('new-tab-start-template-flux_street')
-      ).getByTestId('new-tab-start-enter-badge')
+        screen.getByTestId('new-tab-start-template-flux_street'),
+      ).getByTestId('new-tab-start-enter-badge'),
     ).toBeVisible()
   })
 
@@ -90,11 +90,11 @@ describe('StartScreenResults', () => {
       query: 'ace',
       recent: [],
       templates: [template('ace_step', 'ACE-Step', 'audio')],
-      canAskAgent: false
+      canAskAgent: false,
     })
 
     expect(
-      screen.getByTestId('new-tab-start-audio-thumbnail')
+      screen.getByTestId('new-tab-start-audio-thumbnail'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('presentation')).toBeNull()
   })

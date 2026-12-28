@@ -3,7 +3,7 @@ import { effectScope } from 'vue'
 
 import {
   partnerRunGateBlocksAutoQueue,
-  usePartnerNodesRunGate
+  usePartnerNodesRunGate,
 } from './usePartnerNodesRunGate'
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
@@ -12,7 +12,7 @@ const partnerNodesInGraph = vi.fn()
 const scanPartnerNodes = vi.fn(() => [])
 vi.mock(import('@/composables/node/usePartnerNodesInGraph'), () => ({
   usePartnerNodesInGraph: () => partnerNodesInGraph(),
-  scanPartnerNodesInGraph: () => scanPartnerNodes()
+  scanPartnerNodesInGraph: () => scanPartnerNodes(),
 }))
 
 /**

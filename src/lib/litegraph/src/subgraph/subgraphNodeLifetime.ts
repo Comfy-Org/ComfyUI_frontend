@@ -4,7 +4,7 @@ const lifetimes = new WeakMap<LGraphNode, AbortController>()
 
 export function registerSubgraphNodeLifetime(
   node: LGraphNode,
-  controller: AbortController
+  controller: AbortController,
 ): void {
   lifetimes.set(node, controller)
 }

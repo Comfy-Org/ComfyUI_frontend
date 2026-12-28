@@ -39,20 +39,20 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import MenuItem from '@comfyorg/design-system/menu/MenuItem'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
 import { getSelectedLinkDestinations } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const { t } = useI18n()
 const linkSelectionStore = useLinkSelectionStore()
@@ -71,7 +71,7 @@ const singleDestinationButton = computed(() => {
   const [destination] = destinations.value
   return {
     label: goToLabel(destination),
-    onClick: () => goTo(destination.node.id)
+    onClick: () => goTo(destination.node.id),
   }
 })
 
@@ -92,7 +92,7 @@ function destinationName(destination: LinkEnd): string {
 
 function goToLabel(destination: LinkEnd): string {
   return t('selectionToolbox.linkDestinations.goTo', {
-    node: destinationName(destination)
+    node: destinationName(destination),
   })
 }
 

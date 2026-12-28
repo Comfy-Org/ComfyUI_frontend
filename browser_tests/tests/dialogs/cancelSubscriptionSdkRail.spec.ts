@@ -1,8 +1,4 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
-
 import type { BillingStatusResponse } from '@comfyorg/billing-core'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { CancelSubscriptionDialog } from '@e2e/fixtures/components/CancelSubscriptionDialog'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -13,8 +9,10 @@ import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
   mockWorkspaceList,
   mockWorkspaceTokenMint,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 
 /**
  * Cancel subscription across the billing SDK rail — FE-2216.
@@ -40,7 +38,7 @@ const SUBSCRIPTION_STATUS: BillingStatusResponse = {
   scheduled_change: null,
   next_charge: null,
   plan_slug: 'pro-monthly',
-  renewal_date: '2099-02-20T10:00:00Z'
+  renewal_date: '2099-02-20T10:00:00Z',
 }
 
 interface CancelRoute {
@@ -56,19 +54,19 @@ async function mockCloudBoot(page: Page): Promise<CancelRoute> {
 
   await page.route('**/api/features', (r) => r.fulfill(jsonRoute({})))
   await page.route('**/api/system_stats', (r) =>
-    r.fulfill(jsonRoute(mockSystemStats))
+    r.fulfill(jsonRoute(mockSystemStats)),
   )
   await page.route('**/api/users', (r) =>
     r.fulfill(
       jsonRoute({
         storage: 'server',
         migrated: true,
-        users: { 'test-user-e2e': 'E2E Test User' }
-      })
-    )
+        users: { 'test-user-e2e': 'E2E Test User' },
+      }),
+    ),
   )
   await page.route('**/api/settings', (r) =>
-    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/userdata**', (r) => r.fulfill(jsonRoute([])))
   await page.route('**/api/extensions', (r) => r.fulfill(jsonRoute([])))
@@ -81,18 +79,18 @@ async function mockCloudBoot(page: Page): Promise<CancelRoute> {
   await mockWorkspaceList(page, [workspace('personal', 'owner')])
 
   await page.route('**/api/billing/status', (r) =>
-    r.fulfill(jsonRoute(SUBSCRIPTION_STATUS))
+    r.fulfill(jsonRoute(SUBSCRIPTION_STATUS)),
   )
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(jsonRoute({ amount_micros: 0, currency: 'usd' }))
+    r.fulfill(jsonRoute({ amount_micros: 0, currency: 'usd' })),
   )
   await page.route('**/api/billing/plans', (r) =>
-    r.fulfill(jsonRoute({ plans: [] }))
+    r.fulfill(jsonRoute({ plans: [] })),
   )
   await page.route('**/api/billing/capabilities', (r) =>
     r.fulfill(
-      jsonRoute(createBillingCapabilities('ws-personal', { can_cancel: true }))
-    )
+      jsonRoute(createBillingCapabilities('ws-personal', { can_cancel: true })),
+    ),
   )
 
   await page.route('**/api/billing/subscription/cancel', async (r) => {
@@ -103,7 +101,7 @@ async function mockCloudBoot(page: Page): Promise<CancelRoute> {
       return
     }
     await r.fulfill(
-      jsonRoute({ billing_op_id: 'op-cancel-1', status: 'pending' })
+      jsonRoute({ billing_op_id: 'op-cancel-1', status: 'pending' }),
     )
   })
   await page.route('**/api/billing/ops/**', (r) =>
@@ -112,16 +110,16 @@ async function mockCloudBoot(page: Page): Promise<CancelRoute> {
         id: 'op-cancel-1',
         status: 'succeeded',
         started_at: '2026-01-01T00:00:00Z',
-        completed_at: '2026-01-01T00:00:05Z'
-      })
-    )
+        completed_at: '2026-01-01T00:00:05Z',
+      }),
+    ),
   )
 
   return {
     requests,
     respondNotFound: () => {
       notFound = true
-    }
+    },
   }
 }
 
@@ -132,7 +130,7 @@ async function bootApp(page: Page) {
   })
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
 }
 
@@ -143,7 +141,7 @@ function idempotencyKey(request: Request): string | undefined {
 
 test.describe('Cancel subscription rail (FE-2216)', { tag: '@cloud' }, () => {
   test('issues through the SDK transport while the rail is on', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const cancelRoute = await mockCloudBoot(page)
@@ -157,12 +155,12 @@ test.describe('Cancel subscription rail (FE-2216)', { tag: '@cloud' }, () => {
     expect(issued.method()).toBe('POST')
     expect(idempotencyKey(issued)).toBeTruthy()
     expect(issued.postDataJSON()).toMatchObject({
-      idempotency_key: idempotencyKey(issued)
+      idempotency_key: idempotencyKey(issued),
     })
   })
 
   test('falls back to the legacy call when the SDK route answers 404', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const cancelRoute = await mockCloudBoot(page)

@@ -1,13 +1,12 @@
+import type { WorkspaceStore } from '@e2e/types/globals'
 import type { Page } from '@playwright/test'
 
 import type { DraftPayloadV2 } from '@/platform/workflow/persistence/base/draftTypes'
 
-import type { WorkspaceStore } from '@e2e/types/globals'
-
 export async function seedAgentDraftLineage(
   page: Page,
   workflowId: string,
-  lineageSeq: number
+  lineageSeq: number,
 ): Promise<void> {
   await page.evaluate(
     ({ workflowId, lineageSeq }) => {
@@ -22,18 +21,18 @@ export async function seedAgentDraftLineage(
       const saved = draftStore.saveDraft(
         activeWorkflow.path,
         JSON.stringify(app.rootGraph.serialize()),
-        { name: activeWorkflow.key, isTemporary: true }
+        { name: activeWorkflow.key, isTemporary: true },
       )
       if (!saved) throw new Error('could not persist the seeded draft')
       draftStore.setLineage(activeWorkflow.path, { workflowId, lineageSeq })
       draftStore.reset()
     },
-    { workflowId, lineageSeq }
+    { workflowId, lineageSeq },
   )
 }
 
 export async function readAgentDraftLineage(
-  page: Page
+  page: Page,
 ): Promise<DraftPayloadV2['lineage'] | null> {
   return page.evaluate(() => {
     const path = (window.app!.extensionManager as WorkspaceStore).workflow

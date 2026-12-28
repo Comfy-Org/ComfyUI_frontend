@@ -4,7 +4,7 @@ const PENDING_KEY = 'Comfy.LocalWebSignIn.Pending'
 
 const zPendingSignIn = z.object({
   verifier: z.string().min(1),
-  state: z.string().min(1)
+  state: z.string().min(1),
 })
 
 /** What this tab sent to the authorize endpoint, kept across the redirect. */
@@ -15,7 +15,7 @@ type SessionStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 /** False when storage refuses the write, so no redirect starts. */
 export function savePendingSignIn(
   storage: SessionStore,
-  pending: PendingSignIn
+  pending: PendingSignIn,
 ): boolean {
   try {
     storage.setItem(PENDING_KEY, JSON.stringify(pending))
@@ -27,7 +27,7 @@ export function savePendingSignIn(
 
 /** Reads and forgets the pending sign-in: a verifier is good for one try. */
 export function takePendingSignIn(
-  storage: SessionStore
+  storage: SessionStore,
 ): PendingSignIn | undefined {
   try {
     const raw = storage.getItem(PENDING_KEY)

@@ -68,6 +68,15 @@
     },
     {
       "path": "src/utils/syncUtil.ts"
+    },
+    {
+      "path": "src/core/graph/rootGraphRelease.ts"
+    },
+    {
+      "path": "src/platform/workflow/management/workflowOwningRootGraph.ts"
+    },
+    {
+      "path": "src/platform/workflow/management/viewedRootGraph.ts"
     }
   ],
   "publicEntryPoints": [],

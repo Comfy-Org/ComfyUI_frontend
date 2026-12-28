@@ -2,7 +2,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   desktopHostPartnerNodeToken,
   desktopHostUser,
-  isDesktopHostSignedIn
+  isDesktopHostSignedIn,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -13,7 +13,7 @@ const LOOKUP_TIMEOUT_MS = 2_000
 
 /** Desktop's partner-node token for the tab's workspace, or undefined. Never throws. */
 export async function agentPartnerNodeToken(
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<string | undefined> {
   if (signal?.aborted) return undefined
   if (!isDesktopHostSignedIn()) return undefined
@@ -31,7 +31,7 @@ export async function agentPartnerNodeToken(
         expiry = setTimeout(() => resolve(undefined), LOOKUP_TIMEOUT_MS)
         onAbort = () => resolve(undefined)
         signal?.addEventListener('abort', onAbort, { once: true })
-      })
+      }),
     ])
   } catch {
     return undefined

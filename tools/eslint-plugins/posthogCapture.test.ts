@@ -10,8 +10,8 @@ RuleTester.it = it
 const ruleTester = new RuleTester({
   languageOptions: {
     parser: tseslint.parser,
-    parserOptions: { ecmaVersion: 'latest', sourceType: 'module' }
-  }
+    parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+  },
 })
 
 const raw = [{ messageId: 'raw' }]
@@ -23,7 +23,7 @@ ruleTester.run('no-raw-capture', posthogCapture.rules['no-raw-capture'], {
     'telemetry.capture(TelemetryEvents.WORKFLOW_SAVED)',
     'posthog.isFeatureEnabled("flag")',
     'const { onFeatureFlags } = posthog',
-    'let onFlags; ({ onFeatureFlags: onFlags } = posthog)'
+    'let onFlags; ({ onFeatureFlags: onFlags } = posthog)',
   ],
   invalid: [
     { code: 'posthog.capture("app:thing_done")', errors: raw },
@@ -39,8 +39,8 @@ ruleTester.run('no-raw-capture', posthogCapture.rules['no-raw-capture'], {
     { code: 'usePostHog().capture("x")', errors: raw },
     {
       code: 'class A { #posthog = p; send() { this.#posthog.capture("x") } }',
-      errors: raw
+      errors: raw,
     },
-    { code: 'const send = posthog.capture.bind(posthog)', errors: raw }
-  ]
+    { code: 'const send = posthog.capture.bind(posthog)', errors: raw },
+  ],
 })

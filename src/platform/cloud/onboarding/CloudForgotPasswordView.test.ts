@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import type { LocationQueryRaw, Router } from 'vue-router'
@@ -11,7 +11,7 @@ import CloudForgotPasswordView from '@/platform/cloud/onboarding/CloudForgotPass
 vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 async function renderView(
-  query: LocationQueryRaw = {}
+  query: LocationQueryRaw = {},
 ): Promise<{ router: Router; unmount: () => void }> {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -19,14 +19,14 @@ async function renderView(
       {
         path: '/cloud/forgot-password',
         name: 'cloud-forgot-password',
-        component: CloudForgotPasswordView
+        component: CloudForgotPasswordView,
       },
       {
         path: '/cloud/login',
         name: 'cloud-login',
-        component: { template: '<div />' }
-      }
-    ]
+        component: { template: '<div />' },
+      },
+    ],
   })
   await router.push({ name: 'cloud-forgot-password', query })
   await router.isReady()
@@ -34,9 +34,9 @@ async function renderView(
     global: {
       plugins: [
         router,
-        createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
-      ]
-    }
+        createI18n({ legacy: false, locale: 'en', messages: { en: {} } }),
+      ],
+    },
   })
   return { router, unmount }
 }
@@ -44,7 +44,7 @@ async function renderView(
 describe('CloudForgotPasswordView', () => {
   const accountSwitch = {
     switchAccount: 'true',
-    previousFullPath: '%2Fworkspace'
+    previousFullPath: '%2Fworkspace',
   }
   it('sends the reset for the entered email and confirms it', async () => {
     vi.mocked(useAuthActions().sendPasswordReset).mockResolvedValue(true)
@@ -53,19 +53,19 @@ describe('CloudForgotPasswordView', () => {
 
     await user.type(
       screen.getByLabelText('cloudForgotPassword_emailLabel'),
-      'a@b.example'
+      'a@b.example',
     )
     await user.click(
       screen.getByRole('button', {
-        name: 'cloudForgotPassword_sendResetLink'
-      })
+        name: 'cloudForgotPassword_sendResetLink',
+      }),
     )
 
     expect(useAuthActions().sendPasswordReset).toHaveBeenCalledWith(
-      'a@b.example'
+      'a@b.example',
     )
     expect(
-      screen.getByText('cloudForgotPassword_passwordResetSent')
+      screen.getByText('cloudForgotPassword_passwordResetSent'),
     ).toBeInTheDocument()
   })
 
@@ -76,28 +76,28 @@ describe('CloudForgotPasswordView', () => {
 
     await user.type(
       screen.getByLabelText('cloudForgotPassword_emailLabel'),
-      'a@b.example'
+      'a@b.example',
     )
     await user.click(
       screen.getByRole('button', {
-        name: 'cloudForgotPassword_sendResetLink'
-      })
+        name: 'cloudForgotPassword_sendResetLink',
+      }),
     )
 
     expect(
-      screen.getByText('cloudForgotPassword_passwordResetError')
+      screen.getByText('cloudForgotPassword_passwordResetError'),
     ).toBeInTheDocument()
     expect(
-      screen.getByLabelText('cloudForgotPassword_emailLabel')
+      screen.getByLabelText('cloudForgotPassword_emailLabel'),
     ).toHaveAttribute('aria-invalid', 'true')
     expect(
-      screen.queryByText('cloudForgotPassword_passwordResetSent')
+      screen.queryByText('cloudForgotPassword_passwordResetSent'),
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', {
-        name: 'cloudForgotPassword_sendResetLink'
+        name: 'cloudForgotPassword_sendResetLink',
       }),
-      'a failed reset must release the loading state so the user can retry'
+      'a failed reset must release the loading state so the user can retry',
     ).toBeEnabled()
   })
 
@@ -105,24 +105,24 @@ describe('CloudForgotPasswordView', () => {
     vi.useFakeTimers()
     vi.mocked(useAuthActions().sendPasswordReset).mockResolvedValue(true)
     const user = userEvent.setup({
-      advanceTimers: (ms) => vi.advanceTimersByTime(ms)
+      advanceTimers: (ms) => vi.advanceTimersByTime(ms),
     })
     const { router } = await renderView(accountSwitch)
 
     await user.type(
       screen.getByLabelText('cloudForgotPassword_emailLabel'),
-      'a@b.example'
+      'a@b.example',
     )
     await user.click(
       screen.getByRole('button', {
-        name: 'cloudForgotPassword_sendResetLink'
-      })
+        name: 'cloudForgotPassword_sendResetLink',
+      }),
     )
     await vi.advanceTimersByTimeAsync(3000)
 
     expect(router.currentRoute.value).toMatchObject({
       name: 'cloud-login',
-      query: accountSwitch
+      query: accountSwitch,
     })
   })
 
@@ -130,25 +130,25 @@ describe('CloudForgotPasswordView', () => {
     vi.useFakeTimers()
     vi.mocked(useAuthActions().sendPasswordReset).mockResolvedValue(true)
     const user = userEvent.setup({
-      advanceTimers: (ms) => vi.advanceTimersByTime(ms)
+      advanceTimers: (ms) => vi.advanceTimersByTime(ms),
     })
     const { router, unmount } = await renderView()
 
     await user.type(
       screen.getByLabelText('cloudForgotPassword_emailLabel'),
-      'a@b.example'
+      'a@b.example',
     )
     await user.click(
       screen.getByRole('button', {
-        name: 'cloudForgotPassword_sendResetLink'
-      })
+        name: 'cloudForgotPassword_sendResetLink',
+      }),
     )
     unmount()
     await vi.advanceTimersByTimeAsync(3000)
 
     expect(
       router.currentRoute.value.name,
-      'an unmounted view must not fire its delayed redirect'
+      'an unmounted view must not fire its delayed redirect',
     ).not.toBe('cloud-login')
   })
 
@@ -158,13 +158,13 @@ describe('CloudForgotPasswordView', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'cloudForgotPassword_backToLogin'
-      })
+        name: 'cloudForgotPassword_backToLogin',
+      }),
     )
 
     expect(router.currentRoute.value).toMatchObject({
       name: 'cloud-login',
-      query: accountSwitch
+      query: accountSwitch,
     })
   })
 })

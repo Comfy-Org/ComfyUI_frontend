@@ -4,7 +4,7 @@ import type { MissingModelCandidate } from '@/platform/workflowErrors/missingMod
 import {
   missingModelsOf,
   missingPacksOf,
-  nodesNeedingDeployment
+  nodesNeedingDeployment,
 } from '@/platform/workspace/missingForDeployment'
 
 function candidate(name: string, directory: string): MissingModelCandidate {
@@ -14,7 +14,7 @@ function candidate(name: string, directory: string): MissingModelCandidate {
     isAssetSupported: false,
     name,
     directory,
-    isMissing: true
+    isMissing: true,
   }
 }
 
@@ -26,10 +26,10 @@ describe(nodesNeedingDeployment, () => {
         { type: 'workflow>My group', nodeId: '4', hint: 'missing: BiRefNet' },
         { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false },
         { type: 'OldSampler', isReplaceable: true },
-        { type: 'NewerCoreNode', cnrId: 'comfy-core', isReplaceable: false }
-      ])
+        { type: 'NewerCoreNode', cnrId: 'comfy-core', isReplaceable: false },
+      ]),
     ).toEqual([
-      { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false }
+      { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false },
     ])
   })
 })
@@ -42,12 +42,12 @@ describe(missingPacksOf, () => {
         { type: 'BiRefNet', cnrId: 'comfyui-birefnet' },
         { type: 'BiRefNet', cnrId: 'comfyui-birefnet' },
         { type: 'RMBG', cnrId: 'comfyui-rmbg' },
-        { type: 'Unnamed', cnrId: '' }
-      ])
+        { type: 'Unnamed', cnrId: '' },
+      ]),
     ).toEqual([
       { packId: 'comfyui-birefnet', nodeTypes: ['BiRefNet'] },
       { packId: 'comfyui-rmbg', nodeTypes: ['RMBG'] },
-      { packId: null, nodeTypes: ['QwenImage21Cache', 'Unnamed'] }
+      { packId: null, nodeTypes: ['QwenImage21Cache', 'Unnamed'] },
     ])
   })
 })
@@ -58,11 +58,11 @@ describe(missingModelsOf, () => {
       missingModelsOf([
         candidate('model.safetensors', 'controlnet'),
         candidate('model.safetensors', 'controlnet'),
-        candidate('model.safetensors', 'vae')
-      ])
+        candidate('model.safetensors', 'vae'),
+      ]),
     ).toEqual([
       { name: 'model.safetensors', directory: 'controlnet', url: undefined },
-      { name: 'model.safetensors', directory: 'vae', url: undefined }
+      { name: 'model.safetensors', directory: 'vae', url: undefined },
     ])
   })
 })

@@ -17,7 +17,7 @@ function ordinalNames(prefix: string, count: number): string[] {
 function autogrowGroup(
   templateInputName: string,
   templateInputSpec: InputSpec,
-  names: string[]
+  names: string[],
 ): InputSpec {
   return [
     'COMFY_AUTOGROW_V3',
@@ -25,9 +25,9 @@ function autogrowGroup(
       template: {
         input: { required: { [templateInputName]: templateInputSpec } },
         names,
-        min: 0
-      }
-    }
+        min: 0,
+      },
+    },
   ]
 }
 
@@ -64,52 +64,52 @@ export const byteDanceReferenceNodeDef: ComfyNodeDef = {
                     {
                       default: '720p',
                       multiselect: false,
-                      options: ['480p', '720p']
-                    }
+                      options: ['480p', '720p'],
+                    },
                   ],
                   ratio: [
                     'COMBO',
                     {
                       default: '16:9',
                       multiselect: false,
-                      options: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9']
-                    }
+                      options: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'],
+                    },
                   ],
                   duration: [
                     'INT',
-                    { default: 5, min: 4, max: 30, step: 1, display: 'slider' }
+                    { default: 5, min: 4, max: 30, step: 1, display: 'slider' },
                   ],
                   generate_audio: ['BOOLEAN', { default: true }],
                   video_editing: ['BOOLEAN', { default: false }],
                   output_format: [
                     'COMBO',
-                    { default: 'mp4', multiselect: false, options: ['mp4'] }
+                    { default: 'mp4', multiselect: false, options: ['mp4'] },
                   ],
                   reference_images: autogrowGroup(
                     'reference_image',
                     ['IMAGE', {}],
-                    ordinalNames('image', 30)
+                    ordinalNames('image', 30),
                   ),
                   reference_videos: autogrowGroup(
                     'reference_video',
                     ['VIDEO', {}],
-                    ordinalNames('video', 10)
+                    ordinalNames('video', 10),
                   ),
                   reference_audios: autogrowGroup(
                     'reference_audio',
                     ['AUDIO', {}],
-                    ordinalNames('audio', 10)
+                    ordinalNames('audio', 10),
                   ),
                   reference_assets: autogrowGroup(
                     'reference_asset',
                     ['STRING', { forceInput: true, multiline: false }],
-                    ordinalNames('asset', 30)
-                  )
-                }
-              }
-            }
-          ]
-        }
+                    ordinalNames('asset', 30),
+                  ),
+                },
+              },
+            },
+          ],
+        },
       ],
       seed: [
         'INT',
@@ -118,11 +118,11 @@ export const byteDanceReferenceNodeDef: ComfyNodeDef = {
           min: 0,
           max: 2147483647,
           step: 1,
-          control_after_generate: true
-        }
+          control_after_generate: true,
+        },
       ],
-      watermark: ['BOOLEAN', { default: false }]
-    }
+      watermark: ['BOOLEAN', { default: false }],
+    },
   },
-  input_order: { required: ['model', 'seed', 'watermark'] }
+  input_order: { required: ['model', 'seed', 'watermark'] },
 }

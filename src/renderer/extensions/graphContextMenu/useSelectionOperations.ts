@@ -1,18 +1,18 @@
-import { t } from '@/i18n'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   copyToCanvasClipboard,
-  pasteFromCanvasClipboard
+  pasteFromCanvasClipboard,
 } from '@/core/graph/clipboard/canvasClipboard'
 import {
   insertItems,
-  serializeItems
+  serializeItems,
 } from '@/core/graph/clipboard/graphTransfer'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   useCanvasStore,
-  useTitleEditorStore
+  useTitleEditorStore,
 } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
@@ -30,20 +30,20 @@ export function useSelectionOperations() {
     if (canvas.selectedItems.size === 0) {
       toast.warning(t('g.nothingToCopy'), {
         description: t('g.selectItemsToCopy'),
-        duration: 3000
+        duration: 3000,
       })
       return
     }
 
     if (!copyToCanvasClipboard(canvas).stored) {
       toast.error(t('g.error'), {
-        description: t('clipboard.errorMessage')
+        description: t('clipboard.errorMessage'),
       })
       return
     }
     toast.success(t('g.copied'), {
       description: t('g.itemsCopiedToClipboard'),
-      duration: 2000
+      duration: 2000,
     })
   }
 
@@ -59,7 +59,7 @@ export function useSelectionOperations() {
     if (canvas.selectedItems.size === 0) {
       toast.warning(t('g.nothingToDuplicate'), {
         description: t('g.selectItemsToDuplicate'),
-        duration: 3000
+        duration: 3000,
       })
       return
     }
@@ -75,7 +75,7 @@ export function useSelectionOperations() {
     if (canvas.selectedItems.size === 0) {
       toast.warning(t('g.nothingToDelete'), {
         description: t('g.selectItemsToDelete'),
-        duration: 3000
+        duration: 3000,
       })
       return
     }
@@ -101,7 +101,7 @@ export function useSelectionOperations() {
       const newTitle = await dialogService.prompt({
         title: t('g.rename'),
         message: t('g.enterNewName'),
-        defaultValue: currentTitle
+        defaultValue: currentTitle,
       })
 
       if (newTitle && newTitle !== currentTitle) {
@@ -119,7 +119,7 @@ export function useSelectionOperations() {
       const baseTitle = await dialogService.prompt({
         title: t('g.batchRename'),
         message: t('g.enterBaseName'),
-        defaultValue: 'Item'
+        defaultValue: 'Item',
       })
 
       if (baseTitle) {
@@ -137,7 +137,7 @@ export function useSelectionOperations() {
 
     toast.warning(t('g.nothingToRename'), {
       description: t('g.selectItemsToRename'),
-      duration: 3000
+      duration: 3000,
     })
   }
 
@@ -146,6 +146,6 @@ export function useSelectionOperations() {
     pasteSelection,
     duplicateSelection,
     deleteSelection,
-    renameSelection
+    renameSelection,
   }
 }

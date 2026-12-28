@@ -15,7 +15,7 @@ const QUANTIZE_DITHERS = [
   'bayer-2',
   'bayer-4',
   'bayer-8',
-  'bayer-16'
+  'bayer-16',
 ] as const
 type Dither = (typeof QUANTIZE_DITHERS)[number]
 
@@ -57,12 +57,12 @@ const filters: Readonly<
   crop: ({ x, y, width, height }) =>
     nonNegative(x) && nonNegative(y) && positive(width) && positive(height)
       ? (pixels) => crop(pixels, x, y, width, height)
-      : undefined
+      : undefined,
 }
 
 function transformFor(
   filter: string,
-  params: Params
+  params: Params,
 ): PixelTransform | undefined {
   return Object.hasOwn(filters, filter) ? filters[filter](params) : undefined
 }
@@ -81,7 +81,7 @@ export function rendersExactly(filter: string, params: Params): boolean {
 export function applyFilter(
   pixels: Pixels,
   filter: string,
-  params: Params
+  params: Params,
 ): Pixels | undefined {
   return transformFor(filter, params)?.(pixels)
 }
@@ -103,7 +103,7 @@ function crop(
   x: number,
   y: number,
   width: number,
-  height: number
+  height: number,
 ): Pixels {
   const left = Math.min(Math.round(x), pixels.width - 1)
   const top = Math.min(Math.round(y), pixels.height - 1)
@@ -115,7 +115,7 @@ function crop(
     const start = ((top + row) * pixels.width + left) * 4
     data.set(
       pixels.data.subarray(start, start + cropped.width * 4),
-      row * cropped.width * 4
+      row * cropped.width * 4,
     )
   }
   return { ...cropped, data }
@@ -133,7 +133,7 @@ function channelPlane({ width, height, data }: Pixels, c: number) {
 
 function mapColorBytes(
   { width, height, data }: Pixels,
-  map: (value: number) => number
+  map: (value: number) => number,
 ): Pixels {
   const mapped = new Uint8ClampedArray(data)
   for (let i = 0; i < mapped.length; i++)
@@ -145,7 +145,7 @@ function remap(
   source: Pixels,
   width: number,
   height: number,
-  sourceIndex: (x: number, y: number) => number
+  sourceIndex: (x: number, y: number) => number,
 ): Pixels {
   const data = new Uint8ClampedArray(width * height * 4)
   for (let y = 0; y < height; y++)
@@ -161,7 +161,7 @@ function remap(
 function flip(pixels: Pixels, vertically: boolean): Pixels {
   const { width, height } = pixels
   return remap(pixels, width, height, (x, y) =>
-    vertically ? (height - 1 - y) * width + x : y * width + (width - 1 - x)
+    vertically ? (height - 1 - y) * width + x : y * width + (width - 1 - x),
   )
 }
 
@@ -174,7 +174,7 @@ function rotateClockwise(pixels: Pixels, turns: number): Pixels {
       pixels,
       width,
       height,
-      (x, y) => (height - 1 - y) * width + (width - 1 - x)
+      (x, y) => (height - 1 - y) * width + (width - 1 - x),
     )
   if (turns === 3)
     return remap(pixels, height, width, (x, y) => x * width + (width - 1 - y))
@@ -183,7 +183,7 @@ function rotateClockwise(pixels: Pixels, turns: number): Pixels {
 
 function mapColorChannels(
   pixels: Pixels,
-  map: (channel: Float64Array) => Float64Array
+  map: (channel: Float64Array) => Float64Array,
 ): Pixels {
   const data = new Uint8ClampedArray(pixels.data)
   for (let c = 0; c < 3; c++) {
@@ -216,7 +216,7 @@ function convolveAxis(
   width: number,
   height: number,
   weights: Float64Array,
-  horizontal: boolean
+  horizontal: boolean,
 ): Float64Array {
   const radius = (weights.length - 1) / 2
   const out = new Float64Array(plane.length)
@@ -238,7 +238,7 @@ function convolveAxis(
 function blurPlane(
   plane: Float64Array,
   { width, height }: Pixels,
-  weights: Float64Array
+  weights: Float64Array,
 ): Float64Array {
   const rows = convolveAxis(plane, width, height, weights, true)
   return convolveAxis(rows, width, height, weights, false)
@@ -247,7 +247,7 @@ function blurPlane(
 function gaussianBlur(pixels: Pixels, radius: number, sigma: number): Pixels {
   const weights = gaussianWeights(radius, sigma)
   return mapColorChannels(pixels, (channel) =>
-    blurPlane(channel, pixels, weights)
+    blurPlane(channel, pixels, weights),
   )
 }
 
@@ -255,7 +255,7 @@ function sharpen(
   pixels: Pixels,
   radius: number,
   sigma: number,
-  alpha: number
+  alpha: number,
 ): Pixels {
   const weights = gaussianWeights(radius, sigma)
   const amount = alpha * 10
@@ -280,8 +280,8 @@ function colorHistogram({ data }: Pixels): ColorBox {
   return {
     colors: [...counts].map(([key, count]) => [
       [(key >> 16) & 255, (key >> 8) & 255, key & 255],
-      count
-    ])
+      count,
+    ]),
   }
 }
 
@@ -294,9 +294,9 @@ function widestChannel({ colors }: ColorBox): {
       const [min, max] = colors.reduce(
         ([low, high], [rgb]) => [
           Math.min(low, rgb[channel]),
-          Math.max(high, rgb[channel])
+          Math.max(high, rgb[channel]),
         ],
-        [Infinity, -Infinity]
+        [Infinity, -Infinity],
       )
       return { channel, range: max - min }
     })
@@ -326,14 +326,14 @@ function medianCutPalette(pixels: Pixels, size: number): Rgb[] {
     boxes.splice(
       widest.index,
       1,
-      ...splitAtMedian(boxes[widest.index], widest.channel)
+      ...splitAtMedian(boxes[widest.index], widest.channel),
     )
   }
   return boxes.map(({ colors }) => {
     const total = colors.reduce((sum, [, count]) => sum + count, 0)
     const mean = (c: number) =>
       Math.round(
-        colors.reduce((sum, [rgb, count]) => sum + rgb[c] * count, 0) / total
+        colors.reduce((sum, [rgb, count]) => sum + rgb[c] * count, 0) / total,
       )
     return [mean(0), mean(1), mean(2)]
   })
@@ -343,7 +343,7 @@ function nearestColor(
   palette: readonly Rgb[],
   r: number,
   g: number,
-  b: number
+  b: number,
 ) {
   let best = palette[0]
   let bestDistance = Infinity
@@ -366,7 +366,7 @@ function bayerMatrix(order: number): number[][] {
   const [tl, tr, bl, br] = [-1.5, 0.5, 1.5, -0.5].map(block)
   return [
     ...tl.map((row, i) => [...row, ...tr[i]]),
-    ...bl.map((row, i) => [...row, ...br[i]])
+    ...bl.map((row, i) => [...row, ...br[i]]),
   ].map((row) => row.map((v) => v / q))
 }
 
@@ -385,7 +385,7 @@ function quantize(pixels: Pixels, colors: number, dither: Dither): Pixels {
       const rgb = [0, 1, 2].map((c) =>
         order
           ? Math.trunc(Math.min(255, Math.max(0, work[i + c] + offset)))
-          : work[i + c]
+          : work[i + c],
       )
       const color = nearestColor(palette, rgb[0], rgb[1], rgb[2])
       for (let c = 0; c < 3; c++) {
@@ -405,13 +405,13 @@ function diffuseError(
   x: number,
   y: number,
   c: number,
-  error: number
+  error: number,
 ) {
   const spread: readonly (readonly [number, number, number])[] = [
     [1, 0, 7 / 16],
     [-1, 1, 3 / 16],
     [0, 1, 5 / 16],
-    [1, 1, 1 / 16]
+    [1, 1, 1 / 16],
   ]
   for (const [dx, dy, share] of spread) {
     const nx = x + dx

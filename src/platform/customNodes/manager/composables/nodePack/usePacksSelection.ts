@@ -1,9 +1,9 @@
 import { computed } from 'vue'
 import type { Ref } from 'vue'
 
-import type { components } from '@/types/comfyRegistryTypes'
-import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import { isNightlyVersion } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
+import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type NodePack = components['schemas']['Node']
 
@@ -17,23 +17,23 @@ export function usePacksSelection(nodePacks: Ref<NodePack[]>) {
   const managerStore = useComfyManagerStore()
 
   const installedPacks = computed(() =>
-    nodePacks.value.filter((pack) => managerStore.isPackInstalled(pack.id))
+    nodePacks.value.filter((pack) => managerStore.isPackInstalled(pack.id)),
   )
 
   const notInstalledPacks = computed(() =>
-    nodePacks.value.filter((pack) => !managerStore.isPackInstalled(pack.id))
+    nodePacks.value.filter((pack) => !managerStore.isPackInstalled(pack.id)),
   )
 
   const isAllInstalled = computed(
-    () => installedPacks.value.length === nodePacks.value.length
+    () => installedPacks.value.length === nodePacks.value.length,
   )
 
   const isNoneInstalled = computed(
-    () => notInstalledPacks.value.length === nodePacks.value.length
+    () => notInstalledPacks.value.length === nodePacks.value.length,
   )
 
   const isMixed = computed(
-    () => installedPacks.value.length > 0 && notInstalledPacks.value.length > 0
+    () => installedPacks.value.length > 0 && notInstalledPacks.value.length > 0,
   )
 
   const selectionState = computed<SelectionState>(() => {
@@ -52,7 +52,7 @@ export function usePacksSelection(nodePacks: Ref<NodePack[]>) {
       const version = managerStore.getInstalledPackVersion(pack.id)
       const isEnabled = managerStore.isPackEnabled(pack.id)
       return isNightlyVersion(version) && isEnabled
-    })
+    }),
   )
 
   const hasNightlyPacks = computed(() => nightlyPacks.value.length > 0)
@@ -65,6 +65,6 @@ export function usePacksSelection(nodePacks: Ref<NodePack[]>) {
     isMixed,
     selectionState,
     nightlyPacks,
-    hasNightlyPacks
+    hasNightlyPacks,
   }
 }

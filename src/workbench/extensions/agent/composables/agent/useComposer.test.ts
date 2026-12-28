@@ -1,11 +1,11 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 import { starterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+
 import { useComposer } from './useComposer'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -19,7 +19,7 @@ const CHIP: AgentStarterPromptAttribution = {
   promptCount: 5,
   visiblePromptCount: 3,
   promptTextHash: 'deadbeef',
-  locale: 'en'
+  locale: 'en',
 }
 
 function setup(running = false) {
@@ -29,7 +29,7 @@ function setup(running = false) {
   const composer = useComposer({
     onSend,
     onStop,
-    isRunning: () => running
+    isRunning: () => running,
   })
   return { composer, onSend, onStop }
 }
@@ -40,7 +40,7 @@ describe('useComposer', () => {
     const attachment: ComposerAttachment = {
       id: 'a1',
       name: 'cat.png',
-      ref: 'uploaded_cat.png'
+      ref: 'uploaded_cat.png',
     }
     composer.setText('  make a cat  ')
     composer.addAttachment(attachment)
@@ -59,7 +59,7 @@ describe('useComposer', () => {
       id: 'u1',
       name: 'cat.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
 
     expect(composer.canSend.value).toBe(false)
@@ -68,7 +68,7 @@ describe('useComposer', () => {
 
     composer.updateAttachment('u1', {
       ref: 'uploaded_cat.png',
-      uploading: false
+      uploading: false,
     })
     expect(composer.canSend.value).toBe(true)
   })
@@ -80,7 +80,7 @@ describe('useComposer', () => {
       id: 'a1',
       name: 'a.png',
       ref: 'r1',
-      previewUrl: 'blob:a'
+      previewUrl: 'blob:a',
     })
     composer.removeAttachment('a1')
     expect(revoke).toHaveBeenCalledWith('blob:a')
@@ -91,7 +91,7 @@ describe('useComposer', () => {
       id: 'a2',
       name: 'b.png',
       ref: 'r2',
-      previewUrl: 'blob:b'
+      previewUrl: 'blob:b',
     })
     composer.submit()
     expect(revoke).not.toHaveBeenCalled()
@@ -106,7 +106,7 @@ describe('useComposer', () => {
     composer.submit()
 
     expect(onSend).toHaveBeenCalledWith('', [
-      { id: 'a1', name: 'cat.png', ref: 'r' }
+      { id: 'a1', name: 'cat.png', ref: 'r' },
     ])
   })
 
@@ -187,13 +187,13 @@ describe('useComposer', () => {
       prompt_text_hash: 'deadbeef',
       locale: 'zh',
       click_id: expect.any(String),
-      draft_was_empty: true
+      draft_was_empty: true,
     })
     // The id on the event is the id the send will be attributed with.
     const [[event]] = telemetry.trackAgentStarterPromptClicked.mock.calls
     expect(store.starterPrompt).toEqual({
       id: 'slot_2',
-      clickId: event.click_id
+      clickId: event.click_id,
     })
   })
 
@@ -204,7 +204,7 @@ describe('useComposer', () => {
     composer.insert('Explain the selected node', {
       ...CHIP,
       promptId: 'slot_4',
-      promptIndex: 3
+      promptIndex: 3,
     })
 
     const calls = telemetry.trackAgentStarterPromptClicked.mock.calls
@@ -212,7 +212,7 @@ describe('useComposer', () => {
     expect(calls[0][0].click_id).not.toBe(calls[1][0].click_id)
     // Appending means the last chip owns the draft, and the text is a mix.
     expect(composer.draft.value).toBe(
-      'List my saved workflows Explain the selected node'
+      'List my saved workflows Explain the selected node',
     )
   })
 
@@ -221,14 +221,14 @@ describe('useComposer', () => {
 
     composer.insert(
       'QA treatment',
-      starterPromptAttribution('QA treatment', 1, 5, 'en')
+      starterPromptAttribution('QA treatment', 1, 5, 'en'),
     )
 
     const [[event]] = telemetry.trackAgentStarterPromptClicked.mock.calls
     expect(event).not.toHaveProperty('$feature/agent-starter-prompt-set')
     expect(useAgentComposerStore().starterPrompt).toEqual({
       id: 'slot_2',
-      clickId: event.click_id
+      clickId: event.click_id,
     })
   })
 
@@ -239,7 +239,7 @@ describe('useComposer', () => {
     composer.insert('List my saved workflows', CHIP)
 
     expect(telemetry.trackAgentStarterPromptClicked).toHaveBeenCalledWith(
-      expect.objectContaining({ draft_was_empty: true })
+      expect.objectContaining({ draft_was_empty: true }),
     )
   })
 
@@ -250,7 +250,7 @@ describe('useComposer', () => {
     composer.insert('List my saved workflows', CHIP)
 
     expect(telemetry.trackAgentStarterPromptClicked).toHaveBeenCalledWith(
-      expect.objectContaining({ draft_was_empty: false })
+      expect.objectContaining({ draft_was_empty: false }),
     )
   })
 
@@ -265,11 +265,11 @@ describe('useComposer', () => {
 
     second.submit()
     expect(onSend).toHaveBeenCalledWith('still here', [
-      { id: 'a1', name: 'cat.png', ref: 'r' }
+      { id: 'a1', name: 'cat.png', ref: 'r' },
     ])
     expect(first.draft.value).toBe('still here')
     expect(first.attachments.value.map((attachment) => attachment.id)).toEqual([
-      'a1'
+      'a1',
     ])
   })
 
@@ -281,7 +281,7 @@ describe('useComposer', () => {
       count: 1,
       label: 'Execution failed',
       severity: 'error',
-      problems: [{ category: 'execution_failure', message: 'boom' }]
+      problems: [{ category: 'execution_failure', message: 'boom' }],
     })
 
     expect(composer.errorContext.value).not.toBeNull()
@@ -297,7 +297,7 @@ describe('useComposer', () => {
       count: 1,
       label: 'Execution failed',
       severity: 'error',
-      problems: [{ category: 'execution_failure', message: 'boom' }]
+      problems: [{ category: 'execution_failure', message: 'boom' }],
     })
 
     composer.clearErrorContext()
@@ -365,7 +365,7 @@ describe('useComposer', () => {
       composer.submit('keyboard')
 
       expect(onSend).toHaveBeenCalledWith('make a red fox', [
-        { id: 'a1', name: 'fox.png', ref: 'rfox' }
+        { id: 'a1', name: 'fox.png', ref: 'rfox' },
       ])
     })
 
@@ -375,18 +375,20 @@ describe('useComposer', () => {
       const reference = {
         id: 'wf-1',
         name: 'Fox',
-        textOffset: 12
+        textOffset: 12,
       }
       store.restorePrompt({
         text,
-        references: [{ ...reference, kind: 'workflow' as const }]
+        references: [{ ...reference, kind: 'workflow' as const }],
       })
       store.markRejectedDraft()
       const { composer, onSend } = setup()
 
       store.restorePrompt({
         text,
-        references: [{ ...reference, kind: 'workflow' as const, textOffset: 4 }]
+        references: [
+          { ...reference, kind: 'workflow' as const, textOffset: 4 },
+        ],
       })
       composer.submit('keyboard')
 

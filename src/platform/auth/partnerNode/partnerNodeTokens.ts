@@ -2,5 +2,5 @@ import { createPartnerNodeTokenSource } from '@/platform/auth/partnerNode/partne
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 
 export const partnerNodeTokens = createPartnerNodeTokenSource({
-  apiUrl: ingestApiUrl
+  apiUrl: ingestApiUrl,
 })

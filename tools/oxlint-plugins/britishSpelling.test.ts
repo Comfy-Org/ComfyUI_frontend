@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-british-spelling', noBritishSpelling, {
   valid: [
     {
@@ -22,8 +22,8 @@ const analyses = [new XMLHttpRequest()]
 function serializeColor(isCanceled: boolean, node: ISerialisedNode, graph: Graph) {}
 // Centers the canceled node and normalizes its behavior.
 // The server reports \`'cancelled'\`, which maps to \`ISerialisedNode\`.
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -39,33 +39,33 @@ class Behaviours {}
       errors: [
         {
           messageId: 'british',
-          data: { british: 'cancelled', american: 'canceled' }
+          data: { british: 'cancelled', american: 'canceled' },
         },
         {
           messageId: 'british',
-          data: { british: 'serialised', american: 'serialized' }
+          data: { british: 'serialised', american: 'serialized' },
         },
         {
           messageId: 'british',
-          data: { british: 'colour', american: 'color' }
+          data: { british: 'colour', american: 'color' },
         },
         {
           messageId: 'british',
-          data: { british: 'centre', american: 'center' }
+          data: { british: 'centre', american: 'center' },
         },
         {
           messageId: 'british',
-          data: { british: 'initialise', american: 'initialize' }
+          data: { british: 'initialise', american: 'initialize' },
         },
         {
           messageId: 'british',
-          data: { british: 'neighbour', american: 'neighbor' }
+          data: { british: 'neighbour', american: 'neighbor' },
         },
         {
           messageId: 'british',
-          data: { british: 'behaviours', american: 'behaviors' }
-        }
-      ]
+          data: { british: 'behaviours', american: 'behaviors' },
+        },
+      ],
     },
     {
       name: 'every British word in line and block comments',
@@ -77,21 +77,21 @@ const value = 1
       errors: [
         {
           messageId: 'british',
-          data: { british: 'normalises', american: 'normalizes' }
+          data: { british: 'normalises', american: 'normalizes' },
         },
         {
           messageId: 'british',
-          data: { british: 'greyscale', american: 'grayscale' }
+          data: { british: 'greyscale', american: 'grayscale' },
         },
         {
           messageId: 'british',
-          data: { british: 'labelled', american: 'labeled' }
+          data: { british: 'labelled', american: 'labeled' },
         },
         {
           messageId: 'british',
-          data: { british: 'licence', american: 'license' }
-        }
-      ]
+          data: { british: 'licence', american: 'license' },
+        },
+      ],
     },
     {
       name: 'names this file chooses for imports and destructured values',
@@ -103,14 +103,17 @@ const { color: colour } = theme
       errors: [
         {
           messageId: 'british',
-          data: { british: 'serialise', american: 'serialize' }
+          data: { british: 'serialise', american: 'serialize' },
         },
         {
           messageId: 'british',
-          data: { british: 'greyscale', american: 'grayscale' }
+          data: { british: 'greyscale', american: 'grayscale' },
         },
-        { messageId: 'british', data: { british: 'colour', american: 'color' } }
-      ]
-    }
-  ]
+        {
+          messageId: 'british',
+          data: { british: 'colour', american: 'color' },
+        },
+      ],
+    },
+  ],
 })

@@ -1,6 +1,6 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import Button from '@comfyorg/design-system/button/Button'
 import Card from './Card.vue'
 import CardFooter from './CardFooter.vue'
 import CardHeader from './CardHeader.vue'
@@ -11,7 +11,7 @@ const meta: Meta<typeof Card> = {
   tags: ['autodocs'],
   args: { surface: 'background' },
   argTypes: {
-    surface: { control: 'select', options: ['background', 'secondary'] }
+    surface: { control: 'select', options: ['background', 'secondary'] },
   },
   render: (args) => ({
     components: { Button, Card, CardFooter, CardHeader },
@@ -29,8 +29,8 @@ const meta: Meta<typeof Card> = {
           <Button variant="primary" size="lg">Save</Button>
         </CardFooter>
       </Card>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta

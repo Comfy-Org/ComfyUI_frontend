@@ -1,10 +1,3 @@
-/**
- * A real billing core over a scripted transport: the readers, the lifecycle,
- * and the commands are the ones the package ships, so every composable test
- * exercises the merged API rather than a stand-in for it.
- */
-import { vi } from 'vitest'
-
 import type {
   BillingHttpResponse,
   BillingOperationTelemetryEvent,
@@ -12,7 +5,7 @@ import type {
   BillingRequest,
   BillingResult,
   BillingStatusData,
-  BillingTransport
+  BillingTransport,
 } from '@comfyorg/account-core/billing'
 import {
   OPERATION_POLL_TIMING,
@@ -29,13 +22,19 @@ import {
   createPlansReader,
   createTopupCommand,
   operationRoute,
-  sessionBillingScopeSource
+  sessionBillingScopeSource,
 } from '@comfyorg/account-core/billing'
 import type {
   AccountCredential,
   SessionClient,
-  SessionSnapshot
+  SessionSnapshot,
 } from '@comfyorg/account-core/session'
+/**
+ * A real billing core over a scripted transport: the readers, the lifecycle,
+ * and the commands are the ones the package ships, so every composable test
+ * exercises the merged API rather than a stand-in for it.
+ */
+import { vi } from 'vitest'
 
 import type { BillingClient } from '#/billing/billingClient'
 
@@ -45,8 +44,8 @@ function credential(
   workspace: AccountCredential['workspace'] = {
     id: 'ws-1',
     name: 'Personal',
-    type: 'personal'
-  }
+    type: 'personal',
+  },
 ): AccountCredential {
   return {
     token: 'workspace-jwt',
@@ -54,7 +53,7 @@ function credential(
     uid: 'uid-1',
     workspace,
     role: 'owner',
-    permissions: ['workspace:read']
+    permissions: ['workspace:read'],
   }
 }
 
@@ -69,7 +68,7 @@ function authenticated(session: AccountCredential): SessionSnapshot {
   return {
     phase: 'authenticated',
     user: { uid: session.uid, getIdToken: async () => 'id-token' },
-    session
+    session,
   }
 }
 
@@ -88,14 +87,14 @@ function fakeSession() {
     ensureFresh: outsideBillingContract('ensureFresh'),
     remint: outsideBillingContract('remint'),
     invalidate: outsideBillingContract('invalidate'),
-    clearStoredCredential: outsideBillingContract('clearStoredCredential')
+    clearStoredCredential: outsideBillingContract('clearStoredCredential'),
   }
   return {
     session,
     moveTo(workspace: AccountCredential['workspace']) {
       snapshot = authenticated(credential(workspace))
       for (const listener of Array.from(listeners)) listener(snapshot)
-    }
+    },
   }
 }
 
@@ -107,7 +106,7 @@ const STATUS_DATA: BillingStatusData = {
   occupied_seats: 1,
   ended_at: null,
   scheduled_change: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 }
 
 export const CAPABILITIES = {
@@ -137,7 +136,7 @@ export const CAPABILITIES = {
   can_set_hard_caps: false,
   can_upgrade: false,
   can_subscribe_self_serve: true,
-  can_top_up: true
+  can_top_up: true,
 }
 
 function capabilitiesBody(overrides: Record<string, unknown> = {}) {
@@ -149,9 +148,9 @@ function capabilitiesBody(overrides: Record<string, unknown> = {}) {
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -169,10 +168,10 @@ const PLAN = {
   seat_summary: {
     seat_count: 1,
     total_cost_cents: 2000,
-    total_credits_cents: 2000
+    total_credits_cents: 2000,
   },
   slug: 'creator_monthly',
-  tier: 'CREATOR'
+  tier: 'CREATOR',
 }
 
 const CATALOG = { current_plan_slug: 'free', plans: [PLAN] }
@@ -180,39 +179,39 @@ const CATALOG = { current_plan_slug: 'free', plans: [PLAN] }
 /** The default card is second, so picking it cannot be picking the first. */
 export const SAVED_CARDS = [
   { brand: 'visa', id: 'pm_1', is_default: false, last4: '4242', type: 'card' },
-  { brand: 'amex', id: 'pm_2', is_default: true, last4: '1881', type: 'card' }
+  { brand: 'amex', id: 'pm_2', is_default: true, last4: '1881', type: 'card' },
 ]
 
 export const BASELINE_MICROS = 12_500_000
 const TOPPED_UP_MICROS = 22_500_000
 
 export function opStatus(
-  overrides: Partial<BillingOpStatus> = {}
+  overrides: Partial<BillingOpStatus> = {},
 ): BillingOpStatus {
   return {
     id: 'op-1',
     status: 'pending',
     started_at: '2026-09-14T00:00:00.000Z',
-    ...overrides
+    ...overrides,
   }
 }
 
 export function httpOk(body: unknown): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
-    value: { httpStatus: 200, body, header: () => null }
+    value: { httpStatus: 200, body, header: () => null },
   }
 }
 
 export const NO_RESPONSE: BillingResult<BillingHttpResponse> = {
   status: 'error',
-  code: 'REQUEST_FAILED'
+  code: 'REQUEST_FAILED',
 }
 
 /** What the session transport answers once the scope moved under a request. */
 export const SCOPE_CHANGED: BillingResult<BillingHttpResponse> = {
   status: 'error',
-  code: 'SUPERSEDED'
+  code: 'SUPERSEDED',
 }
 
 export type Answer = BillingResult<BillingHttpResponse>
@@ -240,7 +239,7 @@ function fakeTransport() {
     answer(method: 'GET' | 'POST', route: string, ...answers: QueuedAnswer[]) {
       queues.set(keyOf(method, route), answers)
     },
-    routes: () => calls.map((call) => `${call.method} ${call.route}`)
+    routes: () => calls.map((call) => `${call.method} ${call.route}`),
   }
 }
 
@@ -267,7 +266,7 @@ export function createBillingHarness(options: HarnessOptions = {}) {
     scopeSource,
     statusReader,
     embeddedCheckoutAvailable: () => options.embedded === true,
-    onTelemetry: (event) => telemetry.push(event)
+    onTelemetry: (event) => telemetry.push(event),
   })
   let attempts = 0
   const idempotencyKey = () => `key-${++attempts}`
@@ -284,7 +283,7 @@ export function createBillingHarness(options: HarnessOptions = {}) {
       lifecycle,
       capabilities,
       credits,
-      idempotencyKey
+      idempotencyKey,
     }),
     commands: createBillingCommands({
       transport,
@@ -292,14 +291,14 @@ export function createBillingHarness(options: HarnessOptions = {}) {
       statusReader,
       capabilities,
       credits,
-      idempotencyKey
-    })
+      idempotencyKey,
+    }),
   }
 
   answer(
     'GET',
     '/billing/capabilities',
-    httpOk(capabilitiesBody(options.capabilities))
+    httpOk(capabilitiesBody(options.capabilities)),
   )
   answer('GET', '/billing/status', httpOk(STATUS_DATA))
   answer('GET', PLANS_ROUTE, httpOk(CATALOG))
@@ -308,8 +307,8 @@ export function createBillingHarness(options: HarnessOptions = {}) {
     'GET',
     '/billing/balance',
     ...(options.balances ?? [BASELINE_MICROS, TOPPED_UP_MICROS]).map((micros) =>
-      httpOk(balance(micros))
-    )
+      httpOk(balance(micros)),
+    ),
   )
   answer(
     'POST',
@@ -318,13 +317,13 @@ export function createBillingHarness(options: HarnessOptions = {}) {
       amount_cents: 1000,
       billing_op_id: 'op-1',
       status: 'pending',
-      topup_id: 'topup-1'
-    })
+      topup_id: 'topup-1',
+    }),
   )
   answer(
     'GET',
     operationRoute('op-1'),
-    httpOk(opStatus({ status: 'succeeded' }))
+    httpOk(opStatus({ status: 'succeeded' })),
   )
 
   return {
@@ -335,7 +334,7 @@ export function createBillingHarness(options: HarnessOptions = {}) {
     telemetry,
     /** Moves the host to another workspace, as the switcher does. */
     moveToWorkspace: (id: string) =>
-      host.moveTo({ id, name: 'Team', type: 'team' })
+      host.moveTo({ id, name: 'Team', type: 'team' }),
   }
 }
 

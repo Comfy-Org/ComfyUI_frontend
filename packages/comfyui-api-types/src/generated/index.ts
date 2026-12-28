@@ -19,5 +19,5 @@ export type {
   ModelFile,
   PromptErrorResponse,
   PromptRequest,
-  PromptResponse
+  PromptResponse,
 } from './types.gen'

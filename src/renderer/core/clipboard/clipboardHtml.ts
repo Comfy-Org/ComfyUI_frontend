@@ -9,8 +9,8 @@ const chromiumHtmlWrappers = [
   { before: "<meta charset='utf-8'>", after: '' },
   {
     before: '<html>\r\n<body>\r\n<!--StartFragment-->',
-    after: '<!--EndFragment-->\r\n</body>\r\n</html>'
-  }
+    after: '<!--EndFragment-->\r\n</body>\r\n</html>',
+  },
 ]
 
 export function clipboardHtml(data: string): string {
@@ -26,8 +26,8 @@ function readMetadata(html: string): string | undefined {
   return chromiumHtmlWrappers
     .flatMap(({ before, after }) =>
       [metadataHtmlPrefix, legacyMetadataHtmlPrefix].map((prefix) =>
-        between(html, before + prefix, metadataHtmlSuffix + after)
-      )
+        between(html, before + prefix, metadataHtmlSuffix + after),
+      ),
     )
     .find((base64Data) => base64Data !== undefined)
 }
@@ -44,8 +44,8 @@ function bytesToBinaryString(bytes: Uint8Array): string {
   ) {
     chunks.push(
       String.fromCharCode(
-        ...bytes.subarray(offset, offset + clipboardByteChunkSize)
-      )
+        ...bytes.subarray(offset, offset + clipboardByteChunkSize),
+      ),
     )
   }
 

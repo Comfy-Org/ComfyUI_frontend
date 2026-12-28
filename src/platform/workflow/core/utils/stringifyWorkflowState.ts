@@ -3,7 +3,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 export function stringifyWorkflowState(
   state: unknown,
-  site: string
+  site: string,
 ): string | undefined {
   try {
     return JSON.stringify(state)
@@ -13,7 +13,7 @@ export function stringifyWorkflowState(
       errorType: 'failure_serializing_workflow_state',
       oncePerPage: `failure_serializing_workflow_state:${site}`,
       tags: { site, outcome: 'skipped' },
-      context: { site }
+      context: { site },
     })
     return undefined
   }
@@ -22,7 +22,7 @@ export function stringifyWorkflowState(
 /** Deep-copies a serialized workflow through JSON; `undefined` when it cannot. */
 export function cloneWorkflowState(
   state: ComfyWorkflowJSON,
-  site: string
+  site: string,
 ): ComfyWorkflowJSON | undefined {
   const json = stringifyWorkflowState(state, site)
   return json === undefined

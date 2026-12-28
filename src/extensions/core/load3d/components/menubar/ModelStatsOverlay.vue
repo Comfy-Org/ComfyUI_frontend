@@ -10,10 +10,9 @@
 </template>
 
 <script setup lang="ts">
+import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 
 const { stats } = defineProps<{ stats: ModelStats }>()
 
@@ -25,14 +24,14 @@ const rows = computed(() => {
     {
       key: 'vertices',
       label: t('load3d.stats.vertices'),
-      count: stats.vertices
+      count: stats.vertices,
     },
     { key: 'edges', label: t('load3d.stats.edges'), count: stats.edges },
     {
       key: 'triangles',
       label: t('load3d.stats.triangles'),
-      count: stats.triangles
-    }
+      count: stats.triangles,
+    },
   ].map(({ count, ...row }) => ({ ...row, value: formatter.format(count) }))
 })
 </script>

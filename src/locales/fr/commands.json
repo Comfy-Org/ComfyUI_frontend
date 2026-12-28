@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "Parcourir les modèles"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Convertir les nœuds Set/Get en liens nommés"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Copier"
   },

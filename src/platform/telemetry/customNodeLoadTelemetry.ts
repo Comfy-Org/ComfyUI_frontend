@@ -30,6 +30,6 @@ export function getCustomNodeFailureSignals(value: unknown): string[] {
     'ext' in value && typeof value.ext === 'string' ? value.ext : undefined,
     'stack' in value && typeof value.stack === 'string'
       ? value.stack
-      : undefined
+      : undefined,
   ].filter((signal): signal is string => signal !== undefined)
 }

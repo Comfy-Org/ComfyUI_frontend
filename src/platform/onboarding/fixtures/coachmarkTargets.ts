@@ -37,6 +37,6 @@ export function movingTarget(nodeId = '7'): TestRectTarget {
       return () => listeners.delete(notify)
     },
     move: () => listeners.forEach((notify) => notify()),
-    listenerCount: () => listeners.size
+    listenerCount: () => listeners.size,
   }
 }

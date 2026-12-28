@@ -1,30 +1,30 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  showGraphMenuItems,
-  showNodeOptions,
-  toggleNodeOptions
-} from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { setBackendNodeText } from '@/i18n'
 import {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { setBackendNodeText } from '@/i18n'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import {
+  showGraphMenuItems,
+  showNodeOptions,
+  toggleNodeOptions,
+} from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import NodeContextMenu from './NodeContextMenu.vue'
 
@@ -36,7 +36,7 @@ describe('NodeContextMenu', () => {
   beforeEach(() => {
     useCanvasStore().canvas = fromPartial({
       canvas: document.createElement('canvas'),
-      ds: { scale: 1, offset: [0, 0] }
+      ds: { scale: 1, offset: [0, 0] },
     })
   })
 
@@ -44,12 +44,12 @@ describe('NodeContextMenu', () => {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
       skip_events: true,
-      skip_render: true
+      skip_render: true,
     })
     const node = new LGraphNode('Protected node')
     node.type = 'ProtectedNodeType'
     setBackendNodeText([
-      { name: 'ProtectedNodeType', display_name: 'Protected Display Name' }
+      { name: 'ProtectedNodeType', display_name: 'Protected Display Name' },
     ])
     node.removable = false
     node.getExtraMenuOptions = () => [
@@ -57,8 +57,8 @@ describe('NodeContextMenu', () => {
         content: 'Copier',
         callback: () => {
           node.title = 'Extension executed'
-        }
-      }
+        },
+      },
     ]
     graph.add(node)
     const canvasStore = useCanvasStore()
@@ -70,22 +70,22 @@ describe('NodeContextMenu', () => {
       legacy: false,
       locale: 'fr',
       fallbackLocale: 'en',
-      messages: { en, fr }
+      messages: { en, fr },
     })
     render(NodeContextMenu, { global: { plugins: [french] } })
 
     showNodeOptions(
-      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 })
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
     )
     await screen.findByRole('menu')
 
     expect(screen.getByRole('menu')).toHaveTextContent(
-      /^Protected Display Name/
+      /^Protected Display Name/,
     )
     expect(
       screen
         .getAllByRole('menuitem')
-        .map((item) => item.getAttribute('aria-label'))
+        .map((item) => item.getAttribute('aria-label')),
     ).toEqual([
       'Copier',
       'Convertir en sous-graphe',
@@ -100,14 +100,14 @@ describe('NodeContextMenu', () => {
       'Copier (Clipspace)',
       'Copier',
       'Dupliquer',
-      'Supprimer'
+      'Supprimer',
     ])
     expect(screen.getByRole('menuitem', { name: 'Supprimer' })).toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
     await userEvent.click(
-      screen.getAllByRole('menuitem', { name: 'Copier' })[0]
+      screen.getAllByRole('menuitem', { name: 'Copier' })[0],
     )
     expect(node.title).toBe('Extension executed')
   })
@@ -118,7 +118,7 @@ describe('NodeContextMenu', () => {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(canvasElement, graph, {
       skip_events: true,
-      skip_render: true
+      skip_render: true,
     })
     const node = new LGraphNode('Panel node')
     graph.add(node)
@@ -129,19 +129,21 @@ describe('NodeContextMenu', () => {
     await nextTick()
     render(NodeContextMenu, {
       global: {
-        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
-      }
+        plugins: [
+          createI18n({ legacy: false, locale: 'en', messages: { en } }),
+        ],
+      },
     })
 
     showNodeOptions(
-      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 })
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Properties Panel' })
+      await screen.findByRole('menuitem', { name: 'Properties Panel' }),
     )
 
     expect(
-      screen.getByText('Panel node', { selector: '.dialog-title' })
+      screen.getByText('Panel node', { selector: '.dialog-title' }),
     ).toBeVisible()
     canvas.closePanels()
     canvasElement.remove()
@@ -151,7 +153,7 @@ describe('NodeContextMenu', () => {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
       skip_events: true,
-      skip_render: true
+      skip_render: true,
     })
     const source = new LGraphNode('Source')
     source.addOutput('out', 'MODEL')
@@ -172,18 +174,18 @@ describe('NodeContextMenu', () => {
       new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
       {
         nodeId: source.id,
-        slot: { graphId: graph.id, direction: 'output', index: 0 }
-      }
+        slot: { graphId: graph.id, direction: 'output', index: 0 },
+      },
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Hide Links' })
+      await screen.findByRole('menuitem', { name: 'Hide Links' }),
     )
 
     const store = useLinkPresentationStore()
     expect(
       links.map(
-        (link) => store.getPresentation(graphScopeOf(graph), link.id)?.hidden
-      )
+        (link) => store.getPresentation(graphScopeOf(graph), link.id)?.hidden,
+      ),
     ).toEqual([true, true])
   })
 
@@ -191,7 +193,7 @@ describe('NodeContextMenu', () => {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
       skip_events: true,
-      skip_render: true
+      skip_render: true,
     })
     const source = new LGraphNode('Source')
     source.addOutput('out', 'MODEL')
@@ -213,14 +215,14 @@ describe('NodeContextMenu', () => {
         slot: {
           graphId: '00000000-0000-4000-8000-000000000000',
           direction: 'output',
-          index: 0
-        }
-      }
+          index: 0,
+        },
+      },
     )
     await screen.findByRole('menu')
 
     expect(
-      screen.queryByRole('menuitem', { name: 'Hide Links' })
+      screen.queryByRole('menuitem', { name: 'Hide Links' }),
     ).not.toBeInTheDocument()
   })
 
@@ -230,7 +232,7 @@ describe('NodeContextMenu', () => {
       bubbles: true,
       button: 2,
       clientX: 100,
-      clientY: 120
+      clientY: 120,
     })
 
     showNodeOptions(event)
@@ -243,14 +245,14 @@ describe('NodeContextMenu', () => {
     const event = new MouseEvent('click', {
       bubbles: true,
       clientX: 100,
-      clientY: 120
+      clientY: 120,
     })
 
     toggleNodeOptions(event)
 
     expect(await screen.findByRole('menu')).toBeVisible()
     expect(
-      screen.getByRole('menuitem', { name: 'contextMenu.Rename' })
+      screen.getByRole('menuitem', { name: 'contextMenu.Rename' }),
     ).toBeVisible()
   })
 
@@ -262,7 +264,7 @@ describe('NodeContextMenu', () => {
     await screen.findByRole('menu')
     await user.pointer({
       keys: '[MouseLeft>]',
-      target: screen.getByRole('button', { name: 'Graph canvas' })
+      target: screen.getByRole('button', { name: 'Graph canvas' }),
     })
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
@@ -274,7 +276,7 @@ describe('NodeContextMenu', () => {
     showGraphMenuItems(
       [{ label: 'Delete' }],
       new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
-      'LinkType'
+      'LinkType',
     )
 
     expect(await screen.findByRole('menu')).toHaveTextContent(/^LinkType/)
@@ -290,7 +292,7 @@ describe('NodeContextMenu', () => {
     await user.click(moreOptions)
 
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
   })
 
@@ -303,7 +305,7 @@ describe('NodeContextMenu', () => {
     await screen.findByRole('menu')
     await user.pointer({ keys: '[MouseRight]', target: moreOptions })
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
     await user.click(moreOptions)
 
@@ -316,7 +318,7 @@ describe('NodeContextMenu', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('region', { name: 'Canvas' })
+      target: screen.getByRole('region', { name: 'Canvas' }),
     })
     await screen.findByRole('menu')
     await user.click(screen.getByRole('button', { name: 'More options' }))
@@ -329,7 +331,7 @@ describe('NodeContextMenu', () => {
       const graph = new LGraph()
       const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
         skip_events: true,
-        skip_render: true
+        skip_render: true,
       })
       const node = new LGraphNode('Extension node')
       node.getExtraMenuOptions = () => [
@@ -337,8 +339,8 @@ describe('NodeContextMenu', () => {
           content: 'Native action',
           callback(_value, _options, _event, _menu, extra) {
             if (extra instanceof LGraphNode) extra.title = 'Legacy executed'
-          }
-        }
+          },
+        },
       ]
       graph.add(node)
       const store = useCanvasStore()
@@ -354,30 +356,30 @@ describe('NodeContextMenu', () => {
       const button = screen.getByRole('button', { name: 'More options' })
       await user.click(button)
       expect(
-        await screen.findByRole('menuitem', { name: 'Native action' })
+        await screen.findByRole('menuitem', { name: 'Native action' }),
       ).toBeVisible()
       await user.click(button)
       await waitFor(() =>
         expect(
-          screen.queryByRole('menuitem', { name: 'Native action' })
-        ).not.toBeInTheDocument()
+          screen.queryByRole('menuitem', { name: 'Native action' }),
+        ).not.toBeInTheDocument(),
       )
       await user.click(button)
       expect(
-        await screen.findByRole('menuitem', { name: 'Native action' })
+        await screen.findByRole('menuitem', { name: 'Native action' }),
       ).toBeVisible()
     })
 
     it('runs an undeclared callback with its node when chosen in the Vue menu', async () => {
       renderWithControls()
       await userEvent.click(
-        screen.getByRole('button', { name: 'More options' })
+        screen.getByRole('button', { name: 'More options' }),
       )
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'Native action' })
+        await screen.findByRole('menuitem', { name: 'Native action' }),
       )
       expect(useCanvasStore().currentGraph?.nodes[0]?.title).toBe(
-        'Legacy executed'
+        'Legacy executed',
       )
     })
 
@@ -390,13 +392,13 @@ describe('NodeContextMenu', () => {
       await nextTick()
       renderWithControls()
       await userEvent.click(
-        screen.getByRole('button', { name: 'More options' })
+        screen.getByRole('button', { name: 'More options' }),
       )
       expect(
-        await screen.findByRole('menuitem', { name: 'contextMenu.Copy' })
+        await screen.findByRole('menuitem', { name: 'contextMenu.Copy' }),
       ).toBeVisible()
       expect(
-        screen.getByRole('menuitem', { name: 'Native action' })
+        screen.getByRole('menuitem', { name: 'Native action' }),
       ).toBeVisible()
     })
 
@@ -409,10 +411,10 @@ describe('NodeContextMenu', () => {
       await nextTick()
       renderWithControls()
       await userEvent.click(
-        screen.getByRole('button', { name: 'More options' })
+        screen.getByRole('button', { name: 'More options' }),
       )
       expect(
-        await screen.findByRole('menuitem', { name: 'Native action' })
+        await screen.findByRole('menuitem', { name: 'Native action' }),
       ).toBeVisible()
     })
 
@@ -422,13 +424,13 @@ describe('NodeContextMenu', () => {
       node.getMenuOptions = () => [{ content: 'Node-owned replacement' }]
       renderWithControls()
       await userEvent.click(
-        screen.getByRole('button', { name: 'More options' })
+        screen.getByRole('button', { name: 'More options' }),
       )
       expect(
-        await screen.findByRole('menuitem', { name: 'Node-owned replacement' })
+        await screen.findByRole('menuitem', { name: 'Node-owned replacement' }),
       ).toBeVisible()
       expect(
-        screen.queryByRole('menuitem', { name: 'contextMenu.Copy' })
+        screen.queryByRole('menuitem', { name: 'contextMenu.Copy' }),
       ).not.toBeInTheDocument()
     })
 
@@ -443,17 +445,17 @@ describe('NodeContextMenu', () => {
       }
       renderWithControls()
       await userEvent.click(
-        screen.getByRole('button', { name: 'More options' })
+        screen.getByRole('button', { name: 'More options' }),
       )
       expect(
-        await screen.findByRole('menuitem', { name: 'contextMenu.Copy' })
+        await screen.findByRole('menuitem', { name: 'contextMenu.Copy' }),
       ).toBeVisible()
       expect(
-        screen.queryByRole('menuitem', { name: 'Native action' })
+        screen.queryByRole('menuitem', { name: 'Native action' }),
       ).not.toBeInTheDocument()
       expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
         surface: 'graph',
-        errorType: 'error_collecting_node_menu'
+        errorType: 'error_collecting_node_menu',
       })
     })
   })
@@ -465,8 +467,8 @@ function renderWithControls() {
       components: { NodeContextMenu },
       setup: () => ({ showNodeOptions, toggleNodeOptions }),
       template:
-        '<div role="region" aria-label="Canvas" @contextmenu="showNodeOptions($event)">Canvas</div><button @click="toggleNodeOptions($event)">More options</button><button @pointerdown.stop>Graph canvas</button><NodeContextMenu />'
+        '<div role="region" aria-label="Canvas" @contextmenu="showNodeOptions($event)">Canvas</div><button @click="toggleNodeOptions($event)">More options</button><button @pointerdown.stop>Graph canvas</button><NodeContextMenu />',
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
 }

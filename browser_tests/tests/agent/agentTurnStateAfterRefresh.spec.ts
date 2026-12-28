@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentTurnLockTest as test } from '@e2e/fixtures/agentTurnLockFixture'
+import { expect } from '@playwright/test'
 
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })
@@ -19,7 +18,7 @@ test.describe(
 
     test('keeps the turn marked as running after the page reloads', async ({
       page,
-      turnLock
+      turnLock,
     }) => {
       await page.reload()
       await expect(turnLock.panel).toBeVisible({ timeout: 30_000 })
@@ -33,7 +32,7 @@ test.describe(
 
     test('does not offer another send while the restored turn is running', async ({
       page,
-      turnLock
+      turnLock,
     }) => {
       await page.reload()
       await expect(turnLock.panel).toBeVisible({ timeout: 30_000 })
@@ -44,5 +43,5 @@ test.describe(
       expect(turnLock.postAttempts()).toBe(1)
       expect(turnLock.rejectedPosts()).toBe(0)
     })
-  }
+  },
 )

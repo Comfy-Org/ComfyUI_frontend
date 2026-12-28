@@ -1,14 +1,13 @@
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, createApp, defineComponent, ref } from 'vue'
 import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import enMessages from '@/locales/en/main.json'
-
 import { useWorkspaceMenuItems as createWorkspaceMenuItems } from '@/platform/account/composables/useWorkspaceMenuItems'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 const state = vi.hoisted(() => ({
   billingStatus: 'paid',
@@ -18,7 +17,7 @@ const state = vi.hoisted(() => ({
   planSlug: 'pro-monthly' as string | null,
   tier: null as string | null,
   shouldUseWorkspaceBilling: true,
-  isSubscriptionCancelled: false
+  isSubscriptionCancelled: false,
 }))
 
 vi.mock<unknown>(
@@ -31,19 +30,21 @@ vi.mock<unknown>(
         isCancelled: state.isSubscriptionCancelled,
         endDate: '2026-08-01T00:00:00Z',
         planSlug: state.planSlug,
-        tier: state.tier
-      }))
-    })
-  })
+        tier: state.tier,
+      })),
+    }),
+  }),
 )
 
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingRouting'),
   () => ({
     useBillingRouting: () => ({
-      shouldUseWorkspaceBilling: computed(() => state.shouldUseWorkspaceBilling)
-    })
-  })
+      shouldUseWorkspaceBilling: computed(
+        () => state.shouldUseWorkspaceBilling,
+      ),
+    }),
+  }),
 )
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
@@ -55,15 +56,15 @@ vi.mock<unknown>(import('@/platform/account/composables/useAccountUI'), () => ({
     permissions: {
       get value() {
         return {
-          canManageSubscriptionLifecycle: state.canManageSubscriptionLifecycle
+          canManageSubscriptionLifecycle: state.canManageSubscriptionLifecycle,
         }
-      }
+      },
     },
     canAccessSubscriptionFeatures: computed(
-      () => state.canAccessSubscriptionFeatures
+      () => state.canAccessSubscriptionFeatures,
     ),
-    isSubscriptionCancelled: computed(() => state.isSubscriptionCancelled)
-  })
+    isSubscriptionCancelled: computed(() => state.isSubscriptionCancelled),
+  }),
 }))
 
 vi.mock(import('@/services/dialogService'))
@@ -73,7 +74,7 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 const apps: App<Element>[] = []
 
 function useWorkspaceMenuItems(
-  messages = {}
+  messages = {},
 ): ReturnType<typeof createWorkspaceMenuItems> {
   let result: ReturnType<typeof createWorkspaceMenuItems> | undefined
   const app = createApp(
@@ -81,11 +82,11 @@ function useWorkspaceMenuItems(
       setup() {
         result = createWorkspaceMenuItems()
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(
-    createI18n({ legacy: false, locale: 'en', messages: { en: messages } })
+    createI18n({ legacy: false, locale: 'en', messages: { en: messages } }),
   )
   app.mount(document.createElement('div'))
   apps.push(app)
@@ -95,7 +96,7 @@ function useWorkspaceMenuItems(
 
 function grantDelete() {
   useBillingCapabilities().canDeleteWorkspace = computed(() =>
-    receiveServerFact('can_delete_workspace', true)
+    receiveServerFact('can_delete_workspace', true),
   )
 }
 
@@ -105,7 +106,7 @@ function denyDelete(denial: string) {
 
 function grantLeave() {
   useBillingCapabilities().canLeaveWorkspace = computed(() =>
-    receiveServerFact('can_leave_workspace', true)
+    receiveServerFact('can_leave_workspace', true),
   )
 }
 
@@ -116,7 +117,7 @@ afterEach(() => {
 describe('useWorkspaceMenuItems', () => {
   beforeEach(() => {
     useBillingCapabilities().canEditWorkspace = computed(() =>
-      receiveServerFact('can_edit_workspace', false)
+      receiveServerFact('can_edit_workspace', false),
     )
     state.billingStatus = 'paid'
 
@@ -134,16 +135,16 @@ describe('useWorkspaceMenuItems', () => {
 
     const { menuItems } = useWorkspaceMenuItems()
     const cancelItem = menuItems.value.find(
-      (item) => item.label === 'subscription.cancelPlan'
+      (item) => item.label === 'subscription.cancelPlan',
     )
 
     cancelItem?.command?.({
       originalEvent: new Event('click'),
-      item: cancelItem
+      item: cancelItem,
     })
 
     expect(useBillingDialogs().showCancelSubscriptionFlow).toHaveBeenCalledWith(
-      '2026-08-01T00:00:00Z'
+      '2026-08-01T00:00:00Z',
     )
   })
 
@@ -151,7 +152,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).not.toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -162,7 +163,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).not.toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -175,7 +176,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -189,9 +190,9 @@ describe('useWorkspaceMenuItems', () => {
       const { menuItems } = useWorkspaceMenuItems()
 
       expect(menuItems.value.map((item) => item.label)).not.toContain(
-        'subscription.cancelPlan'
+        'subscription.cancelPlan',
       )
-    }
+    },
   )
 
   it('keeps Leave when the server refuses Delete for a sales-managed plan', () => {
@@ -201,7 +202,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).toEqual([
-      'workspacePanel.menu.leaveWorkspace'
+      'workspacePanel.menu.leaveWorkspace',
     ])
   })
 
@@ -213,7 +214,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).not.toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -226,7 +227,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -239,7 +240,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -253,7 +254,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).not.toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -266,7 +267,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).not.toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -278,7 +279,7 @@ describe('useWorkspaceMenuItems', () => {
     const { menuItems } = useWorkspaceMenuItems()
 
     expect(menuItems.value.map((item) => item.label)).not.toContain(
-      'subscription.cancelPlan'
+      'subscription.cancelPlan',
     )
   })
 
@@ -288,17 +289,17 @@ describe('useWorkspaceMenuItems', () => {
 
     const { menuItems } = useWorkspaceMenuItems()
     const cancelItem = menuItems.value.find(
-      (item) => item.label === 'subscription.cancelPlan'
+      (item) => item.label === 'subscription.cancelPlan',
     )
 
     canCancel.value = false
     cancelItem?.command?.({
       originalEvent: new Event('click'),
-      item: cancelItem
+      item: cancelItem,
     })
 
     expect(
-      useBillingDialogs().showCancelSubscriptionFlow
+      useBillingDialogs().showCancelSubscriptionFlow,
     ).not.toHaveBeenCalled()
   })
 
@@ -312,7 +313,7 @@ describe('useWorkspaceMenuItems', () => {
     expect(menuItems.value.map((item) => item.label)).toEqual([
       'subscription.cancelPlan',
       'workspacePanel.menu.leaveWorkspace',
-      'workspacePanel.menu.deleteWorkspace'
+      'workspacePanel.menu.deleteWorkspace',
     ])
   })
 
@@ -324,11 +325,11 @@ describe('useWorkspaceMenuItems', () => {
     const { menuEntries } = useWorkspaceMenuItems()
 
     expect(
-      menuEntries.value.map((item) => (item.separator ? '|' : item.label))
+      menuEntries.value.map((item) => (item.separator ? '|' : item.label)),
     ).toEqual([
       'subscription.cancelPlan',
       '|',
-      'workspacePanel.menu.leaveWorkspace'
+      'workspacePanel.menu.leaveWorkspace',
     ])
   })
 
@@ -338,11 +339,11 @@ describe('useWorkspaceMenuItems', () => {
 
     const { menuItems } = useWorkspaceMenuItems(enMessages)
     const deleteItem = menuItems.value.find(
-      (item) => item.label === 'Delete Workspace'
+      (item) => item.label === 'Delete Workspace',
     )
 
     expect(deleteItem?.tooltip).toBe(
-      'You can delete this workspace after your plan ends on Aug 1, 2026.'
+      'You can delete this workspace after your plan ends on Aug 1, 2026.',
     )
   })
 })

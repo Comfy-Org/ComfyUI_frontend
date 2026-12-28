@@ -49,7 +49,7 @@ const { start: startStallTimer, stop: stopStallTimer } = useTimeoutFn(
     else emit('stalled')
   },
   STALL_MS,
-  { immediate: false }
+  { immediate: false },
 )
 
 function restartStallTimer() {

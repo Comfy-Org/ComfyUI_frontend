@@ -7,7 +7,7 @@ import {
   readdirSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -25,7 +25,7 @@ const tests = [
   { id: 'a2', file: 'a.spec.ts' },
   { id: 'b', file: 'b.spec.ts' },
   { id: 'c', file: 'c.spec.ts' },
-  { id: 'd', file: 'd.spec.ts' }
+  { id: 'd', file: 'd.spec.ts' },
 ]
 
 describe('whole-file duration sharding', () => {
@@ -34,9 +34,13 @@ describe('whole-file duration sharding', () => {
       {
         files: ['a.spec.ts', 'd.spec.ts'],
         testIds: ['a1', 'a2', 'd'],
-        estimatedMs: 3
+        estimatedMs: 3,
       },
-      { files: ['b.spec.ts', 'c.spec.ts'], testIds: ['b', 'c'], estimatedMs: 2 }
+      {
+        files: ['b.spec.ts', 'c.spec.ts'],
+        testIds: ['b', 'c'],
+        estimatedMs: 2,
+      },
     ])
   })
 
@@ -45,19 +49,19 @@ describe('whole-file duration sharding', () => {
       planShards(
         tests,
         { 'a.spec.ts': 9, 'b.spec.ts': 22, 'c.spec.ts': 7, 'd.spec.ts': 5 },
-        2
-      )
+        2,
+      ),
     ).toEqual([
       {
         files: ['b.spec.ts', 'd.spec.ts'],
         testIds: ['b', 'd'],
-        estimatedMs: 27
+        estimatedMs: 27,
       },
       {
         files: ['a.spec.ts', 'c.spec.ts'],
         testIds: ['a1', 'a2', 'c'],
-        estimatedMs: 25
-      }
+        estimatedMs: 25,
+      },
     ])
   })
 
@@ -66,19 +70,19 @@ describe('whole-file duration sharding', () => {
       planShards(
         tests,
         { 'b.spec.ts': 12, 'c.spec.ts': 7, 'deleted.spec.ts': 5 },
-        2
-      )
+        2,
+      ),
     ).toEqual([
       {
         files: ['a.spec.ts', 'd.spec.ts'],
         testIds: ['a1', 'a2', 'd'],
-        estimatedMs: 21
+        estimatedMs: 21,
       },
       {
         files: ['b.spec.ts', 'c.spec.ts'],
         testIds: ['b', 'c'],
-        estimatedMs: 19
-      }
+        estimatedMs: 19,
+      },
     ])
   })
 
@@ -87,15 +91,15 @@ describe('whole-file duration sharding', () => {
       'a.spec.ts': 5,
       'b.spec.ts': 10,
       'c.spec.ts': 10,
-      'd.spec.ts': 10
+      'd.spec.ts': 10,
     }
     const plan = planShards(tests, timings, 2)
     expect(plan.map((shard) => shard.files)).toEqual([
       ['a.spec.ts', 'c.spec.ts'],
-      ['b.spec.ts', 'd.spec.ts']
+      ['b.spec.ts', 'd.spec.ts'],
     ])
     expect(
-      planShards([...tests].reverse(), timings, 2).map((shard) => shard.files)
+      planShards([...tests].reverse(), timings, 2).map((shard) => shard.files),
     ).toEqual(plan.map((shard) => shard.files))
   })
 
@@ -105,7 +109,7 @@ describe('whole-file duration sharding', () => {
 
   it('rejects duplicate test identities rather than silently assigning them twice', () => {
     expect(() =>
-      planShards([...tests, tests[0]], { 'a.spec.ts': 9 }, 2)
+      planShards([...tests, tests[0]], { 'a.spec.ts': 9 }, 2),
     ).toThrow()
   })
 
@@ -113,9 +117,9 @@ describe('whole-file duration sharding', () => {
     'rejects a file that test-list cannot represent: %j',
     (file) => {
       expect(() =>
-        planShards([{ id: 'test', file }], { known: 1 }, 1)
+        planShards([{ id: 'test', file }], { known: 1 }, 1),
       ).toThrow()
-    }
+    },
   )
 })
 
@@ -135,47 +139,47 @@ it('uses project-specific first attempts from nested reports without counting re
                     projectName: 'cloud',
                     results: [
                       { retry: 0, duration: 10, status: 'failed' },
-                      { retry: 1, duration: 90, status: 'passed' }
-                    ]
+                      { retry: 1, duration: 90, status: 'passed' },
+                    ],
                   },
                   {
                     projectName: 'cloud',
-                    results: [{ retry: 0, duration: 30, status: 'passed' }]
+                    results: [{ retry: 0, duration: 30, status: 'passed' }],
                   },
                   {
                     projectName: 'cloud',
-                    results: [{ retry: 0, duration: 0, status: 'skipped' }]
+                    results: [{ retry: 0, duration: 0, status: 'skipped' }],
                   },
                   {
                     projectName: 'chromium',
-                    results: [{ retry: 0, duration: 500, status: 'passed' }]
-                  }
-                ]
+                    results: [{ retry: 0, duration: 500, status: 'passed' }],
+                  },
+                ],
               },
               {
                 file: 'b.spec.ts',
                 tests: [
                   {
                     projectName: 'cloud',
-                    results: [{ retry: 0, duration: 7, status: 'passed' }]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
+                    results: [{ retry: 0, duration: 7, status: 'passed' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
   }
   expect(reportTimings(report, 'cloud')).toEqual({
     'a.spec.ts': 20,
-    'b.spec.ts': 7
+    'b.spec.ts': 7,
   })
 })
 
 it.for([
   { errors: ['incomplete report'], stats: { unexpected: 0 }, suites: [] },
-  { errors: [], stats: { unexpected: 1 }, suites: [] }
+  { errors: [], stats: { unexpected: 1 }, suites: [] },
 ])('rejects unsuccessful reports: %j', (report) => {
   expect(() => reportTimings(report, 'cloud')).toThrow()
 })
@@ -198,20 +202,20 @@ function timingLoaderFixture(cloudReport: string | null) {
               tests: [
                 {
                   projectName: 'chromium',
-                  results: [{ retry: 0, duration: 37, status: 'passed' }]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    })
+                  results: [{ retry: 0, duration: 37, status: 'passed' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
   )
   if (cloudReport !== null) {
     mkdirSync(join(reports, 'playwright-report-cloud'))
     writeFileSync(
       join(reports, 'playwright-report-cloud/report.json'),
-      cloudReport
+      cloudReport,
     )
   }
   writeFileSync(
@@ -235,7 +239,7 @@ if (args[0] === 'api') {
   if (!downloaded || process.env.DOWNLOAD_EXIT_CODE === '1') process.exit(1)
 }
 `,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
   const output = join(directory, 'timings')
   return { directory, reports, output }
@@ -244,7 +248,7 @@ if (args[0] === 'api') {
 it.for([
   { cloudReport: null, downloadExitCode: '0' },
   { cloudReport: '{', downloadExitCode: '0' },
-  { cloudReport: '{', downloadExitCode: '1' }
+  { cloudReport: '{', downloadExitCode: '1' },
 ])(
   'keeps Chromium timings when the cloud report is unusable: %j',
   ({ cloudReport, downloadExitCode }) => {
@@ -254,7 +258,7 @@ it.for([
       [
         '--import',
         'tsx',
-        resolve(import.meta.dirname, 'load-playwright-timings.ts')
+        resolve(import.meta.dirname, 'load-playwright-timings.ts'),
       ],
       {
         encoding: 'utf8',
@@ -264,18 +268,18 @@ it.for([
           REPORTS: reports,
           DOWNLOAD_EXIT_CODE: downloadExitCode,
           GITHUB_REPOSITORY: 'test/repository',
-          PLAYWRIGHT_SHARD_TIMINGS_DIR: output
-        }
-      }
+          PLAYWRIGHT_SHARD_TIMINGS_DIR: output,
+        },
+      },
     )
     assert.equal(result.status, 0, result.stdout + result.stderr)
     expect(
-      JSON.parse(readFileSync(join(output, 'cloud.json'), 'utf8'))
+      JSON.parse(readFileSync(join(output, 'cloud.json'), 'utf8')),
     ).toEqual({ sourceRun: null, millisecondsPerTest: {} })
     expect(
-      JSON.parse(readFileSync(join(output, 'chromium.json'), 'utf8'))
+      JSON.parse(readFileSync(join(output, 'chromium.json'), 'utf8')),
     ).toEqual({ sourceRun: 123, millisecondsPerTest: { 'a.spec.ts': 37 } })
-  }
+  },
 )
 
 function workflowSteps(root: string, project: 'cloud' | 'chromium') {
@@ -291,28 +295,28 @@ function workflowSteps(root: string, project: 'cloud' | 'chromium') {
                 run: z.string().optional(),
                 env: z
                   .record(z.string(), z.union([z.string(), z.number()]))
-                  .optional()
-              })
+                  .optional(),
+              }),
             )
-            .default([])
-        })
-      )
+            .default([]),
+        }),
+      ),
     })
     .parse(
       parse(
-        readFileSync(join(root, '.github/workflows/ci-tests-e2e.yaml'), 'utf8')
-      )
+        readFileSync(join(root, '.github/workflows/ci-tests-e2e.yaml'), 'utf8'),
+      ),
     )
   const steps = workflow.jobs[`playwright-tests-${project}-sharded`].steps
   const plan = workflow.jobs.setup.steps.find(
-    (step) => step.name === `Plan ${project} shards by historical duration`
+    (step) => step.name === `Plan ${project} shards by historical duration`,
   )
   const run = steps.find((step) =>
-    step.name?.startsWith('Run Playwright tests')
+    step.name?.startsWith('Run Playwright tests'),
   )
   const runnable = z.object({
     run: z.string(),
-    env: z.record(z.string(), z.union([z.string(), z.number()]))
+    env: z.record(z.string(), z.union([z.string(), z.number()])),
   })
   return { plan: runnable.parse(plan), run: runnable.parse(run) }
 }
@@ -330,13 +334,13 @@ function runWorkflowPilot(project: 'cloud' | 'chromium') {
     `
 import config from ${JSON.stringify(pathToFileURL(join(root, 'playwright.config.ts')).href)}
 export default { ...config, testDir: './tests', globalSetup: undefined, globalTeardown: undefined, snapshotPathTemplate: '{testDir}/goldens/{arg}{ext}' }
-`
+`,
   )
   mkdirSync(join(directory, 'tests/goldens'), { recursive: true })
   mkdirSync(join(directory, 'playwright-shard-timings'))
   writeFileSync(
     join(directory, 'playwright-shard-timings', `${project}.json`),
-    JSON.stringify({ millisecondsPerTest: {} })
+    JSON.stringify({ millisecondsPerTest: {} }),
   )
   writeFileSync(join(directory, 'tests/goldens/stale.txt'), 'old')
   const specs = {
@@ -344,12 +348,12 @@ export default { ...config, testDir: './tests', globalSetup: undefined, globalTe
     b: `test('retry @${project}', ({}, info) => expect(info.retry).toBeGreaterThan(0))`,
     c: `test('snapshot @${project}', () => expect('new').toMatchSnapshot('stale.txt'))`,
     d: `test('pass @${project}', () => {}); test.skip('skip @${project}', () => {})`,
-    e: `test.describe('default', () => { test.describe.configure({mode: 'default'}); let state = 0; test('first @${project}', () => { state = 1 }); test('second @${project}', () => expect(state).toBe(1)) })`
+    e: `test.describe('default', () => { test.describe.configure({mode: 'default'}); let state = 0; test('first @${project}', () => { state = 1 }); test('second @${project}', () => expect(state).toBe(1)) })`,
   }
   for (const [file, body] of Object.entries(specs)) {
     writeFileSync(
       join(directory, 'tests', `${file}.spec.ts`),
-      `import { test, expect } from '@playwright/test'\n${body}\n`
+      `import { test, expect } from '@playwright/test'\n${body}\n`,
     )
   }
   const { plan, run } = workflowSteps(root, project)
@@ -373,11 +377,11 @@ export default { ...config, testDir: './tests', globalSetup: undefined, globalTe
           ...Object.fromEntries(
             Object.entries(step.env).map(([key, value]) => [
               key,
-              expand(String(value))
-            ])
+              expand(String(value)),
+            ]),
           ),
-          PLAYWRIGHT_SHARD_TOTAL: '4'
-        }
+          PLAYWRIGHT_SHARD_TOTAL: '4',
+        },
       })
       assert.equal(
         result.status,
@@ -389,28 +393,28 @@ export default { ...config, testDir: './tests', globalSetup: undefined, globalTe
                   directory,
                   'playwright-shard-plans',
                   project,
-                  `${shard}.txt`
+                  `${shard}.txt`,
                 ),
-                'utf8'
-              ).includes('snapshot @')
+                'utf8',
+              ).includes('snapshot @'),
             ),
-        result.stdout + result.stderr
+        result.stdout + result.stderr,
       )
     }
     const name = `report-${project}-${shard}.zip`
     copyFileSync(join(directory, 'blob-report', name), join(merged, name))
     manifests.push(
       JSON.parse(
-        readFileSync(join(directory, 'snapshot-updates/manifest.json'), 'utf8')
-      )
+        readFileSync(join(directory, 'snapshot-updates/manifest.json'), 'utf8'),
+      ),
     )
   }
   const blobs = readdirSync(merged)
   const lists = [1, 2, 3, 4].map((shard) =>
     readFileSync(
       join(directory, 'playwright-shard-plans', project, `${shard}.txt`),
-      'utf8'
-    )
+      'utf8',
+    ),
   )
   expect(lists.filter((list) => list.includes('d.spec.ts'))).toHaveLength(2)
   const result = spawnSync(
@@ -424,14 +428,14 @@ export default { ...config, testDir: './tests', globalSetup: undefined, globalTe
         PLAYWRIGHT_HTML_OPEN: 'never',
         PLAYWRIGHT_JSON_OUTPUT_NAME: join(
           directory,
-          'playwright-report/report.json'
-        )
-      }
-    }
+          'playwright-report/report.json',
+        ),
+      },
+    },
   )
   assert.equal(result.status, 0, result.stdout + result.stderr)
   const report: unknown = JSON.parse(
-    readFileSync(join(directory, 'playwright-report/report.json'), 'utf8')
+    readFileSync(join(directory, 'playwright-report/report.json'), 'utf8'),
   )
   return {
     blobs,
@@ -440,8 +444,8 @@ export default { ...config, testDir: './tests', globalSetup: undefined, globalTe
     html: readFileSync(join(directory, 'playwright-report/index.html'), 'utf8'),
     snapshot: readFileSync(
       join(directory, 'snapshot-updates/tests/goldens/stale.txt'),
-      'utf8'
-    )
+      'utf8',
+    ),
   }
 }
 
@@ -454,13 +458,13 @@ it.for(['cloud', 'chromium'] as const)(
       `report-${project}-1.zip`,
       `report-${project}-2.zip`,
       `report-${project}-3.zip`,
-      `report-${project}-4.zip`
+      `report-${project}-4.zip`,
     ])
     expect(result.report).toMatchObject({
-      stats: { expected: 5, flaky: 1, unexpected: 1, skipped: 1 }
+      stats: { expected: 5, flaky: 1, unexpected: 1, skipped: 1 },
     })
     expect(result.manifests.flat()).toEqual(['tests/goldens/stale.txt'])
     expect(result.snapshot).toBe('new')
     expect(result.html).toContain('<html')
-  }
+  },
 )

@@ -13,7 +13,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import {
   handledReleaseChange,
   loadedReleaseId,
-  takeReleaseKeptForReload
+  takeReleaseKeptForReload,
 } from './loadedRelease'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -29,7 +29,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   },
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 type WorkspaceDeploymentList = Awaited<
@@ -44,11 +44,12 @@ function listing(
   version: number | undefined = 3,
   production: { release_id: string; release_version: number } = {
     release_id: 'r-2',
-    release_version: 2
-  }
+    release_version: 2,
+  },
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
+    pick_required: false,
     ...(pickedDeploymentId === null
       ? {}
       : { picked_deployment_id: pickedDeploymentId }),
@@ -61,7 +62,7 @@ function listing(
         ...production,
         status: 'ready',
         can_start: false,
-        created_at: '2026-10-01T00:00:00Z'
+        created_at: '2026-10-01T00:00:00Z',
       },
       {
         deployment_id: 'dep-b3b3b3b3-0000-4000-8000-000000000003',
@@ -72,26 +73,26 @@ function listing(
         release_version: version,
         status: 'ready',
         can_start: false,
-        created_at: '2026-10-02T00:00:00Z'
-      }
-    ]
+        created_at: '2026-10-02T00:00:00Z',
+      },
+    ],
   }
 }
 
 async function bootOn(pickedDeploymentId: string | null = D2) {
   vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue(
-    listing(pickedDeploymentId)
+    listing(pickedDeploymentId),
   )
   vi.spyOn(workspaceApi, 'getReleaseUnsupportedPacks').mockResolvedValue({
     release_id: 'r-2',
-    packs: []
+    packs: [],
   })
   await useDeploymentPickStore().load()
 }
 
 async function listingMovesProductionTo(releaseId: string, version: number) {
   vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue(
-    listing(D2, 3, { release_id: releaseId, release_version: version })
+    listing(D2, 3, { release_id: releaseId, release_version: version }),
   )
   await useDeploymentPickStore().load()
 }
@@ -100,7 +101,7 @@ function reloadWhileListingSays(releaseId: string) {
   takeReleaseKeptForReload()
   useDeploymentPickStore().bootDeployment = {
     ...listing(D2).items[0],
-    release_id: releaseId
+    release_id: releaseId,
   }
 }
 
@@ -111,14 +112,14 @@ function refusal(error: unknown, status = 409) {
 const releaseChanged = refusal({
   type: 'RELEASE_CHANGED',
   message: 'The deployment moved to another release.',
-  release_id: 'r-3'
+  release_id: 'r-3',
 })
 
 describe('loadedReleaseId', () => {
   beforeEach(() => {
     distribution.isCloud = true
     Object.assign(useFeatureFlags().flags, {
-      customDeploymentsEditorEnabled: true
+      customDeploymentsEditorEnabled: true,
     })
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     sessionStorage.clear()
@@ -139,7 +140,7 @@ describe('loadedReleaseId', () => {
 
   it('names nothing with the flag off', async () => {
     Object.assign(useFeatureFlags().flags, {
-      customDeploymentsEditorEnabled: false
+      customDeploymentsEditorEnabled: false,
     })
     await bootOn()
 
@@ -194,21 +195,21 @@ describe('loadedReleaseId', () => {
     { booted: 'r-2', listed: 'r-3', loaded: 'r-3' },
     { booted: 'r-2', listed: 'r-4', loaded: 'r-4' },
     { booted: 'r-1', listed: 'r-2', loaded: 'r-3' },
-    { booted: 'r-1', listed: 'r-1', loaded: 'r-3' }
+    { booted: 'r-1', listed: 'r-1', loaded: 'r-3' },
   ])(
     'booted on $booted with the listing at r-2, after a refusal naming r-3, names $loaded when the reloaded listing says $listed',
     async ({ booted, listed, loaded }) => {
       await bootOn()
       useDeploymentPickStore().bootDeployment = {
         ...listing(D2).items[0],
-        release_id: booted
+        release_id: booted,
       }
       handledReleaseChange(releaseChanged)
 
       reloadWhileListingSays(listed)
 
       expect(loadedReleaseId()).toBe(loaded)
-    }
+    },
   )
 
   it('names the newest release after two refusals while the listing lags a release behind each time', async () => {
@@ -218,7 +219,7 @@ describe('loadedReleaseId', () => {
     expect(loadedReleaseId()).toBe('r-3')
 
     handledReleaseChange(
-      refusal({ type: 'RELEASE_CHANGED', message: '', release_id: 'r-4' })
+      refusal({ type: 'RELEASE_CHANGED', message: '', release_id: 'r-4' }),
     )
     reloadWhileListingSays('r-3')
 
@@ -231,8 +232,8 @@ describe('loadedReleaseId', () => {
       JSON.stringify({
         deploymentId: 'dep-other',
         staleReleaseIds: ['r-2'],
-        releaseId: 'r-9'
-      })
+        releaseId: 'r-9',
+      }),
     )
     takeReleaseKeptForReload()
     await bootOn()
@@ -253,7 +254,7 @@ describe('handledReleaseChange', () => {
   beforeEach(async () => {
     distribution.isCloud = true
     Object.assign(useFeatureFlags().flags, {
-      customDeploymentsEditorEnabled: true
+      customDeploymentsEditorEnabled: true,
     })
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     sessionStorage.clear()
@@ -266,15 +267,15 @@ describe('handledReleaseChange', () => {
 
     expect(
       handledReleaseChange(
-        refusal({ type: 'RELEASE_CHANGED', message: '', release_id: 'r-4' })
-      )
+        refusal({ type: 'RELEASE_CHANGED', message: '', release_id: 'r-4' }),
+      ),
     ).toBe(true)
 
     const { toasts } = useToast()
     expect(toasts).toHaveLength(1)
     expect(toasts[0]).toMatchObject({
       kind: 'info',
-      title: 'Studio Build · production now runs v4. Reload to run on it.'
+      title: 'Studio Build · production now runs v4. Reload to run on it.',
     })
     expect(toasts[0].actions.map((action) => action.label)).toEqual(['Reload'])
   })
@@ -290,7 +291,7 @@ describe('handledReleaseChange', () => {
 
     const { toasts } = useToast()
     expect(toasts[0].title).toBe(
-      'Studio Build · production now runs v3. Reload to run on it.'
+      'Studio Build · production now runs v3. Reload to run on it.',
     )
 
     toasts[0].actions[0].onClick()
@@ -298,7 +299,7 @@ describe('handledReleaseChange', () => {
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
       'Studio Build · production',
-      { reload: true }
+      { reload: true },
     )
   })
 
@@ -308,7 +309,7 @@ describe('handledReleaseChange', () => {
 
     const { toasts } = useToast()
     expect(toasts[0].title).toBe(
-      'Runs now go to a different version. Reload to run on it.'
+      'Runs now go to a different version. Reload to run on it.',
     )
 
     toasts[0].actions[0].onClick()
@@ -316,7 +317,7 @@ describe('handledReleaseChange', () => {
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
       'the new version',
-      { reload: true }
+      { reload: true },
     )
   })
 
@@ -324,17 +325,17 @@ describe('handledReleaseChange', () => {
     vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
     vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue({
       ...listing(D2),
-      pick_source: 'browser'
+      pick_source: 'browser',
     })
     await useDeploymentPickStore().load()
 
     handledReleaseChange(
-      refusal({ type: 'RELEASE_CHANGED', message: '', release_id: 'r-4' })
+      refusal({ type: 'RELEASE_CHANGED', message: '', release_id: 'r-4' }),
     )
 
     const { toasts } = useToast()
     expect(toasts[0].title).toBe(
-      'Runs now go to a different version. Reload to run on it.'
+      'Runs now go to a different version. Reload to run on it.',
     )
 
     toasts[0].actions[0].onClick()
@@ -342,7 +343,7 @@ describe('handledReleaseChange', () => {
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
       'the new version',
-      { reload: true }
+      { reload: true },
     )
   })
 
@@ -350,7 +351,7 @@ describe('handledReleaseChange', () => {
     vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
     vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue({
       ...listing(D2),
-      pick_source: 'browser'
+      pick_source: 'browser',
     })
     await useDeploymentPickStore().load()
 
@@ -358,7 +359,7 @@ describe('handledReleaseChange', () => {
 
     const { toasts } = useToast()
     expect(toasts[0].title).toBe(
-      'Runs now go to a different version. Reload to run on it.'
+      'Runs now go to a different version. Reload to run on it.',
     )
 
     toasts[0].actions[0].onClick()
@@ -366,7 +367,7 @@ describe('handledReleaseChange', () => {
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
       'the new version',
-      { reload: true }
+      { reload: true },
     )
     expect(reloadForDeploymentSwitch).toHaveBeenCalledOnce()
   })
@@ -375,7 +376,7 @@ describe('handledReleaseChange', () => {
     vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
     vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue({
       ...listing('dep-b3b3b3b3-0000-4000-8000-000000000003'),
-      pick_source: 'workspace_default'
+      pick_source: 'workspace_default',
     })
     await useDeploymentPickStore().load()
 
@@ -383,7 +384,7 @@ describe('handledReleaseChange', () => {
 
     const { toasts } = useToast()
     expect(toasts[0].title).toBe(
-      'Studio Build · staging now runs v3. Reload to run on it.'
+      'Studio Build · staging now runs v3. Reload to run on it.',
     )
 
     toasts[0].actions[0].onClick()
@@ -391,7 +392,7 @@ describe('handledReleaseChange', () => {
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
       'Studio Build · staging',
-      { reload: true }
+      { reload: true },
     )
   })
 
@@ -400,14 +401,14 @@ describe('handledReleaseChange', () => {
     delete unversioned.items[1].release_version
     vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue({
       ...unversioned,
-      pick_source: 'workspace_default'
+      pick_source: 'workspace_default',
     })
     await useDeploymentPickStore().load()
 
     handledReleaseChange(releaseChanged)
 
     expect(useToast().toasts[0].title).toBe(
-      'Studio Build · staging now runs a different version. Reload to run on it.'
+      'Studio Build · staging now runs a different version. Reload to run on it.',
     )
   })
 
@@ -424,20 +425,20 @@ describe('handledReleaseChange', () => {
       error: refusal({
         type: 'RELEASE_CHANGED',
         message: '',
-        release_id: 'r-7'
-      })
+        release_id: 'r-7',
+      }),
     },
     {
       name: 'names no release',
-      error: refusal({ type: 'RELEASE_CHANGED', message: '' })
-    }
+      error: refusal({ type: 'RELEASE_CHANGED', message: '' }),
+    },
   ])('names no deployment when the refusal $name', async ({ error }) => {
     vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
     handledReleaseChange(error)
 
     const { toasts } = useToast()
     expect(toasts[0].title).toBe(
-      'Runs now go to a different version. Reload to run on it.'
+      'Runs now go to a different version. Reload to run on it.',
     )
 
     toasts[0].actions[0].onClick()
@@ -445,13 +446,13 @@ describe('handledReleaseChange', () => {
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
       'the new version',
-      { reload: true }
+      { reload: true },
     )
   })
 
   it('keeps nothing when the refusal names no release', () => {
     expect(
-      handledReleaseChange(refusal({ type: 'RELEASE_CHANGED', message: '' }))
+      handledReleaseChange(refusal({ type: 'RELEASE_CHANGED', message: '' })),
     ).toBe(true)
 
     expect(sessionStorage.getItem(KEPT_RELEASE_KEY)).toBeNull()
@@ -461,9 +462,9 @@ describe('handledReleaseChange', () => {
     { name: 'another 409', error: refusal({ type: 'conflict', message: '' }) },
     {
       name: 'a RELEASE_CHANGED that is not a 409',
-      error: refusal({ type: 'RELEASE_CHANGED', message: '' }, 400)
+      error: refusal({ type: 'RELEASE_CHANGED', message: '' }, 400),
     },
-    { name: 'a plain error', error: new Error('offline') }
+    { name: 'a plain error', error: new Error('offline') },
   ])('leaves $name to the usual handling', ({ error }) => {
     expect(handledReleaseChange(error)).toBe(false)
 
@@ -475,7 +476,7 @@ describe('handledReleaseChange', () => {
     vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
     await listingMovesProductionTo('r-4', 4)
     handledReleaseChange(
-      refusal({ type: 'RELEASE_CHANGED', message: '', release_id: 'r-4' })
+      refusal({ type: 'RELEASE_CHANGED', message: '', release_id: 'r-4' }),
     )
 
     useToast().toasts[0].actions[0].onClick()
@@ -483,7 +484,7 @@ describe('handledReleaseChange', () => {
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
       'Studio Build · production',
-      { reload: true }
+      { reload: true },
     )
     expect(skipLeavePromptOnce).toHaveBeenCalledOnce()
     expect(reloadForDeploymentSwitch).toHaveBeenCalledOnce()

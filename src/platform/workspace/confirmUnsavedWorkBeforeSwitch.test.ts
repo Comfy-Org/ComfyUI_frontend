@@ -17,7 +17,7 @@ function unsaved(filename: string, isLoaded = true) {
   return fromPartial<ComfyWorkflow>({
     path: `workflows/${filename}.json`,
     isLoaded,
-    isModified: true
+    isModified: true,
   })
 }
 
@@ -34,7 +34,7 @@ function savedWorkflows() {
 describe('confirmUnsavedWorkBeforeSwitch', () => {
   beforeEach(() => {
     Object.assign(useWorkflowStore(), {
-      modifiedWorkflows: [portrait, closedWithoutSaving, upscale]
+      modifiedWorkflows: [portrait, closedWithoutSaving, upscale],
     })
     vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValue(true)
   })
@@ -49,14 +49,14 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
   it.for([
     {
       persist: true,
-      hint: 'Your open tabs come back after the reload either way.'
+      hint: 'Your open tabs come back after the reload either way.',
     },
-    { persist: false, hint: undefined }
+    { persist: false, hint: undefined },
   ])(
     'names where it switches to and each open unsaved workflow; keeps drafts: $persist',
     async ({ persist, hint }) => {
       useSettingStore().$patch({
-        settingValues: { 'Comfy.Workflow.Persist': persist }
+        settingValues: { 'Comfy.Workflow.Persist': persist },
       })
 
       await confirmUnsavedWorkBeforeSwitch("Studio's Build · R&D")
@@ -69,10 +69,10 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
           itemList: ['workflows/portrait.json', 'workflows/upscale.json'],
           hint,
           denyLabel: 'Switch without saving',
-          confirmLabel: 'Save and switch'
-        })
+          confirmLabel: 'Save and switch',
+        }),
       )
-    }
+    },
   )
 
   it('names a reload, not a switch, when it asks before a reload', async () => {
@@ -85,14 +85,14 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
           "Reloading the tab runs it on lora-stack-demo. These workflows have changes that aren't saved yet.",
         itemList: ['workflows/portrait.json', 'workflows/upscale.json'],
         denyLabel: 'Reload without saving',
-        confirmLabel: 'Save and reload'
-      })
+        confirmLabel: 'Save and reload',
+      }),
     )
   })
 
   it('uses the project-switch copy without a hint when switching projects', async () => {
     useSettingStore().$patch({
-      settingValues: { 'Comfy.Workflow.Persist': true }
+      settingValues: { 'Comfy.Workflow.Persist': true },
     })
 
     await confirmUnsavedWorkBeforeSwitch('Studio', { project: true })
@@ -105,8 +105,8 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
         itemList: ['workflows/portrait.json', 'workflows/upscale.json'],
         hint: undefined,
         denyLabel: 'Switch without saving',
-        confirmLabel: 'Save and switch'
-      })
+        confirmLabel: 'Save and switch',
+      }),
     )
   })
 
@@ -116,14 +116,14 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
       choice: 'Switch without saving',
       answer: false,
       goesOn: true,
-      saved: []
+      saved: [],
     },
     {
       choice: 'Save and switch',
       answer: true,
       goesOn: true,
-      saved: [portrait, upscale]
-    }
+      saved: [portrait, upscale],
+    },
   ] satisfies {
     choice: string
     answer: boolean | null
@@ -140,8 +140,8 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     { failure: 'is cancelled', save: () => Promise.resolve(false) },
     {
       failure: 'throws',
-      save: () => Promise.reject(new Error('Disk full'))
-    }
+      save: () => Promise.reject(new Error('Disk full')),
+    },
   ])('stays put and stops saving when a save $failure', async ({ save }) => {
     vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
     vi.mocked(useWorkflowService().saveWorkflow).mockImplementationOnce(save)
@@ -155,7 +155,7 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     vi.mocked(showUnsavedWorkDialog).mockReturnValueOnce(
       new Promise((resolve) => {
         answer = resolve
-      })
+      }),
     )
 
     const first = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
@@ -174,7 +174,7 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     vi.mocked(useWorkflowService().saveWorkflow).mockReturnValueOnce(
       new Promise((resolve) => {
         finishSave = resolve
-      })
+      }),
     )
 
     const first = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
@@ -202,7 +202,7 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     vi.mocked(showUnsavedWorkDialog).mockReturnValueOnce(
       new Promise((resolve) => {
         answer = resolve
-      })
+      }),
     )
 
     const asking = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
@@ -224,7 +224,7 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
   it('shows notices again when saving fails', async () => {
     vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
     vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(
-      new Error('disk full')
+      new Error('disk full'),
     )
 
     expect(await confirmUnsavedWorkBeforeSwitch('Comfy Cloud')).toBe(false)
@@ -235,11 +235,11 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     const onSaveFailed = vi.fn()
     vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
     vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(
-      new Error('disk full')
+      new Error('disk full'),
     )
 
     expect(
-      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed }),
     ).toBe(false)
     expect(onSaveFailed).toHaveBeenCalledOnce()
 
@@ -248,14 +248,14 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(false)
 
     expect(
-      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed }),
     ).toBe(false)
     expect(onSaveFailed).not.toHaveBeenCalled()
 
     vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(null)
 
     expect(
-      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed }),
     ).toBe(false)
     expect(onSaveFailed).not.toHaveBeenCalled()
   })
@@ -275,7 +275,7 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     vi.mocked(showUnsavedWorkDialog).mockReturnValueOnce(
       new Promise((resolve) => {
         answer = resolve
-      })
+      }),
     )
 
     const asking = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')

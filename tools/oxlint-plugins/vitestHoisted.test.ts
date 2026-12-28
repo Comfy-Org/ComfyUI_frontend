@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-unread-hoisted-mock-state', noUnreadHoistedMockState, {
   valid: [
     {
@@ -18,7 +18,7 @@ const state = vi.hoisted(() => ({ ready: false }))
 vi.mock(import('./api'), () => ({ fetchUser }))
 vi.doMock('./store', () => ({ useStore: () => state }))
 fetchUser.mockResolvedValue(null)
-`
+`,
     },
     {
       name: 'hoisted state read by a hoisted factory passed to vi.mock by name',
@@ -26,8 +26,8 @@ fetchUser.mockResolvedValue(null)
 const state = vi.hoisted(() => ({ fn: vi.fn() }))
 const make = vi.hoisted(() => () => ({ fn: state.fn }))
 vi.mock('./x', make)
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -37,7 +37,7 @@ const { mockSubscription } = vi.hoisted(() => ({ mockSubscription: { value: null
 vi.mock(import('./billing'))
 mockSubscription.value = { active: true }
 `,
-      errors: [{ messageId: 'unreadHoisted' }]
+      errors: [{ messageId: 'unreadHoisted' }],
     },
     {
       name: 'only the binding no factory reads',
@@ -46,7 +46,7 @@ const { onMounted, onUnmounted } = vi.hoisted(() => ({ onMounted: vi.fn(), onUnm
 vi.mock('./banner', () => ({ onMounted }))
 expect(onUnmounted).not.toHaveBeenCalled()
 `,
-      errors: [{ messageId: 'unreadHoisted' }]
-    }
-  ]
+      errors: [{ messageId: 'unreadHoisted' }],
+    },
+  ],
 })

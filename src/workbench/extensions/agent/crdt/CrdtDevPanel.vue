@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { useEventListener } from '@vueuse/core'
 import {
   computed,
@@ -10,51 +12,49 @@ import {
   ref,
   shallowRef,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
-import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
-import type { CrdtLogScope, DevEvent, DevEventKind } from './crdtLog'
-import type { CrdtLogLevel } from './crdtLogLevel'
-import { CRDT_LOG_LEVELS } from './crdtLogLevel'
+import type { AgentCrdtStatus } from './agentCrdtStatus'
 import type {
   CrdtDebugReportInput,
   ReportIdentifiers,
-  ReportSources
+  ReportSources,
 } from './crdtDebugReport'
-import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import {
   DEFAULT_REPORT_SOURCES,
-  collectCrdtDebugReport
+  collectCrdtDebugReport,
 } from './crdtDebugReport'
+import type { CrdtLogScope, DevEvent, DevEventKind } from './crdtLog'
 import {
   DEV_EVENT_KINDS,
   clearDevEvents,
   devEventReplacer,
   devEvents,
-  stringifyDevEvents
+  stringifyDevEvents,
 } from './crdtLog'
+import type { CrdtLogLevel } from './crdtLogLevel'
+import { CRDT_LOG_LEVELS } from './crdtLogLevel'
+import type { CrdtDebugSnapshot } from './crdtSnapshot'
+import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
 import type { MergeScenario, MergeSimulation } from './mergeScenarios'
 import { getMergeScenarios, runScenario } from './mergeScenarios'
 import type { MergeTraceEntry, NodeLifecycleRow } from './mergeTrace'
 import { MERGE_VOCABULARY, groupByRegister, nodeLifecycle } from './mergeTrace'
-import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
-import type { AgentCrdtStatus } from './agentCrdtStatus'
 
 /**
  * The CRDT debug instrument.
@@ -138,7 +138,7 @@ const S = {
   includeSettings: 'Settings',
   includeWorkflow: 'Workflow JSON',
   includeHint:
-    'These can carry prompts, file paths and API keys. Read the report before pasting it anywhere.'
+    'These can carry prompts, file paths and API keys. Read the report before pasting it anywhere.',
 } as const
 
 const REPORT_SOURCE_LABELS: readonly {
@@ -147,7 +147,7 @@ const REPORT_SOURCE_LABELS: readonly {
 }[] = [
   { key: 'serverLogs', label: S.includeLogs },
   { key: 'settings', label: S.includeSettings },
-  { key: 'workflow', label: S.includeWorkflow }
+  { key: 'workflow', label: S.includeWorkflow },
 ]
 
 const STATUS_ROWS = [
@@ -165,11 +165,11 @@ const STATUS_ROWS = [
         o.errored,
         o.gap,
         o.reset,
-        o.dropped
+        o.dropped,
       ].join('/')
-    }
+    },
   ],
-  ['last frame', () => status.lastFrameType ?? S.none]
+  ['last frame', () => status.lastFrameType ?? S.none],
 ] as const
 
 const SCOPES: readonly CrdtLogScope[] = ['wire', 'doc']
@@ -179,7 +179,7 @@ const VERDICT_TONE: Record<string, string> = {
   'lww-dropped': 'text-muted-foreground border-border',
   'no-op': 'text-muted-foreground border-border',
   rejected: 'text-destructive border-destructive',
-  'not-reached': 'text-muted-foreground border-border'
+  'not-reached': 'text-muted-foreground border-border',
 }
 
 // ── open/close state, persisted ───────────────────────────────────────────
@@ -250,14 +250,14 @@ watch(
     const control = value ? closeButton.value : chipButton.value
     control?.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 watch(
   closeButton,
   (button) => {
     if (open.value) button?.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 watch(tab, poll)
 
@@ -272,7 +272,7 @@ const docRows = computed<readonly (readonly [string, string])[]>(() => {
     ['nodes', `${state.nodeIds.length}: ${state.nodeIds.join(', ') || S.none}`],
     ['links', String(state.linkIds.length)],
     ['applied op ids', String(state.appliedOpIds.length)],
-    ['stamped registers', String(Object.keys(state.stamps).length)]
+    ['stamped registers', String(Object.keys(state.stamps).length)],
   ] as const
 })
 
@@ -287,8 +287,8 @@ const matchingEvents = computed<readonly DevEvent[]>(() =>
     (event) =>
       (!scopeFilter.value || event.scope === scopeFilter.value) &&
       (!levelFilter.value || event.level === levelFilter.value) &&
-      (!kindFilter.value || event.kind === kindFilter.value)
-  )
+      (!kindFilter.value || event.kind === kindFilter.value),
+  ),
 )
 
 interface LogRow {
@@ -309,7 +309,7 @@ const visibleLogRows = computed<readonly LogRow[]>(() =>
     .map((event) => {
       const detail = truncateDetail(
         stringifyDetail(event.detail),
-        MAX_RETAINED_DETAIL_CODE_POINTS
+        MAX_RETAINED_DETAIL_CODE_POINTS,
       )
       const allNodeIds = eventNodeIds(event)
       return {
@@ -317,9 +317,9 @@ const visibleLogRows = computed<readonly LogRow[]>(() =>
         detail,
         excerpt: truncateDetail(detail),
         nodeIds: allNodeIds.slice(0, MAX_NODE_ID_BUTTONS),
-        hiddenNodeIdCount: Math.max(0, allNodeIds.length - MAX_NODE_ID_BUTTONS)
+        hiddenNodeIdCount: Math.max(0, allNodeIds.length - MAX_NODE_ID_BUTTONS),
       }
-    })
+    }),
 )
 
 const level = defineModel<CrdtLogLevel>('level', { default: 'info' })
@@ -352,11 +352,11 @@ function run() {
 }
 
 const registerGroups = computed(() =>
-  simulation.value ? groupByRegister(simulation.value.entries) : []
+  simulation.value ? groupByRegister(simulation.value.entries) : [],
 )
 
 const lifecycle = computed(() =>
-  simulation.value ? nodeLifecycle(simulation.value.entries) : []
+  simulation.value ? nodeLifecycle(simulation.value.entries) : [],
 )
 
 function registerLine(entry: MergeTraceEntry): string {
@@ -405,7 +405,7 @@ async function writeClipboard(text: string): Promise<boolean> {
   if (!copied)
     reportError(new Error('Clipboard write failed'), {
       surface: 'agent',
-      errorType: 'crdt_dev_panel_clipboard_write_failed'
+      errorType: 'crdt_dev_panel_clipboard_write_failed',
     })
   return copied
 }
@@ -433,7 +433,7 @@ function flashLogCopyState(ok: boolean) {
 async function copyLog() {
   try {
     flashLogCopyState(
-      await writeClipboard(stringifyDevEvents(matchingEvents.value))
+      await writeClipboard(stringifyDevEvents(matchingEvents.value)),
     )
   } catch {
     flashLogCopyState(false)
@@ -462,13 +462,13 @@ async function copyReport() {
       mergeTrace: simulation.value?.entries,
       mediaUiDiagnostics: collectCurrentMediaUiDiagnostics(),
       sources: reportSources.value,
-      ...(reportSources.value.workflow ? serializeActiveWorkflow() : {})
+      ...(reportSources.value.workflow ? serializeActiveWorkflow() : {}),
     })
     await copyCollectedReport(report)
   } catch (error) {
     reportError(error, {
       surface: 'agent',
-      errorType: 'crdt_dev_panel_report_copy_failed'
+      errorType: 'crdt_dev_panel_report_copy_failed',
     })
     reportCopyState.value = { status: 'failed', report: null }
   }
@@ -483,13 +483,13 @@ function collectCurrentMediaUiDiagnostics() {
       nodes: collectAllNodes(rootGraph),
       getNodeOutputs: (node) => nodeOutputStore.getNodeOutputs(node),
       getNodeImageUrls: (node) => nodeOutputStore.getNodeImageUrls(node),
-      root: document
+      root: document,
     })
   } catch (error) {
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_crdt_media_ui_diagnostics_failed',
-      level: 'warning'
+      level: 'warning',
     })
     return undefined
   }
@@ -503,7 +503,7 @@ async function copyCollectedReport(report: string): Promise<void> {
   reportCopyState.value = { status: 'done' }
   reportCopyReset = setTimeout(
     () => (reportCopyState.value = { status: 'idle' }),
-    1600
+    1600,
   )
 }
 
@@ -517,7 +517,7 @@ function fallbackSnapshot(): CrdtDebugSnapshot {
     nodeIds: [],
     linkIds: [],
     appliedOpIds: [],
-    stamps: {}
+    stamps: {},
   }
 }
 
@@ -560,7 +560,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
       return [
         ...queueStore.runningTasks,
         ...queueStore.pendingTasks,
-        ...queueStore.historyTasks
+        ...queueStore.historyTasks,
       ].map((task) => task.jobId)
     }) ?? []
 
@@ -576,7 +576,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
       if (typeof counter !== 'number') return highest
       return highest === null ? counter : Math.max(highest, counter)
     },
-    null
+    null,
   )
   const activeWorkflow = read(() => useWorkflowStore().activeWorkflow)
 
@@ -598,7 +598,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
     crdtLamport,
     clientId: read(() => api.clientId ?? null),
     deployEnv: read(() => resolveDeployEnv() ?? null),
-    backendUrl: read(() => `${api.api_host}${api.api_base}`) ?? 'unknown'
+    backendUrl: read(() => `${api.api_host}${api.api_base}`) ?? 'unknown',
   }
 }
 
@@ -616,7 +616,7 @@ function restore() {
 const proxyTarget = computed(() => api.apiURL(''))
 
 const chipLabel = computed(
-  () => `CRDT ${status.connected ? 'live' : 'off'} · ${status.updatesApplied}`
+  () => `CRDT ${status.connected ? 'live' : 'off'} · ${status.updatesApplied}`,
 )
 
 function stringifyDetail(detail: unknown): string {
@@ -653,9 +653,9 @@ function eventNodeIds(event: DevEvent): string[] {
   return [
     ...new Set(
       [...added, ...removed].filter(
-        (id): id is string => typeof id === 'string'
-      )
-    )
+        (id): id is string => typeof id === 'string',
+      ),
+    ),
   ]
 }
 
@@ -691,7 +691,7 @@ function fmtTime(at: number): string {
         :class="
           cn(
             'size-1.5 rounded-full',
-            status.connected ? 'bg-success' : 'bg-destructive'
+            status.connected ? 'bg-success' : 'bg-destructive',
           )
         "
       />
@@ -747,7 +747,7 @@ function fmtTime(at: number): string {
           v-for="entry in [
             ['status', S.tabStatus],
             ['log', S.tabLog],
-            ['merge', S.tabMerge]
+            ['merge', S.tabMerge],
           ] as const"
           :key="entry[0]"
           type="button"
@@ -756,7 +756,7 @@ function fmtTime(at: number): string {
               'flex-1 cursor-pointer px-2 py-1 transition-colors',
               tab === entry[0]
                 ? 'border-b-2 border-primary text-foreground'
-                : 'text-muted-foreground hover:text-foreground'
+                : 'text-muted-foreground hover:text-foreground',
             )
           "
           :data-testid="`crdt-dev-panel-tab-${entry[0]}`"
@@ -887,7 +887,7 @@ function fmtTime(at: number): string {
                       cn(
                         'rounded-sm border px-1',
                         row.event.level === 'warn' &&
-                          'border-destructive text-destructive'
+                          'border-destructive text-destructive',
                       )
                     "
                     >{{ row.event.scope }}</span
@@ -989,7 +989,7 @@ function fmtTime(at: number): string {
                     :class="
                       cn(
                         'ml-auto rounded-sm border px-1',
-                        VERDICT_TONE[entry.verdict.kind]
+                        VERDICT_TONE[entry.verdict.kind],
                       )
                     "
                     >{{ verdictLabel(entry) }}</span
@@ -1094,7 +1094,7 @@ function fmtTime(at: number): string {
                 'flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 transition-colors',
                 reportSources[source.key]
                   ? 'border-primary text-foreground'
-                  : 'border-border text-muted-foreground'
+                  : 'border-border text-muted-foreground',
               )
             "
             :data-testid="`crdt-dev-panel-include-${String(source.key)}`"
@@ -1107,7 +1107,7 @@ function fmtTime(at: number): string {
                   'size-3',
                   reportSources[source.key]
                     ? 'icon-[lucide--check]'
-                    : 'icon-[lucide--minus] opacity-50'
+                    : 'icon-[lucide--minus] opacity-50',
                 )
               "
             />

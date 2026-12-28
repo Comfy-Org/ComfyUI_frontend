@@ -27,7 +27,7 @@ function setup() {
     isBusy: () => busy.value,
     submitDraft,
     sendItem,
-    deferCapture: deferred
+    deferCapture: deferred,
   })
   return {
     busy,
@@ -36,7 +36,7 @@ function setup() {
     submitDraft,
     ...queueApi,
     queue: useAgentPromptQueueStore(),
-    composer: useAgentComposerStore()
+    composer: useAgentComposerStore(),
   }
 }
 
@@ -48,7 +48,7 @@ describe('useAgentPromptQueue', () => {
       handleComposerSend,
       settleActiveAndPump,
       composer,
-      queue
+      queue,
     } = setup()
     composer.setText('one')
     handleComposerSend('one', [])
@@ -61,7 +61,7 @@ describe('useAgentPromptQueue', () => {
     expect(queue.items.map((item) => item.text)).toEqual([
       'one',
       'two',
-      'three'
+      'three',
     ])
     expect(composer.draft).toBe('')
 
@@ -83,7 +83,7 @@ describe('useAgentPromptQueue', () => {
       handleComposerSend,
       settleActiveAndPump,
       composer,
-      queue
+      queue,
     } = setup()
     composer.setText('one')
     handleComposerSend('one', [])
@@ -107,7 +107,7 @@ describe('useAgentPromptQueue', () => {
     expect(composer.draft).toBe('unsent')
     expect(queue.items.map((item) => item.text)).toEqual([
       'three',
-      'two revised'
+      'two revised',
     ])
 
     busy.value = false
@@ -124,9 +124,9 @@ describe('useAgentPromptQueue', () => {
         error: {
           message: "You're out of credits.",
           type: 'PAYMENT_REQUIRED',
-          reason: 'no_funds'
-        }
-      })
+          reason: 'no_funds',
+        },
+      }),
     )
     submitDraft.mockImplementationOnce(() => Promise.reject(refusal))
     composer.setText('one')
@@ -142,8 +142,8 @@ describe('useAgentPromptQueue', () => {
         status: 402,
         operation: undefined,
         reason: 'no_funds',
-        reattached: undefined
-      }
+        reattached: undefined,
+      },
     })
   })
 
@@ -158,7 +158,7 @@ describe('useAgentPromptQueue', () => {
     expect(queue.count).toBe(0)
     expect(reportError).toHaveBeenCalledWith(failure, {
       surface: 'agent',
-      errorType: 'agent_send_message_failed'
+      errorType: 'agent_send_message_failed',
     })
   })
 
@@ -184,7 +184,7 @@ describe('useAgentPromptQueue', () => {
       handleComposerSend,
       settleActiveAndPump,
       composer,
-      queue
+      queue,
     } = setup()
     composer.setText('one')
     handleComposerSend('one', [])
@@ -215,7 +215,7 @@ describe('useAgentPromptQueue', () => {
         if (item.text !== 'two') return
         return new Promise<boolean>((resolve) => (finishTwo = resolve))
       },
-      deferCapture: vi.fn()
+      deferCapture: vi.fn(),
     })
     const composer = useAgentComposerStore()
     composer.setText('one')
@@ -242,13 +242,13 @@ describe('useAgentPromptQueue', () => {
       () =>
         new Promise<boolean | 'deferred'>((resolve) => {
           resolveAdmission = resolve
-        })
+        }),
     )
     const { handleComposerSend, settleActiveAndPump } = useAgentPromptQueue({
       isBusy: () => busy,
       submitDraft: vi.fn(),
       sendItem,
-      deferCapture: vi.fn()
+      deferCapture: vi.fn(),
     })
     const composer = useAgentComposerStore()
     const queue = useAgentPromptQueueStore()

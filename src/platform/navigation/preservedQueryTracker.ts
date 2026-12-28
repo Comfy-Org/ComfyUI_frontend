@@ -3,7 +3,7 @@ import type { LocationQuery, Router } from 'vue-router'
 import {
   capturePreservedQuery,
   clearPreservedQuery,
-  hydratePreservedQuery
+  hydratePreservedQuery,
 } from '@/platform/navigation/preservedQueryManager'
 
 export interface PreservedQueryDefinition {
@@ -38,7 +38,7 @@ export interface PreservedQueryDefinition {
 function withAmbiguityMarked(
   query: LocationQuery,
   keys: string[],
-  markEmpty: boolean
+  markEmpty: boolean,
 ): LocationQuery {
   const result = { ...query }
   for (const key of keys) {
@@ -59,7 +59,7 @@ function hasValue(value: LocationQuery[string] | undefined): boolean {
 
 export const installPreservedQueryTracker = (
   router: Router,
-  definitions: PreservedQueryDefinition[]
+  definitions: PreservedQueryDefinition[],
 ) => {
   router.beforeEach((to) => {
     const queryKeys = new Set(Object.keys(to.query))
@@ -72,7 +72,7 @@ export const installPreservedQueryTracker = (
         requiredKey,
         stripAfterCapture,
         rejectRepeated,
-        markEmpty
+        markEmpty,
       }) => {
         hydratePreservedQuery(namespace)
         const presentKeys = keys.filter((key) => queryKeys.has(key))
@@ -92,12 +92,12 @@ export const installPreservedQueryTracker = (
           return
         }
         capturePreservedQuery(namespace, captureQuery, keys, {
-          merge: stripAfterCapture
+          merge: stripAfterCapture,
         })
         if (stripAfterCapture) {
           presentKeys.forEach((key) => keysToStrip.add(key))
         }
-      }
+      },
     )
 
     if (keysToStrip.size === 0) return

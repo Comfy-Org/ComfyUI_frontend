@@ -13,5 +13,5 @@ export const cameraInfoExtension: ComfyExtension = {
     node.setSize([Math.max(oldWidth, 360), Math.max(oldHeight, 480)])
 
     await nextTick()
-  }
+  },
 }

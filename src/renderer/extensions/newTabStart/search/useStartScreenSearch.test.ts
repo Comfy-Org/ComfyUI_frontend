@@ -13,7 +13,7 @@ const template = (name: string, title: string, extra = {}) => ({
   mediaType: 'image',
   mediaSubtype: 'webp',
   sourceModule: 'default',
-  ...extra
+  ...extra,
 })
 
 const recent = (path: string, editedAt = 0): RecentRow => ({
@@ -23,21 +23,21 @@ const recent = (path: string, editedAt = 0): RecentRow => ({
   editedAt,
   open: false,
   unsaved: false,
-  workflow: {} as RecentRow['workflow']
+  workflow: {} as RecentRow['workflow'],
 })
 
 function setup({
   recentRows = ref<RecentRow[]>([]),
   canAskAgent = true,
-  active = ref(true)
+  active = ref(true),
 } = {}) {
   const query = ref('')
   const search = effectScope().run(() =>
     useStartScreenSearch(query, {
       recentRows,
       canAskAgent: ref(canAskAgent),
-      active
-    })
+      active,
+    }),
   )!
   return { query, search }
 }
@@ -49,8 +49,8 @@ beforeEach(() => {
     enhancedTemplates: [
       template('flux_street', 'Street photo with Flux'),
       template('wan_video', 'Wan video'),
-      template('street_app', 'Street app', { isApp: true })
-    ]
+      template('street_app', 'Street app', { isApp: true }),
+    ],
   })
   vi.mocked(store.loadWorkflowTemplates).mockResolvedValue(undefined)
 })
@@ -62,13 +62,13 @@ describe('useStartScreenSearch', () => {
     const active = ref(false)
     const { query, search } = setup({
       recentRows: ref([recent('workflows/street-night.json')]),
-      active
+      active,
     })
     expect(store.loadWorkflowTemplates).not.toHaveBeenCalled()
 
     active.value = true
     await vi.waitFor(() =>
-      expect(store.loadWorkflowTemplates).toHaveBeenCalledOnce()
+      expect(store.loadWorkflowTemplates).toHaveBeenCalledOnce(),
     )
     await new Promise((resolve) => setTimeout(resolve))
 
@@ -78,7 +78,7 @@ describe('useStartScreenSearch', () => {
     expect(search.isPending.value).toBe(false)
     expect(search.isShown.value).toBe(true)
     expect(search.results.value.targets.map((target) => target.kind)).toEqual(
-      expect.arrayContaining(['recent', 'agent'])
+      expect.arrayContaining(['recent', 'agent']),
     )
   })
 
@@ -92,10 +92,10 @@ describe('useStartScreenSearch', () => {
     await nextTick()
 
     expect(search.results.value.recent.map((row) => row.path)).toEqual([
-      'workflows/street-night.json'
+      'workflows/street-night.json',
     ])
     expect(search.results.value.templates.map((t) => t.name)).toEqual([
-      'flux_street'
+      'flux_street',
     ])
     expect(search.results.value.targets.at(-1)).toEqual({ kind: 'agent' })
 
@@ -119,7 +119,7 @@ describe('useStartScreenSearch', () => {
     await nextTick()
     expect(search.activeTarget.value).toMatchObject({
       kind: 'template',
-      template: { name: 'wan_video' }
+      template: { name: 'wan_video' },
     })
   })
 })
@@ -130,7 +130,7 @@ describe('useSteadyLoading', () => {
     const isLoading = ref(loading)
     const scope = effectScope()
     const shown = scope.run(() =>
-      useSteadyLoading(isLoading, { delayMs: 150, minVisibleMs: 200 })
+      useSteadyLoading(isLoading, { delayMs: 150, minVisibleMs: 200 }),
     )!
     return { isLoading, shown, stop: () => scope.stop() }
   }

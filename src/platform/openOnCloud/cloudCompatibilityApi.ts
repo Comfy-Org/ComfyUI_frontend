@@ -2,41 +2,41 @@ import {
   awaitWithAbort,
   combineAbortSignals,
   createTimeoutSignal,
-  throwIfAborted
+  throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type {
   CloudWorkflowCompatibility,
-  CompatibilityModel
+  CompatibilityModel,
 } from '@comfyorg/ingest-types'
 import { zCheckCloudCompatibilityResponse } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   ExecutableLGraphNode,
   ExecutionId,
-  LGraph
+  LGraph,
 } from '@/lib/litegraph/src/litegraph'
 import {
   ExecutableNodeDTO,
   isComboWidget,
-  LGraphEventMode
+  LGraphEventMode,
 } from '@/lib/litegraph/src/litegraph'
-import { useApp } from '@/scripts/appInstance'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useModelStore } from '@/stores/modelStore'
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingModelScan'
-import { matchesWidgetName } from '@/utils/widgetBinding'
 import type {
   CloudCheckFailureReason,
   CloudWorkflowBlocker,
   CloudWorkflowCheckResult,
-  UncheckedModelInput
+  UncheckedModelInput,
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { trustedCloudHandoffOrigin } from '@/platform/openOnCloud/localHandoffProtocol'
+import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingModelScan'
+import { useApp } from '@/scripts/appInstance'
+import { useModelStore } from '@/stores/modelStore'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { matchesWidgetName } from '@/utils/widgetBinding'
 
 const LINKED = Symbol('linked')
 
@@ -62,7 +62,7 @@ function executableNodes(graph: LGraph): ExecutableLGraphNode[] {
     for (const inner of dto.getInnerNodes()) byId.set(inner.id, inner)
   }
   return [...byId.values()].filter(
-    (node) => !node.isVirtualNode && !isSkippedByExecution(node.mode)
+    (node) => !node.isVirtualNode && !isSkippedByExecution(node.mode),
   )
 }
 
@@ -73,10 +73,10 @@ function nodeType(node: ExecutableLGraphNode): string {
 
 function nodeInputs(node: ExecutableLGraphNode): Record<string, unknown> {
   const widgets = (node.widgets ?? []).filter(
-    (widget) => widget.name && widget.options.serialize !== false
+    (widget) => widget.name && widget.options.serialize !== false,
   )
   const inputs: Record<string, unknown> = Object.fromEntries(
-    widgets.map((widget) => [widget.name, widget.value])
+    widgets.map((widget) => [widget.name, widget.value]),
   )
   for (const [slot, input] of node.inputs.entries()) {
     const resolved = node.resolveInput(slot)
@@ -90,7 +90,7 @@ function nodeInputs(node: ExecutableLGraphNode): Record<string, unknown> {
 
 function pickerInputs(node: ExecutableLGraphNode): Map<string, IBaseWidget> {
   const widgets = (node.widgets ?? []).filter((widget) =>
-    PICKER_WIDGET_TYPES.has(widget.type)
+    PICKER_WIDGET_TYPES.has(widget.type),
   )
   return new Map(widgets.map((widget) => [widget.name, widget]))
 }
@@ -105,7 +105,7 @@ function isPossibleLinkedModel(widget: IBaseWidget | undefined): boolean {
     values.every(
       (option) =>
         typeof option === 'number' ||
-        (typeof option === 'string' && !isModelFileName(option))
+        (typeof option === 'string' && !isModelFileName(option)),
     )
   )
 }
@@ -119,7 +119,7 @@ function hasUnreadableModels(node: ExecutableLGraphNode): boolean {
       ? Object.values(values)
       : []
   return saved.some(
-    (value) => typeof value === 'string' && isModelFileName(value)
+    (value) => typeof value === 'string' && isModelFileName(value),
   )
 }
 
@@ -128,7 +128,7 @@ function checkedNodes(graph: LGraph): CheckedNode[] {
     class_type: nodeType(node),
     inputs: nodeInputs(node),
     pickerInputs: pickerInputs(node),
-    hasUnreadableModels: hasUnreadableModels(node)
+    hasUnreadableModels: hasUnreadableModels(node),
   }))
 }
 
@@ -155,7 +155,7 @@ async function localModelFolders(): Promise<Map<string, string | null>> {
         model.file_name,
         known === undefined || known === folder.directory
           ? folder.directory
-          : null
+          : null,
       )
     }
   }
@@ -164,7 +164,7 @@ async function localModelFolders(): Promise<Map<string, string | null>> {
 
 function loaderFolders(
   loaderInputs: [folder: string, key: string | RegExp][],
-  input: string
+  input: string,
 ): string[] {
   return loaderInputs
     .filter(([, key]) => matchesWidgetName(input, key))
@@ -181,7 +181,7 @@ type ModelScan = {
 
 function markUnchecked(
   scan: ModelScan,
-  { nodeType, input }: UncheckedModelInput
+  { nodeType, input }: UncheckedModelInput,
 ) {
   scan.unchecked.set(JSON.stringify([nodeType, input]), { nodeType, input })
 }
@@ -189,7 +189,7 @@ function markUnchecked(
 function scanNode(
   node: CheckedNode,
   loaderInputs: [folder: string, key: string | RegExp][],
-  scan: ModelScan
+  scan: ModelScan,
 ) {
   for (const [input, value] of Object.entries(node.inputs)) {
     const folders = loaderFolders(loaderInputs, input)
@@ -238,7 +238,7 @@ async function collectModels(nodes: CheckedNode[]): Promise<CollectedModels> {
     models.set(JSON.stringify([model.folder, model.name]), model)
   return {
     models: [...models.values()],
-    unchecked: [...scan.unchecked.values()]
+    unchecked: [...scan.unchecked.values()],
   }
 }
 
@@ -249,14 +249,14 @@ async function compatibilityAuth(expectedWorkspaceId?: string) {
     return {
       ok: true,
       headers: await authStore.getAuthHeader(),
-      workspaceId: undefined
+      workspaceId: undefined,
     } as const
 
   const { isApiKeyLogin, isLoggedIn } = useCurrentUser()
   const requireWorkspace =
     !!expectedWorkspaceId || (isLoggedIn.value && !isApiKeyLogin.value)
   const { headers, workspaceId } = await authStore.getWorkspaceAuthContext({
-    requireWorkspace
+    requireWorkspace,
   })
   if (expectedWorkspaceId && workspaceId !== expectedWorkspaceId)
     return { ok: false } as const
@@ -268,7 +268,7 @@ async function compatibilityAuth(expectedWorkspaceId?: string) {
   return {
     ok: true,
     headers,
-    workspaceId: headers ? workspaceId : undefined
+    workspaceId: headers ? workspaceId : undefined,
   } as const
 }
 
@@ -281,7 +281,7 @@ type CompatibilityAnswer = {
 
 async function readJson(
   response: Response,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<unknown> {
   try {
     return await response.json()
@@ -309,7 +309,7 @@ const statusReasons: Partial<Record<number, CloudCheckFailureReason>> = {
   403: 'workspace',
   408: 'busy',
   413: 'tooBig',
-  429: 'busy'
+  429: 'busy',
 }
 
 function badRequestReason(body: unknown): CloudCheckFailureReason {
@@ -329,7 +329,7 @@ const bodyReasons: Partial<
 
 async function refusalReason(
   response: Response,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<CloudCheckFailureReason> {
   const { status } = response
   if (status >= 500) return 'busy'
@@ -345,35 +345,35 @@ type CompatibilityCredential = Extract<
 
 async function authorize(
   workspaceId: string | undefined,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<CompatibilityCredential | CheckFailure> {
   const auth = await awaitWithAbort(
     compatibilityAuth(workspaceId).catch(
-      (cause: unknown) => ({ ok: false, cause }) as const
+      (cause: unknown) => ({ ok: false, cause }) as const,
     ),
-    signal
+    signal,
   )
   throwIfAborted(signal)
   if (auth.ok) return auth
   if ('cause' in auth) return giveUp(authFailureReason(auth.cause), auth.cause)
   return giveUp(
     navigator.onLine ? 'workspace' : 'unreachable',
-    new Error('Workspace authorization unavailable')
+    new Error('Workspace authorization unavailable'),
   )
 }
 
 async function readAnswer(
   response: Response,
   signal: AbortSignal,
-  workspaceId: string | undefined
+  workspaceId: string | undefined,
 ): Promise<CompatibilityAnswer | CheckFailure> {
   if (!response.ok)
     return giveUp(
       await refusalReason(response, signal),
-      new Error(`Cloud compatibility returned ${response.status}`)
+      new Error(`Cloud compatibility returned ${response.status}`),
     )
   const parsed = zCheckCloudCompatibilityResponse.safeParse(
-    await readJson(response, signal)
+    await readJson(response, signal),
   )
   if (!parsed.success) return giveUp('outdated', parsed.error)
   return { cloud: parsed.data.cloud, workspaceId }
@@ -386,7 +386,7 @@ function isCheckFailure(value: object): value is CheckFailure {
 async function requestCompatibility(
   nodeTypes: string[],
   models: CompatibilityModel[],
-  { workspaceId, signal }: { workspaceId?: string; signal?: AbortSignal } = {}
+  { workspaceId, signal }: { workspaceId?: string; signal?: AbortSignal } = {},
 ): Promise<CompatibilityAnswer | CheckFailure | null> {
   const timeout = createTimeoutSignal(10_000)
   const requestSignal = signal
@@ -402,9 +402,12 @@ async function requestCompatibility(
     const response = await fetch(new URL('/api/cloud/compatibility', origin), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth.headers },
-      body: JSON.stringify({ node_types: nodeTypes, models }),
+      body: JSON.stringify({
+        node_types: nodeTypes,
+        models: models.map(({ folder, name }) => ({ folder, name })),
+      }),
       redirect: 'error',
-      signal: requestSignal
+      signal: requestSignal,
     })
     return await readAnswer(response, requestSignal, auth.workspaceId)
   } catch (error) {
@@ -416,11 +419,11 @@ async function requestCompatibility(
 export async function readCloudMissingModels(
   models: CompatibilityModel[],
   workspaceId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ) {
   const verdict = await requestCompatibility([], models, {
     workspaceId,
-    signal
+    signal,
   })
   return verdict && 'cloud' in verdict
     ? (verdict.cloud.missing_models ?? null)
@@ -430,7 +433,7 @@ export async function readCloudMissingModels(
 function giveUp(reason: CloudCheckFailureReason, cause: unknown): CheckFailure {
   reportError(cause, {
     errorType: 'failure_checking_cloud_compatibility',
-    surface: 'platform'
+    surface: 'platform',
   })
   return { kind: 'checkFailed', reason }
 }
@@ -439,20 +442,30 @@ function workflowVerdict(
   verdict: CloudWorkflowCompatibility,
   requireModelVerdict: boolean,
   unchecked: UncheckedModelInput[],
-  workspaceId?: string
+  workspaceId?: string,
 ): CloudWorkflowCheckResult {
   const { missing_node_types: nodePacks, missing_models: models } = verdict
+  if (
+    !nodePacks.length &&
+    models?.some(({ requires_deployment }) => requires_deployment === undefined)
+  )
+    return giveUp(
+      'busy',
+      new Error(
+        'Cloud compatibility omitted missing model deployment guidance',
+      ),
+    )
   if (nodePacks.length || models?.length)
     return { kind: 'missing', gaps: { nodePacks, models: models ?? [] } }
   if (requireModelVerdict && models === undefined)
     return giveUp(
       'outdated',
-      new Error('Cloud compatibility omitted the model verdict')
+      new Error('Cloud compatibility omitted the model verdict'),
     )
   return {
     kind: 'canOpen',
     ...(workspaceId && { workspaceId }),
-    ...(unchecked.length > 0 && { uncheckedInputs: unchecked })
+    ...(unchecked.length > 0 && { uncheckedInputs: unchecked }),
   }
 }
 
@@ -464,7 +477,7 @@ export interface ConfirmedWorkspaceModels {
 /** Resolves null when no verdict is available. */
 export async function checkCloudCompatibility(
   confirmedUploads?: ConfirmedWorkspaceModels,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<CloudWorkflowCheckResult> {
   try {
     throwIfAborted(signal)
@@ -474,25 +487,25 @@ export async function checkCloudCompatibility(
     if (unreadableLoader)
       return {
         kind: 'unreadableModelLoader',
-        nodeType: unreadableLoader.class_type
+        nodeType: unreadableLoader.class_type,
       }
     const { models, unchecked } = await awaitWithAbort(
       collectModels(nodes),
-      signal
+      signal,
     )
     throwIfAborted(signal)
     const nodeTypes = [...new Set(nodes.map((node) => node.class_type))]
     const workspaceId = confirmedUploads?.models.some((uploaded) =>
       models.some(
         ({ folder, name }) =>
-          folder === uploaded.folder && name === uploaded.name
-      )
+          folder === uploaded.folder && name === uploaded.name,
+      ),
     )
       ? confirmedUploads.workspaceId
       : undefined
     const verdict = await requestCompatibility(nodeTypes, models, {
       workspaceId,
-      signal
+      signal,
     })
     if (!verdict || !('cloud' in verdict)) return verdict
     const requireModelVerdict =
@@ -503,7 +516,7 @@ export async function checkCloudCompatibility(
       verdict.cloud,
       requireModelVerdict,
       unchecked,
-      verdict.workspaceId
+      verdict.workspaceId,
     )
   } catch (error) {
     if (signal?.aborted) return null

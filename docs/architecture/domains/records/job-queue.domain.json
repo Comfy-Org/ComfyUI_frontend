@@ -106,7 +106,7 @@
       ]
     }
   ],
-  "adrs": ["docs/adr/QUEUE-0057-job-models-and-application-coordination.md"],
+  "adrs": ["docs/adr/QUEUE-job-models-and-application-coordination.md"],
   "compatibilityPromises": [
     "Package job modules depend only on package contracts. App consumers use package export subpaths, while caching and graph effects remain in app integration.",
     "Pinia store IDs, settings IDs, command IDs, telemetry names, sidebar registration, and extension-facing app.queuePrompt overloads retain their behavior.",

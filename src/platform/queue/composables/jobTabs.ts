@@ -5,18 +5,18 @@ export const jobTabLabelKeys: Record<JobTab, string> = {
   All: 'g.all',
   Completed: 'g.completed',
   OnHold: 'queue.onHold',
-  Failed: 'g.failed'
+  Failed: 'g.failed',
 }
 
 export function getVisibleJobTabs({
   hasFailedJobs,
-  hasHeldJobs = false
+  hasHeldJobs = false,
 }: {
   hasFailedJobs: boolean
   hasHeldJobs?: boolean
 }): readonly JobTab[] {
   return jobTabs.filter(
     (tab) =>
-      (hasFailedJobs || tab !== 'Failed') && (hasHeldJobs || tab !== 'OnHold')
+      (hasFailedJobs || tab !== 'Failed') && (hasHeldJobs || tab !== 'OnHold'),
   )
 }

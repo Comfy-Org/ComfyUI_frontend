@@ -1,5 +1,4 @@
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
-
 import workflow from '@e2e/assets/subgraphs/subgraph-with-two-save-image-links.json' with { type: 'json' }
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 
@@ -8,13 +7,13 @@ export const DEFINITION = workflow.definitions.subgraphs[0]
 export const CATALOG: WidgetCatalog = {
   types: {
     LoadImage: { widget_order: ['image', 'upload'] },
-    SaveImage: { widget_order: ['filename_prefix'] }
-  }
+    SaveImage: { widget_order: ['filename_prefix'] },
+  },
 }
 
 export const NODE_DEFS = {
   LoadImage: agentReplayNodeDefs.LoadImage,
-  SaveImage: agentReplayNodeDefs.SaveImage
+  SaveImage: agentReplayNodeDefs.SaveImage,
 }
 
 export function savedWorkflow(linkFormat: 'object' | 'array' | 'mixed') {
@@ -26,12 +25,12 @@ export function savedWorkflow(linkFormat: 'object' | 'array' | 'mixed') {
           link.origin_slot,
           link.target_id,
           link.target_slot,
-          link.type
+          link.type,
         ]
-      : link
+      : link,
   )
   return {
     ...workflow,
-    definitions: { subgraphs: [{ ...DEFINITION, links }] }
+    definitions: { subgraphs: [{ ...DEFINITION, links }] },
   }
 }

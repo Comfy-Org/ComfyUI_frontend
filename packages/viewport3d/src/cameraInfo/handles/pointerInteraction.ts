@@ -90,7 +90,7 @@ export class PointerInteraction<T extends string> {
       this.freeDrag = {
         pointerId: event.pointerId,
         lastX: event.clientX,
-        lastY: event.clientY
+        lastY: event.clientY,
       }
     } else {
       return
@@ -109,7 +109,7 @@ export class PointerInteraction<T extends string> {
       this.freeDrag.lastY = event.clientY
       this.pendingRotation = {
         dx: (this.pendingRotation?.dx ?? 0) + dx,
-        dy: (this.pendingRotation?.dy ?? 0) + dy
+        dy: (this.pendingRotation?.dy ?? 0) + dy,
       }
       this.scheduleInputFrame()
       return
@@ -118,7 +118,7 @@ export class PointerInteraction<T extends string> {
     if (!this.handleDrag) {
       this.pendingHoverPointer = {
         clientX: event.clientX,
-        clientY: event.clientY
+        clientY: event.clientY,
       }
       this.scheduleInputFrame()
       return

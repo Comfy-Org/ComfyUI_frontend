@@ -1,6 +1,7 @@
-import { isCloud } from '@/platform/distribution/types'
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { isCloud } from '@/platform/distribution/types'
 
 const REPLAY_KEY = 'Comfy.OnboardingReplay'
 
@@ -12,11 +13,11 @@ interface ReplayRequest {
 
 function reportStorageError(
   error: unknown,
-  operation: 'writing' | 'reading' | 'clearing'
+  operation: 'writing' | 'reading' | 'clearing',
 ) {
   reportError(error, {
     surface: 'platform',
-    errorType: `error_${operation}_onboarding_replay_request`
+    errorType: `error_${operation}_onboarding_replay_request`,
   })
 }
 
@@ -40,7 +41,7 @@ function writeReplayRequest(request: ReplayRequest): boolean {
 }
 
 function readReplayRequest(
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): ReplayRequest | undefined {
   if (ownerId === undefined) return
   try {
@@ -59,7 +60,7 @@ function readReplayRequest(
 
 function consumeReplayRequest(
   gate: 'survey' | 'firstRun',
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): void {
   const request = readReplayRequest(ownerId)
   if (!request) return
@@ -83,18 +84,18 @@ export function restoreSurveyReplayRequest(ownerId: string | undefined): void {
   writeReplayRequest({
     ownerId: current.ownerId,
     survey: true,
-    firstRun: current.firstRun
+    firstRun: current.firstRun,
   })
 }
 
 export function isFirstRunReplayRequested(
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): boolean {
   return readReplayRequest(ownerId)?.firstRun === true
 }
 
 export function consumeFirstRunReplayRequest(
-  ownerId: string | undefined
+  ownerId: string | undefined,
 ): void {
   consumeReplayRequest('firstRun', ownerId)
 }
@@ -105,7 +106,7 @@ export function requestOnboardingReplay(ownerId: string | undefined): boolean {
   return writeReplayRequest({
     ownerId,
     survey: true,
-    firstRun: true
+    firstRun: true,
   })
 }
 

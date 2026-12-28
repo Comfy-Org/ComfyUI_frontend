@@ -26,7 +26,7 @@ function recordingStub(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     clearRect: record('clearRect'),
     beginPath: record('beginPath'),
     rect: record('rect'),
-    clip: record('clip')
+    clip: record('clip'),
   } as unknown as CanvasRenderingContext2D
 }
 
@@ -36,7 +36,7 @@ beforeEach(() => {
   calls.length = 0
   HTMLCanvasElement.prototype.getContext = function (
     this: HTMLCanvasElement,
-    kind: string
+    kind: string,
   ) {
     return kind === '2d' ? recordingStub(this) : null
   } as typeof HTMLCanvasElement.prototype.getContext
@@ -87,7 +87,7 @@ describe('placeBitmap', () => {
       bitmap,
       { x: 5, y: 5, w: 10, h: 10, rotation: Math.PI / 2 },
       100,
-      80
+      80,
     )
     expect(out?.width).toBe(100)
     expect(out?.height).toBe(80)
@@ -97,7 +97,7 @@ describe('placeBitmap', () => {
       'translate',
       'rotate',
       'drawImage',
-      'restore'
+      'restore',
     ])
   })
 
@@ -128,7 +128,7 @@ describe('placeBitmap', () => {
       50,
       50,
       undefined,
-      { x: 1, y: 2, w: 3, h: 4 }
+      { x: 1, y: 2, w: 3, h: 4 },
     )
     expect(calls.map((c) => c.op)).not.toContain('clip')
   })

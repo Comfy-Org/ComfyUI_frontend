@@ -15,7 +15,7 @@ export interface ImageOutput {
 export async function createImageOutput({
   imgCanvas,
   maskCanvas,
-  paintCanvas
+  paintCanvas,
 }: {
   imgCanvas: HTMLCanvasElement
   maskCanvas: HTMLCanvasElement
@@ -26,7 +26,7 @@ export async function createImageOutput({
       createLayer(imgCanvas, null, maskCanvas),
       createLayer(paintCanvas),
       createLayer(imgCanvas, paintCanvas),
-      createLayer(imgCanvas, paintCanvas, maskCanvas)
+      createLayer(imgCanvas, paintCanvas, maskCanvas),
     ])
   return { maskedImage, paintLayer, paintedImage, paintedMaskedImage }
 }
@@ -34,7 +34,7 @@ export async function createImageOutput({
 async function createLayer(
   source: HTMLCanvasElement,
   paintCanvas: HTMLCanvasElement | null = null,
-  maskCanvas: HTMLCanvasElement | null = null
+  maskCanvas: HTMLCanvasElement | null = null,
 ): Promise<CanvasBlobLayer> {
   const canvas = document.createElement('canvas')
   canvas.width = source.width
@@ -53,14 +53,14 @@ async function createLayer(
 
 function applyMaskAsAlpha(
   ctx: CanvasRenderingContext2D,
-  maskCanvas: HTMLCanvasElement
+  maskCanvas: HTMLCanvasElement,
 ): ImageData {
   const maskCtx = maskCanvas.getContext('2d')!
   const maskData = maskCtx.getImageData(
     0,
     0,
     maskCanvas.width,
-    maskCanvas.height
+    maskCanvas.height,
   )
   const imageData = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height)
   for (let i = 0; i < imageData.data.length; i += 4) {

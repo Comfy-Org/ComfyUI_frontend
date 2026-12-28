@@ -7,7 +7,7 @@ import { readValidatedBillingResponse } from './sharedRead'
 import {
   DEFAULT_BILLING_TIMEOUT_MS,
   exchangeBillingRequest,
-  startRequestBudget
+  startRequestBudget,
 } from './transportExchange'
 
 export function operationOutcomeRoute(operationId: string): string {
@@ -37,7 +37,7 @@ const REFUSALS: readonly BillingErrorCode[] = ['ACCESS_DENIED', 'NOT_FOUND']
 
 /** Reads how one operation ended with a scoped-session bearer alone, which Cloud honors for a while after that session expires. */
 export async function readOperationOutcome(
-  options: OperationOutcomeReadOptions
+  options: OperationOutcomeReadOptions,
 ): Promise<OperationOutcomeRead> {
   const {
     operationId,
@@ -45,7 +45,7 @@ export async function readOperationOutcome(
     resolveUrl,
     fetchImpl = fetch,
     signal,
-    timeoutMs = DEFAULT_BILLING_TIMEOUT_MS
+    timeoutMs = DEFAULT_BILLING_TIMEOUT_MS,
   } = options
   const budget = startRequestBudget(signal, timeoutMs)
   try {
@@ -56,10 +56,10 @@ export async function readOperationOutcome(
           url: resolveUrl(request.route),
           signal: budget.signal,
           headers: { Authorization: `Bearer ${token}` },
-          credentials: 'omit'
+          credentials: 'omit',
         }),
       { method: 'GET', route: operationOutcomeRoute(operationId) },
-      (body) => zGetBillingOpOutcomeResponse.safeParse(body)
+      (body) => zGetBillingOpOutcomeResponse.safeParse(body),
     )
     if (read.status === 'ok')
       return { kind: 'outcome', status: read.value.data.status }

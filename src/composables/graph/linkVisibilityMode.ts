@@ -6,7 +6,7 @@ export type LinkVisibilityMode = 'hideHidden' | 'showAll' | 'hideAll'
 const nextMode: Record<LinkVisibilityMode, LinkVisibilityMode> = {
   hideHidden: 'showAll',
   showAll: 'hideAll',
-  hideAll: 'hideHidden'
+  hideAll: 'hideHidden',
 }
 
 let lastVisibleRenderMode = LiteGraph.SPLINE_LINK
@@ -21,7 +21,7 @@ export function getLinkVisibilityMode(): LinkVisibilityMode {
 }
 
 export async function setLinkVisibilityMode(
-  mode: LinkVisibilityMode
+  mode: LinkVisibilityMode,
 ): Promise<void> {
   const settingStore = useSettingStore()
   const renderMode = settingStore.get('Comfy.LinkRenderMode')

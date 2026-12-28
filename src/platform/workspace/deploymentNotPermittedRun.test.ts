@@ -1,21 +1,20 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
-
 import {
   currentProjectId,
-  setSelectedProjectId
+  setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   deploymentNotPermittedRefusal,
-  handledDeploymentNotPermitted
+  handledDeploymentNotPermitted,
 } from '@/platform/workspace/deploymentNotPermittedRun'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -30,7 +29,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   },
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 function makeRefusal(errorBody: Record<string, unknown>) {
@@ -41,29 +40,29 @@ describe('deploymentNotPermittedRefusal', () => {
   it('parses shared_cloud refusal', () => {
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(deploymentNotPermittedRefusal(error)).toEqual({
-      kind: 'shared_cloud'
+      kind: 'shared_cloud',
     })
   })
 
   it('parses deployment_id refusal', () => {
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      deployment_id: 'dep-other'
+      deployment_id: 'dep-other',
     })
     expect(deploymentNotPermittedRefusal(error)).toEqual({
       kind: 'deployment',
-      deploymentId: 'dep-other'
+      deploymentId: 'dep-other',
     })
   })
 
   it('returns null for unrelated errors', () => {
     expect(
       deploymentNotPermittedRefusal(
-        makeRefusal({ details: 'deployment_stopped' })
-      )
+        makeRefusal({ details: 'deployment_stopped' }),
+      ),
     ).toBeNull()
   })
 })
@@ -74,18 +73,19 @@ describe('handledDeploymentNotPermitted', () => {
     distribution.isCloud = true
     Object.assign(useTeamWorkspaceStore(), {
       workspaceId: 'ws-1',
-      activeWorkspaceId: 'ws-1'
+      activeWorkspaceId: 'ws-1',
     })
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
-      items: []
+      pick_required: false,
+      items: [],
     } satisfies WorkspaceDeploymentList)
   })
 
   it('ignores the refusal when Projects is off', () => {
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(workspaceApi.listDeployments).not.toHaveBeenCalled()
@@ -99,17 +99,18 @@ describe('handledDeploymentNotPermitted', () => {
 
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [
         {
           deployment_id: 'dep-other',
           release_id: 'r-1',
           status: 'ready',
           can_start: false,
-          created_at: '2026-10-01T00:00:00Z'
-        }
+          created_at: '2026-10-01T00:00:00Z',
+        },
       ],
       picked_deployment_id: 'dep-other',
-      pick_source: 'browser'
+      pick_source: 'browser',
     } satisfies WorkspaceDeploymentList)
 
     const store = useDeploymentPickStore()
@@ -119,7 +120,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      deployment_id: 'dep-other'
+      deployment_id: 'dep-other',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
     expect(store.noPickReason).toBe('needsPick')
@@ -131,8 +132,8 @@ describe('handledDeploymentNotPermitted', () => {
     const updatedList = {
       ...listProjectsByRole.owner,
       projects: listProjectsByRole.owner.projects.map((p) =>
-        p.is_default ? p : { ...p, shared_cloud_allowed: false }
-      )
+        p.is_default ? p : { ...p, shared_cloud_allowed: false },
+      ),
     }
     let resolveRefresh: (value: typeof updatedList) => void = () => {}
     const listSpy = vi
@@ -141,7 +142,7 @@ describe('handledDeploymentNotPermitted', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveRefresh = resolve
-        })
+        }),
       )
     await useProjectsStore().load()
     useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
@@ -154,7 +155,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
     expect(store.sharedCloudAllowed).toBe(false)
@@ -163,7 +164,7 @@ describe('handledDeploymentNotPermitted', () => {
     resolveRefresh(updatedList)
     await vi.waitFor(() => {
       expect(useProjectsStore().selectedProject?.shared_cloud_allowed).toBe(
-        false
+        false,
       )
     })
     expect(store.sharedCloudAllowed).toBe(false)
@@ -185,7 +186,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(store.noPickReason).toBe('noTargets')
@@ -211,7 +212,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
     await vi.waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
@@ -233,7 +234,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(store.noPickReason).toBeNull()
@@ -251,7 +252,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      deployment_id: 'dep-stale'
+      deployment_id: 'dep-stale',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(1)
@@ -269,7 +270,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
   })
@@ -286,7 +287,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, undefined)).toBe(false)
     expect(store.noPickReason).toBeNull()
@@ -307,7 +308,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(store.sharedCloudAllowed).toBe(true)
@@ -328,7 +329,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      target: 'shared_cloud'
+      target: 'shared_cloud',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
     await vi.waitFor(() => {
@@ -347,17 +348,18 @@ describe('handledDeploymentNotPermitted', () => {
 
     const validListing: WorkspaceDeploymentList = {
       builds_visible: true,
+      pick_required: false,
       items: [
         {
           deployment_id: 'dep-other',
           release_id: 'r-1',
           status: 'ready',
           can_start: false,
-          created_at: '2026-10-01T00:00:00Z'
-        }
+          created_at: '2026-10-01T00:00:00Z',
+        },
       ],
       picked_deployment_id: 'dep-other',
-      pick_source: 'browser'
+      pick_source: 'browser',
     }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce(validListing)
     const store = useDeploymentPickStore()
@@ -370,18 +372,18 @@ describe('handledDeploymentNotPermitted', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolvePreRefusal = resolve
-        })
+        }),
       )
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolvePostRefusal = resolve
-        })
+        }),
       )
 
     const preRefusalLoad = store.load()
     const error = makeRefusal({
       details: 'deployment_not_permitted',
-      deployment_id: 'dep-other'
+      deployment_id: 'dep-other',
     })
     expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
     expect(store.noPickReason).toBe('needsPick')

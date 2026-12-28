@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 
-import type { ElementHandle } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { agentConsentTest as test } from '@e2e/fixtures/agentConsentFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { sentTurn } from '@e2e/tests/agent/agentPanelMocks'
+import type { ElementHandle } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 test.describe('Ask agent about errors', { tag: ['@cloud', '@ui'] }, () => {
   test.use({
@@ -16,14 +15,14 @@ test.describe('Ask agent about errors', { tag: ['@cloud', '@ui'] }, () => {
     initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     initialLocalStorage: {
       'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
-        'true'
-    }
+        'true',
+    },
   })
 
   test('asks for consent before the panel opens and attaches the error only after Agree', async ({
     comfyPage,
     agentConsentWrites,
-    postedMessages
+    postedMessages,
   }) => {
     const page = comfyPage.page
     const agentPanel = new AgentPanel(page)
@@ -106,7 +105,7 @@ test.describe('Ask agent about errors', { tag: ['@cloud', '@ui'] }, () => {
       expect(refLine).toBeDefined()
       expect(JSON.parse(refLine!.trim().slice('Ref: '.length))).toMatchObject({
         catalog_id: 'missing_node',
-        node_type: 'UNKNOWN NODE'
+        node_type: 'UNKNOWN NODE',
       })
     })
   })
@@ -118,17 +117,17 @@ test.describe(
   () => {
     test.use({
       initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
-      objectInfo: 'server'
+      objectInfo: 'server',
     })
 
     test('preserves the workflow and attaches only the model without a direct remedy', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       const agentPanel = new AgentPanel(page)
 
       await comfyPage.workflow.loadWorkflow(
-        'missing/cloud_missing_model_import_sections'
+        'missing/cloud_missing_model_import_sections',
       )
       const overlay = page.getByTestId(TestIds.dialogs.errorOverlay)
       await expect(overlay).toBeVisible()
@@ -136,18 +135,18 @@ test.describe(
 
       const group = page.getByTestId(TestIds.dialogs.missingModelsGroup)
       const unsupported = group.getByTestId(
-        TestIds.dialogs.missingModelUnsupportedSection
+        TestIds.dialogs.missingModelUnsupportedSection,
       )
       await expect(
-        unsupported.getByTestId(TestIds.dialogs.missingModelImport)
+        unsupported.getByTestId(TestIds.dialogs.missingModelImport),
       ).toHaveCount(0)
       await expect(
-        unsupported.getByTestId(TestIds.dialogs.missingModelDownload)
+        unsupported.getByTestId(TestIds.dialogs.missingModelDownload),
       ).toHaveCount(0)
 
       const askAgent = unsupported.getByTestId('missing-model-ask-agent')
       await expect(askAgent).toHaveAccessibleName(
-        'Ask agent about cloud_unknown_model.safetensors'
+        'Ask agent about cloud_unknown_model.safetensors',
       )
       const workflowBefore =
         await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
@@ -159,11 +158,11 @@ test.describe(
       await expect(chip).toContainText('cloud_unknown_model.safetensors')
       await expect(chip).toHaveAttribute(
         'title',
-        'Missing model "cloud_unknown_model.safetensors" (widget image)'
+        'Missing model "cloud_unknown_model.safetensors" (widget image)',
       )
       expect(
-        await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
+        await comfyPage.nodeOps.getSerializedGraphWithoutViewport(),
       ).toEqual(workflowBefore)
     })
-  }
+  },
 )

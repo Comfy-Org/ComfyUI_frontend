@@ -11,7 +11,7 @@ function menu(entries: Entry[]) {
   return buildCategoryMenu(
     entries,
     (entry) => entry.category,
-    (entry) => entry.title
+    (entry) => entry.title,
   )
 }
 
@@ -22,7 +22,7 @@ describe(buildCategoryMenu, () => {
       { category: 'img', title: 'b leaf' },
       { category: 'img/cat2', title: 'two' },
       { category: 'img', title: 'A leaf' },
-      { title: 'root item' }
+      { title: 'root item' },
     ])
 
     expect(result).toMatchObject([
@@ -34,10 +34,10 @@ describe(buildCategoryMenu, () => {
           { kind: 'category', label: 'cat2', path: 'img/cat2/' },
           { kind: 'category', label: 'Cat10', path: 'img/Cat10/' },
           { kind: 'item', label: 'A leaf' },
-          { kind: 'item', label: 'b leaf' }
-        ]
+          { kind: 'item', label: 'b leaf' },
+        ],
       },
-      { kind: 'item', label: 'root item' }
+      { kind: 'item', label: 'root item' },
     ])
   })
 

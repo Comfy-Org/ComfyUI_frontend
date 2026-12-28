@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { hsvToRgb, rgbToHex } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { computed } from 'vue'
 
 const {
   type,
   hue = 0,
   saturation = 100,
-  hsvValue = 100
+  hsvValue = 100,
 } = defineProps<{
   type: 'hue' | 'alpha'
   hue?: number
@@ -36,12 +35,12 @@ const containerStyle = computed(() => {
       backgroundImage:
         'repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%)',
       backgroundSize: '8px 8px',
-      touchAction: 'none'
+      touchAction: 'none',
     }
   }
   return {
     background: trackBackground.value,
-    touchAction: 'none'
+    touchAction: 'none',
   }
 })
 

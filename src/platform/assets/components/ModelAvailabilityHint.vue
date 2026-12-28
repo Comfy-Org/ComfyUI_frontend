@@ -1,6 +1,6 @@
 <template>
   <p v-if="show" class="m-0 text-xs text-muted-foreground">
-    {{ $t('assetBrowser.modelAvailableInAllProjects') }}
+    {{ $t('assetBrowser.modelPrivateToProject') }}
   </p>
 </template>
 
@@ -19,7 +19,6 @@ const show = computed(
   () =>
     visible &&
     projectsStore.available &&
-    projectsStore.selectedProject !== undefined &&
-    !projectsStore.selectedProject.is_default
+    projectsStore.selectedProject !== undefined,
 )
 </script>

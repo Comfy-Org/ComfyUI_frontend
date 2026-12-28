@@ -27,7 +27,7 @@ function root(children: RasterData[]): GroupData {
     transform: { x: 0, y: 0, w: 0, h: 0, rotation: 0 },
     locks: { content: false, position: false, visibility: false },
     children,
-    passThrough: false
+    passThrough: false,
   }
 }
 
@@ -45,7 +45,7 @@ function harness(doc: Document, content: DefaultContentStore): Harness {
     add: vi.fn(),
     pause: vi.fn(),
     resume: vi.fn(),
-    hitHandle: () => null
+    hitHandle: () => null,
   }
   const state = { selected: [] as string[] }
   const ctx: ToolContext = {
@@ -62,13 +62,13 @@ function harness(doc: Document, content: DefaultContentStore): Harness {
     selection: {
       combineShape: vi.fn(),
       currentMask: () => null,
-      none: vi.fn()
+      none: vi.fn(),
     },
     compositePixels: () => null,
     floatSelection: () => false,
     zoom: () => 1,
     snapGrid: () => 0,
-    requestRender: vi.fn()
+    requestRender: vi.fn(),
   }
   return { ctx, history }
 }
@@ -77,14 +77,14 @@ describe('SelectTool — pure select + move, no handles', () => {
   function setup() {
     const content = new DefaultContentStore()
     const raster = rasterKind.create({
-      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 }
+      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
     })
     const doc: Document = {
       version: 2,
       width: 200,
       height: 200,
       root: root([raster]),
-      channels: []
+      channels: [],
     }
     const h = harness(doc, content)
     h.ctx.setActiveNode(raster.id)
@@ -120,10 +120,10 @@ describe('SelectTool — pure select + move, no handles', () => {
   it('moving a group translates all its children', () => {
     const content = new DefaultContentStore()
     const a = rasterKind.create({
-      transform: { x: 0, y: 0, w: 50, h: 50, rotation: 0 }
+      transform: { x: 0, y: 0, w: 50, h: 50, rotation: 0 },
     })
     const b = rasterKind.create({
-      transform: { x: 60, y: 0, w: 50, h: 50, rotation: 0 }
+      transform: { x: 60, y: 0, w: 50, h: 50, rotation: 0 },
     })
     const group = groupKind.create({ children: [a, b] })
     const doc: Document = {
@@ -131,7 +131,7 @@ describe('SelectTool — pure select + move, no handles', () => {
       width: 200,
       height: 200,
       root: root([group as unknown as RasterData]),
-      channels: []
+      channels: [],
     }
     const h = harness(doc, content)
     h.ctx.setActiveNode(group.id)
@@ -153,17 +153,17 @@ describe('SelectTool — picking and modified clicks', () => {
   function pickSetup() {
     const content = new DefaultContentStore()
     const a = rasterKind.create({
-      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 }
+      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
     })
     const b = rasterKind.create({
-      transform: { x: 120, y: 0, w: 50, h: 50, rotation: 0 }
+      transform: { x: 120, y: 0, w: 50, h: 50, rotation: 0 },
     })
     const doc: Document = {
       version: 2,
       width: 200,
       height: 200,
       root: root([a, b]),
-      channels: []
+      channels: [],
     }
     const h = harness(doc, content)
     return { h, a, b, tool: makeSelectToolDef().create(h.ctx) }
@@ -206,7 +206,7 @@ describe('SelectTool — picking and modified clicks', () => {
     const mask = {
       width: 200,
       height: 200,
-      data: new Float32Array(200 * 200)
+      data: new Float32Array(200 * 200),
     }
     mask.data[20 * 200 + 20] = 1
     h.ctx.selection.currentMask = () => mask
@@ -245,14 +245,14 @@ describe('TransformTool — explicit session with apply/cancel', () => {
   function setup() {
     const content = new DefaultContentStore()
     const raster = rasterKind.create({
-      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 }
+      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
     })
     const doc: Document = {
       version: 2,
       width: 200,
       height: 200,
       root: root([raster]),
-      channels: []
+      channels: [],
     }
     const h = harness(doc, content)
     h.ctx.setActiveNode(raster.id)
@@ -309,7 +309,7 @@ describe('TransformTool — explicit session with apply/cancel', () => {
   it('ignores groups', () => {
     const content = new DefaultContentStore()
     const a = rasterKind.create({
-      transform: { x: 0, y: 0, w: 50, h: 50, rotation: 0 }
+      transform: { x: 0, y: 0, w: 50, h: 50, rotation: 0 },
     })
     const group = groupKind.create({ children: [a] })
     const doc: Document = {
@@ -317,7 +317,7 @@ describe('TransformTool — explicit session with apply/cancel', () => {
       width: 200,
       height: 200,
       root: root([group as unknown as RasterData]),
-      channels: []
+      channels: [],
     }
     const h = harness(doc, content)
     h.ctx.setActiveNode(group.id)
@@ -335,17 +335,17 @@ describe('TransformTool — unified gizmo over a multi-layer selection', () => {
   function setup() {
     const content = new DefaultContentStore()
     const a = rasterKind.create({
-      transform: { x: 0, y: 0, w: 50, h: 50, rotation: 0 }
+      transform: { x: 0, y: 0, w: 50, h: 50, rotation: 0 },
     })
     const b = rasterKind.create({
-      transform: { x: 100, y: 0, w: 50, h: 50, rotation: 0 }
+      transform: { x: 100, y: 0, w: 50, h: 50, rotation: 0 },
     })
     const doc: Document = {
       version: 2,
       width: 300,
       height: 300,
       root: root([a, b]),
-      channels: []
+      channels: [],
     }
     const h = harness(doc, content)
     h.ctx.setSelectedNodes([a.id, b.id])
@@ -411,11 +411,11 @@ describe('TransformTool — unified gizmo over a multi-layer selection', () => {
     expect(b.transform.rotation).toBeCloseTo(Math.PI / 2)
     const ca = {
       x: a.transform.x + a.transform.w / 2,
-      y: a.transform.y + a.transform.h / 2
+      y: a.transform.y + a.transform.h / 2,
     }
     const cb = {
       x: b.transform.x + b.transform.w / 2,
-      y: b.transform.y + b.transform.h / 2
+      y: b.transform.y + b.transform.h / 2,
     }
     expect(Math.hypot(ca.x - cb.x, ca.y - cb.y)).toBeCloseTo(100)
   })
@@ -438,7 +438,7 @@ describe('TransformTool — guide snapping', () => {
   function setup(guides: Array<{ axis: 'x' | 'y'; pos: number }>) {
     const content = new DefaultContentStore()
     const raster = rasterKind.create({
-      transform: { x: 0, y: 0, w: 50, h: 50, rotation: 0 }
+      transform: { x: 0, y: 0, w: 50, h: 50, rotation: 0 },
     })
     const doc: Document = {
       version: 2,
@@ -446,7 +446,7 @@ describe('TransformTool — guide snapping', () => {
       height: 600,
       root: root([raster]),
       channels: [],
-      guides
+      guides,
     }
     const h = harness(doc, content)
     h.ctx.setActiveNode(raster.id)
@@ -468,7 +468,7 @@ describe('TransformTool — guide snapping', () => {
     const altEv = {
       pressure: 0.5,
       shiftKey: false,
-      altKey: true
+      altKey: true,
     } as unknown as PointerEvent
     tool.onButtonPress(altEv, { x: 25, y: 25 })
     tool.onMotion(altEv, { x: 72, y: 25 })

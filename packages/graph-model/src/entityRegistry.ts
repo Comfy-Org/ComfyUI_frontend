@@ -1,11 +1,12 @@
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type { SerializedLLinkArray as LinkTuple } from './serialisedLinkTuple'
 
 export interface LitegraphEntityRegistry {}
 
 type RegisteredEntity<
   K extends PropertyKey,
-  Fallback = never
+  Fallback = never,
 > = K extends keyof LitegraphEntityRegistry
   ? LitegraphEntityRegistry[K]
   : Fallback

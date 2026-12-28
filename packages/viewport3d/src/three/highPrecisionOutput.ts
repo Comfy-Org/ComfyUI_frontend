@@ -17,21 +17,21 @@ export function createRegionFxaaFragmentShader(): string {
   return FXAAShader.fragmentShader
     .replace(
       'uniform vec2 resolution;',
-      'uniform vec2 resolution;\nuniform vec2 uvScale;'
+      'uniform vec2 resolution;\nuniform vec2 uvScale;',
     )
     .replace(
       FXAA_SAMPLE,
-      'return texture( tex2D, clamp( uv, 0.5 * resolution, uvScale - 0.5 * resolution ) );'
+      'return texture( tex2D, clamp( uv, 0.5 * resolution, uvScale - 0.5 * resolution ) );',
     )
 }
 
 export function createHighPrecisionTarget(
   width = 1,
-  height = 1
+  height = 1,
 ): THREE.WebGLRenderTarget {
   const target = new THREE.WebGLRenderTarget(width, height, {
     type: THREE.HalfFloatType,
-    depthBuffer: true
+    depthBuffer: true,
   })
   return Object.assign(target, { isXRRenderTarget: true })
 }
@@ -39,7 +39,7 @@ export function createHighPrecisionTarget(
 export function ensureTargetSize(
   target: THREE.WebGLRenderTarget,
   width: number,
-  height: number
+  height: number,
 ): void {
   if (target.width >= width && target.height >= height) return
   target.setSize(Math.max(target.width, width), Math.max(target.height, height))
@@ -50,7 +50,7 @@ export type FxaaResolve = {
     renderer: THREE.WebGLRenderer,
     source: THREE.WebGLRenderTarget,
     width: number,
-    height: number
+    height: number,
   ): void
   dispose(): void
 }
@@ -60,13 +60,13 @@ export function createFxaaResolve(): FxaaResolve {
     uniforms: {
       tDiffuse: { value: null },
       resolution: { value: new THREE.Vector2() },
-      uvScale: { value: new THREE.Vector2(1, 1) }
+      uvScale: { value: new THREE.Vector2(1, 1) },
     },
     vertexShader: resolveVertexShader,
     fragmentShader: createRegionFxaaFragmentShader(),
     blending: THREE.NoBlending,
     depthTest: false,
-    depthWrite: false
+    depthWrite: false,
   })
   const geometry = new THREE.PlaneGeometry(2, 2)
   const quad = new THREE.Mesh(geometry, material)
@@ -80,11 +80,11 @@ export function createFxaaResolve(): FxaaResolve {
       material.uniforms.tDiffuse.value = source.texture
       material.uniforms.resolution.value.set(
         1 / source.width,
-        1 / source.height
+        1 / source.height,
       )
       material.uniforms.uvScale.value.set(
         width / source.width,
-        height / source.height
+        height / source.height,
       )
       renderer.setRenderTarget(null)
       renderer.setScissorTest(false)
@@ -94,6 +94,6 @@ export function createFxaaResolve(): FxaaResolve {
     dispose() {
       geometry.dispose()
       material.dispose()
-    }
+    },
   }
 }

@@ -20,13 +20,13 @@ export function useWorkspaceCreditsSource(): WorkspaceCreditsSourceAccess {
     switchToPersonalWorkspace: async () => {
       const initialized = await workspace.initialize().then(
         () => true,
-        () => false
+        () => false,
       )
       if (!initialized) return 'failed'
       if (!workspace.personalWorkspace) return 'active'
       if (!(await switchWorkspace(workspace.personalWorkspace.id)))
         return 'failed'
       return workspace.isSwitching ? 'reloading' : 'active'
-    }
+    },
   }
 }

@@ -10,8 +10,8 @@ const COMMENT_MARKER = '<!-- COMFYUI_FRONTEND_PR_REPORT -->'
 const script = parseDocument(
   readFileSync(
     join(ROOT, '.github/actions/upsert-comment-section/action.yaml'),
-    'utf8'
-  )
+    'utf8',
+  ),
 ).getIn(['runs', 'steps', 0, 'with', 'script'])
 
 type Comment = { id: number; body: string; user: { login: string } }
@@ -19,7 +19,7 @@ type Comment = { id: number; body: string; user: { login: string } }
 const AsyncFunction: new (
   ...args: string[]
 ) => (...args: unknown[]) => Promise<void> = Object.getPrototypeOf(
-  async () => {}
+  async () => {},
 ).constructor
 
 function fakeGitHub() {
@@ -36,12 +36,12 @@ function fakeGitHub() {
         comments.push({
           id: comments.length + 1,
           body,
-          user: { login: 'github-actions[bot]' }
+          user: { login: 'github-actions[bot]' },
         })
       },
       updateComment: async ({
         comment_id,
-        body
+        body,
       }: {
         comment_id: number
         body: string
@@ -49,14 +49,14 @@ function fakeGitHub() {
         byId(comment_id).body = body
       },
       getComment: async ({ comment_id }: { comment_id: number }) => ({
-        data: byId(comment_id)
+        data: byId(comment_id),
       }),
-      deleteComment: async () => {}
-    }
+      deleteComment: async () => {},
+    },
   }
   return {
     comments,
-    github: { rest, paginate: async () => comments.map((c) => ({ ...c })) }
+    github: { rest, paginate: async () => comments.map((c) => ({ ...c })) },
   }
 }
 
@@ -64,7 +64,7 @@ async function upsert(
   github: ReturnType<typeof fakeGitHub>['github'],
   sectionName: string,
   sectionContent: string,
-  commentMarker = COMMENT_MARKER
+  commentMarker = COMMENT_MARKER,
 ) {
   await new AsyncFunction(
     'github',
@@ -72,7 +72,7 @@ async function upsert(
     'core',
     'require',
     'process',
-    String(script)
+    String(script),
   )(
     github,
     { repo: { owner: 'owner', repo: 'repo' } },
@@ -84,9 +84,9 @@ async function upsert(
         INPUT_SECTION_NAME: sectionName,
         INPUT_SECTION_CONTENT: sectionContent,
         INPUT_SECTION_CONTENT_FILE: '',
-        INPUT_COMMENT_MARKER: commentMarker
-      }
-    }
+        INPUT_COMMENT_MARKER: commentMarker,
+      },
+    },
   )
 }
 
@@ -97,10 +97,10 @@ const sectionContentsIn = (body: string) =>
   Object.fromEntries(
     Array.from(
       body.matchAll(
-        /<!-- section:([a-z0-9-]+):start -->\n([\s\S]*?)\n<!-- section:\1:end -->/g
+        /<!-- section:([a-z0-9-]+):start -->\n([\s\S]*?)\n<!-- section:\1:end -->/g,
       ),
-      (m) => [m[1], m[2]]
-    )
+      (m) => [m[1], m[2]],
+    ),
   )
 
 describe('upsert-comment-section content containing section markers', () => {
@@ -113,7 +113,7 @@ describe('upsert-comment-section content containing section markers', () => {
     await upsert(github, 'a', 'replaced')
     expect(comments).toHaveLength(1)
     expect(comments[0].body).toBe(
-      `${COMMENT_MARKER}\n\n<!-- section:a:start -->\nreplaced\n<!-- section:a:end -->`
+      `${COMMENT_MARKER}\n\n<!-- section:a:start -->\nreplaced\n<!-- section:a:end -->`,
     )
   })
 
@@ -129,7 +129,7 @@ describe('upsert-comment-section content containing section markers', () => {
     expect(sectionContentsIn(comments[0].body)).toEqual({
       b: 'real b',
       c: 'other',
-      z: 'kept <!--\u200B section:z:end --> <!--\u200B section:b:start -->fake<!--\u200B section:b:end --> kept'
+      z: 'kept <!--\u200B section:z:end --> <!--\u200B section:b:start -->fake<!--\u200B section:b:end --> kept',
     })
   })
 
@@ -140,13 +140,13 @@ describe('upsert-comment-section content containing section markers', () => {
     await upsert(
       github,
       'a',
-      `${videoMarker} <!-- PLAYWRIGHT_TEST_STATUS --> <!-- unrelated-report -->`
+      `${videoMarker} <!-- PLAYWRIGHT_TEST_STATUS --> <!-- unrelated-report -->`,
     )
     await upsert(github, 'videos', 'video report', videoMarker)
 
     expect(comments).toHaveLength(2)
     expect(comments[0].body).toBe(
-      `${COMMENT_MARKER}\n\n<!-- section:a:start -->\n<!--\u200B playwright-video-new-tests --> <!--\u200B PLAYWRIGHT_TEST_STATUS --> <!--\u200B unrelated-report -->\n<!-- section:a:end -->`
+      `${COMMENT_MARKER}\n\n<!-- section:a:start -->\n<!--\u200B playwright-video-new-tests --> <!--\u200B PLAYWRIGHT_TEST_STATUS --> <!--\u200B unrelated-report -->\n<!-- section:a:end -->`,
     )
   })
 
@@ -159,13 +159,14 @@ describe('upsert-comment-section content containing section markers', () => {
       'core',
       'require',
       'process',
-      String(script)
+      String(script),
     )(
       github,
       { repo: { owner: 'owner', repo: 'repo' } },
       { warning: () => {} },
       () => ({
-        readFileSync: () => '<!-- section:b:start -->file<!-- section:b:end -->'
+        readFileSync: () =>
+          '<!-- section:b:start -->file<!-- section:b:end -->',
       }),
       {
         env: {
@@ -173,13 +174,13 @@ describe('upsert-comment-section content containing section markers', () => {
           INPUT_SECTION_NAME: 'a',
           INPUT_SECTION_CONTENT: '',
           INPUT_SECTION_CONTENT_FILE: 'report.md',
-          INPUT_COMMENT_MARKER: COMMENT_MARKER
-        }
-      }
+          INPUT_COMMENT_MARKER: COMMENT_MARKER,
+        },
+      },
     )
 
     expect(comments[0].body).toBe(
-      `${COMMENT_MARKER}\n\n<!-- section:a:start -->\n<!--\u200B section:b:start -->file<!--\u200B section:b:end -->\n<!-- section:a:end -->`
+      `${COMMENT_MARKER}\n\n<!-- section:a:start -->\n<!--\u200B section:b:start -->file<!--\u200B section:b:end -->\n<!-- section:a:end -->`,
     )
   })
 })

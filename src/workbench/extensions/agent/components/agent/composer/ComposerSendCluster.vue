@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { useI18n } from 'vue-i18n'
 
 import ComposerModelRunControl from './ComposerModelRunControl.vue'
 
@@ -14,7 +13,7 @@ const {
   blockedReason,
   ariaDisabled,
   cancelEditDisabled,
-  disabled
+  disabled,
 } = defineProps<{
   editing: boolean
   showStop: boolean

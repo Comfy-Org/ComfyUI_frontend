@@ -97,8 +97,8 @@ export const AUTOGROW_CASES = [
     customNodePathPack: 'comfyui-impact-pack',
     consumerType: 'ImpactMakeImageList',
     producerType: 'EmptyImage',
-    producerSlot: 'IMAGE'
-  }
+    producerSlot: 'IMAGE',
+  },
 ] as const
 
 export const FRONTEND_ASSET_EXCLUSIONS: Record<
@@ -116,8 +116,8 @@ export const FRONTEND_ASSET_EXCLUSIONS: Record<
     reason:
       'the registry artifact declares WEB_DIRECTORY="./web" but contains no web/ directory',
     restore:
-      'publish an artifact containing web/ and remove this entry when the served extension path appears'
-  }
+      'publish an artifact containing web/ and remove this entry when the served extension path appears',
+  },
 }
 
 function customNodePathPack(value: string): string | undefined {
@@ -133,7 +133,7 @@ function customNodePathPack(value: string): string | undefined {
         }
       })
     const extensionsIndex = segments.findIndex(
-      (segment) => segment.toLowerCase() === 'extensions'
+      (segment) => segment.toLowerCase() === 'extensions',
     )
     return extensionsIndex >= 0 ? segments[extensionsIndex + 1] : undefined
   } catch {
@@ -143,17 +143,17 @@ function customNodePathPack(value: string): string | undefined {
 
 export function servesFrontendAssetsForPack(
   servedCustomNodePaths: readonly string[],
-  pack: string
+  pack: string,
 ): boolean {
   return servedCustomNodePaths.some(
-    (value) => customNodePathPack(value)?.toLowerCase() === pack.toLowerCase()
+    (value) => customNodePathPack(value)?.toLowerCase() === pack.toLowerCase(),
   )
 }
 
 export function staleAutogrowApplicabilityIssues(
   entry: { pack: string; expectedExtensions: readonly string[] },
   registeredExtensions: readonly string[],
-  servedCustomNodePaths: readonly string[]
+  servedCustomNodePaths: readonly string[],
 ): string[] {
   return AUTOGROW_CASES.flatMap((autogrowCase) => {
     if (
@@ -164,19 +164,19 @@ export function staleAutogrowApplicabilityIssues(
 
     const served = servesFrontendAssetsForPack(
       servedCustomNodePaths,
-      autogrowCase.customNodePathPack
+      autogrowCase.customNodePathPack,
     )
     return [
       ...(served
         ? [
-            `frontend assets for "${autogrowCase.extensionName}" are now served - restore expectedExtensions and autogrow coverage`
+            `frontend assets for "${autogrowCase.extensionName}" are now served - restore expectedExtensions and autogrow coverage`,
           ]
         : []),
       ...(registeredExtensions.includes(autogrowCase.extensionName)
         ? [
-            `frontend extension "${autogrowCase.extensionName}" is now registered - restore expectedExtensions and autogrow coverage`
+            `frontend extension "${autogrowCase.extensionName}" is now registered - restore expectedExtensions and autogrow coverage`,
           ]
-        : [])
+        : []),
     ]
   })
 }
@@ -291,7 +291,7 @@ function isPositiveInteger(value: unknown): value is number {
 
 function invalidRecordOf(
   map: unknown,
-  isValidValue: (value: unknown) => boolean
+  isValidValue: (value: unknown) => boolean,
 ): boolean {
   return (
     typeof map !== 'object' ||
@@ -305,7 +305,7 @@ function calibrationIssues(
   entry: Pick<
     CoreManifestEntry,
     'expectedExtensions' | 'expectedNodeCount' | 'cannotRunAlone'
-  >
+  >,
 ): string[] {
   const missing: string[] = []
   // Explicitly required (an empty array deliberately expects no healthy boot
@@ -336,11 +336,11 @@ function throwIfIncomplete(
   label: string,
   pack: unknown,
   index: number,
-  missing: string[]
+  missing: string[],
 ): void {
   if (missing.length > 0)
     throw new Error(
-      `${label} entry ${index} (${typeof pack === 'string' ? pack : '?'}) missing: ${missing.join(', ')}`
+      `${label} entry ${index} (${typeof pack === 'string' ? pack : '?'}) missing: ${missing.join(', ')}`,
     )
 }
 
@@ -369,7 +369,7 @@ const DEPLOY_REF_REGISTRY = /^[A-Za-z0-9][A-Za-z0-9._-]*@\S+$/
 
 export function assertCloudEntry(
   entry: CloudManifestEntry,
-  index: number
+  index: number,
 ): void {
   const missing = sharedIssues(entry)
   if (
@@ -386,7 +386,7 @@ export function assertCloudEntry(
     entry.webDirectory !== undefined &&
     (typeof entry.webDirectory !== 'string' ||
       !/^(?!.*(?:^|\/)\.\.(?:\/|$))[^/][A-Za-z0-9._/-]*$/.test(
-        entry.webDirectory
+        entry.webDirectory,
       ))
   )
     missing.push('webDirectory (safe relative path)')
@@ -397,13 +397,13 @@ export function assertCloudEntry(
 function readEnum<T extends readonly string[]>(
   name: string,
   allowed: T,
-  fallback: T[number]
+  fallback: T[number],
 ): T[number] {
   const raw = process.env[name] || fallback
   const hit = allowed.find((candidate) => candidate === raw)
   if (hit === undefined)
     throw new Error(
-      `${name}='${raw}' is not valid (allowed: ${allowed.join(', ')}; unset defaults to ${fallback})`
+      `${name}='${raw}' is not valid (allowed: ${allowed.join(', ')}; unset defaults to ${fallback})`,
     )
   return hit
 }
@@ -432,7 +432,7 @@ function loadLocalExpectations(): Partial<Record<string, LocalExpectation>> {
     throw new Error(`${path} must be a JSON object keyed by pack name`)
   const entries: Record<string, LocalExpectation> = {}
   const manifestPacks = new Set(
-    readCloudManifest().packs.map(({ pack }) => pack)
+    readCloudManifest().packs.map(({ pack }) => pack),
   )
   for (const [pack, entry] of Object.entries(parsed)) {
     if (!manifestPacks.has(pack))
@@ -453,7 +453,7 @@ function loadLocalExpectations(): Partial<Record<string, LocalExpectation>> {
     entries[pack] = {
       expectedNodeCount: entry.expectedNodeCount,
       reason: entry.reason,
-      ...(expectedExtensions === undefined ? {} : { expectedExtensions })
+      ...(expectedExtensions === undefined ? {} : { expectedExtensions }),
     }
   }
   return entries
@@ -468,7 +468,7 @@ function loadLocalExpectations(): Partial<Record<string, LocalExpectation>> {
  * what a local backend actually serves is recorded instead.
  */
 export function expectedNodeCountFor(
-  entry: CoreManifestEntry | CloudManifestEntry
+  entry: CoreManifestEntry | CloudManifestEntry,
 ): number {
   return (
     loadLocalExpectations()[entry.pack]?.expectedNodeCount ??
@@ -484,7 +484,7 @@ export function expectedNodeCountFor(
  * reds when coverage was withheld on a premise that no longer holds here.
  */
 export function expectedExtensionsFor(
-  entry: CoreManifestEntry | CloudManifestEntry
+  entry: CoreManifestEntry | CloudManifestEntry,
 ): string[] {
   return (
     loadLocalExpectations()[entry.pack]?.expectedExtensions ??
@@ -498,7 +498,7 @@ export function staleLocalExpectations(): string[] {
   return loadFullManifest()
     .filter(
       (entry) =>
-        local[entry.pack]?.expectedNodeCount === entry.expectedNodeCount
+        local[entry.pack]?.expectedNodeCount === entry.expectedNodeCount,
     )
     .map((entry) => entry.pack)
 }
@@ -512,13 +512,13 @@ function manifestShard(): { index: number; total: number } | null {
   const parsed = /^(\d+)\/(\d+)$/.exec(raw)
   if (!parsed)
     throw new Error(
-      `CUSTOM_NODES_SHARD='${raw}' is not index/total (e.g. 3/10)`
+      `CUSTOM_NODES_SHARD='${raw}' is not index/total (e.g. 3/10)`,
     )
   const index = Number(parsed[1])
   const total = Number(parsed[2])
   if (index < 1 || total < 1 || index > total)
     throw new Error(
-      `CUSTOM_NODES_SHARD='${raw}' is out of range (need 1 <= index <= total)`
+      `CUSTOM_NODES_SHARD='${raw}' is out of range (need 1 <= index <= total)`,
     )
   return { index, total }
 }
@@ -538,7 +538,7 @@ function manifestShard(): { index: number; total: number } | null {
  */
 export function shardOf<T>(
   entries: readonly T[],
-  weightOf: (entry: T) => number = () => 1
+  weightOf: (entry: T) => number = () => 1,
 ): T[] {
   const shard = manifestShard()
   if (!shard) return [...entries]
@@ -557,11 +557,11 @@ export function shardOf<T>(
 
 export function assertCloudManifestShape(
   parsed: unknown,
-  sourcePath: string
+  sourcePath: string,
 ): CloudManifest {
   if (!isRecord(parsed))
     throw new Error(
-      `${sourcePath} is malformed (expected { source, coreDisabledNodes, packs, unjoinedYamlPacks } with at least one pack): regenerate it via 'pnpm gen:cloud-manifest'`
+      `${sourcePath} is malformed (expected { source, coreDisabledNodes, packs, unjoinedYamlPacks } with at least one pack): regenerate it via 'pnpm gen:cloud-manifest'`,
     )
   const source = cloudManifestSource(parsed.source)
   const coreDisabledNodes = labelRecord(parsed.coreDisabledNodes)
@@ -577,7 +577,7 @@ export function assertCloudManifestShape(
     unjoinedYamlPacks === undefined
   )
     throw new Error(
-      `${sourcePath} is malformed (expected { source, coreDisabledNodes, packs, unjoinedYamlPacks } with at least one pack): regenerate it via 'pnpm gen:cloud-manifest'`
+      `${sourcePath} is malformed (expected { source, coreDisabledNodes, packs, unjoinedYamlPacks } with at least one pack): regenerate it via 'pnpm gen:cloud-manifest'`,
     )
   const packs = parsed.packs.map(canonicalCloudEntry)
   return { source, coreDisabledNodes, packs, unjoinedYamlPacks }
@@ -608,17 +608,17 @@ function cloudManifestSource(value: unknown): CloudManifestSource | undefined {
     repository: value.repository,
     ref: value.ref,
     path: value.path,
-    importedAt: value.importedAt
+    importedAt: value.importedAt,
   }
 }
 
 function canonicalCloudEntry(
   value: unknown,
-  index: number
+  index: number,
 ): CloudManifestEntry {
   if (!isRecord(value))
     throw new Error(
-      `custom-node cloud manifest entry ${index} is not an object`
+      `custom-node cloud manifest entry ${index} is not an object`,
     )
   const tiers = tierList(value.tiers)
   const expectedNodes = stringList(value.expectedNodes)
@@ -663,12 +663,13 @@ function canonicalCloudEntry(
     ...(value.expectedRunnableNodeTypesSha256 === undefined
       ? {}
       : {
-          expectedRunnableNodeTypesSha256: value.expectedRunnableNodeTypesSha256
+          expectedRunnableNodeTypesSha256:
+            value.expectedRunnableNodeTypesSha256,
         }),
     ...(value.webDirectory === undefined
       ? {}
       : { webDirectory: value.webDirectory }),
-    ...(cannotRunAlone === undefined ? {} : { cannotRunAlone })
+    ...(cannotRunAlone === undefined ? {} : { cannotRunAlone }),
   }
   assertCloudEntry(entry, index)
   return entry
@@ -684,11 +685,11 @@ function readCloudManifest(): CloudManifest {
         `the vendored browser_tests/` +
         `fixtures/data/cloud/supported_nodes.yaml with a Cloud /object_info ` +
         `snapshot. That snapshot is the Phase-1 probe output; until the ` +
-        `probe has run, the cloud suite cannot run.`
+        `probe has run, the cloud suite cannot run.`,
     )
   return assertCloudManifestShape(
     JSON.parse(readFileSync(cloudPath, 'utf-8')),
-    cloudPath
+    cloudPath,
   )
 }
 
@@ -697,7 +698,7 @@ function readCoreManifest(): CoreManifestEntry[] {
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf-8'))
   if (!Array.isArray(parsed))
     throw new Error(
-      `custom-node manifest ${path} must be a JSON array of entries, got ${parsed === null ? 'null' : typeof parsed}`
+      `custom-node manifest ${path} must be a JSON array of entries, got ${parsed === null ? 'null' : typeof parsed}`,
     )
   return parsed.map(canonicalCoreEntry)
 }
@@ -750,9 +751,10 @@ function canonicalCoreEntry(value: unknown, index: number): CoreManifestEntry {
     ...(value.expectedRunnableNodeTypesSha256 === undefined
       ? {}
       : {
-          expectedRunnableNodeTypesSha256: value.expectedRunnableNodeTypesSha256
+          expectedRunnableNodeTypesSha256:
+            value.expectedRunnableNodeTypesSha256,
         }),
-    ...(cannotRunAlone === undefined ? {} : { cannotRunAlone })
+    ...(cannotRunAlone === undefined ? {} : { cannotRunAlone }),
   }
   assertCoreEntry(entry, index)
   return entry
@@ -772,7 +774,7 @@ export function loadAllManifestTargets(): Array<{
 }> {
   return [...readCoreManifest(), ...readCloudManifest().packs].map((entry) => ({
     identity: packIdentity(entry),
-    pack: entry.pack
+    pack: entry.pack,
   }))
 }
 
@@ -791,7 +793,7 @@ export function loadUnjoinedYamlPacks(): string[] {
  * commit exists. Callers recording provenance want the identity, not the form.
  */
 export function packIdentity(
-  entry: CoreManifestEntry | CloudManifestEntry
+  entry: CoreManifestEntry | CloudManifestEntry,
 ): string {
   return 'deployRef' in entry ? entry.deployRef : entry.pin
 }
@@ -821,7 +823,7 @@ export function loadPackQuarantine(): Record<string, QuarantinedPack> {
     throw new Error(`${path} must be a JSON object keyed by pack name`)
   const entries: Record<string, QuarantinedPack> = {}
   const manifestPacks = new Set(
-    readCloudManifest().packs.map(({ pack }) => pack)
+    readCloudManifest().packs.map(({ pack }) => pack),
   )
   for (const [pack, entry] of Object.entries(parsed)) {
     if (!manifestPacks.has(pack))
@@ -848,7 +850,7 @@ export function loadPackQuarantine(): Record<string, QuarantinedPack> {
         evidence: entry.evidence,
         failurePattern: entry.failurePattern,
         upstreamFix: entry.upstreamFix,
-        since: entry.since
+        since: entry.since,
       }
     } else {
       entries[pack] = {
@@ -856,7 +858,7 @@ export function loadPackQuarantine(): Record<string, QuarantinedPack> {
         reason: entry.reason,
         evidence: entry.evidence,
         upstreamFix: entry.upstreamFix,
-        since: entry.since
+        since: entry.since,
       }
     }
   }
@@ -872,7 +874,7 @@ export function loadManifest(): (CoreManifestEntry | CloudManifestEntry)[] {
     shard.total !== CLOUD_LOCAL_CALIBRATION_SHARDS
   )
     throw new Error(
-      `cloud/local expectations are calibrated for ${CLOUD_LOCAL_CALIBRATION_SHARDS} shards, got ${shard.total}; recalibrate the exact node, persistence, and connectivity contracts before changing the matrix`
+      `cloud/local expectations are calibrated for ${CLOUD_LOCAL_CALIBRATION_SHARDS} shards, got ${shard.total}; recalibrate the exact node, persistence, and connectivity contracts before changing the matrix`,
     )
   // Assign over the FULL manifest, then drop the excluded packs. Packing the
   // filtered list instead made shard composition depend on the exclusion
@@ -885,7 +887,7 @@ export function loadManifest(): (CoreManifestEntry | CloudManifestEntry)[] {
   const quarantined =
     customNodesManifest() === 'cloud' ? loadPackQuarantine() : {}
   return shardOf(loadFullManifest(), (entry) => entry.expectedNodeCount).filter(
-    (entry) => !(entry.pack in quarantined)
+    (entry) => !(entry.pack in quarantined),
   )
 }
 
@@ -900,17 +902,17 @@ export function loadApplicableAutogrowCases() {
   const shard = new Set(loadManifest().map((entry) => entry.pack))
   return AUTOGROW_CASES.flatMap((autogrowCase) => {
     const manifestEntry = full.find(
-      (entry) => entry.pack.toLowerCase() === autogrowCase.pack.toLowerCase()
+      (entry) => entry.pack.toLowerCase() === autogrowCase.pack.toLowerCase(),
     )
     // Stale AUTOGROW_CASES is a manifest-wide fact and must fail everywhere;
     // whether this shard runs the pack is a separate question below.
     if (!manifestEntry)
       throw new Error(
-        `${autogrowCase.pack} is not a manifest pack - fix AUTOGROW_CASES`
+        `${autogrowCase.pack} is not a manifest pack - fix AUTOGROW_CASES`,
       )
     if (!shard.has(manifestEntry.pack)) return []
     return expectedExtensionsFor(manifestEntry).includes(
-      autogrowCase.extensionName
+      autogrowCase.extensionName,
     )
       ? [{ autogrowCase, manifestEntry }]
       : []

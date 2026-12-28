@@ -8,7 +8,7 @@ export function useFreeTierOnboarding() {
   const showEmailForm = ref(false)
   const freeTierCredits = computed(() => getTierCredits('free'))
   const isFreeTierEnabled = computed(
-    () => remoteConfigStore.config.new_free_tier_subscriptions ?? false
+    () => remoteConfigStore.config.new_free_tier_subscriptions ?? false,
   )
 
   function switchToEmailForm() {
@@ -24,6 +24,6 @@ export function useFreeTierOnboarding() {
     freeTierCredits,
     isFreeTierEnabled,
     switchToEmailForm,
-    switchToSocialLogin
+    switchToSocialLogin,
   }
 }

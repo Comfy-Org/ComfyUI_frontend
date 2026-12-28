@@ -38,6 +38,13 @@ const { t } = useI18n()
   </div>
 
   <LedgerRows :ledger />
+  <div
+    v-if="ledger.tax !== undefined"
+    class="flex items-baseline justify-between gap-4 pt-4 text-sm text-muted-foreground"
+  >
+    <span>{{ t('checkout.fullPage.summary.tax') }}</span>
+    <span class="tabular-nums">{{ ledger.tax }}</span>
+  </div>
 
   <div class="pt-4 empty:hidden">
     <slot />

@@ -14,12 +14,12 @@ describe('chipKeyOutcome', () => {
     { key: 'Backspace', from: undefined, to: 'dana', removed: undefined },
     { key: 'Backspace', from: 'dana', to: 'cara', removed: 'dana' },
     { key: 'Delete', from: 'cara', to: 'dana', removed: 'cara' },
-    { key: 'Delete', from: 'ben', to: 'cara', removed: 'ben' }
+    { key: 'Delete', from: 'ben', to: 'cara', removed: 'ben' },
   ])('$key from $from highlights $to and removes $removed', (row) => {
     expect(chipKeyOutcome(ids, row.from, row.key)).toEqual({
       kind: 'handled',
       highlighted: row.to,
-      ...(row.removed && { removed: row.removed })
+      ...(row.removed && { removed: row.removed }),
     })
   })
 
@@ -27,11 +27,11 @@ describe('chipKeyOutcome', () => {
     { key: 'ArrowRight', from: undefined, chips: ids },
     { key: 'Delete', from: undefined, chips: ids },
     { key: 'a', from: 'cara', chips: ids },
-    { key: 'Backspace', from: undefined, chips: [] }
+    { key: 'Backspace', from: undefined, chips: [] },
   ])('ignores $key from $from with $chips.length chips', (row) => {
     expect(chipKeyOutcome(row.chips, row.from, row.key)).toEqual({
       kind: 'ignored',
-      highlighted: undefined
+      highlighted: undefined,
     })
   })
 })

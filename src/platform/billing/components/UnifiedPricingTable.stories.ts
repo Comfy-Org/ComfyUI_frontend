@@ -17,16 +17,16 @@ const meta: Meta<typeof UnifiedPricingTable> = {
   argTypes: {
     initialPlanMode: {
       control: 'inline-radio',
-      options: ['personal', 'team']
-    }
+      options: ['personal', 'team'],
+    },
   },
   decorators: [
     (story) => ({
       components: { story },
       template:
-        '<div class="mx-auto max-w-[1328px] bg-background p-8"><story /></div>'
-    })
-  ]
+        '<div class="mx-auto max-w-[1328px] bg-background p-8"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -34,10 +34,10 @@ type Story = StoryObj<typeof meta>
 
 /** Personal plans (Standard / Creator / Pro) with the monthly/yearly toggle. */
 export const Personal: Story = {
-  args: { initialPlanMode: 'personal' }
+  args: { initialPlanMode: 'personal' },
 }
 
 /** Team plan: the credit slider + Enterprise card. */
 export const TeamPlan: Story = {
-  args: { initialPlanMode: 'team' }
+  args: { initialPlanMode: 'team' },
 }

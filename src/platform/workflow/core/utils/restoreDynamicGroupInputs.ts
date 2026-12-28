@@ -1,16 +1,17 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import {
   zDynamicComboInputSpec,
-  zDynamicGroupInputSpec
+  zDynamicGroupInputSpec,
 } from '@comfyorg/object-info-parser'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 export function restoreDynamicGroupInputs(
   node: LGraphNode,
-  inputs: ComfyApiWorkflow[string]['inputs']
+  inputs: ComfyApiWorkflow[string]['inputs'],
 ) {
   const definition = useNodeDefStore().fromLGraphNode(node)
   const names = new Map<string, string>()
@@ -20,7 +21,7 @@ export function restoreDynamicGroupInputs(
   function restore(specs: ComfyInputsSpec, prefix = '') {
     for (const [key, spec] of Object.entries({
       ...specs.required,
-      ...specs.optional
+      ...specs.optional,
     })) {
       const name = `${prefix}${key}`
       const controller = node.widgets?.find((widget) => widget.name === name)
@@ -28,7 +29,7 @@ export function restoreDynamicGroupInputs(
       const combo = zDynamicComboInputSpec.safeParse(spec).data
       if (combo) {
         const selected = combo[1].options.find(
-          (option) => option.key === inputs[name]
+          (option) => option.key === inputs[name],
         )
         if (selected) {
           controller.value = selected.key
@@ -43,7 +44,7 @@ export function restoreDynamicGroupInputs(
       groups.push(name)
       const fields = {
         ...group[1].template.required,
-        ...group[1].template.optional
+        ...group[1].template.optional,
       }
       restoreRows(name, fields, controller)
     }
@@ -52,7 +53,7 @@ export function restoreDynamicGroupInputs(
   function restoreRows(
     name: string,
     fields: Record<string, unknown>,
-    controller: IBaseWidget
+    controller: IBaseWidget,
   ) {
     const rows = new Map<string, number>()
     for (const input of Object.keys(inputs)) {
@@ -78,9 +79,9 @@ export function restoreDynamicGroupInputs(
           !restoredCombos.has(name) &&
           (names.has(name) ||
             !groups.some(
-              (group) => name === group || name.startsWith(`${group}.`)
-            ))
+              (group) => name === group || name.startsWith(`${group}.`),
+            )),
       )
-      .map(([name, value]) => [names.get(name) ?? name, value])
+      .map(([name, value]) => [names.get(name) ?? name, value]),
   )
 }

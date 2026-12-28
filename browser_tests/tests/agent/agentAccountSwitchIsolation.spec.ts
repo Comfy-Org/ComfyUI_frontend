@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
 import type { AgentMessage } from '@comfyorg/ingest-types'
-
-import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
-
 import { agentConsentAccountSwitchTest as test } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+
+import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
@@ -23,7 +22,7 @@ test.describe(
       comfyPage,
       agentPanel,
       accountSwitch,
-      page
+      page,
     }) => {
       await page.route(
         `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
@@ -32,9 +31,9 @@ test.describe(
             jsonRoute({
               key: AGENT_CONSENT_SETTING_ID,
               value: true,
-              updated_at: '2026-09-09T00:00:00Z'
-            })
-          )
+              updated_at: '2026-09-09T00:00:00Z',
+            }),
+          ),
       )
       const transcript: AgentMessage[] = [
         {
@@ -44,8 +43,8 @@ test.describe(
           seq: 1,
           role: 'user',
           status: 'complete',
-          content: { text: ACCOUNT_A_MESSAGE }
-        }
+          content: { text: ACCOUNT_A_MESSAGE },
+        },
       ]
       let threadReads = 0
       await page.route('**/api/agent/threads/*/messages', (route) => {
@@ -58,14 +57,14 @@ test.describe(
       async function expectSignedInAs(email: string): Promise<void> {
         await popover.open()
         await expect(
-          popover.root.getByText(email, { exact: true })
+          popover.root.getByText(email, { exact: true }),
         ).toBeVisible()
         await popover.close()
       }
 
       await test.step('The boot account chats and leaves an unsent draft', async () => {
         await comfyPage.featureFlags.setServerFlagsPersistent({
-          agent: { state: 'ready' }
+          agent: { state: 'ready' },
         })
         await agentPanel.open()
         await agentPanel.sendMessage(ACCOUNT_A_MESSAGE)
@@ -76,7 +75,7 @@ test.describe(
       await test.step("The open panel drops A's draft when B signs in", async () => {
         await page.evaluate(
           (key) => localStorage.setItem(key, 'true'),
-          ACCOUNT_B_COACH_SEEN_KEY
+          ACCOUNT_B_COACH_SEEN_KEY,
         )
         await accountSwitch.signInInAnotherTab('B')
         await expectSignedInAs('account-b@test.comfy.org')
@@ -98,5 +97,5 @@ test.describe(
         await expect(agentPanel.root).not.toContainText(ACCOUNT_A_DRAFT)
       })
     })
-  }
+  },
 )

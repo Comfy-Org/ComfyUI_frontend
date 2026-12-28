@@ -13,11 +13,11 @@ export interface FailedTemplateDownload {
 
 function downloadDetails({
   url,
-  directory
+  directory,
 }: FailedTemplateDownload): string | undefined {
   const lines = [
     url && `URL: ${url}`,
-    directory && `Folder: ${directory}`
+    directory && `Folder: ${directory}`,
   ].filter(Boolean)
   return lines.length > 0 ? lines.join('\n') : undefined
 }
@@ -29,7 +29,7 @@ function downloadDetails({
 export function templateDownloadAgentContext(
   templateTitle: string,
   groupLabel: string,
-  failures: readonly FailedTemplateDownload[]
+  failures: readonly FailedTemplateDownload[],
 ): AgentErrorContext {
   return buildEntryPointContext('download_failure', {
     label: failures.length === 1 ? failures[0].name : groupLabel,
@@ -39,9 +39,9 @@ export function templateDownloadAgentContext(
         message: `Downloading ${failure.name} for the template "${templateTitle}" ${
           failure.reason === 'cancelled' ? 'was cancelled' : 'failed'
         }.`,
-        ...(details && { details })
+        ...(details && { details }),
       }
-    })
+    }),
   })
 }
 
@@ -54,7 +54,7 @@ interface TemplateModelSource {
 /** Adds each failure's URL and folder from the model row with the same id. */
 export function withModelSources(
   failures: readonly FailedTemplateDownload[],
-  sources: readonly TemplateModelSource[]
+  sources: readonly TemplateModelSource[],
 ): FailedTemplateDownload[] {
   return failures.map((failure) => {
     const source = sources.find(({ id }) => id === failure.id)

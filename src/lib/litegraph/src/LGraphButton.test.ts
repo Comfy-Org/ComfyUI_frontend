@@ -21,7 +21,7 @@ describe('LGraphButton', () => {
         text: 'Test',
         fgColor: '#FF0000',
         bgColor: '#0000FF',
-        fontSize: 16
+        fontSize: 16,
       })
       expect(button.text).toBe('Test')
       expect(button.fgColor).toBe('#FF0000')
@@ -35,12 +35,12 @@ describe('LGraphButton', () => {
     it('should not draw if not visible', () => {
       const button = new LGraphButton({ text: '' }) // Empty text makes it invisible
       const ctx = {
-        measureText: vi.fn().mockReturnValue({ width: 100 })
+        measureText: vi.fn().mockReturnValue({ width: 100 }),
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
       const superDrawSpy = vi.spyOn(
         Object.getPrototypeOf(Object.getPrototypeOf(button)),
-        'draw'
+        'draw',
       )
 
       button.draw(ctx, 50, 100)
@@ -53,7 +53,7 @@ describe('LGraphButton', () => {
       const button = new LGraphButton({
         text: 'Click',
         xOffset: 5,
-        yOffset: 10
+        yOffset: 10,
       })
 
       const ctx = {
@@ -65,7 +65,7 @@ describe('LGraphButton', () => {
         fill: vi.fn(),
         font: '',
         fillStyle: '',
-        globalAlpha: 1
+        globalAlpha: 1,
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
       const mockGetWidth = vi.fn().mockReturnValue(80)
@@ -85,7 +85,7 @@ describe('LGraphButton', () => {
 
     it('should calculate last area without offsets', () => {
       const button = new LGraphButton({
-        text: 'Test'
+        text: 'Test',
       })
 
       const ctx = {
@@ -97,7 +97,7 @@ describe('LGraphButton', () => {
         fill: vi.fn(),
         font: '',
         fillStyle: '',
-        globalAlpha: 1
+        globalAlpha: 1,
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
       const mockGetWidth = vi.fn().mockReturnValue(50)
@@ -159,7 +159,7 @@ describe('LGraphButton', () => {
         fgColor: '#FFFFFF',
         bgColor: '#333333',
         xOffset: -10,
-        yOffset: 5
+        yOffset: 5,
       })
 
       const ctx = {
@@ -171,7 +171,7 @@ describe('LGraphButton', () => {
         fill: vi.fn(),
         font: '',
         fillStyle: '',
-        globalAlpha: 1
+        globalAlpha: 1,
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
       // Draw the button
@@ -184,7 +184,7 @@ describe('LGraphButton', () => {
       expect(ctx.fillText).toHaveBeenCalledWith(
         '→',
         expect.any(Number),
-        expect.any(Number)
+        expect.any(Number),
       ) // Just text
     })
   })

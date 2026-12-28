@@ -1,4 +1,5 @@
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { WebGLViewport } from '@comfyorg/viewport3d/three/WebGLViewport'
 import * as THREE from 'three'
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader'
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader'
@@ -7,18 +8,17 @@ import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { ChromaticityCoords, GamutName } from '@/renderer/hdr/colorGamut'
 import {
   detectGamutFromChromaticities,
-  gamutToSrgbMatrix
+  gamutToSrgbMatrix,
 } from '@/renderer/hdr/colorGamut'
-import {
-  HDR_VIEWER_FRAGMENT_SHADER,
-  HDR_VIEWER_VERTEX_SHADER
-} from '@/renderer/hdr/hdrViewerShader'
 import type { ChannelHistograms, ImageStats } from '@/renderer/hdr/hdrStats'
 import {
   computeChannelHistograms,
-  computeImageStats
+  computeImageStats,
 } from '@/renderer/hdr/hdrStats'
-import { WebGLViewport } from '@comfyorg/viewport3d/three/WebGLViewport'
+import {
+  HDR_VIEWER_FRAGMENT_SHADER,
+  HDR_VIEWER_VERTEX_SHADER,
+} from '@/renderer/hdr/hdrViewerShader'
 import { getImageFilenameFromUrl } from '@/utils/hdrFormatUtil'
 
 const MIN_ZOOM = 0.05
@@ -33,7 +33,7 @@ export const CHANNEL_MODES: ChannelMode[] = [
   'g',
   'b',
   'a',
-  'luminance'
+  'luminance',
 ]
 
 const CHANNEL_INDEX: Record<ChannelMode, number> = {
@@ -42,7 +42,7 @@ const CHANNEL_INDEX: Record<ChannelMode, number> = {
   g: 2,
   b: 3,
   a: 4,
-  luminance: 5
+  luminance: 5,
 }
 
 interface PixelReadout extends Point2D {
@@ -66,7 +66,7 @@ function createLoader(url: string) {
 
 function makeReader(
   data: ArrayLike<number>,
-  type: THREE.TextureDataType
+  type: THREE.TextureDataType,
 ): (index: number) => number {
   if (type === THREE.HalfFloatType) {
     return (index) => THREE.DataUtils.fromHalfFloat(data[index])
@@ -75,7 +75,7 @@ function makeReader(
 }
 
 function loadHdrTexture(
-  url: string
+  url: string,
 ): Promise<{ texture: THREE.DataTexture; gamut: GamutName }> {
   return new Promise((resolve, reject) => {
     createLoader(url).load(
@@ -84,11 +84,11 @@ function loadHdrTexture(
         const chromaticities = (texData as ExrTexData).header?.chromaticities
         resolve({
           texture,
-          gamut: detectGamutFromChromaticities(chromaticities)
+          gamut: detectGamutFromChromaticities(chromaticities),
         })
       },
       undefined,
-      reject
+      reject,
     )
   })
 }
@@ -159,7 +159,7 @@ export function useHdrViewer() {
     const el = containerRef.value
     return {
       width: el?.clientWidth || 1,
-      height: el?.clientHeight || 1
+      height: el?.clientHeight || 1,
     }
   }
 
@@ -239,7 +239,7 @@ export function useHdrViewer() {
       m[5],
       m[6],
       m[7],
-      m[8]
+      m[8],
     )
     requestRender()
   }
@@ -268,8 +268,8 @@ export function useHdrViewer() {
         uClipWarnings: { value: false },
         uClipRange: { value: new THREE.Vector2(0, 1) },
         uCheckerboard: { value: true },
-        uCheckerSize: { value: CHECKER_CSS_PX * renderer.getPixelRatio() }
-      }
+        uCheckerSize: { value: CHECKER_CSS_PX * renderer.getPixelRatio() },
+      },
     })
 
     mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material)
@@ -311,7 +311,7 @@ export function useHdrViewer() {
     histograms.value = computeChannelHistograms(
       readSample,
       data.length,
-      imageChannels
+      imageChannels,
     )
   }
 
@@ -376,7 +376,7 @@ export function useHdrViewer() {
       x: event.clientX,
       y: event.clientY,
       camX: camera.position.x,
-      camY: camera.position.y
+      camY: camera.position.y,
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
@@ -425,12 +425,12 @@ export function useHdrViewer() {
     const col = THREE.MathUtils.clamp(
       Math.floor(hit.uv.x * imageWidth),
       0,
-      imageWidth - 1
+      imageWidth - 1,
     )
     const row = THREE.MathUtils.clamp(
       Math.floor(hit.uv.y * imageHeight),
       0,
-      imageHeight - 1
+      imageHeight - 1,
     )
     const base = (row * imageWidth + col) * imageChannels
     pixel.value = {
@@ -439,7 +439,7 @@ export function useHdrViewer() {
       r: readSample(base),
       g: readSample(base + 1),
       b: readSample(base + 2),
-      a: imageChannels === 4 ? readSample(base + 3) : null
+      a: imageChannels === 4 ? readSample(base + 3) : null,
     }
   }
 
@@ -475,7 +475,7 @@ export function useHdrViewer() {
 
   watch(
     [exposureStops, dither, clipWarnings, checkerboard, gamut, channel],
-    applyUniforms
+    applyUniforms,
   )
 
   onUnmounted(dispose)
@@ -500,6 +500,6 @@ export function useHdrViewer() {
     fitView,
     zoomBy,
     zoomToPixelScale,
-    normalizeExposure
+    normalizeExposure,
   }
 }

@@ -1,6 +1,4 @@
 import type { BillingBalanceResponse } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import {
   ENTRY_URL,
@@ -9,10 +7,11 @@ import {
   OWNER_ONLY_MESSAGE,
   WORKSPACE_ID,
   localWebBillingHandoffTest as test,
-  taggedEntryUrl
+  taggedEntryUrl,
 } from '@e2e/fixtures/localWebBillingHandoffFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const checkoutReturnTest = test.extend<{
   completeCheckout: () => void
@@ -21,18 +20,18 @@ const checkoutReturnTest = test.extend<{
     const paidBalance = {
       amount_micros: 2500,
       effective_balance_micros: 2500,
-      currency: 'usd'
+      currency: 'usd',
     } satisfies BillingBalanceResponse
     let checkoutCompleted = false
     await page.route('**/api/billing/balance', (route) =>
       checkoutCompleted
         ? route.fulfill(jsonRoute(paidBalance))
-        : route.fallback()
+        : route.fallback(),
     )
     await use(() => {
       checkoutCompleted = true
     })
-  }
+  },
 })
 
 test.describe('Local web billing handoff', () => {
@@ -49,7 +48,7 @@ test.describe('Local web billing handoff', () => {
     test('opens the Add credits dialog without a handoff', async ({
       comfyPage,
       handoffRequests,
-      openAddCredits
+      openAddCredits,
     }) => {
       await openAddCredits()
       const page = comfyPage.page
@@ -62,7 +61,7 @@ test.describe('Local web billing handoff', () => {
       const settings = await openSettings()
 
       await expect(
-        settings.category('Plan & Credits', { exact: true })
+        settings.category('Plan & Credits', { exact: true }),
       ).toBeVisible()
       await expect(settings.category('Billing', { exact: true })).toHaveCount(0)
     })
@@ -74,7 +73,7 @@ test.describe('Local web billing handoff', () => {
     test('Continue opens billing-web at the issued entry URL for the picked amount', async ({
       comfyPage,
       handoffRequests,
-      openAddCredits
+      openAddCredits,
     }) => {
       const page = comfyPage.page
       const dialog = new TopUpCreditsDialog(page)
@@ -92,7 +91,7 @@ test.describe('Local web billing handoff', () => {
       const [handoff] = handoffRequests
       expect(handoff.method()).toBe('POST')
       expect(await handoff.headerValue('authorization')).toBe(
-        `Bearer ${LOCAL_WEB_ACCESS_TOKEN}`
+        `Bearer ${LOCAL_WEB_ACCESS_TOKEN}`,
       )
       expect(handoff.postDataJSON()).toEqual(
         expect.objectContaining({
@@ -100,8 +99,8 @@ test.describe('Local web billing handoff', () => {
           receiver: 'billing_web',
           surface: 'local_web',
           intent: 'top-up',
-          amount_cents: 2500
-        })
+          amount_cents: 2500,
+        }),
       )
     })
 
@@ -126,7 +125,7 @@ test.describe('Local web billing handoff', () => {
         const refreshed = page.waitForResponse(
           (response) =>
             new URL(response.url()).pathname === '/api/billing/balance' &&
-            response.ok()
+            response.ok(),
         )
         await popup.close()
         await page.evaluate(() => {
@@ -135,9 +134,9 @@ test.describe('Local web billing handoff', () => {
         })
 
         expect(await (await refreshed).json()).toMatchObject({
-          amount_micros: 2500
+          amount_micros: 2500,
         })
-      }
+      },
     )
 
     test.describe('with auto top-up at checkout served to the local account', () => {
@@ -146,7 +145,7 @@ test.describe('Local web billing handoff', () => {
       test('Continue carries the ticked auto top-up to billing-web through the handoff', async ({
         comfyPage,
         handoffRequests,
-        openAddCredits
+        openAddCredits,
       }) => {
         const page = comfyPage.page
         const dialog = new TopUpCreditsDialog(page)
@@ -167,16 +166,16 @@ test.describe('Local web billing handoff', () => {
             auto_top_up: {
               threshold_credits: 1000,
               target_credits: 11_550,
-              monthly_budget_cents: null
-            }
-          })
+              monthly_budget_cents: null,
+            },
+          }),
         )
       })
     })
 
     test('shows the Billing tab with no plain Platform link instead of Plan & Credits', async ({
       comfyPage,
-      openSettings
+      openSettings,
     }) => {
       const settings = await openSettings()
 
@@ -186,14 +185,14 @@ test.describe('Local web billing handoff', () => {
       await expect(billingTab.getByTestId('billing-plan-row')).toBeVisible()
       await expect(billingTab.locator('a[href*="/profile/"]')).toHaveCount(0)
       await expect(
-        settings.category('Plan & Credits', { exact: true })
+        settings.category('Plan & Credits', { exact: true }),
       ).toHaveCount(0)
     })
 
     test('the plan action opens Platform Plans at the issued entry URL', async ({
       comfyPage,
       handoffRequests,
-      openSettings
+      openSettings,
     }) => {
       const page = comfyPage.page
       const settings = await openSettings()
@@ -214,8 +213,8 @@ test.describe('Local web billing handoff', () => {
         expect.objectContaining({
           workspace_id: WORKSPACE_ID,
           receiver: 'platform',
-          surface: 'local_web'
-        })
+          surface: 'local_web',
+        }),
       )
       expect(body).not.toHaveProperty('intent')
     })
@@ -226,7 +225,7 @@ test.describe('Local web billing handoff', () => {
       test('Turn on opens Platform billing at the issued entry URL', async ({
         comfyPage,
         handoffRequests,
-        openSettings
+        openSettings,
       }) => {
         const page = comfyPage.page
         const settings = await openSettings()
@@ -236,7 +235,7 @@ test.describe('Local web billing handoff', () => {
           .getByRole('button', { name: 'Turn on' })
         await expect(turnOn).toBeVisible()
         await expect(
-          page.getByTestId('billing-tab').locator('a[href*="/profile/"]')
+          page.getByTestId('billing-tab').locator('a[href*="/profile/"]'),
         ).toHaveCount(0)
 
         const popupOpened = page.waitForEvent('popup')
@@ -250,8 +249,8 @@ test.describe('Local web billing handoff', () => {
           expect.objectContaining({
             workspace_id: WORKSPACE_ID,
             receiver: 'platform',
-            surface: 'local_web'
-          })
+            surface: 'local_web',
+          }),
         )
         expect(body).not.toHaveProperty('intent')
         expect(body).not.toHaveProperty('amount_cents')
@@ -262,7 +261,7 @@ test.describe('Local web billing handoff', () => {
 
         test('closes the tab and shows the server message', async ({
           comfyPage,
-          openSettings
+          openSettings,
         }) => {
           const page = comfyPage.page
           const settings = await openSettings()
@@ -276,7 +275,7 @@ test.describe('Local web billing handoff', () => {
           const popup = await popupOpened
 
           await expect(
-            page.getByTestId('toast').getByText(OWNER_ONLY_MESSAGE)
+            page.getByTestId('toast').getByText(OWNER_ONLY_MESSAGE),
           ).toBeVisible()
           await expect.poll(() => popup.isClosed()).toBe(true)
         })
@@ -289,7 +288,7 @@ test.describe('Local web billing handoff', () => {
       test('closes the tab and shows the server message in the dialog', async ({
         comfyPage,
         handoffRequests,
-        openAddCredits
+        openAddCredits,
       }) => {
         const page = comfyPage.page
         const dialog = new TopUpCreditsDialog(page)
@@ -316,7 +315,7 @@ test.describe('Local web billing handoff', () => {
       test('shows the new Billing tab and the new profile menu', async ({
         comfyPage,
         openAddCredits,
-        openSettings
+        openSettings,
       }) => {
         const page = comfyPage.page
 
@@ -341,7 +340,7 @@ test.describe('Local web billing handoff', () => {
 
       test('keeps the 1.60 Billing tab and the earlier profile menu', async ({
         comfyPage,
-        openSettings
+        openSettings,
       }) => {
         const page = comfyPage.page
 
@@ -350,7 +349,7 @@ test.describe('Local web billing handoff', () => {
           await settings.category('Billing', { exact: true }).click()
           await expect(page.getByTestId('billing-tab')).toHaveAttribute(
             'data-billing-release',
-            '1.60'
+            '1.60',
           )
           await settings.close()
         })
@@ -359,10 +358,10 @@ test.describe('Local web billing handoff', () => {
           await page.getByRole('button', { name: 'Current user' }).click()
           const menu = page.getByTestId(TestIds.user.currentUserPopover)
           await expect(
-            menu.getByRole('button', { name: 'Add credits' })
+            menu.getByRole('button', { name: 'Add credits' }),
           ).toBeVisible()
           await expect(
-            menu.getByRole('button', { name: /^Credits/ })
+            menu.getByRole('button', { name: /^Credits/ }),
           ).toHaveCount(0)
         })
       })

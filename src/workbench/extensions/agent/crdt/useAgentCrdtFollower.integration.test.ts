@@ -1,27 +1,26 @@
 import { mint, readSchemaVersion } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   DocResetData,
   DocSubscribedData,
-  DocUpdateData
+  DocUpdateData,
 } from '@comfyorg/ingest-types'
+import { render } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import * as Y from 'yjs'
 
-import { render } from '@testing-library/vue'
-
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import {
   DOC_HOST_MINTED_SINK_UPDATE_B64,
   DOC_HOST_MULTI_PLAYER_VERSION,
-  DOC_HOST_SCHEMA_VERSION
+  DOC_HOST_SCHEMA_VERSION,
 } from './__fixtures__/docHostMintedSink'
 import { encodeBase64 } from './docFrameClient'
-import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 const sent: string[] = []
@@ -57,19 +56,19 @@ describe('useAgentCrdtFollower over a live graph', () => {
     const graph = shallowRef<LGraph | null>(null)
     const host = mint(
       { nodes: [{ id: 99, type: 'Sink' }], links: [] },
-      { types: {} }
+      { types: {} },
     )
     const view = render(
       defineComponent({
         setup() {
           useAgentCrdtFollower(ref(WORKFLOW_ID), {
             transport: agentSocket.transport,
-            getGraph: () => graph.value
+            getGraph: () => graph.value,
           })
           return () => null
-        }
+        },
       }),
-      { global: { plugins: [getActivePinia()!] } }
+      { global: { plugins: [getActivePinia()!] } },
     )
 
     try {
@@ -78,14 +77,14 @@ describe('useAgentCrdtFollower over a live graph', () => {
         workflow_id: WORKFLOW_ID,
         ok: true,
         seq: 1,
-        lineage_seq: 1
+        lineage_seq: 1,
       } satisfies DocSubscribedData)
       deliver('doc_update', {
         v: 1,
         workflow_id: WORKFLOW_ID,
         seq: 1,
         lineage_seq: 1,
-        update_b64: encodeBase64(Y.encodeStateAsUpdate(host))
+        update_b64: encodeBase64(Y.encodeStateAsUpdate(host)),
       } satisfies DocUpdateData)
 
       graph.value = new LGraph()
@@ -103,8 +102,8 @@ describe('useAgentCrdtFollower over a live graph', () => {
     Y.applyUpdate(
       hostDoc,
       Uint8Array.from(atob(DOC_HOST_MINTED_SINK_UPDATE_B64), (char) =>
-        char.charCodeAt(0)
-      )
+        char.charCodeAt(0),
+      ),
     )
     expect(readSchemaVersion(hostDoc)).toBe(DOC_HOST_SCHEMA_VERSION)
     hostDoc.destroy()
@@ -115,12 +114,12 @@ describe('useAgentCrdtFollower over a live graph', () => {
         setup() {
           useAgentCrdtFollower(ref(WORKFLOW_ID), {
             transport: agentSocket.transport,
-            getGraph: () => graph.value
+            getGraph: () => graph.value,
           })
           return () => null
-        }
+        },
       }),
-      { global: { plugins: [getActivePinia()!] } }
+      { global: { plugins: [getActivePinia()!] } },
     )
 
     try {
@@ -129,14 +128,14 @@ describe('useAgentCrdtFollower over a live graph', () => {
         workflow_id: WORKFLOW_ID,
         ok: true,
         seq: 1,
-        lineage_seq: 1
+        lineage_seq: 1,
       } satisfies DocSubscribedData)
       deliver('doc_update', {
         v: 1,
         workflow_id: WORKFLOW_ID,
         seq: 1,
         lineage_seq: 1,
-        update_b64: DOC_HOST_MINTED_SINK_UPDATE_B64
+        update_b64: DOC_HOST_MINTED_SINK_UPDATE_B64,
       } satisfies DocUpdateData)
       await nextTick()
 
@@ -154,11 +153,11 @@ describe('useAgentCrdtFollower over a live graph', () => {
     const graph = shallowRef<LGraph | null>(failingGraph)
     const host = mint(
       { nodes: [{ id: 99, type: 'Sink' }], links: [] },
-      { types: {} }
+      { types: {} },
     )
     const recoveredHost = mint(
       { nodes: [{ id: 7, type: 'Sink' }], links: [] },
-      { types: {} }
+      { types: {} },
     )
     let follower!: ReturnType<typeof useAgentCrdtFollower>
     const view = render(
@@ -166,12 +165,12 @@ describe('useAgentCrdtFollower over a live graph', () => {
         setup() {
           follower = useAgentCrdtFollower(ref(WORKFLOW_ID), {
             transport: agentSocket.transport,
-            getGraph: () => graph.value
+            getGraph: () => graph.value,
           })
           return () => null
-        }
+        },
       }),
-      { global: { plugins: [getActivePinia()!] } }
+      { global: { plugins: [getActivePinia()!] } },
     )
     const sentOps = () =>
       sent.filter((frame) => JSON.parse(frame).type === 'doc_ops')
@@ -183,14 +182,14 @@ describe('useAgentCrdtFollower over a live graph', () => {
         workflow_id: WORKFLOW_ID,
         ok: true,
         seq: 1,
-        lineage_seq: 1
+        lineage_seq: 1,
       } satisfies DocSubscribedData)
       deliver('doc_update', {
         v: 1,
         workflow_id: WORKFLOW_ID,
         seq: 1,
         lineage_seq: 1,
-        update_b64: encodeBase64(Y.encodeStateAsUpdate(host))
+        update_b64: encodeBase64(Y.encodeStateAsUpdate(host)),
       } satisfies DocUpdateData)
       expect(follower.status.value.canvasMayBeStale).toBe(true)
 
@@ -201,11 +200,11 @@ describe('useAgentCrdtFollower over a live graph', () => {
         v: 1,
         workflow_id: WORKFLOW_ID,
         seq: 0,
-        lineage_seq: 2
+        lineage_seq: 2,
       } satisfies DocResetData)
 
       follower.enqueueHumanOperations([
-        { op: 'set_widget', node_id: '99', widget: 'cfg', value: 4.5 }
+        { op: 'set_widget', node_id: '99', widget: 'cfg', value: 4.5 },
       ])
       await Promise.resolve()
       vi.advanceTimersByTime(10_000)
@@ -216,7 +215,7 @@ describe('useAgentCrdtFollower over a live graph', () => {
         workflow_id: WORKFLOW_ID,
         ok: true,
         seq: 0,
-        lineage_seq: 2
+        lineage_seq: 2,
       } satisfies DocSubscribedData)
 
       expect(sentOps()).toHaveLength(1)
@@ -228,7 +227,7 @@ describe('useAgentCrdtFollower over a live graph', () => {
         workflow_id: WORKFLOW_ID,
         seq: 1,
         lineage_seq: 2,
-        update_b64: encodeBase64(Y.encodeStateAsUpdate(recoveredHost))
+        update_b64: encodeBase64(Y.encodeStateAsUpdate(recoveredHost)),
       } satisfies DocUpdateData)
 
       expect(graph.value.getNodeById(toNodeId(7))?.type).toBe('Sink')

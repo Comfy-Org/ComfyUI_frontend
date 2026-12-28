@@ -14,7 +14,7 @@ let fitOnReturn = false
 
 /** Keeps the side panel hidden while a start-screen load runs, then fits the graph once it is back. */
 export async function holdSidePanelWhileLoading<T>(
-  load: () => Promise<T>
+  load: () => Promise<T>,
 ): Promise<T> {
   loadHolds.value++
   fitOnReturn = true
@@ -48,7 +48,7 @@ function panelParts(panelId: string) {
     ...(gutter instanceof HTMLElement &&
     gutter.hasAttribute('data-resize-handle')
       ? [gutter]
-      : [])
+      : []),
   ]
   const width = parts.reduce((sum, el) => sum + el.offsetWidth, 0)
   return { parts, offscreen: `translateX(${isLast ? width : -width}px)` }
@@ -57,7 +57,7 @@ function panelParts(panelId: string) {
 /** Hides the properties panel while the start screen shows, without touching the saved preference. */
 export function useStartScreenSidePanel({
   panelOpen,
-  panelElementId
+  panelElementId,
 }: {
   panelOpen: Ref<boolean>
   panelElementId: () => string
@@ -66,7 +66,7 @@ export function useStartScreenSidePanel({
   const reducedMotion = usePreferredReducedMotion()
 
   const wantsHidden = computed(
-    () => startScreenShown.value || loadHolds.value > 0
+    () => startScreenShown.value || loadHolds.value > 0,
   )
   const hidden = ref(wantsHidden.value)
   let generation = 0
@@ -107,10 +107,10 @@ export function useStartScreenSidePanel({
               {
                 duration: EXIT_DURATION_MS,
                 easing: EXIT_EASING,
-                fill: 'forwards'
-              }
-            ).finished
-        )
+                fill: 'forwards',
+              },
+            ).finished,
+        ),
       ).catch(() => undefined)
     }
     if (run === generation) hidden.value = true
@@ -137,7 +137,7 @@ export function useStartScreenSidePanel({
       for (const el of parts.parts) {
         el.animate(
           [{ transform: parts.offscreen }, { transform: 'translateX(0)' }],
-          { duration: EXIT_DURATION_MS, easing: EXIT_EASING }
+          { duration: EXIT_DURATION_MS, easing: EXIT_EASING },
         )
       }
     })

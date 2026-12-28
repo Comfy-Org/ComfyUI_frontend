@@ -7,7 +7,7 @@ import {
   isFirstRunReplayRequested,
   isSurveyReplayRequested,
   requestOnboardingReplay,
-  restoreSurveyReplayRequest
+  restoreSurveyReplayRequest,
 } from './onboardingReplay'
 
 const mocks = vi.hoisted<{ isCloud: boolean }>(() => ({ isCloud: true }))
@@ -17,11 +17,11 @@ const OWNER_ID = 'account-a'
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mocks.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError
+  reportError,
 }))
 
 describe('onboardingReplay', () => {
@@ -60,7 +60,7 @@ describe('onboardingReplay', () => {
       requestOnboardingReplay(OWNER_ID)
 
       expect(sessionStorage.getItem('Comfy.OnboardingReplay')).toBe(
-        JSON.stringify({ ownerId: OWNER_ID, survey: true, firstRun: true })
+        JSON.stringify({ ownerId: OWNER_ID, survey: true, firstRun: true }),
       )
       expect(localStorage.getItem('Comfy.OnboardingReplay')).toBeNull()
     })
@@ -75,8 +75,8 @@ describe('onboardingReplay', () => {
         expect.objectContaining({ message: 'QuotaExceededError' }),
         {
           surface: 'platform',
-          errorType: 'error_writing_onboarding_replay_request'
-        }
+          errorType: 'error_writing_onboarding_replay_request',
+        },
       )
     })
 
@@ -130,8 +130,8 @@ describe('onboardingReplay', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(DOMException),
         expect.objectContaining({
-          errorType: 'error_clearing_onboarding_replay_request'
-        })
+          errorType: 'error_clearing_onboarding_replay_request',
+        }),
       )
       expect(isSurveyReplayRequested(OWNER_ID)).toBe(false)
       expect(isFirstRunReplayRequested(OWNER_ID)).toBe(false)
@@ -177,7 +177,7 @@ describe('onboardingReplay', () => {
       expect(isSurveyReplayRequested(OWNER_ID)).toBe(false)
       expect(reportError).toHaveBeenCalledWith(expect.any(SyntaxError), {
         surface: 'platform',
-        errorType: 'error_reading_onboarding_replay_request'
+        errorType: 'error_reading_onboarding_replay_request',
       })
     })
   })

@@ -1,19 +1,19 @@
-import { markRaw } from 'vue'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { markRaw } from 'vue'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import type { Positionable } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphEventMode,
   LGraphNode,
-  Reroute
+  Reroute,
 } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeId } from '@/renderer/core/layout/types'
 import { app } from '@/scripts/app'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 
 vi.mock(import('@/scripts/app'))
 
@@ -28,14 +28,14 @@ const makeNode = (mode: LGraphEventMode, id = 1): LGraphNode => {
 
 const makeSubgraphNode = (
   children: LGraphNode[],
-  overrides: { id?: number; mode?: LGraphEventMode } = {}
+  overrides: { id?: number; mode?: LGraphEventMode } = {},
 ): LGraphNode =>
   Object.assign(
     makeNode(overrides.mode ?? LGraphEventMode.ALWAYS, overrides.id ?? 1),
     {
       isSubgraphNode: () => true,
-      subgraph: { nodes: children }
-    }
+      subgraph: { nodes: children },
+    },
   )
 
 // Mock Positionable objects
@@ -48,7 +48,7 @@ class MockNode implements Positionable {
 
   constructor(
     pos: [number, number] = [0, 0],
-    size: [number, number] = [100, 100]
+    size: [number, number] = [100, 100],
   ) {
     this.pos = pos
     this.size = size
@@ -64,14 +64,14 @@ class MockNode implements Positionable {
 
 function makeReroute(
   pos: [number, number] = [0, 0],
-  size: [number, number] = [20, 20]
+  size: [number, number] = [20, 20],
 ): Reroute & Positionable {
   const reroute = fromAny<Reroute & Positionable, unknown>(
-    Object.create(Reroute.prototype)
+    Object.create(Reroute.prototype),
   )
   Object.defineProperties(reroute, {
     pos: { value: pos, writable: true },
-    size: { value: size, writable: true }
+    size: { value: size, writable: true },
   })
   return reroute
 }
@@ -87,16 +87,16 @@ describe('useSelectedLiteGraphItems', () => {
     // markRaw so the spied getter's return is not reactive-wrapped by the Pinia
     // store proxy — production reads a shallowRef, so nodes stay raw references.
     mockCanvas = markRaw({
-      selectedItems: new Set<Positionable>()
+      selectedItems: new Set<Positionable>(),
     })
 
     // getSelectableItems reads getCanvas(); the node accessors read canvasStore.canvas.
     // Point both at the same mock canvas.
     vi.spyOn(canvasStore, 'getCanvas').mockReturnValue(
-      mockCanvas as ReturnType<typeof canvasStore.getCanvas>
+      mockCanvas as ReturnType<typeof canvasStore.getCanvas>,
     )
     vi.spyOn(canvasStore, 'canvas', 'get').mockReturnValue(
-      mockCanvas as ReturnType<typeof canvasStore.getCanvas>
+      mockCanvas as ReturnType<typeof canvasStore.getCanvas>,
     )
   })
 
@@ -344,7 +344,7 @@ describe('useSelectedLiteGraphItems', () => {
       const subNode2 = makeNode(LGraphEventMode.BYPASS, 12)
       const subgraphNode = makeSubgraphNode([subNode1, subNode2], {
         id: 1,
-        mode: LGraphEventMode.NEVER // Already in NEVER mode
+        mode: LGraphEventMode.NEVER, // Already in NEVER mode
       })
 
       mockCanvas.selectedItems = new Set([subgraphNode])
@@ -392,7 +392,7 @@ describe('useSelectedLiteGraphItems', () => {
       const {
         getSelectableItems,
         hasSelectableItems,
-        hasMultipleSelectableItems
+        hasMultipleSelectableItems,
       } = useSelectedLiteGraphItems()
       const node1 = new MockNode()
       const node2 = new MockNode()

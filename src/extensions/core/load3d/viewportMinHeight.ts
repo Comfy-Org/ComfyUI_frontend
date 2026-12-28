@@ -13,7 +13,7 @@ export function viewportMinHeight(node: LGraphNode): number {
 
 export function setAnimationStripShown(
   node: LGraphNode,
-  { shown }: { shown: boolean }
+  { shown }: { shown: boolean },
 ): void {
   if (shown) nodesShowingAnimationStrip.add(node)
   else nodesShowingAnimationStrip.delete(node)

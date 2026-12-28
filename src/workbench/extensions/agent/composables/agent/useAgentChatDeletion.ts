@@ -18,7 +18,7 @@ interface UseAgentChatDeletionOptions {
   history: HistoryDeleteStore
   onOptimisticDelete: (
     id: string,
-    context: { previousActiveId: string | null }
+    context: { previousActiveId: string | null },
   ) => void
   onCommitDelete?: (id: string) => void
   onDeleteFailed: (id: string, retry: () => void, error: unknown) => void
@@ -40,7 +40,7 @@ function isGoneDeleteError(error: unknown): boolean {
 
 function retryAfterDelayMs(
   error: unknown,
-  retryCount: number
+  retryCount: number,
 ): number | undefined {
   if (
     !(error instanceof AgentApiError) ||
@@ -55,7 +55,7 @@ function retryAfterDelayMs(
 
 function waitForRetryDelay(
   delayMs: number,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<boolean> {
   if (signal.aborted) return Promise.resolve(true)
   return new Promise((resolve) => {
@@ -77,7 +77,7 @@ export function useAgentChatDeletion({
   onOptimisticDelete,
   onCommitDelete,
   onDeleteFailed,
-  onFallbackRefresh
+  onFallbackRefresh,
 }: UseAgentChatDeletionOptions) {
   const inFlight = new Set<string>()
   const disposeController = new AbortController()
@@ -88,7 +88,7 @@ export function useAgentChatDeletion({
 
   async function tryDeleteOnce(
     id: string,
-    retryCount: number
+    retryCount: number,
   ): Promise<DeleteAttemptOutcome> {
     try {
       await deleteThread(id)
@@ -105,7 +105,7 @@ export function useAgentChatDeletion({
   function handleFailure(
     id: string,
     snapshot: ChatDeleteSnapshot,
-    error: unknown
+    error: unknown,
   ): void {
     if (!history.restoreDelete(id, snapshot)) {
       onCommitDelete?.(id)
@@ -118,13 +118,13 @@ export function useAgentChatDeletion({
       () => {
         void deleteChat(id)
       },
-      error
+      error,
     )
   }
 
   async function runDeleteLoop(
     id: string,
-    snapshot: ChatDeleteSnapshot
+    snapshot: ChatDeleteSnapshot,
   ): Promise<void> {
     for (
       let retryCount = 0;

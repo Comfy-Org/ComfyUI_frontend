@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('prefer-array-containing', preferArrayContaining, {
   valid: [
     {
@@ -19,8 +19,8 @@ expect(names).toEqual(['b', 'a'].sort(compareNames))
 expect(rank(items.sort(byScore))).toBe(1)
 const ordered = items.toSorted()
 expect(names).toEqual([].sort())
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -31,8 +31,8 @@ expect(names.toSorted()).toEqual(expected)
 `,
       errors: [
         { messageId: 'sortedComparison' },
-        { messageId: 'sortedComparison' }
-      ]
+        { messageId: 'sortedComparison' },
+      ],
     },
     {
       name: 'sorting a literal array of strings or numbers',
@@ -42,8 +42,8 @@ expect(sizes).toEqual([10, 9, \`1\`].toSorted())
 `,
       errors: [
         { messageId: 'sortedComparison' },
-        { messageId: 'sortedComparison' }
-      ]
-    }
-  ]
+        { messageId: 'sortedComparison' },
+      ],
+    },
+  ],
 })

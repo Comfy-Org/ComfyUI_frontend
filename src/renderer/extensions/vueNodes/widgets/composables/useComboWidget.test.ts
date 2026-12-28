@@ -1,25 +1,25 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import axios from 'axios'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { getComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
+import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
+import { t } from '@/i18n'
 import {
   LGraph,
   LGraphNode,
-  isComboWidget
+  isComboWidget,
 } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { assetService } from '@/platform/assets/services/assetService'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   scanNodeModelCandidates,
-  verifyAssetSupportedCandidates
+  verifyAssetSupportedCandidates,
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
-import { t } from '@/i18n'
 import { useComboWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useComboWidget'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 
 function createMockAssetItem(overrides: Partial<AssetItem> = {}): AssetItem {
   return {
@@ -32,7 +32,7 @@ function createMockAssetItem(overrides: Partial<AssetItem> = {}): AssetItem {
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     last_access_time: new Date().toISOString(),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -41,13 +41,13 @@ const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/core/graph/widgets/valueControlWidgets'), () => ({
   addValueControlWidget: vi.fn(),
   addValueControlWidgets: vi.fn(),
-  updateControlWidgetLabel: vi.fn()
+  updateControlWidgetLabel: vi.fn(),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockDistributionState.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -58,8 +58,8 @@ vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
   assetService: {
     isAssetBrowserEligible: vi.fn(() => false),
     shouldUseWidgetAssetPicker: vi.fn(() => false),
-    onAssetsChanged: vi.fn(() => () => {})
-  }
+    onAssetsChanged: vi.fn(() => () => {}),
+  },
 }))
 
 vi.mock<unknown>(
@@ -68,10 +68,10 @@ vi.mock<unknown>(
     const mockAssetBrowserDialogShow = vi.fn()
     return {
       useAssetBrowserDialog: vi.fn(() => ({
-        show: mockAssetBrowserDialogShow
-      }))
+        show: mockAssetBrowserDialogShow,
+      })),
     }
-  }
+  },
 )
 
 function createMockWidget(overrides: Partial<IBaseWidget> = {}): IBaseWidget {
@@ -83,7 +83,7 @@ function createMockWidget(overrides: Partial<IBaseWidget> = {}): IBaseWidget {
     value: undefined,
     callback: mockCallback,
     y: 0,
-    ...overrides
+    ...overrides,
   }
   return widget
 }
@@ -100,14 +100,14 @@ function createMockNode(comfyClass = 'TestNode'): LGraphNode {
         type,
         name,
         value,
-        options: normalizedOptions
+        options: normalizedOptions,
       })
       // Store the callback function on the widget for testing
       if (typeof callback === 'function') {
         widget.callback = callback
       }
       return widget
-    }
+    },
   )
 
   return node
@@ -117,27 +117,27 @@ function createMockInputSpec(overrides: Partial<InputSpec> = {}): InputSpec {
   const inputSpec: InputSpec = {
     type: 'COMBO',
     name: 'testInput',
-    ...overrides
+    ...overrides,
   }
   return inputSpec
 }
 
 beforeEach(() => {
   vi.mocked(t).mockImplementation((key) =>
-    key === 'widgets.selectModel' ? 'Select model' : String(key)
+    key === 'widgets.selectModel' ? 'Select model' : String(key),
   )
   vi.spyOn(useAssetsStore().inputAssets, 'loadMore').mockImplementation(
     async () => {
       useAssetsStore().inputAssets.hasMore = false
       return true
-    }
+    },
   )
 })
 
 describe('useComboWidget', () => {
   beforeEach(() => {
     vi.mocked(useAssetsStore().getInputName).mockImplementation(
-      (hash: string) => hash
+      (hash: string) => hash,
     )
     vi.mocked(useAssetsStore().getAssets).mockImplementation(() => [])
     vi.mocked(assetService.isAssetBrowserEligible).mockReturnValue(false)
@@ -163,8 +163,8 @@ describe('useComboWidget', () => {
       undefined,
       expect.any(Function),
       expect.objectContaining({
-        values: []
-      })
+        values: [],
+      }),
     )
     expect(widget).toBe(mockWidget)
   })
@@ -178,8 +178,8 @@ describe('useComboWidget', () => {
       node,
       createMockInputSpec({
         name: 'file_name',
-        remote: { route: '/remote-files/first-load' }
-      })
+        remote: { route: '/remote-files/first-load' },
+      }),
     )
     widget.value = 'restored.safetensors'
     node.widgets = [widget]
@@ -196,10 +196,10 @@ describe('useComboWidget', () => {
     const node = createMockNode()
     const widget = useComboWidget()(
       node,
-      createMockInputSpec({ remote: { route: '/remote-files' } })
+      createMockInputSpec({ remote: { route: '/remote-files' } }),
     )
 
-    if (!isComboWidget(widget)) throw new Error('expected a combo widget')
+    assert(isComboWidget(widget), 'expected a combo widget')
     expect(getComboWidgetInventory(widget)?.getStatus()).toBe('loading')
   })
 
@@ -213,7 +213,7 @@ describe('useComboWidget', () => {
     vi.mocked(mockNode.addWidget).mockReturnValue(mockWidget)
     const inputSpec = createMockInputSpec({
       name: 'ckpt_name',
-      options: ['model1.safetensors', 'model2.safetensors']
+      options: ['model1.safetensors', 'model2.safetensors'],
     })
 
     const widget = constructor(mockNode, inputSpec)
@@ -224,7 +224,7 @@ describe('useComboWidget', () => {
       'ckpt_name',
       'model1.safetensors',
       expect.any(Function),
-      { values: ['model1.safetensors', 'model2.safetensors'] }
+      { values: ['model1.safetensors', 'model2.safetensors'] },
     )
     expect(widget).toBe(mockWidget)
   })
@@ -235,7 +235,7 @@ describe('useComboWidget', () => {
     const PLACEHOLDER = 'Select model'
 
     function setupCloudAssetWidget(
-      inputSpecOverrides: Partial<InputSpec> = {}
+      inputSpecOverrides: Partial<InputSpec> = {},
     ) {
       mockDistributionState.isCloud = true
       vi.mocked(assetService.shouldUseWidgetAssetPicker).mockReturnValue(true)
@@ -244,13 +244,13 @@ describe('useComboWidget', () => {
       const mockWidget = createMockWidget({
         type: 'asset',
         name: 'ckpt_name',
-        value: ''
+        value: '',
       })
       const mockNode = createMockNode('CheckpointLoaderSimple')
       vi.mocked(mockNode.addWidget).mockReturnValue(mockWidget)
       const inputSpec = createMockInputSpec({
         name: 'ckpt_name',
-        ...inputSpecOverrides
+        ...inputSpecOverrides,
       })
 
       constructor(mockNode, inputSpec)
@@ -263,33 +263,33 @@ describe('useComboWidget', () => {
 
     it('should create asset browser widget when API enabled', () => {
       vi.mocked(useAssetsStore().getAssets).mockReturnValue([
-        createMockAssetItem({ name: 'cloud_model.safetensors' })
+        createMockAssetItem({ name: 'cloud_model.safetensors' }),
       ])
 
       const { mockNode } = setupCloudAssetWidget({
-        options: ['model1.safetensors', 'model2.safetensors']
+        options: ['model1.safetensors', 'model2.safetensors'],
       })
 
       expect(assetService.shouldUseWidgetAssetPicker).toHaveBeenCalledWith(
         'CheckpointLoaderSimple',
-        'ckpt_name'
+        'ckpt_name',
       )
       expect(mockNode.addWidget).toHaveBeenCalledWith(
         'asset',
         'ckpt_name',
         expect.anything(),
         expect.any(Function),
-        expect.any(Object)
+        expect.any(Object),
       )
     })
 
     it('should use first cloud asset as default instead of server combo options', () => {
       vi.mocked(useAssetsStore().getAssets).mockReturnValue([
-        createMockAssetItem({ name: 'cloud_model.safetensors' })
+        createMockAssetItem({ name: 'cloud_model.safetensors' }),
       ])
 
       const { mockNode } = setupCloudAssetWidget({
-        options: ['local_only_model.safetensors']
+        options: ['local_only_model.safetensors'],
       })
 
       expect(getWidgetDefault(mockNode)).toBe('cloud_model.safetensors')
@@ -297,11 +297,11 @@ describe('useComboWidget', () => {
 
     it('should fallback to assets[0] when inputSpec.default not in cloud assets', () => {
       vi.mocked(useAssetsStore().getAssets).mockReturnValue([
-        createMockAssetItem({ name: 'cloud_model.safetensors' })
+        createMockAssetItem({ name: 'cloud_model.safetensors' }),
       ])
 
       const { mockNode } = setupCloudAssetWidget({
-        default: 'not_in_cloud.safetensors'
+        default: 'not_in_cloud.safetensors',
       })
 
       expect(getWidgetDefault(mockNode)).toBe('cloud_model.safetensors')
@@ -310,12 +310,12 @@ describe('useComboWidget', () => {
     it('should prefer inputSpec.default when it exists in cloud assets', () => {
       vi.mocked(useAssetsStore().getAssets).mockReturnValue([
         createMockAssetItem({ name: 'other_model.safetensors' }),
-        createMockAssetItem({ name: 'fallback.safetensors' })
+        createMockAssetItem({ name: 'fallback.safetensors' }),
       ])
 
       const { mockNode } = setupCloudAssetWidget({
         // Note: no options array provided
-        default: 'fallback.safetensors'
+        default: 'fallback.safetensors',
       })
 
       expect(getWidgetDefault(mockNode)).toBe('fallback.safetensors')
@@ -326,7 +326,7 @@ describe('useComboWidget', () => {
 
       const { mockNode } = setupCloudAssetWidget({
         // Note: no options array provided
-        default: 'fallback.safetensors'
+        default: 'fallback.safetensors',
       })
 
       expect(getWidgetDefault(mockNode)).toBe(PLACEHOLDER)
@@ -336,7 +336,7 @@ describe('useComboWidget', () => {
       vi.mocked(useAssetsStore().getAssets).mockReturnValue([])
 
       const { mockNode } = setupCloudAssetWidget({
-        options: ['local_model.safetensors']
+        options: ['local_model.safetensors'],
       })
 
       expect(getWidgetDefault(mockNode)).toBe(PLACEHOLDER)
@@ -351,12 +351,12 @@ describe('useComboWidget', () => {
     const mockWidget = createMockWidget({
       type: 'asset',
       name: 'ckpt_name',
-      value: 'Select model'
+      value: 'Select model',
     })
     const mockNode = createMockNode('CheckpointLoaderSimple')
     vi.mocked(mockNode.addWidget).mockReturnValue(mockWidget)
     const inputSpec = createMockInputSpec({
-      name: 'ckpt_name'
+      name: 'ckpt_name',
       // Note: no default, no options, not remote - getDefaultValue returns undefined
     })
 
@@ -367,7 +367,7 @@ describe('useComboWidget', () => {
       'ckpt_name',
       'Select model', // Should fallback to this instead of undefined
       expect.any(Function),
-      expect.any(Object)
+      expect.any(Object),
     )
     expect(widget).toBe(mockWidget)
   })
@@ -379,28 +379,28 @@ describe('useComboWidget', () => {
         inputName: 'image',
         assetName: 'cloud-image.png',
         assetHash: 'cloud-image-hash.png',
-        serverOption: 'server-only-image.png'
+        serverOption: 'server-only-image.png',
       },
       {
         nodeClass: 'LoadVideo',
         inputName: 'file',
         assetName: 'cloud-video.mp4',
         assetHash: 'cloud-video-hash.mp4',
-        serverOption: 'server-only-video.mp4'
+        serverOption: 'server-only-video.mp4',
       },
       {
         nodeClass: 'LoadAudio',
         inputName: 'audio',
         assetName: 'cloud-audio.wav',
         assetHash: 'cloud-audio-hash.wav',
-        serverOption: 'server-only-audio.wav'
-      }
+        serverOption: 'server-only-audio.wav',
+      },
     ] as const
 
     function setupCloudInputMappingWidget(
       scenario: (typeof cloudInputScenarios)[number],
       inputSpecOverrides: Partial<InputSpec> = {},
-      inputAssets: AssetItem[] = []
+      inputAssets: AssetItem[] = [],
     ) {
       mockDistributionState.isCloud = true
       useAssetsStore().inputAssets.items = inputAssets
@@ -409,7 +409,7 @@ describe('useComboWidget', () => {
       const mockNode = createMockNode(scenario.nodeClass)
       const inputSpec = createMockInputSpec({
         name: scenario.inputName,
-        ...inputSpecOverrides
+        ...inputSpecOverrides,
       })
 
       const widget = constructor(mockNode, inputSpec)
@@ -417,13 +417,13 @@ describe('useComboWidget', () => {
     }
 
     function getInputWidgetDefault(
-      mockNode: ReturnType<typeof createMockNode>
+      mockNode: ReturnType<typeof createMockNode>,
     ) {
       return vi.mocked(mockNode.addWidget).mock.calls[0]?.[2]
     }
 
     function getInputWidgetOptions(
-      mockNode: ReturnType<typeof createMockNode>
+      mockNode: ReturnType<typeof createMockNode>,
     ) {
       const options = vi.mocked(mockNode.addWidget).mock.calls[0]?.[4]
 
@@ -448,12 +448,12 @@ describe('useComboWidget', () => {
       'should use an empty default for $nodeClass when only server combo options exist',
       (scenario) => {
         const { mockNode, widget } = setupCloudInputMappingWidget(scenario, {
-          options: [scenario.serverOption]
+          options: [scenario.serverOption],
         })
 
         expect(getInputWidgetDefault(mockNode)).toBe('')
         expect(widget.value).toBe('')
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
@@ -465,26 +465,26 @@ describe('useComboWidget', () => {
           [
             createMockAssetItem({
               name: scenario.assetName,
-              hash: scenario.assetHash
-            })
-          ]
+              hash: scenario.assetHash,
+            }),
+          ],
         )
 
         expect(getInputWidgetDefault(mockNode)).toBe(scenario.assetHash)
         expect(widget.value).toBe(scenario.assetHash)
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
       'should use an empty default for $nodeClass when inputSpec.default is not in cloud input assets',
       (scenario) => {
         const { mockNode, widget } = setupCloudInputMappingWidget(scenario, {
-          default: scenario.serverOption
+          default: scenario.serverOption,
         })
 
         expect(getInputWidgetDefault(mockNode)).toBe('')
         expect(widget.value).toBe('')
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
@@ -496,14 +496,14 @@ describe('useComboWidget', () => {
           [
             createMockAssetItem({
               name: scenario.assetName,
-              hash: scenario.assetHash
-            })
-          ]
+              hash: scenario.assetHash,
+            }),
+          ],
         )
 
         expect(getInputWidgetDefault(mockNode)).toBe(scenario.assetHash)
         expect(widget.value).toBe(scenario.assetHash)
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
@@ -516,18 +516,18 @@ describe('useComboWidget', () => {
           [
             createMockAssetItem({
               name: `fallback-${scenario.assetName}`,
-              hash: fallbackHash
+              hash: fallbackHash,
             }),
             createMockAssetItem({
               name: scenario.assetName,
-              hash: scenario.assetHash
-            })
-          ]
+              hash: scenario.assetHash,
+            }),
+          ],
         )
 
         expect(getInputWidgetDefault(mockNode)).toBe(scenario.assetHash)
         expect(widget.value).toBe(scenario.assetHash)
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
@@ -540,18 +540,18 @@ describe('useComboWidget', () => {
           [
             createMockAssetItem({
               name: `fallback-${scenario.assetName}`,
-              hash: fallbackHash
+              hash: fallbackHash,
             }),
             createMockAssetItem({
               name: scenario.assetName,
-              hash: scenario.assetHash
-            })
-          ]
+              hash: scenario.assetHash,
+            }),
+          ],
         )
 
         expect(getInputWidgetDefault(mockNode)).toBe(scenario.assetHash)
         expect(widget.value).toBe(scenario.assetHash)
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
@@ -564,25 +564,25 @@ describe('useComboWidget', () => {
           [
             createMockAssetItem({
               name: scenario.assetHash,
-              hash: nameMatchHash
+              hash: nameMatchHash,
             }),
             createMockAssetItem({
               name: scenario.assetName,
-              hash: scenario.assetHash
-            })
-          ]
+              hash: scenario.assetHash,
+            }),
+          ],
         )
 
         expect(getInputWidgetDefault(mockNode)).toBe(scenario.assetHash)
         expect(widget.value).toBe(scenario.assetHash)
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
       'should create combo widget options for $nodeClass using cloud input values',
       (scenario) => {
         const { mockNode, widget } = setupCloudInputMappingWidget(scenario, {
-          options: [scenario.serverOption]
+          options: [scenario.serverOption],
         })
 
         expect(mockNode.addWidget).toHaveBeenCalledWith(
@@ -592,11 +592,11 @@ describe('useComboWidget', () => {
           expect.any(Function),
           expect.objectContaining({
             values: [],
-            getOptionLabel: expect.any(Function)
-          })
+            getOptionLabel: expect.any(Function),
+          }),
         )
         expect(widget.type).toBe('combo')
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
@@ -608,26 +608,26 @@ describe('useComboWidget', () => {
           [
             createMockAssetItem({
               name: 'wrong-kind.txt',
-              hash: 'wrong-kind.txt'
+              hash: 'wrong-kind.txt',
             }),
             createMockAssetItem({
               name: scenario.assetName,
-              hash: scenario.assetHash
+              hash: scenario.assetHash,
             }),
             createMockAssetItem({
               name: `second-${scenario.assetName}`,
-              hash: `second-${scenario.assetHash}`
-            })
-          ]
+              hash: `second-${scenario.assetHash}`,
+            }),
+          ],
         )
 
         const values = getInputWidgetValues(mockNode)
         expect(values).toEqual([
           scenario.assetHash,
-          `second-${scenario.assetHash}`
+          `second-${scenario.assetHash}`,
         ])
         expect(values).toContain(getInputWidgetDefault(mockNode))
-      }
+      },
     )
 
     it.for(cloudInputScenarios)(
@@ -639,22 +639,22 @@ describe('useComboWidget', () => {
           [
             createMockAssetItem({
               name: scenario.assetName,
-              hash: ''
-            })
-          ]
+              hash: '',
+            }),
+          ],
         )
 
         expect(getInputWidgetDefault(mockNode)).toBe('')
         expect(widget.value).toBe('')
         expect(getInputWidgetValues(mockNode)).toEqual([])
-      }
+      },
     )
 
     it('should keep the original options object for cloud input mappings', () => {
       const scenario = cloudInputScenarios[0]
 
       const { mockNode, widget } = setupCloudInputMappingWidget(scenario, {
-        options: [scenario.serverOption]
+        options: [scenario.serverOption],
       })
       const addWidgetCall = vi.mocked(mockNode.addWidget).mock.calls[0]
       const options = addWidgetCall[4]
@@ -665,7 +665,7 @@ describe('useComboWidget', () => {
     it("should format option labels using store's getInputName function", () => {
       const scenario = cloudInputScenarios[0]
       vi.mocked(useAssetsStore().getInputName).mockReturnValue(
-        'Beautiful Sunset.png'
+        'Beautiful Sunset.png',
       )
 
       const { mockNode } = setupCloudInputMappingWidget(
@@ -674,23 +674,25 @@ describe('useComboWidget', () => {
         [
           createMockAssetItem({
             name: scenario.assetName,
-            hash: scenario.assetHash
-          })
-        ]
+            hash: scenario.assetHash,
+          }),
+        ],
       )
       const options = getInputWidgetOptions(mockNode)
 
-      if (!('getOptionLabel' in options)) {
-        throw new Error('Expected options to have getOptionLabel property')
-      }
+      assert(
+        'getOptionLabel' in options,
+        'Expected options to have getOptionLabel property',
+      )
 
-      if (typeof options.getOptionLabel !== 'function') {
-        throw new Error('Expected getOptionLabel to be a function')
-      }
+      assert(
+        typeof options.getOptionLabel === 'function',
+        'Expected getOptionLabel to be a function',
+      )
 
       const result = options.getOptionLabel(scenario.assetHash)
       expect(useAssetsStore().getInputName).toHaveBeenCalledWith(
-        scenario.assetHash
+        scenario.assetHash,
       )
       expect(result).toBe('Beautiful Sunset.png')
     })
@@ -704,9 +706,9 @@ describe('useComboWidget', () => {
         [
           createMockAssetItem({
             name: scenario.assetName,
-            hash: scenario.assetHash
-          })
-        ]
+            hash: scenario.assetHash,
+          }),
+        ],
       )
 
       expect(addValueControlWidgets).toHaveBeenCalledWith(
@@ -719,9 +721,9 @@ describe('useComboWidget', () => {
           {
             control_after_generate: true,
             name: scenario.inputName,
-            type: 'COMBO'
-          }
-        ]
+            type: 'COMBO',
+          },
+        ],
       )
     })
 
@@ -735,7 +737,7 @@ describe('useComboWidget', () => {
       vi.mocked(mockNode.addWidget).mockReturnValue(mockWidget)
       const inputSpec = createMockInputSpec({
         name: 'option',
-        options: [scenario.assetHash, 'other-option']
+        options: [scenario.assetHash, 'other-option'],
       })
 
       const widget = constructor(mockNode, inputSpec)
@@ -745,7 +747,7 @@ describe('useComboWidget', () => {
         'option',
         scenario.assetHash,
         expect.any(Function),
-        { values: [scenario.assetHash, 'other-option'] }
+        { values: [scenario.assetHash, 'other-option'] },
       )
       expect(widget).toBe(mockWidget)
     })
@@ -760,7 +762,7 @@ describe('useComboWidget', () => {
       vi.mocked(mockNode.addWidget).mockReturnValue(mockWidget)
       const inputSpec = createMockInputSpec({
         name: 'image',
-        options: [scenario.assetHash, 'other-option']
+        options: [scenario.assetHash, 'other-option'],
       })
 
       const widget = constructor(mockNode, inputSpec)
@@ -771,8 +773,8 @@ describe('useComboWidget', () => {
         scenario.assetHash,
         expect.any(Function),
         {
-          values: [scenario.assetHash, 'other-option']
-        }
+          values: [scenario.assetHash, 'other-option'],
+        },
       )
       expect(widget).toBe(mockWidget)
     })
@@ -790,7 +792,7 @@ describe('useComboWidget', () => {
       vi.mocked(mockNode.addWidget).mockReturnValue(mockWidget)
       const inputSpec = createMockInputSpec({
         name: 'image',
-        options: [scenario.assetHash]
+        options: [scenario.assetHash],
       })
 
       constructor(mockNode, inputSpec)
@@ -814,7 +816,7 @@ describe('useComboWidget', () => {
       const mockNode = createMockNode('LoadImage')
       const inputSpec = createMockInputSpec({
         name: 'image',
-        options: [scenario.assetHash]
+        options: [scenario.assetHash],
       })
 
       constructor(mockNode, inputSpec)
@@ -836,19 +838,19 @@ describe('useComboWidget', () => {
           useAssetsStore().inputAssets.items = [
             createMockAssetItem({
               name: scenario.assetName,
-              hash: scenario.assetHash
-            })
+              hash: scenario.assetHash,
+            }),
           ]
           useAssetsStore().inputAssets.hasMore = false
           return true
-        }
+        },
       )
 
       const constructor = useComboWidget()
       const mockNode = createMockNode(scenario.nodeClass)
       const inputSpec = createMockInputSpec({
         name: scenario.inputName,
-        default: scenario.assetName
+        default: scenario.assetName,
       })
 
       const widget = constructor(mockNode, inputSpec)
@@ -871,8 +873,8 @@ describe('useComboWidget', () => {
         createMockAssetItem({
           id: 'asset-123',
           name: scenario.assetName,
-          hash: scenario.assetHash
-        })
+          hash: scenario.assetHash,
+        }),
       ]
       useAssetsStore().inputAssets.isLoading = false
 
@@ -882,7 +884,7 @@ describe('useComboWidget', () => {
       vi.mocked(mockNode.addWidget).mockReturnValue(mockWidget)
       const inputSpec = createMockInputSpec({
         name: 'image',
-        options: [scenario.assetHash]
+        options: [scenario.assetHash],
       })
 
       constructor(mockNode, inputSpec)

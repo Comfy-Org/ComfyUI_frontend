@@ -15,18 +15,18 @@ const MockMediaRecorder = vi.hoisted(() =>
         this.state = 'inactive'
         this.onstop?.()
       })
-    }
-  )
+    },
+  ),
 )
 
 vi.mock<unknown>(import('extendable-media-recorder'), () => ({
-  MediaRecorder: MockMediaRecorder
+  MediaRecorder: MockMediaRecorder,
 }))
 
 vi.mock<unknown>(import('@/services/audioService'), () => ({
   useAudioService: () => ({
-    registerWavEncoder: vi.fn().mockResolvedValue(undefined)
-  })
+    registerWavEncoder: vi.fn().mockResolvedValue(undefined),
+  }),
 }))
 
 function createMockTrack() {
@@ -46,7 +46,7 @@ function recorderInstance() {
 describe('useAudioRecorder', () => {
   beforeEach(() => {
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: mockGetUserMedia }
+      mediaDevices: { getUserMedia: mockGetUserMedia },
     })
     mockGetUserMedia.mockResolvedValue(createMockStream())
   })
@@ -69,7 +69,7 @@ describe('useAudioRecorder', () => {
     mockGetUserMedia.mockResolvedValue(mockStream)
     const scope = effectScope()
     const { isRecording, startRecording, stopRecording } = scope.run(() =>
-      useAudioRecorder()
+      useAudioRecorder(),
     )!
 
     await startRecording()
@@ -85,12 +85,12 @@ describe('useAudioRecorder', () => {
   it('creates blob URL after stopping', async () => {
     const scope = effectScope()
     const { recordedURL, startRecording, stopRecording } = scope.run(() =>
-      useAudioRecorder()
+      useAudioRecorder(),
     )!
 
     await startRecording()
     recorderInstance().ondataavailable?.({
-      data: new Blob(['audio'], { type: 'audio/wav' })
+      data: new Blob(['audio'], { type: 'audio/wav' }),
     })
     stopRecording()
 
@@ -104,12 +104,12 @@ describe('useAudioRecorder', () => {
     const onComplete = vi.fn().mockResolvedValue(undefined)
     const scope = effectScope()
     const { startRecording, stopRecording } = scope.run(() =>
-      useAudioRecorder({ onRecordingComplete: onComplete })
+      useAudioRecorder({ onRecordingComplete: onComplete }),
     )!
 
     await startRecording()
     recorderInstance().ondataavailable?.({
-      data: new Blob(['chunk'], { type: 'audio/wav' })
+      data: new Blob(['chunk'], { type: 'audio/wav' }),
     })
     stopRecording()
 
@@ -132,7 +132,7 @@ describe('useAudioRecorder', () => {
 
     const scope = effectScope()
     const { startRecording, stopRecording } = scope.run(() =>
-      useAudioRecorder({ onRecordingComplete: onComplete })
+      useAudioRecorder({ onRecordingComplete: onComplete }),
     )!
 
     await startRecording()
@@ -148,7 +148,7 @@ describe('useAudioRecorder', () => {
     const onStop = vi.fn()
     const scope = effectScope()
     const { startRecording, stopRecording } = scope.run(() =>
-      useAudioRecorder({ onStop })
+      useAudioRecorder({ onStop }),
     )!
 
     await startRecording()
@@ -162,7 +162,7 @@ describe('useAudioRecorder', () => {
   it('sets mediaRecorder to null in cleanup', async () => {
     const scope = effectScope()
     const { mediaRecorder, startRecording, stopRecording } = scope.run(() =>
-      useAudioRecorder()
+      useAudioRecorder(),
     )!
 
     await startRecording()
@@ -179,7 +179,7 @@ describe('useAudioRecorder', () => {
     const onError = vi.fn()
     const scope = effectScope()
     const { isRecording, startRecording } = scope.run(() =>
-      useAudioRecorder({ onError })
+      useAudioRecorder({ onError }),
     )!
 
     await expect(startRecording()).rejects.toThrow('Permission denied')
@@ -193,7 +193,7 @@ describe('useAudioRecorder', () => {
     const revokeURL = vi.spyOn(URL, 'revokeObjectURL')
     const scope = effectScope()
     const { recordedURL, startRecording, stopRecording, dispose } = scope.run(
-      () => useAudioRecorder()
+      () => useAudioRecorder(),
     )!
 
     await startRecording()

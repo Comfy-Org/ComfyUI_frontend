@@ -1,25 +1,26 @@
+import type {
+  NodeExecutionOutput,
+  NodeOutputWith,
+  ResultItem,
+} from '@comfyorg/api-client/executionTypes'
 import { nextTick } from 'vue'
 
 import {
   onLoad3dReady,
-  waitForLoad3d
+  waitForLoad3d,
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
 import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import type {
-  NodeExecutionOutput,
-  NodeOutputWith,
-  ResultItem
-} from '@comfyorg/api-client/executionTypes'
 import type { ComfyExtension } from '@/types/comfy'
 
 type SaveMeshOutput = NodeOutputWith<{
   '3d'?: ResultItem[]
 }>
-import { useApp } from '@/scripts/appInstance'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+
+import { useApp } from '@/scripts/appInstance'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 function applySaveGLBOutput(node: LGraphNode, fileInfo: ResultItem): void {
@@ -44,7 +45,7 @@ function applySaveGLBOutput(node: LGraphNode, fileInfo: ResultItem): void {
   waitForLoad3d(node, (load3d) => {
     const config = new Load3DConfiguration(load3d, node.properties)
     config.configureForSaveMesh(loadFolder, filePath, {
-      silentOnNotFound: true
+      silentOnNotFound: true,
     })
   })
 }
@@ -53,7 +54,7 @@ export const saveMeshExtension: ComfyExtension = {
   name: 'Comfy.SaveGLB',
 
   onNodeOutputsUpdated(
-    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
+    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>,
   ) {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return
@@ -102,7 +103,7 @@ export const saveMeshExtension: ComfyExtension = {
 
       const config = new Load3DConfiguration(load3d, node.properties)
       config.configureForSaveMesh(lastTimeModelFolder, lastTimeModelFile, {
-        silentOnNotFound: true
+        silentOnNotFound: true,
       })
     })
 
@@ -132,10 +133,10 @@ export const saveMeshExtension: ComfyExtension = {
           node.properties['Last Time Model Folder'] = loadFolder
 
           config.configureForSaveMesh(loadFolder, filePath, {
-            silentOnNotFound: true
+            silentOnNotFound: true,
           })
         }
       })
     }
-  }
+  },
 }

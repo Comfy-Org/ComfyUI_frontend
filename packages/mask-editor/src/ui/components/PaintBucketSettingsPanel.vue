@@ -39,7 +39,7 @@ const { t } = useI18n()
 const store = useMaskEditorStore()
 
 const tolerancePercent = computed(() =>
-  Math.round((store.paintBucketTolerance / 255) * 100)
+  Math.round((store.paintBucketTolerance / 255) * 100),
 )
 
 function onToleranceChange(percent: number) {
