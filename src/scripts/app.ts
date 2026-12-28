@@ -2166,7 +2166,7 @@ export class ComfyApp implements IComfyApp {
     const fileName = file.name.replace(extension, '')
     const { workflow, prompt, parameters, templates } = workflowData ?? {}
     const activationOptions = forwardActivationOptions(options)
-    if (uriOnlyDrop) activationOptions.newWorkflow = true
+    if (openSource === 'file_drop') activationOptions.newWorkflow = true
 
     if (fromGraphLoadHook && Boolean(workflow || prompt || parameters))
       return false
