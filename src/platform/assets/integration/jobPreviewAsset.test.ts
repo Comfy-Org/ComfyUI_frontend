@@ -1,5 +1,6 @@
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
+import { zJobDetail } from '@comfyorg/api-client/jobs/jobTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { describe, expect, it } from 'vitest'
 
@@ -12,13 +13,13 @@ const saved = (name: string, id?: string, subfolder = ''): ResultItem => ({
   id,
 })
 
-const detail = (outputs: JobDetail['outputs']): JobDetail => ({
-  id: 'job-1',
-  status: 'completed',
-  create_time: 0,
-  priority: 0,
-  outputs,
-})
+const detail = (outputs: unknown) =>
+  zJobDetail.parse({
+    id: 'job-1',
+    status: 'completed',
+    create_time: 0,
+    outputs,
+  })
 
 const preview = (
   name: string,
@@ -31,8 +32,6 @@ const preview = (
   nodeId: '2',
   ...overrides,
 })
-
-const MATCHED_BY_CONTENT = { ...saved('a'), asset_id: 'id-match' }
 
 type Picked = {
   name: string
@@ -79,7 +78,7 @@ describe('jobPreviewAssetId', () => {
     },
     {
       name: 'the asset the server matched by content when the file has no id',
-      outputs: { '2': { images: [MATCHED_BY_CONTENT] } },
+      outputs: { '2': { images: [{ ...saved('a'), asset_id: 'id-match' }] } },
       shown: preview('a'),
       expected: 'id-match',
     },
