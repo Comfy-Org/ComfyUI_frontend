@@ -467,6 +467,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
    * Whether the redo/undo restoring is in progress.
    */
   _restoringState: boolean = false
+  private static lastEqualJson?: { canvas: string; active: string }
   private restoreChain?: Promise<void>
   private preview?: { interrupt: () => void; rollback: () => void }
 
@@ -660,8 +661,16 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
 
-    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
-    if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
+    const canvasJson = JSON.stringify(graph.serialize())
+    if (this.isKnownEqualTo(canvasJson)) return true
+
+    const currentState = JSON.parse(canvasJson) as ComfyWorkflowJSON
+    if (ChangeTracker.graphEqual(this.activeState, currentState)) {
+      ChangeTracker.lastEqualJson = {
+        canvas: canvasJson,
+        active: JSON.stringify(this.activeState),
+      }
+    } else {
       const previousState = this.activeState
       const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
       if (
@@ -679,11 +688,21 @@ export class ChangeTracker implements WorkflowChangeTracker {
       }
 
       this.commitCanvasSnapshot(currentState)
+      ChangeTracker.lastEqualJson = { canvas: canvasJson, active: canvasJson }
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
     }
     return true
   }
+
+  private isKnownEqualTo(canvasJson: string): boolean {
+    const known = ChangeTracker.lastEqualJson
+    return (
+      known?.canvas === canvasJson &&
+      known.active === JSON.stringify(this.activeState)
+    )
+  }
+
   squashState = useDebounceFn(() => {
     const graph = this.workflow.graph
     if (
