@@ -1172,6 +1172,7 @@ describe('AssetDetailsModal', () => {
       function openWithOrigin(
         edit: AssetLineageResponse['asset']['edit'],
         failedReads = 0,
+        name = 'a.png',
       ) {
         let failuresLeft = failedReads
         const get = enableLineagePanel().mockImplementation(async (url) => {
@@ -1183,7 +1184,7 @@ describe('AssetDetailsModal', () => {
           if (failuresLeft-- > 0) throw new Error('refused')
           return { data: asset('original.png', { id: ORIGINAL_ID }) }
         })
-        return { get, rendered: renderModal(asset('a.png', { id, hash })) }
+        return { get, rendered: renderModal(asset(name, { id, hash })) }
       }
 
       const details = () =>
@@ -1218,6 +1219,16 @@ describe('AssetDetailsModal', () => {
           ])
         },
       )
+
+      it('names an identical file with the title of the open one as another file', async () => {
+        await openWithOrigin(null, 0, 'original.png').rendered
+
+        expect(
+          await info().findByText(/^This file is identical to/),
+        ).toHaveTextContent(
+          'This file is identical to another file named original.png.',
+        )
+      })
 
       it.for([
         {

@@ -65,6 +65,7 @@
         <AssetLineageSections
           :key="asset.id"
           :asset-id="identity?.id"
+          :file-name="getAssetDisplayName(asset)"
           :is-upload
           :is-hidden="trail.at(-1)?.kind === 'copies'"
           @open="trail = [...trail, $event]"
@@ -111,6 +112,7 @@
               <LineageOrigin
                 v-if="editedAsset"
                 :asset="editedAsset"
+                :file-name="getAssetDisplayName(asset)"
                 @open-file="trail = [...trail, { kind: 'file', asset: $event }]"
               />
             </AssetDetailsSection>
