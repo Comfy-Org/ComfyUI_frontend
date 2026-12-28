@@ -7,6 +7,7 @@ import type {
   GlobalSettingValue,
 } from '@comfyorg/ingest-types'
 import { zErrorResponse, zGlobalSetting } from '@comfyorg/ingest-types/zod'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
 import { sessionRevokedRefusal } from '@/platform/auth/session/sessionRevokedError'
@@ -25,6 +26,18 @@ export class GlobalSettingsApiError extends Error {
     super(message)
     this.name = 'GlobalSettingsApiError'
   }
+}
+
+/**
+ * Keeps a rate-limited (429) global-setting read out of Sentry: the request
+ * already retried, so it is cloud throttling, not a bug. Datadog still counts it.
+ */
+export function rateLimitedReadReporting(
+  error: unknown,
+): Pick<ReportErrorOptions, 'sentryMode'> {
+  return error instanceof GlobalSettingsApiError && error.status === 429
+    ? { sentryMode: 'never' }
+    : {}
 }
 
 function globalSettingsUrl(key?: GlobalSettingKey): string {
