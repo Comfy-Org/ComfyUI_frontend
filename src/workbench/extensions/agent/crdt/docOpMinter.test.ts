@@ -2857,17 +2857,18 @@ describe('attachDocOpMinter', () => {
   )
 
   describe('FRONT-5492: after a promoted interior is deleted', () => {
-    function deletePrefixInterior(
+    function deletePromotedInterior(
       host: ReturnType<typeof createTestSubgraphNode>,
+      index = 0,
     ): GraphOperation {
-      const [prefixInput] = host.subgraph.inputs
-      const linkIds = [...prefixInput.linkIds]
+      const input = host.subgraph.inputs[index]
+      const linkIds = [...input.linkIds]
       const interior = host.subgraph.getLink(linkIds[0])?.target_id
       assert.exists(interior)
       const node = host.subgraph.getNodeById(interior)
       assert.exists(node)
       withGraphIntentSource('load', () => host.subgraph.remove(node))
-      expect(host.subgraph.inputs[0].linkIds).toEqual([])
+      expect(input.linkIds).toEqual([])
       return {
         op: 'delete_node',
         path: [String(host.id)],
@@ -2878,7 +2879,7 @@ describe('attachDocOpMinter', () => {
 
     it('refuses to skip a name shared with a linked declaration', async () => {
       const { host, doc } = seedPromotedHost(['stale prompt', 'before'])
-      const deletion = deletePrefixInterior(host)
+      const deletion = deletePromotedInterior(host)
       expect(applyMinted(doc, [deletion])).toEqual(['applied'])
       withGraphIntentSource('load', () => {
         host.subgraph.addInput('prefix', 'STRING')
@@ -2895,9 +2896,33 @@ describe('attachDocOpMinter', () => {
       doc.destroy()
     })
 
+    it('keeps the full document width when the last prompt was deleted', async () => {
+      const { host, doc } = seedPromotedHost(['before', 'stale prompt'])
+      const deletion = deletePromotedInterior(host, 1)
+      expect(applyMinted(doc, [deletion])).toEqual(['applied'])
+      await afterFlush()
+      minted.length = 0
+      host.widgets.find((widget) => widget.name === 'prefix')!.value = 'after'
+      await afterFlush()
+
+      expect(minted[0]).toMatchObject({
+        promoted: {
+          value_index: 0,
+          host_widgets_values: [undefined, undefined],
+        },
+      })
+      expect(applyMinted(doc, minted)).toEqual(['applied'])
+      expect(
+        project(doc, CATALOG).nodes.find(
+          (node) => String(node.id) === String(host.id),
+        )?.widgets_values,
+      ).toEqual(['after', 'stale prompt'])
+      doc.destroy()
+    })
+
     it('addresses the document slot past the stale prompt both sides hold unbacked', async () => {
       const { host, doc } = seedPromotedHost(['stale prompt', 'before'])
-      const deletion = deletePrefixInterior(host)
+      const deletion = deletePromotedInterior(host)
       expect(applyMinted(doc, [deletion])).toEqual(['applied'])
       await afterFlush()
       expect(promotedHostInputs(host).map(({ input }) => input.name)).toEqual([
@@ -2931,7 +2956,7 @@ describe('attachDocOpMinter', () => {
 
     it('refuses when the document still links the input the live host dropped', async () => {
       const { host, doc } = seedPromotedHost(['kept prompt', 'before'])
-      deletePrefixInterior(host)
+      deletePromotedInterior(host)
       await afterFlush()
       minted.length = 0
 
@@ -2980,7 +3005,7 @@ describe('attachDocOpMinter', () => {
       'refuses when $name',
       async ({ unbackedNames, promotedNames, valueCount = 2 }) => {
         const { host, doc } = seedPromotedHost(['stale prompt', 'before'])
-        deletePrefixInterior(host)
+        deletePromotedInterior(host)
         await afterFlush()
         minted.length = 0
         docPromotedWidgets = () => ({

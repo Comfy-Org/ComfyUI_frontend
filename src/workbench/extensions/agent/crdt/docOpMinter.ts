@@ -546,8 +546,11 @@ function documentPromotedPayload(
   if (documentAcceptsLiveIndex(doc, liveNames))
     return promotedHostPayload(node, nodeId, valueIndex)
   const docIndexes = indexesPastDeletedInteriors(node, doc, liveNames)
-  if (docIndexes === null) return null
-  return promotedHostPayload(node, nodeId, valueIndex, docIndexes)
+  if (docIndexes === null || doc.valueCount === null) return null
+  return promotedHostPayload(node, nodeId, valueIndex, {
+    docIndexes,
+    valueCount: doc.valueCount,
+  })
 }
 
 function indexesPastDeletedInteriors(
@@ -570,22 +573,21 @@ function promotedHostPayload(
   node: LGraphNode,
   nodeId: NodeId,
   valueIndex: number,
-  docIndexes?: readonly number[],
+  mapping?: { docIndexes: readonly number[]; valueCount: number },
 ): PromotedHostWrite {
   const live = promotedHostInputs(node).map((input, index) => {
     if (index === valueIndex) return undefined
     const value = input.readValue()
     return isWidgetValue(value) ? value : undefined
   })
-  if (!docIndexes)
+  if (!mapping)
     return {
       value_index: valueIndex,
       instance_path: [String(nodeId)],
       host_widgets_values: live,
     }
-  const host_widgets_values: unknown[] = Array.from({
-    length: Math.max(...docIndexes) + 1,
-  })
+  const { docIndexes, valueCount } = mapping
+  const host_widgets_values: unknown[] = Array.from({ length: valueCount })
   for (const [index, docIndex] of docIndexes.entries())
     host_widgets_values[docIndex] = live[index]
   return {
