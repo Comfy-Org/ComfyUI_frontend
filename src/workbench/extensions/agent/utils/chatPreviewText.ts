@@ -1,5 +1,5 @@
 const WORKFLOW_REFERENCE_LINK =
-  /\[((?:\\.|[^\]\\])*)\]\(workflow:\/\/[^\s)]+\)/g
+  /\[((?:\\.|[^[\]\\])*)\]\(workflow:\/\/[^\s)]+\)/g
 
 /** Preview text with workflow links reduced to names and whitespace collapsed. */
 export function readablePreview(

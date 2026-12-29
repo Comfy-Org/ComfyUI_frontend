@@ -17,6 +17,11 @@ describe('readablePreview', () => {
       expected: 'open my [draft] flow now',
     },
     {
+      case: 'earlier unbalanced literal brackets stay intact before a workflow link',
+      input: 'Normalize to [0,1) in [Flow](workflow://wf-1)',
+      expected: 'Normalize to [0,1) in Flow',
+    },
+    {
       case: 'encoded parentheses in a reference id stay out of the text',
       input: '[A](workflow://id%28x%29) and [B](workflow://y)',
       expected: 'A and B',
