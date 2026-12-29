@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 /** Every op this client has minted so far, in frame order, as `op:node_id`. */
 function mintedOps(agentConversation: AgentConversationHarness): string[] {
@@ -28,7 +27,7 @@ test.describe(
     test.use({ conversationCase: CASE, humanOpsHost: 'apply' })
 
     test('renaming a node from the canvas sends set_node_field, not just a local title change', async ({
-      agentConversation
+      agentConversation,
     }) => {
       test.setTimeout(60_000)
 
@@ -40,12 +39,12 @@ test.describe(
       await agentConversation.vueNodes.renameNode(RENAMED_NODE_ID, NEW_TITLE)
 
       await expect(
-        agentConversation.vueNodes.getNodeLocator(RENAMED_NODE_ID)
+        agentConversation.vueNodes.getNodeLocator(RENAMED_NODE_ID),
       ).toContainText(NEW_TITLE)
 
       await expect
         .poll(() => mintedOps(agentConversation).slice(opsBeforeRename))
         .toEqual([`set_node_field:${RENAMED_NODE_ID}`])
     })
-  }
+  },
 )

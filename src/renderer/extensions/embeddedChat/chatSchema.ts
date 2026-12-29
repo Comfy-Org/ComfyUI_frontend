@@ -3,14 +3,14 @@ import { z } from 'zod'
 export const zChatHistoryMessage = z.object({
   message_id: z.string(),
   kind: z.enum(['user', 'assistant']),
-  text: z.string()
+  text: z.string(),
 })
 
 const zChatMedia = z.object({
   kind: z.enum(['image', 'audio', 'video']),
   filename: z.string(),
   subfolder: z.string(),
-  type: z.enum(['temp', 'output', 'input'])
+  type: z.enum(['temp', 'output', 'input']),
 })
 
 export const zChatMessage = zChatHistoryMessage.extend({
@@ -20,9 +20,9 @@ export const zChatMessage = zChatHistoryMessage.extend({
     z.object({
       start: z.number().int().nonnegative(),
       end: z.number().int().nonnegative(),
-      items: z.array(zChatMedia)
-    })
-  )
+      items: z.array(zChatMedia),
+    }),
+  ),
 })
 
 export const zChatWaiter = z.object({
@@ -32,13 +32,13 @@ export const zChatWaiter = z.object({
   input_node_id: z.string(),
   generator_node_id: z.string(),
   filename: z.string(),
-  history: z.array(zChatHistoryMessage)
+  history: z.array(zChatHistoryMessage),
 })
 
 export const zChatInputClosed = z.object({
   prompt_id: z.string(),
   request_id: z.string(),
-  node_id: z.string()
+  node_id: z.string(),
 })
 
 export type ChatMessage = z.infer<typeof zChatMessage>

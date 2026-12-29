@@ -4,7 +4,6 @@
       class="flex-1"
       :items="pagedItems(assetItems)"
       :grid-style="listGridStyle"
-      :max-columns="1"
       :default-item-height="48"
       :on-load-more="loadMore"
       :can-load-more="isPaged(assetItems) && toValue(assetItems.hasMore)"
@@ -23,13 +22,13 @@
             :aria-label="
               t('assetBrowser.ariaLabel.assetCard', {
                 name: getAssetDisplayName(item.asset),
-                type: getAssetMediaType(item.asset)
+                type: getAssetMediaType(item.asset),
               })
             "
             :class="
               cn(
                 getAssetCardClass(isSelected(item.asset.id)),
-                item.isChild && 'pl-6'
+                item.isChild && 'pl-6',
               )
             "
             :preview-url="getAssetPreviewUrl(item.asset)"
@@ -69,39 +68,39 @@
 </template>
 
 <script setup lang="ts">
+import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import Button from '@comfyorg/design-system/button/Button'
+import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
+import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { cn } from '@comfyorg/tailwind-utils'
 import { ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
-import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
-import Button from '@comfyorg/design-system/button/Button'
 import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
 import type { OutputStackListItem } from '@/platform/assets/composables/useOutputStacks'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
-import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   formatDuration,
   formatSize,
   getMediaTypeFromFilename,
-  truncateFilename
+  truncateFilename,
 } from '@/utils/formatUtil'
 import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   assetItems,
   selectableAssets,
   isSelected,
   isStackExpanded,
-  toggleStack
+  toggleStack,
 } = defineProps<{
   assetItems: MaybePaged<OutputStackListItem>
   selectableAssets: AssetItem[]
@@ -129,7 +128,7 @@ const listGridStyle = {
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr)',
   padding: '0 0.5rem',
-  gap: '0.5rem'
+  gap: '0.5rem',
 }
 
 function getAssetPrimaryText(asset: AssetItem): string {
@@ -188,7 +187,7 @@ function getAssetCardClass(selected: boolean): string {
   return cn(
     'w-full text-foreground transition-colors hover:bg-accent',
     'cursor-pointer',
-    selected && 'bg-accent ring-1 ring-muted-foreground ring-inset'
+    selected && 'bg-accent ring-1 ring-muted-foreground ring-inset',
   )
 }
 

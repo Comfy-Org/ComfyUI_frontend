@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button.vue'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 import type { BadgeVariants } from './badge.variants'
 import { badgeVariants } from './badge.variants'
@@ -13,7 +11,7 @@ const {
   severity,
   removable,
   removeLabel,
-  class: customClass = ''
+  class: customClass = '',
 } = defineProps<
   {
     variant?: BadgeVariants['variant']

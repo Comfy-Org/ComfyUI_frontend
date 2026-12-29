@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { SliderRootEmits, SliderRootProps } from 'reka-ui'
 import {
   SliderRange,
   SliderRoot,
   SliderThumb,
-  useForwardPropsEmits
+  useForwardPropsEmits,
 } from 'reka-ui'
 import { ref } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: rootClass,
@@ -41,7 +40,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
         'before:absolute before:-inset-2',
         'data-[orientation=horizontal]:h-0.5',
         'data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:flex-col',
-        rootClass
+        rootClass,
       )
     "
     v-bind="forwarded"
@@ -54,7 +53,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       :class="
         cn(
           'absolute bg-foreground data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full',
-          rangeClass
+          rangeClass,
         )
       "
     />
@@ -71,7 +70,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           'before:absolute before:-inset-1 before:block before:rounded-full before:bg-transparent',
           'hover:ring-2 focus-visible:ring-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50',
           { 'cursor-grabbing': pressed },
-          thumbClass
+          thumbClass,
         )
       "
     />

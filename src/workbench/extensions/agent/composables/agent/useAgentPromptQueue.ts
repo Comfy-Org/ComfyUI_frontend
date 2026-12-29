@@ -1,6 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { watch } from 'vue'
 
+import { paymentRefusalReporting } from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { PromptQueueItem } from '@/workbench/extensions/agent/stores/agent/promptQueueState'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
@@ -17,7 +18,7 @@ export function useAgentPromptQueue(options: {
   submitDraft: (
     text: string,
     attachments: ComposerAttachment[],
-    references?: WorkflowReference[]
+    references?: WorkflowReference[],
   ) => QueueSendResult
   sendItem: (item: PromptQueueItem) => QueueSendResult
   deferCapture: () => void
@@ -29,17 +30,20 @@ export function useAgentPromptQueue(options: {
 
   async function settleStartedSend(
     id: string,
-    submitted: QueueSendResult
+    submitted: QueueSendResult,
   ): Promise<string | null> {
     let sent: void | boolean | 'deferred'
     try {
       sent = await submitted
     } catch (error) {
       queue.finish(id)
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'agent_send_message_failed'
-      })
+      reportError(
+        error,
+        paymentRefusalReporting(error) ?? {
+          surface: 'agent',
+          errorType: 'agent_send_message_failed',
+        },
+      )
       return null
     }
     if (sent === 'deferred') {
@@ -94,13 +98,13 @@ export function useAgentPromptQueue(options: {
     () => queue.editingId,
     (editingId, previous) => {
       if (previous !== null && editingId === null) void pump()
-    }
+    },
   )
 
   function handleComposerSend(
     text: string,
     attachments: ComposerAttachment[],
-    references: WorkflowReference[] = []
+    references: WorkflowReference[] = [],
   ): void {
     if (queue.editingId) {
       queue.submitEdit(text, attachments, references)
@@ -116,7 +120,7 @@ export function useAgentPromptQueue(options: {
       queue.begin(item.id)
       void settleStartedSend(
         item.id,
-        options.submitDraft(text, attachments, references)
+        options.submitDraft(text, attachments, references),
       )
       return
     }

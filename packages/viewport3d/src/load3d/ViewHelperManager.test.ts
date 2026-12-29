@@ -19,7 +19,7 @@ interface MockViewHelperInstance {
 
 const { viewHelperInstances, mockHandleClick } = vi.hoisted(() => ({
   viewHelperInstances: [] as MockViewHelperInstance[],
-  mockHandleClick: vi.fn()
+  mockHandleClick: vi.fn(),
 }))
 
 vi.mock(import('three/examples/jsm/helpers/ViewHelper'), () => {
@@ -32,7 +32,7 @@ vi.mock(import('three/examples/jsm/helpers/ViewHelper'), () => {
     handleClick = mockHandleClick
     constructor(
       public camera: THREE.Camera,
-      public domElement: HTMLElement
+      public domElement: HTMLElement,
     ) {
       viewHelperInstances.push(this)
     }
@@ -44,7 +44,7 @@ function makeMockEventManager() {
   return {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    emitEvent: vi.fn()
+    emitEvent: vi.fn(),
   } satisfies EventManagerInterface
 }
 
@@ -67,7 +67,7 @@ describe('ViewHelperManager', () => {
     aspect: 1.5,
     near: 0.1,
     far: 1000,
-    frustum: { left: -2, right: 2, top: 2, bottom: -2 }
+    frustum: { left: -2, right: 2, top: 2, bottom: -2 },
   }
 
   beforeEach(() => {
@@ -80,7 +80,7 @@ describe('ViewHelperManager', () => {
       () => camera,
       () => controls,
       () => cameraState,
-      events
+      events,
     )
   })
 
@@ -104,7 +104,7 @@ describe('ViewHelperManager', () => {
         () => camera,
         () => controls,
         () => cameraState,
-        events
+        events,
       )
 
       manager.createViewHelper(document.createElement('div'))
@@ -134,7 +134,7 @@ describe('ViewHelperManager', () => {
       manager.createViewHelper(parent)
 
       manager.viewHelperContainer?.dispatchEvent(
-        new PointerEvent('pointerdown', { bubbles: true })
+        new PointerEvent('pointerdown', { bubbles: true }),
       )
 
       expect(propagated).not.toHaveBeenCalled()
@@ -177,7 +177,7 @@ describe('ViewHelperManager', () => {
 
       expect(events.emitEvent).toHaveBeenCalledWith(
         'cameraChanged',
-        cameraState
+        cameraState,
       )
     })
   })

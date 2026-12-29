@@ -1,26 +1,25 @@
-import { expect } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
   AgentMessage,
   AgentThreadListResponse,
-  WorkflowListResponse
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
 
-const BINDING_KEY = StorageKeys.agentWorkflowTabBindings('personal')
-const THREAD_KEY = StorageKeys.agentThread('personal')
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+
+const BINDING_KEY = StorageKeys.agentWorkflowTabBindings(agentStorageScope())
+const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 const PORTRAIT_PATH = 'workflows/Portrait.json'
 const TARGET_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
 const THREAD_ID = '6f4b1e2a-7c3d-4e5f-8a9b-0c1d2e3f4a5b'
@@ -40,13 +39,13 @@ test(
             [targetId]: {
               tabPath: path,
               graphId: null,
-              confirmedAt: Date.now()
-            }
-          })
+              confirmedAt: Date.now(),
+            },
+          }),
         )
         localStorage.setItem(threadKey, threadId)
       },
-      [BINDING_KEY, THREAD_KEY, TARGET_ID, PORTRAIT_PATH, THREAD_ID] as const
+      [BINDING_KEY, THREAD_KEY, TARGET_ID, PORTRAIT_PATH, THREAD_ID] as const,
     )
 
     const cloudWorkflows: WorkflowListResponse = {
@@ -57,7 +56,7 @@ test(
           created_at: '2026-09-19T00:00:00Z',
           created_by: 'test-user',
           latest_version: 1,
-          updated_at: '2026-09-19T00:00:00Z'
+          updated_at: '2026-09-19T00:00:00Z',
         },
         {
           id: 'a81718a4-02ae-41e6-ae85-000000000002',
@@ -65,7 +64,7 @@ test(
           created_at: '2026-09-19T00:00:00Z',
           created_by: 'test-user',
           latest_version: 1,
-          updated_at: '2026-09-19T00:00:00Z'
+          updated_at: '2026-09-19T00:00:00Z',
         },
         {
           id: 'a81718a4-02ae-41e6-ae85-000000000003',
@@ -73,18 +72,18 @@ test(
           created_at: '2026-09-19T00:00:00Z',
           created_by: 'test-user',
           latest_version: 1,
-          updated_at: '2026-09-19T00:00:00Z'
-        }
+          updated_at: '2026-09-19T00:00:00Z',
+        },
       ],
       pagination: {
         has_more: false,
         limit: 100,
         offset: 0,
-        total: 3
-      }
+        total: 3,
+      },
     }
     await page.route('**/api/workflows**', (route) =>
-      route.fulfill(jsonRoute(cloudWorkflows))
+      route.fulfill(jsonRoute(cloudWorkflows)),
     )
 
     await bootAgentApp(page, agentFlagEnabled)
@@ -92,20 +91,20 @@ test(
     const savedFile: UserDataFullInfo = {
       path: PORTRAIT_PATH,
       modified: Date.now(),
-      size: 1
+      size: 1,
     }
     await page.route('**/api/userdata?*', (route) => {
       const dir = new URL(route.request().url()).searchParams.get('dir')
       if (dir !== 'workflows') return route.fallback()
       return route.fulfill(
         jsonRoute([
-          { ...savedFile, path: savedFile.path.slice('workflows/'.length) }
-        ])
+          { ...savedFile, path: savedFile.path.slice('workflows/'.length) },
+        ]),
       )
     })
     await page.route('**/api/userdata/*', (route) => {
       const path = decodeURIComponent(
-        new URL(route.request().url()).pathname.split('/userdata/')[1]
+        new URL(route.request().url()).pathname.split('/userdata/')[1],
       )
       if (path !== PORTRAIT_PATH) return route.fallback()
       return route.fulfill(
@@ -117,8 +116,8 @@ test(
           groups: [],
           config: {},
           extra: {},
-          version: 0.4
-        })
+          version: 0.4,
+        }),
       )
     })
 
@@ -131,8 +130,8 @@ test(
         role: 'user',
         status: 'complete',
         workflow_id: TARGET_ID,
-        content: { text: 'Earlier request' }
-      }
+        content: { text: 'Earlier request' },
+      },
     ]
     const threads: AgentThreadListResponse = {
       threads: [
@@ -145,16 +144,16 @@ test(
           message_count: 1,
           created_at: '2026-09-19T00:00:00Z',
           updated_at: '2026-09-19T00:00:00Z',
-          last_message_at: '2026-09-19T00:00:00Z'
-        }
+          last_message_at: '2026-09-19T00:00:00Z',
+        },
       ],
-      pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+      pagination: { offset: 0, limit: 100, total: 1, has_more: false },
     }
     await page.route('**/api/agent/threads?*', (route) =>
-      route.fulfill(jsonRoute(threads))
+      route.fulfill(jsonRoute(threads)),
     )
     await page.route('**/api/agent/threads/*/messages', (route) =>
-      route.fulfill(jsonRoute(history))
+      route.fulfill(jsonRoute(history)),
     )
 
     const topbar = new Topbar(page)
@@ -163,12 +162,12 @@ test(
       await page.evaluate(
         ([key, workflowId]) => {
           const stored = JSON.parse(
-            localStorage.getItem(key) ?? '{}'
+            localStorage.getItem(key) ?? '{}',
           ) as Record<string, { tabPath?: unknown }>
           return stored[workflowId]?.tabPath
         },
-        [BINDING_KEY, TARGET_ID] as const
-      )
+        [BINDING_KEY, TARGET_ID] as const,
+      ),
     ).toBe(PORTRAIT_PATH)
     await page.evaluate(async (path) => {
       const store = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -181,7 +180,7 @@ test(
 
     const panel = await new AgentPanel(page).open()
     await expect(panel.getByTestId('user-message-bubble')).toHaveText([
-      'Earlier request'
+      'Earlier request',
     ])
 
     await expect(topbar.getActiveTab()).toContainText('Portrait')
@@ -189,14 +188,14 @@ test(
       .getByRole('textbox', { includeHidden: true })
       .fill('Check workflow target')
     await expect(
-      panel.getByRole('button', { name: enMessages.agent.send })
+      panel.getByRole('button', { name: enMessages.agent.send }),
     ).toBeDisabled()
     await expect
       .poll(() =>
         page.evaluate(
           ([key, workflowId]) => {
             const stored: unknown = JSON.parse(
-              localStorage.getItem(key) ?? 'null'
+              localStorage.getItem(key) ?? 'null',
             )
             return (
               typeof stored === 'object' &&
@@ -204,17 +203,17 @@ test(
               Object.hasOwn(stored, workflowId)
             )
           },
-          [BINDING_KEY, TARGET_ID] as const
-        )
+          [BINDING_KEY, TARGET_ID] as const,
+        ),
       )
       .toBe(false)
     await expect(topbar.getActiveTab()).toContainText('Portrait')
 
     await testInfo.attach('duplicate-name-portrait-tab', {
       body: await page.screenshot({
-        path: testInfo.outputPath('duplicate-name-portrait-tab.png')
+        path: testInfo.outputPath('duplicate-name-portrait-tab.png'),
       }),
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
-  }
+  },
 )

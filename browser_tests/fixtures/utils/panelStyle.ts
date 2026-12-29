@@ -8,7 +8,7 @@ export function readPanelStyle(locator: Locator) {
       borderRadius: style.borderRadius,
       boxShadow: style.boxShadow,
       padding: style.padding,
-      borderWidth: style.borderWidth
+      borderWidth: style.borderWidth,
     }
   })
 }

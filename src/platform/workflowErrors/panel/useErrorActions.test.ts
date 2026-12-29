@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 
 import { useErrorActions } from './useErrorActions'
@@ -14,17 +14,17 @@ const mocks = vi.hoisted(() => ({
   telemetry: null as {
     trackUiButtonClicked: ReturnType<typeof vi.fn>
     trackHelpResourceClicked: ReturnType<typeof vi.fn>
-  } | null
+  } | null,
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 beforeEach(() => {
   provideCurrentUser(useCurrentUser)
 })
 
 vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
-  useTelemetry: () => mocks.telemetry
+  useTelemetry: () => mocks.telemetry,
 }))
 
 describe('useErrorActions', () => {
@@ -33,7 +33,7 @@ describe('useErrorActions', () => {
   beforeEach(() => {
     mocks.telemetry = {
       trackUiButtonClicked: mocks.trackUiButtonClicked,
-      trackHelpResourceClicked: mocks.trackHelpResourceClicked
+      trackHelpResourceClicked: mocks.trackHelpResourceClicked,
     }
     windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
   })
@@ -46,12 +46,12 @@ describe('useErrorActions', () => {
 
       expect(mocks.trackUiButtonClicked).toHaveBeenCalledWith({
         button_id: 'error_tab_github_issues_clicked',
-        element_group: 'errors_panel'
+        element_group: 'errors_panel',
       })
       expect(windowOpenSpy).toHaveBeenCalledWith(
         'https://github.com/Comfy-Org/ComfyUI/issues',
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
       )
     })
 
@@ -65,7 +65,7 @@ describe('useErrorActions', () => {
       expect(windowOpenSpy).toHaveBeenCalledWith(
         'https://github.com/Comfy-Org/ComfyUI/issues',
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
       )
     })
   })
@@ -79,12 +79,12 @@ describe('useErrorActions', () => {
       expect(mocks.trackHelpResourceClicked).toHaveBeenCalledWith({
         resource_type: 'help_feedback',
         is_external: true,
-        source: 'error_dialog'
+        source: 'error_dialog',
       })
       expect(windowOpenSpy).toHaveBeenCalledExactlyOnceWith(
         REPORT_A_BUG_URL,
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
       )
     })
 
@@ -98,7 +98,7 @@ describe('useErrorActions', () => {
       expect(windowOpenSpy).toHaveBeenCalledExactlyOnceWith(
         REPORT_A_BUG_URL,
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
       )
     })
   })
@@ -111,13 +111,13 @@ describe('useErrorActions', () => {
 
       expect(mocks.trackUiButtonClicked).toHaveBeenCalledWith({
         button_id: 'error_tab_find_existing_issues_clicked',
-        element_group: 'errors_panel'
+        element_group: 'errors_panel',
       })
       const expectedQuery = encodeURIComponent('CUDA out of memory is:issue')
       expect(windowOpenSpy).toHaveBeenCalledWith(
         `https://github.com/Comfy-Org/ComfyUI/issues?q=${expectedQuery}`,
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
       )
     })
 
@@ -130,7 +130,7 @@ describe('useErrorActions', () => {
       expect(url).toContain('?q=')
       const queryPart = url.split('?q=')[1]
       expect(decodeURIComponent(queryPart)).toBe(
-        'error with spaces & symbols? is:issue'
+        'error with spaces & symbols? is:issue',
       )
     })
 

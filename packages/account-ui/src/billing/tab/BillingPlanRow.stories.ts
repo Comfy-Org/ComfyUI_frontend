@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 
-import BillingPlanRow from './BillingPlanRow.vue'
 import { planRowCopy } from './__fixtures__/copy'
+import BillingPlanRow from './BillingPlanRow.vue'
 
 const meta: Meta<typeof BillingPlanRow> = {
   title: 'Account UI/Billing/BillingPlanRow',
@@ -15,22 +15,25 @@ const meta: Meta<typeof BillingPlanRow> = {
     action: 'manage',
     salesVariant: 'secondary',
     addCreditsVariant: 'secondary',
-    onAction: fn()
+    onAction: fn(),
   },
   argTypes: {
     action: {
       control: 'select',
-      options: ['manage', 'subscribe', 'choosePlan', 'contactSales', null]
+      options: ['manage', 'subscribe', 'choosePlan', 'contactSales', null],
     },
     salesVariant: { control: 'select', options: ['secondary', 'inverted'] },
-    addCreditsVariant: { control: 'select', options: ['secondary', 'inverted'] }
+    addCreditsVariant: {
+      control: 'select',
+      options: ['secondary', 'inverted'],
+    },
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-[720px] bg-background p-6"><story /></div>'
-    })
-  ]
+      template: '<div class="w-[720px] bg-background p-6"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -43,9 +46,9 @@ export const Active: Story = {
       planName: 'Pro',
       cadence: 'monthly',
       nextInvoice: '2026-11-20T00:00:00Z',
-      scheduledChange: null
-    }
-  }
+      scheduledChange: null,
+    },
+  },
 }
 
 export const Ending: Story = {
@@ -54,20 +57,20 @@ export const Ending: Story = {
       kind: 'ending',
       planName: 'Pro',
       cadence: 'monthly',
-      endsAt: '2026-11-20T00:00:00Z'
-    }
-  }
+      endsAt: '2026-11-20T00:00:00Z',
+    },
+  },
 }
 
 export const Paused: Story = {
-  args: { state: { kind: 'paused', planName: 'Pro' } }
+  args: { state: { kind: 'paused', planName: 'Pro' } },
 }
 
 export const NoPlan: Story = {
   args: {
     action: 'subscribe',
-    state: { kind: 'noPlan', freeRuns: { remaining: 3, total: 5 } }
-  }
+    state: { kind: 'noPlan', freeRuns: { remaining: 3, total: 5 } },
+  },
 }
 
 export const ContactSales: Story = {
@@ -77,22 +80,22 @@ export const ContactSales: Story = {
       kind: 'salesManaged',
       planName: 'Enterprise',
       cadence: 'yearly',
-      renewsAt: '2027-03-01T00:00:00Z'
-    }
-  }
+      renewsAt: '2027-03-01T00:00:00Z',
+    },
+  },
 }
 
 export const MemberView: Story = {
   args: {
     canManageSubscription: false,
     action: null,
-    state: { kind: 'paused', planName: 'Pro' }
-  }
+    state: { kind: 'paused', planName: 'Pro' },
+  },
 }
 
 export const PlatformRestyled: Story = {
   args: {
     ...Active.args,
-    classes: { root: 'rounded-md border-dashed' }
-  }
+    classes: { root: 'rounded-md border-dashed' },
+  },
 }

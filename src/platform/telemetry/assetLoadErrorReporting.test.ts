@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 import {
   reportPreloadError,
   reportPreloadErrorUnlessExtensionImport,
-  reportResourceLoadError
+  reportResourceLoadError,
 } from './assetLoadErrorReporting'
 import { claimExtensionImportError } from './customNodeLoadTelemetry'
 
@@ -22,7 +22,7 @@ describe('asset load error reporting', () => {
       // name one. Cloud serves the app from here.
       vi.stubGlobal('location', {
         href: 'https://cloud.comfy.org/',
-        origin: 'https://cloud.comfy.org'
+        origin: 'https://cloud.comfy.org',
       })
     })
 
@@ -32,13 +32,13 @@ describe('asset load error reporting', () => {
       expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           message:
-            'Resource load failed: https://cloud.comfy.org/assets/app.css'
+            'Resource load failed: https://cloud.comfy.org/assets/app.css',
         }),
         expect.objectContaining({
           surface: 'platform',
           errorType: 'resource_load_error',
-          tags: { tag_name: 'link' }
-        })
+          tags: { tag_name: 'link' },
+        }),
       )
       expect(console.error).not.toHaveBeenCalled()
     })
@@ -46,7 +46,7 @@ describe('asset load error reporting', () => {
     it.for([
       ['https://www.googletagmanager.com/gtm.js?id=GTM-NP9JM6K7', 'script'],
       ['https://connect.facebook.net/en_US/fbevents.js', 'script'],
-      ['https://t.comfy.org/static/posthog-recorder.js', 'script']
+      ['https://t.comfy.org/static/posthog-recorder.js', 'script'],
     ])('drops the third-party resource %s', ([url, tagName]) => {
       reportResourceLoadError(url, tagName)
 
@@ -59,12 +59,12 @@ describe('asset load error reporting', () => {
 
       expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
-          message: 'Resource load failed: /assets/app.css'
+          message: 'Resource load failed: /assets/app.css',
         }),
         expect.objectContaining({
           surface: 'platform',
-          errorType: 'resource_load_error'
-        })
+          errorType: 'resource_load_error',
+        }),
       )
     })
 
@@ -75,14 +75,14 @@ describe('asset load error reporting', () => {
         expect.objectContaining({ message: 'Resource load failed: http://[' }),
         expect.objectContaining({
           surface: 'platform',
-          errorType: 'resource_load_error'
-        })
+          errorType: 'resource_load_error',
+        }),
       )
     })
 
     it('reports a preload failure once and leaves the console to reportError', () => {
       const error = new Error(
-        'Failed to fetch dynamically imported module: https://cloud.comfy.org/assets/app-123.js'
+        'Failed to fetch dynamically imported module: https://cloud.comfy.org/assets/app-123.js',
       )
 
       reportPreloadError(error)
@@ -91,8 +91,8 @@ describe('asset load error reporting', () => {
         error,
         expect.objectContaining({
           surface: 'platform',
-          errorType: 'vite_preload_error'
-        })
+          errorType: 'vite_preload_error',
+        }),
       )
       expect(console.error).not.toHaveBeenCalled()
     })
@@ -112,7 +112,7 @@ describe('asset load error reporting', () => {
 
       expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
         error,
-        expect.objectContaining({ errorType: 'vite_preload_error' })
+        expect.objectContaining({ errorType: 'vite_preload_error' }),
       )
     })
 
@@ -132,14 +132,14 @@ describe('asset load error reporting', () => {
       vi.stubGlobal('__DISTRIBUTION__', 'localhost')
       vi.stubGlobal('location', {
         href: 'http://localhost:5173/',
-        origin: 'http://localhost:5173'
+        origin: 'http://localhost:5173',
       })
     })
 
     it('drops a third-party resource instead of logging it', () => {
       reportResourceLoadError(
         'https://www.googletagmanager.com/gtm.js?id=GTM-NP9JM6K7',
-        'script'
+        'script',
       )
 
       expect(console.error).not.toHaveBeenCalled()
@@ -151,7 +151,7 @@ describe('asset load error reporting', () => {
 
       expect(console.error).toHaveBeenCalledExactlyOnceWith(
         '[resource:loadError]',
-        { url: 'http://localhost:5173/assets/app.css', tagName: 'link' }
+        { url: 'http://localhost:5173/assets/app.css', tagName: 'link' },
       )
       expect(mockReportError).not.toHaveBeenCalled()
     })
@@ -159,16 +159,16 @@ describe('asset load error reporting', () => {
     it('logs a preload failure locally instead of reporting it', () => {
       reportPreloadError(
         new Error(
-          'Failed to fetch dynamically imported module: http://localhost:5173/assets/app-123.js'
-        )
+          'Failed to fetch dynamically imported module: http://localhost:5173/assets/app-123.js',
+        ),
       )
 
       expect(console.error).toHaveBeenCalledExactlyOnceWith(
         '[vite:preloadError]',
         expect.objectContaining({
           url: 'http://localhost:5173/assets/app-123.js',
-          fileType: 'js'
-        })
+          fileType: 'js',
+        }),
       )
       expect(mockReportError).not.toHaveBeenCalled()
     })

@@ -23,7 +23,7 @@ function isInsideOverlay(target: EventTarget | null): boolean {
 
 export function onRekaPointerDownOutside(
   options: { dismissOnPointerDownOutside?: boolean },
-  event: OutsideEvent
+  event: OutsideEvent,
 ) {
   if (isInsideOverlay(event.detail.originalEvent.target)) {
     event.preventDefault()
@@ -42,7 +42,7 @@ function returnFocusTarget(options: {
   } catch (error) {
     reportError(error, {
       surface: 'platform',
-      errorType: 'dialog_return_focus_failed'
+      errorType: 'dialog_return_focus_failed',
     })
     return null
   }
@@ -50,7 +50,7 @@ function returnFocusTarget(options: {
 
 export function onRekaCloseAutoFocus(
   options: { returnFocusTo?: () => HTMLElement | null },
-  event: Event
+  event: Event,
 ) {
   if (!options.returnFocusTo || !lastInputWasKeyboard()) return
   const closing = event.target instanceof Element ? event.target : undefined
@@ -63,7 +63,7 @@ export function onRekaCloseAutoFocus(
 
 export function onRekaEscapeKeyDown(
   options: { closable?: boolean },
-  event: KeyboardEvent
+  event: KeyboardEvent,
 ) {
   const isImeKey = event.isComposing || event.keyCode === IME_PROCESS_KEY_CODE
   if (options.closable === false || isImeKey) event.preventDefault()

@@ -1,27 +1,27 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
 // oxlint-disable no-misused-spread -- spreading a widget is the compatibility contract under test
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
 import {
   BaseWidget,
-  extensionValue
+  extensionValue,
 } from '@/lib/litegraph/src/widgets/BaseWidget'
 import type {
   DrawWidgetOptions,
-  WidgetEventOptions
+  WidgetEventOptions,
 } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetHidden } from '@/types/widgetVisibility'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 function createTestWidget(
   node: LGraphNode,
-  overrides: Partial<INumericWidget> = {}
+  overrides: Partial<INumericWidget> = {},
 ): NumberWidget {
   return new NumberWidget(
     {
@@ -30,16 +30,16 @@ function createTestWidget(
       value: 42,
       options: { min: 0, max: 100 },
       y: 0,
-      ...overrides
+      ...overrides,
     },
-    node
+    node,
   )
 }
 
 class MutableTypeWidget extends BaseWidget<IBaseWidget<number>> {
   drawWidget(
     _ctx: CanvasRenderingContext2D,
-    _options: DrawWidgetOptions
+    _options: DrawWidgetOptions,
   ): void {}
 
   onClick(_options: WidgetEventOptions): void {}
@@ -47,7 +47,7 @@ class MutableTypeWidget extends BaseWidget<IBaseWidget<number>> {
 
 function createMutableTypeWidget(
   node: LGraphNode,
-  name = 'typeChangedWidget'
+  name = 'typeChangedWidget',
 ): MutableTypeWidget {
   return new MutableTypeWidget(
     {
@@ -55,9 +55,9 @@ function createMutableTypeWidget(
       name,
       value: 42,
       options: { min: 0, max: 100 },
-      y: 0
+      y: 0,
     },
-    node
+    node,
   )
 }
 
@@ -77,14 +77,14 @@ describe('BaseWidget store integration', () => {
   it('draws only the label for a connection-suppressed row', () => {
     const widget = createTestWidget(node, {
       label: 'Input label',
-      value: 73
+      value: 73,
     })
     const ctx = createMockCanvasRenderingContext2D()
 
     widget.drawSuppressedRowLabel(ctx, { width: 200 })
 
     expect(vi.mocked(ctx.fillText).mock.calls.map(([text]) => text)).toEqual([
-      'Input label'
+      'Input label',
     ])
   })
 
@@ -96,7 +96,7 @@ describe('BaseWidget store integration', () => {
     expect(widgetKeys).not.toContain('name')
     expect({ ...widget }).toMatchObject({ _name: 'custom-name' })
     expect(JSON.parse(JSON.stringify(widget))).toMatchObject({
-      _name: 'custom-name'
+      _name: 'custom-name',
     })
   })
 
@@ -106,7 +106,7 @@ describe('BaseWidget store integration', () => {
         label: 'My Label',
         hidden: true,
         disabled: true,
-        advanced: true
+        advanced: true,
       })
 
       expect(widget.label).toBe('My Label')
@@ -180,41 +180,41 @@ describe('BaseWidget store integration', () => {
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'shown',
-        panel: 'shown'
+        panel: 'shown',
       })
     })
 
     it('mirrors live canvasOnly writes without overriding hideInPanel', () => {
       const widget = createTestWidget(node, {
-        options: { min: 0, max: 100, canvasOnly: true }
+        options: { min: 0, max: 100, canvasOnly: true },
       })
       widget.setNodeId(toNodeId(1))
 
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'never',
-        panel: 'never'
+        panel: 'never',
       })
 
       widget.options.canvasOnly = false
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'shown',
-        panel: 'shown'
+        panel: 'shown',
       })
 
       widget.options.canvasOnly = true
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'never',
-        panel: 'never'
+        panel: 'never',
       })
 
       delete widget.options.canvasOnly
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'shown',
-        panel: 'shown'
+        panel: 'shown',
       })
 
       widget.options.hideInPanel = true
@@ -222,7 +222,7 @@ describe('BaseWidget store integration', () => {
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'shown',
-        panel: 'never'
+        panel: 'never',
       })
     })
 
@@ -233,13 +233,13 @@ describe('BaseWidget store integration', () => {
       Object.defineProperty(widget.options, 'canvasOnly', {
         configurable: true,
         enumerable: true,
-        get: () => live
+        get: () => live,
       })
 
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'never',
-        panel: 'never'
+        panel: 'never',
       })
 
       live = false
@@ -248,10 +248,10 @@ describe('BaseWidget store integration', () => {
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'shown',
-        panel: 'shown'
+        panel: 'shown',
       })
       expect(
-        Object.getOwnPropertyDescriptor(widget.options, 'canvasOnly')?.get
+        Object.getOwnPropertyDescriptor(widget.options, 'canvasOnly')?.get,
       ).toBeDefined()
     })
 
@@ -262,8 +262,8 @@ describe('BaseWidget store integration', () => {
         Object.defineProperty(widget.options, 'hidden', {
           configurable: true,
           enumerable: true,
-          get: () => true
-        })
+          get: () => true,
+        }),
       ).not.toThrow()
 
       expect(widget.hidden).toBe(true)
@@ -289,14 +289,14 @@ describe('BaseWidget store integration', () => {
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'never',
-        panel: 'never'
+        panel: 'never',
       })
 
       widget.options = {}
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'shown',
-        panel: 'shown'
+        panel: 'shown',
       })
     })
 
@@ -304,13 +304,13 @@ describe('BaseWidget store integration', () => {
       const widget = createTestWidget(node)
 
       widget.options = {
-        surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'never' }
+        surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'never' },
       }
 
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'shown',
-        panel: 'never'
+        panel: 'never',
       })
     })
 
@@ -320,9 +320,9 @@ describe('BaseWidget store integration', () => {
           type: 'GHOST',
           name: 'ghost',
           value: 0,
-          y: 0
+          y: 0,
         }),
-        node
+        node,
       )
 
       expect(widget.options.hidden).toBe(false)
@@ -338,7 +338,7 @@ describe('BaseWidget store integration', () => {
       Object.defineProperty(widget, 'hidden', {
         configurable: true,
         get: () => true,
-        set: () => {}
+        set: () => {},
       })
 
       expect(widget.hidden).toBe(true)
@@ -362,8 +362,8 @@ describe('BaseWidget store integration', () => {
         options: {
           min: 0,
           max: 100,
-          surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
-        }
+          surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' },
+        },
       })
       const plainWidget = createTestWidget(node)
 
@@ -382,7 +382,7 @@ describe('BaseWidget store integration', () => {
 
     it('clearing runtime advanced preserves registration advanced tiers', () => {
       const widget = createTestWidget(node, {
-        options: { min: 0, max: 100, advanced: true }
+        options: { min: 0, max: 100, advanced: true },
       })
 
       widget.advanced = true
@@ -392,7 +392,7 @@ describe('BaseWidget store integration', () => {
       expect(widget.visibility.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'advanced',
-        panel: 'advanced'
+        panel: 'advanced',
       })
     })
   })
@@ -404,7 +404,7 @@ describe('BaseWidget store integration', () => {
         configurable: true,
         enumerable: true,
         writable: true,
-        value: 'number'
+        value: 'number',
       })
 
       widget.setNodeId(toNodeId(1))
@@ -420,7 +420,7 @@ describe('BaseWidget store integration', () => {
         label: 'Store Label',
         hidden: true,
         disabled: true,
-        advanced: true
+        advanced: true,
       })
       widget.setNodeId(toNodeId(1))
 
@@ -436,7 +436,7 @@ describe('BaseWidget store integration', () => {
         'writeWidget',
         42,
         () => undefined,
-        {}
+        {},
       )
 
       widget.label = 'Updated Label'
@@ -445,7 +445,7 @@ describe('BaseWidget store integration', () => {
       widget.advanced = true
 
       const state = store.getWidget(
-        widgetId(graph.id, toNodeId(1), 'writeWidget')
+        widgetId(graph.id, toNodeId(1), 'writeWidget'),
       )
       expect(state?.label).toBe('Updated Label')
       expect(state?.options.hidden).toBe(true)
@@ -516,11 +516,11 @@ describe('BaseWidget store integration', () => {
 
       widget.value = 99
       expect(
-        store.getWidget(widgetId(graph.id, toNodeId(1), 'valueWidget'))?.value
+        store.getWidget(widgetId(graph.id, toNodeId(1), 'valueWidget'))?.value,
       ).toBe(99)
 
       const state = store.getWidget(
-        widgetId(graph.id, toNodeId(1), 'valueWidget')
+        widgetId(graph.id, toNodeId(1), 'valueWidget'),
       )!
       state.value = 55
       expect(widget.value).toBe(55)
@@ -535,12 +535,12 @@ describe('BaseWidget store integration', () => {
         label: 'Auto Label',
         hidden: true,
         disabled: true,
-        advanced: true
+        advanced: true,
       })
       widget.setNodeId(toNodeId(1))
 
       const state = store.getWidget(
-        widgetId(graph.id, toNodeId(1), 'autoRegWidget')
+        widgetId(graph.id, toNodeId(1), 'autoRegWidget'),
       )
       expect(state).toBeDefined()
       expect(state?.nodeId).toBe('1')
@@ -560,7 +560,7 @@ describe('BaseWidget store integration', () => {
       widget.setNodeId(toNodeId(1))
 
       const state = store.getWidget(
-        widgetId(graph.id, toNodeId(1), 'defaultsWidget')
+        widgetId(graph.id, toNodeId(1), 'defaultsWidget'),
       )
       expect(state).toBeDefined()
       expect(state?.disabled).toBe(false)
@@ -575,7 +575,7 @@ describe('BaseWidget store integration', () => {
       widget.setNodeId(toNodeId(1))
 
       expect(
-        store.getWidget(widgetId(graph.id, toNodeId(1), 'valuesWidget'))?.value
+        store.getWidget(widgetId(graph.id, toNodeId(1), 'valuesWidget'))?.value,
       ).toBe(77)
     })
 
@@ -587,7 +587,7 @@ describe('BaseWidget store integration', () => {
 
       expect(
         store.getWidget(widgetId(graph.id, toNodeId(1), 'typeChangedWidget'))
-          ?.type
+          ?.type,
       ).toBe('number-custom')
     })
 
@@ -598,7 +598,7 @@ describe('BaseWidget store integration', () => {
         'resolution',
         'initial',
         null,
-        { values: ['initial'] }
+        { values: ['initial'] },
       )
       widget.hidden = true
       widget.options = { values: ['replacement'] }
@@ -607,7 +607,7 @@ describe('BaseWidget store integration', () => {
 
       expect(
         store.getWidget(widgetId(graph.id, detachedNode.id, 'resolution'))
-          ?.options
+          ?.options,
       ).toEqual({ values: ['replacement'], hidden: true })
     })
 
@@ -621,15 +621,15 @@ describe('BaseWidget store integration', () => {
 
       expect(first.widgetId).toBe(widgetId(graph.id, toNodeId(1), 'duplicate'))
       expect(second.widgetId).toBe(
-        widgetId(graph.id, toNodeId(1), 'duplicate#1')
+        widgetId(graph.id, toNodeId(1), 'duplicate#1'),
       )
       expect(node.widgets.map(({ name }) => name)).toEqual([
         'duplicate',
-        'duplicate#1'
+        'duplicate#1',
       ])
       expect(store.getNodeWidgetIds(graph.id, toNodeId(1))).toEqual([
         first.widgetId,
-        second.widgetId
+        second.widgetId,
       ])
     })
 
@@ -648,18 +648,18 @@ describe('BaseWidget store integration', () => {
       expect(ids).toEqual([
         widgetId(graph.id, toNodeId(1), 'duplicate'),
         widgetId(graph.id, toNodeId(1), 'duplicate#2'),
-        widgetId(graph.id, toNodeId(1), 'duplicate#1')
+        widgetId(graph.id, toNodeId(1), 'duplicate#1'),
       ])
       expect(node.widgets.map((widget) => widget.widgetId).reverse()).toEqual(
-        ids
+        ids,
       )
       expect(
-        ids.map((id) => (id ? store.getWidget(id)?.name : undefined))
+        ids.map((id) => (id ? store.getWidget(id)?.name : undefined)),
       ).toEqual(['duplicate', 'duplicate#2', 'duplicate#1'])
       expect(node.widgets.map(({ name }) => name).reverse()).toEqual([
         'duplicate',
         'duplicate#2',
-        'duplicate#1'
+        'duplicate#1',
       ])
     })
 
@@ -671,8 +671,8 @@ describe('BaseWidget store integration', () => {
 
       expect(
         store.getWidgetRenderState(
-          widgetId(graph.id, toNodeId(1), 'flaggedDomWidget')
-        )?.isDOMWidget
+          widgetId(graph.id, toNodeId(1), 'flaggedDomWidget'),
+        )?.isDOMWidget,
       ).toBe(false)
     })
   })
@@ -682,7 +682,7 @@ describe('BaseWidget store integration', () => {
       const defaultValue = 'You are an expert image-generation engine.'
       const widget = createTestWidget(node, {
         name: 'system_prompt',
-        value: fromAny<number, unknown>(undefined)
+        value: fromAny<number, unknown>(undefined),
       })
 
       // Simulate what addDOMWidget does: override value with getter/setter
@@ -692,7 +692,7 @@ describe('BaseWidget store integration', () => {
           const graphId = widget.node.graph?.rootGraph.id
           if (!graphId) return defaultValue
           const state = store.getWidget(
-            widgetId(graphId, node.id, 'system_prompt')
+            widgetId(graphId, node.id, 'system_prompt'),
           )
           return typeof state?.value === 'string' ? state.value : defaultValue
         },
@@ -700,16 +700,16 @@ describe('BaseWidget store integration', () => {
           const graphId = widget.node.graph?.rootGraph.id
           if (!graphId) return
           const state = store.getWidget(
-            widgetId(graphId, node.id, 'system_prompt')
+            widgetId(graphId, node.id, 'system_prompt'),
           )
           if (state) state.value = v
-        }
+        },
       })
 
       widget.setNodeId(node.id)
 
       const state = store.getWidget(
-        widgetId(graph.id, node.id, 'system_prompt')
+        widgetId(graph.id, node.id, 'system_prompt'),
       )
       expect(state?.value).toBe(defaultValue)
     })
@@ -719,7 +719,7 @@ describe('BaseWidget store integration', () => {
     it('uses internal value before registration', () => {
       const widget = createTestWidget(node, {
         name: 'fallbackWidget',
-        label: 'Internal'
+        label: 'Internal',
       })
       // Widget not yet registered - should use internal value
       expect(widget.label).toBe('Internal')
@@ -732,7 +732,7 @@ describe('BaseWidget store integration', () => {
       widget.disabled = undefined
 
       const state = store.getWidget(
-        widgetId(graph.id, toNodeId(1), 'testWidget')
+        widgetId(graph.id, toNodeId(1), 'testWidget'),
       )
       expect(state?.disabled).toBe(false)
     })
@@ -744,7 +744,7 @@ describe('BaseWidget store integration', () => {
 
       expect(() => widget.setNodeId(toNodeId(1))).not.toThrow()
       expect(
-        store.getWidget(widgetId(graph.id, toNodeId(1), ''))
+        store.getWidget(widgetId(graph.id, toNodeId(1), '')),
       ).toBeUndefined()
 
       expect(widget.value).toBe(55)

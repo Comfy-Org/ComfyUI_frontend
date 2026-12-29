@@ -1,21 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { ActivityRow } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
 import { foldActivity } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
 import type {
   ActivityPart,
-  PartState
+  PartState,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { isUnconfirmedCanvasWrite } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   toolGlyph,
   toolLabel,
-  toolUsesOutcomeCopy
+  toolUsesOutcomeCopy,
 } from '@/workbench/extensions/agent/services/agent/agentToolGlyph'
 
 const { parts, live = false } = defineProps<{
@@ -43,7 +42,7 @@ function glyphOf(row: ActivityRow): string {
 
 function skillLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
-  skill: string
+  skill: string,
 ): string {
   const activeLabel = t('agent.toolLoadingSkill', { skill })
   if (row.state === 'streaming') return activeLabel
@@ -59,26 +58,29 @@ function skillLabel(
  */
 function downloadProgressLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
-  file: string
+  file: string,
 ): string {
   const received = row.downloadBytes
   if (received === undefined) return t('agent.toolDownloadingModel', { file })
   const total = row.downloadTotalBytes
   if (total !== undefined) {
-    const percent = Math.min(100, Math.floor((received / total) * 100))
+    const percent = Math.min(
+      100,
+      Number((BigInt(received) * 100n) / BigInt(total)),
+    )
     if (percent >= 1)
       return t('agent.toolDownloadingModelPercent', { file, percent })
   }
   if (received === 0) return t('agent.toolDownloadingModel', { file })
   return t('agent.toolDownloadingModelBytes', {
     file,
-    size: formatSize(received)
+    size: formatSize(received),
   })
 }
 
 function downloadLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
-  file: string
+  file: string,
 ): string {
   const activeLabel = t('agent.toolDownloadingModel', { file })
   if (row.state === 'streaming') return downloadProgressLabel(row, file)
@@ -91,15 +93,16 @@ function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   if (!toolUsesOutcomeCopy(row.name)) return toolLabel(row.name, row.state, t)
   const activeLabel = toolLabel(row.name, 'streaming', t)
   return t(row.ok === false ? 'agent.toolFailed' : 'agent.toolOutcomeUnknown', {
-    tool: activeLabel
+    tool: activeLabel,
   })
 }
 
 function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
+  if (row.partialEdits) return t('agent.toolPartialScript')
   if (row.runApprovalBlocked) return t('agent.toolRunApprovalBlocked')
   if (isUnconfirmedCanvasWrite(row))
     return t('agent.toolNotConfirmedOnCanvas', {
-      tool: toolLabel(row.name, row.state, t)
+      tool: toolLabel(row.name, row.state, t),
     })
   if (row.name === 'load_skill' && row.skill) return skillLabel(row, row.skill)
   if (row.download) return downloadLabel(row, row.download)
@@ -111,13 +114,25 @@ function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 function toolLabelClass(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   return cn(
     labelClass(row.state),
-    row.runApprovalBlocked ? 'wrap-break-word' : 'truncate'
+    row.runApprovalBlocked || row.partialEdits ? 'wrap-break-word' : 'truncate',
   )
 }
 
-function titleOf(
-  row: Extract<ActivityRow, { kind: 'tool' }>
-): string | undefined {
+/**
+ * Shown as visible text under the label, so keyboard, touch and screen-reader
+ * users get it without hovering. A grouped row can include calls for which
+ * history has no verdict, so only a single confirmed call qualifies.
+ */
+function isCanvasConfirmed(row: Extract<ActivityRow, { kind: 'tool' }>) {
+  return (
+    row.count === 1 &&
+    row.state === 'done' &&
+    row.ok === true &&
+    row.canvasConfirmed === true
+  )
+}
+
+function downloadTitle(row: Extract<ActivityRow, { kind: 'tool' }>) {
   return row.download ? labelOf(row) : undefined
 }
 
@@ -132,9 +147,10 @@ function rowSignature(row: ActivityRow): string {
         row.downloadTotalBytes,
         row.state,
         row.ok,
+        row.partialEdits,
         row.runApprovalBlocked,
         row.canvasConfirmed,
-        row.count
+        row.count,
       ])
     : `think:${row.state}:${row.truncated === true}:${row.text}`
 }
@@ -147,17 +163,14 @@ function rowSignature(row: ActivityRow): string {
       :key="index"
       v-memo="[rowSignature(row), index === rows.length - 1, live]"
       role="listitem"
-      :class="cn('flex gap-2 px-2', live && 'agent-row-enter')"
+      :class="cn('group/trace flex gap-2 px-2', live && 'agent-row-enter')"
     >
       <div class="flex w-4 shrink-0 flex-col items-center">
         <i
           aria-hidden="true"
           :class="cn('mt-0.5 text-muted-foreground', glyphOf(row))"
         />
-        <span
-          v-if="index < rows.length - 1"
-          class="mt-1 w-px flex-1 bg-border"
-        />
+        <span class="mt-1 w-px flex-1 bg-border group-last/trace:hidden" />
       </div>
       <div class="flex min-w-0 flex-1 items-start gap-2 pb-3">
         <div v-if="row.kind === 'thinking'" class="flex min-w-0 flex-col">
@@ -175,9 +188,16 @@ function rowSignature(row: ActivityRow): string {
           >
         </div>
         <template v-else>
-          <span :class="toolLabelClass(row)" :title="titleOf(row)">{{
-            labelOf(row)
-          }}</span>
+          <div class="flex min-w-0 flex-col">
+            <span :class="toolLabelClass(row)" :title="downloadTitle(row)">{{
+              labelOf(row)
+            }}</span>
+            <span
+              v-if="isCanvasConfirmed(row)"
+              class="text-xs text-muted-foreground"
+              >{{ t('agent.canvasConfirmed') }}</span
+            >
+          </div>
           <span
             v-if="row.count > 1"
             class="mt-0.5 shrink-0 text-xs text-muted-foreground"

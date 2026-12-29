@@ -12,7 +12,7 @@ function memoryStorage(): Storage {
     getItem: (key) => values.get(key) ?? null,
     key: (index) => [...values.keys()][index] ?? null,
     removeItem: (key) => void values.delete(key),
-    setItem: (key, value) => void values.set(key, value)
+    setItem: (key, value) => void values.set(key, value),
   }
 }
 
@@ -26,7 +26,7 @@ function refusingStorage(): Storage {
     getItem: refuse,
     key: refuse,
     removeItem: refuse,
-    setItem: refuse
+    setItem: refuse,
   }
 }
 
@@ -35,7 +35,7 @@ const SIGNUP = { operationId: 'op_signup' }
 describe('createNamedSignup', () => {
   it('names nothing for a link that names no operation', () => {
     expect(createNamedSignup(() => memoryStorage()).recoverOptions({})).toEqual(
-      {}
+      {},
     )
   })
 
@@ -43,7 +43,7 @@ describe('createNamedSignup', () => {
     const named = createNamedSignup(() => memoryStorage())
 
     expect(named.recoverOptions(SIGNUP)).toEqual({
-      operation: { id: 'op_signup', kind: 'subscription' }
+      operation: { id: 'op_signup', kind: 'subscription' },
     })
     named.replaced(SIGNUP)
     expect(named.recoverOptions(SIGNUP)).toEqual({})
@@ -61,7 +61,7 @@ describe('createNamedSignup', () => {
     named.replaced(SIGNUP)
 
     expect(named.recoverOptions({ operationId: 'op_other' })).toEqual({
-      operation: { id: 'op_other', kind: 'subscription' }
+      operation: { id: 'op_other', kind: 'subscription' },
     })
   })
 
@@ -80,28 +80,28 @@ describe('createNamedSignup', () => {
     const replaced: string[] = []
     const page = {
       location: {
-        href: 'https://billing.example/v1/checkout?product=comfyui&plan=pro_monthly&operation=op_signup'
+        href: 'https://billing.example/v1/checkout?product=comfyui&plan=pro_monthly&operation=op_signup',
       },
       history: {
         state: null,
         replaceState: (
           _state: unknown,
           _title: string,
-          url?: string | URL | null
-        ) => void replaced.push(String(url))
-      }
+          url?: string | URL | null,
+        ) => void replaced.push(String(url)),
+      },
     }
 
     createNamedSignup(() => refusingStorage(), page).replaced(SIGNUP)
 
     expect(replaced).toEqual([
-      'https://billing.example/v1/checkout?product=comfyui&plan=pro_monthly'
+      'https://billing.example/v1/checkout?product=comfyui&plan=pro_monthly',
     ])
   })
 
   it('names nothing when storage is refused, so no reload can revive the linked signup', () => {
     expect(
-      createNamedSignup(() => refusingStorage()).recoverOptions(SIGNUP)
+      createNamedSignup(() => refusingStorage()).recoverOptions(SIGNUP),
     ).toEqual({})
   })
 })

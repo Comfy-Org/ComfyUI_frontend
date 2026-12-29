@@ -7,11 +7,10 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ChartData } from 'chart.js'
 import { toRef, useTemplateRef } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { useChart } from './useChart'
 import type { SupportedChartType } from './useChart'
@@ -20,7 +19,7 @@ const {
   data,
   label,
   type,
-  class: className
+  class: className,
 } = defineProps<{
   data: ChartData
   label: string
@@ -33,6 +32,6 @@ const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef')
 useChart(
   canvasRef,
   toRef(() => type),
-  toRef(() => data)
+  toRef(() => data),
 )
 </script>

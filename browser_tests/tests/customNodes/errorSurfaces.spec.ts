@@ -1,10 +1,10 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   expectNoVisibleErrors,
-  trackVisibleErrors
+  trackVisibleErrors,
 } from '@e2e/fixtures/utils/errorSurfaces'
 
 test.beforeEach(async ({ page }) => {
@@ -17,15 +17,15 @@ test('a clean page passes every surface', async ({ page }) => {
 })
 
 test('a persistent error toast fails carrying its visible text', async ({
-  page
+  page,
 }) => {
   await page.setContent(
     '<div data-testid="toast" data-toast-kind="error">Failed to load workspace: HTTP 502</div>' +
-      '<div data-testid="toast" data-toast-kind="error">Settings seed rejected</div>'
+      '<div data-testid="toast" data-toast-kind="error">Settings seed rejected</div>',
   )
   const failure = await expectNoVisibleErrors(page, 'at startup').then(
     () => undefined,
-    (error: unknown) => error
+    (error: unknown) => error,
   )
   expect(failure).toBeInstanceOf(Error)
   const message = (failure as Error).message
@@ -35,20 +35,20 @@ test('a persistent error toast fails carrying its visible text', async ({
 })
 
 test('a closed page fails immediately with the real reason, not the sentinel', async ({
-  page
+  page,
 }) => {
   await page.setContent('<main></main>')
   await page.close()
   const failure = await expectNoVisibleErrors(page, 'after close').then(
     () => undefined,
-    (error: unknown) => error
+    (error: unknown) => error,
   )
   expect(String(failure)).toMatch(/has been closed/)
   expect(String(failure)).not.toContain('unreadable mid-poll')
 })
 
 test('a visible error toast fails after it clears before the assertion', async ({
-  page
+  page,
 }) => {
   await page.setContent('<main id="root"></main>')
   await page.evaluate(() => {
@@ -63,14 +63,14 @@ test('a visible error toast fails after it clears before the assertion', async (
   await expect(page.locator('#t')).toHaveCount(0)
   const failure = await expectNoVisibleErrors(page, 'transient').then(
     () => undefined,
-    (error: unknown) => error
+    (error: unknown) => error,
   )
   expect(failure).toBeInstanceOf(Error)
   expect(String(failure)).toContain('momentary')
 })
 
 test('error toast attributes added after insertion fail after they clear', async ({
-  page
+  page,
 }) => {
   await page.setContent('<div id="t">late error</div>')
   await page.evaluate(() => {
@@ -85,33 +85,33 @@ test('error toast attributes added after insertion fail after they clear', async
   await expect(page.locator('#t')).not.toHaveAttribute('data-toast-kind')
   const failure = await expectNoVisibleErrors(page, 'class-added').then(
     () => undefined,
-    (error: unknown) => error
+    (error: unknown) => error,
   )
   expect(failure).toBeInstanceOf(Error)
   expect(String(failure)).toContain('late error')
 })
 
 test('a hidden error fails when an ancestor mutation reveals it', async ({
-  page
+  page,
 }) => {
   await page.setContent(
     '<section id="container" hidden>' +
       '<div data-testid="toast" data-toast-kind="error">revealed error</div>' +
-      '</section>'
+      '</section>',
   )
   await page.evaluate(() => {
     document.getElementById('container')!.removeAttribute('hidden')
   })
   const failure = await expectNoVisibleErrors(page, 'revealed').then(
     () => undefined,
-    (error: unknown) => error
+    (error: unknown) => error,
   )
   expect(failure).toBeInstanceOf(Error)
   expect(String(failure)).toContain('revealed error')
 })
 
 test('DOM churn is sampled at a fixed rate, not per mutation', async ({
-  page
+  page,
 }) => {
   const probe = await page.context().newPage()
   try {
@@ -137,7 +137,7 @@ test('DOM churn is sampled at a fixed rate, not per mutation', async ({
           (
             window as Window &
               typeof globalThis & { __recorderQueries?: number }
-          ).__recorderQueries
+          ).__recorderQueries,
       )
     await expect(state()).resolves.toBe(1)
 
@@ -156,7 +156,7 @@ test('DOM churn is sampled at a fixed rate, not per mutation', async ({
     await probe.clock.runFor(1)
     await expect(state()).resolves.toBe(2)
     await expect(
-      expectNoVisibleErrors(probe, 'after DOM churn')
+      expectNoVisibleErrors(probe, 'after DOM churn'),
     ).resolves.toBeUndefined()
   } finally {
     await probe.close()

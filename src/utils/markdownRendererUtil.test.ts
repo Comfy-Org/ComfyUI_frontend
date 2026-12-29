@@ -7,7 +7,7 @@ describe('markdownRendererUtil', () => {
     it('resolves a relative link href against the base URL', () => {
       const html = renderMarkdownToHtml(
         '[result](view?filename=gen.png)',
-        'http://host/api'
+        'http://host/api',
       )
       expect(html).toContain('href="http://host/api/view?filename=gen.png"')
     })
@@ -20,7 +20,7 @@ describe('markdownRendererUtil', () => {
     it('does not rebase a data-URI image', () => {
       const html = renderMarkdownToHtml(
         '![p](data:image/png;base64,AAAA)',
-        'http://host/api'
+        'http://host/api',
       )
       expect(html).toContain('src="data:image/png;base64,AAAA"')
     })
@@ -28,15 +28,67 @@ describe('markdownRendererUtil', () => {
     it('joins a slashless base onto raw media srcs with a separator', () => {
       const html = renderMarkdownToHtml(
         '<video src="view?filename=out.mp4"></video>',
-        '/api'
+        '/api',
       )
       expect(html).toContain('src="/api/view?filename=out.mp4"')
+    })
+
+    it('rebases an unquoted relative raw-media src', () => {
+      const html = renderMarkdownToHtml('<video src=out.mp4></video>', '/api')
+      expect(html).toContain('<video src="/api/out.mp4"></video>')
+    })
+
+    it('leaves a query-bearing unquoted raw-media src as escaped text', () => {
+      const html = renderMarkdownToHtml(
+        '<video src=view?filename=out.mp4></video>',
+        '/api',
+      )
+      expect(html).not.toContain('<video')
+      expect(html).toContain('&lt;video src=view?filename=out.mp4&gt;')
+    })
+
+    it('does not treat src text inside another attribute as a media source', () => {
+      const html = renderMarkdownToHtml(
+        '<video title="x src=foo y" src=/keep></video>',
+        '/api',
+      )
+
+      expect(html).toContain('title="x src=foo y"')
+      expect(html).toContain('src="/keep"')
+    })
+
+    it('does not rewrite a media tag written inside an attribute value', () => {
+      const html = renderMarkdownToHtml(
+        '<div>\n<img alt="x> <img src=a.png>" src=/keep>\n</div>',
+        '/api',
+      )
+
+      expect(html).not.toContain('/api/a.png')
+      expect(html).toContain('src="/keep"')
+    })
+
+    it('keeps an unquoted src whole when the base URL contains spaces', () => {
+      const html = renderMarkdownToHtml(
+        '<video src=out.mp4></video>',
+        '/docs/Some Node/',
+      )
+
+      expect(html).toContain('<video src="/docs/Some Node/out.mp4"></video>')
+    })
+
+    it('drops edge whitespace but keeps inner spaces when rebasing', () => {
+      const html = renderMarkdownToHtml(
+        '<video src=" \tmy clip.mp4\n "></video>',
+        '/api',
+      )
+
+      expect(html).toContain('src="/api/my clip.mp4"')
     })
 
     it('leaves absolute and rooted link hrefs alone', () => {
       const html = renderMarkdownToHtml(
         '[a](https://example.com/x) [b](/api/view?f=1)',
-        'http://host/api'
+        'http://host/api',
       )
       expect(html).toContain('href="https://example.com/x"')
       expect(html).toContain('href="/api/view?f=1"')
@@ -47,28 +99,28 @@ describe('markdownRendererUtil', () => {
         'https://cloud.comfy.org/api/view?filename=gen.png&type=output'
       const html = renderMarkdownToHtml(
         `[${url}](${url}) ![result](${url})`,
-        'http://localhost:5228/api'
+        'http://localhost:5228/api',
       )
 
       expect(html).toContain(
-        'href="http://localhost:5228/api/view?filename=gen.png&amp;type=output"'
+        'href="http://localhost:5228/api/view?filename=gen.png&amp;type=output"',
       )
       expect(html).toContain(
-        '>http://localhost:5228/api/view?filename=gen.png&amp;type=output</a>'
+        '>http://localhost:5228/api/view?filename=gen.png&amp;type=output</a>',
       )
       expect(html).toContain(
-        'src="http://localhost:5228/api/view?filename=gen.png&amp;type=output"'
+        'src="http://localhost:5228/api/view?filename=gen.png&amp;type=output"',
       )
     })
 
     it('does not rebase API URLs on unrelated hosts', () => {
       const html = renderMarkdownToHtml(
         '[asset](https://example.com/api/view?filename=gen.png)',
-        'http://localhost:5228/api'
+        'http://localhost:5228/api',
       )
 
       expect(html).toContain(
-        'href="https://example.com/api/view?filename=gen.png"'
+        'href="https://example.com/api/view?filename=gen.png"',
       )
     })
 

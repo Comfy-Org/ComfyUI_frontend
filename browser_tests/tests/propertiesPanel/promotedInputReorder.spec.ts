@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 
@@ -20,7 +20,7 @@ test.describe(
       panel = new PropertiesPanel(comfyPage.page)
 
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-three-promoted-widgets'
+        'subgraphs/subgraph-three-promoted-widgets',
       )
 
       const [subgraphNode] =
@@ -34,7 +34,7 @@ test.describe(
     })
 
     test('dragging a promoted input to a new slot reorders the section', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await expect(panel.sectionWidgetRows).toHaveCount(PROMOTED_WIDGETS.length)
 
@@ -49,5 +49,5 @@ test.describe(
         .poll(() => comfyPage.subgraph.getPromotedWidgetOrder(SUBGRAPH_NODE_ID))
         .toEqual(['text_1', 'text_2', 'text'])
     })
-  }
+  },
 )

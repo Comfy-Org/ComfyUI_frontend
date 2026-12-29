@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.beforeEach(async ({ page }) => {
@@ -17,16 +17,16 @@ test.describe(
 
     for (const { item, title } of [
       { item: 'node title', title: 'KSampler' },
-      { item: 'group title', title: 'Group' }
+      { item: 'group title', title: 'Group' },
     ]) {
       test(`draws the ${item} in the sans-serif fallback`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const interFaceStatuses = () =>
           comfyPage.page.evaluate(() =>
             [...document.fonts]
               .filter((face) => face.family.replaceAll('"', '') === 'Inter')
-              .map((face) => face.status)
+              .map((face) => face.status),
           )
         await expect
           .poll(interFaceStatuses, { message: 'Inter failed to load' })
@@ -58,17 +58,17 @@ test.describe(
             drawnFont,
             drawn: widthIn(drawnFont),
             sansSerif: widthIn(`${style.fontSize} sans-serif`),
-            serif: widthIn(`${style.fontSize} serif`)
+            serif: widthIn(`${style.fontSize} serif`),
           }
         }, title)
 
         expect(widths.drawnFont, `the canvas drew "${title}"`).not.toBe('')
         expect(
           widths.sansSerif,
-          'sans-serif and serif fallbacks measure differently'
+          'sans-serif and serif fallbacks measure differently',
         ).not.toBe(widths.serif)
         expect(widths.drawn).toBe(widths.sansSerif)
       })
     }
-  }
+  },
 )

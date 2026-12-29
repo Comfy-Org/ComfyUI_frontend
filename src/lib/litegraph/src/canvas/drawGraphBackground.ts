@@ -2,14 +2,14 @@ import type {
   LGraphCanvas,
   LGraphNode,
   LGraph,
-  Subgraph
+  Subgraph,
 } from '@comfyorg/graph-model/entityRegistry'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 
 function drawBackgroundImage(
   lgCanvas: LGraphCanvas,
   ctx: CanvasRenderingContext2D,
-  source: string
+  source: string,
 ): void {
   ctx.globalAlpha = lgCanvas.zoom_modify_alpha
     ? (1.0 - 0.5 / lgCanvas.ds.scale) * lgCanvas.editor_alpha
@@ -42,7 +42,7 @@ function drawBackgroundImage(
 function drawBackdrop(
   lgCanvas: LGraphCanvas,
   ctx: CanvasRenderingContext2D,
-  backgroundPainted: boolean
+  backgroundPainted: boolean,
 ): void {
   const [x, y, width, height] = lgCanvas.visible_area
   if (
@@ -72,7 +72,7 @@ export function drawGraphBackground(
   dpr: number,
   viewportRect: Rect | undefined,
   nodesInFrameOrder: LGraphNode[] | undefined,
-  nodesGraph: LGraph | Subgraph | null
+  nodesGraph: LGraph | Subgraph | null,
 ): void {
   const { canvas } = ctx
   const viewport = viewportRect || [0, 0, canvas.width, canvas.height]

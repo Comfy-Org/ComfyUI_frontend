@@ -1,6 +1,6 @@
 import type {
   AgentModelFeatureGroup,
-  AgentModelFeatureSelection
+  AgentModelFeatureSelection,
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 
 interface ModelMenuEntry {
@@ -22,7 +22,7 @@ interface LocalizedCanonical {
 
 const KNOWN_OPTION_LABELS = new Map<string, LocalizedCanonical>([
   ['default', { canonical: 'Default', key: 'agent.modelOptionDefault' }],
-  ['fast', { canonical: 'Fast', key: 'agent.modelOptionFast' }]
+  ['fast', { canonical: 'Fast', key: 'agent.modelOptionFast' }],
 ])
 
 const KNOWN_OPTION_DESCRIPTIONS = new Map<string, LocalizedCanonical>([
@@ -30,16 +30,16 @@ const KNOWN_OPTION_DESCRIPTIONS = new Map<string, LocalizedCanonical>([
     'default',
     {
       canonical: 'Recommended, high intelligence',
-      key: 'agent.modelOptionDefaultDescription'
-    }
+      key: 'agent.modelOptionDefaultDescription',
+    },
   ],
   [
     'fast',
     {
       canonical: '90% cheaper',
-      key: 'agent.modelOptionFastDescription'
-    }
-  ]
+      key: 'agent.modelOptionFastDescription',
+    },
+  ],
 ])
 
 const KNOWN_GROUP_LABELS = new Map<string, LocalizedCanonical>([
@@ -47,21 +47,21 @@ const KNOWN_GROUP_LABELS = new Map<string, LocalizedCanonical>([
     'recommended',
     {
       canonical: 'Recommended',
-      key: 'agent.modelGroupRecommended'
-    }
+      key: 'agent.modelGroupRecommended',
+    },
   ],
   [
     'models',
     {
       canonical: 'Models',
-      key: 'agent.modelGroupModels'
-    }
-  ]
+      key: 'agent.modelGroupModels',
+    },
+  ],
 ])
 
 export function localizeModelLabel(
   selection: Pick<AgentModelFeatureSelection, 'id' | 'label'>,
-  t: (key: string) => string
+  t: (key: string) => string,
 ): string {
   const known = KNOWN_OPTION_LABELS.get(selection.id)
   if (known && selection.label === known.canonical) return t(known.key)
@@ -73,7 +73,7 @@ function localizeModelDescription(
     AgentModelFeatureSelection,
     'id' | 'description' | 'show_model' | 'model_label'
   >,
-  t: (key: string) => string
+  t: (key: string) => string,
 ): string | undefined {
   if (selection.description) {
     const known = KNOWN_OPTION_DESCRIPTIONS.get(selection.id)
@@ -87,7 +87,7 @@ function localizeModelDescription(
 
 function localizeModelGroupLabel(
   group: AgentModelFeatureGroup,
-  t: (key: string) => string
+  t: (key: string) => string,
 ): string {
   const known = KNOWN_GROUP_LABELS.get(group.id)
   if (known && group.label === known.canonical) return t(known.key)
@@ -97,12 +97,12 @@ function localizeModelGroupLabel(
 export function buildModelMenuSections(
   selections: readonly AgentModelFeatureSelection[],
   groups: readonly AgentModelFeatureGroup[],
-  t: (key: string) => string
+  t: (key: string) => string,
 ): ModelMenuSection[] {
   const toEntry = (selection: AgentModelFeatureSelection): ModelMenuEntry => ({
     id: selection.id,
     label: localizeModelLabel(selection, t),
-    description: localizeModelDescription(selection, t)
+    description: localizeModelDescription(selection, t),
   })
 
   const groupIds = new Set(groups.map((group) => group.id))
@@ -125,7 +125,7 @@ export function buildModelMenuSections(
     sections.push({
       id: 'model',
       label: t('agent.model'),
-      items: ungrouped
+      items: ungrouped,
     })
   }
   for (const group of groups) {
@@ -134,7 +134,7 @@ export function buildModelMenuSections(
       sections.push({
         id: group.id,
         label: localizeModelGroupLabel(group, t),
-        items
+        items,
       })
     }
   }

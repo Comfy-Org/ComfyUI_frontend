@@ -14,7 +14,7 @@ describe('DEFAULT_MODEL_CAPABILITIES', () => {
       'original',
       'clay',
       'normal',
-      'wireframe'
+      'wireframe',
     ])
   })
 })
@@ -24,13 +24,13 @@ describe('fetchModelData', () => {
 
   it('returns the arrayBuffer on a successful response', async () => {
     fetchApi.mockResolvedValue(
-      new Response(new Uint8Array([1, 2, 3]), { status: 200 })
+      new Response(new Uint8Array([1, 2, 3]), { status: 200 }),
     )
 
     const result = await fetchModelData(
       fetchApi,
       'api/view?...&filename=',
-      'model.glb'
+      'model.glb',
     )
 
     expect([...new Uint8Array(result)]).toEqual([1, 2, 3])
@@ -43,8 +43,8 @@ describe('fetchModelData', () => {
       fetchModelData(
         fetchApi,
         'api/view?type=input&subfolder=&filename=',
-        'missing.glb'
-      )
+        'missing.glb',
+      ),
     ).rejects.toThrow('Failed to fetch model: 404')
   })
 
@@ -54,11 +54,11 @@ describe('fetchModelData', () => {
     await fetchModelData(
       fetchApi,
       'api/view?type=input&subfolder=&filename=',
-      'a b c.ply'
+      'a b c.ply',
     )
 
     expect(fetchApi.mock.calls[0][0]).toBe(
-      '/view?type=input&subfolder=&filename=a%20b%20c.ply'
+      '/view?type=input&subfolder=&filename=a%20b%20c.ply',
     )
   })
 
@@ -73,18 +73,18 @@ describe('fetchModelData', () => {
   it('forwards cancellation to the model request', async () => {
     const controller = new AbortController()
     fetchApi.mockResolvedValue(
-      new Response(new ArrayBuffer(0), { status: 200 })
+      new Response(new ArrayBuffer(0), { status: 200 }),
     )
 
     await fetchModelData(
       fetchApi,
       'api/view?filename=',
       'model.glb',
-      controller.signal
+      controller.signal,
     )
 
     expect(fetchApi).toHaveBeenCalledWith('/view?filename=model.glb', {
-      signal: controller.signal
+      signal: controller.signal,
     })
   })
 })

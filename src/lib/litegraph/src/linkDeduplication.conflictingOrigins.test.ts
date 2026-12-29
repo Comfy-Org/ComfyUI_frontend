@@ -1,23 +1,23 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { SerialisedLLinkArray } from '@/lib/litegraph/src/LLink'
-import type {
-  ISerialisedGraph,
-  SerialisableGraph,
-  SerialisableLLink
-} from '@comfyorg/graph-model/serialisation'
-import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  ISerialisedGraph,
+  SerialisableGraph,
+  SerialisableLLink,
+} from '@comfyorg/graph-model/serialisation'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
+import { useLinkStore } from '@/stores/linkStore'
 
 import {
   conflictingOriginLinksRoot,
-  duplicateLinksRoot
+  duplicateLinksRoot,
 } from './__fixtures__/duplicateLinks'
 import { normalizeConfiguredTopology } from './linkDeduplication'
 
@@ -44,34 +44,34 @@ interface SerializedLinkFields {
 }
 
 function linkFieldsOf(
-  link: SerialisedLLinkArray | SerialisableLLink
+  link: SerializedLLinkArray | SerialisableLLink,
 ): SerializedLinkFields {
   if (Array.isArray(link)) {
     const [, origin_id, , target_id, target_slot] = link
     return {
       origin_id: toNodeId(origin_id),
       target_id: toNodeId(target_id),
-      target_slot
+      target_slot,
     }
   }
   return {
     origin_id: toNodeId(link.origin_id),
     target_id: toNodeId(link.target_id),
-    target_slot: link.target_slot
+    target_slot: link.target_slot,
   }
 }
 
 function linksIntoTargetSlot(
   links: ReturnType<LGraph['serialize']>['links'],
   targetId: NodeId,
-  targetSlot: number
+  targetSlot: number,
 ): SerializedLinkFields[] {
   const fields = links.map((link) =>
-    linkFieldsOf(link as SerialisedLLinkArray | SerialisableLLink)
+    linkFieldsOf(link as SerializedLLinkArray | SerialisableLLink),
   )
   return fields.filter(
     ({ target_id, target_slot }) =>
-      target_id === targetId && target_slot === targetSlot
+      target_id === targetId && target_slot === targetSlot,
   )
 }
 
@@ -84,7 +84,7 @@ describe('normalizeConfiguredTopology with conflicting origins (#15577)', () => 
     const graph = configureConflictingOrigins()
 
     expect(graph.getNodeById(toNodeId(3))?.getInputLink(0)?.origin_id).toBe(
-      toNodeId(2)
+      toNodeId(2),
     )
   })
 
@@ -93,7 +93,7 @@ describe('normalizeConfiguredTopology with conflicting origins (#15577)', () => 
 
     expect(console.warn).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ targetNodeId: toNodeId(3), targetSlot: 0 })
+      expect.objectContaining({ targetNodeId: toNodeId(3), targetSlot: 0 }),
     )
   })
 
@@ -104,7 +104,7 @@ describe('normalizeConfiguredTopology with conflicting origins (#15577)', () => 
     expect(useTelemetry()?.trackLinkDedupDrop).toHaveBeenCalledWith({
       droppedLinkId: 1,
       survivorLinkId: 2,
-      target: '3:0'
+      target: '3:0',
     })
   })
 
@@ -113,7 +113,7 @@ describe('normalizeConfiguredTopology with conflicting origins (#15577)', () => 
 
     expect(graph.links.size).toBe(1)
     expect(
-      useLinkStore().getInputSlotLink(graphScopeOf(graph), toNodeId(3), 0)
+      useLinkStore().getInputSlotLink(graphScopeOf(graph), toNodeId(3), 0),
     ).toBeDefined()
     expect(graph.getNodeById(toNodeId(3))?.getInputLink(0)).toBeDefined()
   })
@@ -124,7 +124,7 @@ describe('normalizeConfiguredTopology with conflicting origins (#15577)', () => 
     const [survivor] = linksIntoTargetSlot(
       graph.serialize().links,
       toNodeId(3),
-      0
+      0,
     )
 
     expect(survivor.origin_id).toBe(toNodeId(2))
@@ -159,7 +159,7 @@ describe('legacy mirror link creation (#15577 reachability)', () => {
     target.inputs[0].link = mirroredId
 
     expect(
-      linksIntoTargetSlot(graph.serialize().links, target.id, 0)
+      linksIntoTargetSlot(graph.serialize().links, target.id, 0),
     ).toHaveLength(1)
     expect(target.getInputLink(0)?.origin_id).toBe(sourceA.id)
   })
@@ -184,7 +184,7 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
           origin_slot: 0,
           target_id: 2,
           target_slot: 0,
-          type: 'number'
+          type: 'number',
         },
         {
           id: 2,
@@ -192,13 +192,13 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
           origin_slot: 0,
           target_id: 2,
           target_slot: 0,
-          type: 'number'
-        }
+          type: 'number',
+        },
       ],
       nodes: [{ id: 2, inputs: [{ link: 2 }] }],
       extra: {
-        linkPresentation: { '1': { label: 'Loser' }, '2': { hidden: true } }
-      }
+        linkPresentation: { '1': { label: 'Loser' }, '2': { hidden: true } },
+      },
     })
 
     const result = normalizeConfiguredTopology(data)
@@ -209,10 +209,10 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
   it.for([false, true])(
     'keeps default survivor presentation across competing origins (reversed: %s)',
     (reversed) => {
-      const links: SerialisedLLinkArray[] = [
+      const links: SerializedLLinkArray[] = [
         [1, 10, 0, 2, 0, 'number'],
         [3, 10, 0, 2, 0, 'number'],
-        [2, 11, 0, 2, 0, 'number']
+        [2, 11, 0, 2, 0, 'number'],
       ]
       const data = fromPartial<ISerialisedGraph>({
         version: 0.4,
@@ -221,9 +221,9 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
         extra: {
           linkPresentation: {
             '1': { label: 'Discarded' },
-            '3': { hidden: true }
-          }
-        }
+            '3': { hidden: true },
+          },
+        },
       })
 
       const result = normalizeConfiguredTopology(data)
@@ -232,9 +232,9 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
       expect(result.extra?.linkPresentation).toEqual({})
       expect(data.extra?.linkPresentation).toEqual({
         '1': { label: 'Discarded' },
-        '3': { hidden: true }
+        '3': { hidden: true },
       })
-    }
+    },
   )
 
   it('preserves presentation when competing links reuse the survivor id', () => {
@@ -242,10 +242,10 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
       version: 0.4,
       links: [
         [1, 10, 0, 2, 0, 'number'],
-        [1, 11, 0, 2, 0, 'number']
+        [1, 11, 0, 2, 0, 'number'],
       ],
       nodes: [{ id: 2, inputs: [{ link: 1 }] }],
-      extra: { linkPresentation: { '1': { hidden: true } } }
+      extra: { linkPresentation: { '1': { hidden: true } } },
     })
 
     const result = normalizeConfiguredTopology(data)
@@ -263,7 +263,7 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
           origin_slot: 0,
           target_id: 2,
           target_slot: 0,
-          type: 'number'
+          type: 'number',
         },
         {
           id: 2,
@@ -271,11 +271,11 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
           origin_slot: 0,
           target_id: 2,
           target_slot: 0,
-          type: 'number'
-        }
+          type: 'number',
+        },
       ],
       nodes: [{ id: 2, inputs: [{ link: 2 }] }],
-      extra: { linkPresentation: { '2': { hidden: true } } }
+      extra: { linkPresentation: { '2': { hidden: true } } },
     })
 
     const result = normalizeConfiguredTopology(data)

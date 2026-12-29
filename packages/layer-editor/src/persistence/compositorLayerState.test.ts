@@ -10,7 +10,7 @@ import {
   extractLayerState,
   layerStateInputsMatch,
   parseLayerState,
-  resolveInitialLayerState
+  resolveInitialLayerState,
 } from './compositorLayerState'
 import type { CompositorLayerState } from './compositorLayerState'
 
@@ -22,7 +22,7 @@ function rasterNode(
     opacity: number
     blend: BlendFn
     transform: Transform
-  }> = {}
+  }> = {},
 ): RasterData {
   return {
     id,
@@ -35,7 +35,7 @@ function rasterNode(
     locks: { content: false, position: false, visibility: false },
     contentId: `content-${id}`,
     naturalWidth: 16,
-    naturalHeight: 16
+    naturalHeight: 16,
   }
 }
 
@@ -45,7 +45,7 @@ function fillNode(
     fill: FillSpec
     opacity: number
     visible: boolean
-  }> = {}
+  }> = {},
 ): FillData {
   return {
     id,
@@ -56,7 +56,7 @@ function fillNode(
     mode: defaultMode('normal'),
     transform: { x: 0, y: 0, w: 0, h: 0, rotation: 0 },
     locks: { content: true, position: true, visibility: false },
-    fill: overrides.fill ?? { type: 'solid', color: '#ffffff' }
+    fill: overrides.fill ?? { type: 'solid', color: '#ffffff' },
   }
 }
 
@@ -76,7 +76,7 @@ function makeOps() {
     flipLayer: vi.fn(),
     setLayerPosition: vi.fn(),
     setLayerDimensions: vi.fn(),
-    setLayerRotationDeg: vi.fn()
+    setLayerRotationDeg: vi.fn(),
   }
 }
 
@@ -90,10 +90,10 @@ describe('extractLayerState', () => {
           visible: false,
           opacity: 0.5,
           blend: 'multiply',
-          transform: { x: 4, y: 8, w: 32, h: 24, rotation: Math.PI / 2 }
-        })
+          transform: { x: 4, y: 8, w: 32, h: 24, rotation: Math.PI / 2 },
+        }),
       ],
-      (id) => (id === 'b' ? { h: false, v: true } : { h: false, v: false })
+      (id) => (id === 'b' ? { h: false, v: true } : { h: false, v: false }),
     )
 
     expect(state).toEqual({
@@ -107,7 +107,7 @@ describe('extractLayerState', () => {
           blend: 'normal',
           transform: { x: 0, y: 0, w: 16, h: 16, rotation: 0 },
           flipH: false,
-          flipV: false
+          flipV: false,
         },
         {
           name: 'Overlay',
@@ -116,9 +116,9 @@ describe('extractLayerState', () => {
           blend: 'multiply',
           transform: { x: 4, y: 8, w: 32, h: 24, rotation: Math.PI / 2 },
           flipH: false,
-          flipV: true
-        }
-      ]
+          flipV: true,
+        },
+      ],
     })
   })
 
@@ -129,17 +129,17 @@ describe('extractLayerState', () => {
         fillNode('bg', {
           fill: { type: 'solid', color: '#00df1e' },
           opacity: 0.75,
-          visible: false
+          visible: false,
         }),
-        rasterNode('a', 'One')
+        rasterNode('a', 'One'),
       ],
-      noFlips
+      noFlips,
     )
 
     expect(state.background).toEqual({
       color: '#00df1e',
       opacity: 0.75,
-      visible: false
+      visible: false,
     })
     expect(state.layers).toHaveLength(1)
     expect(state.layers[0]).toMatchObject({ name: 'One' })
@@ -149,7 +149,7 @@ describe('extractLayerState', () => {
     const state = extractLayerState(
       { w: 8, h: 8 },
       [rasterNode('a', 'One')],
-      noFlips
+      noFlips,
     )
     expect('background' in state).toBe(false)
   })
@@ -160,7 +160,7 @@ describe('extractLayerState', () => {
       [fillNode('bg'), rasterNode('b', 'B'), rasterNode('a', 'A')],
       noFlips,
       undefined,
-      ['a', 'b']
+      ['a', 'b'],
     )
     expect(state.layers.map((entry) => entry?.name)).toEqual(['A', 'B'])
     expect(state.order).toEqual([1, 0])
@@ -172,7 +172,7 @@ describe('extractLayerState', () => {
       [rasterNode('a', 'A'), rasterNode('b', 'B')],
       noFlips,
       undefined,
-      ['a', 'b']
+      ['a', 'b'],
     )
     expect('order' in state).toBe(false)
   })
@@ -182,14 +182,14 @@ describe('extractLayerState', () => {
       { w: 8, h: 8 },
       [rasterNode('a', 'One')],
       noFlips,
-      ['hash-a', 'hash-b']
+      ['hash-a', 'hash-b'],
     )
     expect(withInputs.inputs).toEqual(['hash-a', 'hash-b'])
 
     const withoutInputs = extractLayerState(
       { w: 8, h: 8 },
       [rasterNode('a', 'One')],
-      noFlips
+      noFlips,
     )
     expect('inputs' in withoutInputs).toBe(false)
   })
@@ -218,14 +218,14 @@ describe('parseLayerState', () => {
     expect(parseLayerState({ inputs: [] })).toEqual({
       version: 1,
       inputs: [],
-      layers: []
+      layers: [],
     })
   })
 
   it('accepts the current version and rejects unknown ones', () => {
     expect(parseLayerState({ version: 1, layers: [] })).toEqual({
       version: 1,
-      layers: []
+      layers: [],
     })
     expect(parseLayerState({ version: 2, layers: [] })).toBeNull()
     expect(parseLayerState({ version: 'x', layers: [] })).toBeNull()
@@ -237,7 +237,7 @@ describe('parseLayerState', () => {
     const state = parseLayerState({
       inputs: rawInputs,
       order: rawOrder,
-      layers: [null, null]
+      layers: [null, null],
     })
     expect(state?.inputs).toEqual(rawInputs)
     expect(state?.inputs).not.toBe(rawInputs)
@@ -247,46 +247,46 @@ describe('parseLayerState', () => {
 
   it('surfaces a string-array inputs field', () => {
     const state = parseLayerState(
-      JSON.stringify({ inputs: ['hash-a', 'hash-b'], layers: [] })
+      JSON.stringify({ inputs: ['hash-a', 'hash-b'], layers: [] }),
     )
     expect(state?.inputs).toEqual(['hash-a', 'hash-b'])
   })
 
   it('drops inputs that are not an array of strings', () => {
     expect(
-      parseLayerState(JSON.stringify({ inputs: 'hash-a', layers: [] }))?.inputs
+      parseLayerState(JSON.stringify({ inputs: 'hash-a', layers: [] }))?.inputs,
     ).toBeUndefined()
     expect(
-      parseLayerState(JSON.stringify({ inputs: { a: 1 }, layers: [] }))?.inputs
+      parseLayerState(JSON.stringify({ inputs: { a: 1 }, layers: [] }))?.inputs,
     ).toBeUndefined()
     expect(
       parseLayerState(JSON.stringify({ inputs: ['hash-a', 2], layers: [] }))
-        ?.inputs
+        ?.inputs,
     ).toBeUndefined()
   })
 
   it('keeps only an order that is a permutation of the layer indices', () => {
     const layers = [null, null]
     expect(
-      parseLayerState(JSON.stringify({ order: [1, 0], layers }))?.order
+      parseLayerState(JSON.stringify({ order: [1, 0], layers }))?.order,
     ).toEqual([1, 0])
     expect(
-      parseLayerState(JSON.stringify({ order: [1.5, 0], layers }))?.order
+      parseLayerState(JSON.stringify({ order: [1.5, 0], layers }))?.order,
     ).toBeUndefined()
     expect(
-      parseLayerState(JSON.stringify({ order: [-1, 0], layers }))?.order
+      parseLayerState(JSON.stringify({ order: [-1, 0], layers }))?.order,
     ).toBeUndefined()
     expect(
-      parseLayerState(JSON.stringify({ order: [0, 0], layers }))?.order
+      parseLayerState(JSON.stringify({ order: [0, 0], layers }))?.order,
     ).toBeUndefined()
     expect(
-      parseLayerState(JSON.stringify({ order: [0, 2], layers }))?.order
+      parseLayerState(JSON.stringify({ order: [0, 2], layers }))?.order,
     ).toBeUndefined()
     expect(
-      parseLayerState(JSON.stringify({ order: [0], layers }))?.order
+      parseLayerState(JSON.stringify({ order: [0], layers }))?.order,
     ).toBeUndefined()
     expect(
-      parseLayerState(JSON.stringify({ order: 'first', layers }))?.order
+      parseLayerState(JSON.stringify({ order: 'first', layers }))?.order,
     ).toBeUndefined()
   })
 
@@ -294,25 +294,25 @@ describe('parseLayerState', () => {
     const full = parseLayerState(
       JSON.stringify({
         background: { color: '#112233', opacity: 0.5, visible: false },
-        layers: []
-      })
+        layers: [],
+      }),
     )
     expect(full?.background).toEqual({
       color: '#112233',
       opacity: 0.5,
-      visible: false
+      visible: false,
     })
 
     const partial = parseLayerState(
       JSON.stringify({
         background: { color: 'nope', opacity: 9, visible: 'x' },
-        layers: []
-      })
+        layers: [],
+      }),
     )
     expect(partial?.background).toEqual({
       color: '#ffffff',
       opacity: 1,
-      visible: false
+      visible: false,
     })
 
     expect(parseLayerState('{"layers": []}')?.background).toBeUndefined()
@@ -328,16 +328,16 @@ describe('parseLayerState', () => {
             visible: true,
             opacity: 1,
             blend: 'normal',
-            transform: { x: 1, y: 2, w: 3, h: 4, rotation: 0 }
-          }
-        ]
-      })
+            transform: { x: 1, y: 2, w: 3, h: 4, rotation: 0 },
+          },
+        ],
+      }),
     )
 
     expect(state?.layers[0]).toMatchObject({
       name: 'legacy',
       flipH: false,
-      flipV: false
+      flipV: false,
     })
   })
 
@@ -353,7 +353,7 @@ describe('parseLayerState', () => {
             blend: 'normal',
             transform: { x: 0, y: 0, w: 1, h: 1, rotation: 0 },
             flipH: true,
-            flipV: false
+            flipV: false,
           },
           {
             name: 'bad flip',
@@ -361,10 +361,10 @@ describe('parseLayerState', () => {
             opacity: 1,
             blend: 'normal',
             transform: { x: 0, y: 0, w: 1, h: 1, rotation: 0 },
-            flipH: 'yes'
-          }
-        ]
-      })
+            flipH: 'yes',
+          },
+        ],
+      }),
     )
 
     expect(state?.layers[0]).toMatchObject({ flipH: true, flipV: false })
@@ -382,10 +382,10 @@ describe('parseLayerState', () => {
             visible: true,
             opacity: 1,
             blend: 'screen',
-            transform: { x: 1, y: 2, w: 3, h: 4, rotation: 0 }
-          }
-        ]
-      })
+            transform: { x: 1, y: 2, w: 3, h: 4, rotation: 0 },
+          },
+        ],
+      }),
     )
 
     expect(state).toEqual({
@@ -400,9 +400,9 @@ describe('parseLayerState', () => {
           blend: 'screen',
           transform: { x: 1, y: 2, w: 3, h: 4, rotation: 0 },
           flipH: false,
-          flipV: false
-        }
-      ]
+          flipV: false,
+        },
+      ],
     })
   })
 })
@@ -433,19 +433,19 @@ describe('resolveInitialLayerState', () => {
         blend: 'normal',
         transform: { x: 1, y: 2, w: 3, h: 4, rotation: 0 },
         flipH: false,
-        flipV: false
-      }
-    ]
+        flipV: false,
+      },
+    ],
   }
   const bboxes = [
     { x: 10, y: 20, width: 30, height: 40, name: 'Subject' },
     null,
-    { x: 0, y: 0, width: 5, height: 5, name: null }
+    { x: 0, y: 0, width: 5, height: 5, name: null },
   ]
 
   it('prefers a saved state with a matching fingerprint over bboxes', () => {
     expect(resolveInitialLayerState(savedState, ['hash-a'], bboxes)).toBe(
-      savedState
+      savedState,
     )
   })
 
@@ -454,11 +454,11 @@ describe('resolveInitialLayerState', () => {
       layers: [
         {
           name: 'Subject',
-          transform: { x: 10, y: 20, w: 30, h: 40, rotation: 0 }
+          transform: { x: 10, y: 20, w: 30, h: 40, rotation: 0 },
         },
         null,
-        { transform: { x: 0, y: 0, w: 5, h: 5, rotation: 0 } }
-      ]
+        { transform: { x: 0, y: 0, w: 5, h: 5, rotation: 0 } },
+      ],
     })
   })
 
@@ -466,14 +466,14 @@ describe('resolveInitialLayerState', () => {
     const resolved = resolveInitialLayerState(savedState, ['hash-b'], bboxes)
     expect(resolved?.layers[0]).toEqual({
       name: 'Subject',
-      transform: { x: 10, y: 20, w: 30, h: 40, rotation: 0 }
+      transform: { x: 10, y: 20, w: 30, h: 40, rotation: 0 },
     })
   })
 
   it('carries the document canvas into the synthesized bbox layout', () => {
     const resolved = resolveInitialLayerState(null, ['hash-a'], bboxes, {
       w: 1280,
-      h: 1280
+      h: 1280,
     })
     expect(resolved?.canvas).toEqual({ w: 1280, h: 1280 })
   })
@@ -486,7 +486,7 @@ describe('resolveInitialLayerState', () => {
   it('ignores a malformed canvas', () => {
     const resolved = resolveInitialLayerState(null, ['hash-a'], bboxes, {
       w: Number.NaN,
-      h: 1280
+      h: 1280,
     })
     expect(resolved?.canvas).toBeUndefined()
   })
@@ -509,10 +509,10 @@ describe('applyLayerState', () => {
           visible: false,
           opacity: 0.5,
           blend: 'multiply',
-          transform: { x: 4, y: 8, w: 32, h: 24, rotation: Math.PI }
-        })
+          transform: { x: 4, y: 8, w: 32, h: 24, rotation: Math.PI },
+        }),
       ],
-      noFlips
+      noFlips,
     )
     const state = parseLayerState(JSON.stringify(extracted))
     expect(state).not.toBeNull()
@@ -522,9 +522,9 @@ describe('applyLayerState', () => {
       state!,
       [
         { id: 'a', visible: true },
-        { id: 'b', visible: true }
+        { id: 'b', visible: true },
       ],
-      ops
+      ops,
     )
 
     expect(ops.setCanvasSize).toHaveBeenCalledWith(64, 48)
@@ -548,10 +548,10 @@ describe('applyLayerState', () => {
         fillNode('bg', {
           fill: { type: 'solid', color: '#123456' },
           opacity: 0.4,
-          visible: false
-        })
+          visible: false,
+        }),
       ],
-      noFlips
+      noFlips,
     )
 
     applyLayerState(state, [], ops)
@@ -575,7 +575,7 @@ describe('applyLayerState', () => {
     const state = extractLayerState(
       { w: 8, h: 8 },
       [rasterNode('a', 'One')],
-      () => ({ h: true, v: true })
+      () => ({ h: true, v: true }),
     )
 
     applyLayerState(state, [{ id: 'a', visible: true }], ops)
@@ -591,12 +591,12 @@ describe('applyLayerState', () => {
     const extraSaved = extractLayerState(
       { w: 8, h: 8 },
       [rasterNode('a', 'One'), rasterNode('b', 'Two')],
-      noFlips
+      noFlips,
     )
     const fewerSaved = extractLayerState(
       { w: 8, h: 8 },
       [rasterNode('a', 'One')],
-      noFlips
+      noFlips,
     )
 
     for (const [state, layers] of [
@@ -605,9 +605,9 @@ describe('applyLayerState', () => {
         fewerSaved,
         [
           { id: 'a', visible: true },
-          { id: 'b', visible: true }
-        ]
-      ]
+          { id: 'b', visible: true },
+        ],
+      ],
     ] as const) {
       const ops = makeOps()
       applyLayerState(state, [...layers], ops)
@@ -623,9 +623,9 @@ describe('applyLayerState', () => {
       { layers: [null, null], order: [1, 5, 0] },
       [
         { id: 'a', visible: true },
-        { id: 'b', visible: true }
+        { id: 'b', visible: true },
       ],
-      ops
+      ops,
     )
     expect(ops.setLayerOrder).toHaveBeenCalledWith(['b', 'a'])
   })
@@ -644,8 +644,8 @@ describe('applyLayerState', () => {
         y: 0,
         width: 5,
         height: 5,
-        name: 7 as unknown as string
-      }
+        name: 7 as unknown as string,
+      },
     ])
     expect(state).not.toBeNull()
 
@@ -667,8 +667,8 @@ describe('applyLayerState', () => {
         visible: false,
         opacity: 0.5,
         blend: 'multiply',
-        flipH: true
-      }
+        flipH: true,
+      },
     ])
     expect(state).not.toBeNull()
 
@@ -686,7 +686,7 @@ describe('applyLayerState', () => {
     const state = resolveInitialLayerState(null, undefined, [
       { x: 10, y: 20, width: 30, height: 40, name: 'Subject' },
       null,
-      { x: 0, y: 0, width: 5, height: 5 }
+      { x: 0, y: 0, width: 5, height: 5 },
     ])
     expect(state).not.toBeNull()
 
@@ -695,9 +695,9 @@ describe('applyLayerState', () => {
       [
         { id: 'a', visible: true },
         { id: 'b', visible: true },
-        { id: 'c', visible: true }
+        { id: 'c', visible: true },
       ],
-      ops
+      ops,
     )
 
     expect(ops.setCanvasSize).not.toHaveBeenCalled()
@@ -715,7 +715,7 @@ describe('applyLayerState', () => {
     expect(ops.setLayerPosition).not.toHaveBeenCalledWith(
       'b',
       expect.anything(),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -733,15 +733,15 @@ describe('applyLayerState', () => {
             blend: 'normal',
             transform: { x: 0, y: 0, w: 1, h: 1, rotation: 0 },
             flipH: false,
-            flipV: false
-          }
-        ]
+            flipV: false,
+          },
+        ],
       },
       [
         { id: 'a', visible: true },
-        { id: 'b', visible: true }
+        { id: 'b', visible: true },
       ],
-      ops
+      ops,
     )
 
     expect(ops.setCanvasSize).not.toHaveBeenCalled()

@@ -10,7 +10,7 @@ export class GraphCanvasMenu {
     this.root = page.getByRole('toolbar', { name: 'Canvas Toolbar' })
     this.fitViewButton = this.root.getByRole('button', { name: /^Fit View/ })
     this.zoomControlsButton = this.root.getByRole('button', {
-      name: 'Zoom Controls'
+      name: 'Zoom Controls',
     })
     this.minimapButton = this.root.getByTestId('toggle-minimap-button')
   }

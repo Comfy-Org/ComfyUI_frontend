@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { i18n } from '@/i18n'
+
 import {
   platformFrameOrigin,
   platformFrameUrl,
-  platformVersionPageUrl
+  platformVersionPageUrl,
 } from './platformFrameUrl'
 import type { PlatformFrameRequest } from './platformFrameUrl'
 
 const base = vi.hoisted(() => ({ url: 'https://platform.comfy.org' }))
 
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => base.url
+  getComfyPlatformBaseUrl: () => base.url,
 }))
 
 function paramsOf(href: string): Record<string, string> {
@@ -19,6 +21,7 @@ function paramsOf(href: string): Record<string, string> {
 
 beforeEach(() => {
   base.url = 'https://platform.comfy.org'
+  i18n.global.locale.value = 'en'
 })
 
 describe('platformFrameUrl', () => {
@@ -26,40 +29,56 @@ describe('platformFrameUrl', () => {
     {
       label: 'a new deployment at its nodes',
       request: { step: 'new', startAtNodes: true },
-      params: { step: 'new', start: 'nodes' }
+      params: { step: 'new', start: 'nodes' },
     },
     {
       label: 'a new deployment for the open workflow',
       request: { step: 'new', handsOverWorkflow: true },
-      params: { step: 'new' }
+      params: { step: 'new' },
+    },
+    {
+      label: 'a new deployment in a project',
+      request: { step: 'new', projectId: 'p-1' },
+      params: { step: 'new', project: 'p-1' },
     },
     {
       label: 'an update of a deployment',
       request: { step: 'update', deploymentId: 'dep-1' },
-      params: { step: 'update', deployment: 'dep-1' }
+      params: { step: 'update', deployment: 'dep-1' },
     },
     {
       label: 'the nodes of a deployment',
       request: { step: 'nodes', deploymentId: 'dep-1' },
-      params: { step: 'nodes', deployment: 'dep-1' }
+      params: { step: 'nodes', deployment: 'dep-1' },
     },
     {
       label: 'the models of a deployment',
       request: { step: 'models', deploymentId: 'dep-1' },
-      params: { step: 'models', deployment: 'dep-1' }
+      params: { step: 'models', deployment: 'dep-1' },
     },
     {
       label: 'a started version to follow again',
       request: { step: 'follow', releaseId: 'r-2', version: 2 },
-      params: { step: 'follow', release: 'r-2', version: '2' }
-    }
+      params: { step: 'follow', release: 'r-2', version: '2' },
+    },
   ])('asks Platform for $label', ({ request, params }) => {
     expect(paramsOf(platformFrameUrl(request, 'ws-1'))).toEqual({
       ...params,
       workspace: 'ws-1',
-      parent: window.location.origin
+      locale: 'en',
+      parent: window.location.origin,
     })
   })
+
+  it.for(['ja', 'pt-BR'] as const)(
+    "asks for the frame in the editor's own language, %s",
+    (locale) => {
+      i18n.global.locale.value = locale
+      expect(paramsOf(platformFrameUrl({ step: 'new' }, 'ws-1')).locale).toBe(
+        locale,
+      )
+    },
+  )
 
   it('opens the embed page on the Platform base, without a doubled slash', () => {
     base.url = 'https://stagingplatform.comfy.org/'
@@ -71,7 +90,8 @@ describe('platformFrameUrl', () => {
   it('leaves out the workspace when the editor has none', () => {
     expect(paramsOf(platformFrameUrl({ step: 'new' }, null))).toEqual({
       step: 'new',
-      parent: window.location.origin
+      locale: 'en',
+      parent: window.location.origin,
     })
   })
 
@@ -80,9 +100,9 @@ describe('platformFrameUrl', () => {
       paramsOf(
         platformFrameUrl(
           { step: 'update', deploymentId: 'dep-1', releaseId: 'r-2' },
-          'ws-1'
-        )
-      )
+          'ws-1',
+        ),
+      ),
     ).not.toHaveProperty('release')
   })
 
@@ -91,9 +111,9 @@ describe('platformFrameUrl', () => {
       paramsOf(
         platformFrameUrl(
           { step: 'update', deploymentId: 'dep-1', startAtNodes: true },
-          'ws-1'
-        )
-      )
+          'ws-1',
+        ),
+      ),
     ).not.toHaveProperty('start')
   })
 })
@@ -103,7 +123,7 @@ describe('platformFrameOrigin', () => {
     { url: 'https://platform.comfy.org', origin: 'https://platform.comfy.org' },
     { url: 'http://localhost:3000/', origin: 'http://localhost:3000' },
     { url: 'javascript:alert(1)', origin: null },
-    { url: 'not a url', origin: null }
+    { url: 'not a url', origin: null },
   ])('reads $url as $origin', ({ url, origin }) => {
     base.url = url
     expect(platformFrameOrigin()).toBe(origin)
@@ -115,13 +135,13 @@ describe('platformVersionPageUrl', () => {
 
   it('opens the version on Platform in its workspace', () => {
     expect(platformVersionPageUrl(version)).toBe(
-      'https://platform.comfy.org/profile/builds/b-1/releases/r-2?workspace=ws-1'
+      'https://platform.comfy.org/profile/builds/b-1/releases/r-2?workspace=ws-1',
     )
   })
 
   it('opens its deployments for a failed deploy', () => {
     expect(platformVersionPageUrl(version, 'deployments')).toBe(
-      'https://platform.comfy.org/profile/builds/b-1/releases/r-2?workspace=ws-1#deployments'
+      'https://platform.comfy.org/profile/builds/b-1/releases/r-2?workspace=ws-1#deployments',
     )
   })
 
@@ -131,10 +151,10 @@ describe('platformVersionPageUrl', () => {
       platformVersionPageUrl({
         buildId: 'b/1',
         releaseId: 'r?2',
-        workspaceId: null
-      })
+        workspaceId: null,
+      }),
     ).toBe(
-      'https://stagingplatform.comfy.org/profile/builds/b%2F1/releases/r%3F2'
+      'https://stagingplatform.comfy.org/profile/builds/b%2F1/releases/r%3F2',
     )
   })
 })

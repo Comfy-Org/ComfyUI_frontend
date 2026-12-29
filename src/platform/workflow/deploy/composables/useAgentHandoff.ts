@@ -1,16 +1,17 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { downloadBlob } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { t } from '@/i18n'
 import type { Distribution } from '@/platform/distribution/types'
 import { DISTRIBUTION } from '@/platform/distribution/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  buildAgentHandoffDocument,
-  handoffFileName
-} from '@/platform/workflow/deploy/utils/agentHandoff'
 import { openAgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 import type { AgentApp } from '@/platform/workflow/deploy/utils/agentApps'
+import {
+  buildAgentHandoffDocument,
+  handoffFileName,
+} from '@/platform/workflow/deploy/utils/agentHandoff'
 import { deriveBuildInputs } from '@/platform/workflow/deploy/utils/buildInputs'
 import type { BuildInputs } from '@/platform/workflow/deploy/utils/buildInputs'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -52,8 +53,8 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
       inputs: deriveBuildInputs(
         graph,
         { name, fileName: handoffFileName(name) },
-        (nodeType) => loaders.get(nodeType) ?? []
-      )
+        (nodeType) => loaders.get(nodeType) ?? [],
+      ),
     }
   }
 
@@ -70,10 +71,10 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
         downloadBlob(
           inputs.workflowFileName,
           new Blob([JSON.stringify(graph, null, 2)], {
-            type: 'application/json'
-          })
+            type: 'application/json',
+          }),
         )
-      }
+      },
     }
   }
 
@@ -81,7 +82,7 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
     reportError(error, { errorType, surface: 'platform' })
     toast.error(t('g.error'), {
       description: t('deployToComfyApi.briefFailed'),
-      duration: 5000
+      duration: 5000,
     })
   }
 
@@ -91,7 +92,7 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
       if (!(await copyToClipboard(brief, { toastOnSuccess: false }))) {
         reportError(new Error('The clipboard refused the brief'), {
           errorType: 'error_copying_deploy_agent_brief',
-          surface: 'platform'
+          surface: 'platform',
         })
         return false
       }

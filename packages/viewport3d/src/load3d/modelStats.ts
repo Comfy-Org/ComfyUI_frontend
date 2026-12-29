@@ -18,7 +18,7 @@ export interface ModelStats {
 const EMPTY_STATS: ModelStats = {
   vertices: 0,
   edges: 0,
-  triangles: 0
+  triangles: 0,
 }
 
 const CHUNK_SIZE = 50_000
@@ -30,7 +30,7 @@ async function yieldToEventLoop(signal?: AbortSignal): Promise<void> {
 
 async function weldByPosition(
   position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<{ remap: Uint32Array; uniqueCount: number }> {
   const positions = createTupleSet(3)
   const remap = new Uint32Array(position.count)
@@ -44,7 +44,7 @@ async function weldByPosition(
     remap[i] = positions.add(
       coordinateBits[0],
       coordinateBits[1],
-      coordinateBits[2]
+      coordinateBits[2],
     )
   }
   return { remap, uniqueCount: positions.size }
@@ -53,7 +53,7 @@ async function weldByPosition(
 async function countTopology(
   cornerIndices: ArrayLike<number>,
   remap: Uint32Array,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<{ edges: number; triangles: number }> {
   const edges = createTupleSet(2)
   const triangles = createTupleSet(3)
@@ -63,7 +63,7 @@ async function countTopology(
     const [a, b, c] = [
       remap[cornerIndices[t * 3]],
       remap[cornerIndices[t * 3 + 1]],
-      remap[cornerIndices[t * 3 + 2]]
+      remap[cornerIndices[t * 3 + 2]],
     ].sort((a, b) => a - b)
     const isDegenerate = a === b || b === c
     if (isDegenerate) continue
@@ -83,7 +83,7 @@ function sequentialCorners(count: number): Uint32Array {
 
 async function meshStats(
   mesh: THREE.Mesh,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<ModelStats> {
   if (!mesh.geometry.hasAttribute('position')) return EMPTY_STATS
   const position = mesh.geometry.getAttribute('position')
@@ -96,7 +96,7 @@ async function meshStats(
   return {
     vertices: uniqueCount * instances,
     edges: edges * instances,
-    triangles: triangles * instances
+    triangles: triangles * instances,
   }
 }
 
@@ -112,13 +112,13 @@ function addStats(a: ModelStats, b: ModelStats): ModelStats {
   return {
     vertices: a.vertices + b.vertices,
     edges: a.edges + b.edges,
-    triangles: a.triangles + b.triangles
+    triangles: a.triangles + b.triangles,
   }
 }
 
 export async function computeModelStats(
   root: THREE.Object3D,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<ModelStats> {
   throwIfSignalAborted(signal)
   const meshes: THREE.Mesh[] = []

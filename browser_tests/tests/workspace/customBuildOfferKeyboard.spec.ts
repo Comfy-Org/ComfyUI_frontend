@@ -1,17 +1,16 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   MISSING_PACK_WORKFLOW,
-  bootCloudWithoutBuilds
+  bootCloudWithoutBuilds,
 } from '@e2e/fixtures/utils/customBuildOfferCloud'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Custom Build offer from the keyboard',
   { tag: ['@cloud', '@ui'] },
   () => {
-    test('focus moves into the offer, stays there, and lands on the toast offer when it closes', async ({
-      page
+    test('focus moves into the offer, stays there, lands on the toast offer when it closes, and the toast offer opens the frame', async ({
+      page,
     }) => {
       test.slow()
       await bootCloudWithoutBuilds(page)
@@ -19,7 +18,7 @@ test.describe(
 
       const dialog = page.getByRole('dialog')
       const title = dialog.getByRole('heading', {
-        name: 'Create a Custom Build to run this workflow'
+        name: 'Create a Custom Build to run this workflow',
       })
       const toastOffer = page.getByTestId('error-overlay-custom-build')
 
@@ -37,9 +36,7 @@ test.describe(
 
       await test.step('Tab past the last control wraps back inside the offer', async () => {
         const close = dialog.getByRole('button', { name: 'Close' })
-        await dialog
-          .getByRole('link', { name: 'Create a Custom Build' })
-          .focus()
+        await dialog.getByRole('link', { name: 'Create Custom Build' }).focus()
         await page.keyboard.press('Tab')
         await expect(close).toBeFocused()
         await page.keyboard.press('Tab')
@@ -53,12 +50,11 @@ test.describe(
         await expect(toastOffer).toBeFocused()
       })
 
-      await test.step('The toast offer reopens it and gets focus back', async () => {
+      await test.step('The toast offer opens the Custom Build frame, not the offer again', async () => {
         await page.keyboard.press('Enter')
-        await expect(title).toBeFocused()
-        await page.keyboard.press('Escape')
-        await expect(toastOffer).toBeFocused()
+        await expect(page.getByTestId('platform-frame')).toBeVisible()
+        await expect(title).toBeHidden()
       })
     })
-  }
+  },
 )

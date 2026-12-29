@@ -4,7 +4,7 @@
  * re-read the server rather than trusting what they last rendered.
  *
  * Playwright's Chromium disables the back-forward cache, so the restore is
- * modelled by dispatching `pageshow` with `persisted: true`, the event the
+ * modeled by dispatching `pageshow` with `persisted: true`, the event the
  * browser fires on a real restore.
  */
 import type { Page } from '@playwright/test'
@@ -21,12 +21,12 @@ const test = base.extend<{ fullPage: void }>({
       cloud.scenario.checkoutUi = 'full_page'
       cloud.scenario.preview = {
         ...cloud.scenario.preview,
-        payment_method_configuration_id: 'pmc_e2e'
+        payment_method_configuration_id: 'pmc_e2e',
       }
       await use(undefined)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 const CHECKOUT = entryPath('checkout', { plan: 'pro_monthly' })
@@ -40,14 +40,14 @@ const waiting = (page: Page) => page.getByTestId('checkout-phase-footnote')
 function pendingAfterSubscribe(cloud: MockCloud, id: string) {
   cloud.reply('GET', '/billing/status', () => ({
     body: cloud.requests.some(
-      (request) => request.path === '/billing/subscribe'
+      (request) => request.path === '/billing/subscribe',
     )
       ? {
           ...cloud.scenario.status,
           pending_billing_op_id: id,
-          pending_billing_op_type: 'subscription'
+          pending_billing_op_type: 'subscription',
         }
-      : cloud.scenario.status
+      : cloud.scenario.status,
   }))
 }
 
@@ -55,7 +55,7 @@ test('a Pay in one tab takes a sibling tab on the same checkout to the waiting s
   page,
   context,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   pendingAfterSubscribe(cloud, 'op_subscribe')
@@ -67,7 +67,7 @@ test('a Pay in one tab takes a sibling tab on the same checkout to the waiting s
   await expect(sibling).toHaveURL(CHECKOUT)
   await expect(payButton(sibling)).toBeEnabled()
   const statusReadsBefore = cloud.requests.filter(
-    (request) => request.path === '/billing/status'
+    (request) => request.path === '/billing/status',
   ).length
 
   await payButton(page).click()
@@ -76,10 +76,10 @@ test('a Pay in one tab takes a sibling tab on the same checkout to the waiting s
   await expect(payButton(sibling)).toBeDisabled()
   expect(
     cloud.requests.filter((request) => request.path === '/billing/status')
-      .length
+      .length,
   ).toBeGreaterThan(statusReadsBefore)
   expect(
-    cloud.requests.filter((request) => request.path === '/billing/subscribe')
+    cloud.requests.filter((request) => request.path === '/billing/subscribe'),
   ).toHaveLength(1)
 })
 
@@ -87,7 +87,7 @@ test('a decline shows its card only in the tab that paid; a sibling goes back to
   page,
   context,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   pendingAfterSubscribe(cloud, 'op_subscribe')
@@ -111,7 +111,7 @@ test('a decline shows its card only in the tab that paid; a sibling goes back to
 test('a page restored from the back-forward cache re-reads the operation instead of showing the form it left with', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   await signIn(CHECKOUT)
@@ -120,7 +120,7 @@ test('a page restored from the back-forward cache re-reads the operation instead
   cloud.scenario.status = {
     ...cloud.scenario.status,
     pending_billing_op_id: 'op_meanwhile',
-    pending_billing_op_type: 'subscription'
+    pending_billing_op_type: 'subscription',
   }
   cloud.scenario.operations.op_meanwhile = processingOperation('op_meanwhile')
   await page.evaluate(() => {
@@ -132,6 +132,6 @@ test('a page restored from the back-forward cache re-reads the operation instead
   await expect(waiting(page)).toHaveText(WAITING)
   await expect(payButton(page)).toBeDisabled()
   expect(
-    cloud.requests.filter((request) => request.path === '/billing/subscribe')
+    cloud.requests.filter((request) => request.path === '/billing/subscribe'),
   ).toHaveLength(0)
 })

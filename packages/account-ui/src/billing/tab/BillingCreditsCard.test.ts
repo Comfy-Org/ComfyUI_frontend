@@ -1,18 +1,18 @@
+import type {
+  AddCreditsAvailability,
+  CreditsCardState,
+  PlanCreditsState,
+} from '@comfyorg/account-core/billing'
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { buttonVariants } from '@comfyorg/design-system/button.variants'
-import { cn } from '@comfyorg/tailwind-utils'
+import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
 
-import type {
-  AddCreditsAvailability,
-  CreditsCardState,
-  PlanCreditsState
-} from '@comfyorg/account-core/billing'
-
-import BillingCreditsCard from './BillingCreditsCard.vue'
 import { creditsCardCopy } from './__fixtures__/creditsCardCopy'
+import BillingCreditsCard from './BillingCreditsCard.vue'
 
 const ENABLED: AddCreditsAvailability = { kind: 'enabled' }
 
@@ -24,7 +24,7 @@ const PLAN: PlanCreditsState = {
   topUpCents: 300,
   topUpInUse: false,
   showUsage: true,
-  planDate: { kind: 'refills', date: '2026-10-01T00:00:00Z' }
+  planDate: { kind: 'refills', date: '2026-10-01T00:00:00Z' },
 }
 
 function renderCard(
@@ -32,15 +32,16 @@ function renderCard(
   {
     addCredits = ENABLED,
     planCreditNote = null,
-    classes
+    classes,
   }: {
     addCredits?: AddCreditsAvailability
-    planCreditNote?: string | null
+    planCreditNote?: PlanRequiredNote | null
     classes?: { root?: string }
-  } = {}
+  } = {},
 ) {
   const onRetry = vi.fn()
   const onAddCredits = vi.fn()
+  const onChoosePlan = vi.fn()
   render(BillingCreditsCard, {
     props: {
       state,
@@ -50,10 +51,11 @@ function renderCard(
       locale: 'en',
       classes,
       onRetry,
-      onAddCredits
-    }
+      onAddCredits,
+      onChoosePlan,
+    },
   })
-  return { onRetry, onAddCredits }
+  return { onRetry, onAddCredits, onChoosePlan }
 }
 
 function textOf(testId: string): string | null {
@@ -81,7 +83,7 @@ describe('BillingCreditsCard', () => {
       date: 'Refills October 1, 2026',
       used: '16% used',
       inUse: false,
-      note: null
+      note: null,
     },
     {
       case: 'top-up in use after plan credits run out',
@@ -90,7 +92,7 @@ describe('BillingCreditsCard', () => {
         availableCents: 1000,
         planCents: 0,
         topUpCents: 1000,
-        topUpInUse: true
+        topUpInUse: true,
       },
       available: '2,110',
       plan: '0 of 1,000',
@@ -98,7 +100,7 @@ describe('BillingCreditsCard', () => {
       date: 'Refills October 1, 2026',
       used: '100% used',
       inUse: true,
-      note: null
+      note: null,
     },
     {
       case: 'a paused plan refilling after payment',
@@ -106,7 +108,7 @@ describe('BillingCreditsCard', () => {
         ...PLAN,
         planCents: 0,
         showUsage: false,
-        planDate: { kind: 'afterPayment' }
+        planDate: { kind: 'afterPayment' },
       },
       available: '1,477',
       plan: '0 of 1,000',
@@ -114,13 +116,13 @@ describe('BillingCreditsCard', () => {
       date: 'Refills when the payment goes through',
       used: null,
       inUse: false,
-      note: null
+      note: null,
     },
     {
       case: 'an ending plan available until its end date',
       state: {
         ...PLAN,
-        planDate: { kind: 'availableUntil', date: '2026-12-31T12:00:00Z' }
+        planDate: { kind: 'availableUntil', date: '2026-12-31T12:00:00Z' },
       },
       available: '1,477',
       plan: '844 of 1,000',
@@ -128,7 +130,7 @@ describe('BillingCreditsCard', () => {
       date: 'Available until December 31, 2026',
       used: '16% used',
       inUse: false,
-      note: null
+      note: null,
     },
     {
       case: 'a plan without a known pool',
@@ -139,7 +141,7 @@ describe('BillingCreditsCard', () => {
       date: 'Refills October 1, 2026',
       used: null,
       inUse: false,
-      note: null
+      note: null,
     },
     {
       case: 'an overdrawn balance',
@@ -150,7 +152,7 @@ describe('BillingCreditsCard', () => {
       date: 'Refills October 1, 2026',
       used: '100% used',
       inUse: false,
-      note: 'You used 211 more credits than you had. Add credits to keep running.'
+      note: 'You used 211 more credits than you had. Add credits to keep running.',
     },
     {
       case: 'no plan',
@@ -161,8 +163,8 @@ describe('BillingCreditsCard', () => {
       date: null,
       used: null,
       inUse: false,
-      note: null
-    }
+      note: null,
+    },
   ])('renders $case', (row) => {
     renderCard(row.state)
 
@@ -174,7 +176,7 @@ describe('BillingCreditsCard', () => {
     expect(screen.queryByText('In use now') !== null).toBe(row.inUse)
     expect(
       screen.queryByText(/more credits? than you had/)?.textContent.trim() ??
-        null
+        null,
     ).toBe(row.note)
   })
 
@@ -191,15 +193,65 @@ describe('BillingCreditsCard', () => {
     expect(screen.queryByText(/Pending usage deducted/)).toBeNull()
   })
 
-  it('shows the served plan credit note', () => {
-    renderCard(
+  it('leads the plan note with the requirement and offers Choose a plan', async () => {
+    const { onChoosePlan } = renderCard(
       { kind: 'noPlan', availableCents: 200 },
-      { planCreditNote: 'Subscribe to run workflows on Cloud.' }
+      {
+        planCreditNote: {
+          title: 'You need a Cloud plan to run workflows on Cloud',
+          body: "Buying credits doesn't start a plan.",
+          action: 'Choose a plan',
+        },
+      },
     )
 
-    expect(textOf('billing-credits-plan-note')).toBe(
-      'Subscribe to run workflows on Cloud.'
+    const note = screen.getByTestId('billing-credits-plan-note')
+    expect(note.textContent).toMatch(
+      /^\s*You need a Cloud plan to run workflows on Cloud/,
     )
+    expect(note.textContent).toContain("Buying credits doesn't start a plan.")
+
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a plan' }))
+
+    expect(onChoosePlan).toHaveBeenCalledOnce()
+  })
+
+  it('renders Choose a plan as a link when the note carries one', async () => {
+    const { onChoosePlan } = renderCard(
+      { kind: 'noPlan', availableCents: 200 },
+      {
+        planCreditNote: {
+          title: 'You need a Cloud plan to run workflows on Cloud',
+          body: "Buying credits doesn't start a plan.",
+          action: 'Choose a plan',
+          href: 'https://platform.test/profile/billing/plans',
+        },
+      },
+    )
+
+    const link = screen.getByRole('link', { name: 'Choose a plan' })
+    expect(link.getAttribute('href')).toBe(
+      'https://platform.test/profile/billing/plans',
+    )
+    link.addEventListener('click', (event) => event.preventDefault())
+    await userEvent.click(link)
+
+    expect(onChoosePlan).toHaveBeenCalledOnce()
+  })
+
+  it('leaves out Choose a plan when the note has no action', () => {
+    renderCard(
+      { kind: 'noPlan', availableCents: 200 },
+      {
+        planCreditNote: {
+          title: 'You need an active Cloud plan to run workflows on Cloud',
+          body: "Buying credits doesn't restart your plan. Contact sales to renew it.",
+        },
+      },
+    )
+
+    expect(screen.getByTestId('billing-credits-plan-note')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
   })
 
   it('emits retry when the balance is unavailable', async () => {
@@ -207,7 +259,7 @@ describe('BillingCreditsCard', () => {
 
     expect(textOf('billing-credits-available')).toBe('—')
     expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load your balance."
+      "Couldn't load your balance.",
     )
     expect(screen.queryByRole('button', { name: 'Add credits' })).toBeNull()
 
@@ -218,7 +270,7 @@ describe('BillingCreditsCard', () => {
 
   it.for<{ case: string; state: CreditsCardState }>([
     { case: 'a plan', state: PLAN },
-    { case: 'no plan', state: { kind: 'noPlan', availableCents: 200 } }
+    { case: 'no plan', state: { kind: 'noPlan', availableCents: 200 } },
   ])('emits addCredits on $case', async ({ state }) => {
     const { onAddCredits } = renderCard(state)
 
@@ -229,32 +281,32 @@ describe('BillingCreditsCard', () => {
 
   it.for<{ case: string; state: CreditsCardState }>([
     { case: 'a plan', state: PLAN },
-    { case: 'no plan', state: { kind: 'noPlan', availableCents: 200 } }
+    { case: 'no plan', state: { kind: 'noPlan', availableCents: 200 } },
   ])(
     'disables Add credits with the served reason on $case',
     async ({ state }) => {
       const { onAddCredits } = renderCard(state, {
         addCredits: {
           kind: 'disabled',
-          reasonKey: 'credits.addCreditsRefusal.paymentPastDue'
-        }
+          reasonKey: 'credits.addCreditsRefusal.paymentPastDue',
+        },
       })
 
       const button = screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Add credits'
+        name: 'Add credits',
       })
       expect(button.disabled).toBe(true)
       expect(button.getAttribute('aria-describedby')).toBe(
-        screen.getByText('Update your payment method to add credits.').id
+        screen.getByText('Update your payment method to add credits.').id,
       )
       await userEvent.click(button)
       expect(onAddCredits).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for<{ variant: 'secondary' | 'inverted' }>([
     { variant: 'secondary' },
-    { variant: 'inverted' }
+    { variant: 'inverted' },
   ])('renders Add credits as $variant', ({ variant }) => {
     render(BillingCreditsCard, {
       props: {
@@ -263,12 +315,12 @@ describe('BillingCreditsCard', () => {
         planCreditNote: null,
         copy: creditsCardCopy,
         locale: 'en',
-        addCreditsVariant: variant
-      }
+        addCreditsVariant: variant,
+      },
     })
 
     expect(screen.getByRole('button', { name: 'Add credits' }).className).toBe(
-      cn(buttonVariants({ variant, size: 'md' }))
+      cn(buttonVariants({ variant, size: 'md' })),
     )
   })
 
@@ -286,17 +338,17 @@ describe('BillingCreditsCard', () => {
         planCreditNote: null,
         copy: creditsCardCopy,
         locale: 'en',
-        classes: { root: 'host-root' }
+        classes: { root: 'host-root' },
       },
       slots: {
-        retry: `<template #retry="{ label }"><a href="/retry">{{ label }}</a></template>`
-      }
+        retry: `<template #retry="{ label }"><a href="/retry">{{ label }}</a></template>`,
+      },
     })
 
     expect(screen.getByRole('link', { name: 'Try again' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     expect(screen.getByTestId('billing-credits-card').className).toContain(
-      'host-root'
+      'host-root',
     )
   })
 
@@ -307,11 +359,11 @@ describe('BillingCreditsCard', () => {
         addCredits: ENABLED,
         planCreditNote: null,
         copy: creditsCardCopy,
-        locale: 'en'
+        locale: 'en',
       },
       slots: {
-        addCreditsAction: `<template #addCreditsAction="{ label }"><a href="/top-up">{{ label }}</a></template>`
-      }
+        addCreditsAction: `<template #addCreditsAction="{ label }"><a href="/top-up">{{ label }}</a></template>`,
+      },
     })
 
     expect(screen.getByRole('link', { name: 'Add credits' })).toBeTruthy()

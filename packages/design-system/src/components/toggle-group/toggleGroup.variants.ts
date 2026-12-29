@@ -1,7 +1,6 @@
-import type { InjectionKey, Ref } from 'vue'
-
 import type { VariantProps } from 'cva'
 import { cva } from 'cva'
+import type { InjectionKey, Ref } from 'vue'
 
 export const toggleGroupVariantKey: InjectionKey<
   Ref<ToggleGroupItemVariants['variant']>
@@ -12,12 +11,12 @@ export const toggleGroupVariants = cva({
   variants: {
     variant: {
       default: 'bg-transparent',
-      outline: 'bg-transparent'
-    }
+      outline: 'bg-transparent',
+    },
   },
   defaultVariants: {
-    variant: 'default'
-  }
+    variant: 'default',
+  },
 })
 
 export const toggleGroupItemVariants = cva({
@@ -28,23 +27,23 @@ export const toggleGroupItemVariants = cva({
     'transition-all duration-150 ease-in-out',
     'focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
     'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
-    'data-[state=on]:bg-foreground/10 data-[state=on]:text-foreground'
+    'data-[state=on]:bg-foreground/10 data-[state=on]:text-foreground',
   ],
   variants: {
     variant: {
       default: 'bg-transparent text-muted-foreground hover:bg-secondary/50',
-      outline: 'border bg-transparent text-muted-foreground hover:bg-secondary'
+      outline: 'border bg-transparent text-muted-foreground hover:bg-secondary',
     },
     size: {
       default: 'h-7 px-3 text-sm',
       sm: 'h-6 px-5 py-[5px] text-xs',
-      lg: 'h-9 px-4 text-sm'
-    }
+      lg: 'h-9 px-4 text-sm',
+    },
   },
   defaultVariants: {
     variant: 'default',
-    size: 'default'
-  }
+    size: 'default',
+  },
 })
 
 export type ToggleGroupVariants = VariantProps<typeof toggleGroupVariants>

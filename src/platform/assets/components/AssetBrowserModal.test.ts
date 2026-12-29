@@ -1,16 +1,15 @@
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { render, screen, waitFor } from '@testing-library/vue'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { ref } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import AssetBrowserModal from '@/platform/assets/components/AssetBrowserModal.vue'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 const mockAssetsByKey = vi.hoisted(() => new Map<string, AssetItem[]>())
 const mockLoadingByKey = vi.hoisted(() => new Map<string, boolean>())
@@ -18,8 +17,8 @@ const mockLoadingByKey = vi.hoisted(() => new Map<string, boolean>())
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock<unknown>(import('@/platform/assets/composables/useModelTypes'), () => ({
   useModelTypes: () => ({
-    fetchModelTypes: vi.fn().mockResolvedValue(undefined)
-  })
+    fetchModelTypes: vi.fn().mockResolvedValue(undefined),
+  }),
 }))
 
 vi.mock<unknown>(
@@ -46,9 +45,9 @@ vi.mock<unknown>(
         </div>
         <slot name="rightPanel" />
       </div>
-    `
-    }
-  })
+    `,
+    },
+  }),
 )
 
 vi.mock<unknown>(
@@ -85,9 +84,9 @@ vi.mock<unknown>(
           </template>
         </template>
       </div>
-    `
-    }
-  })
+    `,
+    },
+  }),
 )
 
 vi.mock<unknown>(
@@ -101,9 +100,9 @@ vi.mock<unknown>(
       <div data-testid="asset-filter-bar">
         Filter bar with {{ assets?.length ?? 0 }} assets
       </div>
-    `
-    }
-  })
+    `,
+    },
+  }),
 )
 
 vi.mock<unknown>(import('@/platform/assets/components/AssetGrid.vue'), () => ({
@@ -128,8 +127,8 @@ vi.mock<unknown>(import('@/platform/assets/components/AssetGrid.vue'), () => ({
           <slot name="emptyAction" />
         </div>
       </div>
-    `
-  }
+    `,
+  },
 }))
 
 vi.mock<unknown>(
@@ -137,9 +136,9 @@ vi.mock<unknown>(
   () => ({
     default: {
       props: ['asset'],
-      template: '<div data-testid="model-info">{{ asset.name }}</div>'
-    }
-  })
+      template: '<div data-testid="model-info">{{ asset.name }}</div>',
+    },
+  }),
 )
 
 const flushPromises = () =>
@@ -147,19 +146,19 @@ const flushPromises = () =>
 
 beforeEach(() => {
   vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockImplementation(
-    () => 'checkpoints'
+    () => 'checkpoints',
   )
 })
 
 beforeEach(() => {
   const getAssets = vi.fn((key: string) => mockAssetsByKey.get(key) ?? [])
   const isModelLoading = vi.fn(
-    (key: string) => mockLoadingByKey.get(key) ?? false
+    (key: string) => mockLoadingByKey.get(key) ?? false,
   )
   vi.mocked(useAssetsStore().getAssets).mockImplementation(getAssets)
   vi.mocked(useAssetsStore().isModelLoading).mockImplementation(isModelLoading)
   vi.mocked(useAssetsStore().updateModelsForNodeType).mockResolvedValue(
-    undefined
+    undefined,
   )
   vi.mocked(useAssetsStore().updateModelsForTag).mockResolvedValue(undefined)
 })
@@ -168,7 +167,7 @@ describe('AssetBrowserModal', () => {
   const createTestAsset = (
     id: string,
     name: string,
-    category: string
+    category: string,
   ): AssetItem => ({
     id,
     name,
@@ -182,13 +181,13 @@ describe('AssetBrowserModal', () => {
     last_access_time: '2024-01-01T00:00:00Z',
     user_metadata: {
       description: `Test ${name}`,
-      base_model: 'sd15'
-    }
+      base_model: 'sd15',
+    },
   })
 
   const askAgentPort = {
     canAskAgent: ref(false),
-    askAgentAboutIssues: vi.fn(async () => {})
+    askAgentAboutIssues: vi.fn(async () => {}),
   }
 
   function renderModal(props: Record<string, unknown>) {
@@ -199,10 +198,10 @@ describe('AssetBrowserModal', () => {
         provide: { [AskAgentPortKey]: askAgentPort },
         stubs: {
           'i-lucide:folder': {
-            template: '<div data-testid="folder-icon"></div>'
-          }
-        }
-      }
+            template: '<div data-testid="folder-icon"></div>',
+          },
+        },
+      },
     })
   }
 
@@ -221,7 +220,7 @@ describe('AssetBrowserModal', () => {
       const onClose = vi.fn()
       renderModal({
         overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')],
-        onClose
+        onClose,
       })
 
       await user.type(screen.getByRole('combobox'), 'juggernaut')
@@ -233,9 +232,9 @@ describe('AssetBrowserModal', () => {
           entryPoint: 'model_search',
           label: 'juggernaut',
           problems: [
-            expect.objectContaining({ details: 'Folder: checkpoints' })
-          ]
-        })
+            expect.objectContaining({ details: 'Folder: checkpoints' }),
+          ],
+        }),
       )
       expect(onClose).toHaveBeenCalled()
     })
@@ -249,10 +248,10 @@ describe('AssetBrowserModal', () => {
         pickingFor: {
           nodeId: '12',
           nodeTitle: 'Load Checkpoint',
-          widgetName: 'ckpt_name'
+          widgetName: 'ckpt_name',
         },
         overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')],
-        onClose
+        onClose,
       })
 
       await user.type(screen.getByRole('combobox'), 'juggernaut')
@@ -267,10 +266,10 @@ describe('AssetBrowserModal', () => {
               nodeId: '12',
               nodeType: 'CheckpointLoaderSimple',
               nodeTitle: 'Load Checkpoint',
-              details: expect.stringContaining('Widget: ckpt_name')
-            })
-          ]
-        })
+              details: expect.stringContaining('Widget: ckpt_name'),
+            }),
+          ],
+        }),
       )
       expect(onClose).toHaveBeenCalled()
     })
@@ -279,7 +278,7 @@ describe('AssetBrowserModal', () => {
       askAgentPort.canAskAgent.value = false
       const user = userEvent.setup()
       renderModal({
-        overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')]
+        overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')],
       })
 
       await user.type(screen.getByRole('combobox'), 'juggernaut')
@@ -304,10 +303,10 @@ describe('AssetBrowserModal', () => {
 
   it('shows a list error alongside the available Release cards', async () => {
     mockAssetsByKey.set('tag:models', [
-      createTestAsset('release', 'Release model', 'loras')
+      createTestAsset('release', 'Release model', 'loras'),
     ])
     vi.mocked(useAssetsStore().getError).mockReturnValue(
-      new Error('library unavailable')
+      new Error('library unavailable'),
     )
     renderModal({ assetType: 'models' })
     await flushPromises()
@@ -319,7 +318,7 @@ describe('AssetBrowserModal', () => {
     it('passes filtered assets from composable to AssetGrid', async () => {
       const assets = [
         createTestAsset('asset1', 'Model A', 'checkpoints'),
-        createTestAsset('asset2', 'Model B', 'loras')
+        createTestAsset('asset2', 'Model B', 'loras'),
       ]
       mockAssetsByKey.set('CheckpointLoaderSimple', assets)
 
@@ -330,7 +329,7 @@ describe('AssetBrowserModal', () => {
       expect(screen.getByTestId('asset-asset2')).toBeDefined()
       /* oxlint-disable testing-library/no-node-access */
       expect(
-        screen.getByTestId('asset-grid').querySelectorAll('.asset-card')
+        screen.getByTestId('asset-grid').querySelectorAll('.asset-card'),
       ).toHaveLength(2)
       /* oxlint-enable testing-library/no-node-access */
     })
@@ -338,18 +337,18 @@ describe('AssetBrowserModal', () => {
     it('passes category-filtered assets to AssetFilterBar', async () => {
       const assets = [
         createTestAsset('c1', 'model.safetensors', 'checkpoints'),
-        createTestAsset('l1', 'lora.pt', 'loras')
+        createTestAsset('l1', 'lora.pt', 'loras'),
       ]
       mockAssetsByKey.set('CheckpointLoaderSimple', assets)
 
       renderModal({
         nodeType: 'CheckpointLoaderSimple',
-        showLeftPanel: true
+        showLeftPanel: true,
       })
       await flushPromises()
 
       expect(screen.getByTestId('asset-filter-bar').textContent).toContain(
-        '2 assets'
+        '2 assets',
       )
     })
   })
@@ -361,7 +360,7 @@ describe('AssetBrowserModal', () => {
       await flushPromises()
 
       expect(store.updateModelsForNodeType).toHaveBeenCalledWith(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
     })
 
@@ -373,7 +372,7 @@ describe('AssetBrowserModal', () => {
 
       expect(screen.getByTestId('asset-asset1')).toBeDefined()
       expect(screen.getByTestId('asset-asset1').textContent).toContain(
-        'Cached Model'
+        'Cached Model',
       )
     })
 
@@ -394,7 +393,7 @@ describe('AssetBrowserModal', () => {
 
       expect(screen.getByTestId('asset-asset1')).toBeDefined()
       expect(screen.getByTestId('asset-asset1').textContent).toContain(
-        'Tagged Model'
+        'Tagged Model',
       )
     })
   })
@@ -408,14 +407,14 @@ describe('AssetBrowserModal', () => {
       const onAssetSelect = vi.fn()
       renderModal({
         nodeType: 'CheckpointLoaderSimple',
-        'onAsset-select': onAssetSelect
+        'onAsset-select': onAssetSelect,
       })
       await flushPromises()
 
       await user.click(screen.getByTestId('asset-asset1'))
 
       expect(onAssetSelect).toHaveBeenCalledWith(
-        expect.objectContaining({ id: assets[0].id, name: assets[0].name })
+        expect.objectContaining({ id: assets[0].id, name: assets[0].name }),
       )
     })
 
@@ -427,14 +426,14 @@ describe('AssetBrowserModal', () => {
       const onSelect = vi.fn()
       renderModal({
         nodeType: 'CheckpointLoaderSimple',
-        onSelect
+        onSelect,
       })
       await flushPromises()
 
       await user.click(screen.getByTestId('asset-asset1'))
 
       expect(onSelect).toHaveBeenCalledWith(
-        expect.objectContaining({ id: assets[0].id, name: assets[0].name })
+        expect.objectContaining({ id: assets[0].id, name: assets[0].name }),
       )
     })
   })
@@ -450,7 +449,7 @@ describe('AssetBrowserModal', () => {
     it('shows left panel when showLeftPanel prop is explicitly true', async () => {
       renderModal({
         nodeType: 'CheckpointLoaderSimple',
-        showLeftPanel: true
+        showLeftPanel: true,
       })
       await flushPromises()
 
@@ -460,7 +459,7 @@ describe('AssetBrowserModal', () => {
     it('hides left panel when showLeftPanel is false', async () => {
       renderModal({
         nodeType: 'CheckpointLoaderSimple',
-        showLeftPanel: false
+        showLeftPanel: false,
       })
       await flushPromises()
 
@@ -473,25 +472,25 @@ describe('AssetBrowserModal', () => {
       const user = userEvent.setup()
       const assets = [
         createTestAsset('asset1', 'Model A', 'checkpoints'),
-        createTestAsset('asset2', 'Model B', 'loras')
+        createTestAsset('asset2', 'Model B', 'loras'),
       ]
       mockAssetsByKey.set('CheckpointLoaderSimple', assets)
 
       renderModal({
         nodeType: 'CheckpointLoaderSimple',
-        showLeftPanel: true
+        showLeftPanel: true,
       })
       await flushPromises()
 
       expect(screen.getByTestId('asset-filter-bar').textContent).toContain(
-        '2 assets'
+        '2 assets',
       )
 
       await user.click(screen.getByTestId('nav-item-loras'))
 
       await waitFor(() => {
         expect(screen.getByTestId('asset-filter-bar').textContent).toContain(
-          '1 assets'
+          '1 assets',
         )
       })
     })
@@ -501,7 +500,7 @@ describe('AssetBrowserModal', () => {
     it('passes custom title to BaseModalLayout when title prop provided', async () => {
       renderModal({
         nodeType: 'CheckpointLoaderSimple',
-        title: 'Custom Title'
+        title: 'Custom Title',
       })
       await flushPromises()
 
@@ -516,14 +515,14 @@ describe('AssetBrowserModal', () => {
       await flushPromises()
 
       expect(screen.getByTestId('modal-title').textContent).toBe(
-        'All Checkpoints'
+        'All Checkpoints',
       )
     })
 
     it('strips the model_type: prefix from the title when the flag is on', async () => {
       vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = true
       const assets = [
-        createTestAsset('asset1', 'Model A', 'model_type:checkpoints')
+        createTestAsset('asset1', 'Model A', 'model_type:checkpoints'),
       ]
       mockAssetsByKey.set('CheckpointLoaderSimple', assets)
 
@@ -531,7 +530,7 @@ describe('AssetBrowserModal', () => {
       await flushPromises()
 
       expect(screen.getByTestId('modal-title').textContent).toBe(
-        'All Checkpoints'
+        'All Checkpoints',
       )
     })
   })

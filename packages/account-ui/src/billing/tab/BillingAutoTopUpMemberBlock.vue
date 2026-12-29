@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex flex-col gap-1 rounded-xl border border-card px-5 py-4',
-        classes?.root
+        classes?.root,
       )
     "
     data-testid="billing-auto-top-up-member-card"
@@ -12,7 +12,7 @@
       :class="
         cn(
           'm-0 flex items-center gap-2 text-sm font-medium text-foreground',
-          classes?.title
+          classes?.title,
         )
       "
     >
@@ -25,7 +25,7 @@
             DANGER.has(memberView.status)
               ? 'text-destructive'
               : 'text-muted-foreground',
-            classes?.status
+            classes?.status,
           )
         "
         data-testid="billing-auto-top-up-status"
@@ -44,15 +44,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import type { AutoTopUpStatusLabel } from './autoTopUpCardView'
 import { autoTopUpMemberView } from './autoTopUpMemberView'
 import type {
   AutoTopUpMemberBlockCopy,
-  AutoTopUpMemberView
+  AutoTopUpMemberView,
 } from './autoTopUpMemberView'
 
 const DOT: Record<AutoTopUpStatusLabel, string> = {
@@ -62,12 +61,12 @@ const DOT: Record<AutoTopUpStatusLabel, string> = {
   onHold: 'bg-warning',
   limitReached: 'bg-warning',
   maximumReached: 'bg-warning',
-  on: 'bg-success'
+  on: 'bg-success',
 }
 
 const DANGER: ReadonlySet<AutoTopUpStatusLabel> = new Set([
   'failed',
-  'turnedOff'
+  'turnedOff',
 ])
 
 const { copy, view, locale, classes } = defineProps<{

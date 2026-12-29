@@ -9,11 +9,11 @@ const DOC_A = 'cd5e2f61-7a0b-4c38-9d12-5b6e8f0a2c41'
 const DOC_B = 'f1a9c704-62d5-4e8b-83a7-0c4e9b16d2f8'
 
 function granted<T>(
-  lease: FollowerSessionLease<T> | null
+  lease: FollowerSessionLease<T> | null,
 ): FollowerSessionLease<T> {
   assert.exists(
     lease,
-    'the registry refused a claim this case expects it to grant'
+    'the registry refused a claim this case expects it to grant',
   )
   return lease
 }
@@ -126,7 +126,7 @@ describe('follower session registry', () => {
 
     expect(reentered).toBeInstanceOf(Error)
     expect(reentered).toMatchObject({
-      message: expect.stringMatching(/still minting one/)
+      message: expect.stringMatching(/still minting one/),
     })
     expect(minted).toBe(1)
     expect(registry.session()).toBe(lease.session)

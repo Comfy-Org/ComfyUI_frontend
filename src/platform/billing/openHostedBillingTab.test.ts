@@ -5,53 +5,53 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 const mockHostedBillingRoute = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/platform/billing/hostedBillingRoutes'), () => ({
-  hostedBillingRoute: mockHostedBillingRoute
+  hostedBillingRoute: mockHostedBillingRoute,
 }))
 
 const flagState = vi.hoisted(() => ({
-  hostedBillingDestination: 'billing_web' as const
+  hostedBillingDestination: 'billing_web' as const,
 }))
 vi.mock<unknown>(import('@/composables/useFeatureFlags'), () => ({
   useFeatureFlags: () => ({
-    flags: { hostedBillingDestination: flagState.hostedBillingDestination }
-  })
+    flags: { hostedBillingDestination: flagState.hostedBillingDestination },
+  }),
 }))
 
 const mockCapabilitiesRefresh = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingCapabilities'),
   () => ({
-    useBillingCapabilities: () => ({ refresh: mockCapabilitiesRefresh })
-  })
+    useBillingCapabilities: () => ({ refresh: mockCapabilitiesRefresh }),
+  }),
 )
 
 const mockStop = vi.hoisted(() => vi.fn())
 const mockRegisterRefreshOnReturn = vi.hoisted(() =>
-  vi.fn((_refresh: (returned: Event) => Promise<unknown>) => mockStop)
+  vi.fn((_refresh: (returned: Event) => Promise<unknown>) => mockStop),
 )
 vi.mock<unknown>(import('@/platform/billing/refreshOnReturn'), () => ({
-  registerRefreshOnReturn: mockRegisterRefreshOnReturn
+  registerRefreshOnReturn: mockRegisterRefreshOnReturn,
 }))
 
 import {
   onBillingRefresh,
-  provideCheckoutOperationReader
+  provideCheckoutOperationReader,
 } from '@/platform/billing/billingRefresh'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import {
   disarmHostedBillingReturnRefresh,
-  openHostedBillingTab
+  openHostedBillingTab,
 } from './openHostedBillingTab'
 
 const BILLING_WEB_ROUTE = {
   kind: 'billing_web' as const,
-  url: new URL('https://billing.example/v1/pricing')
+  url: new URL('https://billing.example/v1/pricing'),
 }
 
 function fakeTab(): Window {
@@ -141,7 +141,7 @@ describe('openHostedBillingTab', () => {
         expect(mockReadOperation).toHaveBeenCalledTimes(1)
         await vi.advanceTimersByTimeAsync(4_000)
         expect(mockReadOperation).toHaveBeenCalledTimes(2)
-      }
+      },
     )
 
     it('hands off once a read finds the pending operation', async () => {
@@ -195,7 +195,7 @@ describe('openHostedBillingTab', () => {
     it('skips a tick while the previous read is still in flight', async () => {
       let settle: (found: boolean) => void = () => {}
       mockReadOperation.mockImplementationOnce(
-        () => new Promise<boolean>((resolve) => (settle = resolve))
+        () => new Promise<boolean>((resolve) => (settle = resolve)),
       )
       openHostedBillingTab('checkout')
 

@@ -8,8 +8,8 @@ const meta: Meta<typeof QueueNotificationBanner> = {
   title: 'Queue/QueueNotificationBanner',
   component: QueueNotificationBanner,
   parameters: {
-    layout: 'padded'
-  }
+    layout: 'padded',
+  },
 }
 
 export default meta
@@ -23,44 +23,44 @@ const args = (notification: QueueNotificationBannerItem) => ({ notification })
 export const Queueing: Story = {
   args: args({
     type: 'queuedPending',
-    count: 1
-  })
+    count: 1,
+  }),
 }
 
 export const QueueingMultiple: Story = {
   args: args({
     type: 'queuedPending',
-    count: 3
-  })
+    count: 3,
+  }),
 }
 
 export const Queued: Story = {
   args: args({
     type: 'queued',
-    count: 1
-  })
+    count: 1,
+  }),
 }
 
 export const QueuedMultiple: Story = {
   args: args({
     type: 'queued',
-    count: 4
-  })
+    count: 4,
+  }),
 }
 
 export const Completed: Story = {
   args: args({
     type: 'completed',
     count: 1,
-    thumbnailUrls: [thumbnail('4dabf7')]
-  })
+    thumbnailUrls: [thumbnail('4dabf7')],
+  }),
 }
 
 export const CompletedMultiple: Story = {
   args: args({
     type: 'completed',
-    count: 4
-  })
+    count: 4,
+  }),
 }
 
 export const CompletedMultipleWithThumbnail: Story = {
@@ -70,16 +70,16 @@ export const CompletedMultipleWithThumbnail: Story = {
     thumbnailUrls: [
       thumbnail('ff6b6b'),
       thumbnail('4dabf7'),
-      thumbnail('51cf66')
-    ]
-  })
+      thumbnail('51cf66'),
+    ],
+  }),
 }
 
 export const Failed: Story = {
   args: args({
     type: 'failed',
-    count: 1
-  })
+    count: 1,
+  }),
 }
 
 export const Gallery: Story = {
@@ -88,20 +88,20 @@ export const Gallery: Story = {
     setup() {
       const queueing = args({
         type: 'queuedPending',
-        count: 1
+        count: 1,
       })
       const queued = args({
         type: 'queued',
-        count: 2
+        count: 2,
       })
       const completed = args({
         type: 'completed',
         count: 1,
-        thumbnailUrls: [thumbnail('ff6b6b')]
+        thumbnailUrls: [thumbnail('ff6b6b')],
       })
       const completedMultiple = args({
         type: 'completed',
-        count: 4
+        count: 4,
       })
       const completedMultipleWithThumbnail = args({
         type: 'completed',
@@ -109,12 +109,12 @@ export const Gallery: Story = {
         thumbnailUrls: [
           thumbnail('51cf66'),
           thumbnail('ffd43b'),
-          thumbnail('ff922b')
-        ]
+          thumbnail('ff922b'),
+        ],
       })
       const failed = args({
         type: 'failed',
-        count: 2
+        count: 2,
       })
 
       return {
@@ -123,7 +123,7 @@ export const Gallery: Story = {
         completed,
         completedMultiple,
         completedMultipleWithThumbnail,
-        failed
+        failed,
       }
     },
     template: `
@@ -135,6 +135,6 @@ export const Gallery: Story = {
         <QueueNotificationBanner v-bind="completedMultipleWithThumbnail" />
         <QueueNotificationBanner v-bind="failed" />
       </div>
-    `
-  })
+    `,
+  }),
 }

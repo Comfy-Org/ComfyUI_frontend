@@ -5,9 +5,9 @@ const manifestSchema = z
     version: z.literal(1),
     files: z.record(
       z.string(),
-      z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+      z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
     ),
-    knownViolations: z.record(z.string(), z.array(z.string())).optional()
+    knownViolations: z.record(z.string(), z.array(z.string())).optional(),
   })
   .strict()
 
@@ -15,16 +15,16 @@ export type SourceManifest = z.infer<typeof manifestSchema>
 
 export function serializeManifest({
   files,
-  knownViolations
+  knownViolations,
 }: SourceManifest): string {
   const manifest = {
     files: Object.fromEntries(
-      Object.entries(files).sort(([a], [b]) => a.localeCompare(b))
+      Object.entries(files).sort(([a], [b]) => a.localeCompare(b)),
     ),
     ...(knownViolations && Object.keys(knownViolations).length
       ? { knownViolations }
       : {}),
-    version: 1
+    version: 1,
   }
   return `${JSON.stringify(manifest, null, 2)}\n`
 }
@@ -38,14 +38,14 @@ function describeError(error: unknown): string {
 
 export function loadManifest(
   filename: string,
-  content: string
+  content: string,
 ): SourceManifest {
   try {
     return manifestSchema.parse(JSON.parse(content))
   } catch (error) {
     throw new Error(
       `Cannot load source manifest ${filename} (${describeError(error)}). Restore it from git history.`,
-      { cause: error }
+      { cause: error },
     )
   }
 }

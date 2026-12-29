@@ -12,14 +12,14 @@ type TemplateVisitor = Record<string, (node: never) => void>
 interface TemplateParserServices {
   defineTemplateBodyVisitor(
     templateVisitor: TemplateVisitor,
-    scriptVisitor?: Rule.RuleListener
+    scriptVisitor?: Rule.RuleListener,
   ): Rule.RuleListener
 }
 
 type ProductLinkCall = Rule.Node & { type: 'CallExpression' }
 
 function isProductLinkCall(
-  node: Rule.Node | null | undefined
+  node: Rule.Node | null | undefined,
 ): node is ProductLinkCall {
   return (
     node?.type === 'CallExpression' &&
@@ -38,13 +38,13 @@ const requireUtm: Rule.RuleModule = {
     type: 'problem',
     docs: {
       description:
-        'Require comfy.org links to go through productLink so they carry UTM parameters'
+        'Require comfy.org links to go through productLink so they carry UTM parameters',
     },
     messages: {
       untagged: `Wrap this comfy.org link in productLink(url, 'campaign') from '@/platform/links/productLink'. See ${CONVENTION}`,
-      campaign: `The productLink campaign must be snake_case, e.g. 'help_center'. See ${CONVENTION}`
+      campaign: `The productLink campaign must be snake_case, e.g. 'help_center'. See ${CONVENTION}`,
     },
-    schema: []
+    schema: [],
   },
   create(context) {
     function checkText(node: Rule.Node | AST.Node, text: string) {
@@ -84,7 +84,7 @@ const requireUtm: Rule.RuleModule = {
     const scriptVisitor: Rule.RuleListener = {
       Literal: literal,
       TemplateElement: templateElement,
-      CallExpression: call
+      CallExpression: call,
     }
     const services = context.sourceCode.parserServices as
       | Partial<TemplateParserServices>
@@ -96,14 +96,14 @@ const requireUtm: Rule.RuleModule = {
         VLiteral: (node: AST.VLiteral) => checkText(node, node.value),
         Literal: literal,
         TemplateElement: templateElement,
-        CallExpression: call
+        CallExpression: call,
       },
-      scriptVisitor
+      scriptVisitor,
     )
-  }
+  },
 }
 
 export default {
   meta: { name: 'product-links' },
-  rules: { 'require-utm': requireUtm }
+  rules: { 'require-utm': requireUtm },
 }

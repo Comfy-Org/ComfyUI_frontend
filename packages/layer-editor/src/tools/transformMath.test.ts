@@ -16,7 +16,7 @@ import {
   scaleAround,
   scaleAroundFrame,
   toLocalFrame,
-  unionBounds
+  unionBounds,
 } from './transformMath'
 
 const box: Transform = { x: 10, y: 20, w: 100, h: 60, rotation: 0 }
@@ -47,7 +47,7 @@ describe('insideBox / toLocalFrame with rotation', () => {
       y: 0,
       w: 100,
       h: 20,
-      rotation: Math.PI / 2
+      rotation: Math.PI / 2,
     }
 
     expect(insideBox(rotated, { x: 50, y: 50 })).toBe(true)
@@ -107,7 +107,7 @@ describe('applyResize with keepAspect (GIMP constrained scale)', () => {
       y: 20,
       w: 100,
       h: 60,
-      rotation: Math.PI / 5
+      rotation: Math.PI / 5,
     }
     const r = applyResize(rotated, 'nw', { x: -37, y: 3 }, 1, true)
     expect(r.w / r.h).toBeCloseTo(100 / 60)
@@ -138,7 +138,7 @@ describe('applyRotate', () => {
       0,
       0,
       { x: c.x + 100, y: c.y + 10 },
-      Math.PI / 12
+      Math.PI / 12,
     )
     expect((r.rotation / (Math.PI / 12)) % 1).toBeCloseTo(0)
   })
@@ -153,7 +153,7 @@ describe('unionBounds (GIMP unified box)', () => {
       y: 0,
       w: 140,
       h: 80,
-      rotation: 0
+      rotation: 0,
     })
   })
 
@@ -163,7 +163,7 @@ describe('unionBounds (GIMP unified box)', () => {
       y: 0,
       w: 100,
       h: 20,
-      rotation: Math.PI / 2
+      rotation: Math.PI / 2,
     }
     const u = unionBounds([rotated])
     expect(u.x).toBeCloseTo(40)

@@ -1,29 +1,51 @@
 import type { AgentUsageStatusResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type {
+  ProactiveGreetingEnrolledMetadata,
+  ProactiveGreetingTelemetryContext,
+} from '@comfyorg/telemetry/types'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
 import type {
   AgentGreeting,
-  AgentGreetingAssignment
+  AgentGreetingAssignment,
 } from '@/workbench/extensions/agent/types/proactiveGreeting'
 
 type UsageState =
   | { status: 'unknown' }
-  | { status: 'never-sent'; scope: string }
+  | { status: 'eligible'; scope: string }
+  | { status: 'enrolling'; scope: string }
+  | {
+      status: 'never-sent'
+      scope: string
+      canvas: AgentGreeting['canvas']
+      copyLocale?: string
+    }
   | { status: 'has-sent'; scope: string }
 
 interface Options {
   assignment: () => AgentGreetingAssignment | undefined
   identity: () => { userId: string | null; workspaceId: string | null }
   active: () => boolean
+  visible?: () => boolean
   canvas: () => AgentGreeting['canvas']
+  copyLocale?: (greeting: AgentGreeting) => string | undefined
   getUsageStatus: (options: {
     signal: AbortSignal
   }) => Promise<AgentUsageStatusResponse>
+  requireLocalInstallation?: boolean
+  onEnrolled: (
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal: AbortSignal,
+  ) => boolean | Promise<boolean>
 }
 
 export function useProactiveGreeting(options: Options) {
   const state = shallowRef<UsageState>({ status: 'unknown' })
+  const enrollment = shallowRef<{
+    scope: string
+    telemetry: ProactiveGreetingTelemetryContext
+  }>()
   const scope = computed(() => {
     const identity = options.identity()
     return identity.userId && identity.workspaceId
@@ -41,6 +63,7 @@ export function useProactiveGreeting(options: Options) {
   let controller: AbortController | undefined
   let generation = 0
   let disposed = false
+  const isVisible = (): boolean => options.visible?.() ?? true
 
   function invalidate(): void {
     ++generation
@@ -54,7 +77,7 @@ export function useProactiveGreeting(options: Options) {
     const currentScope = scope.value
     if (state.value.status === 'has-sent' && state.value.scope === currentScope)
       return
-    if (!options.active() || !assignment.value || !currentScope) {
+    if (!options.active() || !assignment.value?.telemetry || !currentScope) {
       state.value = { status: 'unknown' }
       return
     }
@@ -62,35 +85,102 @@ export function useProactiveGreeting(options: Options) {
     await readUsageStatus(currentScope)
   }
 
+  function staleCheck(
+    request: AbortController,
+    currentScope: string,
+  ): () => boolean {
+    const currentGeneration = generation
+    return () =>
+      request.signal.aborted ||
+      currentGeneration !== generation ||
+      currentScope !== scope.value
+  }
+
+  function reportFailure(error: unknown): void {
+    state.value = { status: 'unknown' }
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_loading_agent_usage_status',
+      level: 'warning',
+    })
+  }
+
   async function readUsageStatus(currentScope: string): Promise<void> {
     const request = new AbortController()
     controller = request
-    const currentGeneration = generation
+    const isStale = staleCheck(request, currentScope)
     try {
       const result = await options.getUsageStatus({ signal: request.signal })
-      if (
-        request.signal.aborted ||
-        currentGeneration !== generation ||
-        currentScope !== scope.value
-      )
+      if (isStale() || !matchesUsageScope(result)) return
+      if (result.has_used_agent) {
+        state.value = { status: 'has-sent', scope: currentScope }
         return
-      state.value = {
-        status: result.has_used_agent ? 'has-sent' : 'never-sent',
-        scope: currentScope
       }
+      state.value = { status: 'eligible', scope: currentScope }
     } catch (error) {
-      if (
-        request.signal.aborted ||
-        currentGeneration !== generation ||
-        currentScope !== scope.value
-      )
-        return
+      if (!isStale()) reportFailure(error)
+      return
+    }
+    await enrollIfVisible()
+  }
+
+  async function enrollIfVisible(): Promise<void> {
+    const current = state.value
+    const request = controller
+    if (
+      disposed ||
+      !request ||
+      current.status !== 'eligible' ||
+      current.scope !== scope.value ||
+      !isVisible()
+    )
+      return
+    state.value = { status: 'enrolling', scope: current.scope }
+    const isStale = staleCheck(request, current.scope)
+    try {
+      await enroll(current.scope, isStale)
+    } catch (error) {
+      if (!isStale()) reportFailure(error)
+    }
+  }
+
+  function matchesUsageScope(result: AgentUsageStatusResponse): boolean {
+    return (
+      !options.requireLocalInstallation || result.scope === 'local_installation'
+    )
+  }
+
+  async function enroll(
+    currentScope: string,
+    isStale: () => boolean,
+  ): Promise<void> {
+    const current = assignment.value
+    if (!current?.telemetry) return
+    const candidate = { variant: current.variant, canvas: options.canvas() }
+    const copyLocale = options.copyLocale?.(candidate)
+    const admitted = await options.onEnrolled(
+      {
+        ...current.telemetry,
+        canvas_state: candidate.canvas,
+        ...(copyLocale && { copy_locale: copyLocale }),
+      },
+      controller?.signal ?? AbortSignal.abort(),
+    )
+    if (isStale()) return
+    if (!admitted) {
+      if (enrollment.value?.scope === currentScope) enrollment.value = undefined
       state.value = { status: 'unknown' }
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'failure_loading_agent_usage_status',
-        level: 'warning'
-      })
+      return
+    }
+    enrollment.value = {
+      scope: currentScope,
+      telemetry: { ...current.telemetry },
+    }
+    state.value = {
+      status: 'never-sent',
+      scope: currentScope,
+      canvas: candidate.canvas,
+      copyLocale,
     }
   }
 
@@ -102,8 +192,15 @@ export function useProactiveGreeting(options: Options) {
 
   watch([scope, assignment, options.active], () => void refresh(), {
     immediate: true,
-    flush: 'sync'
+    flush: 'sync',
   })
+  watch(
+    isVisible,
+    (visible) => {
+      if (visible) void enrollIfVisible()
+    },
+    { flush: 'post' },
+  )
   onScopeDispose(() => {
     disposed = true
     invalidate()
@@ -116,7 +213,22 @@ export function useProactiveGreeting(options: Options) {
       state.value.scope !== scope.value
     )
       return
-    return { variant: assignment.value.variant, canvas: options.canvas() }
+    const { canvas, copyLocale } = state.value
+    return {
+      variant: assignment.value.variant,
+      canvas,
+      ...(copyLocale && { copyLocale }),
+    }
   })
-  return { greeting, scope, refresh, accepted }
+  const attribution = computed(() => {
+    const enrolled = enrollment.value
+    const current = assignment.value?.telemetry
+    if (
+      enrolled?.scope === scope.value &&
+      current?.group_key === enrolled.telemetry.group_key &&
+      current.variant === enrolled.telemetry.variant
+    )
+      return enrolled.telemetry
+  })
+  return { greeting, scope, attribution, refresh, accepted }
 }

@@ -23,22 +23,22 @@ const { canvasEl, container, canvasAvailability, ds, pointer } = vi.hoisted(
       scale: 1,
       offset: [0, 0],
       min_scale: 0.1,
-      max_scale: 10
+      max_scale: 10,
     }
     const pointer = {
       isDown: false,
       reset() {
         pointer.isDown = false
-      }
+      },
     }
     return {
       container,
       canvasEl,
       canvasAvailability: { missing: false },
       ds,
-      pointer
+      pointer,
     }
-  }
+  },
 )
 
 const processMouseDown = vi.fn()
@@ -48,7 +48,7 @@ vi.mock(import('@/scripts/app'), () => {
   const canvas = fromPartial<LGraphCanvas>({
     ds,
     pointer,
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
   })
   return {
     app: fromPartial<typeof comfyApp>({
@@ -56,8 +56,8 @@ vi.mock(import('@/scripts/app'), () => {
       canvasElRef: shallowRef(canvasEl),
       get canvasOrUndefined() {
         return canvasAvailability.missing ? undefined : canvas
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -81,22 +81,22 @@ function touchAt(target: EventTarget, x = 0, y = 0) {
     identifier: nextTouchId++,
     target,
     clientX: x,
-    clientY: y
+    clientY: y,
   })
 }
 
 function dispatchTouch(
   type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
   touches: Touch[],
-  changedTouches: Touch[] = touches
+  changedTouches: Touch[] = touches,
 ) {
   canvasEl.dispatchEvent(
     new TouchEvent(type, {
       bubbles: true,
       cancelable: true,
       touches,
-      changedTouches
-    })
+      changedTouches,
+    }),
   )
 }
 
@@ -104,7 +104,7 @@ function pressPointer(init: PointerEventInit) {
   const canvas = fromPartial<LGraphCanvas>({ pointer: { isDown: true } })
   LGraphCanvas.prototype.processMouseDown.call(
     canvas,
-    new PointerEvent('pointerdown', { pointerType: 'touch', ...init })
+    new PointerEvent('pointerdown', { pointerType: 'touch', ...init }),
   )
   return canvas
 }
@@ -205,7 +205,7 @@ describe('Comfy.SimpleTouchSupport', () => {
 
       pressPointer({ pointerType, isPrimary: true })
       expect(processMouseDown).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('presses through to the original when no canvas exists', () => {
@@ -242,7 +242,7 @@ describe('Comfy.SimpleTouchSupport', () => {
     it.for([
       { name: 'start on the same point', start: 0, move: 100 },
       { name: 'start and stay on the same point', start: 0, move: 0 },
-      { name: 'end on the same point', start: 100, move: 0 }
+      { name: 'end on the same point', start: 100, move: 0 },
     ])(
       'leaves the viewport unchanged when two fingers $name',
       ({ start, move }) => {
@@ -250,15 +250,15 @@ describe('Comfy.SimpleTouchSupport', () => {
 
         dispatchTouch('touchstart', [
           touchAt(canvasEl),
-          touchAt(canvasEl, start)
+          touchAt(canvasEl, start),
         ])
         dispatchTouch('touchmove', [touchAt(canvasEl), touchAt(canvasEl, move)])
 
         expect({ scale: ds.scale, offset: [...ds.offset] }).toEqual({
           scale: 1,
-          offset: [0, 0]
+          offset: [0, 0],
         })
-      }
+      },
     )
 
     it('waits for a usable distance before measuring a pinch', () => {
@@ -290,7 +290,7 @@ describe('Comfy.SimpleTouchSupport', () => {
 
       expect({ scale: ds.scale, offset: [...ds.offset] }).toEqual({
         scale: 0.1,
-        offset: [-50, 0]
+        offset: [-50, 0],
       })
     })
 
@@ -313,12 +313,12 @@ describe('Comfy.SimpleTouchSupport', () => {
       dispatchTouch('touchstart', [touchAt(canvasEl), touchAt(canvasEl, 100)])
       dispatchTouch('touchmove', [
         touchAt(canvasEl, 20),
-        touchAt(canvasEl, 120)
+        touchAt(canvasEl, 120),
       ])
 
       expect({ scale: ds.scale, offset: [...ds.offset] }).toEqual({
         scale: 1,
-        offset: [20, 0]
+        offset: [20, 0],
       })
     })
   })
@@ -340,10 +340,10 @@ describe('touch pointer guards', () => {
 
     const handlers = canvasPointerHandlers()
     expect(handlers.processMouseDown).toBe(
-      handlersAfterInstall.processMouseDown
+      handlersAfterInstall.processMouseDown,
     )
     expect(handlers.processMouseMove).toBe(
-      handlersAfterInstall.processMouseMove
+      handlersAfterInstall.processMouseMove,
     )
   })
 })

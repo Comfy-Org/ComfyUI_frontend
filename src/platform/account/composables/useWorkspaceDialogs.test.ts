@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 import TeamWorkspacesDialogContent from '@/platform/account/components/dialogs/TeamWorkspacesDialogContent.vue'
+import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 import { useDialogStore } from '@/stores/dialogStore'
 
 describe('useWorkspaceDialogs', () => {
@@ -18,8 +18,8 @@ describe('useWorkspaceDialogs', () => {
         visible: true,
         component: TeamWorkspacesDialogContent,
         contentProps: { onConfirm },
-        dialogComponentProps: { headless: true }
-      }
+        dialogComponentProps: { headless: true },
+      },
     ])
   })
 })

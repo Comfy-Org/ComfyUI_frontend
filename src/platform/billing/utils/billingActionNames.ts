@@ -8,7 +8,7 @@ export const BILLING_ACTION_NAME = {
   upgradePlanPanel: 'billing.upgrade_plan.panel',
   subscribeToRun: 'billing.subscribe.run_button',
   subscribeTopbar: 'billing.subscribe.topbar',
-  subscribeTeamPlan: 'billing.plan_cta.team'
+  subscribeTeamPlan: 'billing.plan_cta.team',
 } as const
 
 export function planCtaActionName(tierKey: string): string {

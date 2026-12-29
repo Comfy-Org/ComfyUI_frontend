@@ -9,7 +9,6 @@
 
 <script setup lang="ts">
 import type { CompactRect } from '@comfyorg/shared-frontend-utils/geometry'
-
 import { computed, ref, watch } from 'vue'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
@@ -41,10 +40,10 @@ watch(
         } else {
           selectionRect.value = null
         }
-      })
+      }),
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const isVisible = computed(() => selectionRect.value !== null)
@@ -62,7 +61,7 @@ const rectangleStyle = computed(() => {
     left: `${left}px`,
     top: `${top}px`,
     width: `${width}px`,
-    height: `${height}px`
+    height: `${height}px`,
   }
 })
 </script>

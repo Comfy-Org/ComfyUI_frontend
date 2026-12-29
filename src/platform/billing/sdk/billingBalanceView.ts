@@ -1,5 +1,4 @@
 import type { BillingBalance } from '@comfyorg/account-core/billing'
-
 import type { BillingBalanceResponse } from '@comfyorg/billing-core'
 
 import { asSafeNumber } from './safeInt64'
@@ -11,7 +10,7 @@ interface TopupBound {
 
 function projectTopupBound(
   rawCents: bigint | undefined,
-  rawCredits: bigint | undefined
+  rawCredits: bigint | undefined,
 ): TopupBound {
   if (rawCents === undefined) return {}
   const cents = asSafeNumber(rawCents)
@@ -36,6 +35,6 @@ export function projectBillingBalance({
     ...(max.cents !== undefined && { max_topup_cents: max.cents }),
     ...(max.credits !== undefined && { max_topup_credits: max.credits }),
     ...(min.cents !== undefined && { min_topup_cents: min.cents }),
-    ...(min.credits !== undefined && { min_topup_credits: min.credits })
+    ...(min.credits !== undefined && { min_topup_credits: min.credits }),
   }
 }

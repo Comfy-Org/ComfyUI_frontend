@@ -11,13 +11,13 @@ const inventories = new WeakMap<IComboWidget, ComboWidgetInventory>()
 
 export function registerComboWidgetInventory(
   widget: IComboWidget,
-  inventory: ComboWidgetInventory
+  inventory: ComboWidgetInventory,
 ): void {
   inventories.set(widget, inventory)
 }
 
 export function getComboWidgetInventory(
-  widget: IComboWidget
+  widget: IComboWidget,
 ): ComboWidgetInventory | undefined {
   return inventories.get(widget)
 }

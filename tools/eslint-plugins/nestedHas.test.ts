@@ -5,14 +5,14 @@ const eslint = new ESLint()
 
 async function restrictedClassMessages(
   classes: string,
-  filePath = 'src/components/lint-fixture/LintFixture.vue'
+  filePath = 'src/components/lint-fixture/LintFixture.vue',
 ) {
   const source = filePath.endsWith('.vue')
     ? `<template><div class="${classes}" /></template>`
     : `export const style = cva({ base: '${classes}' })`
   const [result] = await eslint.lintText(source, { filePath })
   return result.messages.filter(
-    ({ ruleId }) => ruleId === 'better-tailwindcss/no-restricted-classes'
+    ({ ruleId }) => ruleId === 'better-tailwindcss/no-restricted-classes',
   )
 }
 
@@ -36,10 +36,10 @@ describe('nested :has() utilities', () => {
     'not-in-[[data-state=open]:has(button)]:flex',
     'not-in-not-[&:has(button)]:flex',
     'has-[>button]:*:pl-2',
-    'has-checked:**:pl-2'
+    'has-checked:**:pl-2',
   ])('rejects %s', { timeout: 15000 }, async (className) => {
     expect(await restrictedClassMessages(className)).toContainEqual(
-      expect.objectContaining({ severity: 2 })
+      expect.objectContaining({ severity: 2 }),
     )
   })
 
@@ -48,21 +48,21 @@ describe('nested :has() utilities', () => {
     'packages/layer-editor-ui/src/LintFixture.vue',
     'packages/mask-editor/src/ui/LintFixture.vue',
     'packages/account-ui/src/billing/LintFixture.vue',
-    'apps/billing-web/src/LintFixture.vue'
+    'apps/billing-web/src/LintFixture.vue',
   ])('rejects the nested form in %s', { timeout: 15000 }, async (filePath) => {
     expect(
       await restrictedClassMessages(
         'group-has-focus-visible:opacity-100',
-        filePath
-      )
+        filePath,
+      ),
     ).toContainEqual(expect.objectContaining({ severity: 2 }))
   })
 
   it('allows :has() forms that match without a nested descendant', async () => {
     expect(
       await restrictedClassMessages(
-        'has-checked:flex not-has-checked:flex in-has-checked:flex peer-has-checked:flex [.group:has(:focus-visible)_&]:opacity-100 [&:has(>button)>input]:pl-2 group-[&.open]:[&:has(>button)]:flex not-in-[.open]:[&:has(>button)]:flex'
-      )
+        'has-checked:flex not-has-checked:flex in-has-checked:flex peer-has-checked:flex [.group:has(:focus-visible)_&]:opacity-100 [&:has(>button)>input]:pl-2 group-[&.open]:[&:has(>button)]:flex not-in-[.open]:[&:has(>button)]:flex',
+      ),
     ).toEqual([])
   })
 })

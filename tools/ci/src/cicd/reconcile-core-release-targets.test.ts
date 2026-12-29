@@ -9,7 +9,7 @@ function reconciliation({
   apply = true,
   existing = true,
   stale = false,
-  retired = 'core/1.58 core/1.59'
+  retired = 'core/1.58 core/1.59',
 } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'core-retirement-'))
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
@@ -18,15 +18,15 @@ function reconciliation({
     JSON.stringify([
       [
         { id: 7, name: 'Core release branches' },
-        ...(existing ? [{ id: 9, name: 'Retired core release lines' }] : [])
-      ]
-    ])
+        ...(existing ? [{ id: 9, name: 'Retired core release lines' }] : []),
+      ],
+    ]),
   )
   writeFileSync(join(directory, 'writes'), '')
   writeFileSync(
     join(directory, 'git'),
     '#!/bin/sh\nprintf "%s\\trefs/heads/master\\n" "$LATEST_PIN"\n',
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
   writeFileSync(
     join(directory, 'gh'),
@@ -42,7 +42,7 @@ case "$*" in
   *) echo "Unexpected GitHub request: $*" >&2; exit 2 ;;
 esac
 `,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
 
   const result = spawnSync(
@@ -50,7 +50,7 @@ esac
     [
       '--noprofile',
       '--norc',
-      'tools/ci/src/cicd/reconcile-core-release-targets.sh'
+      'tools/ci/src/cicd/reconcile-core-release-targets.sh',
     ],
     {
       encoding: 'utf8',
@@ -62,14 +62,14 @@ esac
         RETIRED_CORE_TARGETS: retired,
         COMFYUI_PIN_SHA: 'pin-sha',
         LATEST_PIN: stale ? 'changed-pin' : 'pin-sha',
-        APPLY: String(apply)
-      }
-    }
+        APPLY: String(apply),
+      },
+    },
   )
   return {
     directory,
     result,
-    writes: readFileSync(join(directory, 'writes'), 'utf8')
+    writes: readFileSync(join(directory, 'writes'), 'utf8'),
   }
 }
 
@@ -87,7 +87,7 @@ describe('core retirement reconciliation', () => {
     expect(result).toMatchObject({ status: 0, stderr: '' })
     expect(writes).toBe('PUT repos/Comfy-Org/ComfyUI_frontend/rulesets/9\n')
     expect(
-      JSON.parse(readFileSync(join(directory, 'request.json'), 'utf8'))
+      JSON.parse(readFileSync(join(directory, 'request.json'), 'utf8')),
     ).toEqual({
       name: 'Retired core release lines',
       target: 'branch',
@@ -96,17 +96,17 @@ describe('core retirement reconciliation', () => {
       conditions: {
         ref_name: {
           include: ['refs/heads/core/1.58', 'refs/heads/core/1.59'],
-          exclude: []
-        }
+          exclude: [],
+        },
       },
       rules: [
         {
           type: 'update',
-          parameters: { update_allows_fetch_and_merge: false }
+          parameters: { update_allows_fetch_and_merge: false },
         },
         { type: 'deletion' },
-        { type: 'non_fast_forward' }
-      ]
+        { type: 'non_fast_forward' },
+      ],
     })
   })
 
@@ -115,16 +115,16 @@ describe('core retirement reconciliation', () => {
 
     expect(result).toMatchObject({ status: 0, stderr: '' })
     expect(
-      JSON.parse(readFileSync(join(directory, 'request.json'), 'utf8'))
+      JSON.parse(readFileSync(join(directory, 'request.json'), 'utf8')),
     ).toMatchObject({
       enforcement: 'disabled',
-      conditions: { ref_name: { include: [] } }
+      conditions: { ref_name: { include: [] } },
     })
   })
 
   it.for([
     { name: 'dry run', options: { apply: false }, status: 0 },
-    { name: 'changed ComfyUI head', options: { stale: true }, status: 1 }
+    { name: 'changed ComfyUI head', options: { stale: true }, status: 1 },
   ])('does not change the ruleset on $name', ({ options, status }) => {
     const { result, writes } = reconciliation(options)
 

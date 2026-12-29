@@ -1,13 +1,10 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page, Request } from '@playwright/test'
 import type {
   BillingBalanceResponse,
   BillingEventsResponse,
   BillingPlansResponse,
   BillingStatusResponse,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
@@ -20,8 +17,10 @@ import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
   mockWorkspaceList,
   mockWorkspaceTokenMint,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 
 /**
  * The six billing reads across the SDK reader rail — FE-2476.
@@ -53,7 +52,7 @@ const READ_ROUTES = [
   '/api/billing/balance',
   '/api/billing/plans',
   '/api/billing/capabilities',
-  '/api/billing/events'
+  '/api/billing/events',
 ] as const
 
 const ACTIVE_STATUS: BillingStatusResponse = {
@@ -70,7 +69,7 @@ const ACTIVE_STATUS: BillingStatusResponse = {
   scheduled_change: null,
   next_charge: null,
   plan_slug: 'pro-monthly',
-  renewal_date: '2099-02-20T10:00:00Z'
+  renewal_date: '2099-02-20T10:00:00Z',
 }
 
 const PRO_MONTHLY_PLAN = createPlan({
@@ -78,12 +77,12 @@ const PRO_MONTHLY_PLAN = createPlan({
   tier: 'PRO',
   duration: 'MONTHLY',
   priceCents: 2_000,
-  monthlyCredits: 2_110
+  monthlyCredits: 2_110,
 })
 
 const PLANS = {
   current_plan_slug: 'pro-monthly',
-  plans: [PRO_MONTHLY_PLAN]
+  plans: [PRO_MONTHLY_PLAN],
 } satisfies BillingPlansResponse
 
 const SAVED_CARD = {
@@ -91,7 +90,7 @@ const SAVED_CARD = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 } satisfies SavedPaymentMethod
 
 /**
@@ -104,7 +103,7 @@ const BALANCE = {
   currency: 'usd',
   effective_balance_micros: 6_000,
   cloud_credit_balance_micros: 5_000,
-  prepaid_balance_micros: 1_000
+  prepaid_balance_micros: 1_000,
 } satisfies BillingBalanceResponse
 
 /**
@@ -126,13 +125,13 @@ function eventsPage(page: number): BillingEventsResponse {
         // no branch for a bare `api_usage`.
         event_type: 'api_usage_completed',
         createdAt: '2026-09-20T00:00:00Z',
-        params: { api_name: `node-on-page-${page}` }
-      }
+        params: { api_name: `node-on-page-${page}` },
+      },
     ],
     page,
     limit: 10,
     total: 20,
-    totalPages: 2
+    totalPages: 2,
   }
 }
 
@@ -151,7 +150,7 @@ interface BootOptions {
 
 async function mockCloudBoot(
   page: Page,
-  { unsafeBalance = false, balanceDown = () => false }: BootOptions = {}
+  { unsafeBalance = false, balanceDown = () => false }: BootOptions = {},
 ): Promise<ReadRoutes> {
   const reads: Request[] = []
   const eventPages: (string | null)[] = []
@@ -164,19 +163,19 @@ async function mockCloudBoot(
 
   await page.route('**/api/features', (r) => r.fulfill(jsonRoute({})))
   await page.route('**/api/system_stats', (r) =>
-    r.fulfill(jsonRoute(mockSystemStats))
+    r.fulfill(jsonRoute(mockSystemStats)),
   )
   await page.route('**/api/users', (r) =>
     r.fulfill(
       jsonRoute({
         storage: 'server',
         migrated: true,
-        users: { 'test-user-e2e': 'E2E Test User' }
-      })
-    )
+        users: { 'test-user-e2e': 'E2E Test User' },
+      }),
+    ),
   )
   await page.route('**/api/settings', (r) =>
-    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    r.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/userdata**', (r) => r.fulfill(jsonRoute([])))
   await page.route('**/api/extensions', (r) => r.fulfill(jsonRoute([])))
@@ -198,13 +197,13 @@ async function mockCloudBoot(
       return r.fulfill({
         status: 503,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Balance temporarily unavailable' })
+        body: JSON.stringify({ message: 'Balance temporarily unavailable' }),
       })
     }
     return unsafeBalance
       ? r.fulfill({
           contentType: 'application/json',
-          body: UNSAFE_BALANCE_BODY
+          body: UNSAFE_BALANCE_BODY,
         })
       : r.fulfill(jsonRoute(BALANCE))
   })
@@ -217,8 +216,8 @@ async function mockCloudBoot(
     record(r.request())
     return r.fulfill(
       jsonRoute(
-        createWorkspaceBillingCapabilities(workspace('personal', 'owner'))
-      )
+        createWorkspaceBillingCapabilities(workspace('personal', 'owner')),
+      ),
     )
   })
   await page.route('**/api/billing/payment-methods', (r) => {
@@ -242,7 +241,7 @@ async function bootApp(page: Page) {
   })
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
 }
 
@@ -275,14 +274,14 @@ async function openActivity(content: Locator) {
 function routesRead(reads: Request[]): Set<string> {
   return new Set(
     READ_ROUTES.filter((route) =>
-      reads.some((request) => request.url().includes(route))
-    )
+      reads.some((request) => request.url().includes(route)),
+    ),
   )
 }
 
 test.describe('Billing reads rail (FE-2476)', { tag: '@cloud' }, () => {
   test('serves reads on the SDK transport while the rail is on, rendering the same values', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const routes = await mockCloudBoot(page)
@@ -308,11 +307,11 @@ test.describe('Billing reads rail (FE-2476)', { tag: '@cloud' }, () => {
    * than rendering a number that is off by an unknown amount.
    */
   test('refuses a balance outside the safe-integer range instead of rounding it', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const routes = await mockCloudBoot(page, {
-      unsafeBalance: true
+      unsafeBalance: true,
     })
     await bootApp(page)
 
@@ -324,7 +323,7 @@ test.describe('Billing reads rail (FE-2476)', { tag: '@cloud' }, () => {
       .poll(() =>
         routes.reads
           .filter((request) => request.url().includes('/api/billing/balance'))
-          .map(billingClient)
+          .map(billingClient),
       )
       .toContain('sdk')
 
@@ -344,13 +343,13 @@ test.describe('Billing reads rail (FE-2476)', { tag: '@cloud' }, () => {
       const tile = content.getByTestId('credits-tile')
 
       await expect(tile.getByTestId('credits-total-unavailable')).toHaveText(
-        '—'
+        '—',
       )
       await expect(tile.getByText("Couldn't load your balance.")).toBeVisible()
       await expect(tile.getByText('0', { exact: true })).toBeHidden()
       await expectElementScreenshot(
         tile,
-        'credits-tile-balance-unavailable.png'
+        'credits-tile-balance-unavailable.png',
       )
 
       down = false
@@ -358,11 +357,11 @@ test.describe('Billing reads rail (FE-2476)', { tag: '@cloud' }, () => {
 
       await expect(tile.getByText('12,660')).toBeVisible()
       await expect(tile.getByTestId('credits-total-unavailable')).toBeHidden()
-    }
+    },
   )
 
   test('issues its own request for the second page of the usage log', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const routes = await mockCloudBoot(page)
@@ -382,9 +381,9 @@ test.describe('Billing reads rail (FE-2476)', { tag: '@cloud' }, () => {
           .filter(
             (request) =>
               request.url().includes('/api/billing/events') &&
-              new URL(request.url()).searchParams.get('page') === '2'
+              new URL(request.url()).searchParams.get('page') === '2',
           )
-          .map(billingClient)
+          .map(billingClient),
       )
       .toEqual(['sdk'])
   })

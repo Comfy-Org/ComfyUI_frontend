@@ -1,31 +1,32 @@
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import { cn } from '@comfyorg/tailwind-utils'
 import { escape } from 'es-toolkit'
-import { Renderer, marked } from 'marked'
+import { Renderer } from 'marked'
 import type { Token, Tokens } from 'marked'
 import { computed, onBeforeUpdate, onUpdated, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import { useCanvasActionShortcutKeys } from '@/platform/keybindings/canvasActionShortcuts'
 import { api } from '@/scripts/api'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { resolveMarkdownUrl } from '@/utils/markdownRendererUtil'
 import {
-  renderMarkdownToHtml,
-  resolveMarkdownUrl
-} from '@/utils/markdownRendererUtil'
-
+  lexAgentMarkdown,
+  renderAgentMarkdownToHtml,
+} from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import {
   classifyAssetUrl,
   replyAssetResultItem,
+  replyAssetViewLocation,
   rewriteAgentAssetHtml,
   splitReplyParagraph,
-  tokenReplyAssets
+  tokenReplyAssets,
 } from '@/workbench/extensions/agent/utils/replyAssets'
 import { renderShortcutKeycaps } from '@/workbench/extensions/agent/utils/shortcutKeycaps'
+
 import CodeBlock from './CodeBlock.vue'
 import MarkdownTableBlock from './MarkdownTableBlock.vue'
 import ReplyAssetGroup from './ReplyAssetGroup.vue'
@@ -115,15 +116,15 @@ const segments = computed<Segment[]>(() => {
     const label = escape(t('agent.scrollableTable'))
     const html = renderShortcutKeycaps(
       rewriteAgentAssetHtml(
-        renderMarkdownToHtml(
+        renderAgentMarkdownToHtml(
           prose,
           apiBaseUrl,
           function (this: Renderer, table) {
             return `<div class="agent-markdown-table-scroll" role="region" aria-label="${label}" tabindex="0">${Renderer.prototype.table.call(this, table)}</div>\n`
-          }
-        )
+          },
+        ),
       ),
-      resolveShortcutKeys
+      resolveShortcutKeys,
     )
     out.push({ type: 'prose', blocks: splitTableBlocks(html) })
     prose = ''
@@ -132,19 +133,19 @@ const segments = computed<Segment[]>(() => {
     flushProse()
     pushAssets(
       out,
-      assets.map((asset) => ({
-        ...asset,
-        url: resolveMarkdownUrl(asset.url, normalizedBase)
-      }))
+      assets.map(({ subfolder, type, ...asset }) => {
+        const url = resolveMarkdownUrl(asset.url, normalizedBase)
+        return { ...asset, url, ...replyAssetViewLocation(url) }
+      }),
     )
   }
-  for (const token of marked.lexer(text)) {
+  for (const token of lexAgentMarkdown(text)) {
     if (isFencedCode(token)) {
       flushProse()
       out.push({
         type: 'code',
         code: token.text,
-        lang: token.lang?.split(/\s+/)[0] || 'text'
+        lang: token.lang?.split(/\s+/)[0] || 'text',
       })
       continue
     }
@@ -171,7 +172,7 @@ const streamRoot = useTemplateRef('streamRoot')
 
 function tableRegions() {
   return streamRoot.value?.querySelectorAll<HTMLElement>(
-    '.agent-markdown-table-scroll'
+    '.agent-markdown-table-scroll',
   )
 }
 
@@ -182,7 +183,7 @@ onBeforeUpdate(() => {
   tableState = Array.from(tableRegions() ?? [], (region) => ({
     region,
     left: region.scrollLeft,
-    focused: region === document.activeElement
+    focused: region === document.activeElement,
   }))
 })
 
@@ -209,7 +210,7 @@ function onProseClick(event: MouseEvent): void {
   const asset = classifyAssetUrl(image.src) ?? {
     url: image.src,
     filename: image.alt || 'image',
-    kind: 'image' as const
+    kind: 'image' as const,
   }
   proseItems.value = [replyAssetResultItem({ ...asset, kind: 'image' })]
   proseIndex.value = 0
@@ -232,7 +233,7 @@ const proseClass = cn(
   '[&>div:not(:first-child)>p:first-child]:pt-4',
   '[&_table]:w-full [&_table]:border-collapse [&_table]:overflow-hidden [&_table]:rounded-lg [&_table]:bg-secondary',
   '[&_th]:border-b [&_th]:border-border [&_th]:bg-accent [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-left [&_th]:font-semibold',
-  '[&_td]:border-b [&_td]:border-border [&_td]:px-4 [&_td]:py-2.5'
+  '[&_td]:border-b [&_td]:border-border [&_td]:px-4 [&_td]:py-2.5',
 )
 </script>
 

@@ -13,30 +13,35 @@
 import type {
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import type {
   BillingScope,
   BillingScopeContext,
-  BillingScopeSource
+  BillingScopeSource,
 } from './billingScope'
 import { createBillingScopeTracker } from './billingScope'
 import type { ParsedBillingBody, ValidatedBillingResponse } from './sharedRead'
 import {
   matchesScopedRead,
   readValidatedBillingResponse,
-  releaseOnAbort
+  releaseOnAbort,
 } from './sharedRead'
 
-/** Every reader's read options carry at least the caller's release signal. */
+/** The options every reader's `read` accepts. */
 export interface ScopedReadOptions {
   readonly signal?: AbortSignal
+  /**
+   * Answers only from a request this call issues: skips the cached snapshot
+   * and never joins a read already in flight.
+   */
+  readonly forceRefresh?: boolean
 }
 
 export interface ScopedReaderDefinition<
   TData,
   TSnapshot,
-  TOptions extends ScopedReadOptions
+  TOptions extends ScopedReadOptions,
 > {
   readonly transport: BillingTransport
   /** Where the core learns which user, workspace, and role it runs as. */
@@ -55,7 +60,7 @@ export interface ScopedReaderDefinition<
    */
   readonly project: (
     response: ValidatedBillingResponse<TData>,
-    scope: BillingScope
+    scope: BillingScope,
   ) => BillingResult<TSnapshot>
   /** The request budget, for a read that bounds itself or lets its caller. */
   readonly timeoutMs?: (options: TOptions | undefined) => number | undefined
@@ -66,7 +71,7 @@ export interface ScopedReaderDefinition<
   readonly cached?: (
     snapshot: TSnapshot | undefined,
     scope: BillingScope,
-    options: TOptions | undefined
+    options: TOptions | undefined,
   ) => TSnapshot | undefined
   /**
    * What to publish once the read settles in scope, given whether the host
@@ -75,7 +80,7 @@ export interface ScopedReaderDefinition<
    */
   readonly publish?: (
     value: TSnapshot,
-    fenced: boolean
+    fenced: boolean,
   ) => TSnapshot | undefined
 }
 
@@ -85,13 +90,21 @@ export interface ScopedReader<TSnapshot, TOptions extends ScopedReadOptions> {
   /** Replaces what `getSnapshot` publishes; `undefined` drops it. */
   readonly setSnapshot: (snapshot: TSnapshot | undefined) => void
   /**
-   * Marks a request already in flight as predating a change the host is
-   * reporting, leaving `publish` to decide what its answer is still worth.
-   * `detach` also frees the shared slot, so the read that follows issues its
-   * own request rather than joining the one that predates the change.
+   * Marks every request still pending as fenced for `publish`, and keeps later
+   * reads from joining the one in flight.
    */
-  readonly fenceInFlight: (options?: { readonly detach?: boolean }) => void
+  readonly fenceInFlight: () => void
   readonly dispose: () => void
+}
+
+interface PendingRead {
+  fenced: boolean
+  decided: boolean
+  readonly successors: PendingRead[]
+}
+
+function overruled(pending: PendingRead): boolean {
+  return pending.successors.some((successor) => successor.decided)
 }
 
 interface InFlightRead<TSnapshot> {
@@ -102,7 +115,7 @@ interface InFlightRead<TSnapshot> {
    * Lives outside the attempt so the read body can consult it without
    * referencing the object that holds its own promise.
    */
-  readonly pending: { fenced: boolean }
+  readonly pending: PendingRead
 }
 
 function publishAsRead<TSnapshot>(value: TSnapshot): TSnapshot {
@@ -112,9 +125,9 @@ function publishAsRead<TSnapshot>(value: TSnapshot): TSnapshot {
 export function createScopedReader<
   TData,
   TSnapshot,
-  TOptions extends ScopedReadOptions
+  TOptions extends ScopedReadOptions,
 >(
-  definition: ScopedReaderDefinition<TData, TSnapshot, TOptions>
+  definition: ScopedReaderDefinition<TData, TSnapshot, TOptions>,
 ): ScopedReader<TSnapshot, TOptions> {
   const {
     transport,
@@ -124,7 +137,7 @@ export function createScopedReader<
     project,
     timeoutMs,
     cached,
-    publish = publishAsRead
+    publish = publishAsRead,
   } = definition
 
   const resolveRoute: (options: TOptions | undefined) => string =
@@ -132,6 +145,7 @@ export function createScopedReader<
 
   let snapshot: TSnapshot | undefined
   let inFlight: InFlightRead<TSnapshot> | undefined
+  const unsettled = new Set<InFlightRead<TSnapshot>>()
   const lifetime = { disposed: false }
   const scopeTracker = createBillingScopeTracker(scopeSource, () => {
     snapshot = undefined
@@ -141,18 +155,18 @@ export function createScopedReader<
   async function request(
     scope: BillingScope,
     options: TOptions | undefined,
-    resolvedRoute: string
+    resolvedRoute: string,
   ): Promise<BillingResult<TSnapshot>> {
     const budget = timeoutMs?.(options)
     const billingRequest: BillingRequest = {
       method: 'GET',
       route: resolvedRoute,
-      ...(budget === undefined ? {} : { timeoutMs: budget })
+      ...(budget === undefined ? {} : { timeoutMs: budget }),
     }
     const response = await readValidatedBillingResponse(
       transport,
       billingRequest,
-      parse
+      parse,
     )
     if (response.status === 'error') return response
 
@@ -161,39 +175,105 @@ export function createScopedReader<
 
   function publishSettled(
     value: TSnapshot,
-    fenced: boolean
+    pending: PendingRead,
   ): BillingResult<TSnapshot> {
-    const published = publish(value, fenced)
-    if (published !== undefined) snapshot = published
+    const published = publish(value, pending.fenced)
+    if (published !== undefined && !overruled(pending)) {
+      snapshot = published
+      pending.decided = true
+    }
     return { status: 'ok', value: published ?? value }
   }
 
   async function settle(
     context: BillingScopeContext,
-    pending: { fenced: boolean },
+    pending: PendingRead,
     options: TOptions | undefined,
-    resolvedRoute: string
+    resolvedRoute: string,
   ): Promise<BillingResult<TSnapshot>> {
     const result = await request(context.scope, options, resolvedRoute)
-    // The publish guard. Between issuing the request and settling it the host
-    // may have changed workspace or signed out, so an answer cached now would
-    // be attributed to whoever is signed in next, and a failure says nothing
-    // about the scope that has since taken over.
     if (lifetime.disposed || !scopeTracker.isCurrent(context)) {
       return { status: 'error', code: 'SUPERSEDED' }
     }
 
     if (result.status !== 'ok') {
-      // A denial that predates a fence is no evidence about what a later read
-      // published, and clearing on it would drop a fresh answer for a stale
-      // refusal.
-      if (result.code === 'ACCESS_DENIED' && !pending.fenced) {
+      const deniedNow =
+        result.code === 'ACCESS_DENIED' &&
+        !pending.fenced &&
+        !overruled(pending)
+      if (deniedNow) {
         snapshot = undefined
+        pending.decided = true
       }
       return result
     }
 
-    return publishSettled(result.value, pending.fenced)
+    return publishSettled(result.value, pending)
+  }
+
+  function inFlightFor(
+    context: BillingScopeContext,
+    resolvedRoute: string,
+  ): InFlightRead<TSnapshot> | undefined {
+    return matchesScopedRead(inFlight, context) &&
+      inFlight.route === resolvedRoute
+      ? inFlight
+      : undefined
+  }
+
+  function retire(
+    context: BillingScopeContext,
+    resolvedRoute: string,
+    successor: PendingRead,
+  ): void {
+    for (const attempt of unsettled) {
+      if (
+        matchesScopedRead(attempt, context) &&
+        attempt.route === resolvedRoute
+      ) {
+        attempt.pending.successors.push(successor)
+      }
+    }
+  }
+
+  function join(
+    context: BillingScopeContext,
+    resolvedRoute: string,
+    forceRefresh: boolean,
+  ): Promise<BillingResult<TSnapshot>> | undefined {
+    if (forceRefresh) return undefined
+    const previous = inFlightFor(context, resolvedRoute)
+    return previous !== undefined && !previous.pending.fenced
+      ? previous.promise
+      : undefined
+  }
+
+  function issue(
+    context: BillingScopeContext,
+    options: TOptions | undefined,
+    resolvedRoute: string,
+  ): Promise<BillingResult<TSnapshot>> {
+    const pending: PendingRead = {
+      fenced: false,
+      decided: false,
+      successors: [],
+    }
+    retire(context, resolvedRoute, pending)
+    const attempt: InFlightRead<TSnapshot> = {
+      context,
+      route: resolvedRoute,
+      promise: settle(context, pending, options, resolvedRoute),
+      pending,
+    }
+
+    inFlight = attempt
+    unsettled.add(attempt)
+    const release = () => {
+      unsettled.delete(attempt)
+      if (inFlight === attempt) inFlight = undefined
+    }
+    attempt.promise.then(release, release)
+    return attempt.promise
   }
 
   async function read(options?: TOptions): Promise<BillingResult<TSnapshot>> {
@@ -204,48 +284,17 @@ export function createScopedReader<
       return { status: 'error', code: 'NOT_AUTHENTICATED' }
     }
 
-    const served = cached?.(snapshot, context.scope, options)
+    const forceRefresh = options?.forceRefresh === true
+    const served = forceRefresh
+      ? undefined
+      : cached?.(snapshot, context.scope, options)
     if (served !== undefined) return { status: 'ok', value: served }
 
-    // Resolved once, then used both to issue the request and to identify it,
-    // so the answer a joining caller is served is the one its own route asked
-    // for.
     const resolvedRoute = resolveRoute(options)
-
-    // A caller arriving mid-flight joins only a read of the same scope and
-    // route, rather than issuing a second identical request. A caller for a
-    // different scope starts its own, and the older one can no longer
-    // publish. A caller for a different route on the same scope also starts
-    // its own and takes the slot, so the displaced read still settles and
-    // publishes — the snapshot carries which page it is — but nobody can join
-    // it any more. One slot is enough for a feed read one page at a time.
-    if (
-      matchesScopedRead(inFlight, context) &&
-      inFlight.route === resolvedRoute
-    ) {
-      return releaseOnAbort(inFlight.promise, options?.signal)
-    }
-
-    // No caller signal reaches the shared request: it is bounded by its own
-    // timeout, and one caller walking away must not fail the readers still
-    // waiting on it. Each caller's signal releases only that caller, below.
-    const pending = { fenced: false }
-    const attempt: InFlightRead<TSnapshot> = {
-      context,
-      route: resolvedRoute,
-      promise: settle(context, pending, options, resolvedRoute),
-      pending
-    }
-
-    inFlight = attempt
-    // The slot is released when the request settles, not when this caller
-    // stops waiting, so an abandoned read still serves whoever joined it.
-    const release = () => {
-      if (inFlight === attempt) inFlight = undefined
-    }
-    attempt.promise.then(release, release)
-
-    return releaseOnAbort(attempt.promise, options?.signal)
+    const shared =
+      join(context, resolvedRoute, forceRefresh) ??
+      issue(context, options, resolvedRoute)
+    return releaseOnAbort(shared, options?.signal)
   }
 
   return {
@@ -254,16 +303,14 @@ export function createScopedReader<
     setSnapshot: (next) => {
       snapshot = next
     },
-    fenceInFlight: (fenceOptions) => {
-      if (inFlight === undefined) return
-      inFlight.pending.fenced = true
-      if (fenceOptions?.detach === true) inFlight = undefined
+    fenceInFlight: () => {
+      for (const attempt of unsettled) attempt.pending.fenced = true
     },
     dispose: () => {
       lifetime.disposed = true
       snapshot = undefined
       inFlight = undefined
       scopeTracker.dispose()
-    }
+    },
   }
 }

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock<unknown>(import('firebase/app'), () => ({
   FirebaseError: class FirebaseError extends Error {},
   getApps: () => [],
-  initializeApp: vi.fn(() => ({ name: 'host-app' }))
+  initializeApp: vi.fn(() => ({ name: 'host-app' })),
 }))
 
 vi.mock<unknown>(import('firebase/auth'), () => ({
@@ -15,7 +15,7 @@ vi.mock<unknown>(import('firebase/auth'), () => ({
   GithubAuthProvider: class {},
   browserPopupRedirectResolver: class BrowserPopupRedirectResolver {},
   getAuth: vi.fn(() => ({ currentUser: null })),
-  initializeAuth: vi.fn(() => ({ currentUser: null }))
+  initializeAuth: vi.fn(() => ({ currentUser: null })),
 }))
 
 describe('an identity that is not watched', () => {
@@ -24,7 +24,7 @@ describe('an identity that is not watched', () => {
 
     const identity = createFirebaseIdentity({
       options: { apiKey: 'test' },
-      persistence: [{ type: 'LOCAL' }] as never
+      persistence: [{ type: 'LOCAL' }] as never,
     })
 
     expect(() => identity.initialize()).not.toThrow()

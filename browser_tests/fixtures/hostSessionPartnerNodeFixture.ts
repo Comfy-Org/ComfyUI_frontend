@@ -1,11 +1,11 @@
-import type { Request } from '@playwright/test'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import { makeWorkspaceTokenResponse } from '@e2e/fixtures/data/workspaceAuthFixtures'
 import { WORKSPACE_SWITCHER_WORKSPACES } from '@e2e/fixtures/data/workspaceSwitcher'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { workspaceSwitcherTest } from '@e2e/fixtures/workspaceSwitcherFixture'
+import type { Request } from '@playwright/test'
+
+import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 export const HOST_WORKSPACE_ID = 'ws-personal'
 export const HOST_OAUTH_TOKEN = 'host-oauth-token'
@@ -25,18 +25,20 @@ interface HostPartnerNodeTraffic {
  * answered and recorded.
  */
 export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
+  hostAccountName: string | undefined
   hostPartnerNode: HostPartnerNodeTraffic
 }>({
+  hostAccountName: [undefined, { option: true }],
   hostPartnerNode: async ({ browserName: _browserName }, use) => {
     await use({ mints: [], revokes: [], failMintsWith: () => {} })
   },
-  page: async ({ page, hostPartnerNode }, use) => {
+  page: async ({ page, hostPartnerNode, hostAccountName }, use) => {
     await page.route('**/api/features', (route) =>
       route.fulfill(
         jsonRoute({
-          partner_node_token: true
-        } satisfies RemoteConfig)
-      )
+          partner_node_token: true,
+        } satisfies RemoteConfig),
+      ),
     )
 
     let mintFailureStatus: number | undefined
@@ -54,7 +56,7 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
         return route.fulfill({ status: mintFailureStatus })
       }
       const workspace = WORKSPACE_SWITCHER_WORKSPACES.find(
-        ({ id }) => id === body.workspace_id
+        ({ id }) => id === body.workspace_id,
       )
       if (!workspace) return route.fulfill({ status: 403 })
       await route.fulfill(
@@ -62,9 +64,9 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
           makeWorkspaceTokenResponse(
             workspace,
             PARTNER_NODE_TOKEN,
-            90 * 60 * 1000
-          )
-        )
+            90 * 60 * 1000,
+          ),
+        ),
       )
     })
     await page.route('**/api/auth/token/revoke', async (route) => {
@@ -73,17 +75,15 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
     })
 
     await page.addInitScript(
-      ({ workspaceId, token }) => {
-        type AuthState =
-          | { status: 'signed_out' }
-          | { status: 'signed_in'; userId: string; workspaceId: string }
-        let state: AuthState = {
+      ({ workspaceId, token, name }) => {
+        let state: DesktopHostAuthState = {
           status: 'signed_in',
           userId: 'host-a',
-          workspaceId
+          name,
+          workspaceId,
         }
-        const listeners = new Set<(next: AuthState) => void>()
-        const push = (next: AuthState) => {
+        const listeners = new Set<(next: DesktopHostAuthState) => void>()
+        const push = (next: DesktopHostAuthState) => {
           state = next
           listeners.forEach((listener) => listener(next))
           return next
@@ -100,17 +100,21 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
                   : null,
               requestSignIn: async () => state,
               signOut: async () => push({ status: 'signed_out' }),
-              onChanged: (listener: (next: AuthState) => void) => {
+              onChanged: (listener: (next: DesktopHostAuthState) => void) => {
                 listeners.add(listener)
                 return () => listeners.delete(listener)
-              }
-            }
-          }
+              },
+            },
+          },
         })
       },
-      { workspaceId: HOST_WORKSPACE_ID, token: HOST_OAUTH_TOKEN }
+      {
+        workspaceId: HOST_WORKSPACE_ID,
+        token: HOST_OAUTH_TOKEN,
+        name: hostAccountName,
+      },
     )
 
     await use(page)
-  }
+  },
 })

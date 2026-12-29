@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import {
   countMissingModels,
-  groupMissingModelCandidates
+  groupMissingModelCandidates,
 } from '@/platform/workflowErrors/missingModel/missingModelGrouping'
 import type {
   MissingModelCandidate,
   MissingModelGroup,
-  MissingModelViewModel
+  MissingModelViewModel,
 } from '@/platform/workflowErrors/missingModel/types'
 
 function makeModel(name: string): MissingModelViewModel {
@@ -18,27 +18,27 @@ function makeModel(name: string): MissingModelViewModel {
       widgetName: 'ckpt_name',
       name,
       isAssetSupported: false,
-      isMissing: true
+      isMissing: true,
     },
-    referencingNodes: [{ nodeId: '1', widgetName: 'ckpt_name' }]
+    referencingNodes: [{ nodeId: '1', widgetName: 'ckpt_name' }],
   }
 }
 
 function makeGroup(
   directory: string | null,
-  modelNames: string[]
+  modelNames: string[],
 ): MissingModelGroup {
   return {
     directory,
     isAssetSupported: false,
-    models: modelNames.map(makeModel)
+    models: modelNames.map(makeModel),
   }
 }
 
 function makeCandidate(
   name: string,
   directory: string | undefined,
-  isAssetSupported: boolean
+  isAssetSupported: boolean,
 ): MissingModelCandidate {
   return {
     nodeId: '1',
@@ -47,7 +47,7 @@ function makeCandidate(
     name,
     directory,
     isAssetSupported,
-    isMissing: true
+    isMissing: true,
   }
 }
 
@@ -55,7 +55,7 @@ function summarizeGroups(groups: MissingModelGroup[]) {
   return groups.map((group) => ({
     directory: group.directory,
     isAssetSupported: group.isAssetSupported,
-    modelNames: group.models.map((model) => model.name)
+    modelNames: group.models.map((model) => model.name),
   }))
 }
 
@@ -67,8 +67,8 @@ describe('countMissingModels', () => {
   it('counts every model file within a single directory group', () => {
     expect(
       countMissingModels([
-        makeGroup('checkpoints', ['a.safetensors', 'b.safetensors'])
-      ])
+        makeGroup('checkpoints', ['a.safetensors', 'b.safetensors']),
+      ]),
     ).toBe(2)
   })
 
@@ -77,8 +77,8 @@ describe('countMissingModels', () => {
       countMissingModels([
         makeGroup('checkpoints', ['a.safetensors', 'b.safetensors']),
         makeGroup('loras', ['c.safetensors']),
-        makeGroup(null, ['d.safetensors'])
-      ])
+        makeGroup(null, ['d.safetensors']),
+      ]),
     ).toBe(4)
   })
 })
@@ -96,22 +96,22 @@ describe('groupMissingModelCandidates', () => {
         groupMissingModelCandidates(
           [
             makeCandidate('checkpoint.safetensors', 'checkpoints', true),
-            makeCandidate('lora.safetensors', 'loras', true)
+            makeCandidate('lora.safetensors', 'loras', true),
           ],
-          true
-        )
-      )
+          true,
+        ),
+      ),
     ).toEqual([
       {
         directory: 'checkpoints',
         isAssetSupported: true,
-        modelNames: ['checkpoint.safetensors']
+        modelNames: ['checkpoint.safetensors'],
       },
       {
         directory: 'loras',
         isAssetSupported: true,
-        modelNames: ['lora.safetensors']
-      }
+        modelNames: ['lora.safetensors'],
+      },
     ])
   })
 
@@ -121,22 +121,22 @@ describe('groupMissingModelCandidates', () => {
         groupMissingModelCandidates(
           [
             makeCandidate('supported.safetensors', 'loras', true),
-            makeCandidate('unsupported.safetensors', 'text_encoders', false)
+            makeCandidate('unsupported.safetensors', 'text_encoders', false),
           ],
-          true
-        )
-      )
+          true,
+        ),
+      ),
     ).toEqual([
       {
         directory: 'loras',
         isAssetSupported: true,
-        modelNames: ['supported.safetensors']
+        modelNames: ['supported.safetensors'],
       },
       {
         directory: null,
         isAssetSupported: false,
-        modelNames: ['unsupported.safetensors']
-      }
+        modelNames: ['unsupported.safetensors'],
+      },
     ])
   })
 
@@ -145,15 +145,15 @@ describe('groupMissingModelCandidates', () => {
       summarizeGroups(
         groupMissingModelCandidates(
           [makeCandidate('local.safetensors', 'text_encoders', false)],
-          false
-        )
-      )
+          false,
+        ),
+      ),
     ).toEqual([
       {
         directory: 'text_encoders',
         isAssetSupported: false,
-        modelNames: ['local.safetensors']
-      }
+        modelNames: ['local.safetensors'],
+      },
     ])
   })
 
@@ -162,24 +162,24 @@ describe('groupMissingModelCandidates', () => {
       [
         {
           ...makeCandidate('m_fp16.safetensors', 'checkpoints', false),
-          replacements: ['sub/m_fp16.safetensors', 'm_bf16.safetensors']
+          replacements: ['sub/m_fp16.safetensors', 'm_bf16.safetensors'],
         },
         {
           ...makeCandidate('m_fp16.safetensors', 'checkpoints', false),
           nodeId: '2',
-          replacements: ['m_bf16.safetensors', 'm_fp8.safetensors']
+          replacements: ['m_bf16.safetensors', 'm_fp8.safetensors'],
         },
         {
           ...makeCandidate('other.safetensors', 'checkpoints', false),
-          replacements: ['sub/other.safetensors']
-        }
+          replacements: ['sub/other.safetensors'],
+        },
       ],
-      false
+      false,
     )
 
     expect(group.models.map((model) => model.replacements)).toEqual([
       ['m_bf16.safetensors'],
-      ['sub/other.safetensors']
+      ['sub/other.safetensors'],
     ])
   })
 
@@ -188,14 +188,14 @@ describe('groupMissingModelCandidates', () => {
       [
         {
           ...makeCandidate('m_fp16.safetensors', 'checkpoints', false),
-          replacements: ['m_bf16.safetensors']
+          replacements: ['m_bf16.safetensors'],
         },
         {
           ...makeCandidate('m_fp16.safetensors', 'checkpoints', false),
-          nodeId: '2'
-        }
+          nodeId: '2',
+        },
       ],
-      false
+      false,
     )
 
     expect(group.models[0].replacements).toEqual([])

@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import Message from '@comfyorg/design-system/message/Message'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-
-import Message from '@comfyorg/design-system/message/Message'
 
 describe('Message', () => {
   it.for(['error', 'warning', 'info'] as const)(
@@ -11,7 +10,7 @@ describe('Message', () => {
     (severity) => {
       render(Message, {
         props: { severity },
-        slots: { default: 'Could not save' }
+        slots: { default: 'Could not save' },
       })
 
       const alert = screen.getByRole('alert')
@@ -19,15 +18,15 @@ describe('Message', () => {
       expect(alert).toHaveAttribute('aria-live', 'assertive')
       expect(alert).toHaveAttribute('aria-atomic', 'true')
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('keeps its icon decorative', () => {
     render(Message, {
       slots: {
         default: 'Helpful information',
-        icon: '<svg role="img" aria-label="Information" />'
-      }
+        icon: '<svg role="img" aria-label="Information" />',
+      },
     })
 
     expect(screen.getByRole('img', { hidden: true })).toBeVisible()
@@ -39,7 +38,7 @@ describe('Message', () => {
     const onClose = vi.fn()
     render(Message, {
       props: { closable: true, onClose, closeLabel: 'Close' },
-      slots: { default: 'Helpful information' }
+      slots: { default: 'Helpful information' },
     })
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
@@ -55,13 +54,13 @@ describe('Message', () => {
       components: { Message },
       setup: () => ({ visible }),
       template:
-        '<Message v-model:visible="visible" close-label="Close" closable>Helpful information</Message>'
+        '<Message v-model:visible="visible" close-label="Close" closable>Helpful information</Message>',
     })
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     visible.value = true
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Helpful information'
+      'Helpful information',
     )
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
@@ -70,7 +69,7 @@ describe('Message', () => {
 
     visible.value = true
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Helpful information'
+      'Helpful information',
     )
   })
 })

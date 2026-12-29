@@ -12,7 +12,7 @@ describe('useVideoConcatWidget', () => {
       type: 'VIDEO_CONCAT',
       name: 'order',
       source: 'videos',
-      default: { order: ['video1'] }
+      default: { order: ['video1'] },
     })
 
     expect(widget.type).toBe('videoconcat')
@@ -20,7 +20,7 @@ describe('useVideoConcatWidget', () => {
     expect(widget.options).toMatchObject({
       source: 'videos',
       serialize: true,
-      hideInPanel: true
+      hideInPanel: true,
     })
     expect(node.widgets).toContain(widget)
   })
@@ -38,7 +38,7 @@ describe('useVideoConcatWidget', () => {
   it('binds to no source when the spec does not name one', () => {
     const widget = useVideoConcatWidget()(new LGraphNode('a'), {
       type: 'CUSTOM',
-      name: 'order'
+      name: 'order',
     })
 
     expect(widget.options).toMatchObject({ source: '' })

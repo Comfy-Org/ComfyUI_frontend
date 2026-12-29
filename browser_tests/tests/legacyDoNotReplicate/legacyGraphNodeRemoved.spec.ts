@@ -3,7 +3,7 @@ import { test } from '@e2e/fixtures/legacyGraphInstancePatchesFixture'
 import {
   openSecondWorkflowTab,
   readLegacyGraphInstancePatches,
-  removeGraphNode
+  removeGraphNode,
 } from '@e2e/fixtures/utils/legacyGraphInstancePatches'
 
 test(
@@ -13,7 +13,7 @@ test(
     const first = await comfyPage.nodeOps.addNode('KSampler')
     await removeGraphNode(comfyPage, first)
     expect(
-      (await readLegacyGraphInstancePatches(comfyPage)).overwriteOnNodeRemoved
+      (await readLegacyGraphInstancePatches(comfyPage)).overwriteOnNodeRemoved,
     ).toContain(String(first.id))
 
     await openSecondWorkflowTab(comfyPage)
@@ -23,7 +23,7 @@ test(
     expect(
       (
         await readLegacyGraphInstancePatches(comfyPage)
-      ).overwriteOnNodeRemoved.slice(before.overwriteOnNodeRemoved.length)
+      ).overwriteOnNodeRemoved.slice(before.overwriteOnNodeRemoved.length),
     ).toEqual([String(second.id)])
-  }
+  },
 )

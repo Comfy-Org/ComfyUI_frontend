@@ -2,18 +2,18 @@ import { watch } from 'vue'
 
 const h = vi.hoisted(() => ({
   resolveStripePublishableKey: vi.fn<() => Promise<string | undefined>>(),
-  buildTimeKey: 'pk_build_time' as string | undefined
+  buildTimeKey: 'pk_build_time' as string | undefined,
 }))
 
 vi.mock(import('@comfyorg/account-core/firebase'), () => ({
-  resolveStripePublishableKey: h.resolveStripePublishableKey
+  resolveStripePublishableKey: h.resolveStripePublishableKey,
 }))
 
 vi.mock(import('@/config/env'), () => ({
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
   get STRIPE_PUBLISHABLE_KEY() {
     return h.buildTimeKey
-  }
+  },
 }))
 
 beforeEach(() => {
@@ -81,7 +81,7 @@ describe('billingWebStripeKey', () => {
 
     expect(h.resolveStripePublishableKey).toHaveBeenCalledWith({
       cloudBaseUrl: 'https://testcloud.comfy.org',
-      timeoutMs: 4000
+      timeoutMs: 4000,
     })
   })
 
@@ -116,7 +116,7 @@ describe('awaitBillingWebStripeKey', () => {
     h.resolveStripePublishableKey.mockReturnValue(
       new Promise((resolve) => {
         resolveFetch = resolve
-      })
+      }),
     )
     const { awaitBillingWebStripeKey } = await freshStripeKey()
 

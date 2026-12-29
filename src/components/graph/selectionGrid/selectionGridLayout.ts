@@ -1,6 +1,5 @@
-import { clamp, median } from 'es-toolkit'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { clamp, median } from 'es-toolkit'
 
 export const DEFAULT_TIDY_GAP = 12
 export const MIN_TIDY_GAP = 0
@@ -102,23 +101,23 @@ function isStackedWith(a: LayoutBox, b: LayoutBox, crossAxis: GapAxis) {
 function joinsBand(
   members: LayoutBox[],
   box: LayoutBox,
-  axis: GapAxis
+  axis: GapAxis,
 ): boolean {
   const crossAxis = crossAxisOf(axis)
   const { start, size } = spanOf(box, axis)
   const stacked = members.filter((member) =>
-    isStackedWith(member, box, crossAxis)
+    isStackedWith(member, box, crossAxis),
   )
   const overlapsStacked = stacked.every((member) =>
-    spansOverlap(spanOf(box, axis), spanOf(member, axis))
+    spansOverlap(spanOf(box, axis), spanOf(member, axis)),
   )
   const reference = longestAlong(stacked.length > 0 ? stacked : members, axis)
-  const centre = start + size / 2
-  const centreInReference =
-    centre >= reference.start && centre <= endOf(reference)
+  const center = start + size / 2
+  const centerInReference =
+    center >= reference.start && center <= endOf(reference)
   const nearbyStart =
     Math.abs(start - reference.start) <= Math.min(reference.size, size) / 2
-  return overlapsStacked && (centreInReference || nearbyStart)
+  return overlapsStacked && (centerInReference || nearbyStart)
 }
 
 function clusterAlong(boxes: LayoutBox[], axis: GapAxis): LayoutBox[][] {
@@ -126,7 +125,7 @@ function clusterAlong(boxes: LayoutBox[], axis: GapAxis): LayoutBox[][] {
   const sorted = [...boxes].sort(
     (a, b) =>
       spanOf(a, axis).start - spanOf(b, axis).start ||
-      spanOf(a, crossAxis).start - spanOf(b, crossAxis).start
+      spanOf(a, crossAxis).start - spanOf(b, crossAxis).start,
   )
   const bands: LayoutBox[][] = []
   for (const box of sorted) {
@@ -142,8 +141,8 @@ function clusterAlong(boxes: LayoutBox[], axis: GapAxis): LayoutBox[][] {
           ...members
             .filter((member) => member !== box)
             .map((member) =>
-              Math.abs(spanOf(member, axis).start - spanOf(box, axis).start)
-            )
+              Math.abs(spanOf(member, axis).start - spanOf(box, axis).start),
+            ),
         )
       const nearest = bands
         .slice(index + 1)
@@ -153,7 +152,7 @@ function clusterAlong(boxes: LayoutBox[], axis: GapAxis): LayoutBox[][] {
             distanceTo(candidate) < distanceTo(best)
               ? candidate
               : best,
-          band
+          band,
         )
       if (nearest !== band) {
         band.splice(band.indexOf(box), 1)
@@ -166,12 +165,12 @@ function clusterAlong(boxes: LayoutBox[], axis: GapAxis): LayoutBox[][] {
 
 function assignCells(
   rows: LayoutBox[][],
-  columns: LayoutBox[][]
+  columns: LayoutBox[][],
 ): { cells: GridCell[]; columnCount: number } {
   const columnOf = new Map(
     columns.flatMap((members, column) =>
-      members.map((box) => [box.id, column] as const)
-    )
+      members.map((box) => [box.id, column] as const),
+    ),
   )
   let columnCount = columns.length
   const cells = rows.flatMap((row, rowIndex) => {
@@ -205,25 +204,25 @@ function boxesIntersect(a: LayoutBox, b: LayoutBox): boolean {
 
 function anyPair(
   boxes: LayoutBox[],
-  matches: (a: LayoutBox, b: LayoutBox) => boolean
+  matches: (a: LayoutBox, b: LayoutBox) => boolean,
 ): boolean {
   return boxes.some((a, i) => boxes.slice(i + 1).some((b) => matches(a, b)))
 }
 
-function neighbourPairs(
+function neighborPairs(
   cells: readonly GridCell[],
-  axis: GapAxis
+  axis: GapAxis,
 ): Array<[GridCell, GridCell]> {
   const keyOf = (line: number, track: number) => `${line}:${track}`
   const byPosition = new Map(
     cells.map((cell) => [
       keyOf(lineIndexOf(cell, axis), trackIndexOf(cell, axis)),
-      cell
-    ])
+      cell,
+    ]),
   )
   return cells.flatMap((cell): Array<[GridCell, GridCell]> => {
     const next = byPosition.get(
-      keyOf(lineIndexOf(cell, axis), trackIndexOf(cell, axis) + 1)
+      keyOf(lineIndexOf(cell, axis), trackIndexOf(cell, axis) + 1),
     )
     return next ? [[cell, next]] : []
   })
@@ -232,28 +231,28 @@ function neighbourPairs(
 function isAlignedAlong(
   cells: readonly GridCell[],
   axis: GapAxis,
-  count: number
+  count: number,
 ): boolean {
   return Array.from({ length: count }, (_, index) =>
     cells
       .filter((cell) => trackIndexOf(cell, axis) === index)
-      .map((cell) => spanOf(cell.box, axis).start)
+      .map((cell) => spanOf(cell.box, axis).start),
   ).every(
     (starts) =>
-      Math.max(...starts) - Math.min(...starts) <= GRID_ALIGN_TOLERANCE
+      Math.max(...starts) - Math.min(...starts) <= GRID_ALIGN_TOLERANCE,
   )
 }
 
 function canAdjustGaps(
   cells: readonly GridCell[],
   rowCount: number,
-  columnCount: number
+  columnCount: number,
 ): boolean {
   if (cells.length < 2) return false
   if (
     anyPair(
       cells.map((cell) => cell.box),
-      boxesIntersect
+      boxesIntersect,
     )
   )
     return false
@@ -262,8 +261,7 @@ function canAdjustGaps(
     isAlignedAlong(cells, 'x', columnCount) &&
     isAlignedAlong(cells, 'y', rowCount)
   const linkedBothWays =
-    neighbourPairs(cells, 'x').length > 0 &&
-    neighbourPairs(cells, 'y').length > 0
+    neighborPairs(cells, 'x').length > 0 && neighborPairs(cells, 'y').length > 0
   return aligned && linkedBothWays
 }
 
@@ -279,7 +277,7 @@ export function detectSelectionGrid(boxes: LayoutBox[]): SelectionGrid {
     canAdjustGaps: canAdjustGaps(cells, rows.length, columnCount),
     cells,
     rowCount: rows.length,
-    columnCount
+    columnCount,
   }
 }
 
@@ -287,14 +285,14 @@ function topLeftCell(cells: readonly GridCell[]): GridCell {
   return cells.reduce((best, cell) =>
     cell.row < best.row || (cell.row === best.row && cell.column < best.column)
       ? cell
-      : best
+      : best,
   )
 }
 
 function membersOf(
   grid: SelectionGrid,
   axis: GapAxis,
-  track: number
+  track: number,
 ): GridCell[] {
   return grid.cells.filter((cell) => trackIndexOf(cell, axis) === track)
 }
@@ -315,27 +313,27 @@ function reachBefore(
   grid: SelectionGrid,
   axis: GapAxis,
   cell: GridCell,
-  startOf: (cell: GridCell) => number
+  startOf: (cell: GridCell) => number,
 ): number {
   const track = trackIndexOf(cell, axis)
   const previous = membersOf(grid, axis, track - 1)
   const pastPrevious = Math.min(
-    ...previous.map((member) => startOf(member) + sizeAlong(member, axis))
+    ...previous.map((member) => startOf(member) + sizeAlong(member, axis)),
   )
-  const pastLineNeighbours = grid.cells
+  const pastLineNeighbors = grid.cells
     .filter(
       (other) =>
         lineIndexOf(other, axis) === lineIndexOf(cell, axis) &&
-        trackIndexOf(other, axis) < track
+        trackIndexOf(other, axis) < track,
     )
     .map((other) => startOf(other) + sizeAlong(other, axis))
-  return Math.max(pastPrevious, ...pastLineNeighbours)
+  return Math.max(pastPrevious, ...pastLineNeighbors)
 }
 
 function laterTracks(grid: SelectionGrid, axis: GapAxis): number[] {
   return Array.from(
     { length: Math.max(0, trackCountOf(grid, axis) - 1) },
-    (_, i) => i + 1
+    (_, i) => i + 1,
   )
 }
 
@@ -345,8 +343,8 @@ function packedOffsets(grid: SelectionGrid, axis: GapAxis): number[] {
   for (const track of laterTracks(grid, axis)) {
     const reach = Math.max(
       ...membersOf(grid, axis, track).map((cell) =>
-        reachBefore(grid, axis, cell, offsetOf)
-      )
+        reachBefore(grid, axis, cell, offsetOf),
+      ),
     )
     offsets.push(reach)
   }
@@ -356,10 +354,10 @@ function packedOffsets(grid: SelectionGrid, axis: GapAxis): number[] {
 function largestSizeOf(
   grid: SelectionGrid,
   axis: GapAxis,
-  track: number
+  track: number,
 ): number {
   return Math.max(
-    ...membersOf(grid, axis, track).map((cell) => sizeAlong(cell, axis))
+    ...membersOf(grid, axis, track).map((cell) => sizeAlong(cell, axis)),
   )
 }
 
@@ -374,10 +372,10 @@ function uniformOffsets(grid: SelectionGrid, axis: GapAxis): number[] {
 function trackStartOf(
   grid: SelectionGrid,
   axis: GapAxis,
-  track: number
+  track: number,
 ): number {
   return Math.min(
-    ...membersOf(grid, axis, track).map((cell) => startAlong(cell, axis))
+    ...membersOf(grid, axis, track).map((cell) => startAlong(cell, axis)),
   )
 }
 
@@ -387,9 +385,9 @@ function packedGapsAlong(grid: SelectionGrid, axis: GapAxis): number[] {
       ...membersOf(grid, axis, track).map(
         (cell) =>
           startAlong(cell, axis) -
-          reachBefore(grid, axis, cell, (other) => startAlong(other, axis))
-      )
-    )
+          reachBefore(grid, axis, cell, (other) => startAlong(other, axis)),
+      ),
+    ),
   )
 }
 
@@ -398,7 +396,7 @@ function uniformGapsAlong(grid: SelectionGrid, axis: GapAxis): number[] {
     (track) =>
       trackStartOf(grid, axis, track) -
       trackStartOf(grid, axis, track - 1) -
-      largestSizeOf(grid, axis, track - 1)
+      largestSizeOf(grid, axis, track - 1),
   )
 }
 
@@ -409,7 +407,7 @@ function roundedMedian(values: number[]): number | undefined {
 function placeCells(
   grid: SelectionGrid,
   offsetsAlong: (axis: GapAxis) => number[],
-  gap: number
+  gap: number,
 ): BoxPosition[] {
   const anchor = topLeftCell(grid.cells)
   const startsAlong = (axis: GapAxis) => {
@@ -423,7 +421,7 @@ function placeCells(
   return grid.cells.map(({ box, row, column }) => ({
     id: box.id,
     x: columnX[column],
-    y: rowY[row]
+    y: rowY[row],
   }))
 }
 
@@ -446,14 +444,14 @@ function layoutOf(grid: SelectionGrid, gap: number): BoxPosition[] {
   const positions = placeCells(grid, offsets, 0)
   const packedBoxes = grid.cells.map(({ box }, i) => ({
     ...box,
-    ...positions[i]
+    ...positions[i],
   }))
   const keepsPacking =
     !anyPair(packedBoxes, boxesIntersect) && readsAsSameGrid(grid, packedBoxes)
   return placeCells(
     grid,
     keepsPacking ? offsets : (axis) => uniformOffsets(grid, axis),
-    gap
+    gap,
   )
 }
 
@@ -461,7 +459,7 @@ function isLaidOutAt(grid: SelectionGrid, gap: number): boolean {
   return layoutOf(grid, gap).every(
     (position, i) =>
       Math.abs(position.x - grid.cells[i].box.x) <= POSITION_TOLERANCE &&
-      Math.abs(position.y - grid.cells[i].box.y) <= POSITION_TOLERANCE
+      Math.abs(position.y - grid.cells[i].box.y) <= POSITION_TOLERANCE,
   )
 }
 
@@ -472,7 +470,7 @@ function gapOf(grid: SelectionGrid): number {
   if (packedGap === undefined) return DEFAULT_TIDY_GAP
   const packedMedian = median(packedGaps)
   const exactGap = [packedMedian, median(uniformGaps)].find(
-    (gap) => gap >= 0 && isLaidOutAt(grid, gap)
+    (gap) => gap >= 0 && isLaidOutAt(grid, gap),
   )
   if (exactGap !== undefined) return exactGap
   if (
@@ -482,7 +480,7 @@ function gapOf(grid: SelectionGrid): number {
     return packedMedian
   const uniformGap = roundedMedian(uniformGaps)
   const keptGap = [packedGap, uniformGap].find(
-    (gap) => gap !== undefined && gap >= 0 && isLaidOutAt(grid, gap)
+    (gap) => gap !== undefined && gap >= 0 && isLaidOutAt(grid, gap),
   )
   if (keptGap !== undefined) return keptGap
   return packedGap < 0 ? DEFAULT_TIDY_GAP : packedGap
@@ -501,7 +499,7 @@ export function tidyGapOf(grid: SelectionGrid): number {
   const clamped = clamp(gap, MIN_TIDY_GAP, MAX_TIDY_GAP)
   if (clamped === gap) return gap
   const wholeTrackGap = median(
-    AXES.flatMap((axis) => uniformGapsAlong(grid, axis))
+    AXES.flatMap((axis) => uniformGapsAlong(grid, axis)),
   )
   return wholeTrackGap >= MIN_TIDY_GAP &&
     wholeTrackGap <= MAX_TIDY_GAP &&
@@ -519,7 +517,7 @@ export function tidiedGapOf(boxes: LayoutBox[]): number | undefined {
 
 export function computeTidyLayout(
   grid: SelectionGrid,
-  gap: number
+  gap: number,
 ): BoxPosition[] {
   if (grid.cells.length < 2) return []
   const positions = layoutOf(grid, safeGapOf(gap))
@@ -530,7 +528,7 @@ export function computeGapLayout(
   grid: SelectionGrid,
   axis: GapAxis,
   boundary: number,
-  shift: number
+  shift: number,
 ): BoxPosition[] {
   if (boundary < 0 || boundary >= trackCountOf(grid, axis) - 1) return []
   return grid.cells.map((cell) => {
@@ -545,7 +543,7 @@ function axisClearances(grid: SelectionGrid, axis: GapAxis): number[] {
   const crossAxis = crossAxisOf(axis)
   const tracks = Array.from(
     { length: trackCountOf(grid, axis) },
-    (): GridCell[] => []
+    (): GridCell[] => [],
   )
   for (const cell of grid.cells) tracks[trackIndexOf(cell, axis)].push(cell)
   const minimumByTrack = tracks.map(() => Number.POSITIVE_INFINITY)
@@ -558,7 +556,7 @@ function axisClearances(grid: SelectionGrid, axis: GapAxis): number[] {
           if (spansOverlap(span, spanOf(late.box, crossAxis))) {
             minimumByTrack[index] = Math.min(
               minimumByTrack[index],
-              startAlong(late, axis) - endAlong(early, axis)
+              startAlong(late, axis) - endAlong(early, axis),
             )
           }
         }
@@ -569,7 +567,7 @@ function axisClearances(grid: SelectionGrid, axis: GapAxis): number[] {
   })
 }
 
-function overlapCentre(a: AxisSpan, b: AxisSpan): number {
+function overlapCenter(a: AxisSpan, b: AxisSpan): number {
   const start = Math.max(a.start, b.start)
   const end = Math.min(endOf(a), endOf(b))
   return start <= end
@@ -581,16 +579,16 @@ function barBetween(
   before: GridCell,
   after: GridCell,
   axis: GapAxis,
-  clearance: number
+  clearance: number,
 ): GapBar {
   const crossAxis = crossAxisOf(axis)
   const gapStart = endAlong(before, axis)
   const gapEnd = startAlong(after, axis)
   const gap = gapEnd - gapStart
   const along = (gapStart + gapEnd) / 2
-  const across = overlapCentre(
+  const across = overlapCenter(
     spanOf(before.box, crossAxis),
-    spanOf(after.box, crossAxis)
+    spanOf(after.box, crossAxis),
   )
   return {
     key: JSON.stringify([axis, before.box.id, after.box.id]),
@@ -599,7 +597,7 @@ function barBetween(
     clearance: Math.max(0, Math.min(clearance, gap)),
     x: axis === 'x' ? along : across,
     y: axis === 'x' ? across : along,
-    gap
+    gap,
   }
 }
 
@@ -607,8 +605,8 @@ export function computeGapBars(grid: SelectionGrid): GapBar[] {
   if (!grid.canAdjustGaps) return []
   return AXES.flatMap((axis) => {
     const clearances = axisClearances(grid, axis)
-    return neighbourPairs(grid.cells, axis).map(([before, after]) =>
-      barBetween(before, after, axis, clearances[trackIndexOf(before, axis)])
+    return neighborPairs(grid.cells, axis).map(([before, after]) =>
+      barBetween(before, after, axis, clearances[trackIndexOf(before, axis)]),
     )
   })
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import {
   redactTelemetryUrls,
-  redactTelemetryValues
+  redactTelemetryValues,
 } from '@comfyorg/telemetry/redactTelemetryUrls'
 
 const WORKLOADS: Record<string, () => void> = {
@@ -41,12 +41,12 @@ const WORKLOADS: Record<string, () => void> = {
     const count = 20_000
     const values = Array.from({ length: count }, (_, index) => index)
     const input = Object.fromEntries(
-      values.map((index) => [`https://h/x?job=${index}`, index])
+      values.map((index) => [`https://h/x?job=${index}`, index]),
     )
     const redacted = redactTelemetryValues(input)
     assert.ok(redacted)
     assert.deepEqual(Object.values(redacted), values)
-  }
+  },
 }
 
 function runCalibration(): void {
@@ -67,7 +67,7 @@ const calibration = process.cpuUsage(calibrationStart)
 const budgetMultiplier = kind === 'collisions' ? 40 : 10
 const budget = Math.max(
   250_000,
-  (calibration.user + calibration.system) * budgetMultiplier
+  (calibration.user + calibration.system) * budgetMultiplier,
 )
 const start = process.cpuUsage()
 WORKLOADS[kind]()
@@ -76,5 +76,5 @@ const cpu = usage.user + usage.system
 console.log(JSON.stringify({ workload: kind, cpu, budget }))
 assert.ok(
   cpu < budget,
-  `Telemetry workload used ${cpu}µs CPU, budget ${budget}µs`
+  `Telemetry workload used ${cpu}µs CPU, budget ${budget}µs`,
 )

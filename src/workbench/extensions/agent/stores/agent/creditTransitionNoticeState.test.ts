@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type {
   CreditTransitionNoticeEvent,
   CreditTransitionNoticePhase,
-  CreditTransitionNoticeState
+  CreditTransitionNoticeState,
 } from './creditTransitionNoticeState'
 import {
   isCreditTransitionNoticeShown,
   isInitialNoGrant,
-  reduceCreditTransitionNotice
+  reduceCreditTransitionNotice,
 } from './creditTransitionNoticeState'
 
 const IDENTITY = 'user-1:workspace-1'
@@ -17,17 +17,17 @@ const OTHER = 'user-2:workspace-1'
 function episode(
   phase: 'idle' | 'dismissed',
   scopedHasFunds: boolean,
-  identity?: string
+  identity?: string,
 ): CreditTransitionNoticeState
 function episode(
   phase: CreditTransitionNoticePhase,
   scopedHasFunds: false,
-  identity?: string
+  identity?: string,
 ): CreditTransitionNoticeState
 function episode(
   phase: CreditTransitionNoticePhase,
   scopedHasFunds: boolean,
-  identity = IDENTITY
+  identity = IDENTITY,
 ): CreditTransitionNoticeState {
   if (phase === 'armed' || phase === 'shown')
     return { identity, scopedHasFunds: false, phase }
@@ -43,24 +43,24 @@ describe('reduceCreditTransitionNotice', () => {
           reduceCreditTransitionNotice(null, {
             type: 'scopedRead',
             identity: IDENTITY,
-            scopedHasFunds
-          })
+            scopedHasFunds,
+          }),
         ).toEqual(episode('idle', scopedHasFunds))
-      }
+      },
     )
 
     it.for([
       episode('idle', true, OTHER),
       episode('armed', false, OTHER),
       episode('shown', false, OTHER),
-      episode('dismissed', true, OTHER)
+      episode('dismissed', true, OTHER),
     ])('discards a $phase episode belonging to another identity', (state) => {
       expect(
         reduceCreditTransitionNotice(state, {
           type: 'scopedRead',
           identity: IDENTITY,
-          scopedHasFunds: false
-        })
+          scopedHasFunds: false,
+        }),
       ).toEqual(episode('idle', false))
     })
   })
@@ -71,8 +71,8 @@ describe('reduceCreditTransitionNotice', () => {
         reduceCreditTransitionNotice(episode('idle', true), {
           type: 'scopedRead',
           identity: IDENTITY,
-          scopedHasFunds: false
-        })
+          scopedHasFunds: false,
+        }),
       ).toEqual(episode('armed', false))
     })
 
@@ -81,8 +81,8 @@ describe('reduceCreditTransitionNotice', () => {
         reduceCreditTransitionNotice(episode('dismissed', true), {
           type: 'scopedRead',
           identity: IDENTITY,
-          scopedHasFunds: false
-        })
+          scopedHasFunds: false,
+        }),
       ).toEqual(episode('dismissed', false))
     })
 
@@ -93,10 +93,10 @@ describe('reduceCreditTransitionNotice', () => {
           reduceCreditTransitionNotice(episode(phase, false), {
             type: 'scopedRead',
             identity: IDENTITY,
-            scopedHasFunds: false
-          })
+            scopedHasFunds: false,
+          }),
         ).toEqual(episode(phase, false))
-      }
+      },
     )
   })
 
@@ -108,10 +108,10 @@ describe('reduceCreditTransitionNotice', () => {
           reduceCreditTransitionNotice(episode(phase, false), {
             type: 'scopedRead',
             identity: IDENTITY,
-            scopedHasFunds: true
-          })
+            scopedHasFunds: true,
+          }),
         ).toEqual(episode('idle', true))
-      }
+      },
     )
 
     it('clears a dismissal on refill, starting a fresh episode', () => {
@@ -119,8 +119,8 @@ describe('reduceCreditTransitionNotice', () => {
         reduceCreditTransitionNotice(episode('dismissed', false), {
           type: 'scopedRead',
           identity: IDENTITY,
-          scopedHasFunds: true
-        })
+          scopedHasFunds: true,
+        }),
       ).toEqual(episode('idle', true))
     })
   })
@@ -130,7 +130,7 @@ describe('reduceCreditTransitionNotice', () => {
       const armed = episode('armed', false)
       const shown = reduceCreditTransitionNotice(armed, {
         type: 'shown',
-        identity: IDENTITY
+        identity: IDENTITY,
       })
 
       expect(shown).toEqual(episode('shown', false))
@@ -144,10 +144,10 @@ describe('reduceCreditTransitionNotice', () => {
         expect(
           reduceCreditTransitionNotice(state, {
             type: 'shown',
-            identity: IDENTITY
-          })
+            identity: IDENTITY,
+          }),
         ).toBe(state)
-      }
+      },
     )
   })
 
@@ -156,8 +156,8 @@ describe('reduceCreditTransitionNotice', () => {
       expect(
         reduceCreditTransitionNotice(episode(phase, false), {
           type: 'dismissed',
-          identity: IDENTITY
-        })
+          identity: IDENTITY,
+        }),
       ).toEqual(episode('dismissed', false))
     })
 
@@ -167,8 +167,8 @@ describe('reduceCreditTransitionNotice', () => {
       expect(
         reduceCreditTransitionNotice(state, {
           type: 'dismissed',
-          identity: IDENTITY
-        })
+          identity: IDENTITY,
+        }),
       ).toBe(state)
     })
   })
@@ -176,7 +176,7 @@ describe('reduceCreditTransitionNotice', () => {
   describe('events for an identity the state does not hold', () => {
     const foreign = [
       { type: 'shown', identity: IDENTITY },
-      { type: 'dismissed', identity: IDENTITY }
+      { type: 'dismissed', identity: IDENTITY },
     ] as const satisfies readonly CreditTransitionNoticeEvent[]
 
     it.for(foreign)('leaves another identity untouched on $type', (event) => {
@@ -192,10 +192,10 @@ describe('isCreditTransitionNoticeShown', () => {
     { phase: 'idle', open: false },
     { phase: 'armed', open: true },
     { phase: 'shown', open: true },
-    { phase: 'dismissed', open: false }
+    { phase: 'dismissed', open: false },
   ] as const)('is $open while $phase', ({ phase, open }) => {
     expect(isCreditTransitionNoticeShown(episode(phase, false), IDENTITY)).toBe(
-      open
+      open,
     )
   })
 
@@ -205,7 +205,7 @@ describe('isCreditTransitionNoticeShown', () => {
 
   it('is closed for an episode belonging to another identity', () => {
     expect(
-      isCreditTransitionNoticeShown(episode('armed', false, OTHER), IDENTITY)
+      isCreditTransitionNoticeShown(episode('armed', false, OTHER), IDENTITY),
     ).toBe(false)
   })
 })
@@ -219,13 +219,13 @@ describe('isInitialNoGrant', () => {
     'does not mislabel a %s transition episode as initial no-grant',
     (phase) => {
       expect(isInitialNoGrant(episode(phase, false), IDENTITY)).toBe(false)
-    }
+    },
   )
 
   it('does not match a grant or another identity', () => {
     expect(isInitialNoGrant(episode('idle', true), IDENTITY)).toBe(false)
     expect(isInitialNoGrant(episode('idle', false, OTHER), IDENTITY)).toBe(
-      false
+      false,
     )
   })
 })

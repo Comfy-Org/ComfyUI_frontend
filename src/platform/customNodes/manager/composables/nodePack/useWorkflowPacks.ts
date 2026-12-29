@@ -1,15 +1,16 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { createSharedComposable, useEventListener } from '@vueuse/core'
 import { computed, onUnmounted, ref } from 'vue'
 
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { useNodePacks } from '@/platform/customNodes/manager/composables/nodePack/useNodePacks'
 import { useApp } from '@/scripts/appInstance'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import { mapAllNodes } from '@/utils/graphTraversalUtil'
-import { useNodePacks } from '@/platform/customNodes/manager/composables/nodePack/useNodePacks'
 
 export type WorkflowPack = {
   id: ComfyWorkflowJSON['nodes'][number]['properties']['cnr_id']
@@ -59,7 +60,7 @@ const _useWorkflowPacks = () => {
    * with the same name.
    */
   const inferPack = async (
-    node: LGraphNode
+    node: LGraphNode,
   ): Promise<WorkflowPack | undefined> => {
     const nodeName = node.type
 
@@ -70,7 +71,7 @@ const _useWorkflowPacks = () => {
       return {
         id: CORE_NODES_PACK_NAME,
         version:
-          systemStatsStore.systemStats?.system.comfyui_version ?? 'nightly'
+          systemStatsStore.systemStats?.system.comfyui_version ?? 'nightly',
       }
     }
 
@@ -80,7 +81,7 @@ const _useWorkflowPacks = () => {
     if (pack) {
       return {
         id: pack.id,
-        version: pack.latest_version?.version ?? 'nightly'
+        version: pack.latest_version?.version ?? 'nightly',
       }
     }
 
@@ -95,7 +96,7 @@ const _useWorkflowPacks = () => {
    * registry for packs that have nodes with the same name.
    */
   const workflowNodeToPack = async (
-    node: LGraphNode
+    node: LGraphNode,
   ): Promise<WorkflowPack | undefined> => {
     const packId = getWorkflowNodePackId(node)
     if (!packId) return inferPack(node) // Fallback
@@ -108,9 +109,13 @@ const _useWorkflowPacks = () => {
 
     return {
       id: packId,
-      version
+      version,
     }
   }
+
+  const isUnresolvedNode = (node: LGraphNode) =>
+    getWorkflowNodePackId(node) !== CORE_NODES_PACK_NAME &&
+    !Object.hasOwn(LiteGraph.registered_node_types, node.type)
 
   /**
    * Get the node packs for all nodes in the workflow (including subgraphs).
@@ -131,8 +136,10 @@ const _useWorkflowPacks = () => {
         const pack = await workflowNodeToPack(node)
         if (pack) {
           resolvedPacks.push(pack)
+        } else if (isUnresolvedNode(node)) {
+          unresolved.push(node.type)
         }
-      })
+      }),
     )
 
     return { resolvedPacks, unresolved }
@@ -145,7 +152,7 @@ const _useWorkflowPacks = () => {
     }, new Set<string>())
 
   const workflowPacksIds = computed(() =>
-    Array.from(packsToUniqueIds(workflowPacks.value))
+    Array.from(packsToUniqueIds(workflowPacks.value)),
   )
 
   const { startFetch, cleanup, error, isLoading, nodePacks, isReady } =
@@ -181,7 +188,7 @@ const _useWorkflowPacks = () => {
       startFetchWorkflowPacks().catch((err: unknown) => {
         error.value = err instanceof Error ? err : new Error(String(err))
       })
-    }
+    },
   )
 
   onUnmounted(() => {
@@ -195,7 +202,7 @@ const _useWorkflowPacks = () => {
     workflowPacks: nodePacks,
     unresolvedNodeNames,
     startFetchWorkflowPacks,
-    filterWorkflowPack
+    filterWorkflowPack,
   }
 }
 

@@ -1,31 +1,31 @@
 <script setup lang="ts">
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { SUPPORTED_EXTENSIONS_ACCEPT } from '@comfyorg/viewport3d/load3d/constants'
 import { computed, provide, ref, toRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { SUPPORTED_EXTENSIONS_ACCEPT } from '@comfyorg/viewport3d/load3d/constants'
+import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import FormDropdown from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/FormDropdown.vue'
 import { AssetKindKey } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import type { LayoutMode } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import WidgetLayoutField from '@/renderer/extensions/vueNodes/widgets/components/layout/WidgetLayoutField.vue'
-import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
 import { useWidgetSelectItems } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectItems'
 import {
   widgetNodeLocatorId,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { AssetKind } from '@/types/widgetTypes'
 import { pagedItems } from '@/utils/pagedList'
 import {
   PANEL_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
-import { isWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 interface Props {
   widgetId: WidgetId
@@ -44,7 +44,7 @@ const inputId = useId()
 
 provide(
   AssetKindKey,
-  computed(() => props.assetKind)
+  computed(() => props.assetKind),
 )
 
 const modelValue = defineModel<WidgetValue>({
@@ -54,7 +54,7 @@ const modelValue = defineModel<WidgetValue>({
       ? useWidgetValueStore().getWidget(id)?.options.values
       : undefined
     return (Array.isArray(values) ? values[0] : undefined) ?? ''
-  }
+  },
 })
 const stringModelValue = computed({
   get: () => {
@@ -63,7 +63,7 @@ const stringModelValue = computed({
   },
   set: (value: string | undefined) => {
     modelValue.value = value
-  }
+  },
 })
 
 const { t } = useI18n()
@@ -71,7 +71,7 @@ const { t } = useI18n()
 const options = computed(() => widgetOptions(props.widgetId))
 
 const combinedProps = computed(() =>
-  filterWidgetProps(options.value, PANEL_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, PANEL_EXCLUDED_PROPS),
 )
 
 const getAssetData = () => {
@@ -91,7 +91,7 @@ const {
   filterOptions,
   ownershipOptions,
   baseModelOptions,
-  selectedSet: selected
+  selectedSet: selected,
 } = useWidgetSelectItems({
   getOptionLabel: () => options.value.getOptionLabel,
   modelValue: stringModelValue,
@@ -100,7 +100,7 @@ const {
   isAssetMode: () => props.isAssetMode ?? false,
   filterSelected,
   ownershipSelected,
-  baseModelSelected
+  baseModelSelected,
 })
 
 const { updateSelectedItems, handleFilesUpdate } = useWidgetSelectActions({
@@ -110,7 +110,7 @@ const { updateSelectedItems, handleFilesUpdate } = useWidgetSelectActions({
   uploadFolder: () => props.uploadFolder,
   uploadSubfolder: () => props.uploadSubfolder,
   widgetId: () => props.widgetId,
-  videoOnly: () => props.assetKind === 'video'
+  videoOnly: () => props.assetKind === 'video',
 })
 
 const placeholder = computed(() => {
@@ -176,7 +176,6 @@ async function updateFiles(files: File[]) {
       :input-id
       :selected
       :items
-      :placeholder
       :multiple="false"
       :uploadable
       :accept
@@ -187,6 +186,7 @@ async function updateFiles(files: File[]) {
       :base-model-options
       :is-uploading
       v-bind="combinedProps"
+      :placeholder="(props.isAssetMode && stringModelValue) || placeholder"
       class="w-full"
       @update:selected="updateSelectedItems"
       @update:files="updateFiles"

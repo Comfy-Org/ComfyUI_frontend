@@ -1,11 +1,10 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 import { createCloudAssetsFixture } from '@e2e/fixtures/assetApiFixture'
 import { makeTemplate } from '@e2e/fixtures/data/templateFixtures'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { templateApiFixture } from '@e2e/fixtures/templateApiFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(createCloudAssetsFixture([]), templateApiFixture)
 
@@ -19,30 +18,30 @@ test.describe(
   () => {
     test('displayed count matches visible cards when distribution filter excludes templates', async ({
       comfyPage,
-      templateApi
+      templateApi,
     }) => {
       templateApi.configure(
         withTemplates([
           makeTemplate({
             name: 'cloud-1',
             title: 'Cloud One',
-            includeOnDistributions: [Cloud]
+            includeOnDistributions: [Cloud],
           }),
           makeTemplate({
             name: 'cloud-2',
             title: 'Cloud Two',
-            includeOnDistributions: [Cloud]
+            includeOnDistributions: [Cloud],
           }),
           makeTemplate({
             name: 'desktop-hidden',
             title: 'Desktop Hidden',
-            includeOnDistributions: [Desktop]
+            includeOnDistributions: [Desktop],
           }),
           makeTemplate({
             name: 'universal',
-            title: 'Universal'
-          })
-        ])
+            title: 'Universal',
+          }),
+        ]),
       )
       await templateApi.mock()
 
@@ -52,14 +51,14 @@ test.describe(
       await expect(comfyPage.templates.allTemplateCards).toHaveCount(3)
 
       const desktopCard = comfyPage.templatesDialog.root.getByTestId(
-        TestIds.templates.workflowCard('desktop-hidden')
+        TestIds.templates.workflowCard('desktop-hidden'),
       )
       await expect(desktopCard).toHaveCount(0)
     })
 
     test('filtered count reflects distribution + model filter together', async ({
       comfyPage,
-      templateApi
+      templateApi,
     }) => {
       templateApi.configure(
         withTemplates([
@@ -67,27 +66,27 @@ test.describe(
             name: 'wan-cloud-1',
             title: 'Wan Cloud 1',
             models: ['Wan 2.2'],
-            includeOnDistributions: [Cloud]
+            includeOnDistributions: [Cloud],
           }),
           makeTemplate({
             name: 'wan-cloud-2',
             title: 'Wan Cloud 2',
             models: ['Wan 2.2'],
-            includeOnDistributions: [Cloud]
+            includeOnDistributions: [Cloud],
           }),
           makeTemplate({
             name: 'wan-desktop',
             title: 'Wan Desktop',
             models: ['Wan 2.2'],
-            includeOnDistributions: [Desktop]
+            includeOnDistributions: [Desktop],
           }),
           makeTemplate({
             name: 'flux-cloud',
             title: 'Flux Cloud',
             models: ['Flux'],
-            includeOnDistributions: [Cloud]
-          })
-        ])
+            includeOnDistributions: [Cloud],
+          }),
+        ]),
       )
       await templateApi.mock()
 
@@ -99,37 +98,37 @@ test.describe(
       await expect(comfyPage.templates.allTemplateCards).toHaveCount(2)
 
       const wanDesktopCard = comfyPage.templatesDialog.root.getByTestId(
-        TestIds.templates.workflowCard('wan-desktop')
+        TestIds.templates.workflowCard('wan-desktop'),
       )
       await expect(wanDesktopCard).toHaveCount(0)
 
       await expect(comfyPage.templatesDialog.resultsCount).toHaveText(
-        /Showing 2 of 3 templates/i
+        /Showing 2 of 3 templates/i,
       )
     })
 
     test('desktop-only templates never leak into DOM on cloud distribution', async ({
       comfyPage,
-      templateApi
+      templateApi,
     }) => {
       templateApi.configure(
         withTemplates([
           makeTemplate({
             name: 'cloud-visible',
             title: 'Cloud Visible',
-            includeOnDistributions: [Cloud]
+            includeOnDistributions: [Cloud],
           }),
           makeTemplate({
             name: 'desktop-leak-check',
             title: 'Desktop Leak Check',
-            includeOnDistributions: [Desktop]
+            includeOnDistributions: [Desktop],
           }),
           makeTemplate({
             name: 'local-leak-check',
             title: 'Local Leak Check',
-            includeOnDistributions: [Local]
-          })
-        ])
+            includeOnDistributions: [Local],
+          }),
+        ]),
       )
       await templateApi.mock()
 
@@ -140,26 +139,26 @@ test.describe(
 
       await expect(
         comfyPage.templatesDialog.root.getByTestId(
-          TestIds.templates.workflowCard('cloud-visible')
-        )
+          TestIds.templates.workflowCard('cloud-visible'),
+        ),
       ).toBeVisible()
 
       await expect(
         comfyPage.templatesDialog.root.getByTestId(
-          TestIds.templates.workflowCard('desktop-leak-check')
-        )
+          TestIds.templates.workflowCard('desktop-leak-check'),
+        ),
       ).toHaveCount(0)
 
       await expect(
         comfyPage.templatesDialog.root.getByTestId(
-          TestIds.templates.workflowCard('local-leak-check')
-        )
+          TestIds.templates.workflowCard('local-leak-check'),
+        ),
       ).toHaveCount(0)
     })
 
     test('templates without includeOnDistributions are visible on cloud', async ({
       comfyPage,
-      templateApi
+      templateApi,
     }) => {
       templateApi.configure(
         withTemplates([
@@ -168,9 +167,9 @@ test.describe(
           makeTemplate({
             name: 'cloud-only',
             title: 'Cloud Only',
-            includeOnDistributions: [Cloud]
-          })
-        ])
+            includeOnDistributions: [Cloud],
+          }),
+        ]),
       )
       await templateApi.mock()
 
@@ -180,13 +179,13 @@ test.describe(
       await expect(comfyPage.templates.allTemplateCards).toHaveCount(3)
 
       await expect(comfyPage.templatesDialog.resultsCount).toHaveText(
-        /Showing 3 of 3 templates/i
+        /Showing 3 of 3 templates/i,
       )
     })
 
     test('clear filters button resets to correct distribution-filtered total', async ({
       comfyPage,
-      templateApi
+      templateApi,
     }) => {
       templateApi.configure(
         withTemplates([
@@ -194,21 +193,21 @@ test.describe(
             name: 'wan-cloud',
             title: 'Wan Cloud',
             models: ['Wan 2.2'],
-            includeOnDistributions: [Cloud]
+            includeOnDistributions: [Cloud],
           }),
           makeTemplate({
             name: 'flux-cloud',
             title: 'Flux Cloud',
             models: ['Flux'],
-            includeOnDistributions: [Cloud]
+            includeOnDistributions: [Cloud],
           }),
           makeTemplate({
             name: 'wan-desktop',
             title: 'Wan Desktop',
             models: ['Wan 2.2'],
-            includeOnDistributions: [Desktop]
-          })
-        ])
+            includeOnDistributions: [Desktop],
+          }),
+        ]),
       )
       await templateApi.mock()
 
@@ -224,8 +223,8 @@ test.describe(
       await expect(comfyPage.templates.allTemplateCards).toHaveCount(2)
 
       await expect(comfyPage.templatesDialog.resultsCount).toHaveText(
-        /Showing 2 of 2 templates/i
+        /Showing 2 of 2 templates/i,
       )
     })
-  }
+  },
 )

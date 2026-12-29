@@ -5,7 +5,7 @@ import {
   readFileSync,
   rmSync,
   writeFileSync,
-  chmodSync
+  chmodSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -15,7 +15,7 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 const SCRIPT = path.join(import.meta.dirname, 'gh-retry.sh')
 
 function fakeGh(
-  behaviors: Array<{ status: number; stdout?: string; stderr?: string }>
+  behaviors: Array<{ status: number; stdout?: string; stderr?: string }>,
 ) {
   const dir = mkdtempSync(path.join(tmpdir(), 'gh-retry-'))
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
@@ -41,7 +41,7 @@ const behavior = behaviors[Math.min(n, behaviors.length - 1)]
 if (behavior.stdout) process.stdout.write(behavior.stdout)
 if (behavior.stderr) process.stderr.write(behavior.stderr)
 process.exit(behavior.status)
-`
+`,
   )
   chmodSync(ghPath, 0o755)
 
@@ -52,14 +52,14 @@ process.exit(behavior.status)
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,
         GH_RETRY_DELAY_SECONDS: '0',
-        GH_RETRY_MAX_DELAY_SECONDS: '0'
-      }
+        GH_RETRY_MAX_DELAY_SECONDS: '0',
+      },
     })
     return {
       status: result.status,
       stdout: result.stdout,
       stderr: result.stderr,
-      attempts: Number(readFileSync(countFile, 'utf8'))
+      attempts: Number(readFileSync(countFile, 'utf8')),
     }
   }
 
@@ -79,9 +79,9 @@ describe('gh-retry.sh', () => {
     const { run } = fakeGh([
       {
         status: 1,
-        stderr: 'HTTP 403: API rate limit exceeded for installation ID 123.\n'
+        stderr: 'HTTP 403: API rate limit exceeded for installation ID 123.\n',
       },
-      { status: 0, stdout: 'recovered\n' }
+      { status: 0, stdout: 'recovered\n' },
     ])
     const result = run('pr', 'create')
     expect(result.status).toBe(0)
@@ -94,9 +94,9 @@ describe('gh-retry.sh', () => {
       {
         status: 1,
         stderr:
-          'GraphQL: You have exceeded a secondary rate limit (createPullRequest)\n'
+          'GraphQL: You have exceeded a secondary rate limit (createPullRequest)\n',
       },
-      { status: 0, stdout: 'recovered\n' }
+      { status: 0, stdout: 'recovered\n' },
     ])
     const result = run('pr', 'create')
     expect(result.status).toBe(0)
@@ -109,7 +109,7 @@ describe('gh-retry.sh', () => {
       limited,
       limited,
       limited,
-      { status: 0, stdout: 'never reached\n' }
+      { status: 0, stdout: 'never reached\n' },
     ])
     const result = run('pr', 'list')
     expect(result.status).toBe(1)
@@ -120,7 +120,7 @@ describe('gh-retry.sh', () => {
   it('does not retry a non-rate-limit failure', () => {
     const { run } = fakeGh([
       { status: 1, stderr: 'HTTP 404: Not Found\n' },
-      { status: 0, stdout: 'should not reach this\n' }
+      { status: 0, stdout: 'should not reach this\n' },
     ])
     const result = run('pr', 'view', '999999')
     expect(result.status).toBe(1)
@@ -131,7 +131,7 @@ describe('gh-retry.sh', () => {
   it('preserves stdout from the successful attempt only', () => {
     const { run } = fakeGh([
       { status: 1, stdout: 'partial\n', stderr: 'rate limit exceeded\n' },
-      { status: 0, stdout: 'final\n' }
+      { status: 0, stdout: 'final\n' },
     ])
     const result = run('api', 'repos/x/y')
     expect(result.stdout).toBe('final\n')

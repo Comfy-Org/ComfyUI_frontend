@@ -14,7 +14,7 @@ describe('useGenerationGuard', () => {
 
     expect(
       handle.live(),
-      'teardown must invalidate in-flight work so a late resolve cannot act'
+      'teardown must invalidate in-flight work so a late resolve cannot act',
     ).toBe(false)
   })
 
@@ -31,7 +31,7 @@ describe('useGenerationGuard', () => {
 
     expect(
       await settled,
-      'a continuation resuming after scope teardown must see a dead handle'
+      'a continuation resuming after scope teardown must see a dead handle',
     ).toBe(false)
   })
 

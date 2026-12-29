@@ -6,7 +6,7 @@ export default defineConfig({
     // Generated output is isolated under `generated/` because `clean` wipes the
     // directory it writes to. `src/index.ts` is hand-written and must survive.
     path: './src/generated',
-    clean: true
+    clean: true,
   },
   parser: {
     filters: {
@@ -14,13 +14,13 @@ export default defineConfig({
         include: [
           'POST /api/prompt',
           'GET /api/experiment/models/{folder}',
-          'GET /api/features'
-        ]
-      }
-    }
+          'GET /api/features',
+        ],
+      },
+    },
   },
   plugins: [
     '@hey-api/typescript',
-    { name: 'zod', compatibilityVersion: 4, responses: true }
-  ]
+    { name: 'zod', compatibilityVersion: 4, responses: true },
+  ],
 })

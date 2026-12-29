@@ -3,7 +3,7 @@ import type { CompositorLayerState } from '@comfyorg/layer-editor/persistence/co
 export type {
   CompositorBackgroundEntry,
   CompositorLayerEntry,
-  CompositorLayerState
+  CompositorLayerState,
 } from '@comfyorg/layer-editor/persistence/compositorTypes'
 
 export type CompositorWidgetValue = Partial<CompositorLayerState>

@@ -171,7 +171,7 @@
           role: 'spinbutton',
           'aria-valuenow': startFrame,
           'aria-valuemin': 0,
-          'aria-valuemax': Math.max(endFrame - 1, 0)
+          'aria-valuemax': Math.max(endFrame - 1, 0),
         }"
         @update:model-value="emit('editEnd', 'trim:start')"
         @pointerdown.stop
@@ -198,7 +198,7 @@
           role: 'spinbutton',
           'aria-valuenow': endFrame,
           'aria-valuemin': Math.min(startFrame + 1, effectiveTotalFrames - 1),
-          'aria-valuemax': Math.max(effectiveTotalFrames - 1, 0)
+          'aria-valuemax': Math.max(effectiveTotalFrames - 1, 0),
         }"
         @update:model-value="emit('editEnd', 'trim:end')"
         @pointerdown.stop
@@ -277,16 +277,6 @@
 </template>
 
 <script setup lang="ts">
-import type { Size2D, Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-
-import { useEventListener } from '@vueuse/core'
-import { computed, ref, toRef, useId, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { clamp } from 'es-toolkit'
-
-import WidgetBoundingBox from '@/components/boundingbox/WidgetBoundingBox.vue'
-import Loader from '@/components/loader/Loader.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
@@ -294,6 +284,17 @@ import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import Slider from '@comfyorg/design-system/slider/Slider'
+import type { VideoEditFeature } from '@comfyorg/graph-model/widgets'
+import type { Size2D, Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useEventListener } from '@vueuse/core'
+import { clamp } from 'es-toolkit'
+import { computed, ref, toRef, useId, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import WidgetBoundingBox from '@/components/boundingbox/WidgetBoundingBox.vue'
+import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
+import Loader from '@/components/loader/Loader.vue'
 import VideoCropOverlay from '@/components/videoEdit/VideoCropOverlay.vue'
 import VideoFilmstripTrim from '@/components/videoEdit/VideoFilmstripTrim.vue'
 import { useCropRatioLock } from '@/composables/video/useCropRatioLock'
@@ -301,11 +302,8 @@ import { useTrimPlayback } from '@/composables/video/useTrimPlayback'
 import { useVideoEditFormats } from '@/composables/video/useVideoEditFormats'
 import { DEFAULT_VIDEO_FPS } from '@/composables/video/useVideoFilmstrip'
 import type { FilmstripError } from '@/composables/video/useVideoFilmstrip'
-import type { VideoEditFeature } from '@comfyorg/graph-model/widgets'
-import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
 import { frameToTime, timeToFrame } from '@/utils/videoFrameUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   features,
@@ -319,7 +317,7 @@ const {
   width,
   height,
   loading = false,
-  error = null
+  error = null,
 } = defineProps<
   Size2D & {
     features: VideoEditFeature[]
@@ -345,7 +343,7 @@ const startFrame = defineModel<number>('startFrame', { default: 0 })
 const endFrame = defineModel<number>('endFrame', { default: 0 })
 const playheadFrame = defineModel<number>('playheadFrame', { default: 0 })
 const cropBounds = defineModel<Bounds>('cropBounds', {
-  default: () => ({ x: 0, y: 0, width: 0, height: 0 })
+  default: () => ({ x: 0, y: 0, width: 0, height: 0 }),
 })
 
 const { t } = useI18n()
@@ -376,7 +374,7 @@ const { isPlaying, seekPreviewToFrame, handleScrub, handleTimeUpdate } =
     endFrame,
     playheadFrame,
     frameToTime: toTime,
-    timeToFrame: toFrame
+    timeToFrame: toFrame,
   })
 
 useEventListener(document, 'fullscreenchange', () => {
@@ -404,7 +402,7 @@ const { lockedRatio, ratioKeys, selectedRatio, isLockEnabled, canLockRatio } =
   useCropRatioLock(cropBounds, {
     sourceWidth: toRef(() => width),
     sourceHeight: toRef(() => height),
-    onEditEnd: () => emit('editEnd')
+    onEditEnd: () => emit('editEnd'),
   })
 
 const startFrameInputId = useId()
@@ -426,8 +424,8 @@ const videoAspectRatioStyle = computed(() => {
 const timecodeLabel = computed(() =>
   t('videoEdit.timecode', {
     current: formatTimecode(toTime(playheadFrame.value)),
-    total: formatTimecode(duration)
-  })
+    total: formatTimecode(duration),
+  }),
 )
 
 function handleSliderSeek(value: number[] | undefined) {
@@ -439,11 +437,11 @@ function handleSliderSeek(value: number[] | undefined) {
 }
 
 const selectedDurationSeconds = computed(() =>
-  Math.max(toTime(endFrame.value + 1) - toTime(startFrame.value), 0)
+  Math.max(toTime(endFrame.value + 1) - toTime(startFrame.value), 0),
 )
 
 const selectedFrameCount = computed(() =>
-  Math.max(endFrame.value - startFrame.value + 1, 0)
+  Math.max(endFrame.value - startFrame.value + 1, 0),
 )
 
 const dimensionsValue = computed(() => {
@@ -453,44 +451,44 @@ const dimensionsValue = computed(() => {
   if (!displayWidth || !displayHeight) return '—'
   return t('videoEdit.resolution', {
     width: displayWidth,
-    height: displayHeight
+    height: displayHeight,
   })
 })
 
 const metadataRows = computed(() => [
   {
     label: t('videoEdit.dimensions'),
-    value: dimensionsValue.value
+    value: dimensionsValue.value,
   },
   {
     label: t('videoEdit.duration'),
     value: hasTrim.value
       ? t('videoEdit.selectedOfTotal', {
           selected: formatDuration(selectedDurationSeconds.value),
-          total: formatDuration(duration)
+          total: formatDuration(duration),
         })
-      : formatDuration(duration)
+      : formatDuration(duration),
   },
   {
     label: t('videoEdit.frameRate'),
     value:
       fps > 0
         ? t('videoEdit.frameRateValue', { count: Math.round(fps * 100) / 100 })
-        : '—'
+        : '—',
   },
   {
     label: t('videoEdit.frames'),
     value: hasTrim.value
       ? t('videoEdit.selectedOfTotal', {
           selected: selectedFrameCount.value,
-          total: effectiveTotalFrames.value
+          total: effectiveTotalFrames.value,
         })
-      : String(effectiveTotalFrames.value)
+      : String(effectiveTotalFrames.value),
   },
   {
     label: t('videoEdit.fileSize'),
-    value: formatFileSize(fileSize)
-  }
+    value: formatFileSize(fileSize),
+  },
 ])
 
 watch(
@@ -499,7 +497,7 @@ watch(
     playheadFrame.value = hasTrim.value ? startFrame.value : 0
     isPlaying.value = false
     videoIntrinsicSize.value = null
-  }
+  },
 )
 
 function handleVideoMetadata() {
@@ -507,7 +505,7 @@ function handleVideoMetadata() {
   if (video?.videoWidth && video.videoHeight) {
     videoIntrinsicSize.value = {
       width: video.videoWidth,
-      height: video.videoHeight
+      height: video.videoHeight,
     }
   }
   if (hasTrim.value) void seekPreviewToFrame(playheadFrame.value)

@@ -4,7 +4,7 @@ import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import {
   catalog,
@@ -13,7 +13,7 @@ import {
   seed,
   staleCanvasSeed,
   threadId,
-  workflowId
+  workflowId,
 } from '@e2e/fixtures/data/agent/inputOrder'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 
@@ -28,17 +28,17 @@ export const test = agentTest.extend<{
     await mockAgentTurnApi(page, {
       thread_id: threadId,
       message_id: messageId,
-      workflow_id: workflowId
+      workflow_id: workflowId,
     })
 
     await bootAgentApp(page, true, {
       objectInfo,
-      settings: { 'Comfy.Graph.CanvasInfo': false }
+      settings: { 'Comfy.Graph.CanvasInfo': false },
     })
 
     await mockWorkflowPersistence(page, workflowId)
     await loadSeedIntoActiveTab(page, staleCanvasSeed)
 
     await use(socket)
-  }
+  },
 })

@@ -6,7 +6,7 @@ export const dialogContentVariants = cva({
   variants: {
     surface: {
       card: 'rounded-2xl border bg-background shadow-lg',
-      none: ''
+      none: '',
     },
     size: {
       sm: 'sm:max-w-96',
@@ -14,31 +14,31 @@ export const dialogContentVariants = cva({
       lg: 'sm:max-w-3xl',
       xl: 'sm:max-w-5xl',
       full: '',
-      fit: ''
+      fit: '',
     },
     maximized: {
       true: 'inset-2 top-2 left-2 size-auto max-h-none max-w-none sm:max-w-none',
       false:
-        'top-1/2 left-1/2 max-h-[85vh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2'
-    }
+        'top-1/2 left-1/2 max-h-[85vh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2',
+    },
   },
   compoundVariants: [
     {
       size: 'full',
       maximized: false,
-      class: 'h-[90vh] max-h-[90vh] w-[90vw] max-w-[90vw]'
+      class: 'h-[90vh] max-h-[90vh] w-[90vw] max-w-[90vw]',
     },
     {
       size: 'fit',
       maximized: false,
-      class: 'w-fit max-w-[calc(100vw-1rem)]'
-    }
+      class: 'w-fit max-w-[calc(100vw-1rem)]',
+    },
   ],
   defaultVariants: {
     surface: 'card',
     size: 'md',
-    maximized: false
-  }
+    maximized: false,
+  },
 })
 
 type DialogContentVariants = VariantProps<typeof dialogContentVariants>

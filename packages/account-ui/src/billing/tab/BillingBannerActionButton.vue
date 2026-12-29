@@ -36,7 +36,7 @@ const {
   label,
   variant,
   size,
-  loading = false
+  loading = false,
 } = defineProps<{
   href: string | null
   label: string

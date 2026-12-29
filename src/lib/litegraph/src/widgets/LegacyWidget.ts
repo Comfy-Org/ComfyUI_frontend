@@ -1,7 +1,7 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions } from './BaseWidget'
@@ -22,12 +22,12 @@ export class LegacyWidget<TWidget extends IBaseWidget = IBaseWidget>
     widget_width: number,
     y: number,
     H: number,
-    lowQuality?: boolean
+    lowQuality?: boolean,
   ): void
 
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ) {
     const H = litegraph().NODE_WIDGET_HEIGHT
     this.draw?.(ctx, this.node, options.width, this.y, H, !!options.showText)
@@ -35,7 +35,7 @@ export class LegacyWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   override onClick() {
     console.warn(
-      'Custom widget wrapper onClick was just called. Handling for third party widgets is done via LGraphCanvas - the mouse callback.'
+      'Custom widget wrapper onClick was just called. Handling for third party widgets is done via LGraphCanvas - the mouse callback.',
     )
   }
 }

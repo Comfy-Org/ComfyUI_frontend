@@ -7,14 +7,14 @@ import { endingOf } from '@/checkout/endingScreen'
 import {
   pendingOperation,
   previewOf,
-  succeededOperation
+  succeededOperation,
 } from '@/test/fakeBillingClient'
 
 const capture: CheckoutPage = {
   kind: 'capture',
   rail: { method: 'on_file' },
   reactivation: 'not_required',
-  attempt: { kind: 'idle' }
+  attempt: { kind: 'idle' },
 }
 
 describe('endingOf', () => {
@@ -28,7 +28,7 @@ describe('endingOf', () => {
     {
       name: 'money the page is still verifying',
       page: { kind: 'waiting', operation: pendingOperation('op_v') },
-      screen: undefined
+      screen: undefined,
     },
     {
       name: 'a capture the bank is still settling',
@@ -37,10 +37,10 @@ describe('endingOf', () => {
         operation: {
           ...pendingOperation('op_s'),
           authenticationState: 'processing',
-          serverPhase: 'in_progress'
-        }
+          serverPhase: 'in_progress',
+        },
       },
-      screen: { kind: 'in_progress', code: 'op_s' }
+      screen: { kind: 'in_progress', code: 'op_s' },
     },
     {
       name: 'a charge through with the plan still landing',
@@ -48,61 +48,61 @@ describe('endingOf', () => {
         kind: 'waiting',
         operation: {
           ...pendingOperation('op_r'),
-          authenticationState: 'succeeded'
-        }
+          authenticationState: 'succeeded',
+        },
       },
-      screen: { kind: 'received', code: 'op_r' }
+      screen: { kind: 'received', code: 'op_r' },
     },
     {
       name: 'an outcome the page could not confirm',
       page: { kind: 'unconfirmed', operationId: 'op_u' },
-      screen: { kind: 'unconfirmed', code: 'op_u' }
+      screen: { kind: 'unconfirmed', code: 'op_u' },
     },
     {
       name: "this page's own Pay, which names the plan",
       page: {
         kind: 'terminal',
         operation: succeededOperation('op_mine'),
-        attribution: 'started'
+        attribution: 'started',
       },
-      screen: { kind: 'success' }
+      screen: { kind: 'success' },
     },
     {
       name: "this page's own Pay, found settled after a reload or a provider's page",
       page: {
         kind: 'terminal',
         operation: succeededOperation('op_mine'),
-        attribution: 'returned'
+        attribution: 'returned',
       },
-      screen: { kind: 'success' }
+      screen: { kind: 'success' },
     },
     {
       name: "this page's own Pay settled on the spot",
       page: { kind: 'terminal', attribution: 'started' },
-      screen: { kind: 'success' }
+      screen: { kind: 'success' },
     },
     {
       name: 'money the page watched settle, card-less with its reference',
       page: {
         kind: 'terminal',
         operation: succeededOperation('op_seen'),
-        attribution: 'followed'
+        attribution: 'followed',
       },
-      screen: { kind: 'completed', code: 'op_seen' }
+      screen: { kind: 'completed', code: 'op_seen' },
     },
     {
       name: 'a payment already through on arrival',
       page: {
         kind: 'terminal',
         operation: succeededOperation('op_old'),
-        attribution: 'settled'
+        attribution: 'settled',
       },
-      screen: { kind: 'already_completed', code: 'op_old' }
+      screen: { kind: 'already_completed', code: 'op_old' },
     },
     {
       name: 'a settled payment with no operation to quote',
       page: { kind: 'terminal', attribution: 'settled' },
-      screen: { kind: 'already_completed' }
+      screen: { kind: 'already_completed' },
     },
     {
       name: 'a quote the server refused with its own code and sentence',
@@ -110,15 +110,15 @@ describe('endingOf', () => {
         kind: 'refused',
         server: {
           code: 'TRANSITION_NOT_ALLOWED',
-          message: 'the selected plan is already the current plan'
-        }
+          message: 'the selected plan is already the current plan',
+        },
       },
       screen: {
         kind: 'refused',
         code: 'TRANSITION_NOT_ALLOWED',
         copy: 'unknown',
-        serverMessage: 'the selected plan is already the current plan'
-      }
+        serverMessage: 'the selected plan is already the current plan',
+      },
     },
     {
       name: 'a quote the server refused with its own code and no sentence',
@@ -126,8 +126,8 @@ describe('endingOf', () => {
       screen: {
         kind: 'refused',
         code: 'TRANSITION_NOT_ALLOWED',
-        copy: 'unknown'
-      }
+        copy: 'unknown',
+      },
     },
     {
       name: 'a tier that is not self-serve',
@@ -135,13 +135,13 @@ describe('endingOf', () => {
       screen: {
         kind: 'refused',
         code: 'TIER_NOT_SELF_SERVE',
-        copy: 'sales_managed'
-      }
+        copy: 'sales_managed',
+      },
     },
     {
       name: 'a plan the sales team manages',
       page: { kind: 'refused', reason: 'sales_managed' },
-      screen: { kind: 'refused', code: 'SALES_MANAGED', copy: 'sales_managed' }
+      screen: { kind: 'refused', code: 'SALES_MANAGED', copy: 'sales_managed' },
     },
     {
       name: 'a sales-managed plan',
@@ -149,39 +149,39 @@ describe('endingOf', () => {
       screen: {
         kind: 'refused',
         code: 'SALES_MANAGED_PLAN',
-        copy: 'sales_managed'
-      }
+        copy: 'sales_managed',
+      },
     },
     {
       name: 'a checkout that could not load',
       page: { kind: 'unavailable', cause: 'quote', code: 'REQUEST_FAILED' },
-      screen: { kind: 'load_failed', cause: 'quote', code: 'REQUEST_FAILED' }
+      screen: { kind: 'load_failed', cause: 'quote', code: 'REQUEST_FAILED' },
     },
     {
       name: "a re-read of the workspace's payments that failed",
       page: { kind: 'unavailable', cause: 'recheck', code: 'REQUEST_FAILED' },
-      screen: { kind: 'load_failed', cause: 'recheck', code: 'REQUEST_FAILED' }
+      screen: { kind: 'load_failed', cause: 'recheck', code: 'REQUEST_FAILED' },
     },
     {
       name: 'a plan the catalog lacks',
       page: { kind: 'plan_unavailable', reason: 'retired' },
-      screen: { kind: 'plan_unavailable', code: 'PLAN_NOT_FOUND' }
+      screen: { kind: 'plan_unavailable', code: 'PLAN_NOT_FOUND' },
     },
     {
       name: 'a team link without its commit stop',
       page: { kind: 'plan_unavailable', reason: 'team_stop_missing' },
-      screen: { kind: 'plan_unavailable', code: 'CHECKOUT_LINK_INVALID' }
+      screen: { kind: 'plan_unavailable', code: 'CHECKOUT_LINK_INVALID' },
     },
     {
       name: 'a top-up link with no readable amount',
       page: { kind: 'plan_unavailable', reason: 'amount_invalid' },
-      screen: { kind: 'link_invalid', code: 'CHECKOUT_LINK_INVALID' }
+      screen: { kind: 'link_invalid', code: 'CHECKOUT_LINK_INVALID' },
     },
     {
       name: 'a link the contract cannot read',
       page: { kind: 'plan_unavailable', reason: 'unreadable' },
-      screen: { kind: 'plan_unavailable', code: 'CHECKOUT_LINK_INVALID' }
-    }
+      screen: { kind: 'plan_unavailable', code: 'CHECKOUT_LINK_INVALID' },
+    },
   ])('$name', ({ page, screen }) => {
     expect(endingOf(page)).toEqual(screen)
   })
@@ -191,7 +191,7 @@ describe('endingOf with the receipt the server reported', () => {
   const PLAN = { slug: 'pro_monthly', duration: 'MONTHLY' } as const
   const settledWith = (receipt: BillingOperationReceipt) => ({
     ...succeededOperation('op_paid'),
-    receipt
+    receipt,
   })
 
   it.for<{
@@ -206,14 +206,14 @@ describe('endingOf with the receipt the server reported', () => {
         operation: settledWith({
           amountChargedCents: 3250,
           creditsAdded: 6858,
-          plan: PLAN
+          plan: PLAN,
         }),
-        attribution: 'started'
+        attribution: 'started',
       },
       screen: {
         kind: 'success',
-        receipt: { amountChargedCents: 3250, creditsAdded: 6858, plan: PLAN }
-      }
+        receipt: { amountChargedCents: 3250, creditsAdded: 6858, plan: PLAN },
+      },
     },
     {
       name: "this page's own top-up, which bought credits and no plan",
@@ -221,64 +221,64 @@ describe('endingOf with the receipt the server reported', () => {
         kind: 'terminal',
         operation: {
           ...settledWith({ amountChargedCents: 1500, creditsAdded: 3165 }),
-          kind: 'topup'
+          kind: 'topup',
         },
-        attribution: 'started'
+        attribution: 'started',
       },
       screen: {
         kind: 'success',
         purchase: 'credits',
-        receipt: { amountChargedCents: 1500, creditsAdded: 3165 }
-      }
+        receipt: { amountChargedCents: 1500, creditsAdded: 3165 },
+      },
     },
     {
       name: 'a payment already through, with its plan and credits',
       page: {
         kind: 'terminal',
         operation: settledWith({ creditsAdded: 6858, plan: PLAN }),
-        attribution: 'settled'
+        attribution: 'settled',
       },
       screen: {
         kind: 'already_completed',
         code: 'op_paid',
-        receipt: { creditsAdded: 6858, plan: PLAN }
-      }
+        receipt: { creditsAdded: 6858, plan: PLAN },
+      },
     },
     {
       name: 'a payment the page watched settle, with its plan',
       page: {
         kind: 'terminal',
         operation: settledWith({ plan: PLAN }),
-        attribution: 'followed'
+        attribution: 'followed',
       },
-      screen: { kind: 'completed', code: 'op_paid', receipt: { plan: PLAN } }
+      screen: { kind: 'completed', code: 'op_paid', receipt: { plan: PLAN } },
     },
     {
       name: "this page's own charge whose credits are still landing",
       page: {
         kind: 'terminal',
         operation: settledWith({ amountChargedCents: 3250, plan: PLAN }),
-        attribution: 'started'
+        attribution: 'started',
       },
       screen: {
         kind: 'received',
         code: 'op_paid',
-        receipt: { amountChargedCents: 3250, plan: PLAN }
-      }
+        receipt: { amountChargedCents: 3250, plan: PLAN },
+      },
     },
     {
       name: 'a charge already through whose credits are still landing',
       page: {
         kind: 'terminal',
         operation: settledWith({ amountChargedCents: 1500 }),
-        attribution: 'settled'
+        attribution: 'settled',
       },
       screen: {
         kind: 'received',
         code: 'op_paid',
-        receipt: { amountChargedCents: 1500 }
-      }
-    }
+        receipt: { amountChargedCents: 1500 },
+      },
+    },
   ])('$name', ({ page, screen }) => {
     expect(endingOf(page)).toEqual(screen)
   })
@@ -289,7 +289,7 @@ describe('endingOf with the quote its own Pay was priced on', () => {
   const STANDARD = {
     ...PRO,
     slug: 'standard_monthly',
-    tier: 'STANDARD'
+    tier: 'STANDARD',
   } as const
   const downgrade = previewOf({
     transition_type: 'downgrade',
@@ -297,20 +297,20 @@ describe('endingOf with the quote its own Pay was priced on', () => {
     effective_at: '2026-11-04T00:00:00.000Z',
     cost_today_cents: 0,
     new_plan: STANDARD,
-    current_plan: { ...PRO, tier: 'PRO' }
+    current_plan: { ...PRO, tier: 'PRO' },
   })
   const SCHEDULED: EndingScreen = {
     kind: 'scheduled',
     change: {
       plan: { tier: 'STANDARD', duration: 'MONTHLY' },
-      effectiveAt: '2026-11-04T00:00:00.000Z'
+      effectiveAt: '2026-11-04T00:00:00.000Z',
     },
-    kept: { tier: 'PRO', duration: 'MONTHLY' }
+    kept: { tier: 'PRO', duration: 'MONTHLY' },
   }
   const SUCCESS: EndingScreen = { kind: 'success' }
   const withCredits = {
     ...succeededOperation('op_mine'),
-    receipt: { creditsAdded: 6900 }
+    receipt: { creditsAdded: 6900 },
   }
 
   it.for<{
@@ -323,40 +323,40 @@ describe('endingOf with the quote its own Pay was priced on', () => {
       name: 'a change scheduled for later, settled on the spot',
       page: { kind: 'terminal', attribution: 'started' },
       quoted: downgrade,
-      screen: SCHEDULED
+      screen: SCHEDULED,
     },
     {
       name: 'a change scheduled for later, settled through its operation',
       page: {
         kind: 'terminal',
         operation: withCredits,
-        attribution: 'started'
+        attribution: 'started',
       },
       quoted: downgrade,
-      screen: SCHEDULED
+      screen: SCHEDULED,
     },
     {
       name: 'a change that takes effect today',
       page: { kind: 'terminal', attribution: 'started' },
       quoted: { ...downgrade, is_immediate: true },
-      screen: SUCCESS
+      screen: SUCCESS,
     },
     {
       name: 'a later quote naming no plan to keep',
       page: { kind: 'terminal', attribution: 'started' },
       quoted: { ...downgrade, current_plan: undefined },
-      screen: SUCCESS
+      screen: SUCCESS,
     },
     {
       name: 'a Pay that settled after the quote it was priced on went away',
       page: {
         kind: 'terminal',
         operation: succeededOperation('op_mine'),
-        attribution: 'returned'
+        attribution: 'returned',
       },
       quoted: downgrade,
-      screen: SUCCESS
-    }
+      screen: SUCCESS,
+    },
   ])('$name', ({ page, quoted, screen }) => {
     expect(endingOf({ ...page, quote: quoted })).toEqual(screen)
   })

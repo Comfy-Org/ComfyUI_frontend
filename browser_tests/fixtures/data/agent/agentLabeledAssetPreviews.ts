@@ -1,7 +1,7 @@
 import type {
   AgentMessage,
   AgentRunMode,
-  AgentThreadListResponse
+  AgentThreadListResponse,
 } from '@comfyorg/ingest-types'
 
 export const LABELED_ASSETS_THREAD_ID = '7a6f3d12-8b9c-4e5a-a1b2-c3d4e5f60718'
@@ -23,7 +23,7 @@ const LABELED_ASSETS_USER_PROMPT =
 
 export const LABELED_ASSETS_RUN_MODE: AgentRunMode = {
   mode: 'ask_approval',
-  credit_limit: null
+  credit_limit: null,
 }
 
 function buildThreadMessages(assistantText: string): AgentMessage[] {
@@ -35,7 +35,7 @@ function buildThreadMessages(assistantText: string): AgentMessage[] {
       seq: 1,
       role: 'user',
       status: 'complete',
-      content: { text: LABELED_ASSETS_USER_PROMPT }
+      content: { text: LABELED_ASSETS_USER_PROMPT },
     },
     {
       id: TURN_ID,
@@ -44,8 +44,8 @@ function buildThreadMessages(assistantText: string): AgentMessage[] {
       seq: 2,
       role: 'assistant',
       status: 'complete',
-      content: { text: assistantText }
-    }
+      content: { text: assistantText },
+    },
   ]
 }
 
@@ -57,8 +57,8 @@ export const LABELED_ASSETS_MESSAGES: AgentMessage[] = buildThreadMessages(
     '',
     `Image: ${viewUrl(LABELED_IMAGE_FILENAME)}`,
     '',
-    `See the result here: ${viewUrl(PROSE_IMAGE_FILENAME)} and tell me what you think.`
-  ].join('\n')
+    `See the result here: ${viewUrl(PROSE_IMAGE_FILENAME)} and tell me what you think.`,
+  ].join('\n'),
 )
 
 export const SINGLE_NEWLINE_ASSETS_MESSAGES: AgentMessage[] =
@@ -66,8 +66,8 @@ export const SINGLE_NEWLINE_ASSETS_MESSAGES: AgentMessage[] =
     [
       `${SINGLE_NEWLINE_INTRO}\nVideo: ${viewUrl(LABELED_VIDEO_FILENAME)}`,
       '',
-      `Reference image:\n${viewUrl(PROSE_IMAGE_FILENAME)}`
-    ].join('\n')
+      `Reference image:\n${viewUrl(PROSE_IMAGE_FILENAME)}`,
+    ].join('\n'),
   )
 
 export const LABELED_ASSETS_THREADS: AgentThreadListResponse = {
@@ -81,8 +81,8 @@ export const LABELED_ASSETS_THREADS: AgentThreadListResponse = {
       message_count: LABELED_ASSETS_MESSAGES.length,
       created_at: SAVED_AT,
       updated_at: SAVED_AT,
-      last_message_at: SAVED_AT
-    }
+      last_message_at: SAVED_AT,
+    },
   ],
-  pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+  pagination: { offset: 0, limit: 100, total: 1, has_more: false },
 }

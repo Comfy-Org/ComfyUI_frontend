@@ -18,17 +18,17 @@ const workflowSchema = z.object({
           z.object({
             name: z.string().optional(),
             uses: z.string().optional(),
-            with: z.record(z.string(), z.unknown()).optional()
-          })
+            with: z.record(z.string(), z.unknown()).optional(),
+          }),
         )
-        .optional()
-    })
-  )
+        .optional(),
+    }),
+  ),
 })
 
 function workflow(file: string) {
   return workflowSchema.parse(
-    parse(readFileSync(`.github/workflows/${file}`, 'utf8'))
+    parse(readFileSync(`.github/workflows/${file}`, 'utf8')),
   )
 }
 
@@ -40,7 +40,7 @@ if (!shouldRun) throw new Error('ci-ecosystem-matrix lost changes.should-run')
 
 function createPullRequestStep() {
   const found = bump.jobs['update-pins'].steps?.find((candidate) =>
-    candidate.uses?.startsWith('peter-evans/create-pull-request@')
+    candidate.uses?.startsWith('peter-evans/create-pull-request@'),
   )
   if (!found) throw new Error('update-corpus-pins lost its PR step')
   return found
@@ -58,7 +58,7 @@ function run(expression: string, context: object): unknown {
   return runInNewContext(javascript, {
     ...context,
     startsWith: (haystack: unknown, needle: unknown) =>
-      String(haystack ?? '').startsWith(String(needle ?? ''))
+      String(haystack ?? '').startsWith(String(needle ?? '')),
   })
 }
 
@@ -79,7 +79,7 @@ function context({
   headRef = 'feature/some-change',
   headRepo = REPOSITORY,
   changedFiles = 1,
-  source = 'true'
+  source = 'true',
 }: Candidate) {
   return {
     github: {
@@ -91,12 +91,12 @@ function context({
           ? {
               pull_request: {
                 head: { repo: { full_name: headRepo } },
-                changed_files: changedFiles
-              }
+                changed_files: changedFiles,
+              },
             }
-          : {}
+          : {},
     },
-    steps: { changes: { outputs: { 'should-run-source': source } } }
+    steps: { changes: { outputs: { 'should-run-source': source } } },
   }
 }
 
@@ -108,27 +108,27 @@ describe('ecosystem matrix candidate eligibility', () => {
     [
       'a corpus bump whose diff is also huge',
       { ...corpusBump, changedFiles: 4000, source: 'false' },
-      true
+      true,
     ],
     ['a release version bump PR', { headRef: 'version-bump-1.42.0' }, true],
     ['an ordinary feature PR', { headRef: 'feature/some-change' }, false],
     [
       'a corpus-named branch from a fork',
       { ...corpusBump, headRepo: 'someone/ComfyUI_frontend' },
-      false
+      false,
     ],
     [
       'a corpus-named branch touching only docs',
       { ...corpusBump, source: 'false' },
-      false
+      false,
     ],
     ['a push to main', { event: 'push' }, true],
-    ['a manual dispatch', { event: 'workflow_dispatch' }, true]
+    ['a manual dispatch', { event: 'workflow_dispatch' }, true],
   ] satisfies [string, Candidate, boolean][])(
     '%s',
     ([, candidate, expected]) => {
       expect(evaluate(shouldRun, context(candidate))).toBe(expected)
-    }
+    },
   )
 
   it('goes ineligible if the corpus clause is removed', () => {
@@ -138,7 +138,7 @@ describe('ecosystem matrix candidate eligibility', () => {
     const withoutClause = shouldRun.replace(clause, '')
     expect(evaluate(withoutClause, context(corpusBump))).toBe(false)
     expect(
-      evaluate(withoutClause, context({ headRef: 'version-bump-1.42.0' }))
+      evaluate(withoutClause, context({ headRef: 'version-bump-1.42.0' })),
     ).toBe(true)
   })
 })
@@ -147,7 +147,7 @@ describe('ecosystem matrix shard budget', () => {
   it.for([
     ['an ordinary run', {}, 20],
     ['a manual dispatch without the census', { registry_forms: false }, 20],
-    ['a manual registry-forms census', { registry_forms: true }, 120]
+    ['a manual registry-forms census', { registry_forms: true }, 120],
   ] satisfies [string, object, number][])(
     'budgets the pack shards for %s',
     ([, inputs, minutes]) => {
@@ -155,14 +155,14 @@ describe('ecosystem matrix shard budget', () => {
         .string()
         .parse(matrix.jobs['ecosystem-matrix']['timeout-minutes'])
       expect(run(budget, { inputs })).toBe(minutes)
-    }
+    },
   )
 })
 
 describe('corpus pin bump PR creation', () => {
   it('opens the PR with PR_GH_TOKEN', () => {
     expect(createPullRequestStep().with?.['token']).toBe(
-      '${{ secrets.PR_GH_TOKEN }}'
+      '${{ secrets.PR_GH_TOKEN }}',
     )
   })
 })

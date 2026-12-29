@@ -1,15 +1,14 @@
 <script setup lang="ts" generic="T extends AcceptableInputValue = string">
+import { cn } from '@comfyorg/tailwind-utils'
 import { onClickOutside, useCurrentElement } from '@vueuse/core'
 import type {
   AcceptableInputValue,
   TagsInputRootEmits,
-  TagsInputRootProps
+  TagsInputRootProps,
 } from 'reka-ui'
 import { TagsInputRoot, useForwardPropsEmits } from 'reka-ui'
 import { computed, nextTick, provide, ref } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { tagsInputFocusKey, tagsInputIsEditingKey } from './tagsInputContext'
 import type { FocusCallback } from './tagsInputContext'
@@ -41,7 +40,7 @@ const internalDisabled = computed(() => disabled || !isEditingEnabled.value)
 
 const delegatedProps = computed(() => ({
   ...restProps,
-  disabled: internalDisabled.value
+  disabled: internalDisabled.value,
 }))
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
@@ -70,7 +69,7 @@ onClickOutside(rootEl, () => {
         'group relative flex flex-wrap items-center gap-2 rounded-lg bg-transparent p-2 text-xs text-foreground',
         !internalDisabled && 'focus-within:bg-muted hover:bg-muted',
         !disabled && !isEditingEnabled && 'cursor-pointer',
-        className
+        className,
       )
     "
     @click="enableEditing"

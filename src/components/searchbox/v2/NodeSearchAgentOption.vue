@@ -18,16 +18,15 @@
 
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
-
 import { computed } from 'vue'
 
 import {
   nodeSearchRowKeys,
-  useCanInstallNodePacks
+  useCanInstallNodePacks,
 } from '@/components/searchbox/nodeSearchAgentContext'
 
 const canInstallPacks = useCanInstallNodePacks()
 const askKeys = computed(() =>
-  nodeSearchRowKeys({ canInstallPacks: canInstallPacks.value })
+  nodeSearchRowKeys({ canInstallPacks: canInstallPacks.value }),
 )
 </script>

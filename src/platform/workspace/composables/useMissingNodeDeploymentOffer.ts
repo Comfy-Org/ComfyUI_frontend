@@ -4,11 +4,12 @@ import { useI18n } from 'vue-i18n'
 
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'
+import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import {
   switchToDeployment,
-  useDeploymentSwitchGuard
+  useDeploymentSwitchGuard,
 } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
-import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 interface DeploymentChoice {
@@ -33,7 +34,7 @@ export function useMissingNodeDeploymentOffer() {
 
   function eachCheckedAndLacking() {
     return [null, ...deployments.value.map((d) => d.deployment_id)].every(
-      (id) => markFor(id)?.kind === 'missing'
+      (id) => markFor(id)?.kind === 'missing',
     )
   }
 
@@ -49,17 +50,18 @@ export function useMissingNodeDeploymentOffer() {
         .filter((deployment) => deployment.status === 'ready')
         .map((deployment) => ({
           deploymentId: deployment.deployment_id,
-          label: deploymentFullLabel(deployment)
-        }))
+          label: deploymentFullLabel(deployment),
+        })),
     ].filter(
       (choice) =>
         runIt.includes(choice.deploymentId) &&
-        choice.deploymentId !== pickedDeploymentId.value
+        choice.deploymentId !== pickedDeploymentId.value,
     )
     return choices.length > 0 ? { kind: 'choices', choices } : null
   })
 
   function choose(deploymentId: string | null) {
+    trackDeploymentSwitchClicked('issues_panel', deploymentId)
     return switchToDeployment(deploymentId, targetLabel(deploymentId))
   }
 
@@ -67,6 +69,6 @@ export function useMissingNodeDeploymentOffer() {
     offer,
     choose,
     isSwitching,
-    openSwitcher: pickStore.requestSwitcherOpen
+    openSwitcher: pickStore.requestSwitcherOpen,
   }
 }

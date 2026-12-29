@@ -1,6 +1,6 @@
 import type {
   ExecutionError,
-  PromptEvent
+  PromptEvent,
 } from '@e2e/fixtures/customNode/runResult'
 
 export interface RawPromptEvent {
@@ -19,12 +19,12 @@ export interface RawPromptEvent {
 const TERMINAL_EVENT_TYPES = new Set([
   'execution_success',
   'execution_error',
-  'execution_interrupted'
+  'execution_interrupted',
 ])
 
 export function eventsForPrompt(
   events: readonly RawPromptEvent[],
-  promptId: string
+  promptId: string,
 ): RawPromptEvent[] {
   const scoped: RawPromptEvent[] = []
   let active = false
@@ -57,7 +57,7 @@ export function toPromptEvent(raw: RawPromptEvent): PromptEvent {
       exceptionType: raw.exception_type,
       nodeId: raw.node_id,
       nodeType: raw.node_type,
-      traceback: raw.traceback
+      traceback: raw.traceback,
     }
     return { type: raw.type, error }
   }

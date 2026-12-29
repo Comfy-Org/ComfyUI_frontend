@@ -154,7 +154,7 @@
             :class="
               cn(
                 'sticky -top-px z-10 grid h-10 items-center gap-2 border-b bg-background px-2 text-sm text-muted-foreground',
-                rowGridClass
+                rowGridClass,
               )
             "
           >
@@ -220,7 +220,7 @@
               :class="
                 cn(
                   'grid h-10 items-center gap-2 border-b border-secondary px-2 last:border-b-0 hover:bg-secondary/40',
-                  rowGridClass
+                  rowGridClass,
                 )
               "
             >
@@ -237,7 +237,7 @@
                       cn(
                         'text-muted-foreground transition-transform',
                         'icon-[lucide--chevron-down]',
-                        !isProviderExpanded(provider) && '-rotate-90'
+                        !isProviderExpanded(provider) && '-rotate-90',
                       )
                     "
                     aria-hidden="true"
@@ -250,9 +250,9 @@
                       :class="
                         cn(
                           getProviderIcon(
-                            provider.nodeCategories[0] ?? provider.displayName
+                            provider.nodeCategories[0] ?? provider.displayName,
                           ),
-                          'size-3'
+                          'size-3',
                         )
                       "
                     />
@@ -271,13 +271,13 @@
                         'workspacePanel.partnerNodes.matchedModelCount',
                         {
                           matched: provider.nodes.length,
-                          total: provider.totalModelCount
+                          total: provider.totalModelCount,
                         },
-                        provider.nodes.length
+                        provider.nodes.length,
                       )
                     : $t(
                         'workspacePanel.partnerNodes.modelCount',
-                        provider.nodes.length
+                        provider.nodes.length,
                       )
                 }}
               </span>
@@ -291,7 +291,7 @@
                   :disabled="isSaving || !canEditPolicy"
                   :aria-label="
                     $t('workspacePanel.partnerNodes.toggleProvider', {
-                      provider: provider.displayName
+                      provider: provider.displayName,
                     })
                   "
                   class="transition-transform active:scale-90"
@@ -307,7 +307,7 @@
               :class="
                 cn(
                   'grid h-10 items-center gap-2 border-b border-secondary px-2 text-sm last:border-b-0',
-                  rowGridClass
+                  rowGridClass,
                 )
               "
             >
@@ -352,26 +352,25 @@
 
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
-import { productLink } from '@/platform/links/productLink'
-import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
+import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import Switch from '@comfyorg/design-system/switch/Switch'
+import { cn } from '@comfyorg/tailwind-utils'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import Button from '@comfyorg/design-system/button/Button'
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import Switch from '@comfyorg/design-system/switch/Switch'
+import { productLink } from '@/platform/links/productLink'
+import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { getProviderIcon, getProviderName } from '@/utils/categoryUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { handlePanelScroll } = useSettingsHeaderCollapse()
 
@@ -384,7 +383,7 @@ const {
   setAllProvidersEnabled,
   setEnforcementEnabled,
   setProviderEnabled,
-  setProvidersEnabled
+  setProvidersEnabled,
 } = governanceStore
 const nodeDefStore = useNodeDefStore()
 const { nodeDefsByName } = storeToRefs(nodeDefStore)
@@ -404,10 +403,10 @@ const sortDirection = ref<SortDirection>('ascending')
 
 const isRestricted = computed(() => policy.value?.enforcementEnabled === true)
 const isPolicyLoaded = computed(
-  () => status.value === 'configured' || status.value === 'unconfigured'
+  () => status.value === 'configured' || status.value === 'unconfigured',
 )
 const isGated = computed(
-  () => status.value === 'ineligible' && providers.value.length > 0
+  () => status.value === 'ineligible' && providers.value.length > 0,
 )
 const isReadOnly = computed(() => workspaceRole.value !== 'owner')
 const canEditPolicy = computed(() => !isReadOnly.value && isPolicyLoaded.value)
@@ -423,27 +422,27 @@ const providerRows = computed(() =>
         .filter(
           (nodeDef) =>
             nodeDef.api_node &&
-            provider.nodeCategories.includes(getProviderName(nodeDef.category))
+            provider.nodeCategories.includes(getProviderName(nodeDef.category)),
         )
         .map((nodeDef) => ({
           id: nodeDef.name,
-          name: nodeDef.display_name || nodeDef.name
+          name: nodeDef.display_name || nodeDef.name,
         }))
         .sort((a, b) => a.name.localeCompare(b.name))
 
       return {
         ...provider,
         enabled: isProviderEnabled(provider.id),
-        nodes
+        nodes,
       }
-    })
+    }),
 )
 
 const enabledModelCount = computed(() =>
   providerRows.value.reduce(
     (total, { enabled, nodes }) => total + (enabled ? nodes.length : 0),
-    0
-  )
+    0,
+  ),
 )
 
 type FilteredProvider = (typeof providerRows)['value'][number] & {
@@ -460,7 +459,7 @@ const filteredProviders = computed<FilteredProvider[]>(() => {
     }
 
     const nodes = provider.nodes.filter(({ name }) =>
-      name.toLocaleLowerCase().includes(query)
+      name.toLocaleLowerCase().includes(query),
     )
     return nodes.length > 0
       ? [{ ...provider, nodes, totalModelCount: provider.nodes.length }]
@@ -479,7 +478,7 @@ const bulkMenuEntries = computed<MenuItem[]>(() => {
         ? t('workspacePanel.partnerNodes.disableMatchingCount', rows.length)
         : t('workspacePanel.partnerNodes.disableAllCount', rows.length),
       disabled: locked || rows.every(({ enabled }) => !enabled),
-      command: () => handleBulkDisable(providerIds)
+      command: () => handleBulkDisable(providerIds),
     },
     {
       label: isSearching.value
@@ -487,8 +486,8 @@ const bulkMenuEntries = computed<MenuItem[]>(() => {
         : t('workspacePanel.partnerNodes.enableAllCount', rows.length),
       disabled: locked || rows.every(({ enabled }) => enabled),
       command: () =>
-        void performSave(() => setProvidersEnabled(providerIds, true))
-    }
+        void performSave(() => setProvidersEnabled(providerIds, true)),
+    },
   ]
 })
 
@@ -503,7 +502,7 @@ const sortedProviders = computed(() =>
     const directedResult =
       sortDirection.value === 'ascending' ? result : -result
     return directedResult || a.displayName.localeCompare(b.displayName)
-  })
+  }),
 )
 
 function sortBy(field: SortField) {
@@ -524,7 +523,7 @@ function sortIcon(field: SortField) {
       : 'icon-[lucide--arrow-up-down]',
     sortField.value === field &&
       sortDirection.value === 'descending' &&
-      'rotate-180'
+      'rotate-180',
   )
 }
 
@@ -591,8 +590,8 @@ function confirmDisableAll() {
         }
         await performSave(() => setAllProvidersEnabled(false))
         dialogStore.closeDialog(dialog)
-      }
-    }
+      },
+    },
   })
 }
 
@@ -610,17 +609,17 @@ function requestAccessModeToggle() {
 function openEnterprisePage() {
   window.open(
     productLink('https://comfy.org/cloud/enterprise/', 'partner_node_access'),
-    '_blank'
+    '_blank',
   )
 }
 
 function confirmEnterpriseUpsell() {
   const dialog = showConfirmDialog({
     headerProps: {
-      title: t('workspacePanel.partnerNodes.gatedDialogTitle')
+      title: t('workspacePanel.partnerNodes.gatedDialogTitle'),
     },
     props: {
-      promptText: t('workspacePanel.partnerNodes.gatedDialogMessage')
+      promptText: t('workspacePanel.partnerNodes.gatedDialogMessage'),
     },
     footerProps: {
       cancelText: t('workspacePanel.partnerNodes.notNow'),
@@ -630,14 +629,14 @@ function confirmEnterpriseUpsell() {
       onConfirm: () => {
         openEnterprisePage()
         dialogStore.closeDialog(dialog)
-      }
-    }
+      },
+    },
   })
 }
 
 function confirmAccessModeChange(
   enabled: boolean,
-  action: () => Promise<void>
+  action: () => Promise<void>,
 ) {
   const canConfirm = createPolicyConfirmationGuard()
   if (!canConfirm) return
@@ -645,12 +644,12 @@ function confirmAccessModeChange(
   const key = enabled ? 'restrictAccess' : 'allowAllAccess'
   const dialog = showConfirmDialog({
     headerProps: {
-      title: t(`workspacePanel.partnerNodes.${key}Title`)
+      title: t(`workspacePanel.partnerNodes.${key}Title`),
     },
     props: {
       promptText: `${t(`workspacePanel.partnerNodes.${key}Message`)} ${t(
-        `workspacePanel.partnerNodes.${key}Hint`
-      )}`
+        `workspacePanel.partnerNodes.${key}Hint`,
+      )}`,
     },
     footerProps: {
       cancelText: t('g.cancel'),
@@ -665,8 +664,8 @@ function confirmAccessModeChange(
         }
         await performSave(action)
         dialogStore.closeDialog(dialog)
-      }
-    }
+      },
+    },
   })
 }
 </script>

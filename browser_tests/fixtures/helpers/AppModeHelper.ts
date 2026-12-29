@@ -1,11 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
-import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
-import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
-import { TestIds } from '@e2e/fixtures/selectors'
-
 import { OutputHistoryComponent } from '@e2e/fixtures/components/OutputHistory'
 import { WorkflowActionsDropdown } from '@e2e/fixtures/components/WorkflowActionsDropdown'
 import { AppModeWidgetHelper } from '@e2e/fixtures/helpers/AppModeWidgetHelper'
@@ -13,7 +7,11 @@ import { BuilderFooterHelper } from '@e2e/fixtures/helpers/BuilderFooterHelper'
 import { BuilderSaveAsHelper } from '@e2e/fixtures/helpers/BuilderSaveAsHelper'
 import { BuilderSelectHelper } from '@e2e/fixtures/helpers/BuilderSelectHelper'
 import { BuilderStepsHelper } from '@e2e/fixtures/helpers/BuilderStepsHelper'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import { MobileAppHelper } from '@e2e/fixtures/helpers/MobileAppHelper'
+import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly workflow: WorkflowHelper
@@ -68,29 +66,29 @@ export class AppModeHelper {
     this.workflowActions = new WorkflowActionsDropdown(comfyPage.page)
 
     this.connectOutputPopover = this.page.getByTestId(
-      TestIds.builder.connectOutputPopover
+      TestIds.builder.connectOutputPopover,
     )
     this.connectOutputSwitchButton = this.page.getByTestId(
-      TestIds.builder.connectOutputSwitch
+      TestIds.builder.connectOutputSwitch,
     )
     this.emptyWorkflowDialog = this.page.getByTestId(
-      TestIds.builder.emptyWorkflowDialog
+      TestIds.builder.emptyWorkflowDialog,
     )
     this.emptyWorkflowBackButton = this.page.getByTestId(
-      TestIds.builder.emptyWorkflowBack
+      TestIds.builder.emptyWorkflowBack,
     )
     this.emptyWorkflowLoadTemplateButton = this.page.getByTestId(
-      TestIds.builder.emptyWorkflowLoadTemplate
+      TestIds.builder.emptyWorkflowLoadTemplate,
     )
     this.outputPlaceholder = this.page.getByTestId(
-      TestIds.builder.outputPlaceholder
+      TestIds.builder.outputPlaceholder,
     )
     this.linearWidgets = this.page.getByTestId(TestIds.linear.widgetContainer)
     this.validationWarning = this.page.getByTestId(
-      TestIds.linear.validationWarning
+      TestIds.linear.validationWarning,
     )
     this.viewErrorsInGraphButton = this.validationWarning.getByTestId(
-      TestIds.linear.viewErrorsInGraph
+      TestIds.linear.viewErrorsInGraph,
     )
     this.imagePickerPopover = this.page
       .getByRole('dialog')
@@ -101,33 +99,33 @@ export class AppModeHelper {
       .getByRole('button', { name: /run/i })
     this.welcome = this.page.getByTestId(TestIds.appMode.welcome)
     this.emptyWorkflowText = this.page.getByTestId(
-      TestIds.appMode.emptyWorkflow
+      TestIds.appMode.emptyWorkflow,
     )
     this.buildAppButton = this.page.getByTestId(TestIds.appMode.buildApp)
     this.backToWorkflowButton = this.page.getByTestId(
-      TestIds.appMode.backToWorkflow
+      TestIds.appMode.backToWorkflow,
     )
     this.loadTemplateButton = this.page.getByTestId(
-      TestIds.appMode.loadTemplate
+      TestIds.appMode.loadTemplate,
     )
     this.cancelRunButton = this.page.getByTestId(
-      TestIds.outputHistory.cancelRun
+      TestIds.outputHistory.cancelRun,
     )
     this.arrangePreview = this.page.getByTestId(TestIds.appMode.arrangePreview)
     this.arrangeNoOutputs = this.page.getByTestId(
-      TestIds.appMode.arrangeNoOutputs
+      TestIds.appMode.arrangeNoOutputs,
     )
     this.arrangeSwitchToOutputsButton = this.page.getByTestId(
-      TestIds.appMode.arrangeSwitchToOutputs
+      TestIds.appMode.arrangeSwitchToOutputs,
     )
     this.vueNodeSwitchPopup = this.page.getByTestId(
-      TestIds.appMode.vueNodeSwitchPopup
+      TestIds.appMode.vueNodeSwitchPopup,
     )
     this.vueNodeSwitchDismissButton = this.page.getByTestId(
-      TestIds.appMode.vueNodeSwitchDismiss
+      TestIds.appMode.vueNodeSwitchDismiss,
     )
     this.vueNodeSwitchDontShowAgainCheckbox = this.page.getByTestId(
-      TestIds.appMode.vueNodeSwitchDontShowAgain
+      TestIds.appMode.vueNodeSwitchDontShowAgain,
     )
     this.centerPanel = this.page.getByTestId(TestIds.linear.centerPanel)
     this.rightPanelResizeHandle = this.page
@@ -174,7 +172,7 @@ export class AppModeHelper {
       const outputNodeIds = graph.nodes
         .filter(
           (n: { type?: string }) =>
-            n.type === 'SaveImage' || n.type === 'PreviewImage'
+            n.type === 'SaveImage' || n.type === 'PreviewImage',
         )
         .map((n: { id: number | string }) => String(n.id))
 
@@ -185,7 +183,7 @@ export class AppModeHelper {
       await window.app!.loadGraphData(
         workflow as unknown as Parameters<
           NonNullable<typeof window.app>['loadGraphData']
-        >[0]
+        >[0],
       )
     }, inputs)
     await this.comfyPage.nextFrame()

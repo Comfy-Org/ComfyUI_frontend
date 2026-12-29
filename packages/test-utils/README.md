@@ -20,7 +20,7 @@ before each test.
 ```ts
 respondToFetch(TOKEN_URL, () => Response.json(token))
 respondToFetch(TOKEN_URL, () => Promise.reject(new TypeError('offline')), {
-  times: 1
+  times: 1,
 })
 
 await store.refresh()

@@ -1,23 +1,24 @@
 import fs from 'fs'
 import path from 'path'
+
 import { describe, expect, it } from 'vitest'
 
 import {
   EXPECTED_PROMPT_NAN_COERCED,
   mockFileReaderAbort,
   mockFileReaderError,
-  mockFileReaderResult
+  mockFileReaderResult,
 } from './__fixtures__/helpers'
 import { getDataFromJSON } from './json'
 
 const nanFixturePath = path.resolve(
   __dirname,
-  '__fixtures__/with_nan_metadata.json'
+  '__fixtures__/with_nan_metadata.json',
 )
 
 function jsonFile(content: object): File {
   return new File([JSON.stringify(content)], 'test.json', {
-    type: 'application/json'
+    type: 'application/json',
   })
 }
 
@@ -25,7 +26,7 @@ describe('getDataFromJSON', () => {
   it('detects API-format workflows by class_type on every value', async () => {
     const apiData = {
       '1': { class_type: 'KSampler', inputs: {} },
-      '2': { class_type: 'EmptyLatentImage', inputs: {} }
+      '2': { class_type: 'EmptyLatentImage', inputs: {} },
     }
 
     const result = await getDataFromJSON(jsonFile(apiData))
@@ -60,7 +61,7 @@ describe('getDataFromJSON', () => {
 
   it('returns undefined for non-JSON content', async () => {
     const file = new File(['not valid json'], 'bad.json', {
-      type: 'application/json'
+      type: 'application/json',
     })
 
     const result = await getDataFromJSON(file)

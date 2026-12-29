@@ -4,14 +4,14 @@ import type {
   CheckoutEntrySource,
   CheckoutJourneyArm,
   CheckoutJourneyContext,
-  CheckoutUiMode
+  CheckoutUiMode,
 } from '@comfyorg/account-core/billing'
 import {
   isBillingSource,
-  isContractIdentifier
+  isContractIdentifier,
 } from '@comfyorg/billing-contract'
-
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { paymentIntentSourceForJourneyEntry } from '@/platform/billing/utils/paymentIntentSource'
 
@@ -20,8 +20,8 @@ import { paymentIntentSourceForJourneyEntry } from '@/platform/billing/utils/pay
  * durable resume metadata, shared by the subscription and top-up rails and
  * by both rollout arms. The journey identity and its server-assigned arm are
  * captured once at entry and preserved across reload; a later flag refresh
- * changes observed behaviour but never the frozen assignment. See
- * ADR-AUTH-BILLING-0014 for the rail-neutral attempt context this extends.
+ * changes observed behavior but never the frozen assignment. See
+ * ADR-AUTH-BILLING-billing-attempt-context-and-workspace-scope for the rail-neutral attempt context this extends.
  */
 
 const CHECKOUT_JOURNEY_MAX_AGE_MS = 24 * 60 * 60 * 1000
@@ -33,7 +33,7 @@ const ENTRY_FLOWS = {
   paid_upgrade: true,
   topup: true,
   other: true,
-  unknown: true
+  unknown: true,
 } satisfies Record<CheckoutEntryFlow, true>
 const ENTRY_SOURCES = {
   pricing: true,
@@ -42,12 +42,12 @@ const ENTRY_SOURCES = {
   settings_billing: true,
   other: true,
   unknown: true,
-  agent_paywall: true
+  agent_paywall: true,
 } satisfies Record<CheckoutEntrySource, true>
 
 function isAllowlisted<T extends string>(
   allowlist: Record<T, true>,
-  value: unknown
+  value: unknown,
 ): value is T {
   return typeof value === 'string' && Object.hasOwn(allowlist, value)
 }
@@ -63,11 +63,11 @@ function toEntrySource(value: unknown): CheckoutEntrySource {
 const PAYMENT_INTENT_ENTRY_SOURCES: Partial<
   Record<PaymentIntentSource, CheckoutEntrySource>
 > = {
-  agent_paywall: 'agent_paywall'
+  agent_paywall: 'agent_paywall',
 }
 
 function isMappedPaymentIntentSource(
-  value: string
+  value: string,
 ): value is keyof typeof PAYMENT_INTENT_ENTRY_SOURCES {
   return Object.hasOwn(PAYMENT_INTENT_ENTRY_SOURCES, value)
 }
@@ -85,7 +85,7 @@ function isMappedPaymentIntentSource(
  */
 export function resolveEntrySource(
   paymentIntentSource: string | undefined,
-  fallback: CheckoutEntrySource
+  fallback: CheckoutEntrySource,
 ): CheckoutEntrySource {
   if (paymentIntentSource === undefined) return fallback
   if (!isMappedPaymentIntentSource(paymentIntentSource)) return fallback
@@ -156,7 +156,7 @@ export type ResolveCheckoutJourneyResult =
  * assignment cannot masquerade as a resolved control arm downstream.
  */
 export function resolveCheckoutAssignment(
-  serverFeatures: Record<string, unknown>
+  serverFeatures: Record<string, unknown>,
 ): CheckoutAssignment {
   if (!Object.hasOwn(serverFeatures, EMBEDDED_CHECKOUT_FLAG_KEY)) {
     return { status: 'unavailable' }
@@ -167,13 +167,13 @@ export function resolveCheckoutAssignment(
     arm:
       serverFeatures[EMBEDDED_CHECKOUT_FLAG_KEY] === true
         ? 'treatment'
-        : 'control'
+        : 'control',
   }
 }
 
 export function createCheckoutJourneyRecord(
   input: StartCheckoutJourneyInput,
-  now: number
+  now: number,
 ): CheckoutJourneyRecord {
   return {
     journey_id: createJourneyId(),
@@ -184,19 +184,19 @@ export function createCheckoutJourneyRecord(
     entry_flow: input.entryFlow,
     entry_source: input.entrySource,
     ...(input.paymentIntentSource !== undefined && {
-      payment_intent_source: input.paymentIntentSource
+      payment_intent_source: input.paymentIntentSource,
     }),
     ...(input.intent !== undefined && { intent: input.intent }),
     assignment_status: input.assignment.status,
     ...(input.assignment.status === 'resolved' && {
-      assigned_arm: input.assignment.arm
+      assigned_arm: input.assignment.arm,
     }),
-    ...(input.uiMode !== undefined && { ui_mode: input.uiMode })
+    ...(input.uiMode !== undefined && { ui_mode: input.uiMode }),
   }
 }
 
 export function toCheckoutJourneyContext(
-  record: CheckoutJourneyRecord
+  record: CheckoutJourneyRecord,
 ): CheckoutJourneyContext {
   const base = {
     checkout_journey_id: record.journey_id,
@@ -205,8 +205,8 @@ export function toCheckoutJourneyContext(
     entry_source: record.entry_source,
     ...(record.ui_mode !== undefined && { ui_mode: record.ui_mode }),
     ...(record.billing_op_id !== undefined && {
-      billing_op_id: record.billing_op_id
-    })
+      billing_op_id: record.billing_op_id,
+    }),
   }
 
   return record.assignment_status === 'resolved' &&
@@ -214,21 +214,21 @@ export function toCheckoutJourneyContext(
     ? {
         ...base,
         assignment_status: 'resolved',
-        assigned_arm: record.assigned_arm
+        assigned_arm: record.assigned_arm,
       }
     : { ...base, assignment_status: 'unavailable' }
 }
 
 function isCheckoutJourneyExpired(
   record: CheckoutJourneyRecord,
-  now: number
+  now: number,
 ): boolean {
   return now - record.started_at_ms > CHECKOUT_JOURNEY_MAX_AGE_MS
 }
 
 function journeyMatchesIdentity(
   record: CheckoutJourneyRecord,
-  identity: CheckoutJourneyIdentity
+  identity: CheckoutJourneyIdentity,
 ): boolean {
   return (
     record.actor_uid === identity.actorUid &&
@@ -243,7 +243,7 @@ function journeyMatchesIdentity(
  * a fresh journey created.
  */
 export function resolveCheckoutJourney(
-  input: StartCheckoutJourneyInput
+  input: StartCheckoutJourneyInput,
 ): ResolveCheckoutJourneyResult {
   const now = Date.now()
   const existing = loadCheckoutJourney()
@@ -277,7 +277,7 @@ export function getActiveCheckoutJourney(): CheckoutJourneyRecord | null {
  * emitted by a tab that did not start it (a poll recovered after reload).
  */
 export function getCheckoutJourneyPaymentIntentSource(
-  billingOpId: string
+  billingOpId: string,
 ): PaymentIntentSource | undefined {
   const journey = loadCheckoutJourney()
   if (journey?.billing_op_id !== billingOpId) return undefined
@@ -288,7 +288,7 @@ export function getCheckoutJourneyPaymentIntentSource(
 }
 
 export function bindOperationToCheckoutJourney(
-  billingOpId: string
+  billingOpId: string,
 ): CheckoutJourneyRecord | null {
   const existing = loadCheckoutJourney()
   if (!existing) {
@@ -304,7 +304,7 @@ export function bindOperationToCheckoutJourney(
 
   const updated: CheckoutJourneyRecord = {
     ...existing,
-    billing_op_id: billingOpId
+    billing_op_id: billingOpId,
   }
   saveCheckoutJourney(updated)
   return updated
@@ -352,7 +352,7 @@ function saveCheckoutJourney(record: CheckoutJourneyRecord): void {
   persistedJourneyIsStale =
     safeSessionStorage.setItem(
       CHECKOUT_JOURNEY_STORAGE_KEY,
-      JSON.stringify(record)
+      JSON.stringify(record),
     ) !== 'ok'
 }
 
@@ -402,7 +402,7 @@ const UI_MODES = {
   embedded: true,
   full_page: true,
   hosted: true,
-  unknown: true
+  unknown: true,
 } satisfies Record<CheckoutUiMode, true>
 
 type PersistedJourneyIdentity = Pick<
@@ -411,7 +411,7 @@ type PersistedJourneyIdentity = Pick<
 >
 
 function readIdentity(
-  candidate: Record<string, unknown>
+  candidate: Record<string, unknown>,
 ): PersistedJourneyIdentity | null {
   const { journey_id, entered_at, started_at_ms, actor_uid, workspace_id } =
     candidate
@@ -442,7 +442,7 @@ type PersistedAssignment = Pick<
  * replayed as a fabricated assignment.
  */
 function readAssignment(
-  candidate: Record<string, unknown>
+  candidate: Record<string, unknown>,
 ): PersistedAssignment | null {
   const status = candidate.assignment_status
   const arm = candidate.assigned_arm
@@ -465,7 +465,7 @@ function readOptionalFields(candidate: Record<string, unknown>) {
       isBillingSource(payment_intent_source) && { payment_intent_source }),
     ...(typeof intent === 'string' && { intent }),
     ...(isAllowlisted(UI_MODES, ui_mode) && { ui_mode }),
-    ...(typeof billing_op_id === 'string' && { billing_op_id })
+    ...(typeof billing_op_id === 'string' && { billing_op_id }),
   }
 }
 
@@ -486,6 +486,6 @@ function normalizeRecord(value: unknown): CheckoutJourneyRecord | null {
     entry_flow: toEntryFlow(candidate.entry_flow),
     entry_source: toEntrySource(candidate.entry_source),
     ...assignment,
-    ...readOptionalFields(candidate)
+    ...readOptionalFields(candidate),
   }
 }

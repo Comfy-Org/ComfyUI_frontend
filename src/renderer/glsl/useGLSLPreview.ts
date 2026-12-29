@@ -1,35 +1,33 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { debounce } from 'es-toolkit/compat'
 import { computed, effectScope, onScopeDispose, ref, toValue, watch } from 'vue'
-
 import type { ComputedRef, EffectScope, MaybeRefOrGetter, Ref } from 'vue'
+
+import { curveDataToFloatLUT } from '@/components/curve/curveUtils'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-
-import { curveDataToFloatLUT } from '@/components/curve/curveUtils'
-import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
-import { useGLSLRenderer } from '@/renderer/glsl/useGLSLRenderer'
-import {
-  extractUniformSources,
-  getAutogrowLimits,
-  useGLSLUniforms
-} from '@/renderer/glsl/useGLSLUniforms'
-import {
-  createSharedObjectUrl,
-  releaseSharedObjectUrl
-} from '@/utils/objectUrlUtil'
-
 import {
   clampResolution,
   DEBOUNCE_MS,
   DEFAULT_SIZE,
   getInputNodeThroughSubgraphBoundary,
   GLSL_NODE_TYPE,
-  normalizeDimension
+  normalizeDimension,
 } from '@/renderer/glsl/glslPreviewUtils'
+import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
+import { useGLSLRenderer } from '@/renderer/glsl/useGLSLRenderer'
+import {
+  extractUniformSources,
+  getAutogrowLimits,
+  useGLSLUniforms,
+} from '@/renderer/glsl/useGLSLUniforms'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import {
+  createSharedObjectUrl,
+  releaseSharedObjectUrl,
+} from '@/utils/objectUrlUtil'
 
 /**
  * Two-tier composable for GLSL live preview.
@@ -43,7 +41,7 @@ import {
  * expensive logic: store reads, watchers, debounce, WebGL renderer.
  */
 export function useGLSLPreview(
-  nodeMaybe: MaybeRefOrGetter<LGraphNode | null | undefined>
+  nodeMaybe: MaybeRefOrGetter<LGraphNode | null | undefined>,
 ) {
   const lastError = ref<string | null>(null)
   const hideExecutedOutput = ref(false)
@@ -60,7 +58,7 @@ export function useGLSLPreview(
   })
 
   const isGLSLRelated = computed(
-    () => isGLSLNode.value || isGLSLSubgraphNode.value
+    () => isGLSLNode.value || isGLSLSubgraphNode.value,
   )
 
   let innerScope: EffectScope | null = null
@@ -79,8 +77,8 @@ export function useGLSLPreview(
             isGLSLSubgraphNode,
             lastError,
             isActive,
-            hideExecutedOutput
-          )
+            hideExecutedOutput,
+          ),
         )!
       } else if (!related && innerScope) {
         innerDispose?.()
@@ -90,7 +88,7 @@ export function useGLSLPreview(
         isActive.value = false
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   onScopeDispose(() => {
@@ -107,7 +105,7 @@ export function useGLSLPreview(
       innerScope?.stop()
       innerScope = null
       innerDispose = null
-    }
+    },
   }
 }
 
@@ -134,7 +132,7 @@ function createInnerPreview(
   isGLSLSubgraphNode: ComputedRef<boolean>,
   lastError: Ref<string | null>,
   isActiveOut: Ref<boolean>,
-  hideExecutedOutput: Ref<boolean>
+  hideExecutedOutput: Ref<boolean>,
 ): () => void {
   const widgetValueStore = useWidgetValueStore()
   const nodeOutputStore = useNodeOutputStore()
@@ -174,7 +172,7 @@ function createInnerPreview(
 
     return (
       rootGraph._nodes.find(
-        (n) => n.isSubgraphNode() && n.subgraph === graph
+        (n) => n.isSubgraphNode() && n.subgraph === graph,
       ) ?? null
     )
   })()
@@ -204,7 +202,8 @@ function createInnerPreview(
 
   const shouldRender = computed(
     () =>
-      (isGLSLNode.value || isGLSLSubgraphNode.value) && hasExecutionOutput.value
+      (isGLSLNode.value || isGLSLSubgraphNode.value) &&
+      hasExecutionOutput.value,
   )
 
   watch(
@@ -212,7 +211,7 @@ function createInnerPreview(
     (v) => {
       isActiveOut.value = v
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const shaderSource = computed(() => {
@@ -229,7 +228,7 @@ function createInnerPreview(
     const inner = getInnerGLSLNode()
     if (inner) {
       return widgetValueStore.getWidget(
-        widgetId(gId, inner.id, 'fragment_shader')
+        widgetId(gId, inner.id, 'fragment_shader'),
       )?.value as string | undefined
     }
 
@@ -247,7 +246,7 @@ function createInnerPreview(
         maxFloatUniforms: 20,
         maxIntUniforms: 20,
         maxBoolUniforms: 10,
-        maxCurves: 4
+        maxCurves: 4,
       }
     return getAutogrowLimits(node)
   })
@@ -264,12 +263,12 @@ function createInnerPreview(
     nodeId,
     nodeRef,
     uniformSources,
-    rendererConfig
+    rendererConfig,
   )
 
   async function resolveSlotImage(
     node: LGraphNode,
-    slot: number
+    slot: number,
   ): Promise<InputImage | null> {
     const upstreamNode =
       node.getInputNode(slot) ??
@@ -318,21 +317,21 @@ function createInnerPreview(
     if (sizeModeNodeId == null) return null
 
     const sizeMode = widgetValueStore.getWidget(
-      widgetId(gId, sizeModeNodeId, 'size_mode')
+      widgetId(gId, sizeModeNodeId, 'size_mode'),
     )
     if (sizeMode?.value !== 'custom') return null
 
     const widthWidget = widgetValueStore.getWidget(
-      widgetId(gId, sizeModeNodeId, 'size_mode.width')
+      widgetId(gId, sizeModeNodeId, 'size_mode.width'),
     )
     const heightWidget = widgetValueStore.getWidget(
-      widgetId(gId, sizeModeNodeId, 'size_mode.height')
+      widgetId(gId, sizeModeNodeId, 'size_mode.height'),
     )
     if (!widthWidget || !heightWidget) return null
 
     return clampResolution(
       normalizeDimension(widthWidget.value),
-      normalizeDimension(heightWidget.value)
+      normalizeDimension(heightWidget.value),
     )
   })
 
@@ -458,7 +457,7 @@ function createInnerPreview(
         if (innerLocatorId) {
           if (getInnerGLSLNode())
             nodeOutputStore.setNodePreviewsByLocatorId(innerLocatorId, [
-              blobUrl
+              blobUrl,
             ])
         } else {
           const nId = nodeId.value
@@ -487,7 +486,7 @@ function createInnerPreview(
       if (isGLSLNode.value) hideExecutedOutput.value = active
       if (active) debouncedRender()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(
@@ -497,12 +496,12 @@ function createInnerPreview(
         intValues.value,
         boolValues.value,
         curveValues.value,
-        customResolution.value
+        customResolution.value,
       ] as const,
     () => {
       if (shouldRender.value) debouncedRender()
     },
-    { deep: true }
+    { deep: true },
   )
 
   watch(shaderSource, () => {

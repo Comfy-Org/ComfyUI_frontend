@@ -6,7 +6,7 @@ import type { SearchNodePacksParams } from '@/types/algoliaTypes'
 import type { components } from '@/types/comfyRegistryTypes'
 import type {
   NodePackSearchProvider,
-  SearchPacksOutcome
+  SearchPacksOutcome,
 } from '@/types/searchServiceTypes'
 
 type RegistryNodePack = components['schemas']['Node']
@@ -15,9 +15,9 @@ const zRegistrySearchResult = z.looseObject({
   nodes: z.array(
     z.custom<RegistryNodePack>(
       (node) => typeof node === 'object' && node !== null,
-      { message: 'expected a node pack object' }
-    )
-  )
+      { message: 'expected a node pack object' },
+    ),
+  ),
 })
 
 interface CachedRegistryRequest<TParams, TResult> {
@@ -33,13 +33,13 @@ export const useComfyRegistrySearchProvider = (): NodePackSearchProvider => {
     return new Error(
       cause
         ? `Comfy Registry request failed: ${cause}`
-        : 'Comfy Registry request failed'
+        : 'Comfy Registry request failed',
     )
   }
 
   const requestPage = async <TParams, TResult>(
     request: CachedRegistryRequest<TParams, TResult>,
-    params: TParams
+    params: TParams,
   ): Promise<SearchPacksOutcome> => {
     const response = await request.call(params)
     if (!response) {
@@ -52,19 +52,19 @@ export const useComfyRegistrySearchProvider = (): NodePackSearchProvider => {
       return {
         ok: false,
         cause: fromZodError(parsed.error, {
-          prefix: 'Malformed registry search response'
-        })
+          prefix: 'Malformed registry search response',
+        }),
       }
     }
     return {
       ok: true,
-      result: { nodePacks: parsed.data.nodes, querySuggestions: [] }
+      result: { nodePacks: parsed.data.nodes, querySuggestions: [] },
     }
   }
 
   const searchPacks = async (
     query: string,
-    params: SearchNodePacksParams
+    params: SearchNodePacksParams,
   ): Promise<SearchPacksOutcome> => {
     const { pageSize, pageNumber, restrictSearchableAttributes } = params
     const registryPage = pageNumber + 1
@@ -72,7 +72,7 @@ export const useComfyRegistrySearchProvider = (): NodePackSearchProvider => {
     if (!query || query.trim() === '') {
       return requestPage(registryStore.listAllPacks, {
         limit: pageSize,
-        page: registryPage
+        page: registryPage,
       })
     }
 
@@ -82,7 +82,7 @@ export const useComfyRegistrySearchProvider = (): NodePackSearchProvider => {
       search: isNodeSearch ? undefined : query,
       comfy_node_search: isNodeSearch ? query : undefined,
       limit: pageSize,
-      page: registryPage
+      page: registryPage,
     })
   }
 
@@ -93,6 +93,6 @@ export const useComfyRegistrySearchProvider = (): NodePackSearchProvider => {
 
   return {
     searchPacks,
-    clearSearchCache
+    clearSearchCache,
   }
 }

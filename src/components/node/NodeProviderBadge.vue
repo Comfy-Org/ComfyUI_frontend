@@ -12,16 +12,15 @@
 </template>
 
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Badge from '@comfyorg/design-system/badge/Badge'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   getProviderBorderStyle,
   getProviderIcon,
-  getProviderName
+  getProviderName,
 } from '@/utils/categoryUtil'
 
 const { nodeDef } = defineProps<{
@@ -37,7 +36,7 @@ const borderStyle = computed(() => {
     borderColor: 'transparent',
     backgroundImage: `linear-gradient(var(--background), var(--background)), ${border}`,
     backgroundOrigin: 'border-box',
-    backgroundClip: 'padding-box, border-box'
+    backgroundClip: 'padding-box, border-box',
   }
 })
 </script>

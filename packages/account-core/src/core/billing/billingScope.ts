@@ -1,3 +1,5 @@
+import type { AccountCredential } from '#/core/sessionContracts'
+
 /**
  * The scope port: the one thing the billing core needs to know about the
  * identity it runs as — which user, which workspace, which role — and when
@@ -7,7 +9,6 @@
  * hands the core a session client it does not have.
  */
 import type { BillingSession } from './billingContracts'
-import type { AccountCredential } from '#/core/sessionContracts'
 
 export interface BillingScope {
   readonly userId: string
@@ -48,17 +49,17 @@ type BillingScopeSession = Pick<BillingSession, 'getSnapshot' | 'subscribe'>
 
 /** The scope a workspace session client is currently minted for. */
 export function sessionBillingScopeSource(
-  session: BillingScopeSession
+  session: BillingScopeSession,
 ): BillingScopeSource {
   return {
     getScope: () => readSessionScope(session),
-    subscribe: (listener) => session.subscribe(listener)
+    subscribe: (listener) => session.subscribe(listener),
   }
 }
 
 export function createBillingScopeTracker(
   source: BillingScopeSource,
-  onChange: () => void
+  onChange: () => void,
 ): BillingScopeTracker {
   let scope = source.getScope()
   let generation = 0
@@ -85,18 +86,18 @@ export function createBillingScopeTracker(
       context.generation === generation &&
       scope !== undefined &&
       sameBillingScope(context.scope, scope),
-    dispose: unsubscribe
+    dispose: unsubscribe,
   }
 }
 
 function readSessionScope(
-  session: BillingScopeSession
+  session: BillingScopeSession,
 ): BillingScope | undefined {
   const state = session.getSnapshot()
   if (state.user === null || state.session === undefined) return undefined
   return {
     userId: state.user.uid,
     workspaceId: state.session.workspace.id,
-    role: state.session.role
+    role: state.session.role,
   }
 }

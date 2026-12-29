@@ -1,9 +1,8 @@
-import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 export const PROMOTED_WIDGET_SUBGRAPH_TYPE =
@@ -16,7 +15,7 @@ export const PROMOTED_WIDGET_NEW_STEPS = 12
 
 const ASSET_PATH = path.resolve(
   import.meta.dirname,
-  '../../../assets/subgraphs/nested-pack-promoted-values.json'
+  '../../../assets/subgraphs/nested-pack-promoted-values.json',
 )
 
 const NODE_WIDGET_ORDERS: WidgetCatalog['types'] = {
@@ -29,8 +28,8 @@ const NODE_WIDGET_ORDERS: WidgetCatalog['types'] = {
       'cfg',
       'sampler_name',
       'scheduler',
-      'denoise'
-    ]
+      'denoise',
+    ],
   },
   CLIPLoader: { widget_order: ['clip_name', 'type', 'device'] },
   VAELoader: { widget_order: ['vae_name'] },
@@ -40,7 +39,7 @@ const NODE_WIDGET_ORDERS: WidgetCatalog['types'] = {
   SaveImage: { widget_order: ['filename_prefix'] },
   MarkdownNote: { widget_order: ['text'] },
   ConditioningZeroOut: { widget_order: [] },
-  VAEDecode: { widget_order: [] }
+  VAEDecode: { widget_order: [] },
 }
 
 export function createPromotedWidgetWriteData() {
@@ -48,7 +47,7 @@ export function createPromotedWidgetWriteData() {
   const asset = zComfyWorkflow.parse(rawAsset)
   const seed = { ...asset, extra: asset.extra ?? undefined }
   const definition = asset.definitions?.subgraphs.find(
-    (subgraph) => subgraph.id === PROMOTED_WIDGET_SUBGRAPH_TYPE
+    (subgraph) => subgraph.id === PROMOTED_WIDGET_SUBGRAPH_TYPE,
   )
   if (!definition?.inputs)
     throw new Error('Fixture must define promoted subgraph inputs')
@@ -60,7 +59,7 @@ export function createPromotedWidgetWriteData() {
     if (linkId === undefined)
       throw new Error(`Fixture must link promoted widget ${name}`)
     const node = definition.nodes.find((candidate) =>
-      candidate.inputs?.some((input) => input.link === linkId)
+      candidate.inputs?.some((input) => input.link === linkId),
     )
     const widgetIndex = node
       ? catalog.types[node.type]?.widget_order.indexOf(name)
@@ -92,8 +91,8 @@ export function createPromotedWidgetWriteData() {
       promoted: {
         instance_path: [PROMOTED_WIDGET_HOST_NODE_ID],
         value_index: promptIndex,
-        host_widgets_values: hostWidgetValues
-      }
+        host_widgets_values: hostWidgetValues,
+      },
     },
     {
       op: 'set_widget',
@@ -103,9 +102,9 @@ export function createPromotedWidgetWriteData() {
       promoted: {
         instance_path: [PROMOTED_WIDGET_HOST_NODE_ID],
         value_index: stepsIndex,
-        host_widgets_values: hostWidgetValues
-      }
-    }
+        host_widgets_values: hostWidgetValues,
+      },
+    },
   ]
 
   return {
@@ -113,6 +112,6 @@ export function createPromotedWidgetWriteData() {
     catalog,
     operations,
     interiorPrompt,
-    interiorSteps
+    interiorSteps,
   }
 }

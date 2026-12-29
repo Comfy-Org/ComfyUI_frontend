@@ -49,7 +49,7 @@
             cn(
               'flex flex-col gap-0 p-0 text-sm',
               'scrollbar-custom overflow-y-auto',
-              'min-w-(--reka-combobox-trigger-width)'
+              'min-w-(--reka-combobox-trigger-width)',
             )
           "
           :style="{ maxHeight: `min(${listMaxHeight}, 50vh)` }"
@@ -101,6 +101,16 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import { useSelectSearch } from '@comfyorg/design-system/lib/select/useSelectSearch'
+import {
+  selectContentClass,
+  selectEmptyMessageClass,
+  selectItemVariants,
+  stopEscapeToDocument,
+} from '@comfyorg/design-system/select.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { FocusOutsideEvent } from 'reka-ui'
 import {
   ComboboxContent,
@@ -111,22 +121,10 @@ import {
   ComboboxViewport,
   FocusScope,
   injectComboboxRootContext,
-  ComboboxPortal
+  ComboboxPortal,
 } from 'reka-ui'
 import { computed } from 'vue'
 import type { StyleValue } from 'vue'
-
-import Button from '@comfyorg/design-system/button/Button'
-import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import { useSelectSearch } from '@comfyorg/design-system/lib/select/useSelectSearch'
-
-import {
-  selectContentClass,
-  selectEmptyMessageClass,
-  selectItemVariants,
-  stopEscapeToDocument
-} from '@comfyorg/design-system/select.variants'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   options,
@@ -140,7 +138,7 @@ const {
   searchPlaceholder,
   listMaxHeight,
   popoverStyle,
-  contentStyle
+  contentStyle,
 } = defineProps<{
   searchLabel?: string
   emptyText: string
@@ -166,22 +164,22 @@ const selectedItems = defineModel<SelectOption[]>({ required: true })
 const searchQuery = defineModel<string>('searchQuery', { required: true })
 
 const hasActions = computed(
-  () => Boolean(formatSelectedCount) || showClearButton
+  () => Boolean(formatSelectedCount) || showClearButton,
 )
 const actionsClass = computed(() =>
   cn(
     'flex shrink-0 items-center justify-between',
     actionsPlacement === 'header'
       ? 'mt-2 border-b px-2 pb-4'
-      : '-mx-2 mt-2 border-t px-4 pt-3 pb-1'
-  )
+      : '-mx-2 mt-2 border-t px-4 pt-3 pb-1',
+  ),
 )
 const searchResults = useSelectSearch(searchQuery, () => options)
 const filteredOptions = computed(() => {
   if (!searchQuery.value.trim()) return options
 
   const selectedButNotInResults = selectedItems.value.filter(
-    (item) => !searchResults.value.some(({ value }) => value === item.value)
+    (item) => !searchResults.value.some(({ value }) => value === item.value),
   )
   return [...selectedButNotInResults, ...searchResults.value]
 })

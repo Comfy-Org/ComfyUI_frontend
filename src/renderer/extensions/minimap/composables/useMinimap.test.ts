@@ -1,3 +1,7 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -6,27 +10,23 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 
-import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { registerMinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import { api } from '@/scripts/api'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvasElement
+  createTestCanvasElement,
 } from '@/utils/__tests__/canvasTestUtils'
+import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useMinimap } from './useMinimap'
 
@@ -39,7 +39,7 @@ async function mountMinimap() {
     pos: [13, 27],
     renderingSize: [100, 50],
     mode: 0,
-    bgcolor: '#123456'
+    bgcolor: '#123456',
   })
   const graph = fromPartial<LGraph>({
     id: 'minimap-root',
@@ -50,14 +50,14 @@ async function mountMinimap() {
     events: new CustomEventTarget<LGraphEventMap>(),
     onNodeAdded: vi.fn(),
     onNodeRemoved: vi.fn(),
-    onConnectionChange: vi.fn()
+    onConnectionChange: vi.fn(),
   })
   const host = fromPartial<LGraphCanvas>({
     graph,
     canvas: createTestCanvasElement({ width: 1000, height: 800 }),
     ds: { scale: 1, offset: [0, 0] },
     dpr: 1,
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
   })
   useCanvasStore().canvas = host
   await nextTick()
@@ -66,25 +66,25 @@ async function mountMinimap() {
   const element = createTestCanvasElement({
     width: 250,
     height: 200,
-    ctx: context
+    ctx: context,
   })
   const container = document.createElement('div')
   vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(11, 17, 250, 200)
+    new DOMRect(11, 17, 250, 200),
   )
   const canvasRef = shallowRef<HTMLCanvasElement | null>(element)
   const callbacks = [
     graph.onNodeAdded,
     graph.onNodeRemoved,
-    graph.onConnectionChange
+    graph.onConnectionChange,
   ]
   const scope = effectScope()
   onTestFinished(() => scope.stop())
   const minimap = scope.run(() =>
     useMinimap({
       canvasRef,
-      containerRef: shallowRef(container)
-    })
+      containerRef: shallowRef(container),
+    }),
   )
   assert.exists(minimap)
   await nextTick()
@@ -167,12 +167,12 @@ describe('minimap painting and interaction', () => {
     const bounds = vi.spyOn(MinimapDataSource.prototype, 'getBounds')
     vi.mocked(context.clearRect).mockClear()
 
-    await minimap.updateOption('Comfy.Minimap.NodeColors', false)
-    await nextTick()
+    minimap.updateOption('Comfy.Minimap.NodeColors', false)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(api.storeSetting).toHaveBeenCalledWith(
       'Comfy.Minimap.NodeColors',
-      false
+      false,
     )
     expect(useSettingStore().get('Comfy.Minimap.NodeColors')).toBe(false)
     expect(context.clearRect).toHaveBeenCalled()
@@ -199,11 +199,11 @@ describe('minimap painting and interaction', () => {
       layer.dispose()
     })
     layer.replace([
-      { target: { ...graphScopeOf(graph), nodeId: toNodeId('first') } }
+      { target: { ...graphScopeOf(graph), nodeId: toNodeId('first') } },
     ])
     theme.addCustomPreset({
       ...BUILT_IN_THEME_PRESETS.dark,
-      id: 'controller-custom'
+      id: 'controller-custom',
     })
     await nextTick()
     vi.mocked(context.clearRect).mockClear()
@@ -216,9 +216,9 @@ describe('minimap painting and interaction', () => {
         ...BUILT_IN_THEME_PRESETS.dark.colors,
         litegraph_base: {
           ...BUILT_IN_THEME_PRESETS.dark.colors.litegraph_base,
-          NODE_SELECTED_TITLE_COLOR: '#123456'
-        }
-      }
+          NODE_SELECTED_TITLE_COLOR: '#123456',
+        },
+      },
     }
     await nextTick()
 
@@ -236,7 +236,7 @@ describe('minimap painting and interaction', () => {
       layer.dispose()
     })
     layer.replace([
-      { target: { ...graphScopeOf(graph), nodeId: toNodeId('first') } }
+      { target: { ...graphScopeOf(graph), nodeId: toNodeId('first') } },
     ])
     await nextTick()
     expect(minimap.decorationCount.value).toBe(1)
@@ -261,8 +261,8 @@ describe('minimap painting and interaction', () => {
     layer.replace([
       {
         target: { ...graphScopeOf(graph), nodeId: toNodeId('first') },
-        enter: 'pop'
-      }
+        enter: 'pop',
+      },
     ])
     await nextTick()
     vi.mocked(context.clearRect).mockClear()
@@ -272,7 +272,7 @@ describe('minimap painting and interaction', () => {
       120.5,
       97.75,
       expect.closeTo(9),
-      expect.closeTo(4.5)
+      expect.closeTo(4.5),
     )
     expect(bounds).not.toHaveBeenCalled()
     vi.mocked(context.clearRect).mockClear()
@@ -292,8 +292,8 @@ describe('minimap painting and interaction', () => {
     layer.replace([
       {
         target: { ...graphScopeOf(graph), nodeId: toNodeId('first') },
-        enter: 'pop'
-      }
+        enter: 'pop',
+      },
     ])
     await nextTick()
     await vi.advanceTimersByTimeAsync(240)
@@ -308,7 +308,7 @@ describe('minimap painting and interaction', () => {
       120.5,
       97.75,
       expect.closeTo(9),
-      expect.closeTo(4.5)
+      expect.closeTo(4.5),
     )
     vi.mocked(context.clearRect).mockClear()
     await vi.advanceTimersByTimeAsync(300)
@@ -318,7 +318,7 @@ describe('minimap painting and interaction', () => {
   it('keeps animated nodes within published bounds until the next geometry refresh', async () => {
     const { graph, context, scope, node, minimap } = await mountMinimap()
     const layer = registerMinimapDecorationLayer(
-      'controller-geometry-frame-test'
+      'controller-geometry-frame-test',
     )
     onTestFinished(() => {
       scope.stop()
@@ -327,8 +327,8 @@ describe('minimap painting and interaction', () => {
     layer.replace([
       {
         target: { ...graphScopeOf(graph), nodeId: toNodeId('first') },
-        enter: 'pop'
-      }
+        enter: 'pop',
+      },
     ])
     await nextTick()
     await vi.advanceTimersByTimeAsync(240)
@@ -342,7 +342,7 @@ describe('minimap painting and interaction', () => {
       120.5,
       97.75,
       expect.closeTo(9),
-      expect.closeTo(4.5)
+      expect.closeTo(4.5),
     ])
     expect(minimap.viewportTransforms.value.box).toBe(viewport)
 
@@ -353,7 +353,7 @@ describe('minimap painting and interaction', () => {
       expect.closeTo(120.5),
       97.75,
       expect.closeTo(9),
-      expect.closeTo(4.5)
+      expect.closeTo(4.5),
     ])
   })
 
@@ -365,8 +365,8 @@ describe('minimap painting and interaction', () => {
         new PointerEvent('pointerdown', {
           clientX: 150,
           clientY: 100,
-          pointerType
-        })
+          pointerType,
+        }),
       )
       expect(host.setDirty).toHaveBeenCalledWith(true, true)
       minimap.handlePointerUp()
@@ -376,24 +376,24 @@ describe('minimap painting and interaction', () => {
         new PointerEvent('pointermove', {
           clientX: 200,
           clientY: 150,
-          pointerType
-        })
+          pointerType,
+        }),
       )
 
       expect(host.setDirty).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { deltaY: -100, scale: 1.1 },
-    { deltaY: 100, scale: 0.9 }
+    { deltaY: 100, scale: 0.9 },
   ])('zooms with wheel delta $deltaY', async ({ deltaY, scale }) => {
     const { minimap, host } = await mountMinimap()
     const event = new WheelEvent('wheel', {
       deltaY,
       clientX: 150,
       clientY: 100,
-      cancelable: true
+      cancelable: true,
     })
 
     minimap.handleWheel(event)
@@ -408,14 +408,14 @@ describe('minimap painting and interaction', () => {
     expect([
       graph.onNodeAdded,
       graph.onNodeRemoved,
-      graph.onConnectionChange
+      graph.onConnectionChange,
     ]).toEqual(callbacks)
     await vi.advanceTimersByTimeAsync(100)
     scope.stop()
     expect([
       graph.onNodeAdded,
       graph.onNodeRemoved,
-      graph.onConnectionChange
+      graph.onConnectionChange,
     ]).toEqual(callbacks)
   })
 })

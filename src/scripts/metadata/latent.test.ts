@@ -19,7 +19,7 @@ describe('getFromLatentFile', () => {
     const prompt = '{"1":{"class_type":"KSampler","inputs":{}}}'
     const file = buildSafetensors({
       __metadata__: { workflow, prompt },
-      'tensor.weight': { dtype: 'F32', shape: [1], data_offsets: [0, 4] }
+      'tensor.weight': { dtype: 'F32', shape: [1], data_offsets: [0, 4] },
     })
 
     const metadata = await getFromLatentFile(file)
@@ -29,7 +29,7 @@ describe('getFromLatentFile', () => {
 
   it('returns undefined when the safetensors header has no __metadata__', async () => {
     const file = buildSafetensors({
-      'tensor.weight': { dtype: 'F32', shape: [1], data_offsets: [0, 4] }
+      'tensor.weight': { dtype: 'F32', shape: [1], data_offsets: [0, 4] },
     })
 
     const metadata = await getFromLatentFile(file)

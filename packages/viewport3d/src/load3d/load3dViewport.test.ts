@@ -4,7 +4,7 @@ import {
   clientPointToLetterboxNdc,
   computeLetterboxBars,
   computeLetterboxedViewport,
-  isLoad3dActive
+  isLoad3dActive,
 } from './load3dViewport'
 import type { Load3dActivityFlags } from './load3dViewport'
 
@@ -16,7 +16,7 @@ describe('computeLetterboxedViewport', () => {
       offsetX: 200,
       offsetY: 0,
       width: 400,
-      height: 400
+      height: 400,
     })
   })
 
@@ -27,14 +27,14 @@ describe('computeLetterboxedViewport', () => {
       offsetX: 0,
       offsetY: 200,
       width: 400,
-      height: 400
+      height: 400,
     })
   })
 
   it('fills the container when aspect ratios match exactly', () => {
     const viewport = computeLetterboxedViewport(
       { width: 1024, height: 768 },
-      1024 / 768
+      1024 / 768,
     )
 
     expect(viewport.offsetX).toBe(0)
@@ -46,7 +46,7 @@ describe('computeLetterboxedViewport', () => {
   it('handles a wide target aspect inside a square container', () => {
     const viewport = computeLetterboxedViewport(
       { width: 600, height: 600 },
-      16 / 9
+      16 / 9,
     )
 
     expect(viewport.offsetX).toBe(0)
@@ -58,7 +58,7 @@ describe('computeLetterboxedViewport', () => {
   it('handles a tall target aspect inside a square container', () => {
     const viewport = computeLetterboxedViewport(
       { width: 600, height: 600 },
-      9 / 16
+      9 / 16,
     )
 
     expect(viewport.offsetY).toBe(0)
@@ -71,11 +71,11 @@ describe('computeLetterboxedViewport', () => {
     const target = 16 / 9
     const wide = computeLetterboxedViewport(
       { width: 1920, height: 500 },
-      target
+      target,
     )
     const tall = computeLetterboxedViewport(
       { width: 500, height: 1920 },
-      target
+      target,
     )
 
     expect(wide.width / wide.height).toBeCloseTo(target)
@@ -88,12 +88,12 @@ describe('computeLetterboxBars', () => {
     const container = { width: 800, height: 400 }
     const bars = computeLetterboxBars(
       container,
-      computeLetterboxedViewport(container, 1)
+      computeLetterboxedViewport(container, 1),
     )
 
     expect(bars).toEqual([
       { x: 0, y: 0, width: 200, height: 400 },
-      { x: 600, y: 0, width: 200, height: 400 }
+      { x: 600, y: 0, width: 200, height: 400 },
     ])
   })
 
@@ -101,12 +101,12 @@ describe('computeLetterboxBars', () => {
     const container = { width: 400, height: 800 }
     const bars = computeLetterboxBars(
       container,
-      computeLetterboxedViewport(container, 1)
+      computeLetterboxedViewport(container, 1),
     )
 
     expect(bars).toEqual([
       { x: 0, y: 0, width: 400, height: 200 },
-      { x: 0, y: 600, width: 400, height: 200 }
+      { x: 0, y: 600, width: 400, height: 200 },
     ])
   })
 
@@ -114,7 +114,7 @@ describe('computeLetterboxBars', () => {
     const container = { width: 1024, height: 768 }
     const bars = computeLetterboxBars(
       container,
-      computeLetterboxedViewport(container, 1024 / 768)
+      computeLetterboxedViewport(container, 1024 / 768),
     )
 
     expect(bars).toEqual([])
@@ -123,7 +123,7 @@ describe('computeLetterboxBars', () => {
   it('ignores sub-pixel offsets', () => {
     const bars = computeLetterboxBars(
       { width: 800, height: 400.5 },
-      { offsetX: 0, offsetY: 0.25, width: 800, height: 400 }
+      { offsetX: 0, offsetY: 0.25, width: 800, height: 400 },
     )
 
     expect(bars).toEqual([])
@@ -137,7 +137,7 @@ describe('isLoad3dActive', () => {
     mouseOnViewer: false,
     recording: false,
     initialRenderDone: true,
-    animationPlaying: false
+    animationPlaying: false,
   }
 
   it('is inactive once the first frame is rendered with nothing happening', () => {
@@ -153,7 +153,7 @@ describe('isLoad3dActive', () => {
     ['mouseOnScene'],
     ['mouseOnViewer'],
     ['recording'],
-    ['animationPlaying']
+    ['animationPlaying'],
   ] as const)('is active when %s is true', ([flag]) => {
     expect(isLoad3dActive({ ...idle, [flag]: true })).toBe(true)
   })
@@ -166,17 +166,17 @@ describe('clientPointToLetterboxNdc', () => {
 
   it('maps the full canvas when no target aspect is set', () => {
     expect(
-      clientPointToLetterboxNdc(0.5, 0.5, { width: 400, height: 300 }, null)
+      clientPointToLetterboxNdc(0.5, 0.5, { width: 400, height: 300 }, null),
     ).toEqual(ndc(0, 0))
     expect(
-      clientPointToLetterboxNdc(0, 1, { width: 400, height: 300 }, null)
+      clientPointToLetterboxNdc(0, 1, { width: 400, height: 300 }, null),
     ).toEqual(ndc(-1, -1))
   })
 
   it('maps pillarboxed content edges to -1/1', () => {
     const container = { width: 400, height: 200 }
     expect(clientPointToLetterboxNdc(0.25, 0.5, container, 1)).toEqual(
-      ndc(-1, 0)
+      ndc(-1, 0),
     )
     expect(clientPointToLetterboxNdc(0.75, 0, container, 1)).toEqual(ndc(1, 1))
     expect(clientPointToLetterboxNdc(0.5, 0.5, container, 1)).toEqual(ndc(0, 0))
@@ -185,32 +185,32 @@ describe('clientPointToLetterboxNdc', () => {
   it('extrapolates unclamped NDC marked outside on the letterbox bars', () => {
     const container = { width: 400, height: 200 }
     expect(clientPointToLetterboxNdc(0.1, 0.5, container, 1)).toEqual(
-      ndc(-1.6, 0, false)
+      ndc(-1.6, 0, false),
     )
     expect(clientPointToLetterboxNdc(0.9, 0.5, container, 1)).toEqual(
-      ndc(1.6, 0, false)
+      ndc(1.6, 0, false),
     )
   })
 
   it('handles letterbox bars above/below wide content', () => {
     const container = { width: 200, height: 400 }
     expect(clientPointToLetterboxNdc(0.5, 0.375, container, 2)).toEqual(
-      ndc(0, 1)
+      ndc(0, 1),
     )
     expect(clientPointToLetterboxNdc(0.5, 0.1, container, 2)).toEqual(
-      ndc(0, 3.2, false)
+      ndc(0, 3.2, false),
     )
   })
 
   it('returns null instead of NaN for zero-size containers', () => {
     expect(
-      clientPointToLetterboxNdc(0.5, 0.5, { width: 0, height: 0 }, 1)
+      clientPointToLetterboxNdc(0.5, 0.5, { width: 0, height: 0 }, 1),
     ).toBeNull()
     expect(
-      clientPointToLetterboxNdc(0.5, 0.5, { width: 0, height: 200 }, 1)
+      clientPointToLetterboxNdc(0.5, 0.5, { width: 0, height: 200 }, 1),
     ).toBeNull()
     expect(
-      clientPointToLetterboxNdc(0.5, 0.5, { width: 400, height: 0 }, 1)
+      clientPointToLetterboxNdc(0.5, 0.5, { width: 400, height: 0 }, 1),
     ).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import type {
   Point2D,
-  ReadOnlyRectEdges as RectEdges
+  ReadOnlyRectEdges as RectEdges,
 } from '@comfyorg/shared-frontend-utils/geometry'
 export interface MarqueeCard {
   id: string
@@ -11,7 +11,7 @@ export function normalizeMarqueeRect(start: Point2D, end: Point2D): RectEdges {
     left: Math.min(start.x, end.x),
     top: Math.min(start.y, end.y),
     right: Math.max(start.x, end.x),
-    bottom: Math.max(start.y, end.y)
+    bottom: Math.max(start.y, end.y),
   }
 }
 function rectsIntersect(a: RectEdges, b: RectEdges): boolean {
@@ -26,7 +26,7 @@ export function selectMarqueeIds(
   cards: readonly MarqueeCard[],
   marquee: RectEdges,
   baseIds: Iterable<string> = [],
-  subtract = false
+  subtract = false,
 ): Set<string> {
   const result = new Set(baseIds)
   for (const { id, rect } of cards) {

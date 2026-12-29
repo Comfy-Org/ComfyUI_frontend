@@ -6,7 +6,7 @@ import type { LifecycleEvent } from './messageLifecycle'
 import {
   holdPushedSlotDuringTours,
   localDay,
-  tourMessageId
+  tourMessageId,
 } from './onboardingTourSlot'
 import { claimPushedSlot, createTabLocalLocks } from './pushedSlot'
 import type { BudgetStore, DailyBudget } from './pushedSlot'
@@ -25,7 +25,7 @@ function memoryStore(initial: DailyBudget | null = null): BudgetStore {
     read: () => value,
     write: (next) => {
       value = next
-    }
+    },
   }
 }
 
@@ -34,7 +34,10 @@ async function settle() {
   await nextTick()
 }
 
-function setup(initialTour: string | null = null) {
+function setup(
+  initialTour: string | null = null,
+  emit?: (event: LifecycleEvent) => void,
+) {
   const activeTour = shallowRef<string | null>(initialTour)
   const stepSettled = shallowRef(false)
   const lastEnding = shallowRef<Ending | null>(null)
@@ -44,19 +47,22 @@ function setup(initialTour: string | null = null) {
   let id = 0
   const tracker = createAttemptTracker(
     { installId: 'install-1' },
-    (event) => events.push(event),
-    () => `id-${++id}`
+    (event) => {
+      events.push(event)
+      emit?.(event)
+    },
+    () => `id-${++id}`,
   )
   const stop = holdPushedSlotDuringTours(
     { activeTour, stepSettled, lastEnding },
-    { locks, store, today: () => DAY, now: () => 1, tracker }
+    { locks, store, today: () => DAY, now: () => 1, tracker },
   )
 
   const otherTabClaim = () =>
     claimPushedSlot(locks, store, {
       messageId: 'whatsnew',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
 
   function endTour(ending: Ending) {
@@ -74,7 +80,7 @@ function setup(initialTour: string | null = null) {
     stop,
     otherTabClaim,
     endTour,
-    kinds: () => events.map((e) => [e.kind, e.reason])
+    kinds: () => events.map((e) => [e.kind, e.reason]),
   }
 }
 
@@ -90,7 +96,32 @@ describe('holdPushedSlotDuringTours', () => {
 
     expect(await t.otherTabClaim()).toEqual({
       claimed: false,
-      reason: 'slot_held'
+      reason: 'slot_held',
+    })
+
+    t.stepSettled.value = true
+    await settle()
+    t.endTour({ tour: 'firstRun', outcome: 'completed' })
+    await settle()
+
+    const later = await t.otherTabClaim()
+    expect(later.claimed).toBe(true)
+    if (later.claimed) later.claim.release()
+  })
+
+  it('keeps the slot until the tour ends when eligibility telemetry fails', async () => {
+    const emit = vi.fn(() => {
+      throw new Error('Telemetry unavailable')
+    })
+    const t = setup('firstRun', emit)
+    await settle()
+
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'eligible' }),
+    )
+    expect(await t.otherTabClaim()).toEqual({
+      claimed: false,
+      reason: 'slot_held',
     })
 
     t.stepSettled.value = true
@@ -123,7 +154,7 @@ describe('holdPushedSlotDuringTours', () => {
     expect(t.kinds()).toEqual([
       ['eligible', undefined],
       ['shown', undefined],
-      ['completed', undefined]
+      ['completed', undefined],
     ])
     expect(new Set(t.events.map((e) => e.attemptId)).size).toBe(1)
     expect(t.events[0].messageId).toBe(tourMessageId('firstRun'))
@@ -132,16 +163,16 @@ describe('holdPushedSlotDuringTours', () => {
   it.for([
     {
       ending: { outcome: 'skipped', skipReason: 'user' },
-      final: ['dismissed', undefined]
+      final: ['dismissed', undefined],
     },
     {
       ending: { outcome: 'skipped', skipReason: 'target_timeout' },
-      final: ['expired', 'target_timeout']
+      final: ['expired', 'target_timeout'],
     },
     {
       ending: { outcome: 'skipped', skipReason: 'trigger_lost' },
-      final: ['expired', 'trigger_lost']
-    }
+      final: ['expired', 'trigger_lost'],
+    },
   ] as const)(
     'maps a shown tour skipped as $ending.skipReason to $final.0',
     async ({ ending, final }) => {
@@ -153,7 +184,7 @@ describe('holdPushedSlotDuringTours', () => {
       await settle()
 
       expect(t.kinds().at(-1)).toEqual(final)
-    }
+    },
   )
 
   it('reports suppressed when the tour ends before its first step shows', async () => {
@@ -164,7 +195,7 @@ describe('holdPushedSlotDuringTours', () => {
 
     expect(t.kinds()).toEqual([
       ['eligible', undefined],
-      ['suppressed', 'not_started']
+      ['suppressed', 'not_started'],
     ])
     const later = await t.otherTabClaim()
     expect(later.claimed).toBe(true)
@@ -185,7 +216,7 @@ describe('holdPushedSlotDuringTours', () => {
     expect(t.kinds().map(([kind]) => kind)).toEqual([
       'eligible',
       'shown',
-      'completed'
+      'completed',
     ])
     if (other.claimed) other.claim.release()
   })
@@ -205,7 +236,7 @@ describe('holdPushedSlotDuringTours', () => {
     expect(t.kinds().slice(0, 3)).toEqual([
       ['eligible', undefined],
       ['shown', undefined],
-      ['completed', undefined]
+      ['completed', undefined],
     ])
     expect(t.kinds()[3]).toEqual(['eligible', undefined])
   })
@@ -223,8 +254,10 @@ describe('holdPushedSlotDuringTours', () => {
         store,
         today: () => DAY,
         now: () => 1,
-        tracker: createAttemptTracker({ installId: 'i' }, (e) => events.push(e))
-      }
+        tracker: createAttemptTracker({ installId: 'i' }, (e) => {
+          events.push(e)
+        }),
+      },
     )
     await settle()
     await vi.advanceTimersByTimeAsync(20_000)
@@ -233,7 +266,7 @@ describe('holdPushedSlotDuringTours', () => {
     const other = await claimPushedSlot(locks, store, {
       messageId: 'whatsnew',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(other).toEqual({ claimed: false, reason: 'slot_held' })
   })
@@ -260,7 +293,7 @@ describe('holdPushedSlotDuringTours', () => {
 
     expect(await t.otherTabClaim()).toEqual({
       claimed: false,
-      reason: 'slot_held'
+      reason: 'slot_held',
     })
   })
 
@@ -275,7 +308,7 @@ describe('holdPushedSlotDuringTours', () => {
 
     expect(await t.otherTabClaim()).toEqual({
       claimed: false,
-      reason: 'slot_held'
+      reason: 'slot_held',
     })
   })
 

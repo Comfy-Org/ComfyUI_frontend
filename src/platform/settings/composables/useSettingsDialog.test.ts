@@ -1,11 +1,12 @@
-import { useDialogStore } from '@/stores/dialogStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useDialogStore } from '@/stores/dialogStore'
 
 const showDialog = vi.hoisted(() => vi.fn())
 
 import {
   registerSettingDialogComponent,
-  useSettingsDialog
+  useSettingsDialog,
 } from '@/platform/settings/composables/useSettingsDialog'
 
 const SettingDialogStub = { name: 'SettingDialogStub' }

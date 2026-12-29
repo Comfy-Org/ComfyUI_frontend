@@ -79,6 +79,6 @@ export function useKeyboard(containerRef?: Ref<HTMLElement | undefined>) {
   return {
     isKeyDown,
     addListeners,
-    removeListeners
+    removeListeners,
   }
 }

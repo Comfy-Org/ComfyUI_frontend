@@ -12,7 +12,7 @@ describe('PropCommand', () => {
       () => obj.opacity,
       (v) => (obj.opacity = v),
       1,
-      0.5
+      0.5,
     )
     cmd.apply('undo')
     expect(obj.opacity).toBe(1)
@@ -33,8 +33,8 @@ describe('PropCommand', () => {
         set,
         1,
         0.8,
-        'opacity:x'
-      )
+        'opacity:x',
+      ),
     )
     obj.opacity = 0.5
     history.push(
@@ -45,8 +45,8 @@ describe('PropCommand', () => {
         set,
         0.8,
         0.5,
-        'opacity:x'
-      )
+        'opacity:x',
+      ),
     )
 
     expect(history.labels().undo).toHaveLength(1)
@@ -65,8 +65,8 @@ describe('PropCommand', () => {
         (v) => (obj.a = v),
         0,
         1,
-        'a'
-      )
+        'a',
+      ),
     )
     history.push(
       new PropCommand(
@@ -76,8 +76,8 @@ describe('PropCommand', () => {
         (v) => (obj.b = v),
         0,
         1,
-        'b'
-      )
+        'b',
+      ),
     )
     expect(history.labels().undo).toHaveLength(2)
   })

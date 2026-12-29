@@ -9,8 +9,9 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
-  WidgetCatalog
+  WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
@@ -18,14 +19,13 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
@@ -75,14 +75,14 @@ const CATALOG: WidgetCatalog = {
     TestSource: { widget_order: [] },
     TestPassthrough: { widget_order: [] },
     TestSink: { widget_order: [] },
-    TestCombine: { widget_order: [] }
-  }
+    TestCombine: { widget_order: [] },
+  },
 }
 
 let opSeq = 0
 function insertOp(
   workflow: InsertWorkflowOp['workflow'],
-  opId?: string
+  opId?: string,
 ): InsertWorkflowOp {
   opSeq += 1
   return {
@@ -91,7 +91,7 @@ function insertOp(
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
-    workflow
+    workflow,
   }
 }
 
@@ -112,7 +112,7 @@ function bindProjection(workflowId: string, graph: LGraph) {
       seq: ++seq,
       update,
       actor: 'agent:test',
-      opIds
+      opIds,
     }).applied
     return committed
   }
@@ -122,7 +122,7 @@ function bindProjection(workflowId: string, graph: LGraph) {
 function readInputOrigins(node: LGraphNode) {
   return node.inputs.map((input, index) => ({
     name: input.name,
-    origin: node.getInputLink(index)?.origin_id ?? null
+    origin: node.getInputLink(index)?.origin_id ?? null,
   }))
 }
 
@@ -154,27 +154,27 @@ describe('insert_workflow materializes varied link topologies', () => {
         {
           id: 1,
           type: 'TestSource',
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [10, 11] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [10, 11] }],
         },
         {
           id: 2,
           type: 'TestPassthrough',
-          inputs: [{ name: 'image', type: 'IMAGE', link: 10 }]
+          inputs: [{ name: 'image', type: 'IMAGE', link: 10 }],
         },
         {
           id: 3,
           type: 'TestSink',
-          inputs: [{ name: 'images', type: 'IMAGE', link: 11 }]
-        }
+          inputs: [{ name: 'images', type: 'IMAGE', link: 11 }],
+        },
       ],
       links: [
         [10, 1, 0, 2, 0, 'IMAGE'],
-        [11, 1, 0, 3, 0, 'IMAGE']
-      ]
+        [11, 1, 0, 3, 0, 'IMAGE'],
+      ],
     }
     const op = insertOp(workflow)
     expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-fan-out', graph)
@@ -184,10 +184,10 @@ describe('insert_workflow materializes varied link topologies', () => {
     const passthrough = findByType(graph, 'TestPassthrough')
     const sink = findByType(graph, 'TestSink')
     expect(readInputOrigins(passthrough)).toEqual([
-      { name: 'image', origin: source.id }
+      { name: 'image', origin: source.id },
     ])
     expect(readInputOrigins(sink)).toEqual([
-      { name: 'images', origin: source.id }
+      { name: 'images', origin: source.id },
     ])
   })
 
@@ -201,23 +201,23 @@ describe('insert_workflow materializes varied link topologies', () => {
         {
           id: base,
           type: 'TestSource',
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [base + 100] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [base + 100] }],
         },
         {
           id: base + 1,
           type: 'TestSink',
-          inputs: [{ name: 'images', type: 'IMAGE', link: base + 100 }]
-        }
+          inputs: [{ name: 'images', type: 'IMAGE', link: base + 100 }],
+        },
       ],
-      links: [[base + 100, base, 0, base + 1, 0, 'IMAGE']]
+      links: [[base + 100, base, 0, base + 1, 0, 'IMAGE']],
     })
     const workflow = {
       nodes: [...chain(1).nodes, ...chain(10).nodes, ...chain(20).nodes],
-      links: [...chain(1).links, ...chain(10).links, ...chain(20).links]
+      links: [...chain(1).links, ...chain(10).links, ...chain(20).links],
     }
     const op = insertOp(workflow)
     expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-parallel-chains', graph)
@@ -244,7 +244,7 @@ describe('insert_workflow materializes varied link topologies', () => {
     const blueprintGraph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph: blueprintGraph,
-      inputs: [{ name: 'images', type: 'IMAGE' }]
+      inputs: [{ name: 'images', type: 'IMAGE' }],
     })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
     const interior = LiteGraph.createNode('TestSink')!
@@ -260,14 +260,14 @@ describe('insert_workflow materializes varied link topologies', () => {
     source.connect(0, instanceHost, 0)
 
     const workflow = JSON.parse(
-      JSON.stringify(blueprintGraph.serialize())
+      JSON.stringify(blueprintGraph.serialize()),
     ) as InsertWorkflowOp['workflow']
 
     const host = mint({ nodes: [], links: [] }, CATALOG)
     onTestFinished(() => host.destroy())
     const op = insertOp(workflow)
     expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-into-subgraph', graph)
@@ -275,7 +275,7 @@ describe('insert_workflow materializes varied link topologies', () => {
 
     const liveSource = findByType(graph, 'TestSource')
     const instance = graph._nodes.find(
-      (node): node is SubgraphNode => node instanceof SubgraphNode
+      (node): node is SubgraphNode => node instanceof SubgraphNode,
     )
     expect(instance).toBeDefined()
     if (!instance) return
@@ -285,8 +285,8 @@ describe('insert_workflow materializes varied link topologies', () => {
         ([, originId, , targetId, targetSlot]) =>
           originId === liveSource.id &&
           targetId === instance.id &&
-          targetSlot === 0
-      )
+          targetSlot === 0,
+      ),
     ).toBe(true)
   })
 
@@ -312,36 +312,36 @@ describe('insert_workflow materializes varied link topologies', () => {
     const host = createTestSubgraphNode(subgraph, { id: 3 })
     blueprintGraph.add(host)
     const workflow = JSON.parse(
-      JSON.stringify(blueprintGraph.serialize())
+      JSON.stringify(blueprintGraph.serialize()),
     ) as InsertWorkflowOp['workflow']
 
     const hostDoc = mint({ nodes: [], links: [] }, CATALOG)
     onTestFinished(() => hostDoc.destroy())
     const op = insertOp(workflow)
     expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-interior-link', graph)
     expect(deliver(Y.encodeStateAsUpdate(hostDoc), [op.op_id])).toBe(true)
 
     const instance = graph._nodes.find(
-      (node): node is SubgraphNode => node instanceof SubgraphNode
+      (node): node is SubgraphNode => node instanceof SubgraphNode,
     )
     expect(instance).toBeDefined()
     if (!instance) return
 
     const interiorSource = instance.subgraph._nodes.find(
-      (n) => n.type === 'TestSource'
+      (n) => n.type === 'TestSource',
     )
     const interiorSink = instance.subgraph._nodes.find(
-      (n) => n.type === 'TestSink'
+      (n) => n.type === 'TestSink',
     )
     expect(interiorSource).toBeDefined()
     expect(interiorSink).toBeDefined()
     if (!interiorSource || !interiorSink) return
     expect(readInputOrigins(interiorSink)).toEqual([
-      { name: 'images', origin: interiorSource.id }
+      { name: 'images', origin: interiorSource.id },
     ])
   })
 
@@ -359,26 +359,26 @@ describe('insert_workflow materializes varied link topologies', () => {
         {
           id: 1,
           type: 'TestSource',
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [99] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [99] }],
         },
         {
           id: 2,
           type: 'TestSink',
-          inputs: [{ name: 'images', type: 'IMAGE', link: 99 }]
-        }
+          inputs: [{ name: 'images', type: 'IMAGE', link: 99 }],
+        },
       ],
-      links: [[99, 1, 0, 2, 0, 'IMAGE']]
+      links: [[99, 1, 0, 2, 0, 'IMAGE']],
     }
     const opA = insertOp(workflow, 'insert-collide-a')
     const opB = insertOp(workflow, 'insert-collide-b')
     expect(applyOps(host, [opA, opB], CATALOG).outcomes).toEqual([
       { op_id: opA.op_id, outcome: 'applied' },
-      { op_id: opB.op_id, outcome: 'applied' }
+      { op_id: opB.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-batch-collision', graph)
     expect(deliver(Y.encodeStateAsUpdate(host), [opA.op_id, opB.op_id])).toBe(
-      true
+      true,
     )
 
     const sources = findAllByType(graph, 'TestSource')
@@ -403,7 +403,7 @@ describe('insert_workflow materializes varied link topologies', () => {
     const blueprintGraph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph: blueprintGraph,
-      outputs: [{ name: 'IMAGE', type: 'IMAGE' }]
+      outputs: [{ name: 'IMAGE', type: 'IMAGE' }],
     })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
     const interior = LiteGraph.createNode('TestSource')!
@@ -419,14 +419,14 @@ describe('insert_workflow materializes varied link topologies', () => {
     instanceHost.connect(0, sink, 0)
 
     const workflow = JSON.parse(
-      JSON.stringify(blueprintGraph.serialize())
+      JSON.stringify(blueprintGraph.serialize()),
     ) as InsertWorkflowOp['workflow']
 
     const host = mint({ nodes: [], links: [] }, CATALOG)
     onTestFinished(() => host.destroy())
     const op = insertOp(workflow)
     expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-out-of-subgraph', graph)
@@ -434,12 +434,12 @@ describe('insert_workflow materializes varied link topologies', () => {
 
     const liveSink = findByType(graph, 'TestSink')
     const instance = graph._nodes.find(
-      (node): node is SubgraphNode => node instanceof SubgraphNode
+      (node): node is SubgraphNode => node instanceof SubgraphNode,
     )
     expect(instance).toBeDefined()
     if (!instance) return
     expect(readInputOrigins(liveSink)).toEqual([
-      { name: 'images', origin: instance.id }
+      { name: 'images', origin: instance.id },
     ])
   })
 
@@ -453,30 +453,30 @@ describe('insert_workflow materializes varied link topologies', () => {
         {
           id: 1,
           type: 'TestSource',
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [201] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [201] }],
         },
         {
           id: 2,
           type: 'TestSource',
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [202] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [202] }],
         },
         {
           id: 3,
           type: 'TestCombine',
           inputs: [
             { name: 'image_a', type: 'IMAGE', link: 201 },
-            { name: 'image_b', type: 'IMAGE', link: 202 }
-          ]
-        }
+            { name: 'image_b', type: 'IMAGE', link: 202 },
+          ],
+        },
       ],
       links: [
         [201, 1, 0, 3, 0, 'IMAGE'],
-        [202, 2, 0, 3, 1, 'IMAGE']
-      ]
+        [202, 2, 0, 3, 1, 'IMAGE'],
+      ],
     }
     const op = insertOp(workflow)
     expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-fan-in', graph)
@@ -486,7 +486,7 @@ describe('insert_workflow materializes varied link topologies', () => {
     const combine = findByType(graph, 'TestCombine')
     expect(readInputOrigins(combine)).toEqual([
       { name: 'image_a', origin: sourceA.id },
-      { name: 'image_b', origin: sourceB.id }
+      { name: 'image_b', origin: sourceB.id },
     ])
   })
 
@@ -497,10 +497,10 @@ describe('insert_workflow materializes varied link topologies', () => {
 
     const seedOp = insertOp(
       { nodes: [{ id: 1, type: 'TestSource' }], links: [] },
-      'insert-incr-seed'
+      'insert-incr-seed',
     )
     expect(applyOps(host, [seedOp], CATALOG).outcomes[0]?.outcome).toBe(
-      'applied'
+      'applied',
     )
     const deliver = bindProjection('wf-incremental-topology', graph)
     expect(deliver(Y.encodeStateAsUpdate(host), [seedOp.op_id])).toBe(true)
@@ -514,29 +514,29 @@ describe('insert_workflow materializes varied link topologies', () => {
             id: 2,
             type: 'TestPassthrough',
             inputs: [{ name: 'image', type: 'IMAGE', link: 300 }],
-            outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [301] }]
+            outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [301] }],
           },
           {
             id: 3,
             type: 'TestSink',
-            inputs: [{ name: 'images', type: 'IMAGE', link: 301 }]
-          }
+            inputs: [{ name: 'images', type: 'IMAGE', link: 301 }],
+          },
         ],
-        links: [[301, 2, 0, 3, 0, 'IMAGE']]
+        links: [[301, 2, 0, 3, 0, 'IMAGE']],
       },
-      'insert-incr-second'
+      'insert-incr-second',
     )
     expect(applyOps(host, [secondOp], CATALOG).outcomes[0]?.outcome).toBe(
-      'applied'
+      'applied',
     )
     expect(deliver(Y.encodeStateAsUpdate(host, before), [secondOp.op_id])).toBe(
-      true
+      true,
     )
 
     const passthrough = findByType(graph, 'TestPassthrough')
     const sink = findByType(graph, 'TestSink')
     expect(readInputOrigins(sink)).toEqual([
-      { name: 'images', origin: passthrough.id }
+      { name: 'images', origin: passthrough.id },
     ])
   })
 })

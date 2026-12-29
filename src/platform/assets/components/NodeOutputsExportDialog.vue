@@ -55,10 +55,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
+import { computed, ref } from 'vue'
 
 interface ExportItem {
   name: string
@@ -75,10 +74,10 @@ const selected = ref(items.map(() => true))
 const failedThumbnails = ref(new Set<number>())
 
 const selectedIndices = computed(() =>
-  items.flatMap((_, index) => (selected.value[index] ? [index] : []))
+  items.flatMap((_, index) => (selected.value[index] ? [index] : [])),
 )
 const allSelected = computed(
-  () => selectedIndices.value.length === items.length
+  () => selectedIndices.value.length === items.length,
 )
 
 function selectAll(value: boolean | 'indeterminate') {
@@ -87,7 +86,7 @@ function selectAll(value: boolean | 'indeterminate') {
 
 function selectItem(index: number, value: boolean | 'indeterminate') {
   selected.value = selected.value.map((current, i) =>
-    i === index ? value === true : current
+    i === index ? value === true : current,
   )
 }
 </script>

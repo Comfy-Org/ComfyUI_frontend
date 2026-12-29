@@ -56,7 +56,7 @@ jobs:
       # Same reason release-enforce-latest.yaml pins main. The job reads the
       # release over the API and needs no release-branch content.
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
 

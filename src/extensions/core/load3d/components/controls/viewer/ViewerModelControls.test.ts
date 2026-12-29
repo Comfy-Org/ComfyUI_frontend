@@ -1,13 +1,13 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import type {
+  MaterialMode,
+  UpDirection,
+} from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import ViewerModelControls from '@/extensions/core/load3d/components/controls/viewer/ViewerModelControls.vue'
-import type {
-  MaterialMode,
-  UpDirection
-} from '@comfyorg/viewport3d/load3d/interfaces'
 
 const i18n = createI18n({
   legacy: false,
@@ -23,11 +23,11 @@ const i18n = createI18n({
           normal: 'Normal',
           wireframe: 'Wireframe',
           pointCloud: 'Point Cloud',
-          depth: 'Depth'
-        }
-      }
-    }
-  }
+          depth: 'Depth',
+        },
+      },
+    },
+  },
 })
 
 type RenderProps = {
@@ -44,11 +44,11 @@ function renderControls(overrides: RenderProps = {}) {
       upDirection: 'original',
       materialMode: 'original',
       materialModes: ['original', 'normal', 'wireframe'],
-      ...overrides
+      ...overrides,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -83,7 +83,7 @@ describe('ViewerModelControls', () => {
         '-Y',
         '+Y',
         '-Z',
-        '+Z'
+        '+Z',
       ])
     })
 
@@ -94,12 +94,12 @@ describe('ViewerModelControls', () => {
       ['-Y', '-y'],
       ['+Y', '+y'],
       ['-Z', '-z'],
-      ['+Z', '+z']
+      ['+Z', '+z'],
     ])('selects %s as %s', async ([label, value]) => {
       const listener = vi.fn()
       const { user } = renderControls({
         upDirection: undefined,
-        'onUpdate:upDirection': listener
+        'onUpdate:upDirection': listener,
       })
       const [upDirectionSelect] = screen.getAllByRole('combobox')
       await user.click(upDirectionSelect)
@@ -111,7 +111,7 @@ describe('ViewerModelControls', () => {
   describe('material mode options', () => {
     it('emits one option per materialModes entry with localized labels', async () => {
       const { user } = renderControls({
-        materialModes: ['original', 'normal', 'wireframe']
+        materialModes: ['original', 'normal', 'wireframe'],
       })
       const [, materialModeSelect] = screen.getAllByRole('combobox')
       await user.click(materialModeSelect)
@@ -121,7 +121,7 @@ describe('ViewerModelControls', () => {
       expect(options.map((o) => o.textContent.trim())).toEqual([
         'Original',
         'Normal',
-        'Wireframe'
+        'Wireframe',
       ])
     })
 
@@ -129,7 +129,7 @@ describe('ViewerModelControls', () => {
       const listener = vi.fn()
       const { user } = renderControls({
         materialModes: ['original', 'pointCloud', 'normal', 'wireframe'],
-        'onUpdate:materialMode': listener
+        'onUpdate:materialMode': listener,
       })
       const [, materialModeSelect] = screen.getAllByRole('combobox')
       await user.click(materialModeSelect)
@@ -153,7 +153,7 @@ describe('ViewerModelControls', () => {
       renderControls({ materialMode: 'normal' })
       const [, materialModeSelect] = screen.getAllByRole('combobox')
       await waitFor(() =>
-        expect(materialModeSelect).toHaveTextContent('Normal')
+        expect(materialModeSelect).toHaveTextContent('Normal'),
       )
     })
 

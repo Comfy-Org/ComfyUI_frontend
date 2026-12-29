@@ -1,13 +1,13 @@
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { Chart } from 'chart.js'
 import type { ChartData } from 'chart.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive, toRaw } from 'vue'
 
 import {
   getChartByName,
-  stubCanvasGetContext
+  stubCanvasGetContext,
 } from './__tests__/chartTestUtils'
 import ChartComponent from './Chart.vue'
 
@@ -19,8 +19,8 @@ describe('Chart', () => {
       props: {
         type: 'line',
         label: 'Uncolored chart',
-        data: { labels: ['a', 'b'], datasets: [{ label: 'x', data: [1, 2] }] }
-      }
+        data: { labels: ['a', 'b'], datasets: [{ label: 'x', data: [1, 2] }] },
+      },
     })
 
     const dataset = getChartByName('Uncolored chart')?.data.datasets[0]
@@ -36,9 +36,9 @@ describe('Chart', () => {
         label: 'Partial chart',
         data: fromPartial<ChartData>({
           labels: ['a'],
-          datasets: [{ label: 'x' }]
-        })
-      }
+          datasets: [{ label: 'x' }],
+        }),
+      },
     })
 
     expect(getChartByName('Partial chart')).toBeDefined()
@@ -47,10 +47,10 @@ describe('Chart', () => {
   it('keeps Chart.js writes out of the caller data', async () => {
     const data = reactive({
       labels: ['a', 'b'],
-      datasets: [{ label: 'x', data: [1, 2] }]
+      datasets: [{ label: 'x', data: [1, 2] }],
     })
     render(ChartComponent, {
-      props: { type: 'line', label: 'Caller chart', data }
+      props: { type: 'line', label: 'Caller chart', data },
     })
     expect(toRaw(data.datasets[0])).toEqual({ label: 'x', data: [1, 2] })
     expect(toRaw(data.datasets[0].data).push).toBe(Array.prototype.push)
@@ -59,7 +59,7 @@ describe('Chart', () => {
     await nextTick()
 
     expect(
-      getChartByName('Caller chart')?.data.datasets[0].borderColor
+      getChartByName('Caller chart')?.data.datasets[0].borderColor,
     ).toEqual(expect.any(String))
     expect(toRaw(data.datasets[0])).toEqual({ label: 'x', data: [1, 2, 3] })
   })
@@ -71,11 +71,11 @@ describe('Chart', () => {
         labels: ['a', 'b'],
         datasets: [
           { label: 'x', data: [1, 2] },
-          { label: 'y', data: [3, 4] }
-        ]
+          { label: 'y', data: [3, 4] },
+        ],
       })
       render(ChartComponent, {
-        props: { type: 'line', label: 'Hidden series chart', data }
+        props: { type: 'line', label: 'Hidden series chart', data },
       })
       const chart = getChartByName('Hidden series chart')
       chart?.hide(0)
@@ -86,7 +86,7 @@ describe('Chart', () => {
       expect(chart?.isDatasetVisible(0)).toBe(false)
       expect(chart?.isDatasetVisible(1)).toBe(true)
       expect(toRaw(data.datasets[0])).not.toHaveProperty('hidden')
-    }
+    },
   )
 
   it('keeps category labels Chart.js discovers out of the caller labels', () => {
@@ -102,12 +102,12 @@ describe('Chart', () => {
               label: 'x',
               data: [
                 { x: 'mon', y: 1 },
-                { x: 'tue', y: 2 }
-              ]
-            }
-          ]
-        })
-      }
+                { x: 'tue', y: 2 },
+              ],
+            },
+          ],
+        }),
+      },
     })
 
     unmount()
@@ -117,30 +117,31 @@ describe('Chart', () => {
 
   it('targets the nearest index on hover without a point hit', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 400, 200)
+      new DOMRect(0, 0, 400, 200),
     )
     render(ChartComponent, {
       props: {
         type: 'line',
         label: 'Hover chart',
-        data: { labels: ['a', 'b'], datasets: [{ label: 'x', data: [1, 2] }] }
-      }
+        data: { labels: ['a', 'b'], datasets: [{ label: 'x', data: [1, 2] }] },
+      },
     })
     const chart = getChartByName('Hover chart')
     const interaction = chart?.options.interaction
-    if (!chart || !interaction?.mode) throw new Error('chart was not created')
+    assert.exists(chart, 'chart was not created')
+    assert(interaction?.mode, 'chart was not created')
     const xScale = chart.scales.x
     const betweenPoints = new MouseEvent('mousemove', {
       clientX:
         (xScale.getPixelForValue(0) * 3 + xScale.getPixelForValue(1)) / 4,
-      clientY: chart.chartArea.top
+      clientY: chart.chartArea.top,
     })
 
     const elements = chart.getElementsAtEventForMode(
       betweenPoints,
       interaction.mode,
       interaction,
-      true
+      true,
     )
 
     expect(elements.map(({ index }) => index)).toEqual([0])
@@ -151,14 +152,14 @@ describe('Chart', () => {
       props: {
         type: 'line',
         label: 'Typed chart',
-        data: { labels: ['a'], datasets: [{ label: 'x', data: [1] }] }
-      }
+        data: { labels: ['a'], datasets: [{ label: 'x', data: [1] }] },
+      },
     })
 
     await rerender({ type: 'bar' })
 
     expect(getChartByName('Typed chart')?.config).toMatchObject({
-      type: 'bar'
+      type: 'bar',
     })
   })
 
@@ -170,18 +171,18 @@ describe('Chart', () => {
     {
       edit: 'index assignment',
       apply: (values) => (values[0] = 5),
-      expected: [5, 2]
+      expected: [5, 2],
     },
-    { edit: 'push', apply: (values) => values.push(3), expected: [1, 2, 3] }
+    { edit: 'push', apply: (values) => values.push(3), expected: [1, 2, 3] },
   ])(
     'redraws when the data is edited in place by $edit',
     async ({ apply, expected }) => {
       const data = reactive({
         labels: ['a', 'b'],
-        datasets: [{ label: 'x', data: [1, 2] }]
+        datasets: [{ label: 'x', data: [1, 2] }],
       })
       render(ChartComponent, {
-        props: { type: 'line', label: 'Edited chart', data }
+        props: { type: 'line', label: 'Edited chart', data },
       })
       const update = vi.spyOn(Chart.prototype, 'update')
 
@@ -190,8 +191,8 @@ describe('Chart', () => {
 
       expect(update).toHaveBeenCalled()
       expect(getChartByName('Edited chart')?.data.datasets[0].data).toEqual(
-        expected
+        expected,
       )
-    }
+    },
   )
 })

@@ -1,6 +1,6 @@
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { DragAndScale } from '@/lib/litegraph/src/litegraph'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
@@ -15,13 +15,13 @@ describe('DragAndScale.fitToBounds', () => {
     {
       name: 'the supplied viewport is empty',
       size: [1000, 500],
-      viewport: [200, 0, 0, 500]
-    }
+      viewport: [200, 0, 0, 500],
+    },
   ])(
     'leaves the camera unchanged when $name',
     ({ size: [width, height], viewport }) => {
       const dragAndScale = new DragAndScale(
-        createTestCanvasElement({ width, height })
+        createTestCanvasElement({ width, height }),
       )
       dragAndScale.offset = [13, 29]
       dragAndScale.scale = 2
@@ -29,12 +29,12 @@ describe('DragAndScale.fitToBounds', () => {
       dragAndScale.fitToBounds([0, 0, 500, 500], { viewport })
 
       expect(dragAndScale.state).toEqual({ offset: [13, 29], scale: 2 })
-    }
+    },
   )
 
   it('uses fallback 1920x1080 when canvas is 300x150', () => {
     const dragAndScale = new DragAndScale(
-      createTestCanvasElement({ width: 300, height: 150 })
+      createTestCanvasElement({ width: 300, height: 150 }),
     )
 
     dragAndScale.fitToBounds([0, 0, 600, 600])
@@ -44,7 +44,7 @@ describe('DragAndScale.fitToBounds', () => {
 
   it('centers and scales bounds in the full canvas', () => {
     const dragAndScale = new DragAndScale(
-      createTestCanvasElement({ width: 1000, height: 500 })
+      createTestCanvasElement({ width: 1000, height: 500 }),
     )
 
     dragAndScale.fitToBounds([0, 0, 500, 250])
@@ -56,11 +56,11 @@ describe('DragAndScale.fitToBounds', () => {
 
   it('centers and scales bounds inside the supplied viewport', () => {
     const dragAndScale = new DragAndScale(
-      createTestCanvasElement({ width: 1000, height: 500 })
+      createTestCanvasElement({ width: 1000, height: 500 }),
     )
 
     dragAndScale.fitToBounds([0, 0, 500, 250], {
-      viewport: [200, 0, 600, 500]
+      viewport: [200, 0, 600, 500],
     })
 
     expect(dragAndScale.scale).toBeCloseTo(0.9)
@@ -81,7 +81,7 @@ describe('DragAndScale.computeVisibleArea', () => {
     expect(rectSpy).not.toHaveBeenCalled()
     expect([
       dragAndScale.visible_area.width,
-      dragAndScale.visible_area.height
+      dragAndScale.visible_area.height,
     ]).toEqual([800, 600])
   })
 
@@ -93,24 +93,24 @@ describe('DragAndScale.computeVisibleArea', () => {
     {
       name: 'the CSS size when layout reports one',
       cssSize: [800, 500],
-      expected: [800, 500]
+      expected: [800, 500],
     },
     {
       name: 'the backing size at DPR 1 when layout reports none',
       cssSize: [0, 0],
-      expected: [400, 250]
-    }
+      expected: [400, 250],
+    },
   ])('falls back to $name at a sub-1 browser DPR', ({ cssSize, expected }) => {
     vi.stubGlobal('devicePixelRatio', 0.5)
     const dragAndScale = new DragAndScale(
-      createTestCanvasElement({ width: 400, height: 250, cssSize })
+      createTestCanvasElement({ width: 400, height: 250, cssSize }),
     )
 
     dragAndScale.computeVisibleArea(undefined)
 
     expect([
       dragAndScale.visible_area.width,
-      dragAndScale.visible_area.height
+      dragAndScale.visible_area.height,
     ]).toEqual(expected)
   })
 })

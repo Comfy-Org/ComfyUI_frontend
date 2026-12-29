@@ -44,8 +44,14 @@
   "Comfy_BrowseTemplates": {
     "label": "تصفح القوالب"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "تحويل عقد التعيين/الجلب إلى روابط مُسمّاة"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "نسخ"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "التبديل الدوري لظهور الروابط على اللوحة"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "حذف العناصر المحددة"
@@ -88,6 +94,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "تحديد الكل"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "تحويل مخرجات العُقد المحددة إلى روابط مسماة"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "إظهار الروابط المحددة"
@@ -244,6 +253,9 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "سير عمل جديد فارغ"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "التركيز على بحث شاشة البدء"
   },
   "Comfy_Onboarding_Replay": {
     "label": "إعادة تشغيل الإعداد الأولي"

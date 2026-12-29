@@ -1,6 +1,6 @@
 import type {
   WorkspaceDeployment,
-  WorkspaceDeploymentList
+  WorkspaceDeploymentList,
 } from '@/platform/workspace/api/workspaceApi'
 
 /**
@@ -25,6 +25,7 @@ interface DeploymentListing {
   /** The workspace's default deployment an owner set, or null. */
   defaultDeploymentId: string | null
   gonePickedDeploymentId: string | null
+  pickRequired: boolean
   /**
    * The workspace's default deployment, when it is gone; then
    * `defaultDeploymentId` is null. Said on every listing until an owner
@@ -88,7 +89,7 @@ export type DeploymentPickEvent =
 
 /** The `loaded` event for a listing from GET /api/workspaces/{id}/deployments. */
 export function loadedEvent(
-  listing: WorkspaceDeploymentList
+  listing: WorkspaceDeploymentList,
 ): DeploymentPickEvent {
   return {
     type: 'loaded',
@@ -97,8 +98,9 @@ export function loadedEvent(
     pickSource: listing.pick_source ?? null,
     defaultDeploymentId: listing.default_deployment_id ?? null,
     gonePickedDeploymentId: listing.gone_picked_deployment_id ?? null,
+    pickRequired: listing.pick_required,
     goneDefaultDeploymentId: listing.gone_default_deployment_id ?? null,
-    buildsVisible: listing.builds_visible
+    buildsVisible: listing.builds_visible,
   }
 }
 
@@ -110,14 +112,15 @@ function listingOf(source: DeploymentListing): DeploymentListing {
     pickSource: source.pickSource,
     defaultDeploymentId: source.defaultDeploymentId,
     gonePickedDeploymentId: source.gonePickedDeploymentId,
+    pickRequired: source.pickRequired,
     goneDefaultDeploymentId: source.goneDefaultDeploymentId,
-    buildsVisible: source.buildsVisible
+    buildsVisible: source.buildsVisible,
   }
 }
 
 export function reduceDeploymentPick(
   state: DeploymentPickState,
-  event: DeploymentPickEvent
+  event: DeploymentPickEvent,
 ): DeploymentPickState {
   switch (event.type) {
     case 'loaded':
@@ -138,12 +141,12 @@ export function reduceDeploymentPick(
       return endSwitch(state, (listing) => ({
         ...listing,
         defaultDeploymentId: event.defaultDeploymentId,
-        goneDefaultDeploymentId: null
+        goneDefaultDeploymentId: null,
       }))
     case 'followedInPlace':
       return endSwitch(state, (listing) => ({
         ...listing,
-        pickSource: 'workspace_default'
+        pickSource: 'workspace_default',
       }))
     case 'workspaceChanged':
       return { phase: 'idle' }
@@ -152,7 +155,7 @@ export function reduceDeploymentPick(
 
 function withListing(
   state: DeploymentPickState,
-  listing: DeploymentListing
+  listing: DeploymentListing,
 ): DeploymentPickState {
   if (state.phase !== 'switching') return { phase: 'ready', ...listing }
   return { phase: 'switching', target: state.target, ...listing }
@@ -160,7 +163,7 @@ function withListing(
 
 function startSwitch(
   state: DeploymentPickState,
-  target: string | null
+  target: string | null,
 ): DeploymentPickState {
   if (state.phase === 'switching') return state
   if (state.phase === 'ready') {
@@ -171,7 +174,7 @@ function startSwitch(
 
 function endSwitch(
   state: DeploymentPickState,
-  shown: (listing: DeploymentListing) => DeploymentListing
+  shown: (listing: DeploymentListing) => DeploymentListing,
 ): DeploymentPickState {
   if (state.phase !== 'switching') return state
   if (!('deployments' in state)) return { phase: state.previousPhase }
@@ -186,7 +189,7 @@ function endSwitch(
  */
 export function changeBetween(
   boot: WorkspaceDeployment | null,
-  now: WorkspaceDeployment | null
+  now: WorkspaceDeployment | null,
 ): 'release' | 'deployment' | null {
   if (releaseOf(boot) === releaseOf(now)) return null
   return deploymentOf(boot) === deploymentOf(now) ? 'release' : 'deployment'

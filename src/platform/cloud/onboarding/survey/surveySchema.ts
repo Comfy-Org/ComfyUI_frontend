@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type {
   OnboardingSurvey,
   OnboardingSurveyField,
-  OnboardingSurveyFieldCondition
+  OnboardingSurveyFieldCondition,
 } from '@/platform/remoteConfig/types'
 
 export type SurveyValues = Record<string, string | string[] | undefined>
@@ -12,7 +12,7 @@ export type SurveyValues = Record<string, string | string[] | undefined>
 export const OTHER_TEXT_MAX_LENGTH = 200
 
 export const hasNonEmptyValue = (
-  current: string | string[] | undefined
+  current: string | string[] | undefined,
 ): boolean => {
   if (current === undefined || current === '') return false
   if (Array.isArray(current)) return current.length > 0
@@ -24,7 +24,7 @@ export const isOtherValue = (current: string | string[] | undefined): boolean =>
 
 const conditionMatches = (
   condition: OnboardingSurveyFieldCondition | undefined,
-  values: SurveyValues
+  values: SurveyValues,
 ): boolean => {
   if (!condition) return true
   const current = values[condition.field]
@@ -40,7 +40,7 @@ const conditionMatches = (
 
 export const visibleFields = (
   survey: OnboardingSurvey,
-  values: SurveyValues
+  values: SurveyValues,
 ): OnboardingSurveyField[] =>
   survey.fields.filter((field) => conditionMatches(field.showWhen, values))
 
@@ -52,13 +52,13 @@ const randomizeOptions = (field: OnboardingSurveyField) => {
   const rest = field.options.filter((opt) => !PIN_LAST_VALUES.has(opt.value))
   return {
     ...field,
-    options: [...shuffle(rest), ...pinned]
+    options: [...shuffle(rest), ...pinned],
   }
 }
 
 export const prepareSurvey = (survey: OnboardingSurvey): OnboardingSurvey => ({
   ...survey,
-  fields: survey.fields.map(randomizeOptions)
+  fields: survey.fields.map(randomizeOptions),
 })
 
 type Translator = (key: string, named?: Record<string, unknown>) => string
@@ -70,13 +70,13 @@ const fieldSchema = (field: OnboardingSurveyField, t: Translator) => {
     const arr = z.array(z.string())
     return field.required
       ? arr.min(1, {
-          message: t('cloudOnboarding.survey.errors.selectAtLeastOne')
+          message: t('cloudOnboarding.survey.errors.selectAtLeastOne'),
         })
       : arr.optional()
   }
   if (field.required) {
     return z.string().min(1, {
-      message: t('cloudOnboarding.survey.errors.chooseAnOption')
+      message: t('cloudOnboarding.survey.errors.chooseAnOption'),
     })
   }
   return z.string().optional()
@@ -85,7 +85,7 @@ const fieldSchema = (field: OnboardingSurveyField, t: Translator) => {
 export const buildZodSchema = (
   survey: OnboardingSurvey,
   values: SurveyValues,
-  t: Translator = identityTranslator
+  t: Translator = identityTranslator,
 ) => {
   const shape: Record<string, z.ZodTypeAny> = {}
   for (const field of survey.fields) {
@@ -100,12 +100,12 @@ export const buildZodSchema = (
         .string()
         .trim()
         .min(1, {
-          message: t('cloudOnboarding.survey.errors.describeAnswer')
+          message: t('cloudOnboarding.survey.errors.describeAnswer'),
         })
         .max(OTHER_TEXT_MAX_LENGTH, {
           message: t('cloudOnboarding.survey.errors.answerTooLong', {
-            max: OTHER_TEXT_MAX_LENGTH
-          })
+            max: OTHER_TEXT_MAX_LENGTH,
+          }),
         })
     } else if (field.otherFieldId) {
       shape[field.otherFieldId] = z.string().optional()
@@ -125,7 +125,7 @@ export const buildInitialValues = (survey: OnboardingSurvey): SurveyValues => {
 
 export const buildSubmissionPayload = (
   survey: OnboardingSurvey,
-  values: SurveyValues
+  values: SurveyValues,
 ): Record<string, unknown> => {
   const payload: Record<string, unknown> = {}
   for (const field of survey.fields) {

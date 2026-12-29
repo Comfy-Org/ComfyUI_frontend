@@ -1,7 +1,7 @@
 import type { MediaType } from '@comfyorg/shared-frontend-utils/formatUtil'
 import {
   MEDIA_TYPES,
-  getMediaTypeFromFilename
+  getMediaTypeFromFilename,
 } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { sortBy } from 'es-toolkit'
 import { z } from 'zod'
@@ -15,19 +15,19 @@ export type MediaKind = MediaType
 
 export const zDimensionsSchema = z.object({
   width: z.number().positive(),
-  height: z.number().positive()
+  height: z.number().positive(),
 })
 
 export const zMediaAssetDisplayItemSchema = assetItemSchema.extend({
   kind: zMediaKindSchema,
   src: z.url(),
   duration: z.number().nonnegative().optional(),
-  dimensions: zDimensionsSchema.optional()
+  dimensions: zDimensionsSchema.optional(),
 })
 
 export const zAssetContextSchema = z.object({
   type: z.enum(['input', 'output']),
-  outputCount: z.number().positive().optional()
+  outputCount: z.number().positive().optional(),
 })
 
 export type AssetMeta = z.infer<typeof zMediaAssetDisplayItemSchema>
@@ -58,7 +58,7 @@ export function getAssetExecutionTime(asset: AssetItem): number {
 
 export function getDateThreshold(
   filter: MediaAssetDateFilter,
-  now: number
+  now: number,
 ): number | null {
   switch (filter) {
     case 'today': {
@@ -83,8 +83,8 @@ export function compareAssetNames(a: AssetItem, b: AssetItem): number {
     undefined,
     {
       numeric: true,
-      sensitivity: 'base'
-    }
+      sensitivity: 'base',
+    },
   )
 }
 
@@ -92,14 +92,14 @@ export function filterMediaAssets<T extends AssetItem>(
   assets: readonly T[],
   mediaTypeFilters: readonly string[],
   dateFilter: MediaAssetDateFilter,
-  now: number
+  now: number,
 ): T[] {
   const threshold = getDateThreshold(dateFilter, now)
   return assets.filter((asset) => {
     const matchesMediaType =
       mediaTypeFilters.length === 0 ||
       mediaTypeFilters.includes(
-        getMediaTypeFromFilename(asset.name).toLowerCase()
+        getMediaTypeFromFilename(asset.name).toLowerCase(),
       )
     const matchesDate = threshold === null || getAssetTime(asset) >= threshold
     return matchesMediaType && matchesDate
@@ -108,7 +108,7 @@ export function filterMediaAssets<T extends AssetItem>(
 
 export function sortMediaAssets<T extends AssetItem>(
   assets: readonly T[],
-  option: MediaAssetSortOption
+  option: MediaAssetSortOption,
 ): T[] {
   switch (option) {
     case 'oldest':

@@ -20,9 +20,9 @@ vi.mock<unknown>(
       credentialType: ref<string | null>(null),
       fileName: ref(''),
       loadSecretFromFile: vi.fn(),
-      handleSubmit: vi.fn()
-    })
-  })
+      handleSubmit: vi.fn(),
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -30,25 +30,25 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 describe('SecretFormDialog z-index stacking', () => {
   it('renders above a modal that is already open', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const openModal = screen.getByTestId('existing-overlay')
     render(SecretFormDialog, {
       global: { plugins: [i18n] },
-      props: { visible: true }
+      props: { visible: true },
     })
 
     const content = await screen.findByRole('dialog')
 
     expect(openModal.compareDocumentPosition(content)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
   })
 })

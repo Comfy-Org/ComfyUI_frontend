@@ -21,7 +21,7 @@ function hasControlChar(value: string): boolean {
 export function safeInternalPath(
   raw: string | null | undefined,
   origin: string,
-  fallback: string
+  fallback: string,
 ): string {
   if (
     typeof raw !== 'string' ||
@@ -34,7 +34,8 @@ export function safeInternalPath(
   }
   try {
     const resolved = new URL(raw, origin)
-    if (resolved.origin !== origin) return fallback
+    if (resolved.origin !== origin || resolved.pathname.startsWith('//'))
+      return fallback
     return resolved.pathname + resolved.search + resolved.hash
   } catch {
     return fallback

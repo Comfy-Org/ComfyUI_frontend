@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+
 import { isMainModule } from '../isMainModule'
 
 interface ResultStats {
@@ -26,34 +27,34 @@ const PROOFS = {
     title: 'S1: every enrolled registered node mounts on the canvas renderer',
     pattern:
       /ImpactInt: instance is missing declared input \\?"value\\?" \(litegraph\)/,
-    nextTier: 'S2'
+    nextTier: 'S2',
   },
   '2': {
     witness: 'comfyui-impact-pack',
     title: 'S2: every enrolled registered node mounts on the DOM renderer',
     pattern: /ImpactInt: Vue mounts 0 of 1 widgets/,
-    nextTier: 'S3'
+    nextTier: 'S3',
   },
   '3': {
     witness: 'comfyui-impact-pack',
     title:
       'S3: enrolled registered-node save/reload outcomes match exact contracts',
     pattern: /ImpactInt: widgets_values \[1\] -> \[0\] on set-values reload/,
-    nextTier: undefined
+    nextTier: undefined,
   },
   '9': {
     witness: 'comfyui-videohelpersuite',
     title: 'S9: calibrated model-free node corpus executes',
     pattern: /DETECTION PROOF \(row 9\): pack node runtime failure/,
-    nextTier: undefined
+    nextTier: undefined,
   },
   '15': {
     witness: 'ComfyUI-Impact-Pack',
     title: 'Curated workflow execution: completes without error',
     pattern:
       /ComfyUI-Impact-Pack\/impact_primitives_run\.json 2: output hash changed/,
-    nextTier: undefined
-  }
+    nextTier: undefined,
+  },
 } as const
 
 type ProofRow = keyof typeof PROOFS
@@ -76,13 +77,13 @@ export function parseStats(value: unknown): ResultStats {
     expected: numberField(value.stats, 'expected'),
     unexpected: numberField(value.stats, 'unexpected'),
     flaky: numberField(value.stats, 'flaky'),
-    skipped: numberField(value.stats, 'skipped')
+    skipped: numberField(value.stats, 'skipped'),
   }
 }
 
 export function validateOrdinaryResult(
   stats: ResultStats,
-  expectedTests: number | undefined
+  expectedTests: number | undefined,
 ): void {
   const collected = Object.values(stats).reduce((sum, value) => sum + value, 0)
   if (expectedTests !== undefined && collected !== expectedTests)
@@ -96,7 +97,7 @@ export function validateOrdinaryResult(
 
 function visit(
   value: unknown,
-  action: (value: Record<string, unknown>) => void
+  action: (value: Record<string, unknown>) => void,
 ) {
   if (Array.isArray(value)) {
     for (const entry of value) visit(entry, action)
@@ -148,7 +149,7 @@ function failureEvidence(value: unknown): {
         let decoded: unknown
         try {
           decoded = JSON.parse(
-            Buffer.from(attachment.body, 'base64').toString('utf8')
+            Buffer.from(attachment.body, 'base64').toString('utf8'),
           )
         } catch {
           throw new Error(`${attachment.name} attachment is not valid JSON`)
@@ -164,8 +165,8 @@ function failureEvidence(value: unknown): {
 export function parseTierSessions(value: string): TierSession[] {
   return [
     ...value.matchAll(
-      /\[tier-session\] pid=(\d+) tier=(S[1239]) pageId=([^\s]+)/g
-    )
+      /\[tier-session\] pid=(\d+) tier=(S[1239]) pageId=([^\s]+)/g,
+    ),
   ].map(([, pid, tier, pageId]) => ({ pid, tier, pageId }))
 }
 
@@ -181,7 +182,7 @@ export function validateProofResult(input: {
   const collected = Object.values(stats).reduce((sum, value) => sum + value, 0)
   if (collected !== expectedCollected)
     throw new Error(
-      `S${row} collected ${collected}; expected ${expectedCollected}`
+      `S${row} collected ${collected}; expected ${expectedCollected}`,
     )
   if (
     stats.expected !== expectedCollected - 1 ||
@@ -190,7 +191,7 @@ export function validateProofResult(input: {
     stats.flaky !== 0
   )
     throw new Error(
-      `S${row} expected=${stats.expected} unexpected=${stats.unexpected} skipped=${stats.skipped} flaky=${stats.flaky}`
+      `S${row} expected=${stats.expected} unexpected=${stats.unexpected} skipped=${stats.skipped} flaky=${stats.flaky}`,
     )
   if (suiteOutcome !== 'failure')
     throw new Error(`S${row} did not break its witness`)
@@ -203,7 +204,7 @@ export function validateProofResult(input: {
   if (
     !tests.some(
       ({ suiteTitle, status }) =>
-        isTargetTier(suiteTitle) && status === 'unexpected'
+        isTargetTier(suiteTitle) && status === 'unexpected',
     )
   )
     throw new Error(`S${row} target tier did not fail`)
@@ -212,7 +213,7 @@ export function validateProofResult(input: {
       ({ suiteTitle, status }) =>
         /^S(1|2|3|9):/.test(suiteTitle) &&
         !isTargetTier(suiteTitle) &&
-        status !== 'expected'
+        status !== 'expected',
     )
   )
     throw new Error(`a tier other than S${row} did not pass independently`)
@@ -220,8 +221,8 @@ export function validateProofResult(input: {
   const lines = [
     ...evidence.messages,
     ...[...evidence.attachments.values()].flatMap((values) =>
-      values.flatMap(evidenceValue)
-    )
+      values.flatMap(evidenceValue),
+    ),
   ]
   const text = lines.join('\n')
   if (!text.includes(`[${proof.witness}]`) && row !== '15')
@@ -239,7 +240,7 @@ export function validateProofResult(input: {
   const sessions = parseTierSessions(log)
   if (sessions.length !== expectedCollected)
     throw new Error(
-      `S${row} recorded ${sessions.length} tier sessions; expected ${expectedCollected}`
+      `S${row} recorded ${sessions.length} tier sessions; expected ${expectedCollected}`,
     )
   if (new Set(sessions.map(({ pageId }) => pageId)).size !== expectedCollected)
     throw new Error(`S${row} reused an application page between tiers`)
@@ -270,7 +271,7 @@ function output(command: string, args: string[]): string {
 function requireResults(): unknown {
   if (!existsSync('custom-nodes-results.json'))
     throw new Error(
-      `suite wrote no results JSON (${process.env.SUITE_OUTCOME ?? 'unknown'})`
+      `suite wrote no results JSON (${process.env.SUITE_OUTCOME ?? 'unknown'})`,
     )
   return JSON.parse(readFileSync('custom-nodes-results.json', 'utf8'))
 }
@@ -282,7 +283,7 @@ export function main(): void {
     const expected = process.env.GREP_FILTER
       ? undefined
       : Number(
-          output('pnpm', ['--silent', 'custom-node-shard', '--expected-tests'])
+          output('pnpm', ['--silent', 'custom-node-shard', '--expected-tests']),
         )
     validateOrdinaryResult(parseStats(result), expected)
     return
@@ -298,15 +299,15 @@ export function main(): void {
           output('pnpm', [
             '--silent',
             'custom-node-shard',
-            '--expected-tier-tests'
-          ])
+            '--expected-tier-tests',
+          ]),
         )
   const lines = validateProofResult({
     result,
     row: proofRow,
     expectedCollected,
     suiteOutcome: process.env.SUITE_OUTCOME ?? '',
-    log: readFileSync('custom-nodes.log', 'utf8')
+    log: readFileSync('custom-nodes.log', 'utf8'),
   })
   writeFileSync('tier-isolation-proof-evidence.txt', `${lines.join('\n')}\n`)
 }
@@ -316,7 +317,7 @@ if (isMainModule(import.meta.url)) {
     main()
   } catch (error) {
     console.error(
-      `::error::${error instanceof Error ? error.message : String(error)}`
+      `::error::${error instanceof Error ? error.message : String(error)}`,
     )
     process.exitCode = 1
   }

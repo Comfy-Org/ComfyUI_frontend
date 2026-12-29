@@ -1,14 +1,14 @@
 import type {
   AgentMessage,
   AgentThreadListResponse,
-  AgentThreadSummary
+  AgentThreadSummary,
 } from '@comfyorg/ingest-types'
 
 const LISTED_AT = '2026-10-01T00:00:00Z'
 
 export function agentThreadPage(
   threads: AgentThreadSummary[],
-  nextCursor?: string
+  nextCursor?: string,
 ): AgentThreadListResponse {
   return {
     threads,
@@ -17,15 +17,15 @@ export function agentThreadPage(
       ...(nextCursor !== undefined && { next_cursor: nextCursor }),
       limit: 100,
       offset: 0,
-      total: 0
-    }
+      total: 0,
+    },
   }
 }
 
 export function agentThreadSummary(
   id: string,
   title: string,
-  overrides: Partial<AgentThreadSummary> = {}
+  overrides: Partial<AgentThreadSummary> = {},
 ): AgentThreadSummary {
   return {
     id,
@@ -37,14 +37,14 @@ export function agentThreadSummary(
     updated_at: LISTED_AT,
     last_message_at: LISTED_AT,
     workflow_id: '',
-    ...overrides
+    ...overrides,
   }
 }
 
 export function agentUserTranscript(
   threadId: string,
   workflowId: string,
-  text: string
+  text: string,
 ): AgentMessage[] {
   return [
     {
@@ -55,8 +55,8 @@ export function agentUserTranscript(
       role: 'user',
       status: 'complete',
       workflow_id: workflowId,
-      content: { text }
-    }
+      content: { text },
+    },
   ]
 }
 
@@ -65,10 +65,10 @@ export function emptyAgentThreadList(): AgentThreadListResponse {
 }
 
 const thirtyAgentThreads = Array.from({ length: 30 }, (_, index) =>
-  agentThreadSummary(`thread-${index + 1}`, `Chat ${index + 1}`)
+  agentThreadSummary(`thread-${index + 1}`, `Chat ${index + 1}`),
 )
 
 export const thirtyAgentThreadPages = {
   first: agentThreadPage(thirtyAgentThreads.slice(0, 20), 'thread-page-2'),
-  second: agentThreadPage(thirtyAgentThreads.slice(20))
+  second: agentThreadPage(thirtyAgentThreads.slice(20)),
 }

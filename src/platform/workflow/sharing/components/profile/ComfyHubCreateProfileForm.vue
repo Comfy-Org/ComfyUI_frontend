@@ -69,7 +69,7 @@
               :class="
                 cn(
                   'pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-sm',
-                  username ? 'text-foreground' : 'text-muted-foreground'
+                  username ? 'text-foreground' : 'text-muted-foreground',
                 )
               "
             >
@@ -132,27 +132,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useI18n } from 'vue-i18n'
-import { useObjectUrl } from '@vueuse/core'
-
-import { cn } from '@comfyorg/tailwind-utils'
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
-import {
-  isFileTooLarge,
-  MAX_IMAGE_SIZE_MB
-} from '@/platform/workflow/sharing/utils/validateFileSize'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useObjectUrl } from '@vueuse/core'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useComfyHubProfileGate } from '@/platform/workflow/sharing/composables/useComfyHubProfileGate'
 import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import {
+  isFileTooLarge,
+  MAX_IMAGE_SIZE_MB,
+} from '@/platform/workflow/sharing/utils/validateFileSize'
 
 const {
   onProfileCreated,
   onClose,
-  showCloseButton = true
+  showCloseButton = true,
 } = defineProps<{
   onProfileCreated: (profile: ComfyHubProfile) => void
   onClose: () => void
@@ -173,11 +173,11 @@ const isCreating = ref(false)
 const VALID_USERNAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/
 
 const isUsernameValid = computed(() =>
-  VALID_USERNAME_PATTERN.test(username.value)
+  VALID_USERNAME_PATTERN.test(username.value),
 )
 
 const showUsernameError = computed(
-  () => username.value.length > 0 && !isUsernameValid.value
+  () => username.value.length > 0 && !isUsernameValid.value,
 )
 
 const profileInitial = computed(() => {
@@ -200,12 +200,12 @@ async function handleCreate() {
       username: username.value.trim(),
       name: name.value.trim() || undefined,
       description: description.value.trim() || undefined,
-      profilePicture: profilePictureFile.value ?? undefined
+      profilePicture: profilePictureFile.value ?? undefined,
     })
     onProfileCreated(profile)
   } catch (error) {
     toast.error(t('g.error'), {
-      description: getErrorMessage(error) ?? t('g.error')
+      description: getErrorMessage(error) ?? t('g.error'),
     })
   } finally {
     isCreating.value = false

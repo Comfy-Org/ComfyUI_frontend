@@ -22,7 +22,7 @@ export interface SubjectModel {
 
 function forEachVertex(
   object: THREE.Object3D,
-  visit: (vertex: THREE.Vector3) => void
+  visit: (vertex: THREE.Vector3) => void,
 ): void {
   const local = new THREE.Vector3()
   const vertex = new THREE.Vector3()
@@ -76,7 +76,7 @@ function createLoadContext(): ModelLoadContext {
     setOriginalModel: () => {},
     registerOriginalMaterial: () => {},
     standardMaterial: new THREE.MeshStandardMaterial(),
-    materialMode: 'original'
+    materialMode: 'original',
   }
 }
 
@@ -89,7 +89,7 @@ export type SubjectModelLoad =
 export async function loadSubjectModel(
   host: Load3dHost,
   source: SubjectModelSource,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<SubjectModelLoad> {
   const adapter = new MeshModelAdapter()
   const supported: readonly string[] = adapter.extensions
@@ -111,7 +111,8 @@ export async function loadSubjectModel(
       createLoadContext(),
       path,
       source.filename,
-      fetchBytes
+      fetchBytes,
+      extension,
     )
     return result
       ? { status: 'loaded', object: result.object }

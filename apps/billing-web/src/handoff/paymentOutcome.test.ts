@@ -8,7 +8,7 @@ import {
   readHandoffState,
   readTabMarker,
   sessionTabStorage,
-  writeHandoffState
+  writeHandoffState,
 } from '@/handoff/handoffTab'
 import type { CheckingPayment } from '@/handoff/paymentOutcome'
 import { readPaymentOutcome } from '@/session/billingWebClient'
@@ -25,7 +25,7 @@ const CHECKING: CheckingPayment = {
   reference: 'op-7',
   workspace: 'Studio',
   token: BEARER,
-  since: NOW
+  since: NOW,
 }
 const LIVE: HandoffState = {
   kind: 'session',
@@ -35,8 +35,8 @@ const LIVE: HandoffState = {
     userId: 'user-1',
     email: 'a@example.com',
     workspace: { id: 'ws-1', name: 'Studio', type: 'team' },
-    role: 'owner'
-  }
+    role: 'owner',
+  },
 }
 type Ended = Extract<HandoffState, { kind: 'ended' }>
 
@@ -44,12 +44,12 @@ const COMPLETED: Ended = {
   kind: 'ended',
   ending: 'completed',
   workspace: 'Studio',
-  reference: 'op-7'
+  reference: 'op-7',
 }
 const UNCONFIRMED: Ended = {
   kind: 'ended',
   ending: 'unconfirmed',
-  reference: 'op-7'
+  reference: 'op-7',
 }
 
 function memoryMarker(): TabMarker {
@@ -58,7 +58,7 @@ function memoryMarker(): TabMarker {
     read: () => value,
     write: (next) => {
       value = next
-    }
+    },
   }
 }
 
@@ -69,7 +69,7 @@ function openEndedTab(state: HandoffState | undefined) {
   const stop = followPaymentOutcome({
     storage: sessionTabStorage,
     marker,
-    readOutcome: readPaymentOutcome
+    readOutcome: readPaymentOutcome,
   })
   onTestFinished(stop)
   return { marker, stop }
@@ -100,33 +100,33 @@ describe('followPaymentOutcome', () => {
     {
       name: 'Cloud reports the payment succeeded',
       answer: reports('succeeded'),
-      ended: COMPLETED
+      ended: COMPLETED,
     },
     {
       name: 'Cloud reports the payment failed, which does not rule out a charge',
       answer: reports('failed'),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'Cloud parked the payment for reconciliation',
       answer: reports('reconciliation_needed'),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'Cloud no longer honours the ended session',
       answer: refuses(401, 'INVALID_CREDENTIAL'),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'the billing handoff flag is off',
       answer: refuses(403, 'HANDOFF_DISABLED'),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: "the operation is not in the session's workspace",
       answer: refuses(404, 'NOT_FOUND'),
-      ended: UNCONFIRMED
-    }
+      ended: UNCONFIRMED,
+    },
   ])(
     'ends as $ended.ending once $name, drops the bearer and reads no more',
     async ({ answer, ended }) => {
@@ -143,7 +143,7 @@ describe('followPaymentOutcome', () => {
       await passes(2 * FIVE_MINUTES)
 
       expect(outcomeReads()).toBe(1)
-    }
+    },
   )
 
   it('keeps checking, and keeps the bearer for a reload, while Cloud calls the payment pending', async () => {
@@ -224,13 +224,13 @@ describe('followPaymentOutcome', () => {
     {
       name: 'is still pending, as unconfirmed',
       answer: reports('pending'),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'went through meanwhile, as completed',
       answer: reports('succeeded'),
-      ended: COMPLETED
-    }
+      ended: COMPLETED,
+    },
   ])(
     'reads once more after a reload past the five minutes and ends a payment that $name',
     async ({ answer, ended }) => {
@@ -241,7 +241,7 @@ describe('followPaymentOutcome', () => {
 
       expect(handoffTab.value).toEqual(ended)
       expect(outcomeReads()).toBe(1)
-    }
+    },
   )
 
   it('starts checking when the session it was opened over ends on an unsettled payment', async () => {
@@ -260,16 +260,16 @@ describe('followPaymentOutcome', () => {
   it.for<{ name: string; answer: () => Response | Promise<Response> }>([
     {
       name: 'server errors',
-      answer: () => new Response(null, { status: 503 })
+      answer: () => new Response(null, { status: 503 }),
     },
     {
       name: 'a network that is down',
-      answer: () => Promise.reject(new TypeError('offline'))
+      answer: () => Promise.reject(new TypeError('offline')),
     },
     {
       name: 'answers it cannot read',
-      answer: reports('refunded')
-    }
+      answer: reports('refunded'),
+    },
   ])(
     'keeps checking through $name, and ends unconfirmed when they outlast five minutes',
     async ({ answer }) => {
@@ -282,13 +282,13 @@ describe('followPaymentOutcome', () => {
 
       expect(handoffTab.value).toEqual(UNCONFIRMED)
       expect(sessionStorage.getItem(HANDOFF_KEY)).not.toContain(BEARER)
-    }
+    },
   )
 
   it('lets the next answer decide after a read that failed', async () => {
     respondToFetch(OUTCOME, reports('succeeded'))
     respondToFetch(OUTCOME, () => new Response(null, { status: 500 }), {
-      times: 1
+      times: 1,
     })
     openEndedTab(CHECKING)
 
@@ -306,12 +306,12 @@ describe('followPaymentOutcome', () => {
     const sent = vi.mocked(fetch).mock.calls
     expect(new Set(sent.map(([url]) => url))).toEqual(new Set([OUTCOME]))
     expect(new Set(sent.map(([, init]) => init?.credentials))).toEqual(
-      new Set(['omit'])
+      new Set(['omit']),
     )
     expect(
       new Set(
-        fetchRequests().map(({ headers }) => headers.get('Authorization'))
-      )
+        fetchRequests().map(({ headers }) => headers.get('Authorization')),
+      ),
     ).toEqual(new Set([`Bearer ${BEARER}`]))
   })
 
@@ -340,11 +340,11 @@ describe('followPaymentOutcome', () => {
           ...sessionTabStorage,
           setItem: () => {
             throw new DOMException('full', 'QuotaExceededError')
-          }
+          },
         },
         marker: memoryMarker(),
-        readOutcome: readPaymentOutcome
-      })
+        readOutcome: readPaymentOutcome,
+      }),
     )
 
     await passes(0)
@@ -358,16 +358,16 @@ describe('followPaymentOutcome', () => {
     { name: 'a live handoff session', state: LIVE },
     {
       name: 'a tab that ended with no payment to check',
-      state: { kind: 'ended', ending: 'link_unavailable' }
+      state: { kind: 'ended', ending: 'link_unavailable' },
     },
     {
       name: 'a tab that already learned its payment went through',
-      state: COMPLETED
+      state: COMPLETED,
     },
     {
       name: 'a tab an older build left checking, which kept no bearer',
-      state: { kind: 'ended', ending: 'payment_pending', reference: 'op-7' }
-    }
+      state: { kind: 'ended', ending: 'payment_pending', reference: 'op-7' },
+    },
   ])('asks Cloud nothing for $name', async ({ state }) => {
     openEndedTab(state)
 

@@ -21,7 +21,7 @@ export interface LocalCreditBannerInput {
 
 /** The credit banner: a served auto top-up banner first, then out of credits, then low credits, each until dismissed. */
 export function deriveLocalCreditBanner(
-  input: LocalCreditBannerInput
+  input: LocalCreditBannerInput,
 ): LocalCreditBannerKind | null {
   if (!input.unifiedBillingSettingsEnabled) return null
   if (input.autoTopUp) return input.autoTopUp

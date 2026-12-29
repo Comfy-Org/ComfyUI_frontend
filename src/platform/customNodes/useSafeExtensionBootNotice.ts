@@ -26,8 +26,8 @@ export function useSafeExtensionBootNotice() {
     actions: [
       {
         label: t('g.safeExtensionBoot.reload'),
-        onClick: reloadWithExtensions
-      }
-    ]
+        onClick: reloadWithExtensions,
+      },
+    ],
   })
 }

@@ -1,11 +1,10 @@
-import type { Component } from 'vue'
-
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { Component } from 'vue'
 
 export interface BaseDOMWidget<
-  V extends object | string = object | string
+  V extends object | string = object | string,
 > extends IBaseWidget<V, string, DOMWidgetOptions<V>> {
   // ICustomWidget properties
   type: string
@@ -29,7 +28,7 @@ export interface BaseDOMWidget<
  */
 export interface DOMWidget<
   T extends HTMLElement,
-  V extends object | string
+  V extends object | string,
 > extends BaseDOMWidget<V> {
   element: T
   /**
@@ -54,7 +53,7 @@ export type ComponentWidgetCustomProps = Record<string, unknown>
  */
 export interface ComponentWidget<
   V extends object | string,
-  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps
+  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps,
 > extends BaseDOMWidget<V> {
   readonly component: Component
   readonly inputSpec: InputSpec
@@ -62,7 +61,7 @@ export interface ComponentWidget<
 }
 
 export interface DOMWidgetOptions<
-  V extends object | string
+  V extends object | string,
 > extends IWidgetOptions {
   vueNodeRenderer?: 'dom' | 'native'
   /**

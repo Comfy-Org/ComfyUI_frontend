@@ -1,7 +1,9 @@
 #!/usr/bin/env tsx
 import { execSync } from 'child_process'
 import * as fs from 'fs'
+
 import { globSync } from 'glob'
+
 import type { LocaleData } from './i18n-types'
 import { isNestedLocaleData } from './i18n-types'
 
@@ -11,7 +13,7 @@ const GIT_SHOW_MAX_BUFFER = 10 * 1024 * 1024
 const SOURCE_PATTERNS = [
   'src/**/*.{js,ts,vue}',
   'packages/mask-editor/src/ui/**/*.{ts,vue}',
-  '!src/locales/**/*'
+  '!src/locales/**/*',
 ]
 const IGNORE_PATTERNS = [
   // Keys that might be dynamically constructed
@@ -31,14 +33,14 @@ const IGNORE_PATTERNS = [
   /^serverConfigCategories\./, // Server config categories generated from config categories
   /^nodeCategories\./, // Node categories generated from node definitions
   // Setting option values that are dynamically generated
-  /\.options\./ // All setting options are rendered dynamically
+  /\.options\./, // All setting options are rendered dynamically
 ]
 
 // Get list of staged locale files
 function getStagedLocaleFiles(): string[] {
   try {
     const output = execSync('git diff --cached --name-only --diff-filter=AM', {
-      encoding: 'utf-8'
+      encoding: 'utf-8',
     })
     return output
       .split('\n')
@@ -74,7 +76,7 @@ function getNewKeysFromStagedFiles(stagedFiles: string[]): Set<string> {
       // Get the staged content
       const stagedContent = execSync(`git show :${file}`, {
         encoding: 'utf-8',
-        maxBuffer: GIT_SHOW_MAX_BUFFER
+        maxBuffer: GIT_SHOW_MAX_BUFFER,
       })
       const stagedData: LocaleData = JSON.parse(stagedContent)
       const stagedKeys = new Set(extractKeys(stagedData))
@@ -84,7 +86,7 @@ function getNewKeysFromStagedFiles(stagedFiles: string[]): Set<string> {
       try {
         const headContent = execSync(`git show HEAD:${file}`, {
           encoding: 'utf-8',
-          maxBuffer: GIT_SHOW_MAX_BUFFER
+          maxBuffer: GIT_SHOW_MAX_BUFFER,
         })
         const headData: LocaleData = JSON.parse(headContent)
         headKeys = new Set(extractKeys(headData))
@@ -127,7 +129,7 @@ function isKeyUsed(key: string, sourceFiles: string[]): boolean {
     // With namespace: $t('g.key'), t('namespace.key')
     new RegExp(`[t$]\\s*\\(\\s*['"\`][^'"]+\\.${escapedLastPart}['"\`]`, 'g'),
     // Dynamic keys might reference parts of the key
-    new RegExp(`['"\`]${escapedKey}['"\`]`, 'g')
+    new RegExp(`['"\`]${escapedKey}['"\`]`, 'g'),
   ]
 
   for (const file of sourceFiles) {
@@ -182,7 +184,7 @@ async function checkNewUnusedKeys() {
 
     console.warn(`\n✨ Total unused new keys: ${unusedNewKeys.length}`)
     console.warn(
-      '\nThese keys were added but are not used anywhere in the codebase.'
+      '\nThese keys were added but are not used anywhere in the codebase.',
     )
     console.warn('Consider using them or removing them in a future update.')
 

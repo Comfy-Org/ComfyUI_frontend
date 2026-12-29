@@ -3,7 +3,7 @@ import { promiseTimeout } from '@vueuse/core'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type {
   AgentErrorReport,
-  AgentErrorReportProducer
+  AgentErrorReportProducer,
 } from '@/platform/workflowErrors/askAgentPort'
 
 const REPORT_MEDIA_TYPE = 'text/markdown'
@@ -26,7 +26,7 @@ export function errorReportFileName(context: AgentErrorContext): string {
 
 export function buildErrorReportFile(
   report: string,
-  context: AgentErrorContext
+  context: AgentErrorContext,
 ): File | undefined {
   const text = report.trim()
   if (!text) return undefined
@@ -35,7 +35,7 @@ export function buildErrorReportFile(
   if (blob.size > MAX_REPORT_BYTES) return undefined
 
   return new File([blob], errorReportFileName(context), {
-    type: REPORT_MEDIA_TYPE
+    type: REPORT_MEDIA_TYPE,
   })
 }
 
@@ -48,10 +48,10 @@ export type ErrorReportOutcome =
 /** Runs a report producer, giving up once `timeoutMs` passes without a result. */
 export function produceErrorReport(
   produce: AgentErrorReportProducer,
-  timeoutMs = REPORT_TIMEOUT_MS
+  timeoutMs = REPORT_TIMEOUT_MS,
 ): Promise<ErrorReportOutcome> {
   return Promise.race([
     produce().then((report) => ({ status: 'ready' as const, report })),
-    promiseTimeout(timeoutMs).then(() => ({ status: 'timed_out' as const }))
+    promiseTimeout(timeoutMs).then(() => ({ status: 'timed_out' as const })),
   ])
 }

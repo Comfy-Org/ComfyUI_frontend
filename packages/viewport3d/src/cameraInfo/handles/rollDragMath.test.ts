@@ -62,25 +62,25 @@ describe('pointToRollAngle', () => {
 
   it('returns 0 when the point sits in the +up direction', () => {
     expect(pointToRollAngle({ x: 0, y: 1, z: 0 }, TARGET, CAMERA)).toBeCloseTo(
-      0
+      0,
     )
   })
 
   it('returns +90 when the point sits in the +right direction', () => {
     expect(pointToRollAngle({ x: 1, y: 0, z: 0 }, TARGET, CAMERA)).toBeCloseTo(
-      90
+      90,
     )
   })
 
   it('returns -90 when the point sits in the -right direction', () => {
     expect(pointToRollAngle({ x: -1, y: 0, z: 0 }, TARGET, CAMERA)).toBeCloseTo(
-      -90
+      -90,
     )
   })
 
   it('returns 180 (or -180) when the point sits in the -up direction', () => {
     expect(
-      Math.abs(pointToRollAngle({ x: 0, y: -1, z: 0 }, TARGET, CAMERA))
+      Math.abs(pointToRollAngle({ x: 0, y: -1, z: 0 }, TARGET, CAMERA)),
     ).toBeCloseTo(180)
   })
 

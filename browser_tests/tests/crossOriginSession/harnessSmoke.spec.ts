@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import {
   crossOriginSessionFixture as test,
   SERVED_LOCALLY_HEADER,
-  signInOnCloud
+  signInOnCloud,
 } from '@e2e/fixtures/crossOriginSessionFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Cross-origin session harness',
@@ -14,11 +13,11 @@ test.describe(
       sessionEnv,
       websiteTab,
       cloudTab,
-      sessionAccount
+      sessionAccount,
     }) => {
       const website = await websiteTab.goto('/')
       expect(website?.headers()[SERVED_LOCALLY_HEADER]).toBe(
-        sessionEnv.SESSION_E2E_WEBSITE_UPSTREAM
+        sessionEnv.SESSION_E2E_WEBSITE_UPSTREAM,
       )
       await expect(websiteTab.page).toHaveURL(`${websiteTab.origin}/`)
 
@@ -29,17 +28,17 @@ test.describe(
           (url) =>
             fetch(url).then(
               () => undefined,
-              () => undefined
+              () => undefined,
             ),
-          cloudFeatures
-        )
+          cloudFeatures,
+        ),
       ])
       expect(await crossOriginRead.headerValue('origin')).toBe(
-        websiteTab.origin
+        websiteTab.origin,
       )
 
       await signInOnCloud(cloudTab, sessionAccount)
       expect(cloudTab.firebaseCalls.calls).not.toHaveLength(0)
     })
-  }
+  },
 )

@@ -1,22 +1,22 @@
+import { zMediaKindSchema } from '@comfyorg/assets-core/media'
+import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { Schema } from '@tiptap/pm/model'
 import type { Node } from '@tiptap/pm/model'
 
-import { zMediaKindSchema } from '@comfyorg/assets-core/media'
-import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   MAX_DESCRIPTION_CODE_POINTS,
   MAX_NAME_LENGTH,
   PACK_NAME_PATTERN,
-  codePointLength
+  codePointLength,
 } from '@/platform/skills/types'
 import type {
   ComposerInsertionPoint,
   ComposerPrompt,
-  ComposerReference
+  ComposerReference,
 } from '@/workbench/extensions/agent/types/composerPrompt'
 import {
   assetReferenceText,
-  nodeReferenceText
+  nodeReferenceText,
 } from '@/workbench/extensions/agent/utils/agentMessageText'
 
 function isSkillName(name: string): boolean {
@@ -43,16 +43,16 @@ export const inlinePromptSchema = new Schema({
         name: {},
         description: {},
         scope: {},
-        resolvePastedName: { default: false }
+        resolvePastedName: { default: false },
       },
       toDOM: (node) => [
         'span',
         {
           'data-comfy-skill': '1',
           'data-skill-name': node.attrs.name,
-          'data-skill-description': node.attrs.description
+          'data-skill-description': node.attrs.description,
         },
-        `/${node.attrs.name}`
+        `/${node.attrs.name}`,
       ],
       parseDOM: [
         {
@@ -67,9 +67,9 @@ export const inlinePromptSchema = new Schema({
               element.textContent === `/${name}`
               ? { name, description, scope: '' }
               : false
-          }
-        }
-      ]
+          },
+        },
+      ],
     },
     workflow: {
       group: 'inline',
@@ -81,9 +81,9 @@ export const inlinePromptSchema = new Schema({
         {
           'data-comfy-workflow': '1',
           'data-workflow-id': node.attrs.id,
-          'data-workflow-unavailable': String(node.attrs.unavailable)
+          'data-workflow-unavailable': String(node.attrs.unavailable),
         },
-        node.attrs.name
+        node.attrs.name,
       ],
       parseDOM: [
         {
@@ -96,23 +96,33 @@ export const inlinePromptSchema = new Schema({
                   id,
                   name,
                   unavailable:
-                    element.getAttribute('data-workflow-unavailable') === 'true'
+                    element.getAttribute('data-workflow-unavailable') ===
+                    'true',
                 }
               : false
-          }
-        }
-      ]
+          },
+        },
+      ],
     },
     node: {
       group: 'inline',
       inline: true,
       atom: true,
-      attrs: { id: {}, name: {}, scope: {}, locatorId: { default: null } },
+      attrs: {
+        id: {},
+        name: {},
+        scope: {},
+        locatorId: { default: null },
+        hostPath: { default: null },
+        address: { default: null },
+      },
       toDOM: (node) => [
         'span',
         { 'data-node-id': node.attrs.id },
-        nodeReferenceText(`${node.attrs.name} #${node.attrs.id}`)
-      ]
+        nodeReferenceText(
+          `${node.attrs.name} #${node.attrs.address ?? node.attrs.id}`,
+        ),
+      ],
     },
     asset: {
       group: 'inline',
@@ -125,13 +135,13 @@ export const inlinePromptSchema = new Schema({
         previewUrl: { default: null },
         mediaUrl: { default: null },
         mediaKind: { default: null },
-        uploading: { default: false }
+        uploading: { default: false },
       },
       toDOM: (node) => [
         'span',
         { 'data-asset-id': node.attrs.id },
-        assetReferenceText(node.attrs.name)
-      ]
+        assetReferenceText(node.attrs.name),
+      ],
     },
     error: {
       group: 'inline',
@@ -141,10 +151,10 @@ export const inlinePromptSchema = new Schema({
       toDOM: (node) => [
         'span',
         { 'data-error-context': '1' },
-        String(node.attrs.context?.label ?? '')
-      ]
-    }
-  }
+        String(node.attrs.context?.label ?? ''),
+      ],
+    },
+  },
 })
 
 function promptReferenceNode(reference: ComposerReference): Node {
@@ -154,27 +164,29 @@ function promptReferenceNode(reference: ComposerReference): Node {
         name: reference.name,
         description: reference.description,
         scope: reference.scope,
-        resolvePastedName: reference.resolvePastedName === true
+        resolvePastedName: reference.resolvePastedName === true,
       })
     case 'workflow':
       return inlinePromptSchema.nodes.workflow.create({
         id: reference.id,
         name: reference.name,
-        unavailable: reference.unavailable === true
+        unavailable: reference.unavailable === true,
       })
     case 'node':
       return inlinePromptSchema.nodes.node.create({
         id: reference.node.id,
         name: reference.node.title,
         locatorId: reference.node.locatorId,
-        scope: reference.scope
+        hostPath: reference.node.hostPath ?? null,
+        address: reference.node.address ?? null,
+        scope: reference.scope,
       })
     case 'asset':
       return inlinePromptSchema.nodes.asset.create({ ...reference.attachment })
     case 'error':
       return inlinePromptSchema.nodes.error.create({
         id: reference.id,
-        context: reference.context
+        context: reference.context,
       })
   }
 }
@@ -185,7 +197,7 @@ export function promptDocument(prompt: ComposerPrompt): Node {
   for (const reference of prompt.references) {
     const next = Math.max(
       offset,
-      Math.min(prompt.text.length, reference.textOffset)
+      Math.min(prompt.text.length, reference.textOffset),
     )
     if (next > offset)
       content.push(inlinePromptSchema.text(prompt.text.slice(offset, next)))
@@ -201,7 +213,7 @@ function assetNodeReference(
   node: Node,
   id: string,
   name: string,
-  textOffset: number
+  textOffset: number,
 ): ComposerReference | undefined {
   const { ref, previewUrl, mediaUrl, uploading } = node.attrs
   const mediaKind = zMediaKindSchema.safeParse(node.attrs.mediaKind).data
@@ -216,14 +228,14 @@ function assetNodeReference(
       ...(typeof previewUrl === 'string' ? { previewUrl } : {}),
       ...(typeof mediaUrl === 'string' ? { mediaUrl } : {}),
       ...(mediaKind ? { mediaKind } : {}),
-      ...(uploading === true ? { uploading: true } : {})
-    }
+      ...(uploading === true ? { uploading: true } : {}),
+    },
   }
 }
 
 function skillNodeReference(
   node: Node,
-  textOffset: number
+  textOffset: number,
 ): ComposerReference | undefined {
   const { name, description, scope, resolvePastedName } = node.attrs
   if (
@@ -238,13 +250,13 @@ function skillNodeReference(
     description,
     scope,
     textOffset,
-    ...(resolvePastedName === true ? { resolvePastedName: true as const } : {})
+    ...(resolvePastedName === true ? { resolvePastedName: true as const } : {}),
   }
 }
 
 function errorNodeReference(
   node: Node,
-  textOffset: number
+  textOffset: number,
 ): ComposerReference | undefined {
   const { id, context } = node.attrs
   if (typeof id !== 'string' || context == null || typeof context !== 'object')
@@ -252,9 +264,35 @@ function errorNodeReference(
   return { kind: 'error', id, context, textOffset }
 }
 
+function canvasNodeReference(
+  node: Node,
+  id: string,
+  name: string,
+  textOffset: number,
+): ComposerReference | undefined {
+  const { scope, locatorId, address } = node.attrs
+  const hostPath: unknown = node.attrs.hostPath
+  if (typeof scope !== 'string') return
+  return {
+    kind: 'node',
+    scope,
+    textOffset,
+    node: {
+      id,
+      title: name,
+      ...(isNodeLocatorId(locatorId) ? { locatorId } : {}),
+      ...(Array.isArray(hostPath) &&
+      hostPath.every((id: unknown) => typeof id === 'string')
+        ? { hostPath }
+        : {}),
+      ...(typeof address === 'string' ? { address } : {}),
+    },
+  }
+}
+
 export function promptNodeReference(
   node: Node,
-  textOffset: number
+  textOffset: number,
 ): ComposerReference | undefined {
   if (node.type === inlinePromptSchema.nodes.skill)
     return skillNodeReference(node, textOffset)
@@ -267,22 +305,10 @@ export function promptNodeReference(
       id,
       name,
       textOffset,
-      ...(node.attrs.unavailable === true ? { unavailable: true } : {})
+      ...(node.attrs.unavailable === true ? { unavailable: true } : {}),
     }
-  if (node.type.name === 'node') {
-    const { scope, locatorId } = node.attrs
-    if (typeof scope !== 'string') return
-    return {
-      kind: 'node',
-      scope,
-      textOffset,
-      node: {
-        id,
-        title: name,
-        ...(isNodeLocatorId(locatorId) ? { locatorId } : {})
-      }
-    }
-  }
+  if (node.type.name === 'node')
+    return canvasNodeReference(node, id, name, textOffset)
   if (node.type.name === 'asset')
     return assetNodeReference(node, id, name, textOffset)
 }
@@ -306,7 +332,7 @@ export function promptTextOffset(doc: Node, position: number): number {
 
 export function promptInsertionPoint(
   doc: Node,
-  position: number
+  position: number,
 ): ComposerInsertionPoint {
   let referenceIndex = 0
   doc.forEach((node, offset) => {
@@ -317,7 +343,7 @@ export function promptInsertionPoint(
 
 export function promptInsertionPosition(
   doc: Node,
-  point: ComposerInsertionPoint
+  point: ComposerInsertionPoint,
 ): number {
   let text = 0
   let references = 0

@@ -1,7 +1,7 @@
 import type { NodeBase, Transform } from './node'
 import type {
   CompactRect as Rect,
-  Point2D as Vec2
+  Point2D as Vec2,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Compositor, NodeTexture } from './compositor'
 import type { ContentStore } from './content'
@@ -17,7 +17,7 @@ export interface RenderNodeCtx {
     contentStamp: string,
     bitmap: HTMLCanvasElement | ImageBitmap | OffscreenCanvas,
     transform: Transform,
-    linear?: boolean
+    linear?: boolean,
   ): NodeTexture | null
   region: Rect
   devicePixelRatio: number
@@ -39,7 +39,7 @@ export interface NodeKind<T extends NodeBase = NodeBase> {
   onTransformCommitted?(
     node: T,
     before: Transform,
-    deps: { content: ContentStore }
+    deps: { content: ContentStore },
   ): Command | null
 }
 

@@ -1,12 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
-import { createI18n } from 'vue-i18n'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useToast } from '@/components/ui/toast/toastStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { taskService } from '@/platform/tasks/services/taskService'
 
@@ -15,14 +15,14 @@ import ModelImportProgressDialog from './ModelImportProgressDialog.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderDialog() {
   const store = useAssetDownloadStore()
   store.trackDownload('task-123', 'checkpoints', 'model.safetensors')
   render(ModelImportProgressDialog, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return store
 }
@@ -38,7 +38,7 @@ describe('ModelImportProgressDialog cancellation', () => {
 
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     const cancelButton = screen.getByRole('button', {
-      name: 'Cancel Download'
+      name: 'Cancel Download',
     })
     await user.click(cancelButton)
 
@@ -49,7 +49,7 @@ describe('ModelImportProgressDialog cancellation', () => {
   it.for([
     { outcome: 'cancelling', rereadStatus: 'running' },
     { outcome: 'missing', rereadStatus: 'running' },
-    { outcome: 'not-cancellable', rereadStatus: 'completed' }
+    { outcome: 'not-cancellable', rereadStatus: 'completed' },
   ] as const)(
     'moves focus to Collapse when cancel returns $outcome and the task re-reads as $rereadStatus',
     async ({ outcome, rereadStatus }) => {
@@ -57,7 +57,7 @@ describe('ModelImportProgressDialog cancellation', () => {
       renderDialog()
       vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
         ok: true,
-        value: outcome
+        value: outcome,
       })
       vi.spyOn(taskService, 'getTask').mockResolvedValue({
         ok: true,
@@ -68,8 +68,8 @@ describe('ModelImportProgressDialog cancellation', () => {
           payload: {},
           status: rereadStatus,
           create_time: '2026-01-01T00:00:00Z',
-          update_time: '2026-01-01T00:00:00Z'
-        }
+          update_time: '2026-01-01T00:00:00Z',
+        },
       })
 
       await user.click(screen.getByRole('button', { name: 'Expand' }))
@@ -77,19 +77,19 @@ describe('ModelImportProgressDialog cancellation', () => {
       await user.keyboard('{Enter}')
 
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus()
+        expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus(),
       )
-    }
+    },
   )
 
   it('leaves focus where the user moved it while cancellation is pending', async () => {
     const user = userEvent.setup()
     renderDialog()
     let resolve: (
-      result: Awaited<ReturnType<typeof taskService.cancelTask>>
+      result: Awaited<ReturnType<typeof taskService.cancelTask>>,
     ) => void = () => {}
     vi.spyOn(taskService, 'cancelTask').mockImplementation(
-      () => new Promise((settle) => (resolve = settle))
+      () => new Promise((settle) => (resolve = settle)),
     )
 
     await user.click(screen.getByRole('button', { name: 'Expand' }))
@@ -101,8 +101,8 @@ describe('ModelImportProgressDialog cancellation', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Cancel Download' })
-      ).toBeNull()
+        screen.queryByRole('button', { name: 'Cancel Download' }),
+      ).toBeNull(),
     )
     await vi.advanceTimersByTimeAsync(0)
     expect(filterButton).toHaveFocus()
@@ -121,14 +121,14 @@ describe('ModelImportProgressDialog cancellation', () => {
     filterButton.focus()
     const cancelButton = screen.getByRole('button', { name: 'Cancel Download' })
     cancelButton.addEventListener('mousedown', (event) =>
-      event.preventDefault()
+      event.preventDefault(),
     )
     await user.click(cancelButton)
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Cancel Download' })
-      ).toBeNull()
+        screen.queryByRole('button', { name: 'Cancel Download' }),
+      ).toBeNull(),
     )
     await vi.advanceTimersByTimeAsync(0)
     expect(document.body).toHaveFocus()
@@ -147,7 +147,7 @@ describe('ModelImportProgressDialog cancellation', () => {
     await user.keyboard('{Enter}')
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus(),
     )
   })
 
@@ -164,10 +164,10 @@ describe('ModelImportProgressDialog cancellation', () => {
       expect(reportError).toHaveBeenCalledWith(error, {
         surface: 'assets',
         errorType: 'asset_download_cancellation_failure',
-        logToConsole: false
+        logToConsole: false,
       })
       expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: 'Cancellation unavailable'
+        description: 'Cancellation unavailable',
       })
     })
   })
@@ -231,7 +231,7 @@ it('renders only while a download is tracked', async () => {
   useAssetDownloadStore().trackDownload(
     'task-123',
     'checkpoints',
-    'model.safetensors'
+    'model.safetensors',
   )
   await nextTick()
 
@@ -243,7 +243,7 @@ describe('ModelImportProgressDialog announcements', () => {
     { status: 'running', announcement: 'Importing Models' },
     { status: 'failed', announcement: '1 download failed' },
     { status: 'completed', announcement: 'All downloads completed' },
-    { status: 'cancelled', announcement: 'Cancelled' }
+    { status: 'cancelled', announcement: 'Canceled' },
   ] as const)(
     'announces "$announcement" when the import is $status',
     async ({ status, announcement }) => {
@@ -253,15 +253,15 @@ describe('ModelImportProgressDialog announcements', () => {
       await nextTick()
 
       expect(
-        screen.getByText(announcement, { selector: '[role="status"]' })
+        screen.getByText(announcement, { selector: '[role="status"]' }),
       ).toBeInTheDocument()
-    }
+    },
   )
 })
 
 describe('ModelImportProgressDialog after a file upload', () => {
   function renderWith(
-    downloads: Array<{ taskId: string; name: string; upload: boolean }>
+    downloads: Array<{ taskId: string; name: string; upload: boolean }>,
   ) {
     const store = useAssetDownloadStore()
     for (const { taskId, name, upload } of downloads) {
@@ -269,7 +269,7 @@ describe('ModelImportProgressDialog after a file upload', () => {
         taskId,
         'loras',
         name,
-        upload ? { source: 'upload' } : undefined
+        upload ? { source: 'upload' } : undefined,
       )
     }
     render(ModelImportProgressDialog, { global: { plugins: [i18n] } })
@@ -283,18 +283,18 @@ describe('ModelImportProgressDialog after a file upload', () => {
 
   it('names the uploaded file and says it is in the library', async () => {
     await renderWith([
-      { taskId: 'task-1', name: 'my_style_v2.safetensors', upload: true }
+      { taskId: 'task-1', name: 'my_style_v2.safetensors', upload: true },
     ])
 
     expect(
-      announced('my_style_v2.safetensors is in your library')
+      announced('my_style_v2.safetensors is in your library'),
     ).toBeInTheDocument()
   })
 
   it('counts several uploaded files', async () => {
     await renderWith([
       { taskId: 'task-1', name: 'my_style_v2.safetensors', upload: true },
-      { taskId: 'task-2', name: 'portrait.safetensors', upload: true }
+      { taskId: 'task-2', name: 'portrait.safetensors', upload: true },
     ])
 
     expect(announced('2 models are in your library')).toBeInTheDocument()
@@ -303,7 +303,7 @@ describe('ModelImportProgressDialog after a file upload', () => {
   it('keeps the link import wording when a link import is in the list', async () => {
     await renderWith([
       { taskId: 'task-1', name: 'my_style_v2.safetensors', upload: true },
-      { taskId: 'task-2', name: 'model.safetensors', upload: false }
+      { taskId: 'task-2', name: 'model.safetensors', upload: false },
     ])
 
     expect(announced('All downloads completed')).toBeInTheDocument()
@@ -320,8 +320,8 @@ describe('ModelImportProgressDialog after a build adds models', () => {
 
     expect(
       screen.getByText('2 models are in your build', {
-        selector: '[role="status"]'
-      })
+        selector: '[role="status"]',
+      }),
     ).toBeInTheDocument()
   })
 })

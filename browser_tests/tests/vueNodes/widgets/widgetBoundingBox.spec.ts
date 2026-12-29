@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetBoundingBoxFixture } from '@e2e/fixtures/components/WidgetBoundingBox'
 
@@ -23,11 +23,11 @@ test.describe('Widget Bounding Box', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(boundingBox.y.input).toHaveValue('0')
       await expect(boundingBox.width.input).toHaveValue('512')
       await expect(boundingBox.height.input).toHaveValue('512')
-    }
+    },
   )
 
   test('Typing into each coordinate updates only that coordinate', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = comfyPage.vueNodes.getNodeLocator(NODE_ID)
     const boundingBox = new WidgetBoundingBoxFixture(node)
@@ -81,7 +81,7 @@ test.describe('Widget Bounding Box', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('Width/Height values below 1 are clamped to min=1', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = comfyPage.vueNodes.getNodeLocator(NODE_ID)
     const boundingBox = new WidgetBoundingBoxFixture(node)
@@ -94,7 +94,7 @@ test.describe('Widget Bounding Box', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('Increment and decrement buttons change coordinate by step', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = comfyPage.vueNodes.getNodeLocator(NODE_ID)
     const boundingBox = new WidgetBoundingBoxFixture(node)
@@ -123,7 +123,7 @@ test.describe('Widget Bounding Box', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('Arrow keys step the focused input; PageUp/PageDown step by 10', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = comfyPage.vueNodes.getNodeLocator(NODE_ID)
     const boundingBox = new WidgetBoundingBoxFixture(node)
@@ -145,7 +145,7 @@ test.describe('Widget Bounding Box', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('Decrement button is disabled when value equals min', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = comfyPage.vueNodes.getNodeLocator(NODE_ID)
     const boundingBox = new WidgetBoundingBoxFixture(node)
@@ -170,7 +170,7 @@ test.describe('Widget Bounding Box', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('Non-numeric input reverts to previous value on blur', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = comfyPage.vueNodes.getNodeLocator(NODE_ID)
     const boundingBox = new WidgetBoundingBoxFixture(node)

@@ -3,19 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 
 import { extractWorkflow } from '@comfyorg/api-client/jobs/fetchJobs'
-import { api } from '@/scripts/api'
 import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
 import {
   findActiveIndex,
   getJobAssets,
   getJobDetail,
   getJobApiPrompt,
   getJobWorkflow,
-  getOutputsForTask
+  getOutputsForTask,
+  rereadJobDetail,
 } from '@/platform/queue/services/jobOutputCache'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { api } from '@/scripts/api'
 
 vi.mock(import('@comfyorg/api-client/jobs/fetchJobs'), { spy: true })
 
@@ -23,7 +25,7 @@ vi.mock(import('@/scripts/api'))
 
 function createResultItem(
   url: string,
-  supportsPreview = true
+  supportsPreview = true,
 ): AugmentedResultItem {
   return {
     filename: url,
@@ -31,7 +33,7 @@ function createResultItem(
     type: 'output',
     nodeId: 'node-1',
     mediaType: supportsPreview ? 'images' : 'unknown',
-    url
+    url,
   }
 }
 
@@ -42,18 +44,18 @@ function createMockJob(id: string, outputsCount = 1): JobListItem {
     create_time: Date.now(),
     preview_output: null,
     outputs_count: outputsCount,
-    priority: 0
+    priority: 0,
   }
 }
 
 function createTask(
   preview?: AugmentedResultItem,
   allOutputs?: AugmentedResultItem[],
-  outputsCount = 1
+  outputsCount = 1,
 ): TaskItemImpl {
   const job = createMockJob(
     `task-${Math.random().toString(36).slice(2)}`,
-    outputsCount
+    outputsCount,
   )
   const flatOutputs = allOutputs ?? (preview ? [preview] : [])
   return new TaskItemImpl(job, {}, flatOutputs)
@@ -71,7 +73,7 @@ describe('jobOutputCache', () => {
       const items = [
         createResultItem('a'),
         createResultItem('b'),
-        createResultItem('c')
+        createResultItem('c'),
       ]
 
       expect(findActiveIndex(items, 'b')).toBe(1)
@@ -104,14 +106,14 @@ describe('jobOutputCache', () => {
       const previewOutput = createResultItem('preview')
       const fullOutputs = [
         createResultItem('full-1'),
-        createResultItem('full-2')
+        createResultItem('full-2'),
       ]
 
       const job = createMockJob(uniqueId('task'), 3)
       const task = new TaskItemImpl(job, {}, [previewOutput])
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...job,
-        outputs: { 'node-1': { images: fullOutputs } }
+        outputs: { 'node-1': { images: fullOutputs } },
       })
 
       const result = await getOutputsForTask(task)
@@ -124,7 +126,7 @@ describe('jobOutputCache', () => {
       const previewOutput = createResultItem('preview')
       const job: JobListItem = {
         ...createMockJob(uniqueId('task'), 3),
-        status: 'in_progress'
+        status: 'in_progress',
       }
       const task = new TaskItemImpl(job, {}, [previewOutput])
 
@@ -139,7 +141,7 @@ describe('jobOutputCache', () => {
       const task = new TaskItemImpl(job, {}, [createResultItem('preview')])
       vi.mocked(api.getJobDetail).mockResolvedValue({
         ...job,
-        outputs: { 'node-1': { images: fullOutputs } }
+        outputs: { 'node-1': { images: fullOutputs } },
       })
 
       expect(await getOutputsForTask(task)).toEqual(fullOutputs)
@@ -172,12 +174,12 @@ describe('jobOutputCache', () => {
           .mockResolvedValueOnce(detail ? { ...job, ...detail } : undefined)
           .mockResolvedValueOnce({
             ...job,
-            outputs: { 'node-1': { images: outputs } }
+            outputs: { 'node-1': { images: outputs } },
           })
 
         expect(await getOutputsForTask(task)).toEqual([preview])
         expect(await getOutputsForTask(task)).toEqual(outputs)
-      }
+      },
     )
 
     it('retries missing outputs even when the failed selection was superseded', async () => {
@@ -188,7 +190,7 @@ describe('jobOutputCache', () => {
         .mockResolvedValueOnce(job)
         .mockResolvedValueOnce({
           ...job,
-          outputs: { 'node-1': { images: outputs } }
+          outputs: { 'node-1': { images: outputs } },
         })
 
       const firstSelection = getOutputsForTask(task)
@@ -215,7 +217,7 @@ describe('jobOutputCache', () => {
 
       expect(await Promise.all([first, second])).toEqual([outputs, outputs])
       expect((await detail)?.outputs).toEqual({
-        'node-1': { images: outputs }
+        'node-1': { images: outputs },
       })
       expect(api.getJobDetail).toHaveBeenCalledTimes(1)
     })
@@ -235,14 +237,14 @@ describe('jobOutputCache', () => {
         .mockReturnValueOnce(firstDetail)
         .mockResolvedValueOnce({
           ...job2,
-          outputs: { 'node-1': { images: [createResultItem('full-2')] } }
+          outputs: { 'node-1': { images: [createResultItem('full-2')] } },
         })
 
       const promise1 = getOutputsForTask(task1)
       const result2 = await getOutputsForTask(task2)
       resolveFirst({
         ...job1,
-        outputs: { 'node-1': { images: [createResultItem('full-1')] } }
+        outputs: { 'node-1': { images: [createResultItem('full-1')] } },
       })
       const result1 = await promise1
 
@@ -262,7 +264,7 @@ describe('jobOutputCache', () => {
         id: 'job-empty',
         status: 'completed',
         create_time: Date.now(),
-        priority: 0
+        priority: 0,
       }
 
       expect(getPreviewableOutputsFromJobDetail(jobDetail)).toEqual([])
@@ -280,16 +282,16 @@ describe('jobOutputCache', () => {
           'node-1': {
             images: [
               { filename: 'image.png', subfolder: '', type: 'output' },
-              { filename: 'image.webp', subfolder: '', type: 'temp' }
+              { filename: 'image.webp', subfolder: '', type: 'temp' },
             ],
             animated: [true],
-            text: 'hello'
+            text: 'hello',
           },
           'node-2': {
             video: [{ filename: 'clip.mp4', subfolder: '', type: 'output' }],
-            audio: [{ filename: 'sound.mp3', subfolder: '', type: 'output' }]
-          }
-        }
+            audio: [{ filename: 'sound.mp3', subfolder: '', type: 'output' }],
+          },
+        },
       }
 
       const result = getPreviewableOutputsFromJobDetail(jobDetail)
@@ -300,8 +302,8 @@ describe('jobOutputCache', () => {
           'image.png',
           'image.webp',
           'clip.mp4',
-          'sound.mp3'
-        ])
+          'sound.mp3',
+        ]),
       )
 
       const image = result.find((item) => item.filename === 'image.png')
@@ -328,11 +330,11 @@ describe('jobOutputCache', () => {
                 filename: 'abc123hash.png',
                 subfolder: '',
                 type: 'output',
-                display_name: 'ComfyUI_00001_.png'
-              }
-            ]
-          }
-        }
+                display_name: 'ComfyUI_00001_.png',
+              },
+            ],
+          },
+        },
       }
 
       const result = getPreviewableOutputsFromJobDetail(jobDetail)
@@ -354,9 +356,9 @@ describe('jobOutputCache', () => {
           'node-3': {
             images: [{ filename: 'valid.png', subfolder: '', type: 'output' }],
             text: ['not-object'],
-            unknown: [{ filename: 'data.bin', subfolder: '', type: 'output' }]
-          }
-        }
+            unknown: [{ filename: 'data.bin', subfolder: '', type: 'output' }],
+          },
+        },
       }
 
       const result = getPreviewableOutputsFromJobDetail(jobDetail)
@@ -364,12 +366,12 @@ describe('jobOutputCache', () => {
       expect(result).toEqual([
         expect.objectContaining({
           filename: 'valid.png',
-          mediaType: 'images'
+          mediaType: 'images',
         }),
         expect.objectContaining({
           content: 'not-object',
-          mediaType: 'text'
-        })
+          mediaType: 'text',
+        }),
       ])
     })
   })
@@ -383,7 +385,7 @@ describe('jobOutputCache', () => {
         status: 'completed',
         create_time: Date.now(),
         priority: 0,
-        outputs: {}
+        outputs: {},
       }
       vi.mocked(api.getJobDetail).mockResolvedValue(mockDetail)
 
@@ -401,7 +403,7 @@ describe('jobOutputCache', () => {
         status: 'completed',
         create_time: Date.now(),
         priority: 0,
-        outputs: {}
+        outputs: {},
       }
       vi.mocked(api.getJobDetail).mockResolvedValue(mockDetail)
 
@@ -432,18 +434,61 @@ describe('jobOutputCache', () => {
         status: 'completed',
         create_time: 123,
         priority: 0,
-        outputs: {}
+        outputs: {},
       }
       vi.mocked(api.getJobDetail)
         .mockRejectedValueOnce(new Error('Offline'))
         .mockResolvedValueOnce(detail)
 
       expect(
-        await Promise.all([getJobDetail(jobId), getJobDetail(jobId)])
+        await Promise.all([getJobDetail(jobId), getJobDetail(jobId)]),
       ).toEqual([undefined, undefined])
       expect(await getJobDetail(jobId)).toEqual(detail)
       expect(api.getJobDetail).toHaveBeenCalledTimes(2)
     })
+  })
+
+  describe('rereadJobDetail', () => {
+    function jobWith(status: JobDetail['status']): JobDetail {
+      return { id: 'job', status, create_time: 123, priority: 0 }
+    }
+
+    it('replaces the detail read before', async () => {
+      const jobId = uniqueId('reread')
+      vi.mocked(api.getJobDetail)
+        .mockResolvedValueOnce(jobWith('in_progress'))
+        .mockResolvedValueOnce(jobWith('completed'))
+      await getJobDetail(jobId)
+
+      await rereadJobDetail(jobId)
+
+      expect(await getJobDetail(jobId)).toEqual(jobWith('completed'))
+    })
+
+    it.for([
+      {
+        name: 'rejects',
+        failRead: () =>
+          vi.mocked(api.getJobDetail).mockRejectedValue(new Error('Offline')),
+      },
+      {
+        name: 'returns nothing',
+        failRead: () =>
+          vi.mocked(api.getJobDetail).mockResolvedValue(undefined),
+      },
+    ])(
+      'keeps the detail read before when the new read $name',
+      async ({ name, failRead }) => {
+        const jobId = uniqueId(name)
+        vi.mocked(api.getJobDetail).mockResolvedValueOnce(jobWith('completed'))
+        await getJobDetail(jobId)
+        failRead()
+
+        expect(await rereadJobDetail(jobId)).toBeUndefined()
+
+        expect(await getJobDetail(jobId)).toEqual(jobWith('completed'))
+      },
+    )
   })
 
   describe('getJobAssets', () => {
@@ -451,7 +496,7 @@ describe('jobOutputCache', () => {
       const jobId = uniqueId('job-assets')
       vi.mocked(api.getJobAssets).mockResolvedValue({
         assets: [{ id: 'a1', name: 'a.png', created_at: 't' }],
-        complete: true
+        complete: true,
       })
 
       await getJobAssets(jobId)
@@ -465,12 +510,12 @@ describe('jobOutputCache', () => {
       const jobId = uniqueId('job-assets')
       vi.mocked(api.getJobAssets).mockResolvedValue({
         assets: [{ id: 'a1', name: 'a.png', created_at: 't' }],
-        complete: true
+        complete: true,
       })
 
       const [first, second] = await Promise.all([
         getJobAssets(jobId),
-        getJobAssets(jobId)
+        getJobAssets(jobId),
       ])
 
       expect(first).toEqual(second)
@@ -481,7 +526,7 @@ describe('jobOutputCache', () => {
       const jobId = uniqueId('job-assets')
       vi.mocked(api.getJobAssets).mockResolvedValue({
         assets: [],
-        complete: true
+        complete: true,
       })
 
       await getJobAssets(jobId)
@@ -494,7 +539,7 @@ describe('jobOutputCache', () => {
       const jobId = uniqueId('job-assets')
       vi.mocked(api.getJobAssets).mockResolvedValue({
         assets: [{ id: 'a1', name: 'a.png', created_at: 't' }],
-        complete: false
+        complete: false,
       })
 
       const truncated = await getJobAssets(jobId)
@@ -503,9 +548,9 @@ describe('jobOutputCache', () => {
       vi.mocked(api.getJobAssets).mockResolvedValue({
         assets: [
           { id: 'a1', name: 'a.png', created_at: 't' },
-          { id: 'a2', name: 'b.png', created_at: 't' }
+          { id: 'a2', name: 'b.png', created_at: 't' },
         ],
-        complete: true
+        complete: true,
       })
 
       const recovered = await getJobAssets(jobId)
@@ -524,13 +569,13 @@ describe('jobOutputCache', () => {
         status: 'completed',
         create_time: Date.now(),
         priority: 0,
-        outputs: {}
+        outputs: {},
       }
       const mockWorkflow = { version: 1 } as Partial<ComfyWorkflowJSON>
 
       vi.mocked(api.getJobDetail).mockResolvedValue(mockDetail)
       vi.mocked(extractWorkflow).mockResolvedValue(
-        mockWorkflow as ComfyWorkflowJSON
+        mockWorkflow as ComfyWorkflowJSON,
       )
 
       const result = await getJobWorkflow(jobId)
@@ -561,14 +606,14 @@ describe('jobOutputCache', () => {
         create_time: Date.now(),
         priority: 0,
         outputs: {},
-        workflow
+        workflow,
       }
     }
 
     it('returns the stored API prompt for an API-submitted job', async () => {
       const jobId = uniqueId('job-api')
       vi.mocked(api.getJobDetail).mockResolvedValue(
-        jobWithWorkflow(jobId, { prompt: apiPrompt })
+        jobWithWorkflow(jobId, { prompt: apiPrompt }),
       )
 
       await expect(getJobApiPrompt(jobId)).resolves.toEqual(apiPrompt)
@@ -577,7 +622,7 @@ describe('jobOutputCache', () => {
     it('returns the stored API prompt when extra_data is null', async () => {
       const jobId = uniqueId('job-api-null')
       vi.mocked(api.getJobDetail).mockResolvedValue(
-        jobWithWorkflow(jobId, { prompt: apiPrompt, extra_data: null })
+        jobWithWorkflow(jobId, { prompt: apiPrompt, extra_data: null }),
       )
 
       await expect(getJobApiPrompt(jobId)).resolves.toEqual(apiPrompt)
@@ -588,8 +633,8 @@ describe('jobOutputCache', () => {
       vi.mocked(api.getJobDetail).mockResolvedValue(
         jobWithWorkflow(jobId, {
           prompt: apiPrompt,
-          extra_data: { extra_pnginfo: { workflow: { nodes: [] } } }
-        })
+          extra_data: { extra_pnginfo: { workflow: { nodes: [] } } },
+        }),
       )
 
       await expect(getJobApiPrompt(jobId)).resolves.toBeUndefined()

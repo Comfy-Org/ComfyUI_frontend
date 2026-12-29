@@ -1,13 +1,13 @@
+import type { SystemStats } from '@comfyorg/api-client/types'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import {
   getColumnDisplayValue,
-  systemStatsColumns
+  systemStatsColumns,
 } from '@/components/common/systemStatsColumns'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { t } from '@/i18n'
-import type { SystemStats } from '@comfyorg/api-client/types'
 import { formatSize } from '@/utils/formatUtil'
 
 function formatSystemInfoText(stats: SystemStats): string {

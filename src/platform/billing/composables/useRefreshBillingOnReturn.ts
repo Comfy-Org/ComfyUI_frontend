@@ -13,6 +13,6 @@ export function useRefreshBillingOnReturn({ includeCloud = false } = {}): void {
     registerRefreshOnReturn(async (returned) => {
       if (!billing.isInitialized.value) return
       await refreshBillingAccount(returned)
-    })
+    }),
   )
 }

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 
 function flagAttributeFor(testId: string) {
   const encoded = Array.from(testId, (ch) =>
-    ch.charCodeAt(0).toString(16)
+    ch.charCodeAt(0).toString(16),
   ).join('')
   return `data-flashed-${encoded}`
 }
@@ -17,7 +17,7 @@ function flagAttributeFor(testId: string) {
  */
 export async function trackElementFlash(
   page: Page,
-  testId: string
+  testId: string,
 ): Promise<{ hasFlashed: () => Promise<boolean> }> {
   const flagAttribute = flagAttributeFor(testId)
 
@@ -35,17 +35,17 @@ export async function trackElementFlash(
       }
       requestAnimationFrame(sample)
     },
-    { id: testId, attribute: flagAttribute }
+    { id: testId, attribute: flagAttribute },
   )
 
   return {
-    hasFlashed: () => hasElementFlashed(page, testId)
+    hasFlashed: () => hasElementFlashed(page, testId),
   }
 }
 
 export async function hasElementFlashed(
   page: Page,
-  testId: string
+  testId: string,
 ): Promise<boolean> {
   return (
     (await page.locator('html').getAttribute(flagAttributeFor(testId))) ===
@@ -56,7 +56,7 @@ export async function hasElementFlashed(
 /** Like {@link trackElementFlash}, for a `role="dialog"` matched by its accessible name. */
 export async function trackDialogFlash(
   page: Page,
-  name: string
+  name: string,
 ): Promise<{ hasFlashed: () => Promise<boolean> }> {
   const flagAttribute = flagAttributeFor(`dialog:${name}`)
   const reportBinding = flagAttribute.replaceAll('-', '_')
@@ -69,7 +69,7 @@ export async function trackDialogFlash(
     ({
       dialogName,
       attribute,
-      binding
+      binding,
     }: {
       dialogName: string
       attribute: string
@@ -89,7 +89,7 @@ export async function trackDialogFlash(
             accessibleName(el) === dialogName &&
             el.checkVisibility({
               checkOpacity: true,
-              checkVisibilityCSS: true
+              checkVisibilityCSS: true,
             }) &&
             !document.documentElement.hasAttribute(attribute)
           ) {
@@ -101,7 +101,7 @@ export async function trackDialogFlash(
       }
       requestAnimationFrame(sample)
     },
-    { dialogName: name, attribute: flagAttribute, binding: reportBinding }
+    { dialogName: name, attribute: flagAttribute, binding: reportBinding },
   )
 
   return {
@@ -110,6 +110,6 @@ export async function trackDialogFlash(
       const flaggedInCurrentDocument =
         (await page.locator('html').getAttribute(flagAttribute)) === 'true'
       return flaggedInCurrentDocument || flashedInEarlierDocument
-    }
+    },
   }
 }

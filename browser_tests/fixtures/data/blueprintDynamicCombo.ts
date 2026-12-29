@@ -9,6 +9,6 @@ export const dynamicComboBlueprints: Record<string, GlobalSubgraphData> = {
   dynamicCombo: {
     name: 'Dynamic combo blueprint',
     info: { node_pack: 'ComfyUI_devtools' },
-    data: JSON.stringify(data)
-  }
+    data: JSON.stringify(data),
+  },
 }

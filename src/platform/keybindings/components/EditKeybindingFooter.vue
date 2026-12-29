@@ -28,16 +28,15 @@
 </template>
 
 <script setup lang="ts">
-import type { Reactive } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
-import { useDialogStore } from '@/stores/dialogStore'
+import type { Reactive } from 'vue'
 
 import type { EditKeybindingDialogState } from '@/platform/keybindings/components/editKeybindingDialogState'
 import { EDIT_KEYBINDING_DIALOG_KEY } from '@/platform/keybindings/components/editKeybindingDialogState'
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const { dialogState, existingKeybindingOnCombo } = defineProps<{
   dialogState: Reactive<EditKeybindingDialogState>
@@ -57,20 +56,25 @@ async function handleSave() {
   const commandId = dialogState.commandId
   if (!combo || !commandId) return
 
-  dialogStore.closeDialog({ key: EDIT_KEYBINDING_DIALOG_KEY })
+  const saved = saveBinding(new KeybindingImpl({ commandId, combo }))
+  if (!saved.ok) return
 
+  dialogStore.closeDialog({ key: EDIT_KEYBINDING_DIALOG_KEY })
+  await keybindingService.persistUserKeybindings()
+}
+
+function saveBinding(binding: KeybindingImpl) {
+  const options = { replaceConflicts: Boolean(existingKeybindingOnCombo) }
   if (dialogState.mode === 'add') {
-    keybindingStore.addUserKeybinding(new KeybindingImpl({ commandId, combo }))
-  } else if (dialogState.existingBinding) {
-    keybindingStore.updateSpecificKeybinding(
+    return keybindingStore.addUserKeybinding(binding, options)
+  }
+  if (dialogState.existingBinding) {
+    return keybindingStore.updateSpecificKeybinding(
       dialogState.existingBinding,
-      new KeybindingImpl({ commandId, combo })
-    )
-  } else {
-    keybindingStore.updateKeybindingOnCommand(
-      new KeybindingImpl({ commandId, combo })
+      binding,
+      options,
     )
   }
-  await keybindingService.persistUserKeybindings()
+  return keybindingStore.updateKeybindingOnCommand(binding, options)
 }
 </script>

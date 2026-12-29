@@ -14,7 +14,7 @@
             cn(
               'gap-1 rounded-2xl py-1 text-xs font-normal',
               fill && 'bg-muted px-1.5',
-              isDisabled && 'cursor-not-allowed opacity-60'
+              isDisabled && 'cursor-not-allowed opacity-60',
             )
           "
           :aria-haspopup="!isDisabled"
@@ -44,27 +44,26 @@
 </template>
 
 <script setup lang="ts">
-import { valid as validSemver } from 'semver'
-import { unrefElement } from '@vueuse/core'
-import { computed, ref, useTemplateRef, watch } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
-import type { components } from '@/types/comfyRegistryTypes'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { cn } from '@comfyorg/tailwind-utils'
+import { unrefElement } from '@vueuse/core'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { valid as validSemver } from 'semver'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+
 import PackVersionSelectorPopover from '@/platform/customNodes/manager/components/manager/PackVersionSelectorPopover.vue'
 import { usePackUpdateStatus } from '@/platform/customNodes/manager/composables/nodePack/usePackUpdateStatus'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import type { components } from '@/types/comfyRegistryTypes'
 
 const TRUNCATED_HASH_LENGTH = 7
 
 const {
   nodePack,
   isSelected,
-  fill = true
+  fill = true,
 } = defineProps<{
   nodePack: components['schemas']['Node']
   isSelected: boolean
@@ -77,14 +76,14 @@ const versionAnchor =
   useTemplateRef<InstanceType<typeof Button>>('versionAnchor')
 
 usePopoverViewportDismiss(isVersionSelectorOpen, () =>
-  unrefElement(versionAnchor)
+  unrefElement(versionAnchor),
 )
 
 const managerStore = useComfyManagerStore()
 
 const isInstalled = computed(() => managerStore.isPackInstalled(nodePack?.id))
 const isDisabled = computed(
-  () => isInstalled.value && !managerStore.isPackEnabled(nodePack?.id)
+  () => isInstalled.value && !managerStore.isPackEnabled(nodePack?.id),
 )
 
 const installedVersion = computed(() => {
@@ -110,6 +109,6 @@ watch(
     if (wasSelected && !isSelected) {
       closeVersionSelector()
     }
-  }
+  },
 )
 </script>

@@ -52,7 +52,7 @@ describe('createTupleSet', () => {
       const set = createTupleSet(width)
       const tuples = Array.from(
         { length: 50_000 },
-        (_, i) => [i, i * 31, 5] as const
+        (_, i) => [i, i * 31, 5] as const,
       )
       const repeated = tuples.filter(([a]) => a % 997 === 0)
 
@@ -62,6 +62,6 @@ describe('createTupleSet', () => {
       expect(firstOrdinals).toEqual(tuples.map(([a]) => a))
       expect(repeatedOrdinals).toEqual(repeated.map(([a]) => a))
       expect(set.size).toBe(tuples.length)
-    }
+    },
   )
 })

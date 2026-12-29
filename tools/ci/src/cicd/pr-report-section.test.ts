@@ -6,13 +6,13 @@ describe('renderPrReportSection', () => {
   it.for([
     { name: 'omitted', body: undefined },
     { name: 'empty', body: '' },
-    { name: 'whitespace only', body: '\n  \n' }
+    { name: 'whitespace only', body: '\n  \n' },
   ])('emits no collapsed box when the body is $name', ({ body }) => {
     const rendered = renderPrReportSection({
       icon: '🔬',
       title: 'E2E Coverage',
       status: '🟡 66.3%',
-      body
+      body,
     })
 
     expect(rendered).toBe('## 🔬 E2E Coverage: 🟡 66.3%')
@@ -24,8 +24,8 @@ describe('renderPrReportSection', () => {
         icon: '🔬',
         title: 'E2E Coverage',
         status: '🟡 66.3% of lines',
-        body: '| Metric | Pct |\n|---|---|\n| Lines | 66.3% |'
-      })
+        body: '| Metric | Pct |\n|---|---|\n| Lines | 66.3% |',
+      }),
     ).toBe(
       `## 🔬 E2E Coverage: 🟡 66.3% of lines
 
@@ -36,7 +36,7 @@ describe('renderPrReportSection', () => {
 |---|---|
 | Lines | 66.3% |
 
-</details>`
+</details>`,
     )
   })
 
@@ -46,10 +46,10 @@ describe('renderPrReportSection', () => {
         icon: '🌾',
         title: 'Fallow',
         status: '✅ Passed',
-        body: '\n\nNo new findings.\n\n\n'
-      })
+        body: '\n\nNo new findings.\n\n\n',
+      }),
     ).toBe(
-      '## 🌾 Fallow: ✅ Passed\n\n<details>\n<summary>Details</summary>\n\nNo new findings.\n\n</details>'
+      '## 🌾 Fallow: ✅ Passed\n\n<details>\n<summary>Details</summary>\n\nNo new findings.\n\n</details>',
     )
   })
 
@@ -59,11 +59,11 @@ describe('renderPrReportSection', () => {
       title: 'Performance',
       status: '❌ 1 below 52 FPS target',
       notice: '> ❌ **1 scenario below the target.** Profile it.',
-      body: '| Metric | Value |'
+      body: '| Metric | Value |',
     })
 
     expect(rendered.split('<details>')[0]).toBe(
-      '## ⚡ Performance: ❌ 1 below 52 FPS target\n\n> ❌ **1 scenario below the target.** Profile it.\n\n'
+      '## ⚡ Performance: ❌ 1 below 52 FPS target\n\n> ❌ **1 scenario below the target.** Profile it.\n\n',
     )
     expect(rendered).toContain('<summary>Details</summary>\n\n| Metric')
   })
@@ -74,10 +74,10 @@ describe('renderPrReportSection', () => {
         icon: '🔬',
         title: 'E2E Coverage',
         status: '⚠️ No line coverage recorded',
-        notice: '\n> [!NOTE]\n> Check the logs.\n'
-      })
+        notice: '\n> [!NOTE]\n> Check the logs.\n',
+      }),
     ).toBe(
-      '## 🔬 E2E Coverage: ⚠️ No line coverage recorded\n\n> [!NOTE]\n> Check the logs.'
+      '## 🔬 E2E Coverage: ⚠️ No line coverage recorded\n\n> [!NOTE]\n> Check the logs.',
     )
   })
 
@@ -88,10 +88,10 @@ describe('renderPrReportSection', () => {
         title: 'E2E Coverage',
         status: '🟢 90.0% of lines',
         summary: 'Coverage totals',
-        body: '| Metric |'
-      })
+        body: '| Metric |',
+      }),
     ).toContain(
-      '<summary>Coverage totals</summary>\n\n| Metric |\n\n</details>'
+      '<summary>Coverage totals</summary>\n\n| Metric |\n\n</details>',
     )
   })
 })

@@ -7,7 +7,7 @@
           'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors focus-within:border-muted-foreground',
           isOverDropZone
             ? 'border-muted-foreground'
-            : 'border-border hover:border-muted-foreground'
+            : 'border-border hover:border-muted-foreground',
         )
       "
       data-attr="upload-model-file-drop"
@@ -28,7 +28,7 @@
           $t(
             fileOnly
               ? 'assetBrowser.fileUpload.dropAlone'
-              : 'assetBrowser.fileUpload.drop'
+              : 'assetBrowser.fileUpload.drop',
           )
         }}
       </span>
@@ -45,10 +45,9 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { useDropZone } from '@vueuse/core'
 import { ref } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { error, fileOnly = false } = defineProps<{
   error?: string
@@ -66,7 +65,7 @@ const { isOverDropZone } = useDropZone(dropRef, {
   onDrop(files) {
     const file = files?.[0]
     if (file) emit('choose', file)
-  }
+  },
 })
 
 function onFileChange(event: Event) {

@@ -1,18 +1,17 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
-  AgentPaywallPresentation
+  AgentPaywallPresentation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   PendingSendEntryState,
-  PendingSendFailure
+  PendingSendFailure,
 } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 import AgentPaywallCard from './AgentPaywallCard.vue'
@@ -22,7 +21,7 @@ const {
   failure,
   justFailed = false,
   retryDisabled = false,
-  paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION
+  paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION,
 } = defineProps<{
   pending: PendingSendEntryState
   failure: PendingSendFailure
@@ -74,7 +73,7 @@ watch(
       }, remainingMs)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onBeforeUnmount(clearRetryTimer)
@@ -86,7 +85,7 @@ const actionKind = computed<'new_chat' | 'retry' | 'none'>(() => {
 })
 
 const showPaywallCard = computed(
-  () => failure.kind === 'paywall' && !pending.paywallResolved
+  () => failure.kind === 'paywall' && !pending.paywallResolved,
 )
 
 const failedStatusText = computed(() => {

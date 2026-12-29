@@ -14,8 +14,8 @@ describe(ImageLightbox, () => {
         closeLabel: 'Close',
         ...props,
         modelValue: open,
-        'onUpdate:modelValue': onUpdate
-      }
+        'onUpdate:modelValue': onUpdate,
+      },
     })
     return { ...result, user, onUpdate }
   }

@@ -1,4 +1,5 @@
 import type { ActionbarDockState } from '@comfyorg/telemetry/types'
+
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 export function getActionbarDockState(): ActionbarDockState {

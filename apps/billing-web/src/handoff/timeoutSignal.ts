@@ -6,9 +6,9 @@ export function createTimeoutSignal(milliseconds: number): AbortSignal {
   setTimeout(
     () =>
       controller.abort(
-        new DOMException('The operation timed out.', 'TimeoutError')
+        new DOMException('The operation timed out.', 'TimeoutError'),
       ),
-    milliseconds
+    milliseconds,
   )
   return controller.signal
 }

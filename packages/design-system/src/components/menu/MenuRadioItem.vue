@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type {
   DropdownMenuRadioItemEmits,
-  DropdownMenuRadioItemProps
+  DropdownMenuRadioItemProps,
 } from 'reka-ui'
 import { DropdownMenuRadioItem, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { menuItemClass } from './menuStyles'
 
@@ -20,6 +19,7 @@ const forwarded = useForwardPropsEmits(restProps, emits)
 <template>
   <DropdownMenuRadioItem
     v-bind="forwarded"
+    data-part="menu-item"
     :class="cn(menuItemClass, 'w-full', className)"
   >
     <slot />

@@ -1,21 +1,20 @@
 <script setup lang="ts">
+import CreditBadge from '@comfyorg/design-system/badge/CreditBadge'
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import Video from '@comfyorg/design-system/media/Video'
+import Message from '@comfyorg/design-system/message/Message'
+import { cn } from '@comfyorg/tailwind-utils'
+import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import {
   createReusableTemplate,
   useMediaQuery,
-  useResizeObserver
+  useResizeObserver,
 } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Video from '@comfyorg/design-system/media/Video'
-import Button from '@comfyorg/design-system/button/Button'
-import CreditBadge from '@comfyorg/design-system/badge/CreditBadge'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import Message from '@comfyorg/design-system/message/Message'
-import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
-import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import { applyTheme } from '@/platform/theme/applyTheme'
 import { openFeedbackDialog } from '@/workbench/extensions/agent/feedback'
 import type { ConsentCardError } from '@/workbench/extensions/agent/types/consentCardError'
@@ -28,7 +27,7 @@ const {
   docsUrl = '',
   requiresSignIn = false,
   accepting = false,
-  error = ''
+  error = '',
 } = defineProps<{
   title: string
   paragraphs: string[]
@@ -49,7 +48,7 @@ const WIDE_MIN_WIDTH = 576
 const ERROR_TITLE_KEY = {
   save: 'agent.consent.errorTitle',
   load: 'agent.consent.loadErrorTitle',
-  signIn: 'agent.consent.signInErrorTitle'
+  signIn: 'agent.consent.signInErrorTitle',
 } as const satisfies Record<ConsentCardError, string>
 const CARD_SHELL =
   'grid max-h-[85dvh] overflow-y-auto overscroll-contain rounded-2xl border bg-background shadow-2xl'
@@ -76,7 +75,7 @@ const LAYOUTS = {
     section: cn(SECTION_SHELL, 'px-6 pt-4.5'),
     sectionNarrow: cn(SECTION_SHELL, 'gap-2 px-4.5 pt-3'),
     footer: cn(FOOTER_WIDE, 'px-6 pt-4.5 pb-6'),
-    footerNarrow: cn(FOOTER_NARROW, 'px-4.5 pt-3 pb-4.5')
+    footerNarrow: cn(FOOTER_NARROW, 'px-4.5 pt-3 pb-4.5'),
   },
   compact: {
     width: 'w-[min(600px,calc(100vw-2rem))]',
@@ -87,7 +86,7 @@ const LAYOUTS = {
       'aspect-video w-[min(100cqw,calc(100cqh*16/9))] max-h-full rounded-lg object-contain',
     fallback: cn(
       FALLBACK_SHELL,
-      'aspect-video max-h-full w-[min(100cqw,calc(100cqh*16/9))]'
+      'aspect-video max-h-full w-[min(100cqw,calc(100cqh*16/9))]',
     ),
     heading: 'my-0 text-[22px]/7',
     copy: COPY_SHELL,
@@ -95,7 +94,7 @@ const LAYOUTS = {
     section: cn(SECTION_SHELL, 'gap-2 px-4.5 pt-3'),
     sectionNarrow: cn(SECTION_SHELL, 'gap-2 px-4.5 pt-3'),
     footer: cn(FOOTER_WIDE, 'px-4.5 pt-3 pb-4.5'),
-    footerNarrow: cn(FOOTER_NARROW, 'px-4.5 pt-3 pb-4.5')
+    footerNarrow: cn(FOOTER_NARROW, 'px-4.5 pt-3 pb-4.5'),
   },
   columns: {
     width: 'w-[min(960px,calc(100vw-2rem))]',
@@ -106,7 +105,7 @@ const LAYOUTS = {
       'aspect-video w-[min(100cqw,calc(100cqh*16/9))] max-h-full rounded-lg object-contain',
     fallback: cn(
       FALLBACK_SHELL,
-      'aspect-video max-h-full w-[min(100cqw,calc(100cqh*16/9))]'
+      'aspect-video max-h-full w-[min(100cqw,calc(100cqh*16/9))]',
     ),
     heading: 'my-0 text-2xl/7.5',
     copy: COPY_SHELL,
@@ -114,8 +113,8 @@ const LAYOUTS = {
     section: cn(SECTION_SHELL, 'gap-2.5'),
     sectionNarrow: cn(SECTION_SHELL, 'gap-2.5'),
     footer: FOOTER_WIDE,
-    footerNarrow: FOOTER_NARROW
-  }
+    footerNarrow: FOOTER_NARROW,
+  },
 } as const
 
 const containerRef = ref<HTMLElement>()
@@ -132,13 +131,13 @@ function layoutMode(): keyof typeof LAYOUTS {
 const mode = computed(() => layoutMode())
 const layout = computed(() => LAYOUTS[mode.value])
 const headingClass = computed(() =>
-  isWide.value ? layout.value.heading : 'my-0 text-xl'
+  isWide.value ? layout.value.heading : 'my-0 text-xl',
 )
 const sectionClass = computed(() =>
-  isWide.value ? layout.value.section : layout.value.sectionNarrow
+  isWide.value ? layout.value.section : layout.value.sectionNarrow,
 )
 const footerClass = computed(() =>
-  isWide.value ? layout.value.footer : layout.value.footerNarrow
+  isWide.value ? layout.value.footer : layout.value.footerNarrow,
 )
 const actions = computed(() => {
   if (accepting) return ['accept'] as const
@@ -149,12 +148,12 @@ const actions = computed(() => {
 const actionButtonClass = computed(() =>
   isWide.value
     ? 'h-auto min-h-11 w-fit max-w-full whitespace-normal'
-    : 'h-auto min-h-11 w-full max-w-full whitespace-normal'
+    : 'h-auto min-h-11 w-full max-w-full whitespace-normal',
 )
 const actionRowClass = computed(() =>
   isWide.value
     ? 'ml-auto flex flex-wrap items-center justify-end gap-2.5'
-    : 'flex w-full flex-col gap-2.5'
+    : 'flex w-full flex-col gap-2.5',
 )
 const acceptLabelKey = computed(() => {
   if (error) return 'agent.consent.tryAgain'
@@ -169,7 +168,7 @@ watch(
   () => error,
   (value) => {
     if (value) errorVisible.value = true
-  }
+  },
 )
 
 function openConsentFeedback(): void {
@@ -190,7 +189,7 @@ function choose(action: 'accept' | 'reject'): void {
 onMounted(() => {
   if (containerRef.value) {
     applyTheme(resolveTheme(DEFAULT_DARK_THEME_PRESET), {
-      style: containerRef.value.style
+      style: containerRef.value.style,
     })
   }
 })

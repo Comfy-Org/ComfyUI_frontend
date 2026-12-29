@@ -1,24 +1,22 @@
 import type { MessageEnvelope, MessageExposure } from './messageArbiter'
 
-type LifecycleKind =
-  | 'eligible'
-  | 'shown'
-  | 'deferred'
-  | 'suppressed'
-  | 'collision'
-  | 'dismissed'
-  | 'actioned'
-  | 'completed'
-  | 'expired'
-  | 'displaced'
+const BEFORE_SHOWN_KINDS = ['collision', 'deferred', 'suppressed'] as const
 
-const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set([
+const AFTER_SHOWN_KINDS = [
   'dismissed',
   'actioned',
   'completed',
   'expired',
-  'displaced'
-])
+  'displaced',
+] as const
+
+export type BeforeShownKind = (typeof BEFORE_SHOWN_KINDS)[number]
+
+export type AfterShownKind = (typeof AFTER_SHOWN_KINDS)[number]
+
+type LifecycleKind = 'eligible' | 'shown' | BeforeShownKind | AfterShownKind
+
+const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set(AFTER_SHOWN_KINDS)
 
 function stepAllowed(shown: boolean, kind: LifecycleKind): boolean {
   if (kind === 'shown') return !shown
@@ -49,26 +47,32 @@ interface Attempt {
   shown: boolean
 }
 
+export type LifecycleResult = LifecycleEvent | { cause: unknown }
+
 export interface AttemptTracker {
-  /** Starts an attempt and emits `eligible`. */
+  /** Starts an attempt and emits `eligible`, or returns the failure cause. */
   begin: (
     message: Pick<MessageEnvelope, 'id' | 'version'>,
-    at: number
-  ) => LifecycleEvent
-  /** Records one step; null for an unknown attempt or a step out of order. */
+    at: number,
+  ) => LifecycleResult
+  /** Records one step, returning a failure cause or null for an invalid step. */
   record: (
     attemptId: string,
     kind: Exclude<LifecycleKind, 'eligible'>,
     at: number,
-    reason?: string
-  ) => LifecycleEvent | null
+    reason?: string,
+  ) => LifecycleResult | null
+  canRecord: (
+    attemptId: string,
+    kind: Exclude<LifecycleKind, 'eligible'>,
+  ) => boolean
   setIdentity: (identity: MessageIdentity) => void
 }
 
 export function createAttemptTracker(
   identity: MessageIdentity,
-  emit: (event: LifecycleEvent) => void,
-  newId: () => string = () => crypto.randomUUID()
+  emit: (event: LifecycleEvent) => undefined,
+  newId: () => string = () => crypto.randomUUID(),
 ): AttemptTracker {
   let who = identity
   const attempts = new Map<string, Attempt>()
@@ -78,21 +82,26 @@ export function createAttemptTracker(
     attempt: Attempt,
     kind: LifecycleKind,
     at: number,
-    reason?: string
-  ): LifecycleEvent {
-    const out: LifecycleEvent = {
-      eventId: newId(),
-      attemptId,
-      messageId: attempt.message.id,
-      version: attempt.message.version,
-      kind,
-      at,
-      installId: who.installId,
-      ...(who.accountId ? { accountId: who.accountId } : {}),
-      ...(reason ? { reason } : {})
+    reason?: string,
+  ): LifecycleResult {
+    try {
+      const out: LifecycleEvent = {
+        eventId: newId(),
+        attemptId,
+        messageId: attempt.message.id,
+        version: attempt.message.version,
+        kind,
+        at,
+        installId: who.installId,
+        ...(who.accountId ? { accountId: who.accountId } : {}),
+        ...(reason ? { reason } : {}),
+      }
+      emit(out)
+      return out
+    } catch (cause) {
+      attempts.delete(attemptId)
+      return { cause }
     }
-    emit(out)
-    return out
   }
 
   return {
@@ -100,7 +109,7 @@ export function createAttemptTracker(
       const attemptId = newId()
       const attempt: Attempt = {
         message: { id: message.id, version: message.version },
-        shown: false
+        shown: false,
       }
       attempts.set(attemptId, attempt)
       return event(attemptId, attempt, 'eligible', at)
@@ -112,9 +121,13 @@ export function createAttemptTracker(
       else attempts.delete(attemptId)
       return event(attemptId, attempt, kind, at, reason)
     },
+    canRecord(attemptId, kind) {
+      const attempt = attempts.get(attemptId)
+      return attempt !== undefined && stepAllowed(attempt.shown, kind)
+    },
     setIdentity(next) {
       who = next
-    }
+    },
   }
 }
 
@@ -125,7 +138,7 @@ export function createAttemptTracker(
 export function applyLifecycleEvent(
   exposure: MessageExposure | undefined,
   event: Pick<LifecycleEvent, 'kind'>,
-  messageClass: MessageEnvelope['class']
+  messageClass: MessageEnvelope['class'],
 ): MessageExposure {
   const current = exposure ?? { done: false, showings: 0 }
   switch (event.kind) {

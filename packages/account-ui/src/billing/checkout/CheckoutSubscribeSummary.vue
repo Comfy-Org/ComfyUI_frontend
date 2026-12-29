@@ -40,10 +40,18 @@
     :class="
       cn(
         'flex flex-col gap-2 border-t border-border/50 pt-8',
-        compact && 'xl:pt-6'
+        compact && 'xl:pt-6',
       )
     "
   >
+    <div
+      v-for="row in taxRows"
+      :key="row.kind"
+      class="flex items-center justify-between gap-2 text-muted-foreground"
+    >
+      <span>{{ row.label }}</span>
+      <span class="tabular-nums">{{ row.amount }}</span>
+    </div>
     <div class="flex items-center justify-between text-base text-foreground">
       <span>
         {{ copy.totalDueToday }}
@@ -52,7 +60,7 @@
         {{ totalDueToday }}
       </span>
     </div>
-    <span class="text-sm text-muted-foreground">
+    <span v-if="!tax?.pending" class="text-sm text-muted-foreground">
       {{ renewalTerms }}
     </span>
   </div>
@@ -72,6 +80,8 @@
 </template>
 
 <script setup lang="ts">
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+import { cn } from '@comfyorg/tailwind-utils'
 /**
  * The new-subscription confirm's money block: the plan and its price, the
  * credits a period refills, today's charge with the renewal terms, and the
@@ -79,29 +89,32 @@
  */
 import { computed } from 'vue'
 
-import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import type { CheckoutCopy } from './checkoutCopy'
-import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
+import type {
+  CheckoutBillingCycle,
+  CheckoutPlan,
+  CheckoutTax,
+} from './checkoutQuote'
 import {
   formatAmountDueToday,
   formatNumber,
   formatQuoteMoney,
   formatRenewalAmount,
   isYearlyCheckout,
-  resolveRenewalDate
+  resolveRenewalDate,
 } from './checkoutQuote'
 
 const {
   plan,
+  tax,
   copy,
   locale,
   previewData,
   billingCycle,
-  compact = false
+  compact = false,
 } = defineProps<{
   plan: CheckoutPlan
+  tax?: CheckoutTax
   copy: CheckoutCopy
   locale: string
   previewData: SubscriptionPreview | null
@@ -111,10 +124,10 @@ const {
 }>()
 
 const isYearly = computed(() =>
-  isYearlyCheckout(previewData?.new_plan.duration, billingCycle)
+  isYearlyCheckout(previewData?.new_plan.duration, billingCycle),
 )
 const quotedPrice = computed(() =>
-  plan.pricedByQuote ? previewData?.new_plan : undefined
+  plan.pricedByQuote ? previewData?.new_plan : undefined,
 )
 
 const displayPrice = computed(() => {
@@ -124,7 +137,7 @@ const displayPrice = computed(() => {
   }
   return formatNumber(
     isYearly.value ? plan.monthlyPriceUsd.yearly : plan.monthlyPriceUsd.monthly,
-    locale
+    locale,
   )
 })
 
@@ -137,18 +150,38 @@ const billedLabel = computed(() => {
 })
 
 const refillLabel = computed(() =>
-  isYearly.value ? copy.eachYearCreditsRefill : copy.eachMonthCreditsRefill
+  isYearly.value ? copy.eachYearCreditsRefill : copy.eachMonthCreditsRefill,
 )
 
 const refillCredits = computed(() =>
   formatNumber(
     isYearly.value ? plan.monthlyCredits * 12 : plan.monthlyCredits,
-    locale
-  )
+    locale,
+  ),
 )
 
-const totalDueToday = computed(() =>
-  previewData ? formatAmountDueToday(previewData, locale) : ''
+const taxRows = computed(() => {
+  if (!tax || !previewData) return []
+  const money = (cents: number) =>
+    formatQuoteMoney(cents, previewData?.currency, locale)
+  const amount =
+    tax.pending ??
+    (previewData.tax_cents === undefined ? '' : money(previewData.tax_cents))
+  const taxRow = { kind: 'tax', label: tax.label, amount }
+  if (previewData.subtotal_cents === undefined) return [taxRow]
+  return [
+    {
+      kind: 'subtotal',
+      label: tax.subtotal,
+      amount: money(previewData.subtotal_cents),
+    },
+    taxRow,
+  ]
+})
+const totalDueToday = computed(
+  () =>
+    tax?.pending ??
+    (previewData ? formatAmountDueToday(previewData, locale) : ''),
 )
 
 const renewalTerms = computed(() => {
@@ -161,7 +194,7 @@ const renewalTerms = computed(() => {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC'
+    timeZone: 'UTC',
   })
   return copy.renewsAt(amount, date)
 })
@@ -175,9 +208,9 @@ const discounts = computed(() =>
       ? formatQuoteMoney(
           discount.amount_off_cents,
           previewData?.currency,
-          locale
+          locale,
         )
-      : ''
-  }))
+      : '',
+  })),
 )
 </script>

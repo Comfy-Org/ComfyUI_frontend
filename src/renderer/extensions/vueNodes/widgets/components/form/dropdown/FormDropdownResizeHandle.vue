@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTemplateRef } from 'vue'
 
 import { growsRight, resizePanel, roomInViewport } from './resizePanel'
 import type { PanelSide, PanelSize, ResizeHandle } from './resizePanel'
@@ -11,7 +10,7 @@ const KEYBOARD_MOVES: Record<string, { x: number; y: number }> = {
   ArrowLeft: { x: -KEYBOARD_STEP, y: 0 },
   ArrowRight: { x: KEYBOARD_STEP, y: 0 },
   ArrowUp: { x: 0, y: -KEYBOARD_STEP },
-  ArrowDown: { x: 0, y: KEYBOARD_STEP }
+  ArrowDown: { x: 0, y: KEYBOARD_STEP },
 }
 
 const HANDLE_CLASSES: Record<ResizeHandle, string> = {
@@ -21,12 +20,12 @@ const HANDLE_CLASSES: Record<ResizeHandle, string> = {
     '-right-4 size-8 justify-start group-data-[side=bottom]/dropdown:-bottom-4 group-data-[side=bottom]/dropdown:cursor-nwse-resize group-data-[side=bottom]/dropdown:items-start group-data-[side=top]/dropdown:-top-4 group-data-[side=top]/dropdown:cursor-nesw-resize group-data-[side=top]/dropdown:items-end',
   'left-edge': 'inset-y-4 -left-1 w-2 cursor-ew-resize',
   'free-edge':
-    'inset-x-4 h-2 cursor-ns-resize group-data-[side=bottom]/dropdown:-bottom-1 group-data-[side=top]/dropdown:-top-1'
+    'inset-x-4 h-2 cursor-ns-resize group-data-[side=bottom]/dropdown:-bottom-1 group-data-[side=top]/dropdown:-top-1',
 }
 
 const CORNER_LABELS: Partial<Record<ResizeHandle, string>> = {
   'left-corner': 'widgets.uploadSelect.resizeLeftCorner',
-  'right-corner': 'widgets.uploadSelect.resizeRightCorner'
+  'right-corner': 'widgets.uploadSelect.resizeRightCorner',
 }
 
 const { handle, anchor } = defineProps<{
@@ -60,7 +59,7 @@ function measurePanel(): PanelMeasure | undefined {
   const room = roomInViewport(
     rect,
     { width: window.innerWidth, height: window.innerHeight },
-    { handle, growsUp }
+    { handle, growsUp },
   )
   return {
     start: { width: rect.width, height: rect.height },
@@ -69,9 +68,9 @@ function measurePanel(): PanelMeasure | undefined {
       : alignOffset.value,
     max: {
       width: Math.min(parseFloat(style.maxWidth) || Infinity, room.width),
-      height: Math.min(parseFloat(style.maxHeight) || Infinity, room.height)
+      height: Math.min(parseFloat(style.maxHeight) || Infinity, room.height),
     },
-    growsUp
+    growsUp,
   }
 }
 
@@ -98,7 +97,7 @@ function onPointerDown(event: PointerEvent) {
     pointerId: event.pointerId,
     panel,
     x: event.clientX,
-    y: event.clientY
+    y: event.clientY,
   }
 }
 
@@ -106,7 +105,7 @@ function onPointerMove(event: PointerEvent) {
   if (drag?.pointerId !== event.pointerId) return
   resizeFrom(drag.panel, {
     x: event.clientX - drag.x,
-    y: event.clientY - drag.y
+    y: event.clientY - drag.y,
   })
 }
 
@@ -145,7 +144,7 @@ function resetSize() {
         'absolute z-10 touch-none select-none',
         cornerLabel &&
           'flex rounded-lg p-1 text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-1 focus-visible:outline-ring',
-        HANDLE_CLASSES[handle]
+        HANDLE_CLASSES[handle],
       )
     "
     @pointerdown="onPointerDown"

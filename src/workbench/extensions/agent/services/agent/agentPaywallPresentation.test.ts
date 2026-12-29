@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   resolveAgentPaywallPresentation,
   toAgentPaywallCta,
-  toAgentPaywallReason
+  toAgentPaywallReason,
 } from './agentPaywallPresentation'
 
 describe('resolveAgentPaywallPresentation', () => {
@@ -15,12 +15,12 @@ describe('resolveAgentPaywallPresentation', () => {
         tier: 'FREE',
         canTopUp: true,
         canSubscribeSelfServe: true,
-        planCreditLine: 'planRequiredFreeRuns'
-      })
+        planCreditLine: 'planRequiredFreeRuns',
+      }),
     ).toEqual({
       kind: 'subscribed',
       showUpgrade: false,
-      planCreditLine: 'planRequiredFreeRuns'
+      planCreditLine: 'planRequiredFreeRuns',
     })
   })
 
@@ -32,8 +32,8 @@ describe('resolveAgentPaywallPresentation', () => {
         tier: 'FREE',
         canTopUp: true,
         canSubscribeSelfServe: false,
-        planCreditLine: 'planRequiredSubscribe'
-      })
+        planCreditLine: 'planRequiredSubscribe',
+      }),
     ).toStrictEqual({ kind: 'subscribed', showUpgrade: false })
   })
 
@@ -45,12 +45,12 @@ describe('resolveAgentPaywallPresentation', () => {
         tier: 'CREATOR',
         canTopUp: true,
         canSubscribeSelfServe: true,
-        planCreditLine: 'planRequiredResubscribe'
-      })
+        planCreditLine: 'planRequiredResubscribe',
+      }),
     ).toStrictEqual({
       kind: 'subscribed',
       showUpgrade: false,
-      planCreditLine: 'planRequiredResubscribe'
+      planCreditLine: 'planRequiredResubscribe',
     })
   })
 
@@ -62,8 +62,8 @@ describe('resolveAgentPaywallPresentation', () => {
         tier: null,
         canTopUp: true,
         canSubscribeSelfServe: true,
-        planCreditLine: 'planRequiredSubscribe'
-      })
+        planCreditLine: 'planRequiredSubscribe',
+      }),
     ).toStrictEqual({ kind: 'local' })
   })
 
@@ -72,26 +72,26 @@ describe('resolveAgentPaywallPresentation', () => {
       name: 'both self-serve actions',
       canTopUp: true,
       canSubscribeSelfServe: true,
-      expected: { kind: 'subscribed', showUpgrade: true }
+      expected: { kind: 'subscribed', showUpgrade: true },
     },
     {
       name: 'top-up only',
       canTopUp: true,
       canSubscribeSelfServe: false,
-      expected: { kind: 'subscribed', showUpgrade: false }
+      expected: { kind: 'subscribed', showUpgrade: false },
     },
     {
       name: 'subscription required',
       canTopUp: false,
       canSubscribeSelfServe: true,
-      expected: { kind: 'subscriptionRequired' }
+      expected: { kind: 'subscriptionRequired' },
     },
     {
       name: 'sales-managed owner',
       canTopUp: false,
       canSubscribeSelfServe: false,
-      expected: { kind: 'salesManaged' }
-    }
+      expected: { kind: 'salesManaged' },
+    },
   ])('maps the ready server pair for $name', (testCase) => {
     expect(
       resolveAgentPaywallPresentation({
@@ -99,8 +99,8 @@ describe('resolveAgentPaywallPresentation', () => {
         role: 'owner',
         tier: 'STANDARD',
         canTopUp: testCase.canTopUp,
-        canSubscribeSelfServe: testCase.canSubscribeSelfServe
-      })
+        canSubscribeSelfServe: testCase.canSubscribeSelfServe,
+      }),
     ).toEqual(testCase.expected)
   })
 
@@ -111,7 +111,7 @@ describe('resolveAgentPaywallPresentation', () => {
     { tier: 'FOUNDERS_EDITION' as const, showUpgrade: false },
     { tier: 'TEAM' as const, showUpgrade: false },
     { tier: 'ENTERPRISE' as const, showUpgrade: false },
-    { tier: null, showUpgrade: false }
+    { tier: null, showUpgrade: false },
   ])(
     'offers Upgrade plan only from a personal tier with a higher tier ($tier)',
     ({ tier, showUpgrade }) => {
@@ -121,10 +121,10 @@ describe('resolveAgentPaywallPresentation', () => {
           role: 'owner',
           tier,
           canTopUp: true,
-          canSubscribeSelfServe: true
-        })
+          canSubscribeSelfServe: true,
+        }),
       ).toEqual({ kind: 'subscribed', showUpgrade })
-    }
+    },
   )
 
   // One cloud table for the member capability dimension, so a regression here
@@ -133,13 +133,13 @@ describe('resolveAgentPaywallPresentation', () => {
     {
       name: 'keeps a member without billing permissions actionless',
       canTopUp: false,
-      expected: { kind: 'member' }
+      expected: { kind: 'member' },
     },
     {
       name: 'respects a member top-up capability',
       canTopUp: true,
-      expected: { kind: 'subscribed', showUpgrade: false }
-    }
+      expected: { kind: 'subscribed', showUpgrade: false },
+    },
   ])('$name', ({ canTopUp, expected }) => {
     expect(
       resolveAgentPaywallPresentation({
@@ -147,8 +147,8 @@ describe('resolveAgentPaywallPresentation', () => {
         role: 'member',
         tier: 'TEAM',
         canTopUp,
-        canSubscribeSelfServe: false
-      })
+        canSubscribeSelfServe: false,
+      }),
     ).toEqual(expected)
   })
 
@@ -161,8 +161,8 @@ describe('resolveAgentPaywallPresentation', () => {
         role: 'owner',
         tier: null,
         canTopUp: true,
-        canSubscribeSelfServe: false
-      })
+        canSubscribeSelfServe: false,
+      }),
     ).toEqual({ kind: 'local' })
     expect(
       resolveAgentPaywallPresentation({
@@ -170,8 +170,8 @@ describe('resolveAgentPaywallPresentation', () => {
         role: 'member',
         tier: 'TEAM',
         canTopUp: true,
-        canSubscribeSelfServe: false
-      })
+        canSubscribeSelfServe: false,
+      }),
     ).toEqual({ kind: 'local' })
   })
 })
@@ -181,43 +181,43 @@ describe('toAgentPaywallReason', () => {
     {
       case: 'a subscriber offered an upgrade',
       presentation: { kind: 'subscribed', showUpgrade: true },
-      expected: 'no_funds'
+      expected: 'no_funds',
     },
     {
       case: 'a subscriber not offered an upgrade',
       presentation: { kind: 'subscribed', showUpgrade: false },
-      expected: 'no_funds'
+      expected: 'no_funds',
     },
     {
       case: 'a local install',
       presentation: { kind: 'local' },
-      expected: 'no_funds'
+      expected: 'no_funds',
     },
     {
       case: 'a required subscription',
       presentation: { kind: 'subscriptionRequired' },
-      expected: 'subscription_inactive'
+      expected: 'subscription_inactive',
     },
     {
       case: 'a workspace member',
       presentation: { kind: 'member' },
-      expected: 'member_cannot_pay'
+      expected: 'member_cannot_pay',
     },
     {
       case: 'a sales-managed account',
       presentation: { kind: 'salesManaged' },
-      expected: 'sales_managed'
+      expected: 'sales_managed',
     },
     {
       case: 'an unavailable presentation',
       presentation: { kind: 'unavailable' },
-      expected: 'unknown'
+      expected: 'unknown',
     },
     {
       case: 'an unresolved presentation',
       presentation: { kind: 'unresolved' },
-      expected: 'unknown'
-    }
+      expected: 'unknown',
+    },
   ] as const)('reports $expected for $case', ({ presentation, expected }) => {
     expect(toAgentPaywallReason(presentation)).toBe(expected)
   })
@@ -230,9 +230,9 @@ describe('toAgentPaywallReason', () => {
           role: 'owner',
           tier: null,
           canTopUp: false,
-          canSubscribeSelfServe: true
-        })
-      )
+          canSubscribeSelfServe: true,
+        }),
+      ),
     ).toBe('subscription_inactive')
   })
 })
@@ -241,7 +241,7 @@ describe('toAgentPaywallCta', () => {
   it.for([
     { action: 'addCredits', expected: 'add_credits' },
     { action: 'subscribe', expected: 'subscribe' },
-    { action: 'upgrade', expected: 'upgrade' }
+    { action: 'upgrade', expected: 'upgrade' },
   ] as const)('maps $action to $expected', ({ action, expected }) => {
     expect(toAgentPaywallCta(action)).toBe(expected)
   })

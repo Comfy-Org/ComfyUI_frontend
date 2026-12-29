@@ -1,15 +1,15 @@
 async function decompressZlib(
-  data: Uint8Array<ArrayBuffer>
+  data: Uint8Array<ArrayBuffer>,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const compressed = new Blob([data]).stream()
   const decompressed = compressed.pipeThrough(
-    new DecompressionStream('deflate')
+    new DecompressionStream('deflate'),
   )
   return new Uint8Array(await new Response(decompressed).arrayBuffer())
 }
 
 export async function getFromPngBuffer(
-  buffer: ArrayBuffer
+  buffer: ArrayBuffer,
 ): Promise<Record<string, string>> {
   const pngData = new Uint8Array(buffer)
   const dataView = new DataView(pngData.buffer)
@@ -43,7 +43,7 @@ export async function getFromPngBuffer(
       }
       const keyword_end = offset + 8 + keywordLength
       const keyword = String.fromCharCode(
-        ...pngData.slice(offset + 8, keyword_end)
+        ...pngData.slice(offset + 8, keyword_end),
       )
 
       let textStart = keyword_end + 1
@@ -79,7 +79,7 @@ export async function getFromPngBuffer(
           }
         } else {
           console.warn(
-            `Unsupported compression method ${compressionMethod} for iTXt chunk "${keyword}"`
+            `Unsupported compression method ${compressionMethod} for iTXt chunk "${keyword}"`,
           )
           offset += 12 + length
           continue
@@ -96,7 +96,7 @@ export async function getFromPngBuffer(
 }
 
 export async function getFromPngFile(
-  file: File
+  file: File,
 ): Promise<Record<string, string>> {
   return new Promise<Record<string, string>>((resolve, reject) => {
     const reader = new FileReader()

@@ -1,3 +1,9 @@
+import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import {
+  STABLE_CHECKPOINT,
+  STABLE_INPUT_IMAGE,
+} from '@e2e/fixtures/data/assetFixtures'
 /**
  * FE-230: Deleting an asset must clear the Load Image node preview, widget
  * value, and mark the workflow dirty.
@@ -13,13 +19,6 @@
 import type { Page, Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import {
-  STABLE_CHECKPOINT,
-  STABLE_INPUT_IMAGE
-} from '@e2e/fixtures/data/assetFixtures'
-
 // The asset name must match the dropped file so that the deletion flow's
 // widget-value matching (name + `name [input]`) actually targets the same
 // value the drag-and-drop set on the Load Image widget.
@@ -27,7 +26,7 @@ const DROPPED_FILE = 'image64x64.webp'
 const TARGET_ASSET: Asset = {
   ...STABLE_INPUT_IMAGE,
   name: DROPPED_FILE,
-  mime_type: 'image/webp'
+  mime_type: 'image/webp',
 }
 const SEEDED_ASSETS: Asset[] = [STABLE_CHECKPOINT, TARGET_ASSET]
 // MediaAssetCard renders the basename without extension, so card-text
@@ -68,7 +67,7 @@ function parseTagParam(value: string | null): string[] {
 async function registerAssetMocks(
   page: Page,
   assets: Asset[],
-  deleteCalls: string[]
+  deleteCalls: string[],
 ): Promise<void> {
   await page.route(/\/api\/assets(?:\?.*)?$/, (route: Route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -77,12 +76,12 @@ async function registerAssetMocks(
     const body: ListAssetsResponse = {
       assets: filtered,
       total: filtered.length,
-      has_more: false
+      has_more: false,
     }
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     })
   })
 
@@ -116,9 +115,9 @@ const baseTest = comfyPageFixture.extend<{ assetMock: AssetMockApi }>({
     await use({
       get deleteCalls() {
         return state.deleteCalls
-      }
+      },
     })
-  }
+  },
 })
 
 baseTest.describe(
@@ -139,7 +138,7 @@ baseTest.describe(
         const { x, y } = await loadImageNode.getPosition()
         await comfyPage.dragDrop.dragAndDropFile(DROPPED_FILE, {
           dropPosition: { x, y },
-          waitForUpload: true
+          waitForUpload: true,
         })
         const imageWidget = await loadImageNode.getWidget(0)
         await expect.poll(() => imageWidget.getValue()).toBe(DROPPED_FILE)
@@ -189,7 +188,7 @@ baseTest.describe(
             comfyPage.page.evaluate((nodeId) => {
               const node = window.app!.graph.getNodeById(nodeId)
               return node?.imgs?.length ?? 0
-            }, loadImageNode.id)
+            }, loadImageNode.id),
           )
           .toBe(0)
 
@@ -197,7 +196,7 @@ baseTest.describe(
         await expect
           .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
           .toBe(true)
-      }
+      },
     )
-  }
+  },
 )

@@ -7,8 +7,8 @@ const { mockAxiosInstance } = vi.hoisted(() => ({
     put: vi.fn(),
     patch: vi.fn(),
     delete: vi.fn(),
-    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } }
-  }
+    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } },
+  },
 }))
 
 vi.mock<unknown>(import('axios'), () => ({
@@ -21,12 +21,12 @@ vi.mock<unknown>(import('axios'), () => ({
         'isAxiosError' in err &&
         (err as Record<string, unknown>).isAxiosError === true
       )
-    })
-  }
+    }),
+  },
 }))
 
 vi.mock(import('@/platform/remote/ingest/ingestApiUrl'), () => ({
-  ingestApiUrl: (path: string) => `/api${path}`
+  ingestApiUrl: (path: string) => `/api${path}`,
 }))
 
 import { setIngestApiAuth } from '@/platform/remote/ingest/ingestApi'
@@ -39,7 +39,7 @@ import {
   projectMembers,
   projectRoles,
   workspaceAdminMember,
-  workspaceMember
+  workspaceMember,
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { pendingBackendMocks } from '@/platform/workspace/api/__fixtures__/projectsPendingBackend'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
@@ -47,7 +47,7 @@ import { projectsApi } from '@/platform/workspace/api/projectsApi'
 const auth = {
   getWorkspaceAuthHeader: vi.fn<IngestApiAuth['getWorkspaceAuthHeader']>(),
   getFirebaseAuthHeader: vi.fn<IngestApiAuth['getFirebaseAuthHeader']>(),
-  attachRetryInterceptor: vi.fn()
+  attachRetryInterceptor: vi.fn(),
 }
 
 const AUTH_HEADER = { Authorization: 'Bearer test-token' } as const
@@ -72,7 +72,7 @@ describe('projectsApi', () => {
       method: 'get' as const,
       url: '/api/projects',
       body: undefined,
-      data: listProjectsByRole.owner
+      data: listProjectsByRole.owner,
     },
     {
       name: 'get',
@@ -80,7 +80,7 @@ describe('projectsApi', () => {
       method: 'get' as const,
       url: '/api/projects/proj-studio',
       body: undefined,
-      data: projectAsOwner
+      data: projectAsOwner,
     },
     {
       name: 'create',
@@ -88,7 +88,7 @@ describe('projectsApi', () => {
       method: 'post' as const,
       url: '/api/projects',
       body: { name: 'Studio' },
-      data: projectAsOwner
+      data: projectAsOwner,
     },
     {
       name: 'update',
@@ -96,7 +96,7 @@ describe('projectsApi', () => {
       method: 'patch' as const,
       url: '/api/projects/proj-studio',
       body: { name: 'Studio 2' },
-      data: { ...projectAsOwner, name: 'Studio 2' }
+      data: { ...projectAsOwner, name: 'Studio 2' },
     },
     {
       name: 'listMembers',
@@ -104,7 +104,7 @@ describe('projectsApi', () => {
       method: 'get' as const,
       url: '/api/projects/proj-studio/members',
       body: undefined,
-      data: projectMembers
+      data: projectMembers,
     },
     {
       name: 'listMemberCandidates',
@@ -112,18 +112,18 @@ describe('projectsApi', () => {
       method: 'get' as const,
       url: '/api/projects/proj-studio/member-candidates',
       body: undefined,
-      data: projectMemberCandidates
+      data: projectMemberCandidates,
     },
     {
       name: 'setMember',
       call: () =>
         projectsApi.setMember('proj-studio', 'user-builder', {
-          role: projectRoles.editor
+          role: projectRoles.editor,
         }),
       method: 'put' as const,
       url: '/api/projects/proj-studio/members/user-builder',
       body: { role: projectRoles.editor },
-      data: projectMembers.members[1]
+      data: projectMembers.members[1],
     },
     {
       name: 'grantWorkspaceAdmin',
@@ -131,7 +131,7 @@ describe('projectsApi', () => {
       method: 'put' as const,
       url: '/api/workspace/members/user-member/admin',
       body: null,
-      data: workspaceAdminMember
+      data: workspaceAdminMember,
     },
     {
       name: 'revokeWorkspaceAdmin',
@@ -139,8 +139,8 @@ describe('projectsApi', () => {
       method: 'delete' as const,
       url: '/api/workspace/members/user-member/admin',
       body: undefined,
-      data: workspaceMember
-    }
+      data: workspaceMember,
+    },
   ])(
     '$name sends the ingest route and returns the body',
     async ({ call, method, url, body, data }) => {
@@ -150,15 +150,15 @@ describe('projectsApi', () => {
 
       if (method === 'get' || method === 'delete') {
         expect(mockAxiosInstance[method]).toHaveBeenCalledWith(url, {
-          headers: AUTH_HEADER
+          headers: AUTH_HEADER,
         })
       } else {
         expect(mockAxiosInstance[method]).toHaveBeenCalledWith(url, body, {
-          headers: AUTH_HEADER
+          headers: AUTH_HEADER,
         })
       }
       expect(result).toEqual(data)
-    }
+    },
   )
 
   it('listAccessEvents sends the paging filters as query params', async () => {
@@ -166,12 +166,15 @@ describe('projectsApi', () => {
     mockAxiosInstance.get.mockResolvedValue({ data: page })
 
     await expect(
-      projectsApi.listAccessEvents({ project_id: 'proj-studio', limit: 20 })
+      projectsApi.listAccessEvents({ project_id: 'proj-studio', limit: 20 }),
     ).resolves.toEqual(page)
 
     expect(mockAxiosInstance.get).toHaveBeenCalledWith(
       '/api/workspace/access-events',
-      { headers: AUTH_HEADER, params: { project_id: 'proj-studio', limit: 20 } }
+      {
+        headers: AUTH_HEADER,
+        params: { project_id: 'proj-studio', limit: 20 },
+      },
     )
   })
 
@@ -182,7 +185,7 @@ describe('projectsApi', () => {
 
     expect(mockAxiosInstance.get).toHaveBeenCalledWith(
       '/api/workspace/access-events',
-      { headers: AUTH_HEADER, params: {} }
+      { headers: AUTH_HEADER, params: {} },
     )
   })
 
@@ -193,7 +196,7 @@ describe('projectsApi', () => {
 
     expect(mockAxiosInstance.get).toHaveBeenCalledWith(
       '/api/workspace/access-events',
-      { headers: AUTH_HEADER, params: { after: 'cursor-1' } }
+      { headers: AUTH_HEADER, params: { after: 'cursor-1' } },
     )
   })
 
@@ -204,7 +207,7 @@ describe('projectsApi', () => {
 
     expect(mockAxiosInstance.get).toHaveBeenCalledWith(
       '/api/projects/a%2Fb%3Fc',
-      { headers: AUTH_HEADER }
+      { headers: AUTH_HEADER },
     )
   })
 
@@ -212,28 +215,28 @@ describe('projectsApi', () => {
     'refuses id %j before sending a request',
     async (id) => {
       await expect(projectsApi.get(id)).rejects.toThrow(
-        'Invalid id for a projects request path'
+        'Invalid id for a projects request path',
       )
       await expect(
-        projectsApi.removeMember('proj-studio', id)
+        projectsApi.removeMember('proj-studio', id),
       ).rejects.toThrow()
 
       expect(auth.getWorkspaceAuthHeader).not.toHaveBeenCalled()
       expect(mockAxiosInstance.get).not.toHaveBeenCalled()
       expect(mockAxiosInstance.delete).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('removeMember sends DELETE and returns nothing', async () => {
     mockAxiosInstance.delete.mockResolvedValue({ data: undefined })
 
     await expect(
-      projectsApi.removeMember('proj-studio', 'user-runner')
+      projectsApi.removeMember('proj-studio', 'user-runner'),
     ).resolves.toBeUndefined()
 
     expect(mockAxiosInstance.delete).toHaveBeenCalledWith(
       '/api/projects/proj-studio/members/user-runner',
-      { headers: AUTH_HEADER }
+      { headers: AUTH_HEADER },
     )
   })
 
@@ -242,32 +245,32 @@ describe('projectsApi', () => {
       code: 'projects_not_available',
       method: 'get' as const,
       status: 403,
-      call: () => projectsApi.list()
+      call: () => projectsApi.list(),
     },
     {
       code: 'project_name_taken',
       method: 'post' as const,
       status: 409,
-      call: () => projectsApi.create({ name: 'Studio' })
+      call: () => projectsApi.create({ name: 'Studio' }),
     },
     {
       code: 'project_limit_reached',
       method: 'post' as const,
       status: 409,
-      call: () => projectsApi.create({ name: 'Studio' })
+      call: () => projectsApi.create({ name: 'Studio' }),
     },
     {
       code: 'project_frozen',
       method: 'patch' as const,
       status: 403,
-      call: () => projectsApi.update(frozenProject.id, { name: 'Nope' })
+      call: () => projectsApi.update(frozenProject.id, { name: 'Nope' }),
     },
     {
       code: 'target_is_owner',
       method: 'put' as const,
       status: 409,
-      call: () => projectsApi.grantWorkspaceAdmin('user-owner')
-    }
+      call: () => projectsApi.grantWorkspaceAdmin('user-owner'),
+    },
   ])(
     'surfaces $code from the ingest error body',
     async ({ code, status, method, call }) => {
@@ -276,9 +279,9 @@ describe('projectsApi', () => {
         response: {
           headers: {},
           status,
-          data: { message: code, code }
+          data: { message: code, code },
         },
-        message: 'Request failed'
+        message: 'Request failed',
       }
       mockAxiosInstance.get.mockRejectedValue(axiosErr)
       mockAxiosInstance.post.mockRejectedValue(axiosErr)
@@ -288,22 +291,22 @@ describe('projectsApi', () => {
       await expect(call()).rejects.toMatchObject({
         name: 'WorkspaceApiError',
         status,
-        code
+        code,
       })
       expect(mockAxiosInstance[method]).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 })
 
 describe('pending backend mocks', () => {
   it('stamps comfy-deploy listings with project_id', async () => {
     await expect(
-      pendingBackendMocks.listDeploymentsByProjectId('proj-studio')
+      pendingBackendMocks.listDeploymentsByProjectId('proj-studio'),
     ).resolves.toEqual([
       expect.objectContaining({
         deployment_id: 'dep-1',
-        project_id: 'proj-studio'
-      })
+        project_id: 'proj-studio',
+      }),
     ])
   })
 })

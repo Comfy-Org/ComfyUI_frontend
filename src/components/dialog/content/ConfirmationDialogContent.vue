@@ -59,7 +59,7 @@
         {{ $t('g.cancel') }}
       </Button>
       <Button
-        v-if="type === 'default'"
+        v-if="type === 'default' || type === 'explicitCancel'"
         variant="primary"
         @click="handleConfirm"
       >
@@ -93,6 +93,14 @@
         </Button>
       </template>
       <Button
+        v-else-if="type === 'discardClose'"
+        variant="destructive"
+        @click="handleConfirm"
+      >
+        <i class="icon-[lucide--x]" />
+        {{ confirmLabel ?? $t('g.close') }}
+      </Button>
+      <Button
         v-else-if="type === 'reinstall'"
         variant="destructive"
         @click="handleConfirm"
@@ -114,13 +122,13 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import type { ConfirmationDialogType } from '@/components/dialog/content/confirmationDialogTypes'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const props = defineProps<{
@@ -135,7 +143,10 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const onCancel = () => useDialogStore().closeDialog()
+function onCancel() {
+  if (props.type === 'explicitCancel') props.onConfirm(false)
+  useDialogStore().closeDialog()
+}
 
 function openBlueprintOverwriteSetting() {
   useDialogStore().closeDialog()
@@ -151,7 +162,10 @@ const onDeny = () => {
 
 const handleConfirm = () => {
   if (props.type === 'overwriteBlueprint' && doNotAskAgain.value)
-    void useSettingStore().set('Comfy.Workflow.WarnBlueprintOverwrite', false)
+    useSettingStore().setInBackground(
+      'Comfy.Workflow.WarnBlueprintOverwrite',
+      false,
+    )
   props.onConfirm(true)
   useDialogStore().closeDialog()
 }

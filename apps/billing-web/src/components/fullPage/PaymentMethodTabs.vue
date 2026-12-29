@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
 import type { PaymentTab } from '@/checkout/checkoutPage'
 
@@ -13,7 +12,7 @@ const { t } = useI18n()
 
 const TABS = [
   { tab: 'saved', icon: 'icon-[lucide--wallet]' },
-  { tab: 'new', icon: 'icon-[lucide--credit-card]' }
+  { tab: 'new', icon: 'icon-[lucide--credit-card]' },
 ] as const satisfies readonly { tab: PaymentTab; icon: string }[]
 </script>
 
@@ -32,7 +31,7 @@ const TABS = [
       :class="
         cn(
           'flex h-14 cursor-pointer items-center gap-3 rounded-lg border bg-background px-4 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-          selected === tab ? 'border-foreground' : 'border-transparent'
+          selected === tab ? 'border-foreground' : 'border-transparent',
         )
       "
       @click="emit('select', tab)"

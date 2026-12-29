@@ -1,14 +1,15 @@
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+
 import { ComfyMetadataTags } from '@/types/metadataTypes'
 import type {
   AvifIinfBox,
   AvifIlocBox,
   AvifInfeBox,
   ComfyMetadata,
-  IsobmffBoxContentRange
+  IsobmffBoxContentRange,
 } from '@/types/metadataTypes'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
@@ -16,14 +17,14 @@ import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 const readNullTerminatedString = (
   dataView: DataView,
   start: number,
-  end: number
+  end: number,
 ): { str: string; length: number } => {
   let length = 0
   while (start + length < end && dataView.getUint8(start + length) !== 0) {
     length++
   }
   const str = new TextDecoder('utf-8').decode(
-    new Uint8Array(dataView.buffer, dataView.byteOffset + start, length)
+    new Uint8Array(dataView.buffer, dataView.byteOffset + start, length),
   )
   return { str, length: length + 1 } // Include null terminator
 }
@@ -47,21 +48,21 @@ const parseInfeBox = (dataView: DataView, start: number): AvifInfeBox => {
     item_protection_index = dataView.getUint16(offset)
     offset += 2
     item_type = String.fromCharCode(
-      ...new Uint8Array(dataView.buffer, dataView.byteOffset + offset, 4)
+      ...new Uint8Array(dataView.buffer, dataView.byteOffset + offset, 4),
     )
     offset += 4
 
     const { str: item_name, length: name_len } = readNullTerminatedString(
       dataView,
       offset,
-      dataView.byteLength
+      dataView.byteLength,
     )
     offset += name_len
 
     const content_type = readNullTerminatedString(
       dataView,
       offset,
-      dataView.byteLength
+      dataView.byteLength,
     ).str
 
     return {
@@ -72,7 +73,7 @@ const parseInfeBox = (dataView: DataView, start: number): AvifInfeBox => {
       item_protection_index,
       item_type,
       item_name,
-      content_type
+      content_type,
     }
   }
   throw new Error(`Unsupported infe box version: ${version}`)
@@ -80,7 +81,7 @@ const parseInfeBox = (dataView: DataView, start: number): AvifInfeBox => {
 
 const parseIinfBox = (
   dataView: DataView,
-  range: IsobmffBoxContentRange
+  range: IsobmffBoxContentRange,
 ): AvifIinfBox => {
   if (!range) throw new Error('iinf box not found')
 
@@ -96,7 +97,7 @@ const parseIinfBox = (
   for (let i = 0; i < entry_count; i++) {
     const boxSize = dataView.getUint32(offset)
     const boxType = String.fromCharCode(
-      ...new Uint8Array(dataView.buffer, dataView.byteOffset + offset + 4, 4)
+      ...new Uint8Array(dataView.buffer, dataView.byteOffset + offset + 4, 4),
     )
 
     if (boxType === 'infe') {
@@ -112,13 +113,13 @@ const parseIinfBox = (
     version,
     flags,
     entry_count,
-    entries
+    entries,
   }
 }
 
 const parseIlocBox = (
   dataView: DataView,
-  range: IsobmffBoxContentRange
+  range: IsobmffBoxContentRange,
 ): AvifIlocBox => {
   if (!range) throw new Error('iloc box not found')
 
@@ -174,7 +175,7 @@ const parseIlocBox = (
       data_reference_index,
       base_offset,
       extent_count,
-      extents
+      extents,
     })
   }
 
@@ -187,7 +188,7 @@ const parseIlocBox = (
     base_offset_size,
     index_size,
     item_count,
-    items
+    items,
   }
 }
 
@@ -195,14 +196,14 @@ function findBox(
   dataView: DataView,
   start: number,
   end: number,
-  type: string
+  type: string,
 ): IsobmffBoxContentRange {
   let offset = start
   while (offset < end) {
     if (offset + 8 > end) break
     const boxLength = dataView.getUint32(offset)
     const boxType = String.fromCharCode(
-      ...new Uint8Array(dataView.buffer, dataView.byteOffset + offset + 4, 4)
+      ...new Uint8Array(dataView.buffer, dataView.byteOffset + offset + 4, 4),
     )
 
     if (boxLength === 0) break
@@ -237,7 +238,7 @@ function parseAvifMetadata(buffer: ArrayBuffer): ComfyMetadata {
     dataView,
     metaBoxContentStart,
     metaBox.end,
-    'iinf'
+    'iinf',
   )
   const iinf = parseIinfBox(dataView, iinfBoxRange)
 
@@ -248,7 +249,7 @@ function parseAvifMetadata(buffer: ArrayBuffer): ComfyMetadata {
     dataView,
     metaBoxContentStart,
     metaBox.end,
-    'iloc'
+    'iloc',
   )
   const iloc = parseIlocBox(dataView, ilocBoxRange)
 
@@ -259,7 +260,7 @@ function parseAvifMetadata(buffer: ArrayBuffer): ComfyMetadata {
   const itemData = new Uint8Array(
     buffer,
     exifExtent.extent_offset,
-    exifExtent.extent_length
+    exifExtent.extent_length,
   )
 
   let tiffHeaderOffset = -1
@@ -337,18 +338,18 @@ function parseExifData(exifData: Uint8Array) {
   function readInt(
     offset: number,
     isLittleEndian: boolean,
-    length: 2 | 4
+    length: 2 | 4,
   ): number {
     const arr = exifData.slice(offset, offset + length)
     if (length === 2) {
       return new DataView(arr.buffer, arr.byteOffset, arr.byteLength).getUint16(
         0,
-        isLittleEndian
+        isLittleEndian,
       )
     }
     return new DataView(arr.buffer, arr.byteOffset, arr.byteLength).getUint32(
       0,
-      isLittleEndian
+      isLittleEndian,
     )
   }
 
@@ -371,7 +372,7 @@ function parseExifData(exifData: Uint8Array) {
       if (type === 2) {
         // ASCII string
         value = new TextDecoder('utf-8').decode(
-          exifData.subarray(valueOffset, valueOffset + numValues - 1)
+          exifData.subarray(valueOffset, valueOffset + numValues - 1),
         )
       }
 
@@ -387,7 +388,7 @@ function parseExifData(exifData: Uint8Array) {
 }
 
 export async function getFromAvifFile(
-  file: File
+  file: File,
 ): Promise<Record<string, string>> {
   const buffer = await readFileAsArrayBuffer(file)
   if (!buffer) return {}

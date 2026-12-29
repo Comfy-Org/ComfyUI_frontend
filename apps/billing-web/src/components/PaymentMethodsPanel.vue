@@ -11,7 +11,7 @@ const {
   opening,
   refusal: portalRefusal,
   openPortal,
-  dropReturnMarker
+  dropReturnMarker,
 } = usePaymentPortal('payment_methods')
 
 if (returningFromPortal) void dropReturnMarker()

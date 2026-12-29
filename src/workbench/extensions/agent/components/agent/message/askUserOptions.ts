@@ -10,7 +10,7 @@ export function askUserOptionId(idPrefix: string, index: number): string {
 export function askUserOptionDescribedBy(
   idPrefix: string,
   option: AgentAskOption,
-  index: number
+  index: number,
 ): string | undefined {
   return option.description
     ? `${askUserOptionId(idPrefix, index)}-description`

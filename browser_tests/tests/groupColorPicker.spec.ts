@@ -1,12 +1,12 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
 import {
   graphItems,
-  screenshotRegion
+  screenshotRegion,
 } from '@e2e/fixtures/utils/screenshotRegion'
 
 // LGraphCanvas.node_colors.red.groupcolor — the group-specific tint that
@@ -24,8 +24,8 @@ test.describe(
   () => {
     test.use({
       initialSettings: {
-        'Comfy.Canvas.SelectionToolbox': true
-      }
+        'Comfy.Canvas.SelectionToolbox': true,
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -33,24 +33,24 @@ test.describe(
     })
 
     test('applies the same shade as the toolbar circle-swatch picker', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const toolbarGroupPos = await getGroupTitlePosition(
         comfyPage,
-        'Toolbar Swatch Group'
+        'Toolbar Swatch Group',
       )
       await comfyPage.page.mouse.click(toolbarGroupPos.x, toolbarGroupPos.y)
       await comfyPage.nextFrame()
 
       const colorPickerButton = comfyPage.selectionToolbox.getByRole('button', {
         name: 'Color',
-        exact: true
+        exact: true,
       })
       await expect(colorPickerButton).toBeVisible()
       await colorPickerButton.click()
 
       const colorPickerGroup = comfyPage.page.getByRole('group').filter({
-        has: comfyPage.page.getByTestId(TestIds.selectionToolbox.colorRed)
+        has: comfyPage.page.getByTestId(TestIds.selectionToolbox.colorRed),
       })
       await colorPickerGroup
         .getByTestId(TestIds.selectionToolbox.colorRed)
@@ -58,27 +58,27 @@ test.describe(
       await comfyPage.nextFrame()
 
       const emptyCanvasPos = await comfyPage.page.evaluate(() =>
-        window.app!.canvasPosToClientPos([1000, 500])
+        window.app!.canvasPosToClientPos([1000, 500]),
       )
       await comfyPage.page.mouse.click(emptyCanvasPos[0], emptyCanvasPos[1])
       await comfyPage.nextFrame()
       await expect(
-        comfyPage.page.getByTestId(TestIds.selectionToolbox.root)
+        comfyPage.page.getByTestId(TestIds.selectionToolbox.root),
       ).toBeHidden()
 
       const menuGroupPos = await getGroupTitlePosition(
         comfyPage,
-        'Right-Click Menu Group'
+        'Right-Click Menu Group',
       )
       await comfyPage.page.mouse.click(menuGroupPos.x, menuGroupPos.y, {
-        button: 'right'
+        button: 'right',
       })
       await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
 
       const colorSubmenu = await comfyPage.contextMenu.openColorSubmenu()
       const redSwatch = colorSubmenu.getByRole('menuitem', {
         name: 'Red',
-        exact: true
+        exact: true,
       })
       await redSwatch.click()
       await comfyPage.nextFrame()
@@ -89,18 +89,18 @@ test.describe(
           groups.find((g: { title: string }) => g.title === title)?.color
         return {
           toolbarSwatch: colorOf('Toolbar Swatch Group'),
-          rightClickMenu: colorOf('Right-Click Menu Group')
+          rightClickMenu: colorOf('Right-Click Menu Group'),
         }
       })
 
       expect(groupColors.toolbarSwatch).toBe(RED_GROUP_COLOR)
       expect(
         groupColors.rightClickMenu,
-        'right-click Color menu should apply the same shade as the toolbar swatch'
+        'right-click Color menu should apply the same shade as the toolbar swatch',
       ).toBe(groupColors.toolbarSwatch)
 
       await comfyPage.page.mouse.click(menuGroupPos.x, menuGroupPos.y, {
-        button: 'right'
+        button: 'right',
       })
       await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
       await comfyPage.contextMenu.openColorSubmenu()
@@ -108,20 +108,20 @@ test.describe(
 
       const region = await screenshotRegion(comfyPage.page, [
         graphItems(comfyPage.page, 'groups'),
-        ...(await comfyPage.contextMenu.ariaMenu.all())
+        ...(await comfyPage.contextMenu.ariaMenu.all()),
       ])
       await region.expectScreenshot(
         'group-color-right-click-matches-toolbar-swatch.png',
-        { maxDiffPixels: 25 }
+        { maxDiffPixels: 25 },
       )
     })
 
     test('refreshes the selected group toolbar swatch after menu color change', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const groupPos = await getGroupTitlePosition(
         comfyPage,
-        'Right-Click Menu Group'
+        'Right-Click Menu Group',
       )
 
       await test.step('Select the group and show its toolbar', async () => {
@@ -132,13 +132,13 @@ test.describe(
 
       await test.step('Change the group color through its context menu', async () => {
         await comfyPage.page.mouse.click(groupPos.x, groupPos.y, {
-          button: 'right'
+          button: 'right',
         })
         await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
         const colorSubmenu = await comfyPage.contextMenu.openColorSubmenu()
         const redSwatch = colorSubmenu.getByRole('menuitem', {
           name: 'Red',
-          exact: true
+          exact: true,
         })
         await redSwatch.click()
       })
@@ -147,20 +147,20 @@ test.describe(
         await expect(comfyPage.selectionToolbox).toBeVisible()
         await expect(
           comfyPage.page.getByTestId(
-            TestIds.selectionToolbox.colorPickerCurrentColor
-          )
+            TestIds.selectionToolbox.colorPickerCurrentColor,
+          ),
         ).toHaveCSS('color', RED_NODE_COLOR)
         await expect
           .poll(() =>
             comfyPage.page.evaluate(
               () =>
                 window.app!.graph.groups.find(
-                  (group) => group.title === 'Right-Click Menu Group'
-                )?.color
-            )
+                  (group) => group.title === 'Right-Click Menu Group',
+                )?.color,
+            ),
           )
           .toBe(RED_GROUP_COLOR)
       })
     })
-  }
+  },
 )

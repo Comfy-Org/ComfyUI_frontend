@@ -11,7 +11,7 @@ import { useSubscriptionPaywall } from './useSubscriptionPaywall'
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 const options = { reason: 'subscribe_to_run' } as const
@@ -30,10 +30,10 @@ describe('useSubscriptionPaywall', () => {
     useSubscriptionPaywall().showSubscriptionDialog(options)
 
     expect(vi.mocked(useSubscriptionDialog().show).mock.calls).toEqual([
-      [options]
+      [options],
     ])
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).not.toHaveBeenCalled()
   })
 
@@ -54,10 +54,10 @@ describe('useSubscriptionPaywall', () => {
     await routing
 
     expect(vi.mocked(useSubscriptionDialog().show).mock.calls).toEqual([
-      [options]
+      [options],
     ])
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).not.toHaveBeenCalled()
   })
 
@@ -71,7 +71,7 @@ describe('useSubscriptionPaywall', () => {
 
     expect(useSubscriptionDialog().show).not.toHaveBeenCalled()
     expect(
-      useBillingDialogs().showSubscriptionRequiredDialog
+      useBillingDialogs().showSubscriptionRequiredDialog,
     ).not.toHaveBeenCalled()
   })
 })

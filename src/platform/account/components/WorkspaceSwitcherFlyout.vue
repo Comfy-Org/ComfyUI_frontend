@@ -64,6 +64,7 @@
           class="w-full justify-start gap-3 p-1 text-left font-normal"
           :disabled="isSelectionDisabled"
           :aria-current="workspace.ariaCurrent"
+          :data-testid="`workspace-option-${workspace.id}`"
           @click="handleSelectWorkspace(workspace.id)"
         >
           <WorkspaceProfilePic
@@ -94,26 +95,35 @@
       </template>
     </div>
 
-    <WorkspaceSwitcherFlyoutFooter @create="emit('create')" />
+    <WorkspaceSwitcherFlyoutFooter
+      :hidden="hideFooter"
+      @create="emit('create')"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import WorkspaceSwitcherFlyoutFooter from '@/platform/account/components/WorkspaceSwitcherFlyoutFooter.vue'
 import { profileMenuPlanLabel } from '@/platform/account/components/profileMenuPlanLine'
+import WorkspaceSwitcherFlyoutFooter from '@/platform/account/components/WorkspaceSwitcherFlyoutFooter.vue'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { isCloud } from '@/platform/distribution/types'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const SEARCH_THRESHOLD = 6
+
+const { hideFooter, selectWorkspace } = defineProps<{
+  hideFooter?: boolean
+  selectWorkspace?: (id: string) => Promise<boolean>
+}>()
 
 const emit = defineEmits<{
   select: []
@@ -129,10 +139,14 @@ const {
   workspaces,
   isFetchingWorkspaces,
   isSwitching,
-  initState
+  initState,
+  error,
 } = storeToRefs(workspaceStore)
 
-const isSelectionDisabled = computed(() => !isCloud && isSwitching.value)
+const choosing = ref(false)
+const isSelectionDisabled = computed(
+  () => choosing.value || (!isCloud && isSwitching.value),
+)
 
 const visibleWorkspaces = computed(() =>
   isFetchingWorkspaces.value
@@ -142,38 +156,48 @@ const visibleWorkspaces = computed(() =>
         name: w.name,
         subscriptionTier: billingState.getSummary(w).subscriptionTier,
         planLine: profileMenuPlanLabel(w.plan_summary, t),
-        ariaCurrent: w.id === workspaceId.value ? ('true' as const) : undefined
-      }))
+        ariaCurrent: w.id === workspaceId.value ? ('true' as const) : undefined,
+      })),
 )
 
 const searchQuery = ref('')
 const showSearch = computed(
-  () => visibleWorkspaces.value.length >= SEARCH_THRESHOLD
+  () => visibleWorkspaces.value.length >= SEARCH_THRESHOLD,
 )
 const filteredWorkspaces = computed(() => {
   const query = showSearch.value ? searchQuery.value.trim().toLowerCase() : ''
   if (!query) return visibleWorkspaces.value
   return visibleWorkspaces.value.filter((w) =>
-    w.name.toLowerCase().includes(query)
+    w.name.toLowerCase().includes(query),
   )
 })
 
 const noMatchQuery = computed(() =>
-  filteredWorkspaces.value.length === 0 ? searchQuery.value.trim() : ''
+  filteredWorkspaces.value.length === 0 ? searchQuery.value.trim() : '',
 )
 
-const hasLoadError = computed(() => initState.value === 'error')
+const hasLoadError = computed(
+  () =>
+    initState.value === 'error' &&
+    !(error.value instanceof OpenCloudSsoChoiceRequired),
+)
 
 function retryLoad() {
   workspaceStore.initialize().catch((error: unknown) =>
     reportError(error, {
       errorType: 'error_retrying_workspace_list',
-      surface: 'workspace'
-    })
+      surface: 'workspace',
+    }),
   )
 }
 
 async function handleSelectWorkspace(id: string) {
-  if (await switchWorkspace(id)) emit('select')
+  if (isSelectionDisabled.value) return
+  choosing.value = true
+  try {
+    if (await (selectWorkspace ?? switchWorkspace)(id)) emit('select')
+  } finally {
+    choosing.value = false
+  }
 }
 </script>

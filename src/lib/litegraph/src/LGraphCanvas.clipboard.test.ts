@@ -1,60 +1,61 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ClipboardItems,
+  ExportedSubgraph,
+  ISerialisedNode,
+} from '@comfyorg/graph-model/serialisation'
 import {
-  SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
-} from '@/lib/litegraph/src/constants'
-import {
+  assert,
   afterEach,
   beforeEach,
   describe,
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
+import {
+  CANVAS_CLIPBOARD_ID_KEY,
+  CANVAS_CLIPBOARD_KEY,
+  readClipboardStorage,
+} from '@/core/graph/clipboard/clipboardStorage'
 import { flushProxyWidgetMigration } from '@/core/graph/subgraph/migration/proxyWidgetMigration'
 import { autoExposeKnownPreviewNodes } from '@/core/graph/subgraph/promotionUtils'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
-  createTestRootGraph,
-  enableSubgraphNodeCreation
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
   SubgraphNode,
-  createUuidv4
+  createUuidv4,
 } from '@/lib/litegraph/src/litegraph'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type {
-  ClipboardItems,
-  ExportedSubgraph,
-  ISerialisedNode
-} from '@comfyorg/graph-model/serialisation'
-import { usePreviewExposureStore } from '@/stores/previewExposureStore'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useRerouteStore } from '@/stores/rerouteStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import {
-  CANVAS_CLIPBOARD_ID_KEY,
-  CANVAS_CLIPBOARD_KEY,
-  readClipboardStorage
-} from '@/core/graph/clipboard/clipboardStorage'
+  createTestRootGraph,
+  enableSubgraphNodeCreation,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { usePreviewExposureStore } from '@/stores/previewExposureStore'
+import { useRerouteStore } from '@/stores/rerouteStore'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/services/litegraphService'))
 const telemetryMocks = vi.hoisted(() => ({ reportError: vi.fn() }))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => telemetryMocks)
 
-function createSerialisedNode(
+function createSerializedNode(
   id: number,
   type: string,
-  proxyWidgets?: Array<[string, string]>
+  proxyWidgets?: Array<[string, string]>,
 ): ISerialisedNode {
   return {
     id,
@@ -66,7 +67,7 @@ function createSerialisedNode(
     mode: 0,
     inputs: [],
     outputs: [],
-    properties: proxyWidgets ? { proxyWidgets } : {}
+    properties: proxyWidgets ? { proxyWidgets } : {},
   }
 }
 
@@ -82,8 +83,8 @@ describe('clipboard ID allocation', () => {
     const canvas = createCanvas(rootGraph)
     const parsed: ClipboardItems = {
       nodes: [
-        createSerialisedNode(7, nodeType),
-        createSerialisedNode(8, nodeType)
+        createSerializedNode(7, nodeType),
+        createSerializedNode(8, nodeType),
       ],
       groups: [{ id: 7, title: 'Group', bounding: [0, 0, 100, 100] }],
       links: [
@@ -94,10 +95,10 @@ describe('clipboard ID allocation', () => {
           target_id: 8,
           target_slot: 0,
           type: '*',
-          parentId: 7
-        }
+          parentId: 7,
+        },
       ],
-      reroutes: [{ id: 7, pos: [0, 0], linkIds: [7] }]
+      reroutes: [{ id: 7, pos: [0, 0], linkIds: [7] }],
     }
     const original = structuredClone(parsed)
 
@@ -107,7 +108,7 @@ describe('clipboard ID allocation', () => {
     expect(result?.created).toHaveLength(4)
     expect(rootGraph.nodes.map((node) => node.id)).toEqual([
       toNodeId(1),
-      toNodeId(2)
+      toNodeId(2),
     ])
     expect(rootGraph.groups[0].id).toBe(1)
     expect([...rootGraph.links.keys()]).toEqual([toLinkId(1)])
@@ -123,7 +124,7 @@ describe('clipboard ID allocation', () => {
     const after = vi.spyOn(canvas, 'emitAfterChange')
     localStorage.setItem(
       'litegrapheditor_clipboard',
-      JSON.stringify({ nodes: [createSerialisedNode(1, nodeType)] })
+      JSON.stringify({ nodes: [createSerializedNode(1, nodeType)] }),
     )
     onTestFinished(() => localStorage.removeItem('litegrapheditor_clipboard'))
 
@@ -139,9 +140,9 @@ describe('clipboard ID allocation', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
     const chainNode = (id: number): ISerialisedNode => ({
-      ...createSerialisedNode(id, nodeType),
+      ...createSerializedNode(id, nodeType),
       inputs: [{ name: 'input', type: '*', link: null }],
-      outputs: [{ name: 'output', type: '*', links: null }]
+      outputs: [{ name: 'output', type: '*', links: null }],
     })
     const link = (id: number, origin: number, target: number) => ({
       id,
@@ -149,12 +150,12 @@ describe('clipboard ID allocation', () => {
       origin_slot: 0,
       target_id: target,
       target_slot: 0,
-      type: '*'
+      type: '*',
     })
     // Listed downstream-first: insertion order is the reverse of the topology.
     const parsed: ClipboardItems = {
       nodes: [chainNode(9), chainNode(8), chainNode(7)],
-      links: [link(1, 7, 8), link(2, 8, 9)]
+      links: [link(1, 7, 8), link(2, 8, 9)],
     }
     const computeOrder = vi.spyOn(rootGraph, 'computeExecutionOrder')
 
@@ -181,7 +182,7 @@ describe('clipboard ID allocation', () => {
 
     expect(rootGraph.nodes.map((pasted) => pasted.properties.models)).toEqual([
       [{ name: 'local-model.safetensors' }],
-      [{ name: 'local-model.safetensors' }]
+      [{ name: 'local-model.safetensors' }],
     ])
   })
 
@@ -191,7 +192,7 @@ describe('clipboard ID allocation', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
     const extensionCallback = () => 'extension value'
-    const node = createSerialisedNode(1, nodeType)
+    const node = createSerializedNode(1, nodeType)
     node.properties = { extensionCallback }
 
     const result = canvas._deserializeItems({ nodes: [node] }, {})
@@ -227,12 +228,12 @@ describe('clipboard ID allocation', () => {
         {
           groups: [{ id: 1, title: 'Group', bounding: [0, 0, 100, 100] }],
           nodes: [
-            createSerialisedNode(1, workingType),
-            createSerialisedNode(2, throwingType)
-          ]
+            createSerializedNode(1, workingType),
+            createSerializedNode(2, throwingType),
+          ],
         },
-        {}
-      )
+        {},
+      ),
     ).toThrow('configure failed')
     expect(rootGraph.nodes).toEqual([])
     expect(rootGraph.groups).toEqual([])
@@ -253,9 +254,9 @@ describe('clipboard ID allocation', () => {
 
     expect(() =>
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
-        {}
-      )
+        { nodes: [createSerializedNode(1, nodeType)] },
+        {},
+      ),
     ).toThrow('onAdded failed')
     expect(callbackRan).toBe(true)
     expect(rootGraph.nodes).toEqual([])
@@ -278,10 +279,10 @@ describe('clipboard ID allocation', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
     const subgraph = createClipboardSubgraph(createUuidv4())
-    subgraph.nodes = [createSerialisedNode(1, nodeType)]
+    subgraph.nodes = [createSerializedNode(1, nodeType)]
 
     expect(() =>
-      canvas._deserializeItems({ subgraphs: [subgraph] }, {})
+      canvas._deserializeItems({ subgraphs: [subgraph] }, {}),
     ).toThrow('subgraph configure failed')
     expect(removalRan).toBe(true)
     expect(rootGraph.subgraphs.size).toBe(0)
@@ -305,7 +306,7 @@ describe('clipboard ID allocation', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
     const subgraph = createClipboardSubgraph(createUuidv4())
-    subgraph.nodes = [createSerialisedNode(1, nodeType)]
+    subgraph.nodes = [createSerializedNode(1, nodeType)]
 
     let thrown: unknown
     try {
@@ -340,8 +341,8 @@ describe('clipboard ID allocation', () => {
     const canvas = createCanvas(rootGraph)
     const selected = createTestNode(rootGraph)
     canvas.selectItems([selected])
-    const origin = createSerialisedNode(1, nodeType)
-    const target = createSerialisedNode(2, nodeType)
+    const origin = createSerializedNode(1, nodeType)
+    const target = createSerializedNode(2, nodeType)
     origin.outputs = [{ name: 'output', type: '*', links: [1] }]
     target.inputs = [{ name: 'input', type: '*', link: 1 }]
 
@@ -357,13 +358,13 @@ describe('clipboard ID allocation', () => {
               target_id: 2,
               target_slot: 0,
               type: '*',
-              parentId: 1
-            }
+              parentId: 1,
+            },
           ],
-          reroutes: [{ id: 1, pos: [20, 20], linkIds: [1] }]
+          reroutes: [{ id: 1, pos: [20, 20], linkIds: [1] }],
         },
-        {}
-      )
+        {},
+      ),
     ).toThrow('graph configured failed')
     expect(topologyExisted).toBe(true)
     expect(rootGraph.nodes).toEqual([selected])
@@ -391,8 +392,8 @@ describe('clipboard ID allocation', () => {
     let thrown: unknown
     try {
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
-        {}
+        { nodes: [createSerializedNode(1, nodeType)] },
+        {},
       )
     } catch (error) {
       thrown = error
@@ -419,21 +420,21 @@ describe('clipboard ID allocation', () => {
     vi.spyOn(canvas, 'emitEvent').mockImplementation((detail) => {
       changeEvents.push({
         nodeCount: rootGraph.nodes.length,
-        subType: detail.subType
+        subType: detail.subType,
       })
       emitEvent(detail)
     })
 
     expect(() =>
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
-        {}
-      )
+        { nodes: [createSerializedNode(1, nodeType)] },
+        {},
+      ),
     ).toThrow(finalizationError)
     expect(rootGraph.nodes).toEqual([])
     expect(changeEvents).toEqual([
       { nodeCount: 0, subType: 'before-change' },
-      { nodeCount: 0, subType: 'after-change' }
+      { nodeCount: 0, subType: 'after-change' },
     ])
   })
 
@@ -451,8 +452,8 @@ describe('clipboard ID allocation', () => {
     let completed = false
     try {
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
-        {}
+        { nodes: [createSerializedNode(1, nodeType)] },
+        {},
       )
       completed = true
     } catch (error) {
@@ -478,8 +479,8 @@ describe('clipboard ID allocation', () => {
     let completed = false
     try {
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
-        {}
+        { nodes: [createSerializedNode(1, nodeType)] },
+        {},
       )
       completed = true
     } catch (error) {
@@ -500,7 +501,7 @@ function createClipboardSubgraph(id: string): ExportedSubgraph {
       lastNodeId: 0,
       lastLinkId: 0,
       lastGroupId: 0,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     },
     config: {},
     name: 'Pasted Subgraph',
@@ -511,7 +512,7 @@ function createClipboardSubgraph(id: string): ExportedSubgraph {
     widgets: [],
     nodes: [],
     links: [],
-    groups: []
+    groups: [],
   }
 }
 
@@ -531,9 +532,9 @@ describe('link presentation transfer across recreation flows', () => {
     {
       name: 'valid',
       presentation: { hidden: true, label: 'Copied' },
-      expected: { hidden: true, label: 'Copied' }
+      expected: { hidden: true, label: 'Copied' },
     },
-    { name: 'absent', presentation: undefined, expected: undefined }
+    { name: 'absent', presentation: undefined, expected: undefined },
   ])(
     'preserves $name presentation through clipboard copy and paste',
     ({ presentation, expected }) => {
@@ -541,21 +542,21 @@ describe('link presentation transfer across recreation flows', () => {
       const origin = createTestNode(rootGraph, [], ['number'])
       const target = createTestNode(rootGraph, ['number'])
       const link = origin.connect(0, target, 0)
-      if (!link) throw new Error('Failed to connect clipboard test link')
+      assert.exists(link, 'Failed to connect clipboard test link')
       if (presentation) {
         useLinkPresentationStore().patch(
           graphScopeOf(rootGraph),
           link.id,
-          presentation
+          presentation,
         )
       }
       const canvas = createCanvas(rootGraph)
 
       const results = canvas._deserializeItems(
         canvas._serializeItems([origin, target]),
-        {}
+        {},
       )
-      if (!results) throw new Error('Paste produced no results')
+      assert.exists(results, 'Paste produced no results')
       const { links } = results
 
       const pasted = [...links.values()][0]
@@ -564,16 +565,16 @@ describe('link presentation transfer across recreation flows', () => {
       expect(
         useLinkPresentationStore().getPresentation(
           graphScopeOf(rootGraph),
-          pasted.id
-        )
+          pasted.id,
+        ),
       ).toEqual(expected)
-    }
+    },
   )
 
   it.for([
     { presentation: { hidden: 'false', label: 1 }, expected: undefined },
     { presentation: { hidden: true, label: null }, expected: { hidden: true } },
-    { presentation: { hidden: 1, label: '' }, expected: { label: '' } }
+    { presentation: { hidden: 1, label: '' }, expected: { label: '' } },
   ])(
     'ignores invalid presentation fields in clipboard JSON %#',
     ({ presentation, expected }) => {
@@ -581,20 +582,20 @@ describe('link presentation transfer across recreation flows', () => {
       const origin = createTestNode(rootGraph, [], ['number'])
       const target = createTestNode(rootGraph, ['number'])
       const link = origin.connect(0, target, 0)
-      if (!link) throw new Error('Failed to connect clipboard test link')
+      assert.exists(link, 'Failed to connect clipboard test link')
       const canvas = createCanvas(rootGraph)
       const items = canvas._serializeItems([origin, target])
       localStorage.setItem(
         'litegrapheditor_clipboard',
         JSON.stringify({
           ...items,
-          links: items.links?.map((item) => ({ ...item, ...presentation }))
-        })
+          links: items.links?.map((item) => ({ ...item, ...presentation })),
+        }),
       )
       onTestFinished(() => localStorage.removeItem('litegrapheditor_clipboard'))
 
       const results = canvas._pasteFromClipboard()
-      if (!results) throw new Error('Paste produced no results')
+      assert.exists(results, 'Paste produced no results')
       const pasted = [...results.links.values()][0]
 
       expect(pasted).toBeDefined()
@@ -602,10 +603,10 @@ describe('link presentation transfer across recreation flows', () => {
       expect(
         useLinkPresentationStore().getPresentation(
           graphScopeOf(rootGraph),
-          pasted.id
-        )
+          pasted.id,
+        ),
       ).toEqual(expected)
-    }
+    },
   )
 })
 
@@ -650,7 +651,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
 
     const result = canvas._deserializeItems(
       canvas._serializeItems([...rootGraph.reroutes.values()]),
-      { position: [300, 300] }
+      { position: [300, 300] },
     )
 
     expect(result?.reroutes.size).toBe(0)
@@ -680,34 +681,120 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
     expect(copied.links?.[0]?.target_id).toBe(2)
 
     const copiedTarget = copied.nodes?.[0]
-    if (!copiedTarget) throw new Error('Expected copied target node')
+    assert.exists(copiedTarget, 'Expected copied target node')
     copiedTarget.id = '2'
 
     const result = canvas._deserializeItems(copied, {
       connectInputs: true,
-      position: [300, 300]
+      position: [300, 300],
     })
 
     const pastedTarget = result?.nodes.get(2)
-    if (!pastedTarget) throw new Error('Expected pasted target node')
+    assert.exists(pastedTarget, 'Expected pasted target node')
 
     const pastedInputLinkId = pastedTarget.inputs[0].link
     expect(pastedInputLinkId).not.toBeNull()
 
-    if (pastedInputLinkId == null) {
-      throw new Error('Expected pasted input link')
-    }
+    assert(pastedInputLinkId != null, 'Expected pasted input link')
 
     const pastedInputLink = rootGraph.links.get(pastedInputLinkId)
     expect(pastedInputLink?.origin_id).toBe(source.id)
     expect(pastedInputLink?.target_id).toBe(pastedTarget.id)
   })
 
+  it('keeps each pasted link on its own slot when inputs share a name', () => {
+    const sourceType = 'test/clipboard-duplicate-name-source'
+    registerClipboardNodeType(sourceType)
+    const targetType = 'test/clipboard-duplicate-name-target'
+    class DuplicateNameNode extends LGraphNode {
+      constructor() {
+        super('Duplicate Name Node')
+        this.addInput('image', '*')
+        this.addInput('image', '*')
+      }
+    }
+    LiteGraph.registerNodeType(targetType, DuplicateNameNode)
+
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    const first = LiteGraph.createNode(sourceType)!
+    const second = LiteGraph.createNode(sourceType)!
+    const target = LiteGraph.createNode(targetType)!
+    rootGraph.add(first)
+    rootGraph.add(second)
+    rootGraph.add(target)
+    first.connect(0, target, 0)
+    second.connect(0, target, 1)
+
+    const result = canvas._deserializeItems(
+      canvas._serializeItems([first, second, target]),
+      { position: [300, 300] },
+    )
+
+    const pastedFirst = result?.nodes.get(serializeNodeId(first.id))
+    const pastedSecond = result?.nodes.get(serializeNodeId(second.id))
+    const pastedTarget = result?.nodes.get(serializeNodeId(target.id))
+    expect(
+      pastedTarget?.inputs.map(
+        ({ link }) => link != null && rootGraph.links.get(link)?.origin_id,
+      ),
+    ).toEqual([pastedFirst?.id, pastedSecond?.id])
+  })
+
+  it('connects each pasted link by slot name when its node definition reordered both ends', () => {
+    const type = 'test/clipboard-definition-slots'
+    class DefinitionSlotsNode extends LGraphNode {
+      constructor() {
+        super('Definition Slots Node')
+        this.addInput('first', '*')
+        this.addInput('second', '*')
+        this.addOutput('first', '*')
+        this.addOutput('second', '*')
+      }
+
+      override configure(info: ISerialisedNode): void {
+        super.configure({ ...info, inputs: undefined, outputs: undefined })
+      }
+    }
+    LiteGraph.registerNodeType(type, DefinitionSlotsNode)
+
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    const source = LiteGraph.createNode(type)!
+    const target = LiteGraph.createNode(type)!
+    rootGraph.add(source)
+    rootGraph.add(target)
+    source.connect(1, target, 1)
+    const saved = canvas._serializeItems([source, target])
+    for (const node of saved.nodes ?? []) {
+      node.inputs?.reverse()
+      node.outputs?.reverse()
+    }
+    for (const link of saved.links ?? []) {
+      link.origin_slot = 0
+      link.target_slot = 0
+    }
+
+    const result = canvas._deserializeItems(saved, { position: [300, 300] })
+
+    const pastedTarget = result?.nodes.get(serializeNodeId(target.id))
+    expect(
+      pastedTarget?.inputs.map(({ link }) => {
+        const pasted = link == null ? undefined : rootGraph.links.get(link)
+        return (
+          pasted &&
+          rootGraph.getNodeById(pasted.origin_id)?.outputs[pasted.origin_slot]
+            .name
+        )
+      }),
+    ).toEqual([undefined, 'second'])
+  })
+
   it('clears legacy proxyWidgets on a pasted SubgraphNode and applies host widget values', () => {
     LGraph.proxyWidgetMigrationFlush = (hostNode, nodeData) =>
       flushProxyWidgetMigration({
         hostNode,
-        hostWidgetValues: nodeData?.widgets_values
+        hostWidgetValues: nodeData?.widgets_values,
       })
 
     const rootGraph = new LGraph()
@@ -724,7 +811,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
         lastNodeId: interiorId,
         lastLinkId: 0,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       config: {},
       name: 'Pasted Subgraph',
@@ -744,11 +831,11 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
           mode: 0,
           inputs: [],
           outputs: [],
-          properties: {}
-        }
+          properties: {},
+        },
       ],
       links: [],
-      groups: []
+      groups: [],
     }
 
     const hostInfo: ISerialisedNode = {
@@ -762,7 +849,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
       inputs: [],
       outputs: [],
       properties: { proxyWidgets: [[String(interiorId), 'seed']] },
-      widgets_values: [42]
+      widgets_values: [42],
     }
 
     const parsed: ClipboardItems = {
@@ -770,13 +857,13 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
       groups: [],
       reroutes: [],
       links: [],
-      subgraphs: [pastedSubgraph]
+      subgraphs: [pastedSubgraph],
     }
 
     canvas._deserializeItems(parsed, {})
 
     const pastedHosts = rootGraph.nodes.filter(
-      (n): n is SubgraphNode => n instanceof SubgraphNode
+      (n): n is SubgraphNode => n instanceof SubgraphNode,
     )
     expect(pastedHosts).toHaveLength(1)
     expect(pastedHosts[0].properties.proxyWidgets).toBeUndefined()
@@ -800,7 +887,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
         lastNodeId: interiorPreviewId,
         lastLinkId: 0,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       config: {},
       name: 'Pasted Subgraph',
@@ -820,11 +907,11 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
           mode: 0,
           inputs: [],
           outputs: [],
-          properties: {}
-        }
+          properties: {},
+        },
       ],
       links: [],
-      groups: []
+      groups: [],
     }
 
     const hostInfo: ISerialisedNode = {
@@ -837,7 +924,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
       mode: 0,
       inputs: [],
       outputs: [],
-      properties: {}
+      properties: {},
     }
 
     const parsed: ClipboardItems = {
@@ -845,26 +932,26 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
       groups: [],
       reroutes: [],
       links: [],
-      subgraphs: [pastedSubgraph]
+      subgraphs: [pastedSubgraph],
     }
 
     canvas._deserializeItems(parsed, {})
 
     const pastedHost = rootGraph.nodes.find(
-      (n): n is SubgraphNode => n instanceof SubgraphNode
+      (n): n is SubgraphNode => n instanceof SubgraphNode,
     )
     expect(pastedHost).toBeDefined()
 
     const exposures = usePreviewExposureStore().getExposures(
       rootGraph.id,
-      String(pastedHost!.id)
+      String(pastedHost!.id),
     )
     const interiorIdAfterRemap = pastedHost!.subgraph.nodes[0].id
     expect(exposures).toEqual([
       expect.objectContaining({
         sourceNodeId: String(interiorIdAfterRemap),
-        sourcePreviewName: '$$canvas-image-preview'
-      })
+        sourcePreviewName: '$$canvas-image-preview',
+      }),
     ])
   })
 })
@@ -886,7 +973,7 @@ describe('copyToClipboard', () => {
     expect(localStorage.getItem('litegrapheditor_clipboard')).toBe(second)
     expect(JSON.parse(second)).toMatchObject({
       nodes: [{ id: Number(node.id) }],
-      clipboardId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+      clipboardId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     })
   })
 
@@ -906,7 +993,7 @@ describe('copyToClipboard', () => {
     expect(storageError).not.toBeInstanceOf(DOMException)
     expect(telemetryMocks.reportError).toHaveBeenCalledWith(storageError, {
       errorType: 'error_writing_clipboard_storage',
-      surface: 'graph'
+      surface: 'graph',
     })
   })
 })
@@ -929,7 +1016,7 @@ describe('copyToClipboard when storage is full', () => {
       const copied = canvas.copyToClipboard([current])
 
       expect(JSON.parse(copied)).toMatchObject({
-        nodes: [{ id: Number(current.id), type: current.type }]
+        nodes: [{ id: Number(current.id), type: current.type }],
       })
       expect(readClipboardStorage()).toBeNull()
       expect(canvas._pasteFromClipboard()).toBeUndefined()
@@ -978,7 +1065,7 @@ describe('clipboard reroute id integrity', () => {
         lastNodeId: 11,
         lastLinkId: 1,
         lastGroupId: 0,
-        lastRerouteId: 2
+        lastRerouteId: 2,
       },
       config: {},
       name: 'Reroute Subgraph',
@@ -988,8 +1075,8 @@ describe('clipboard reroute id integrity', () => {
       outputs: [],
       widgets: [],
       nodes: [
-        createSerialisedNode(10, carrierType),
-        createSerialisedNode(11, carrierType)
+        createSerializedNode(10, carrierType),
+        createSerializedNode(11, carrierType),
       ],
       links: [
         {
@@ -999,14 +1086,14 @@ describe('clipboard reroute id integrity', () => {
           origin_slot: 0,
           target_id: 11,
           target_slot: 0,
-          parentId: 2
-        }
+          parentId: 2,
+        },
       ],
       reroutes: [
         { id: 1, pos: [10, 10], linkIds: [1] },
-        { id: 2, parentId: 1, pos: [20, 20], linkIds: [1] }
+        { id: 2, parentId: 1, pos: [20, 20], linkIds: [1] },
       ],
-      groups: []
+      groups: [],
     }
   }
 
@@ -1033,12 +1120,12 @@ describe('clipboard reroute id integrity', () => {
     const terminal = subgraph.reroutes.get(toRerouteId(2))!
     terminal.parentId = undefined
     expect(
-      store.getReroute(graphScopeOf(subgraph), toRerouteId(2))?.parentId
+      store.getReroute(graphScopeOf(subgraph), toRerouteId(2))?.parentId,
     ).toBeUndefined()
 
     subgraph.removeReroute(toRerouteId(1))
     expect(
-      store.getReroute(graphScopeOf(subgraph), toRerouteId(1))
+      store.getReroute(graphScopeOf(subgraph), toRerouteId(1)),
     ).toBeUndefined()
   })
 
@@ -1051,11 +1138,11 @@ describe('clipboard reroute id integrity', () => {
 
     const clipboardSubgraphId = createUuidv4()
     const parsed: ClipboardItems = {
-      nodes: [createSerialisedNode(99, clipboardSubgraphId)],
+      nodes: [createSerializedNode(99, clipboardSubgraphId)],
       groups: [],
       reroutes: [],
       links: [],
-      subgraphs: [createRerouteSubgraph(clipboardSubgraphId)]
+      subgraphs: [createRerouteSubgraph(clipboardSubgraphId)],
     }
 
     const result = canvas._deserializeItems(parsed, { position: [300, 300] })
@@ -1074,12 +1161,12 @@ describe('clipboard reroute id integrity', () => {
     const terminal = liveSubgraph.reroutes.get(toRerouteId(2))!
     terminal.parentId = undefined
     expect(
-      store.getReroute(graphScopeOf(liveSubgraph), toRerouteId(2))?.parentId
+      store.getReroute(graphScopeOf(liveSubgraph), toRerouteId(2))?.parentId,
     ).toBeUndefined()
 
     liveSubgraph.removeReroute(toRerouteId(1))
     expect(
-      store.getReroute(graphScopeOf(liveSubgraph), toRerouteId(1))
+      store.getReroute(graphScopeOf(liveSubgraph), toRerouteId(1)),
     ).toBeUndefined()
   })
 })
@@ -1107,7 +1194,7 @@ describe('paste-time createNode layout snapshot ordering', () => {
     const applyOperation = vi.spyOn(layoutStore, 'applyOperation')
 
     const result = canvas._deserializeItems(canvas._serializeItems([source]), {
-      position: [900, 900]
+      position: [900, 900],
     })
     const pastedNode = [...(result?.nodes.values() ?? [])][0]
     expect(pastedNode).toBeDefined()
@@ -1115,12 +1202,14 @@ describe('paste-time createNode layout snapshot ordering', () => {
     const createNodeOp = applyOperation.mock.calls
       .map(([op]) => op)
       .find((op) => op.type === 'createNode' && op.nodeId === pastedNode.id)
-    if (createNodeOp?.type !== 'createNode')
-      throw new Error('expected a createNode layout operation')
+    assert(
+      createNodeOp?.type === 'createNode',
+      'expected a createNode layout operation',
+    )
 
     expect(createNodeOp.layout.position).toEqual({
       x: pastedNode.pos[0],
-      y: pastedNode.pos[1]
+      y: pastedNode.pos[1],
     })
   })
 })

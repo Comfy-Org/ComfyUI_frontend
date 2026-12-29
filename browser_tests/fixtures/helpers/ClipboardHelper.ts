@@ -1,10 +1,9 @@
 import { readFileSync } from 'fs'
 import { basename } from 'path'
 
-import type { Locator, Page } from '@playwright/test'
-
 import type { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
 import { getMimeType } from '@e2e/fixtures/utils/mimeTypeUtil'
+import type { Locator, Page } from '@playwright/test'
 
 function readFilePayload(filePath: string, fileName = basename(filePath)) {
   const buffer = readFileSync(filePath)
@@ -16,11 +15,11 @@ function readFilePayload(filePath: string, fileName = basename(filePath)) {
 
 async function dispatchFilePaste(
   page: Page,
-  payload: ReturnType<typeof readFilePayload>
+  payload: ReturnType<typeof readFilePayload>,
 ): Promise<void> {
   await page.evaluate(({ bufferArray, fileName, fileType }) => {
     const file = new File([new Uint8Array(bufferArray)], fileName, {
-      type: fileType
+      type: fileType,
     })
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(file)
@@ -30,15 +29,15 @@ async function dispatchFilePaste(
       new ClipboardEvent('paste', {
         clipboardData: dataTransfer,
         bubbles: true,
-        cancelable: true
-      })
+        cancelable: true,
+      }),
     )
   }, payload)
 }
 
 async function interceptNextFilePaste(
   page: Page,
-  payload: ReturnType<typeof readFilePayload>
+  payload: ReturnType<typeof readFilePayload>,
 ): Promise<void> {
   await page.evaluate(({ bufferArray, fileName, fileType }) => {
     document.addEventListener(
@@ -48,7 +47,7 @@ async function interceptNextFilePaste(
         e.stopImmediatePropagation()
 
         const file = new File([new Uint8Array(bufferArray)], fileName, {
-          type: fileType
+          type: fileType,
         })
         const dataTransfer = new DataTransfer()
         dataTransfer.items.add(file)
@@ -57,11 +56,11 @@ async function interceptNextFilePaste(
           new ClipboardEvent('paste', {
             clipboardData: dataTransfer,
             bubbles: true,
-            cancelable: true
-          })
+            cancelable: true,
+          }),
         )
       },
-      { capture: true, once: true }
+      { capture: true, once: true },
     )
   }, payload)
 }
@@ -74,7 +73,7 @@ type PasteFileOptions = {
 export class ClipboardHelper {
   constructor(
     private readonly keyboard: KeyboardHelper,
-    private readonly page: Page
+    private readonly page: Page,
   ) {}
 
   async copy(locator?: Locator | null): Promise<void> {
@@ -92,13 +91,13 @@ export class ClipboardHelper {
   async writeText(text: string): Promise<void> {
     await this.page.evaluate(
       (clipboardText) => navigator.clipboard.writeText(clipboardText),
-      text
+      text,
     )
   }
 
   async pasteFile(
     filePath: string,
-    { mode = 'keyboard', fileName }: PasteFileOptions = {}
+    { mode = 'keyboard', fileName }: PasteFileOptions = {},
   ): Promise<void> {
     const payload = readFilePayload(filePath, fileName)
 

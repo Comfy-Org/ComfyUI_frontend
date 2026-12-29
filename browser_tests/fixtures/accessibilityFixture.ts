@@ -6,5 +6,5 @@ export const accessibilityFixture = base.extend<{
 }>({
   accessibility: async ({ page }, use, testInfo) => {
     await use(new AccessibilityHelper(page, testInfo))
-  }
+  },
 })

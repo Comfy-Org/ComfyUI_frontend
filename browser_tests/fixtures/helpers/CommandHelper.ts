@@ -1,7 +1,6 @@
-import type { Page } from '@playwright/test'
-
 import type { KeyCombo } from '@comfyorg/keybindings/types'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Page } from '@playwright/test'
 
 export class CommandHelper {
   constructor(private readonly page: Page) {}
@@ -9,7 +8,7 @@ export class CommandHelper {
   async mockCommand(commandId: string): Promise<void> {
     await this.page.evaluate((commandId) => {
       const command = window.app?.extensionManager.command.commands.find(
-        ({ id }) => id === commandId
+        ({ id }) => id === commandId,
       )
       if (!command) throw new Error(`Command not found: ${commandId}`)
 
@@ -24,13 +23,13 @@ export class CommandHelper {
   async getExecutionCount(commandId: string): Promise<number> {
     return await this.page.evaluate(
       (commandId) => window.__commandExecutionCounts?.[commandId] ?? 0,
-      commandId
+      commandId,
     )
   }
 
   async executeCommand(
     commandId: string,
-    metadata?: Record<string, unknown>
+    metadata?: Record<string, unknown>,
   ): Promise<void> {
     await this.page.evaluate(
       ({ commandId, metadata }) => {
@@ -38,17 +37,17 @@ export class CommandHelper {
         if (!app) throw new Error('window.app is not available')
 
         return app.extensionManager.command.execute(commandId, {
-          metadata
+          metadata,
         })
       },
-      { commandId, metadata }
+      { commandId, metadata },
     )
     await nextFrame(this.page)
   }
 
   async registerCommand(
     commandId: string,
-    command: (() => void) | (() => Promise<void>)
+    command: (() => void) | (() => Promise<void>),
   ): Promise<void> {
     // SECURITY: eval() is intentionally used here to deserialize/execute functions
     // passed from controlled test code across the Node/Playwright browser boundary.
@@ -66,38 +65,29 @@ export class CommandHelper {
             {
               id: commandId,
               // oxlint-disable-next-line no-eval -- intentional: eval reconstructs a serialized function inside Playwright's page context
-              function: eval(commandStr)
-            }
-          ]
+              function: eval(commandStr),
+            },
+          ],
         })
       },
-      { commandId, commandStr: command.toString() }
+      { commandId, commandStr: command.toString() },
     )
   }
 
-  async registerKeybinding(keyCombo: KeyCombo): Promise<string> {
-    return await this.page.evaluate((keyCombo) => {
-      const app = window.app!
-      const randomSuffix = Math.random().toString(36).substring(2, 8)
-      const extensionName = `TestExtension_${randomSuffix}`
-      const commandId = `TestCommand_${randomSuffix}`
-
-      app.registerExtension({
-        name: extensionName,
-        keybindings: [
-          {
-            combo: keyCombo,
-            commandId: commandId
-          }
-        ],
-        commands: [
-          {
-            id: commandId,
-            function: () => {}
-          }
-        ]
-      })
-      return commandId
-    }, keyCombo)
+  async registerKeybinding(
+    combo: KeyCombo,
+    commandId = `TestCommand_${Math.random().toString(36).substring(2, 8)}`,
+  ): Promise<string> {
+    return await this.page.evaluate(
+      ({ combo, commandId }) => {
+        window.app!.registerExtension({
+          name: `TestExtension_${commandId}`,
+          keybindings: [{ combo, commandId }],
+          commands: [{ id: commandId, function: () => {} }],
+        })
+        return commandId
+      },
+      { combo, commandId },
+    )
   }
 }

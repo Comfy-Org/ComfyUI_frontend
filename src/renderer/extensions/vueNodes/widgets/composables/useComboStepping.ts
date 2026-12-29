@@ -17,7 +17,7 @@ export function useComboStepping<T>(config: ComboSteppingOptions<T>) {
     const index = selected === undefined ? -1 : options.indexOf(selected)
     return {
       [-1]: options[(index < 0 ? options.length : index) - 1],
-      [1]: options[index + 1]
+      [1]: options[index + 1],
     }
   })
 

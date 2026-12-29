@@ -13,7 +13,7 @@
           cn(
             'm-0 truncate',
             large ? 'text-2xl font-semibold' : 'text-base font-bold',
-            'text-foreground select-none'
+            'text-foreground select-none',
           )
         "
       >
@@ -25,16 +25,16 @@
 </template>
 
 <script setup lang="ts">
+import type { SubscriptionTier } from '@comfyorg/billing-core'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
-import type { SubscriptionTier } from '@comfyorg/billing-core'
 
 const {
   workspaceName,
   subscriptionTier = null,
   collapsed = false,
-  large = false
+  large = false,
 } = defineProps<{
   workspaceName: string
   subscriptionTier?: SubscriptionTier | null

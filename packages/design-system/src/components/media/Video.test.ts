@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
@@ -17,7 +17,7 @@ function renderVideo(props: ComponentProps<typeof Video> = {}) {
   render(Video, {
     props,
     attrs: { 'data-testid': 'clip' },
-    slots: { fallback: '<p>No video</p>' }
+    slots: { fallback: '<p>No video</p>' },
   })
 }
 
@@ -30,48 +30,48 @@ describe('Video', () => {
     renderVideo({
       sources: [
         { src: WEBM, type: 'video/webm' },
-        { src: MP4, type: 'video/mp4' }
+        { src: MP4, type: 'video/mp4' },
       ],
-      posterSrc: POSTER
+      posterSrc: POSTER,
     })
 
     expect(screen.getByTestId('clip')).toHaveAttribute('poster', POSTER)
     expect(
-      sources().map((source) => [source.getAttribute('src'), source.type])
+      sources().map((source) => [source.getAttribute('src'), source.type]),
     ).toEqual([
       [WEBM, 'video/webm'],
-      [MP4, 'video/mp4']
+      [MP4, 'video/mp4'],
     ])
   })
 
   it.for([
     { given: 'a poster', posterSrc: POSTER, posters: [POSTER] },
-    { given: 'no poster', posterSrc: '', posters: [] }
+    { given: 'no poster', posterSrc: '', posters: [] },
   ])(
     'shows $given over the video before any frame plays',
     ({ posterSrc, posters }) => {
       renderVideo({
         sources: [{ src: WEBM, type: 'video/webm' }],
         posterSrc,
-        autoplay: true
+        autoplay: true,
       })
 
       expect(
-        screen.queryAllByAltText('').map((image) => image.getAttribute('src'))
+        screen.queryAllByAltText('').map((image) => image.getAttribute('src')),
       ).toEqual(posters)
-    }
+    },
   )
 
   it.for([
     { playback: 'starts at its first frame', currentTime: 0, posters: 1 },
-    { playback: 'moves past its first frame', currentTime: 0.04, posters: 0 }
+    { playback: 'moves past its first frame', currentTime: 0.04, posters: 0 },
   ])(
     'shows $posters poster when playback $playback',
     async ({ currentTime, posters }) => {
       renderVideo({
         sources: [{ src: WEBM, type: 'video/webm' }],
         posterSrc: POSTER,
-        autoplay: true
+        autoplay: true,
       })
       const video = screen.getByTestId<HTMLVideoElement>('clip')
       await video.play()
@@ -80,14 +80,14 @@ describe('Video', () => {
       await fireEvent.timeUpdate(video)
 
       expect(screen.queryAllByAltText('')).toHaveLength(posters)
-    }
+    },
   )
 
   it('shows the paused frame, not the poster, once a frame has played', async () => {
     renderVideo({
       sources: [{ src: WEBM, type: 'video/webm' }],
       posterSrc: POSTER,
-      autoplay: true
+      autoplay: true,
     })
     const video = screen.getByTestId<HTMLVideoElement>('clip')
     await video.play()
@@ -104,8 +104,8 @@ describe('Video', () => {
     renderVideo({
       sources: [
         { src: WEBM, type: 'video/webm' },
-        { src: MP4, type: 'video/mp4' }
-      ]
+        { src: MP4, type: 'video/mp4' },
+      ],
     })
     const [webm, mp4] = sources()
 
@@ -134,31 +134,31 @@ describe('Video', () => {
 
   it.for([
     { preference: 'no-preference', autoplay: true },
-    { preference: 'reduce', autoplay: false }
+    { preference: 'reduce', autoplay: false },
   ] as const)(
     'autoplays only when motion is allowed ($preference)',
     ({ preference, autoplay }) => {
       vi.mocked(usePreferredReducedMotion).mockReturnValue(
-        computed(() => preference)
+        computed(() => preference),
       )
 
       renderVideo({
         sources: [{ src: WEBM, type: 'video/webm' }],
-        autoplay: true
+        autoplay: true,
       })
 
       expect(screen.getByTestId('clip')).toHaveProperty('autoplay', autoplay)
-    }
+    },
   )
 
   it('pauses a playing video when the user switches to reduced motion', async () => {
     const preference = ref<'reduce' | 'no-preference'>('no-preference')
     vi.mocked(usePreferredReducedMotion).mockReturnValue(
-      computed(() => preference.value)
+      computed(() => preference.value),
     )
     renderVideo({
       sources: [{ src: WEBM, type: 'video/webm' }],
-      autoplay: true
+      autoplay: true,
     })
     const video = screen.getByTestId<HTMLVideoElement>('clip')
     await video.play()
@@ -180,7 +180,7 @@ describe('Video', () => {
     const user = userEvent.setup()
     renderVideo({
       sources: [{ src: WEBM, type: 'video/webm' }],
-      playbackLabels: { play: 'Play', pause: 'Pause' }
+      playbackLabels: { play: 'Play', pause: 'Pause' },
     })
     const video = screen.getByTestId<HTMLVideoElement>('clip')
 
@@ -195,7 +195,7 @@ describe('Video', () => {
   it.for([false, true])('sets looping to $0 when requested', (loop) => {
     renderVideo({
       sources: [{ src: WEBM, type: 'video/webm' }],
-      loop
+      loop,
     })
 
     expect(screen.getByTestId('clip')).toHaveProperty('loop', loop)

@@ -21,7 +21,7 @@ export type OrbitHandleType = 'yaw' | 'pitch' | 'distance'
 const ORBIT_HANDLE_TYPES: Record<OrbitHandleType, true> = {
   yaw: true,
   pitch: true,
-  distance: true
+  distance: true,
 }
 export const isOrbitHandleType = (value: string): value is OrbitHandleType =>
   Object.hasOwn(ORBIT_HANDLE_TYPES, value)
@@ -43,7 +43,11 @@ function buildArcCurve({ min, max }: PitchLimits): THREE.CatmullRomCurve3 {
   for (let deg = min; deg <= max; deg += 5) {
     const r = deg * DEG2RAD
     points.push(
-      new THREE.Vector3(0, RING_RADIUS * Math.sin(r), RING_RADIUS * Math.cos(r))
+      new THREE.Vector3(
+        0,
+        RING_RADIUS * Math.sin(r),
+        RING_RADIUS * Math.cos(r),
+      ),
     )
   }
   return new THREE.CatmullRomCurve3(points)
@@ -57,8 +61,8 @@ function makeHandle(color: number, type: OrbitHandleType): THREE.Mesh {
       emissive: color,
       emissiveIntensity: 0.7,
       roughness: 0.3,
-      metalness: 0.2
-    })
+      metalness: 0.2,
+    }),
   )
   mesh.userData.handleType = type
   return mesh
@@ -72,8 +76,8 @@ function makeGlow(color: number): THREE.Mesh {
       transparent: true,
       opacity: BASE_GLOW_OPACITY,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
-    })
+      blending: THREE.AdditiveBlending,
+    }),
   )
 }
 
@@ -104,7 +108,7 @@ export class OrbitHandles {
 
   constructor({
     pitchLimits = { min: -ARC_PITCH_LIMIT, max: ARC_PITCH_LIMIT },
-    yawRingLatitude = 0
+    yawRingLatitude = 0,
   }: OrbitHandlesOptions = {}) {
     this.root.name = 'CameraInfoOrbitHandles'
     this.root.add(this.yawGroup)
@@ -117,8 +121,8 @@ export class OrbitHandles {
       new THREE.MeshBasicMaterial({
         color: YAW_COLOR,
         transparent: true,
-        opacity: 0.55
-      })
+        opacity: 0.55,
+      }),
     )
     this.yawRing.rotation.x = Math.PI / 2
     this.yawRing.position.y = this.yawRingHeight
@@ -130,28 +134,28 @@ export class OrbitHandles {
         ARC_SEGMENTS,
         TUBE_RADIUS,
         8,
-        false
+        false,
       ),
       new THREE.MeshBasicMaterial({
         color: PITCH_COLOR,
         transparent: true,
-        opacity: 0.55
-      })
+        opacity: 0.55,
+      }),
     )
     this.yawGroup.add(this.pitchArc)
 
     this.distanceLineGeometry = new THREE.BufferGeometry()
     this.distanceLineGeometry.setAttribute(
       'position',
-      new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 1], 3)
+      new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 1], 3),
     )
     this.distanceLine = new THREE.Line(
       this.distanceLineGeometry,
       new THREE.LineBasicMaterial({
         color: DISTANCE_COLOR,
         transparent: true,
-        opacity: 0.55
-      })
+        opacity: 0.55,
+      }),
     )
     this.yawGroup.add(this.distanceLine)
 
@@ -204,7 +208,7 @@ export class OrbitHandles {
       this.pitchHandleGlow.geometry,
       this.pitchHandleGlow.material as THREE.Material,
       this.distanceHandleGlow.geometry,
-      this.distanceHandleGlow.material as THREE.Material
+      this.distanceHandleGlow.material as THREE.Material,
     ]
     for (const d of disposables) d.dispose()
   }
@@ -243,7 +247,7 @@ export class OrbitHandles {
     this.yawHandle.position.set(
       yawRadius * Math.sin(yawRad),
       this.yawRingHeight * this.scale,
-      yawRadius * Math.cos(yawRad)
+      yawRadius * Math.cos(yawRad),
     )
 
     const pitchRadius = RING_RADIUS * this.scale
@@ -268,7 +272,7 @@ export class OrbitHandles {
     const entries: [THREE.Mesh, THREE.Mesh, OrbitHandleType][] = [
       [this.yawHandle, this.yawHandleGlow, 'yaw'],
       [this.pitchHandle, this.pitchHandleGlow, 'pitch'],
-      [this.distanceHandle, this.distanceHandleGlow, 'distance']
+      [this.distanceHandle, this.distanceHandleGlow, 'distance'],
     ]
     for (const [handle, glow, handleType] of entries) {
       const active = handleType === type
@@ -283,14 +287,14 @@ export class OrbitHandles {
     if (type === 'yaw') {
       return new THREE.Plane(
         new THREE.Vector3(0, 1, 0),
-        -(state.target.y + this.yawRingHeight * this.scale)
+        -(state.target.y + this.yawRingHeight * this.scale),
       )
     }
     const yawRad = state.orbit.yaw * DEG2RAD
     const normal = new THREE.Vector3(
       -Math.cos(yawRad),
       0,
-      Math.sin(yawRad)
+      Math.sin(yawRad),
     ).normalize()
     const targetVec = vec(state.target)
     return new THREE.Plane().setFromNormalAndCoplanarPoint(normal, targetVec)

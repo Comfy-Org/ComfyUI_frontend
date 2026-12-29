@@ -20,15 +20,15 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import { useToast } from '@/components/ui/toast/toastStore'
+import Button from '@comfyorg/design-system/button/Button'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -50,7 +50,7 @@ async function onLeave() {
   } catch (error) {
     console.error('[LeaveWorkspaceDialog] Failed to leave workspace:', error)
     toast.error(t('workspacePanel.toast.failedToLeaveWorkspace'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   } finally {
     loading.value = false

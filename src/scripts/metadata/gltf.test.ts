@@ -5,7 +5,7 @@ import { ASCII, GltfSizeBytes } from '@/types/metadataTypes'
 import {
   EXPECTED_PROMPT_NAN_COERCED,
   mockFileReaderAbort,
-  mockFileReaderError
+  mockFileReaderError,
 } from './__fixtures__/helpers'
 import { getGltfBinaryMetadata } from './gltf'
 
@@ -41,7 +41,7 @@ describe('GLTF binary metadata parser', () => {
     setVersionHeader(headerView, 2)
     setTotalLengthHeader(
       headerView,
-      GltfSizeBytes.HEADER + GltfSizeBytes.CHUNK_HEADER + jsonData.byteLength
+      GltfSizeBytes.HEADER + GltfSizeBytes.CHUNK_HEADER + jsonData.byteLength,
     )
   }
 
@@ -61,7 +61,7 @@ describe('GLTF binary metadata parser', () => {
     const chunkHeader = createJSONChunk(jsonData.buffer)
 
     const fileContent = new Uint8Array(
-      header.byteLength + chunkHeader.byteLength + jsonData.byteLength
+      header.byteLength + chunkHeader.byteLength + jsonData.byteLength,
     )
     fileContent.set(new Uint8Array(header), 0)
     fileContent.set(new Uint8Array(chunkHeader), header.byteLength)
@@ -76,10 +76,10 @@ describe('GLTF binary metadata parser', () => {
         {
           id: 1,
           type: 'TestNode',
-          pos: [100, 100]
-        }
+          pos: [100, 100],
+        },
       ],
-      links: []
+      links: [],
     }
 
     const mockFile = createMockGltfFile({
@@ -87,10 +87,10 @@ describe('GLTF binary metadata parser', () => {
         version: '2.0',
         generator: 'ComfyUI GLTF Test',
         extras: {
-          workflow: testWorkflow
-        }
+          workflow: testWorkflow,
+        },
       },
-      scenes: []
+      scenes: [],
     })
 
     const metadata = await getGltfBinaryMetadata(mockFile)
@@ -110,9 +110,9 @@ describe('GLTF binary metadata parser', () => {
       node1: {
         class_type: 'TestNode',
         inputs: {
-          seed: 123456
-        }
-      }
+          seed: 123456,
+        },
+      },
     }
 
     const mockFile = createMockGltfFile({
@@ -120,10 +120,10 @@ describe('GLTF binary metadata parser', () => {
         version: '2.0',
         generator: 'ComfyUI GLTF Test',
         extras: {
-          prompt: testPrompt
-        }
+          prompt: testPrompt,
+        },
       },
-      scenes: []
+      scenes: [],
     })
 
     const metadata = await getGltfBinaryMetadata(mockFile)
@@ -137,16 +137,16 @@ describe('GLTF binary metadata parser', () => {
   it('should handle string JSON content', async () => {
     const workflowStr = JSON.stringify({
       nodes: [{ id: 1, type: 'StringifiedNode' }],
-      links: []
+      links: [],
     })
 
     const mockFile = createMockGltfFile({
       asset: {
         version: '2.0',
         extras: {
-          workflow: workflowStr // As string instead of object
-        }
-      }
+          workflow: workflowStr, // As string instead of object
+        },
+      },
     })
 
     const metadata = await getGltfBinaryMetadata(mockFile)

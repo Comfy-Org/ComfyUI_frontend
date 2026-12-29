@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   EventType,
-  useCustomerEventsService
+  useCustomerEventsService,
 } from '@/platform/billing/api/customerEventsService'
 
 const mockI18n = vi.hoisted(() => ({
-  d: vi.fn()
+  d: vi.fn(),
 }))
 
 vi.mock(import('@/i18n'), async () => {
@@ -15,7 +15,7 @@ vi.mock(import('@/i18n'), async () => {
     d: mockI18n.d,
     t: (key: string, plural?: unknown) =>
       typeof plural === 'number' ? `${key}[${plural}]` : key,
-    i18n: createI18n({ legacy: false, locale: 'en' })
+    i18n: createI18n({ legacy: false, locale: 'en' }),
   }
 })
 
@@ -30,7 +30,7 @@ describe('useCustomerEventsService', () => {
           month: 'short',
           day: 'numeric',
           hour: '2-digit',
-          minute: '2-digit'
+          minute: '2-digit',
         })
       }
       return date.toLocaleString()
@@ -48,7 +48,7 @@ describe('useCustomerEventsService', () => {
       gpu_usage: 'credits.eventTypes.gpuUsage',
       api_node_usage: 'credits.eventTypes.apiNodeUsage',
       agent_usage: 'credits.eventTypes.agentUsage',
-      router_usage: 'credits.eventTypes.routerUsage'
+      router_usage: 'credits.eventTypes.routerUsage',
     }
 
     it('maps known legacy and unified event types to expected i18n keys', () => {
@@ -67,7 +67,7 @@ describe('useCustomerEventsService', () => {
       expect(service.getEventSeverity(EventType.CREDIT_ADDED)).toBe('success')
       expect(service.getEventSeverity(EventType.ACCOUNT_CREATED)).toBe('info')
       expect(service.getEventSeverity(EventType.API_USAGE_COMPLETED)).toBe(
-        'warning'
+        'warning',
       )
     })
 
@@ -110,7 +110,7 @@ describe('useCustomerEventsService', () => {
         month: 'short',
         day: 'numeric',
         hour: '2-digit',
-        minute: '2-digit'
+        minute: '2-digit',
       })
     })
 
@@ -130,13 +130,13 @@ describe('useCustomerEventsService', () => {
     event_id: 'test',
     event_type: eventType,
     params,
-    createdAt: '2024-01-01T10:00:00Z'
+    createdAt: '2024-01-01T10:00:00Z',
   })
 
   const unrenderableParams = {
     prompt: 'a private prompt from another workspace member',
     credits: 500000000,
-    final_unit_deduction: 12345
+    final_unit_deduction: 12345,
   }
 
   describe('hasAdditionalInfo', () => {
@@ -148,51 +148,51 @@ describe('useCustomerEventsService', () => {
       ['gpu_seconds', { gpu_seconds: 3 }],
       [
         'api_name and model on a type whose details column omits them',
-        { api_name: 'test-api', model: 'test-model', ...unrenderableParams }
+        { api_name: 'test-api', model: 'test-model', ...unrenderableParams },
       ],
       [
         'amount on a type whose details column omits it',
         { amount: 1000 },
-        'topup_completed'
-      ]
+        'topup_completed',
+      ],
     ]
 
     it.for(withAdditionalInfo)(
       'should return true when event has %s',
       ([, params, eventType]) => {
         expect(service.hasAdditionalInfo(makeEvent(params, eventType))).toBe(
-          true
+          true,
         )
-      }
+      },
     )
 
     const withoutAdditionalInfo: ParamsCase[] = [
       [
         'only the api usage keys its details column shows',
         { api_name: 'test-api', model: 'test-model' },
-        EventType.API_USAGE_COMPLETED
+        EventType.API_USAGE_COMPLETED,
       ],
       [
         'only the amount its details column shows',
         { amount: 1000 },
-        EventType.CREDIT_ADDED
+        EventType.CREDIT_ADDED,
       ],
       ['only params outside the allowlist', unrenderableParams],
       [
         'only null or empty allowlisted values',
-        { duration: null, endpoint: '' }
+        { duration: null, endpoint: '' },
       ],
       ['no params', {}],
-      ['undefined params', undefined]
+      ['undefined params', undefined],
     ]
 
     it.for(withoutAdditionalInfo)(
       'should return false when event has %s',
       ([, params, eventType]) => {
         expect(service.hasAdditionalInfo(makeEvent(params, eventType))).toBe(
-          false
+          false,
         )
-      }
+      },
     )
   })
 
@@ -207,8 +207,8 @@ describe('useCustomerEventsService', () => {
           api_name: 'test-api',
           model: 'test-model',
           amount: 1000,
-          credits_used: 12
-        })
+          credits_used: 12,
+        }),
       )
 
       expect(result).toBe(
@@ -220,14 +220,14 @@ describe('useCustomerEventsService', () => {
           'Endpoint: /v1/images',
           'Subscription Id: sub-1',
           'Gpu Seconds: 3',
-          'Duration: 5,000'
-        ].join('\n')
+          'Duration: 5,000',
+        ].join('\n'),
       )
     })
 
     it('should never render provider cost params or prompts', () => {
       const result = service.getTooltipContent(
-        makeEvent({ duration: 5000, ...unrenderableParams })
+        makeEvent({ duration: 5000, ...unrenderableParams }),
       )
 
       expect(result).toBe('Duration: 5,000')
@@ -238,38 +238,38 @@ describe('useCustomerEventsService', () => {
       { charge: '36209', expected: 'credits.charge: 8 credits.creditUnit[8]' },
       {
         charge: 10_000_000_000,
-        expected: 'credits.charge: 2,110,000 credits.creditUnit[2110000]'
+        expected: 'credits.charge: 2,110,000 credits.creditUnit[2110000]',
       },
       { charge: 0, expected: 'credits.charge: 0 credits.creditUnit[0]' },
       {
         charge: 1,
-        expected: 'credits.charge: credits.lessThanOne credits.creditUnit[2]'
+        expected: 'credits.charge: credits.lessThanOne credits.creditUnit[2]',
       },
       {
         charge: 1_000,
-        expected: 'credits.charge: credits.lessThanOne credits.creditUnit[2]'
+        expected: 'credits.charge: credits.lessThanOne credits.creditUnit[2]',
       },
       {
         charge: 3_318,
-        expected: 'credits.charge: credits.lessThanOne credits.creditUnit[2]'
+        expected: 'credits.charge: credits.lessThanOne credits.creditUnit[2]',
       },
       { charge: 4_740, expected: 'credits.charge: 1 credits.creditUnit[1]' },
       { charge: 6_636, expected: 'credits.charge: 1 credits.creditUnit[1]' },
-      { charge: 'n/a', expected: 'Charge Micro Usd: n/a' }
+      { charge: 'n/a', expected: 'Charge Micro Usd: n/a' },
     ])(
       'should render charge_micro_usd $charge as $expected',
       ({ charge, expected }) => {
         expect(
-          service.getTooltipContent(makeEvent({ charge_micro_usd: charge }))
+          service.getTooltipContent(makeEvent({ charge_micro_usd: charge })),
         ).toBe(expected)
-      }
+      },
     )
 
     it.for([
       [0, 'Credits'],
       [1, 'Credit'],
       [2, 'Credits'],
-      [7, 'Credits']
+      [7, 'Credits'],
     ] as const)(
       'English charge unit for a count of %s is %s',
       async ([count, unit]) => {
@@ -278,10 +278,10 @@ describe('useCustomerEventsService', () => {
         const english = createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en }
+          messages: { en },
         })
         expect(english.global.t('credits.creditUnit', count)).toBe(unit)
-      }
+      },
     )
 
     it.for([
@@ -291,7 +291,7 @@ describe('useCustomerEventsService', () => {
       ['he', 'קרדיט', 'קרדיטים'],
       ['it', 'Credito', 'Crediti'],
       ['pt-BR', 'Crédito', 'Créditos'],
-      ['tr', 'Kredi', 'Kredi']
+      ['tr', 'Kredi', 'Kredi'],
     ] as const)(
       '%s charge unit is %s for one credit and %s for seven',
       async ([locale, one, seven]) => {
@@ -302,28 +302,28 @@ describe('useCustomerEventsService', () => {
         const i18n = createI18n({
           legacy: false,
           locale,
-          messages: { [locale]: messages }
+          messages: { [locale]: messages },
         })
         expect(i18n.global.t('credits.creditUnit', 1)).toBe(one)
         expect(i18n.global.t('credits.creditUnit', 7)).toBe(seven)
-      }
+      },
     )
 
     const withNothingToRender: ParamsCase[] = [
       ['params carry only non-allowlisted keys', unrenderableParams],
       [
         'allowlisted values are null or empty',
-        { duration: null, endpoint: '' }
+        { duration: null, endpoint: '' },
       ],
       ['there are no params', {}],
-      ['params are undefined', undefined]
+      ['params are undefined', undefined],
     ]
 
     it.for(withNothingToRender)(
       'should return empty string when %s',
       ([, params]) => {
         expect(service.getTooltipContent(makeEvent(params))).toBe('')
-      }
+      },
     )
   })
 

@@ -46,7 +46,7 @@ type MarkdownSegment = {
 const hasMarkdown = computed(() => {
   const hasMarkdown =
     /(\[.*?\]\(.*?\)|(\*\*|__)(.*?)(\*\*|__)|(\*|_)(.*?)(\*|_)|`(.*?)`)/.test(
-      text
+      text,
     )
   return hasMarkdown
 })
@@ -65,14 +65,14 @@ const parsedSegments = computed<MarkdownSegment[]>(() => {
     if (linkMatch.index > lastIndex) {
       segments.push({
         type: 'text',
-        text: remainingText.substring(lastIndex, linkMatch.index)
+        text: remainingText.substring(lastIndex, linkMatch.index),
       })
     }
 
     segments.push({
       type: 'link',
       text: linkMatch[1],
-      url: linkMatch[2]
+      url: linkMatch[2],
     })
 
     lastIndex = linkMatch.index + linkMatch[0].length

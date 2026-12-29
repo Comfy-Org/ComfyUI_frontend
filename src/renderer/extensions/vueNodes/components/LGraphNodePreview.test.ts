@@ -1,17 +1,16 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+
+import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
+import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-
-import { render, screen } from '@testing-library/vue'
-import { computed } from 'vue'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
-import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
-import { fromPartial } from '@total-typescript/shoehorn'
 import type { WidgetValueBinding } from '@/utils/widgetBinding'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const WidgetGridProbe = {
   props: ['processedWidgets'],
@@ -24,14 +23,14 @@ const WidgetGridProbe = {
         options: {
           values:
             widget.widgetId &&
-            useWidgetValueStore().getWidget(widget.widgetId)?.options.values
-        }
-      }))
+            useWidgetValueStore().getWidget(widget.widgetId)?.options.values,
+        },
+      })),
     )
     return { widgets }
   },
   template:
-    '<div data-testid="node-data">{{ JSON.stringify({ widgets }) }}</div>'
+    '<div data-testid="node-data">{{ JSON.stringify({ widgets }) }}</div>',
 }
 
 interface ProbedWidget {
@@ -45,14 +44,14 @@ const nodeDef = fromPartial<ComfyNodeDefV2>({
   name: 'CheckpointLoaderSimple',
   display_name: 'Load Checkpoint',
   inputs: {
-    ckpt_name: { type: 'COMBO', options: ['a.safetensors', 'b.safetensors'] }
+    ckpt_name: { type: 'COMBO', options: ['a.safetensors', 'b.safetensors'] },
   },
-  outputs: []
+  outputs: [],
 })
 
 function renderPreview(
   def: ComfyNodeDefV2,
-  props: { widgetValues?: readonly WidgetValueBinding[] } = {}
+  props: { widgetValues?: readonly WidgetValueBinding[] } = {},
 ) {
   const result = render(LGraphNodePreview, {
     props: { nodeDef: def, ...props },
@@ -61,25 +60,25 @@ function renderPreview(
       stubs: {
         NodeHeader: true,
         NodeSlots: true,
-        WidgetGrid: WidgetGridProbe
-      }
-    }
+        WidgetGrid: WidgetGridProbe,
+      },
+    },
   })
   const nodeData: { widgets?: ProbedWidget[] } = JSON.parse(
-    screen.getByTestId('node-data').textContent
+    screen.getByTestId('node-data').textContent,
   )
   return { ...result, widgets: nodeData.widgets ?? [] }
 }
 
 function renderedWidgets(
   def: ComfyNodeDefV2,
-  props: { widgetValues?: readonly WidgetValueBinding[] } = {}
+  props: { widgetValues?: readonly WidgetValueBinding[] } = {},
 ) {
   return renderPreview(def, props).widgets
 }
 
 function renderedComboWidget(
-  props: { widgetValues?: readonly WidgetValueBinding[] } = {}
+  props: { widgetValues?: readonly WidgetValueBinding[] } = {},
 ) {
   return renderedWidgets(nodeDef, props).find((w) => w.name === 'ckpt_name')
 }
@@ -99,38 +98,38 @@ describe('LGraphNodePreview', () => {
           NodeSlots: {
             props: ['syncLayout'],
             template:
-              '<div data-testid="preview-slots" :data-sync-layout="syncLayout" />'
+              '<div data-testid="preview-slots" :data-sync-layout="syncLayout" />',
           },
           WidgetGrid: {
             props: ['syncLayout'],
             template:
-              '<div data-testid="preview-widgets" :data-sync-layout="syncLayout" />'
-          }
-        }
-      }
+              '<div data-testid="preview-widgets" :data-sync-layout="syncLayout" />',
+          },
+        },
+      },
     })
 
     expect(screen.getByTestId('preview-slots')).toHaveAttribute(
       'data-sync-layout',
-      'false'
+      'false',
     )
     expect(screen.getByTestId('preview-widgets')).toHaveAttribute(
       'data-sync-layout',
-      'false'
+      'false',
     )
   })
 
   it('leads the combo options with the provided widget value', () => {
     const widget = renderedComboWidget({
       widgetValues: [
-        { selector: 'ckpt_name', value: 'sd_xl_base_1.0.safetensors' }
-      ]
+        { selector: 'ckpt_name', value: 'sd_xl_base_1.0.safetensors' },
+      ],
     })
 
     expect(widget?.options?.values).toEqual([
       'sd_xl_base_1.0.safetensors',
       'a.safetensors',
-      'b.safetensors'
+      'b.safetensors',
     ])
   })
 
@@ -141,18 +140,18 @@ describe('LGraphNodePreview', () => {
         inputs: {
           strength: { type: 'FLOAT', default: 0.5 },
           model_a: { type: 'COMBO', options: ['A.safetensors'] },
-          model_b: { type: 'COMBO', options: ['B.safetensors'] }
-        }
+          model_b: { type: 'COMBO', options: ['B.safetensors'] },
+        },
       }),
       {
-        widgetValues: [{ selector: /^model_/, value: 'C.safetensors' }]
-      }
+        widgetValues: [{ selector: /^model_/, value: 'C.safetensors' }],
+      },
     )
 
     expect(widgets.map(({ name, value }) => ({ name, value }))).toEqual([
       { name: 'strength', value: 0.5 },
       { name: 'model_a', value: 'C.safetensors' },
-      { name: 'model_b', value: 'B.safetensors' }
+      { name: 'model_b', value: 'B.safetensors' },
     ])
   })
 
@@ -164,14 +163,14 @@ describe('LGraphNodePreview', () => {
 
   it('leads with an explicitly empty provided value', () => {
     const widget = renderedComboWidget({
-      widgetValues: [{ selector: 'ckpt_name', value: '' }]
+      widgetValues: [{ selector: 'ckpt_name', value: '' }],
     })
 
     expect(widget?.value).toBe('')
     expect(widget?.options?.values).toEqual([
       '',
       'a.safetensors',
-      'b.safetensors'
+      'b.safetensors',
     ])
   })
 
@@ -181,10 +180,10 @@ describe('LGraphNodePreview', () => {
         name: 'TestNode',
         inputs: {
           steps: { type: 'INT', default: 20 },
-          text: { type: 'STRING' }
+          text: { type: 'STRING' },
         },
-        outputs: []
-      })
+        outputs: [],
+      }),
     )
 
     expect(widgets.find((w) => w.name === 'steps')?.value).toBe(20)
@@ -194,11 +193,11 @@ describe('LGraphNodePreview', () => {
   it('removes its widgets from the widget value store on unmount', () => {
     const {
       unmount,
-      widgets: [widget]
+      widgets: [widget],
     } = renderPreview(nodeDef)
     assert.exists(widget.widgetId)
     expect(useWidgetValueStore().getWidget(widget.widgetId)).toMatchObject({
-      name: 'ckpt_name'
+      name: 'ckpt_name',
     })
 
     unmount()
@@ -212,10 +211,10 @@ describe('LGraphNodePreview', () => {
         name: 'TestNode',
         inputs: {
           prompt: { type: 'STRING' },
-          sampler: { type: 'STRING', advanced: true }
+          sampler: { type: 'STRING', advanced: true },
         },
-        outputs: []
-      })
+        outputs: [],
+      }),
     )
 
     expect(widgets.map((widget) => widget.name)).toEqual(['prompt'])

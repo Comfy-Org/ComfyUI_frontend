@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   eventsForPrompt,
-  toPromptEvent
+  toPromptEvent,
 } from '@e2e/fixtures/customNode/promptEventScope'
+import { describe, expect, it } from 'vitest'
 
 describe('eventsForPrompt', () => {
   it('excludes prompt-less events outside the captured prompt lifetime', () => {
@@ -14,14 +13,14 @@ describe('eventsForPrompt', () => {
           { type: 'execution_start', prompt_id: 'current' },
           { type: 'executing', node: '1' },
           { type: 'execution_success', prompt_id: 'current' },
-          { type: 'executed', node: '1', output: 'late' }
+          { type: 'executed', node: '1', output: 'late' },
         ],
-        'current'
-      )
+        'current',
+      ),
     ).toEqual([
       { type: 'execution_start', prompt_id: 'current' },
       { type: 'executing', node: '1' },
-      { type: 'execution_success', prompt_id: 'current' }
+      { type: 'execution_success', prompt_id: 'current' },
     ])
   })
 
@@ -33,13 +32,13 @@ describe('eventsForPrompt', () => {
           { type: 'executing', node: '1' },
           { type: 'execution_start', prompt_id: 'foreign' },
           { type: 'executing', node: '1' },
-          { type: 'execution_success', prompt_id: 'foreign' }
+          { type: 'execution_success', prompt_id: 'foreign' },
         ],
-        'current'
-      )
+        'current',
+      ),
     ).toEqual([
       { type: 'execution_start', prompt_id: 'current' },
-      { type: 'executing', node: '1' }
+      { type: 'executing', node: '1' },
     ])
   })
 })
@@ -49,10 +48,10 @@ describe('toPromptEvent', () => {
     expect(
       toPromptEvent({
         type: 'execution_error',
-        exception_message: ' leading whitespace is content \r\n'
-      })
+        exception_message: ' leading whitespace is content \r\n',
+      }),
     ).toMatchObject({
-      error: { exceptionMessage: ' leading whitespace is content' }
+      error: { exceptionMessage: ' leading whitespace is content' },
     })
   })
 })

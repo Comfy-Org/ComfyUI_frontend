@@ -1,13 +1,11 @@
-import type { Page } from '@playwright/test'
 import type {
   BillingCapabilities,
   BillingPlansResponse,
-  Plan
+  Plan,
 } from '@comfyorg/ingest-types'
-
 import {
   cloudAppExpect,
-  cloudAppFixture as test
+  cloudAppFixture as test,
 } from '@e2e/fixtures/cloudAppFixture'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
@@ -15,6 +13,7 @@ import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import type { Page } from '@playwright/test'
 
 const OWNER = workspace('personal', 'owner')
 
@@ -29,7 +28,7 @@ async function gotoPricingDeepLink(
     capabilities?: Partial<BillingCapabilities>
     unresolved?: boolean
     status?: number
-  }
+  },
 ) {
   await setupCloudApp(page, {
     workspace: OWNER,
@@ -37,7 +36,7 @@ async function gotoPricingDeepLink(
     billingCapabilities: options.unresolved
       ? new Promise(() => {})
       : createBillingCapabilities(OWNER.id, options.capabilities),
-    billingCapabilitiesStatus: options.status
+    billingCapabilitiesStatus: options.status,
   })
   await page.route('**/api/billing/plans', (route) =>
     route.fulfill(
@@ -49,11 +48,11 @@ async function gotoPricingDeepLink(
             duration: 'ANNUAL',
             priceCents: 33_600,
             monthlyCredits: 7_400,
-            ...options.creator
-          })
-        ]
-      } satisfies BillingPlansResponse)
-    )
+            ...options.creator,
+          }),
+        ],
+      } satisfies BillingPlansResponse),
+    ),
   )
 
   await page.goto(`${APP_URL}/?pricing=1`)
@@ -61,11 +60,11 @@ async function gotoPricingDeepLink(
 
 async function openPricingTable(
   page: Page,
-  options: Parameters<typeof gotoPricingDeepLink>[1]
+  options: Parameters<typeof gotoPricingDeepLink>[1],
 ) {
   await gotoPricingDeepLink(page, options)
   await cloudAppExpect(
-    page.getByRole('heading', { name: 'Choose a Plan' })
+    page.getByRole('heading', { name: 'Choose a Plan' }),
   ).toBeVisible()
 }
 
@@ -73,37 +72,37 @@ test.describe('Pricing table plan action', { tag: '@cloud' }, () => {
   test.beforeEach(({ page }) => keepPricingTableInApp(page))
 
   test('renders the plan action the server sent, not the capability the tier implies', async ({
-    page
+    page,
   }) => {
     await openPricingTable(page, {
       creator: CHANGE_CREATOR,
-      capabilities: { can_subscribe_self_serve: true, can_change_seats: false }
+      capabilities: { can_subscribe_self_serve: true, can_change_seats: false },
     })
 
     await cloudAppExpect(
-      page.getByRole('button', { name: 'Change to Creator Yearly' })
+      page.getByRole('button', { name: 'Change to Creator Yearly' }),
     ).toBeEnabled()
   })
 
   test('disables a plan the server answers none for and says why', async ({
-    page
+    page,
   }) => {
     await openPricingTable(page, {
-      creator: { action: 'none', deniedReason: 'billing_operation_parked' }
+      creator: { action: 'none', deniedReason: 'billing_operation_parked' },
     })
 
     await cloudAppExpect(
-      page.getByRole('button', { name: 'Creator Yearly', exact: true })
+      page.getByRole('button', { name: 'Creator Yearly', exact: true }),
     ).toBeDisabled()
     await cloudAppExpect(
       page.getByText(
-        'A recent billing change needs a fix from our team. Contact support to change your plan.'
-      )
+        'A recent billing change needs a fix from our team. Contact support to change your plan.',
+      ),
     ).toBeVisible()
   })
 
   test('withholds the catalog when the server refuses every lifecycle write', async ({
-    page
+    page,
   }) => {
     await setupCloudApp(page, {
       workspace: OWNER,
@@ -112,45 +111,45 @@ test.describe('Pricing table plan action', { tag: '@cloud' }, () => {
         can_subscribe_self_serve: false,
         can_change_seats: false,
         can_reactivate: false,
-        can_downgrade_to_personal: false
-      })
+        can_downgrade_to_personal: false,
+      }),
     })
 
     await page.goto(`${APP_URL}/?pricing=1`)
 
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toBeHidden()
   })
 
   test('holds the catalog while the capability read has not resolved', async ({
-    page
+    page,
   }) => {
     const capabilityRequest = page.waitForRequest('**/api/billing/capabilities')
     await gotoPricingDeepLink(page, {
       creator: CHANGE_CREATOR,
-      unresolved: true
+      unresolved: true,
     })
     await capabilityRequest
     await page.waitForURL((url) => !url.searchParams.has('pricing'))
 
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toBeHidden()
   })
 
   test('withholds the catalog when the capability read fails', async ({
-    page
+    page,
   }) => {
     const capabilityResponse = page.waitForResponse(
-      '**/api/billing/capabilities'
+      '**/api/billing/capabilities',
     )
     await gotoPricingDeepLink(page, { creator: CHANGE_CREATOR, status: 500 })
     await capabilityResponse
     await page.waitForURL((url) => !url.searchParams.has('pricing'))
 
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toBeHidden()
   })
 })

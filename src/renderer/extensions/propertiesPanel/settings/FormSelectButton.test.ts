@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import FormSelectButton from './FormSelectButton.vue'
@@ -9,7 +9,7 @@ describe('FormSelectButton Core Component', () => {
   const renderComponent = (
     modelValue: string | null | undefined = null,
     options: unknown[] = [],
-    props: Record<string, unknown> = {}
+    props: Record<string, unknown> = {},
   ) => {
     return render(FormSelectButton, {
       props: {
@@ -19,15 +19,15 @@ describe('FormSelectButton Core Component', () => {
           | number
           | { label: string; value: string | number }
         )[],
-        ...props
-      }
+        ...props,
+      },
     })
   }
 
   const clickButton = async (buttonText: string) => {
     const buttons = screen.getAllByRole('button')
     const targetButton = buttons.find((button) =>
-      button.textContent.includes(buttonText)
+      button.textContent.includes(buttonText),
     )
 
     if (!targetButton) {
@@ -40,26 +40,6 @@ describe('FormSelectButton Core Component', () => {
   }
 
   describe('Basic Rendering', () => {
-    it('renders as a horizontal button group layout', () => {
-      const options = ['option1', 'option2']
-      const { container } = renderComponent(null, options)
-
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
-      const div = container.querySelector('div')
-      const buttons = screen.getAllByRole('button')
-
-      // Verify layout behavior: container exists and contains buttons
-      expect(div).toBeInTheDocument()
-      expect(buttons).toHaveLength(2)
-
-      // Verify buttons are arranged horizontally (not vertically stacked)
-      // This tests the layout logic rather than specific CSS classes
-      buttons.forEach((button) => {
-        expect(button).toBeInTheDocument()
-        expect(button.tagName).toBe('BUTTON')
-      })
-    })
-
     it('renders buttons for each option', () => {
       const options = ['first', 'second', 'third']
       renderComponent(null, options)
@@ -75,21 +55,6 @@ describe('FormSelectButton Core Component', () => {
       renderComponent(null, [])
 
       expect(screen.queryAllByRole('button')).toHaveLength(0)
-    })
-
-    it('applies proper button styling', () => {
-      const options = ['test']
-      renderComponent(null, options)
-
-      const button = screen.getByRole('button')
-      expect(button).toHaveClass('flex-1')
-      expect(button).toHaveClass('h-6')
-      expect(button).toHaveClass('px-5')
-      expect(button).toHaveClass('py-[5px]')
-      expect(button).toHaveClass('rounded-sm')
-      expect(button).toHaveClass('text-center')
-      expect(button).toHaveClass('text-xs')
-      expect(button).toHaveClass('font-normal')
     })
   })
 
@@ -116,8 +81,8 @@ describe('FormSelectButton Core Component', () => {
             | number
             | { label: string; value: string | number }
           )[],
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('second')
@@ -130,10 +95,9 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('option2', options)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[1]).toHaveClass('bg-muted')
-      expect(buttons[1]).toHaveClass('text-foreground')
-      expect(buttons[0]).not.toHaveClass('bg-muted')
-      expect(buttons[2]).not.toHaveClass('bg-muted')
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'true')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'false')
+      expect(buttons[2]).toHaveAttribute('aria-pressed', 'false')
     })
   })
 
@@ -160,8 +124,8 @@ describe('FormSelectButton Core Component', () => {
             | number
             | { label: string; value: string | number }
           )[],
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('20')
@@ -174,8 +138,7 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('200', options)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[1]).toHaveClass('bg-muted')
-      expect(buttons[1]).toHaveClass('text-foreground')
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'true')
     })
   })
 
@@ -183,7 +146,7 @@ describe('FormSelectButton Core Component', () => {
     it('handles object array with label and value', () => {
       const options = [
         { label: 'First Option', value: 'first' },
-        { label: 'Second Option', value: 'second' }
+        { label: 'Second Option', value: 'second' },
       ]
       renderComponent('first', options)
 
@@ -196,7 +159,7 @@ describe('FormSelectButton Core Component', () => {
     it('emits object value when object option clicked', async () => {
       const options = [
         { label: 'Apple', value: 'apple_val' },
-        { label: 'Banana', value: 'banana_val' }
+        { label: 'Banana', value: 'banana_val' },
       ]
       const onUpdateModelValue = vi.fn()
       render(FormSelectButton, {
@@ -207,8 +170,8 @@ describe('FormSelectButton Core Component', () => {
             | number
             | { label: string; value: string | number }
           )[],
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('Banana')
@@ -220,33 +183,33 @@ describe('FormSelectButton Core Component', () => {
       const options = [
         { label: 'Small', value: 'sm' },
         { label: 'Medium', value: 'md' },
-        { label: 'Large', value: 'lg' }
+        { label: 'Large', value: 'lg' },
       ]
       renderComponent('md', options)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[1]).toHaveClass('bg-muted') // Medium
-      expect(buttons[0]).not.toHaveClass('bg-muted')
-      expect(buttons[2]).not.toHaveClass('bg-muted')
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'true')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'false')
+      expect(buttons[2]).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('handles objects without value field', () => {
       const options = [
         { label: 'First', name: 'first_name' },
-        { label: 'Second', name: 'second_name' }
+        { label: 'Second', name: 'second_name' },
       ]
       renderComponent('first_name', options)
 
       const buttons = screen.getAllByRole('button')
       expect(buttons[0].textContent).toBe('First')
       expect(buttons[1].textContent).toBe('Second')
-      expect(buttons[0]).toHaveClass('bg-muted')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('handles objects without label field', () => {
       const options = [
         { value: 'val1', name: 'Name 1' },
-        { value: 'val2', name: 'Name 2' }
+        { value: 'val2', name: 'Name 2' },
       ]
       renderComponent('val1', options)
 
@@ -260,7 +223,7 @@ describe('FormSelectButton Core Component', () => {
     it('uses custom optionLabel prop', () => {
       const options = [
         { title: 'First Item', value: 'first' },
-        { title: 'Second Item', value: 'second' }
+        { title: 'Second Item', value: 'second' },
       ]
       renderComponent('first', options, { optionLabel: 'title' })
 
@@ -272,19 +235,19 @@ describe('FormSelectButton Core Component', () => {
     it('uses custom optionValue prop', () => {
       const options = [
         { label: 'First', id: 'first_id' },
-        { label: 'Second', id: 'second_id' }
+        { label: 'Second', id: 'second_id' },
       ]
       renderComponent('first_id', options, { optionValue: 'id' })
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[0]).toHaveClass('bg-muted')
-      expect(buttons[1]).not.toHaveClass('bg-muted')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('emits custom optionValue when clicked', async () => {
       const options = [
         { label: 'First', id: 'first_id' },
-        { label: 'Second', id: 'second_id' }
+        { label: 'Second', id: 'second_id' },
       ]
       const onUpdateModelValue = vi.fn()
       render(FormSelectButton, {
@@ -296,8 +259,8 @@ describe('FormSelectButton Core Component', () => {
             | { label: string; value: string | number }
           )[],
           optionValue: 'id',
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('Second')
@@ -311,12 +274,9 @@ describe('FormSelectButton Core Component', () => {
       const options = ['option1', 'option2']
       renderComponent('option1', options, { disabled: true })
 
-      const buttons = screen.getAllByRole('button')
-      buttons.forEach((button) => {
-        expect((button as HTMLButtonElement).disabled).toBe(true)
-        expect(button).toHaveClass('opacity-50')
-        expect(button).toHaveClass('cursor-not-allowed')
-      })
+      const [first, second] = screen.getAllByRole('button')
+      expect(first).toBeDisabled()
+      expect(second).toBeDisabled()
     })
 
     it('does not emit events when disabled', async () => {
@@ -331,34 +291,13 @@ describe('FormSelectButton Core Component', () => {
             | { label: string; value: string | number }
           )[],
           disabled: true,
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('option2')
 
       expect(onUpdateModelValue).not.toHaveBeenCalled()
-    })
-
-    it('does not apply hover styles when disabled', () => {
-      const options = ['option1', 'option2']
-      renderComponent('option1', options, { disabled: true })
-
-      const buttons = screen.getAllByRole('button')
-      buttons.forEach((button) => {
-        expect(button).not.toHaveClass('hover:bg-accent')
-        expect(button).not.toHaveClass('cursor-pointer')
-      })
-    })
-
-    it('applies disabled styling to selected option', () => {
-      const options = ['option1', 'option2']
-      renderComponent('option1', options, { disabled: true })
-
-      const buttons = screen.getAllByRole('button')
-      expect(buttons[0]).not.toHaveClass('bg-muted') // Selected styling disabled
-      expect(buttons[0]).toHaveClass('opacity-50')
-      expect(buttons[0]).toHaveClass('text-muted-foreground')
     })
   })
 
@@ -367,20 +306,22 @@ describe('FormSelectButton Core Component', () => {
       const options = ['option1', 'option2']
       renderComponent(null, options)
 
-      const buttons = screen.getAllByRole('button')
-      buttons.forEach((button) => {
-        expect(button).not.toHaveClass('bg-muted')
-      })
+      expect(
+        screen
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-pressed')),
+      ).toEqual(['false', 'false'])
     })
 
     it('handles undefined modelValue', () => {
       const options = ['option1', 'option2']
       renderComponent(undefined, options)
 
-      const buttons = screen.getAllByRole('button')
-      buttons.forEach((button) => {
-        expect(button).not.toHaveClass('bg-muted')
-      })
+      expect(
+        screen
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-pressed')),
+      ).toEqual(['false', 'false'])
     })
 
     it('handles empty string modelValue', () => {
@@ -388,8 +329,8 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('', options)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[0]).toHaveClass('bg-muted') // Empty string is selected
-      expect(buttons[1]).not.toHaveClass('bg-muted')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('compares values as strings', () => {
@@ -397,36 +338,7 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('1', options)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[0]).toHaveClass('bg-muted') // '1' matches number 1 as string
-    })
-  })
-
-  describe('Visual States', () => {
-    it('applies selected styling to active option', () => {
-      const options = ['option1', 'option2']
-      renderComponent('option1', options)
-
-      const selectedButton = screen.getAllByRole('button')[0]
-      expect(selectedButton).toHaveClass('bg-muted')
-      expect(selectedButton).toHaveClass('text-foreground')
-    })
-
-    it('applies unselected styling to inactive options', () => {
-      const options = ['option1', 'option2']
-      renderComponent('option1', options)
-
-      const unselectedButton = screen.getAllByRole('button')[1]
-      expect(unselectedButton).toHaveClass('bg-transparent')
-      expect(unselectedButton).toHaveClass('text-muted-foreground')
-    })
-
-    it('applies hover effects to enabled unselected buttons', () => {
-      const options = ['option1', 'option2']
-      renderComponent('option1', options, { disabled: false })
-
-      const unselectedButton = screen.getAllByRole('button')[1]
-      expect(unselectedButton).toHaveClass('hover:bg-muted/50')
-      expect(unselectedButton).toHaveClass('cursor-pointer')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     })
   })
 
@@ -448,7 +360,7 @@ describe('FormSelectButton Core Component', () => {
 
       const buttons = screen.getAllByRole('button')
       expect(buttons[0].textContent).toBe('@#$%^&*()')
-      expect(buttons[0]).toHaveClass('bg-muted')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('handles unicode characters in options', () => {
@@ -457,7 +369,7 @@ describe('FormSelectButton Core Component', () => {
 
       const buttons = screen.getAllByRole('button')
       expect(buttons[0].textContent).toBe('🎨 Art')
-      expect(buttons[0]).toHaveClass('bg-muted')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('handles duplicate option values', () => {
@@ -465,22 +377,22 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('duplicate', duplicateOptions)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[0]).toHaveClass('bg-muted')
-      expect(buttons[2]).toHaveClass('bg-muted') // Both duplicates selected
-      expect(buttons[1]).not.toHaveClass('bg-muted')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+      expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('handles mixed type options safely', () => {
       const mixedOptions: unknown[] = [
         'string',
         123,
-        { label: 'Object', value: 'obj' }
+        { label: 'Object', value: 'obj' },
       ]
       renderComponent('123', mixedOptions)
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(3)
-      expect(buttons[1]).toHaveClass('bg-muted') // Number 123 as string
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('handles objects with missing properties gracefully', () => {
@@ -488,37 +400,37 @@ describe('FormSelectButton Core Component', () => {
         {}, // Empty object
         { randomProp: 'value' }, // No standard props
         { value: 'has_value' }, // No label
-        { label: 'has_label' } // No value
+        { label: 'has_label' }, // No value
       ]
       renderComponent('has_value', incompleteOptions)
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(4)
-      expect(buttons[2]).toHaveClass('bg-muted')
+      expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('handles large number of options', () => {
       const manyOptions = Array.from(
         { length: 50 },
-        (_, i) => `Option ${i + 1}`
+        (_, i) => `Option ${i + 1}`,
       )
       renderComponent('Option 25', manyOptions)
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(50)
-      expect(buttons[24]).toHaveClass('bg-muted') // Option 25 at index 24
+      expect(buttons[24]).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('fallback to index when all object properties are missing', () => {
       const problematicOptions = [
         { someRandomProp: 'random1' },
-        { anotherRandomProp: 'random2' }
+        { anotherRandomProp: 'random2' },
       ]
       renderComponent('0', problematicOptions)
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(2)
-      expect(buttons[0]).toHaveClass('bg-muted') // Falls back to index 0
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     })
   })
 
@@ -526,7 +438,7 @@ describe('FormSelectButton Core Component', () => {
     it('prevents click events when disabled', async () => {
       const options = ['option1', 'option2']
       const { container } = renderComponent('option1', options, {
-        disabled: true
+        disabled: true,
       })
 
       const clickHandler = vi.fn()
@@ -549,8 +461,8 @@ describe('FormSelectButton Core Component', () => {
             | number
             | { label: string; value: string | number }
           )[],
-          'onUpdate:modelValue': onUpdateModelValue
-        }
+          'onUpdate:modelValue': onUpdateModelValue,
+        },
       })
 
       await clickButton('option1')

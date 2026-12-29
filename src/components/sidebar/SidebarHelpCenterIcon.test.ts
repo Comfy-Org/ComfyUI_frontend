@@ -16,7 +16,7 @@ beforeEach(() => {
 
 const typeformState = vi.hoisted(() => ({
   typeformError: false,
-  isValidTypeformId: true
+  isValidTypeformId: true,
 }))
 
 const embedSpy = vi.hoisted(() => vi.fn())
@@ -32,9 +32,9 @@ vi.mock<unknown>(import('@/platform/surveys/useTypeformEmbed'), async () => {
         typeformError: computed(() => typeformState.typeformError),
         isValidTypeformId: computed(() => typeformState.isValidTypeformId),
         // The real composable echoes the id it validated.
-        typeformId: computed(() => formId)
+        typeformId: computed(() => formId),
       }
-    }
+    },
   }
 })
 
@@ -43,8 +43,8 @@ vi.mock<unknown>(import('@/composables/useHelpCenter'), async () => {
   return {
     useHelpCenter: () => ({
       shouldShowRedDot: ref(false),
-      toggleHelpCenter: helpCenterSpies.toggleHelpCenter
-    })
+      toggleHelpCenter: helpCenterSpies.toggleHelpCenter,
+    }),
   }
 })
 
@@ -60,10 +60,10 @@ const i18n = createI18n({
       sideToolbar: { helpCenter: 'Help Center' },
       linearMode: {
         giveFeedback: 'Give feedback',
-        feedbackLoadError: FEEDBACK_LOAD_ERROR
-      }
-    }
-  }
+        feedbackLoadError: FEEDBACK_LOAD_ERROR,
+      },
+    },
+  },
 })
 
 function renderIcon(props: { isVisible?: boolean } = {}) {
@@ -71,21 +71,21 @@ function renderIcon(props: { isVisible?: boolean } = {}) {
   document.addEventListener(
     'focusScope.autoFocusOnMount',
     preventAutofocus,
-    true
+    true,
   )
   onTestFinished(() =>
     document.removeEventListener(
       'focusScope.autoFocusOnMount',
       preventAutofocus,
-      true
-    )
+      true,
+    ),
   )
   const user = userEvent.setup()
   const result = render(SidebarHelpCenterIcon, {
     props: { isSmall: false, ...props },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { ...result, user }
 }
@@ -97,7 +97,7 @@ describe('SidebarHelpCenterIcon', () => {
     useCanvasStore().linearMode = true
     Object.assign(useReleaseStore(), {
       recentRelease: null,
-      shouldShowRedDot: false
+      shouldShowRedDot: false,
     })
     vi.mocked(useReleaseStore().reportSurfaceShown).mockReturnValue(undefined)
   })
@@ -143,10 +143,10 @@ describe('SidebarHelpCenterIcon', () => {
     renderIcon()
 
     expect(
-      screen.getByRole('button', { name: 'Help Center' })
+      screen.getByRole('button', { name: 'Help Center' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Give feedback' })
+      screen.queryByRole('button', { name: 'Give feedback' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('feedback-embed')).not.toBeInTheDocument()
   })
@@ -169,9 +169,9 @@ describe('SidebarHelpCenterIcon', () => {
         version: '1.2.3',
         content: '# Test Release',
         published_at: '2023-12-01T00:00:00Z',
-        attention: 'high'
+        attention: 'high',
       } satisfies ReleaseNote,
-      shouldShowRedDot: true
+      shouldShowRedDot: true,
     })
 
     const { rerender } = renderIcon({ isVisible: false })
@@ -179,7 +179,7 @@ describe('SidebarHelpCenterIcon', () => {
 
     await rerender({ isVisible: true })
     expect(
-      useReleaseStore().reportSurfaceShown
+      useReleaseStore().reportSurfaceShown,
     ).toHaveBeenCalledExactlyOnceWith('red_dot', '1.2.3')
   })
 })
