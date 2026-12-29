@@ -7423,7 +7423,8 @@
           "title": "Die automatische Aufladung benötigt Ihre Rechnungsadresse"
         },
         "overLimit": {
-          "body": "Diese Aufladung würde inklusive Steuern {attempted} kosten, was den verbleibenden Betrag von {remaining} Ihres monatlichen Limits übersteigt. Ihnen wurde nichts berechnet.",
+          "body": "Diese Aufladung würde {attempted} kosten, was den verbleibenden Betrag von {remaining} Ihres monatlichen Limits übersteigt. Ihnen wurde nichts berechnet.",
+          "bodyWithTax": "Diese Aufladung würde inklusive Steuern {attempted} kosten, was den verbleibenden Betrag von {remaining} Ihres monatlichen Limits übersteigt. Ihnen wurde nichts berechnet.",
           "title": "Automatische Aufladung übersprungen"
         }
       },

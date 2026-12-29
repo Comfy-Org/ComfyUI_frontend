@@ -124,3 +124,14 @@ describe('DynamicGroup input specifications', () => {
     },
   )
 })
+
+describe('Malformed input names', () => {
+  it('returns undefined for an input slot saved without a name', () => {
+    const slot = { name: 'loras.0.name' }
+    Reflect.deleteProperty(slot, 'name')
+
+    expect(
+      resolveDynamicInputSpec(inputs, slot.name, () => undefined),
+    ).toBeUndefined()
+  })
+})

@@ -3214,6 +3214,19 @@
       "count": 1
     }
   },
+  "src/platform/bootstrap/bootstrapStore.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/bootstrap/bootstrapTracer.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/platform/cloud/notification/composables/useDesktopCloudNotification.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -3668,17 +3681,14 @@
       "count": 1
     }
   },
-  "src/platform/settings/settingStore.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
   "src/platform/skills/api/skillsApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
+    }
+  },
+  "src/platform/skills/composables/useSkillCatalogStatus.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 2
     }
   },
   "src/platform/skills/stores/skillPacksStore.ts": {
@@ -3718,14 +3728,6 @@
   "src/platform/telemetry/imageFailureDiagnostics.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
-    }
-  },
-  "src/platform/telemetry/perf/bootstrapTracer.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 1
     }
   },
   "src/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider.test.ts": {
@@ -3773,6 +3775,11 @@
       "count": 6
     }
   },
+  "src/platform/workflow/core/services/defaultWorkflowService.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/platform/workflow/core/services/workflowService.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 4
@@ -3783,7 +3790,7 @@
       "count": 3
     },
     "comfy/no-positional-boolean-params": {
-      "count": 10
+      "count": 8
     }
   },
   "src/platform/workflow/core/utils/stringifyWorkflowState.test.ts": {
@@ -5078,11 +5085,6 @@
       "count": 1
     }
   },
-  "src/stores/bootstrapStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/stores/dialogStore.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
@@ -5460,12 +5462,7 @@
       "count": 5
     },
     "comfy/no-positional-boolean-params": {
-      "count": 51
-    }
-  },
-  "src/workbench/extensions/agent/composables/agent/useAgentSubmissionPrerequisites.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
+      "count": 52
     }
   },
   "src/workbench/extensions/agent/composables/agent/useAgentTurnDispatch.ts": {
@@ -5493,7 +5490,7 @@
   },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 1
+      "count": 3
     }
   },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowSelection.test.ts": {
@@ -5503,7 +5500,7 @@
   },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowSelection.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 4
+      "count": 5
     }
   },
   "src/workbench/extensions/agent/composables/agent/useAttachment.ts": {
@@ -5605,13 +5602,13 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/docFrameClient.ts": {
+  "src/workbench/extensions/agent/crdt/docChangeCollector.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 2
+      "count": 3
     }
   },
-  "src/workbench/extensions/agent/crdt/docOpMinter.test.ts": {
-    "comfy/no-conditional-test-logic": {
+  "src/workbench/extensions/agent/crdt/docFrameClient.ts": {
+    "comfy/no-positional-boolean-params": {
       "count": 2
     }
   },
@@ -5728,11 +5725,6 @@
       "count": 2
     }
   },
-  "src/workbench/extensions/agent/services/agent/agentAuth.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/services/agent/agentEventSource.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
@@ -5806,7 +5798,7 @@
   },
   "src/workbench/extensions/agent/stores/agent/agentComposerStore.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 1
+      "count": 3
     }
   },
   "src/workbench/extensions/agent/stores/agent/agentConsentStore.test.ts": {
@@ -5957,7 +5949,7 @@
       "count": 1
     }
   },
-  "tools/ci/src/cicd/sanitize-fork-storybook-artifact.test.ts": {
+  "tools/ci/src/cicd/sanitize-fork-pages-artifact.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
