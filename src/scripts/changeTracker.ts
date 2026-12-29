@@ -457,6 +457,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   static resetCanvasTrackerForTest() {
     resetCanvasTrackerForTest()
     reportedCanvasMismatchCalls.clear()
+    ChangeTracker.lastEqualJson = undefined
   }
 
   /**
