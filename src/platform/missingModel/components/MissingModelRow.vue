@@ -172,6 +172,7 @@
           :aria-describedby="
             showGatedRepoAction ? gatedDownloadDescriptionId : undefined
           "
+          :disabled="downloadDisabled"
           @click="handleDownload"
         >
           {{ t('g.download') }}
@@ -276,13 +277,16 @@ import {
   toBrowsableUrl
 } from '@/platform/missingModel/missingModelDownload'
 import { formatSize } from '@/utils/formatUtil'
+import type { ModelWithUrl } from '@/platform/missingModel/missingModelDownload'
 
 const {
   model,
   directory,
   isAssetSupported,
   canCloudImport = true,
-  highlighted
+  highlighted,
+  downloadOnServer = false,
+  downloadDisabled = false
 } = defineProps<{
   model: MissingModelViewModel
   directory: string | null
@@ -290,10 +294,13 @@ const {
   canCloudImport?: boolean
   /** Emphasize the header row (model referenced by the canvas selection). */
   highlighted?: boolean
+  downloadOnServer?: boolean
+  downloadDisabled?: boolean
 }>()
 
 const emit = defineEmits<{
   locateModel: [nodeId: string]
+  downloadModel: [model: ModelWithUrl]
 }>()
 
 const { t } = useI18n()
@@ -441,11 +448,13 @@ onMounted(() => {
 function handleDownload() {
   const rep = model.representative
   if (rep.url && rep.directory) {
-    downloadMissingModel({
+    const target = {
       name: rep.name,
       url: rep.url,
       directory: rep.directory
-    })
+    }
+    if (downloadOnServer) emit('downloadModel', target)
+    else downloadMissingModel(target)
   } else {
     console.warn('[MissingModelRow] Cannot download: missing url or directory')
   }

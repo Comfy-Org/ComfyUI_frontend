@@ -14,6 +14,7 @@ import type {
 import { downloadModel } from '@/platform/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/missingModel/missingModelStore'
 import { usePortableModelDownloadStore } from '@/platform/missingModel/portableModelDownloadStore'
+import { api } from '@/scripts/api'
 
 const mockDownloadModel = vi.mocked(downloadModel)
 
@@ -32,6 +33,18 @@ vi.mock<unknown>(import('./MissingModelRow.vue'), () => ({
         :data-can-cloud-import="canCloudImport"
       >
         <button
+          v-if="downloadOnServer"
+          :disabled="downloadDisabled"
+          class="download-trigger"
+          @click="$emit('download-model', {
+            name: model.representative.name,
+            url: model.representative.url,
+            directory: model.representative.directory
+          })"
+        >
+          Download {{ model.name }}
+        </button>
+        <button
           class="locate-trigger"
           @click="$emit('locate-model', model?.representative?.nodeId)"
         >
@@ -39,8 +52,15 @@ vi.mock<unknown>(import('./MissingModelRow.vue'), () => ({
         </button>
       </div>
     `,
-    props: ['model', 'directory', 'isAssetSupported', 'canCloudImport'],
-    emits: ['locate-model']
+    props: [
+      'model',
+      'directory',
+      'isAssetSupported',
+      'canCloudImport',
+      'downloadOnServer',
+      'downloadDisabled'
+    ],
+    emits: ['locate-model', 'download-model']
   }
 }))
 
@@ -448,6 +468,12 @@ describe('MissingModelCard (OSS)', () => {
   })
 
   it('starts one portable batch containing every downloadable model', async () => {
+    const supportsDestinationSelection = vi
+      .spyOn(api, 'serverSupportsFeature')
+      .mockReturnValue(false)
+    useMissingModelStore().setFolderPaths({
+      vae: ['/models/vae', '/shared/vae']
+    })
     const start = vi
       .spyOn(usePortableModelDownloadStore(), 'start')
       .mockResolvedValue(undefined)
@@ -466,6 +492,7 @@ describe('MissingModelCard (OSS)', () => {
       ]
     })
 
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     await userEvent.click(screen.getByTestId('missing-model-download-all'))
 
     expect(start).toHaveBeenCalledWith([
@@ -481,6 +508,61 @@ describe('MissingModelCard (OSS)', () => {
       }
     ])
     expect(mockDownloadModel).not.toHaveBeenCalled()
+    supportsDestinationSelection.mockRestore()
+  })
+
+  it('shows the configured destination and uses the selected root for one model or all models', async () => {
+    const start = vi
+      .spyOn(usePortableModelDownloadStore(), 'start')
+      .mockResolvedValue(undefined)
+    const supportsDestinationSelection = vi
+      .spyOn(api, 'serverSupportsFeature')
+      .mockImplementation(
+        (feature) => feature === 'supports_model_download_destination_selection'
+      )
+    useMissingModelStore().setFolderPaths({
+      vae: ['/models/vae', '/shared/vae'],
+      diffusion_models: ['/models/diffusion_models']
+    })
+    mountCard({
+      missingModelGroups: [
+        makeGroup({
+          directory: 'vae',
+          withDownloadUrls: true,
+          modelNames: ['vae.safetensors']
+        }),
+        makeGroup({
+          directory: 'diffusion_models',
+          withDownloadUrls: true,
+          modelNames: ['model.safetensors']
+        })
+      ]
+    })
+    const selector = screen.getByRole('combobox', { name: 'vae' })
+    expect(selector).toHaveValue('/models/vae')
+    expect(screen.getByText('/models/diffusion_models')).toBeVisible()
+    await userEvent.selectOptions(selector, '/shared/vae')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Download vae.safetensors' })
+    )
+    const vae = {
+      name: 'vae.safetensors',
+      url: 'https://huggingface.co/comfy/test/resolve/main/vae.safetensors',
+      directory: 'vae',
+      path_index: 1
+    }
+    expect(start).toHaveBeenLastCalledWith([vae])
+    await userEvent.click(screen.getByTestId('missing-model-download-all'))
+    expect(start).toHaveBeenLastCalledWith([
+      vae,
+      {
+        name: 'model.safetensors',
+        url: 'https://huggingface.co/comfy/test/resolve/main/model.safetensors',
+        directory: 'diffusion_models'
+      }
+    ])
+    expect(mockDownloadModel).not.toHaveBeenCalled()
+    supportsDestinationSelection.mockRestore()
   })
 
   it('names failed models after a partial portable download', () => {

@@ -41,6 +41,7 @@ export interface ModelWithUrl {
   name: string
   url: string
   directory: string
+  path_index?: number
 }
 
 async function startDesktop2ModelDownload(
