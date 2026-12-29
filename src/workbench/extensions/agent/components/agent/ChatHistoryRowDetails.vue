@@ -51,7 +51,10 @@ const matchLabel = computed(() => {
 
 <template>
   <span :id class="flex min-w-0 flex-col gap-0.5">
-    <span v-if="activeMatchLine" class="truncate text-xs text-muted-foreground">
+    <span
+      v-if="activeMatchLine"
+      class="line-clamp-2 text-xs wrap-break-word whitespace-normal text-muted-foreground"
+    >
       <span class="mr-1">{{ matchLabel }}</span
       ><ChatHistoryHighlight :parts="activeMatchLine.parts" />
     </span>

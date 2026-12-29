@@ -3,6 +3,9 @@ import type {
   AgentThreadListResponse,
   AgentThreadSummary,
 } from '@comfyorg/ingest-types'
+import type { z } from 'zod'
+
+import type { zCloudWorkflowIndex } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const LISTED_AT = '2026-10-01T00:00:00Z'
 
@@ -41,6 +44,24 @@ export function agentThreadSummary(
   }
 }
 
+export const SEARCHABLE_WORKFLOW_ID = 'wf-studio-copy'
+export const SEARCHABLE_WORKFLOW_NAME = 'Studio layout final (copy 2)'
+
+export const searchableWorkflowList = {
+  data: [
+    {
+      id: SEARCHABLE_WORKFLOW_ID,
+      name: SEARCHABLE_WORKFLOW_NAME,
+    },
+  ],
+  pagination: {
+    has_more: false,
+    limit: 100,
+    offset: 0,
+    total: 1,
+  },
+} satisfies z.infer<typeof zCloudWorkflowIndex>
+
 export const searchableAgentThreads: AgentThreadSummary[] = [
   agentThreadSummary('t-plan', 'Weekly plan', {
     preview: 'Help me plan the week around the product launch',
@@ -51,6 +72,7 @@ export const searchableAgentThreads: AgentThreadSummary[] = [
   }),
   agentThreadSummary('t-animate', 'Animate image', {
     preview: 'Animate this image with a slow push in',
+    workflow_id: SEARCHABLE_WORKFLOW_ID,
   }),
 ]
 

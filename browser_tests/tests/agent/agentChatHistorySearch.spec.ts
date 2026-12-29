@@ -4,8 +4,10 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
+  SEARCHABLE_WORKFLOW_NAME,
   agentThreadPage,
   searchableAgentThreads,
+  searchableWorkflowList,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
@@ -14,10 +16,16 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe('Agent chat history search', { tag: ['@cloud', '@ui'] }, () => {
   test.beforeEach(async ({ page, agentFlagEnabled }) => {
-    await page.route(/\/api\/agent\/threads(?:\?.*)?$/, (route) =>
-      route.fulfill(jsonRoute(agentThreadPage(searchableAgentThreads))),
-    )
-    await bootAgentApp(page, agentFlagEnabled)
+    await bootAgentApp(page, agentFlagEnabled, {
+      beforeNavigate: async (bootPage) => {
+        await bootPage.route(/\/api\/agent\/threads(?:\?.*)?$/, (route) =>
+          route.fulfill(jsonRoute(agentThreadPage(searchableAgentThreads))),
+        )
+        await bootPage.route(/\/api\/workflows(?:\?.*)?$/, (route) =>
+          route.fulfill(jsonRoute(searchableWorkflowList)),
+        )
+      },
+    })
   })
 
   test('finds a chat by its first message and shows where it matched', async ({
@@ -75,5 +83,54 @@ test.describe('Agent chat history search', { tag: ['@cloud', '@ui'] }, () => {
 
     await field.press('Escape')
     await expect(agent.historyHeading).toBeHidden()
+  })
+
+  test('shows a visible Workflow match line when a narrow panel clips the workflow tail', async ({
+    page,
+  }) => {
+    const agent = new AgentPanel(page)
+    const panel = await agent.openHistory(30_000)
+
+    await agent.historySearchField.fill('copy')
+
+    const row = panel.getByRole('button', {
+      name: 'Animate image',
+      exact: true,
+    })
+    await expect(row).toBeVisible()
+    const workflowTail = row.getByTitle(SEARCHABLE_WORKFLOW_NAME)
+    await expect(workflowTail).toBeVisible()
+    await expect(
+      row.getByText(enMessages.agent.historyMatchWorkflow),
+    ).toBeHidden()
+
+    await page.setViewportSize({ width: 200, height: 720 })
+
+    await expect
+      .poll(() =>
+        workflowTail.evaluate((el) => el.scrollWidth > el.clientWidth),
+      )
+      .toBe(true)
+
+    const matchLabel = row.getByText(enMessages.agent.historyMatchWorkflow)
+    await expect(matchLabel).toBeVisible()
+
+    const matchHighlight = matchLabel.locator('..').locator('mark')
+    await expect(matchHighlight).toHaveText('copy')
+    await expect
+      .poll(async () => {
+        const [lineBox, markBox] = await Promise.all([
+          matchLabel.locator('..').boundingBox(),
+          matchHighlight.boundingBox(),
+        ])
+        return (
+          lineBox !== null &&
+          markBox !== null &&
+          markBox.width > 0 &&
+          markBox.x >= lineBox.x &&
+          markBox.x + markBox.width <= lineBox.x + lineBox.width + 1
+        )
+      })
+      .toBe(true)
   })
 })
