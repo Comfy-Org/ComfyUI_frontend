@@ -2485,7 +2485,7 @@ export class LiveGraphApplier {
     if (!live) return this.createAbsentNode(graph, docNode, mode, context)
     const replacement = this.createPlaceholderReplacement(graph, live, docNode)
     if (live.type === docNode.type && !replacement) {
-      this.updateLiveNode(live, docNode, mode)
+      this.updateLiveNode(live, docNode, mode, doc)
       return 'updated'
     }
     if (replacement) {
@@ -2624,8 +2624,12 @@ export class LiveGraphApplier {
     live: LGraphNode,
     docNode: DocNode,
     mode: ApplyMode,
+    doc: Y.Doc,
   ): void {
-    ensureDocumentInputBinding(live, documentInputNames(docNode))
+    ensureDocumentInputBinding(live, documentInputNames(docNode), (linkId) => {
+      const link = readDocLink(doc, String(linkId))
+      return link?.target === docNode.id ? link.targetSlot : undefined
+    })
     this.applyFields(live, docNode)
     if (docNode.widgetRecord) restoreWidgetRecord(live, docNode.widgetRecord)
     else this.applyWidgets(live, docNode.widgets, mode)
