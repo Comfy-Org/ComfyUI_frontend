@@ -24,11 +24,11 @@ describe('idle scheduling without browser idle callbacks', () => {
   it('prevents disposed work from running while allowing other work', async () => {
     const { runWhenGlobalIdle } = await import('./async')
     const completed: string[] = []
-    const cancelled = runWhenGlobalIdle(() => completed.push('cancelled'))
+    const canceled = runWhenGlobalIdle(() => completed.push('canceled'))
     runWhenGlobalIdle(() => completed.push('retained'))
 
-    cancelled.dispose()
-    cancelled.dispose()
+    canceled.dispose()
+    canceled.dispose()
     vi.runAllTimers()
 
     expect(completed).toEqual(['retained'])
