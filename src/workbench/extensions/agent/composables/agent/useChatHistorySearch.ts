@@ -12,12 +12,12 @@ import {
   transitionChatHistorySearch,
 } from './chatHistorySearchState'
 
-export interface SearchableChatSession extends ChatSession {
+interface SearchableChatSession extends ChatSession {
   workflowName?: string
   isCurrent: boolean
 }
 
-export type ChatHistorySearchResult = ChatSearchResult<SearchableChatSession>
+type ChatHistorySearchResult = ChatSearchResult<SearchableChatSession>
 
 interface ChatHistorySearchOptions {
   sessions: () => readonly ChatSession[]

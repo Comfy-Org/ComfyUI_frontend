@@ -99,6 +99,13 @@ const isEmpty = computed(
     groups.recent.length === 0 &&
     groups.workflows.length === 0,
 )
+const showSearchResults = computed(() => (searchRows.value?.length ?? 0) > 0)
+const showRecentSection = computed(
+  () => searchRows.value === null && groups.recent.length > 0,
+)
+const showWorkflowsSection = computed(
+  () => searchRows.value === null && groups.workflows.length > 0,
+)
 
 const searchField =
   useTemplateRef<InstanceType<typeof SearchInput>>('searchField')
@@ -344,107 +351,103 @@ function onMenuCloseAutoFocus(event: Event): void {
         {{ t('agent.historyEmpty') }}
       </p>
 
-      <template v-else-if="searchRows !== null">
-        <section
-          v-if="searchRows.length > 0"
-          ref="resultsList"
-          role="list"
-          :aria-label="t('agent.historyResultsLabel')"
-          class="flex flex-col gap-0.5"
-          @keydown="onResultsKeydown"
+      <section
+        v-if="showSearchResults"
+        ref="resultsList"
+        role="list"
+        :aria-label="t('agent.historyResultsLabel')"
+        class="flex flex-col gap-0.5"
+        @keydown="onResultsKeydown"
+      >
+        <ChatHistoryRow
+          v-for="{ item, searchResult } in searchRows"
+          :key="item.session.id"
+          v-model:rename-draft="renameDraft"
+          role="listitem"
+          :item
+          :search-result
+          :loading="loadingId === item.session.id"
+          :failed="failedId === item.session.id"
+          :renaming="isRenaming('results', item.session.id)"
+          :focus-input="focusInput"
+          @select="emit('select', item.session.id)"
+          @delete="emit('delete', item.session.id)"
+          @copy-markdown="emit('copyMarkdown', item.session.id)"
+          @start-rename="startRename('results', item.session)"
+          @commit-rename="commitRename('results', item.session)"
+          @cancel-rename="cancelRename"
+          @menu-close-auto-focus="onMenuCloseAutoFocus"
+        />
+      </section>
+
+      <section
+        v-if="showRecentSection"
+        :aria-labelledby="recentHeadingId"
+        class="mb-4"
+      >
+        <h3
+          :id="recentHeadingId"
+          class="m-0 px-2 py-1 text-xs font-normal text-muted-foreground"
         >
+          {{ t('agent.historyRecent') }}
+        </h3>
+        <div class="flex flex-col gap-0.5">
           <ChatHistoryRow
-            v-for="{ item, searchResult } in searchRows"
+            v-for="item in groups.recent"
             :key="item.session.id"
             v-model:rename-draft="renameDraft"
-            role="listitem"
             :item
-            :search-result
+            show-workflow-name
             :loading="loadingId === item.session.id"
             :failed="failedId === item.session.id"
-            :renaming="isRenaming('results', item.session.id)"
+            :renaming="isRenaming('recent', item.session.id)"
+            :relative-time="relativeTimeFor(item.session)"
             :focus-input="focusInput"
             @select="emit('select', item.session.id)"
             @delete="emit('delete', item.session.id)"
             @copy-markdown="emit('copyMarkdown', item.session.id)"
-            @start-rename="startRename('results', item.session)"
-            @commit-rename="commitRename('results', item.session)"
+            @start-rename="startRename('recent', item.session)"
+            @commit-rename="commitRename('recent', item.session)"
             @cancel-rename="cancelRename"
             @menu-close-auto-focus="onMenuCloseAutoFocus"
           />
-        </section>
-      </template>
+        </div>
+      </section>
 
-      <template v-else>
-        <section
-          v-if="groups.recent.length > 0"
-          :aria-labelledby="recentHeadingId"
-          class="mb-4"
+      <section
+        v-if="showWorkflowsSection"
+        :aria-labelledby="workflowsHeadingId"
+      >
+        <h3
+          :id="workflowsHeadingId"
+          class="m-0 px-2 py-1 text-xs font-normal text-muted-foreground"
         >
-          <h3
-            :id="recentHeadingId"
-            class="m-0 px-2 py-1 text-xs font-normal text-muted-foreground"
-          >
-            {{ t('agent.historyRecent') }}
-          </h3>
-          <div class="flex flex-col gap-0.5">
-            <ChatHistoryRow
-              v-for="item in groups.recent"
-              :key="item.session.id"
-              v-model:rename-draft="renameDraft"
-              :item
-              show-workflow-name
-              :loading="loadingId === item.session.id"
-              :failed="failedId === item.session.id"
-              :renaming="isRenaming('recent', item.session.id)"
-              :relative-time="relativeTimeFor(item.session)"
-              :focus-input="focusInput"
-              @select="emit('select', item.session.id)"
-              @delete="emit('delete', item.session.id)"
-              @copy-markdown="emit('copyMarkdown', item.session.id)"
-              @start-rename="startRename('recent', item.session)"
-              @commit-rename="commitRename('recent', item.session)"
-              @cancel-rename="cancelRename"
-              @menu-close-auto-focus="onMenuCloseAutoFocus"
-            />
-          </div>
-        </section>
-
-        <section
-          v-if="groups.workflows.length > 0"
-          :aria-labelledby="workflowsHeadingId"
-        >
-          <h3
-            :id="workflowsHeadingId"
-            class="m-0 px-2 py-1 text-xs font-normal text-muted-foreground"
-          >
-            {{ t('agent.workflows') }}
-          </h3>
-          <div class="space-y-2">
-            <ChatHistoryWorkflowGroup
-              v-for="group in groups.workflows"
-              :key="group.key"
-              v-model:rename-draft="renameDraft"
-              :group
-              :expanded="isGroupExpanded(group)"
-              :content-id="groupContentId(group.key)"
-              :loading-id
-              :failed-id
-              :renaming-session-id="renamingWorkflowSessionId"
-              :relative-time-for="relativeTimeFor"
-              :focus-input="focusInput"
-              @toggle="toggleGroup(group)"
-              @select="emit('select', $event)"
-              @delete="emit('delete', $event)"
-              @copy-markdown="emit('copyMarkdown', $event)"
-              @start-rename="startRename('workflows', $event)"
-              @commit-rename="commitRename('workflows', $event)"
-              @cancel-rename="cancelRename"
-              @menu-close-auto-focus="onMenuCloseAutoFocus"
-            />
-          </div>
-        </section>
-      </template>
+          {{ t('agent.workflows') }}
+        </h3>
+        <div class="space-y-2">
+          <ChatHistoryWorkflowGroup
+            v-for="group in groups.workflows"
+            :key="group.key"
+            v-model:rename-draft="renameDraft"
+            :group
+            :expanded="isGroupExpanded(group)"
+            :content-id="groupContentId(group.key)"
+            :loading-id
+            :failed-id
+            :renaming-session-id="renamingWorkflowSessionId"
+            :relative-time-for="relativeTimeFor"
+            :focus-input="focusInput"
+            @toggle="toggleGroup(group)"
+            @select="emit('select', $event)"
+            @delete="emit('delete', $event)"
+            @copy-markdown="emit('copyMarkdown', $event)"
+            @start-rename="startRename('workflows', $event)"
+            @commit-rename="commitRename('workflows', $event)"
+            @cancel-rename="cancelRename"
+            @menu-close-auto-focus="onMenuCloseAutoFocus"
+          />
+        </div>
+      </section>
     </div>
   </div>
 </template>
