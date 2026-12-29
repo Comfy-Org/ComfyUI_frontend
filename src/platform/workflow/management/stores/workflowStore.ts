@@ -237,7 +237,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         })
       }
       return {
-        content: JSON.stringify(versionContent.workflow_json),
+        content: JSON.stringify(versionContent.workflow_json, null, 2),
         lastModified: parseWorkflowTimestamp(details.updated_at),
       }
     },
@@ -526,7 +526,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     workflow.searchId = existingWorkflow.searchId
     workflow.searchSessionId = existingWorkflow.searchSessionId
     workflow.templateName = existingWorkflow.templateName
-    workflow.originalContent = workflow.content = JSON.stringify(state)
+    workflow.originalContent = workflow.content = JSON.stringify(state, null, 2)
     workflowLookup.value[workflow.path] = workflow
     return workflow
   }
@@ -548,8 +548,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const initialWorkflowData = ensureWorkflowId(
       workflowData ?? getDefaultWorkflow(),
     )
-    workflow.originalContent = workflow.content =
-      JSON.stringify(initialWorkflowData)
+    workflow.originalContent = workflow.content = JSON.stringify(
+      initialWorkflowData,
+      null,
+      2,
+    )
 
     workflowLookup.value[workflow.path] = workflow
     return workflow

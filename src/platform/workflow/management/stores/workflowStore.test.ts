@@ -1610,7 +1610,7 @@ describe('useWorkflowStore', () => {
         const workflow = store.getWorkflowByPath(path)
         assert.exists(workflow)
         const savedState = { ...defaultGraph, extra: { note: 'edited' } }
-        const savedContent = JSON.stringify(savedState)
+        const savedContent = JSON.stringify(savedState, null, 2)
         workflow.changeTracker = createMockChangeTracker({
           workflow,
           activeState: savedState,
@@ -1699,7 +1699,7 @@ describe('useWorkflowStore', () => {
       tracker.activeState = editedState
 
       await expect(saving).resolves.toBe(workflow)
-      expect(workflow.originalContent).toBe(JSON.stringify(savedState))
+      expect(workflow.originalContent).toBe(JSON.stringify(savedState, null, 2))
       expect(workflow.activeState).toEqual(editedState)
       expect(workflow.isModified).toBe(true)
       expect(saveDraft).toHaveBeenCalledOnce()
@@ -1830,7 +1830,7 @@ describe('useWorkflowStore', () => {
 
       expect(newWorkflow.path).toBe('workflows/new-test.json')
       expect(newWorkflow.content).toBe(
-        JSON.stringify(workflow.changeTracker.activeState),
+        JSON.stringify(workflow.changeTracker.activeState, null, 2),
       )
       expect(newWorkflow.isModified).toBe(false)
     })

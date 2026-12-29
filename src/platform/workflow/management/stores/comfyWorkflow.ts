@@ -425,7 +425,7 @@ function applyLoadedDraft(
   }
   workflow.changeTracker.activeState = state
   workflow.content =
-    state === draft.state ? draft.content : JSON.stringify(state)
+    state === draft.state ? draft.content : JSON.stringify(state, null, 2)
   workflow._isModified = !draftMatchesSavedFile(runtime, initialState, state)
   runtime.markDraftUsed(runtime.getDraftKey(workflow))
 }
@@ -617,6 +617,8 @@ export class ComfyWorkflow extends UserFile {
     const tracker = this.changeTracker
     const content = JSON.stringify(
       requireActiveStateForSave(this, 'ComfyWorkflow.save'),
+      null,
+      2,
     )
     const savedState: ComfyWorkflowJSON = JSON.parse(content)
     const runtime = workflowRuntime()
@@ -649,6 +651,8 @@ export class ComfyWorkflow extends UserFile {
   override async saveAs(path: string) {
     this.content = JSON.stringify(
       requireActiveStateForSave(this, 'ComfyWorkflow.saveAs'),
+      null,
+      2,
     )
     const result = await super.saveAs(path)
     workflowRuntime().removeDraft(path)
