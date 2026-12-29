@@ -668,4 +668,32 @@ describe('MissingModelRow', () => {
       {}
     )
   })
+
+  it('routes an individual portable download to the server handler', async () => {
+    mockIsCloud.value = false
+    const model = makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
+    model.representative.url =
+      'https://huggingface.co/comfy/test/resolve/main/model.safetensors'
+    const onDownloadModel = vi.fn()
+    render(MissingModelRow, {
+      props: {
+        model,
+        directory: 'checkpoints',
+        isAssetSupported: true,
+        downloadOnServer: true,
+        onDownloadModel
+      },
+      global: {
+        plugins: [getActivePinia()!, i18n],
+        stubs: { TransitionCollapse: TransitionCollapseStub }
+      }
+    })
+    await userEvent.click(screen.getByTestId('missing-model-download'))
+    expect(onDownloadModel).toHaveBeenCalledWith({
+      name: model.name,
+      directory: 'checkpoints',
+      url: model.representative.url
+    })
+    expect(mockDownloadModel).not.toHaveBeenCalled()
+  })
 })

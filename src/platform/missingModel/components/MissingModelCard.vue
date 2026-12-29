@@ -23,6 +23,35 @@
     </span>
 
     <div
+      v-if="useServerDownloads && downloadDestinations.length > 0"
+      class="mb-2 flex flex-col gap-2 text-xs"
+    >
+      <p class="m-0 text-muted-foreground">
+        {{ t('rightSidePanel.missingModels.downloadDestinationHint') }}
+      </p>
+      <label
+        v-for="{ directory, paths } in downloadDestinations"
+        :key="directory"
+        class="flex min-w-0 flex-col gap-1"
+      >
+        <span>{{ directory }}</span>
+        <select
+          v-if="paths.length > 1"
+          v-model="selectedPaths[directory]"
+          :disabled="isBatchActive"
+          class="w-full truncate rounded-md border border-secondary-background bg-transparent p-1"
+        >
+          <option v-for="path in paths" :key="path" :value="path">
+            {{ path }}
+          </option>
+        </select>
+        <span v-else class="break-all text-muted-foreground">{{
+          paths[0]
+        }}</span>
+      </label>
+    </div>
+
+    <div
       v-if="importableModelRows.length > 0"
       data-testid="missing-model-importable-rows"
       class="-mx-1.5 flex flex-col gap-1 overflow-hidden px-1.5"
@@ -35,6 +64,9 @@
         :is-asset-supported="row.isAssetSupported"
         :can-cloud-import="true"
         :highlighted="isRowHighlighted(row)"
+        :download-on-server="useServerDownloads"
+        :download-disabled="isBatchActive"
+        @download-model="downloadOneModel"
         @locate-model="emit('locateModel', $event)"
       />
     </div>
@@ -102,10 +134,13 @@ import MissingModelRow from '@/platform/missingModel/components/MissingModelRow.
 import Button from '@/components/ui/button/Button.vue'
 import { useMissingModelDownload } from '@/platform/missingModel/composables/useMissingModelDownload'
 import { isTrustedHuggingFaceUrl } from '@/platform/missingModel/missingModelDownload'
+import type { ModelWithUrl } from '@/platform/missingModel/missingModelDownload'
+import { useMissingModelStore } from '@/platform/missingModel/missingModelStore'
 import { toDownloadableModel } from '@/platform/missingModel/missingModelViewUtils'
 import type { ModelDownloadStatus } from '@/platform/missingModel/modelDownloadApi'
 import { usePortableModelDownloadStore } from '@/platform/missingModel/portableModelDownloadStore'
 import { formatSize } from '@/utils/formatUtil'
+import { api } from '@/scripts/api'
 
 interface MissingModelRowEntry {
   key: string
@@ -170,6 +205,61 @@ const downloadableModels = computed(() => {
     (row) => toDownloadableModel(row.model) ?? []
   )
 })
+
+const { folderPaths } = storeToRefs(useMissingModelStore())
+const selectedPaths = ref<Record<string, string>>({})
+const downloadDestinations = computed(() =>
+  !portableDownloadStore ||
+  !api.serverSupportsFeature('supports_model_download_destination_selection')
+    ? []
+    : [...new Set(downloadableModels.value.map((model) => model.directory))]
+        .map((directory) => ({
+          directory,
+          paths: folderPaths.value[directory] ?? []
+        }))
+        .filter(({ paths }) => paths.length > 0)
+)
+
+watch(
+  downloadDestinations,
+  (destinations) => {
+    selectedPaths.value = Object.fromEntries(
+      destinations.map(({ directory, paths }) => [
+        directory,
+        paths.includes(selectedPaths.value[directory])
+          ? selectedPaths.value[directory]
+          : paths[0]
+      ])
+    )
+  },
+  { immediate: true }
+)
+
+const useServerDownloads = computed(
+  () =>
+    portableDownloadStore !== null &&
+    !(
+      batchState.value?.phase === 'error' &&
+      batchState.value.reason === 'unavailable'
+    )
+)
+
+function withDestination(model: ModelWithUrl): ModelWithUrl {
+  if (
+    !api.serverSupportsFeature('supports_model_download_destination_selection')
+  )
+    return model
+  const index =
+    folderPaths.value[model.directory]?.indexOf(
+      selectedPaths.value[model.directory]
+    ) ?? -1
+  return index > 0 ? { ...model, path_index: index } : model
+}
+
+function downloadOneModel(model: ModelWithUrl) {
+  if (useServerDownloads.value && portableDownloadStore)
+    void portableDownloadStore.start([withDestination(model)])
+}
 
 const gatedModelCount = computed(
   () =>
@@ -272,7 +362,9 @@ function runningDownloadFeedback(models: ModelDownloadStatus[]) {
 
 function downloadAllModels() {
   if (portableDownloadStore) {
-    void portableDownloadStore.start(downloadableModels.value)
+    void portableDownloadStore.start(
+      downloadableModels.value.map(withDestination)
+    )
     return
   }
 
