@@ -322,7 +322,7 @@ describe('subgraph input node ports', () => {
 
     expect(
       within(screen.getByLabelText('port')).getByTestId('slot-fill'),
-    ).toHaveAttribute('clip-path', 'url(#hollow)')
+    ).toHaveAttribute('clip-path', expect.stringMatching(/^url\(#.+-hollow\)$/))
   })
 
   it('removes the port whose label is right-clicked', async () => {

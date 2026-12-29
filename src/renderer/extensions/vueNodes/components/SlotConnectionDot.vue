@@ -3,7 +3,7 @@ import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { SlotId } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { ClassValue } from '@comfyorg/tailwind-utils'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
@@ -20,12 +20,15 @@ const props = defineProps<{
 
 const drawnShape = computed(() => props.shape ?? props.slotData?.shape)
 
+const squareClipId = `${useId()}-square`
+const hollowClipId = `${useId()}-hollow`
+
 const clipPath = computed(() => {
   switch (drawnShape.value) {
     case RenderShape.GRID:
-      return 'url(#square)'
+      return `url(#${squareClipId})`
     case RenderShape.HollowCircle:
-      return 'url(#hollow)'
+      return `url(#${hollowClipId})`
     default:
       return undefined
   }
@@ -117,10 +120,10 @@ const slotClass = computed(() =>
       xmlns="http://www.w3.org/2000/svg"
     >
       <defs>
-        <clipPath id="square">
+        <clipPath :id="squareClipId">
           <rect x="20" y="20" width="60" height="60" />
         </clipPath>
-        <clipPath id="hollow">
+        <clipPath :id="hollowClipId">
           <path
             d="M-50 50
            A100 100 0 0 1 150 50

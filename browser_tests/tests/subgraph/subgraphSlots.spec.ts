@@ -709,6 +709,7 @@ test(
     await ksampler.title.hover()
 
     const stepsDot = ksampler.getWidgetSlotDot('steps')
+    await expect(stepsDot).toBeAttached()
     await expect(stepsDot, 'unconnected slot is hidden').toBeHidden()
 
     await test.step('Connect I/O to node with snap', async () => {

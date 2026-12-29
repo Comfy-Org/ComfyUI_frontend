@@ -16,6 +16,7 @@ test(
       .getNodeByTitle('Empty Latent')
       .locator('.lg-node-widget')
       .first()
+    await width.hover()
     await expect(width.locator('path[fill*="INT"]')).toBeVisible()
     await expect(width.locator('path[fill*="FLOAT"]')).toBeVisible()
   },

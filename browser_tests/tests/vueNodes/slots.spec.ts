@@ -25,6 +25,44 @@ test('Hovering a widget row reveals only its own input slot until the pointer le
   await expect(stepsDot).toBeHidden()
 })
 
+test('A hollow socket dot stays painted while an earlier hollow widget dot is hidden @vue-nodes', async ({
+  comfyPage,
+}) => {
+  await comfyPage.nodeOps.clearGraph()
+  await comfyPage.nodeOps.addNode(
+    'DevToolsNodeWithOptionalComboInput',
+    undefined,
+    { x: 100, y: 150 },
+  )
+  await comfyPage.nodeOps.addNode('DevToolsNodeWithOptionalInput', undefined, {
+    x: 600,
+    y: 150,
+  })
+  const comboNode = await comfyPage.vueNodes.getFixtureByTitle(
+    'Node With Optional Combo Input',
+  )
+  const socketNode = await comfyPage.vueNodes.getFixtureByTitle(
+    'Node With Optional Input',
+  )
+  const widgetDot = comboNode.getWidgetSlotDot('optional_combo_input')
+  await expect(widgetDot).toBeAttached()
+  await expect(widgetDot).toBeHidden()
+
+  const socketRing = socketNode
+    .getSlot('optional_input')
+    .getByTestId('slot-fill')
+  await expect
+    .poll(() =>
+      socketRing.evaluate((ring) => {
+        const { left, top, width, height } = ring.getBoundingClientRect()
+        return document
+          .elementsFromPoint(left + width / 8, top + height / 2)
+          .includes(ring)
+      }),
+    )
+    .toBe(true)
+})
+
 test('Dragging a typed output reveals compatible widget input slots @vue-nodes', async ({
   comfyPage,
 }) => {
