@@ -71,6 +71,10 @@ An absent or false field keeps ordinary payment selection.
 If payment returns `HOSTED_CHECKOUT_REQUIRED`, the page asks the buyer to
 continue to Stripe and waits for another click.
 
+If Cloud returns `TOPUP_TAX_CLASSIFICATION_REQUIRED` at quote or payment,
+direct the buyer to support. Keep Pay and retries closed. An existing
+purchase that is paid or processing keeps its own outcome.
+
 For a fresh Cloud purchase, direct payment sends the purchase ID to
 `/api/billing/topup/interactive`. Tax-required hosted checkout sends that ID
 to `/api/billing/topup/checkout/purchase`. If the server lacks the hosted

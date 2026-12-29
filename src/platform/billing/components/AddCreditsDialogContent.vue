@@ -322,6 +322,7 @@ async function billingWebPurchaseLink(
   requiresEnrollment: boolean,
 ) {
   const purchase = await openTopupPurchase(amountCents, signal, autoTopUp)
+  if (purchase && 'refusal' in purchase) return purchase
   if (!purchase || (requiresEnrollment && !purchase.offersEnrollment))
     return undefined
   const url = billingWebTopupUrl(
@@ -356,6 +357,7 @@ async function openBillingWebCheckout(
   )
   if (signal.aborted || !ownsCheckout(checkout))
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
+  if (link && 'refusal' in link) return link
   checkoutPurchase =
     requiresPurchase || link
       ? {
@@ -436,6 +438,7 @@ const ports: AddCreditsPorts = {
     )
       return { status: 'error' }
     if (quoted === null) return { status: 'error' }
+    if ('refusal' in quoted) return quoted
     quotedPayment = {
       amountCents,
       generation,

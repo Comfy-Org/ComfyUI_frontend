@@ -72,7 +72,7 @@
         {{ $t('credits.topUp.noPaymentMethodCheckoutHint') }}
       </p>
       <p
-        v-else-if="checkoutRecovery === 'failed'"
+        v-else-if="checkoutRecovery === 'failed' && !taxClassificationRequired"
         role="alert"
         class="m-0 px-8 pt-4 text-sm text-destructive"
       >
@@ -91,7 +91,7 @@
         {{ $t('credits.topUp.checkoutOpenedBody') }}
       </p>
       <p
-        v-if="checkoutReopenFailed"
+        v-if="checkoutReopenFailed && !taxClassificationRequired"
         role="alert"
         class="m-0 text-sm text-destructive"
       >
@@ -187,6 +187,13 @@
       </p>
     </div>
     <p
+      v-if="taxClassificationRequired"
+      class="m-0 px-8 pt-4 text-center text-sm text-warning"
+      role="alert"
+    >
+      {{ $t('credits.topUp.taxClassificationRequired') }}
+    </p>
+    <p
       v-if="isBelowMin && step === 'amount'"
       class="m-0 flex items-center justify-center gap-1 px-8 pt-4 text-center text-sm text-destructive"
     >
@@ -261,7 +268,7 @@
         <Button
           variant="link"
           size="md"
-          :disabled="!canTopUp"
+          :disabled="!canTopUp || taxClassificationRequired"
           :loading
           @click="reopenCheckout"
         >
@@ -330,7 +337,12 @@
           v-if="step === 'confirm' && checkoutRecovery"
           variant="primary"
           size="lg"
-          :disabled="!isValidAmount || paymentLocked || !canTopUp"
+          :disabled="
+            !isValidAmount ||
+            paymentLocked ||
+            !canTopUp ||
+            taxClassificationRequired
+          "
           :loading="paymentInFlight"
           @click="continueToCheckout"
         >
@@ -339,7 +351,12 @@
         </Button>
         <Button
           v-else
-          :disabled="!isValidAmount || paymentLocked || !canTopUp"
+          :disabled="
+            !isValidAmount ||
+            paymentLocked ||
+            !canTopUp ||
+            taxClassificationRequired
+          "
           :loading="paymentInFlight"
           :variant="
             step === 'confirm' && topupActionUrl ? 'tertiary' : 'primary'
@@ -356,7 +373,9 @@
           }}
         </Button>
         <Button
-          v-if="step === 'confirm' && checkoutRecovery"
+          v-if="
+            step === 'confirm' && checkoutRecovery && !taxClassificationRequired
+          "
           variant="secondary"
           size="lg"
           :disabled="paymentLocked"
@@ -392,6 +411,7 @@ import {
   addCreditsRefusalFor,
   getTopupAmountPreset,
   PURCHASE_REFUSAL_SERVER_CODES,
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
 } from '@comfyorg/account-core/billing'
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import Button from '@comfyorg/design-system/button/Button'
@@ -626,6 +646,7 @@ const loading = ref(false)
 const paymentSubmitted = ref(false)
 const checkoutRecovery = ref<'refused' | 'failed' | null>(null)
 const checkoutRefusal = ref<string | null>(null)
+const refusedTaxGeneration = ref<number>()
 const blockedDefaultCardUrl = ref<string | null>(null)
 const checkoutReopenFailed = ref(false)
 const stepBeforeCheckoutBlocked = ref<'confirm' | 'checkoutOpened'>('confirm')
@@ -680,7 +701,8 @@ const balanceQuoteRequest = computed(() =>
 const balanceQuoteKey = computed(() => balanceQuoteRequest.value?.key ?? null)
 const balanceQuote = shallowRef<{
   key: string
-  balanceAfter: TopupBalanceAfter
+  balanceAfter?: TopupBalanceAfter
+  refused: boolean
 } | null>(null)
 let balanceQuoteScope: AbortController | undefined
 watchDebounced(
@@ -692,8 +714,15 @@ watchDebounced(
     const scope = new AbortController()
     balanceQuoteScope = scope
     const quoted = await quoteTopup(request.amountCents, scope.signal)
-    if (scope.signal.aborted || quoted?.balanceAfter === undefined) return
-    balanceQuote.value = { key: request.key, balanceAfter: quoted.balanceAfter }
+    if (scope.signal.aborted) return
+    balanceQuote.value =
+      quoted && 'refusal' in quoted
+        ? { key: request.key, refused: true }
+        : {
+            key: request.key,
+            refused: false,
+            balanceAfter: quoted?.balanceAfter,
+          }
   },
   { debounce: 300, immediate: true },
 )
@@ -701,6 +730,16 @@ const balanceAfter = computed(() =>
   balanceQuote.value?.key === balanceQuoteKey.value
     ? balanceQuote.value.balanceAfter
     : undefined,
+)
+const taxClassificationRequired = computed(
+  () =>
+    !topupOperation.value &&
+    (refusedTaxGeneration.value ===
+      workspaceStore.workspaceTransitionGeneration ||
+      ((step.value === 'amount' || step.value === 'confirm') &&
+        !checkoutRecovery.value &&
+        balanceQuote.value?.key === balanceQuoteKey.value &&
+        balanceQuote.value.refused)),
 )
 
 const isBelowMin = computed(() => payAmount.value < minTopup.value.usd)
@@ -762,6 +801,7 @@ function handlePresetClick(amount: number) {
 }
 
 function handlePrimaryAction() {
+  if (taxClassificationRequired.value) return
   if (step.value === 'amount') {
     telemetry?.trackBillingEvent({
       operation: 'topup',
@@ -1068,6 +1108,7 @@ async function reopenCheckout() {
 async function openCheckoutInReservedTab(): Promise<
   'opened' | 'blocked' | 'failed' | 'abandoned'
 > {
+  if (taxClassificationRequired.value) return 'abandoned'
   checkoutRefusal.value = null
   const returnUrl = topupCheckoutReturnUrl()
   if (!returnUrl) return 'failed'
@@ -1098,9 +1139,17 @@ async function openCheckoutInReservedTab(): Promise<
     return 'opened'
   } catch (error) {
     checkoutTab.close()
+    if (unmounted || scope.signal.aborted) return 'abandoned'
+    if (
+      error instanceof WorkspaceApiError &&
+      error.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
+    ) {
+      refusedTaxGeneration.value = workspaceStore.workspaceTransitionGeneration
+      return 'failed'
+    }
     console.error('Hosted top-up checkout failed to open', error)
     checkoutRefusal.value = purchaseRefusalMessage(error)
-    return unmounted || scope.signal.aborted ? 'abandoned' : 'failed'
+    return 'failed'
   } finally {
     if (checkoutScope === scope) checkoutScope = null
     loading.value = false

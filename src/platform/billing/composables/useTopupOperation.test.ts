@@ -86,6 +86,40 @@ describe('useTopupOperation', () => {
     expect(view.topupOperation.value?.opId).toBe('op-1')
   })
 
+  it.for([false, true])(
+    'preserves a tax refusal at quote and purchase with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      const code = 'TOPUP_TAX_CLASSIFICATION_REQUIRED'
+      const failure = {
+        status: 'error',
+        code: 'REQUEST_FAILED',
+        httpStatus: 400,
+        serverCode: serverCode(code),
+      } as const
+      vi.mocked(harness.sdk.topup.quoteTopup).mockResolvedValueOnce(failure)
+      vi.mocked(harness.sdk.topup.createTopupPurchase).mockResolvedValueOnce(
+        failure,
+      )
+      const error = new WorkspaceApiError('refused', 400, code)
+      vi.spyOn(billingApi, 'quoteTopup').mockRejectedValueOnce(error)
+      vi.spyOn(billingApi, 'createTopupPurchase').mockRejectedValueOnce(error)
+      const view = useTopupOperation()
+      const signal = new AbortController().signal
+      const refusal = {
+        status: 'error',
+        refusal: { kind: 'tax_classification_required' },
+      }
+
+      await expect(view.quoteTopup(2000, signal)).resolves.toStrictEqual(
+        refusal,
+      )
+      await expect(
+        view.openTopupPurchase(2000, signal, undefined),
+      ).resolves.toStrictEqual(refusal)
+    },
+  )
+
   it('quotes on the legacy rail and reads a failure as no quote', async () => {
     flagState.billingSdkRailEnabled = false
     const signal = new AbortController().signal

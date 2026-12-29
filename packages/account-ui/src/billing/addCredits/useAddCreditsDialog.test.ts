@@ -89,6 +89,28 @@ describe('addCreditsClientPorts', () => {
     },
   )
 
+  it('keeps a tax refusal distinct from an unavailable quote and a retryable checkout', async () => {
+    const serverCode = readBillingErrorCode({
+      code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+      message: 'refused',
+    })
+    assert.exists(serverCode)
+    const failure = {
+      status: 'error',
+      code: 'REQUEST_FAILED',
+      serverCode,
+    } as const
+    const topup = topupAnswering(failure, failure)
+    const ports = addCreditsClientPorts({ topup }, () => '')
+    const refusal = {
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    }
+
+    expect(await ports.quote(2000, signal)).toStrictEqual(refusal)
+    expect(await ports.createCheckout(2000, signal)).toStrictEqual(refusal)
+  })
+
   it('turns a 429 into the rate-limit refusal with its wait', async () => {
     const serverCode = readBillingErrorCode({
       code: 'TOPUP_RATE_LIMITED',

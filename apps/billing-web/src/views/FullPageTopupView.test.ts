@@ -1462,6 +1462,182 @@ function renderPurchase(
   return { fake, purchase, readTopupPurchase }
 }
 
+describe('FullPageTopupView when the workspace tax category is unknown', () => {
+  const refusal = {
+    status: 'error',
+    code: 'REQUEST_FAILED',
+    httpStatus: 400,
+    serverCode: readBillingErrorCode({
+      code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+      message: 'Tax classification required',
+    }),
+  } as const
+
+  async function expectSupportOnly() {
+    expect(
+      await screen.findByText(
+        "We can't determine this workspace's tax category. Contact support to add credits.",
+      ),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'Contact support' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('TOPUP_TAX_CLASSIFICATION_REQUIRED'),
+    )
+    expect(
+      screen.queryByRole('button', {
+        name: /Pay|Try again|Continue to Stripe|Review auto top-up/,
+      }),
+    ).toBeNull()
+  }
+
+  it('stops a refused quote before offering any payment path', async () => {
+    const fake = renderTopup({ topupQuote: refusal })
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+
+    await expectSupportOnly()
+    expect(fake.quoteTopup).toHaveBeenCalledOnce()
+    expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createTopupCheckout).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it('ends an unbound hosted request without redirecting or offering another Pay', async () => {
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    const fake = renderTopup({ topupQuote: HOSTED_QUOTE })
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockResolvedValue({
+        ...refusal,
+        serverMessage: 'Tax classification required',
+      })
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout',
+      }),
+    )
+
+    await expectSupportOnly()
+    expect(hosted).toHaveBeenCalledOnce()
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('stops enrollment if the purchase cannot be opened', async () => {
+    const replace = vi
+      .spyOn(window.location, 'replace')
+      .mockImplementation(() => {})
+    const { fake, createHostedTopupCheckout } = renderAutoTopUp(
+      AUTO_TOP_UP_PATH,
+      undefined,
+      HOSTED_QUOTE,
+    )
+    const open = vi
+      .spyOn(fake.client.topup, 'createTopupPurchase')
+      .mockResolvedValue(refusal)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Review auto top-up terms' }),
+    )
+
+    await expectSupportOnly()
+    expect(open).toHaveBeenCalledOnce()
+    expect(createHostedTopupCheckout).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    {
+      state: 'open',
+      heading: 'Checkout not available',
+      reference: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+    },
+    {
+      state: 'processing',
+      heading: "We couldn't confirm your payment",
+      reference: undefined,
+    },
+    { state: 'paid', heading: 'Already completed', reference: undefined },
+  ] as const)(
+    'follows the bound purchase when the hosted refusal arrives with it $state',
+    async ({ state, heading, reference }) => {
+      const { fake, purchase } = renderPurchase(purchaseRead('open'), {
+        topupQuote: HOSTED_QUOTE,
+      })
+      const hosted = vi
+        .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+        .mockImplementation(async () => {
+          purchase.read = purchaseRead(state)
+          return refusal
+        })
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Continue to Stripe Checkout',
+        }),
+      )
+
+      expect(
+        await screen.findByRole('heading', { name: heading }),
+      ).toBeVisible()
+      expect(
+        screen.queryByTestId('checkout-ending-code')?.textContent.trim(),
+      ).toBe(reference)
+      expect(hosted).toHaveBeenCalledOnce()
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    },
+  )
+
+  it.for([
+    { state: 'processing', heading: "We couldn't confirm your payment" },
+    { state: 'paid', heading: 'Already completed' },
+  ] as const)(
+    'keeps the $state purchase visible despite a refused quote',
+    async ({ state, heading }) => {
+      const { fake } = renderPurchase(purchaseRead(state), {
+        topupQuote: refusal,
+      })
+
+      expect(
+        await screen.findByRole('heading', { name: heading }),
+      ).toBeVisible()
+      expect(fake.quoteTopup).toHaveBeenCalledOnce()
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    },
+  )
+
+  it('keeps a refusal after a competing payment returns to open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { fake, purchase } = renderPurchase(purchaseRead('open'), {
+      topupQuote: HOSTED_QUOTE,
+    })
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockImplementation(async () => {
+        purchase.read = purchaseRead('processing')
+        return refusal
+      })
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout',
+      }),
+    )
+    await screen.findByRole('heading', {
+      name: "We couldn't confirm your payment",
+    })
+
+    purchase.read = purchaseRead('open')
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+
+    expect(fake.quoteTopup).toHaveBeenCalledOnce()
+    await expectSupportOnly()
+    expect(hosted).toHaveBeenCalledOnce()
+  })
+})
+
 describe('FullPageTopupView confirming hosted enrollment', () => {
   const settings = {
     threshold_credits: 1055,

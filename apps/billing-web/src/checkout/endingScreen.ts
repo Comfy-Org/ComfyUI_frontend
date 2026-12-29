@@ -3,7 +3,10 @@ import type {
   CapabilityDenialReason,
   SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
-import { isGrantLanding } from '@comfyorg/account-core/billing'
+import {
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
+  isGrantLanding,
+} from '@comfyorg/account-core/billing'
 
 import type {
   CheckoutPage,
@@ -32,6 +35,7 @@ type RefusalCopy =
   | 'unfinished'
   | 'change_unnamed'
   | 'purchase_ended'
+  | 'tax_classification_required'
   | 'unknown'
 
 const ENDED_PURCHASE_CODES: ReadonlySet<string> = new Set([
@@ -201,6 +205,8 @@ function refusedEnding(
     )
       return { kind: 'amount_above_limit', code: page.server.code }
     const { code, message } = page.server
+    if (code === TOPUP_TAX_CLASSIFICATION_REQUIRED)
+      return { kind: 'refused', code, copy: 'tax_classification_required' }
     return {
       kind: 'refused',
       code,

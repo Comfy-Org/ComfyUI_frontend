@@ -805,6 +805,22 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     suggestedTopupAmountCents: 11_400,
   }
 
+  it('stops a refused balance quote before confirming the top-up', async () => {
+    vi.spyOn(billingApi, 'quoteTopup').mockRejectedValue(
+      new WorkspaceApiError(
+        'refused',
+        400,
+        'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+      ),
+    )
+    renderWithBalance(NEGATIVE_BALANCE)
+
+    expect(
+      await screen.findByText(/Contact support to add credits/),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
+  })
+
   it.for<{
     name: string
     quoted: { balance_after_credits: number; runs_paused_after: boolean }
@@ -1692,6 +1708,27 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(tab.location.href).toBe('')
       expect(mockStartPendingTopup).not.toHaveBeenCalled()
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+    })
+
+    it('closes the tab and stops retrying an unclassified hosted top-up', async () => {
+      refuseForNoPaymentMethod()
+      const checkout = vi
+        .spyOn(billingApi, 'createTopupCheckout')
+        .mockRejectedValue(
+          new WorkspaceApiError(
+            'refused',
+            400,
+            'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+          ),
+        )
+      const { tab } = stubCheckoutTab()
+      const { continueButton } = await payAndGetRefused()
+      await userEvent.click(continueButton)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(continueButton).toBeDisabled()
+      expect(checkout).toHaveBeenCalledOnce()
+      expect(tab.close).toHaveBeenCalledOnce()
     })
 
     it('shows the sentence the server wrote when it refuses the checkout for now', async () => {

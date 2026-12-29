@@ -22,6 +22,7 @@ export {
   isPurchaseRefusal,
   matchesServerCode,
   PURCHASE_REFUSAL_SERVER_CODES,
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
   unwrapServerCode,
 } from './billingContracts'
 export type { SessionBillingTransportOptions } from './transport'
@@ -230,6 +231,7 @@ export {
   addCreditsRefusalFor,
   addCreditsRefusalForDenial,
   addCreditsWait,
+  TOPUP_TAX_REFUSAL,
 } from './addCredits/addCreditsRefusal'
 export type {
   AddCreditsAutoTopUpFacts,

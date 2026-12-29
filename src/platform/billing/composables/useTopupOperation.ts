@@ -1,4 +1,8 @@
 import type { BillingClient } from '@comfyorg/account-core/billing'
+import {
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
+  TOPUP_TAX_REFUSAL,
+} from '@comfyorg/account-core/billing'
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import type { TopupAutoTopUpSettings } from '@comfyorg/ingest-types'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
@@ -134,7 +138,7 @@ export function useTopupOperation() {
     amountCents: number,
     signal: AbortSignal,
     autoTopUp: TopupAutoTopUpSettings | undefined,
-  ): Promise<OpenedTopupPurchase | undefined> {
+  ): Promise<OpenedTopupPurchase | typeof TOPUP_TAX_REFUSAL | undefined> {
     if (sdkStore)
       return useBillingSdkStore().openTopupPurchase(
         amountCents,
@@ -151,15 +155,18 @@ export function useTopupOperation() {
         purchaseId: opened.purchase_id,
         offersEnrollment: Boolean(opened.auto_top_up_consent_token?.trim()),
       }
-    } catch {
-      return undefined
+    } catch (error) {
+      return error instanceof WorkspaceApiError &&
+        error.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
+        ? TOPUP_TAX_REFUSAL
+        : undefined
     }
   }
 
   async function quoteTopup(
     amountCents: number,
     signal: AbortSignal,
-  ): Promise<TopupQuoteFacts | null> {
+  ): Promise<TopupQuoteFacts | typeof TOPUP_TAX_REFUSAL | null> {
     if (sdkStore) return sdkStore.quoteTopup(amountCents, signal)
     try {
       const quoted = await billingApi.quoteTopup(amountCents, signal)
@@ -180,8 +187,11 @@ export function useTopupOperation() {
               runsPaused: quoted.runs_paused_after,
             },
           }
-    } catch {
-      return null
+    } catch (error) {
+      return error instanceof WorkspaceApiError &&
+        error.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
+        ? TOPUP_TAX_REFUSAL
+        : null
     }
   }
 

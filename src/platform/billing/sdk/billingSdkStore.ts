@@ -21,6 +21,9 @@ import type {
 import {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
   BILLING_OPERATION_TELEMETRY_EVENT,
+  matchesServerCode,
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
+  TOPUP_TAX_REFUSAL,
   toBillingTelemetryEvent,
   validateActionUrl,
 } from '@comfyorg/account-core/billing'
@@ -434,9 +437,13 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   async function quoteTopup(
     amountCents: number,
     signal: AbortSignal,
-  ): Promise<TopupQuoteFacts | null> {
+  ): Promise<TopupQuoteFacts | typeof TOPUP_TAX_REFUSAL | null> {
     const quoted = await sdk.topup.quoteTopup({ amountCents, signal })
-    if (quoted.status !== 'ok') return null
+    if (quoted.status !== 'ok')
+      return 'serverCode' in quoted &&
+        matchesServerCode(quoted, TOPUP_TAX_CLASSIFICATION_REQUIRED)
+        ? TOPUP_TAX_REFUSAL
+        : null
     const {
       credits,
       paymentMethodConfigurationId,
@@ -467,13 +474,17 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     amountCents: number,
     signal: AbortSignal,
     autoTopUp: TopupAutoTopUpSettings | undefined,
-  ): Promise<OpenedTopupPurchase | undefined> {
+  ): Promise<OpenedTopupPurchase | typeof TOPUP_TAX_REFUSAL | undefined> {
     const opened = await sdk.topup.createTopupPurchase({
       amountCents,
       signal,
       ...(autoTopUp === undefined ? {} : { autoTopUp }),
     })
-    if (opened.status !== 'ok') return undefined
+    if (opened.status !== 'ok')
+      return 'serverCode' in opened &&
+        matchesServerCode(opened, TOPUP_TAX_CLASSIFICATION_REQUIRED)
+        ? TOPUP_TAX_REFUSAL
+        : undefined
     return {
       purchaseId: opened.value.purchaseId,
       offersEnrollment: Boolean(opened.value.autoTopUpConsentToken?.trim()),

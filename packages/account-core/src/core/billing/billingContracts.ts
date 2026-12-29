@@ -103,10 +103,14 @@ export function matchesServerCode(
   return failure.serverCode === code
 }
 
+export const TOPUP_TAX_CLASSIFICATION_REQUIRED =
+  'TOPUP_TAX_CLASSIFICATION_REQUIRED'
+
 /** Server codes for a purchase the server refuses for now; its `serverMessage` is the copy to show. */
 export const PURCHASE_REFUSAL_SERVER_CODES: readonly string[] = [
   'TOPUP_RATE_LIMITED',
   'TOPUP_PURCHASES_PAUSED',
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
 ]
 
 /** Whether the server refused this purchase for now, with a sentence written for the customer. */

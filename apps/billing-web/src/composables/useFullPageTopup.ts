@@ -14,6 +14,7 @@ import type {
 import {
   OPERATION_POLL_BUDGET,
   OPERATION_POLL_TIMING,
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
   isPreviousOperationFailed,
   matchesServerCode,
 } from '@comfyorg/account-core/billing'
@@ -97,6 +98,10 @@ function capabilityStop(
 const CARD_METHOD_TYPE = 'card'
 const CARD_REQUIRED = 'CARD_REQUIRED'
 const PURCHASE_NOT_PAYABLE_HERE = 'PURCHASE_NOT_PAYABLE_HERE'
+const TAX_CLASSIFICATION_REFUSAL = {
+  type: 'notAllowed',
+  server: { code: TOPUP_TAX_CLASSIFICATION_REQUIRED },
+} as const
 
 /** A purchase is paid only by its own pay-once attempts, so a page bound to one never falls back to an unbound checkout. */
 function refusesUnboundPay(
@@ -249,6 +254,7 @@ export function useFullPageTopup() {
     return amountCents === undefined ? INVALID_AMOUNT_LINK : RESOLVING
   }
   const quote = shallowRef<TopupQuote>()
+  let taxClassificationRefused = false
   const hostedRequiredOnPay = shallowRef(false)
   const hostedTax = computed(
     () =>
@@ -616,6 +622,7 @@ export function useFullPageTopup() {
   }
 
   async function readCapture() {
+    if (taxClassificationRefused) return dispatch(TAX_CLASSIFICATION_REFUSAL)
     if (amountCents === undefined) return
     const saved = readSaved()
     const [allowed, quoted, inPage] = await Promise.all([
@@ -625,12 +632,16 @@ export function useFullPageTopup() {
     ])
     if (quoted.status === 'ok') quote.value = quoted.value
     await latest
-    const limitFailure = await readMonthlyLimit()
+    taxClassificationRefused ||=
+      quoted.status === 'error' &&
+      'serverCode' in quoted &&
+      matchesServerCode(quoted, TOPUP_TAX_CLASSIFICATION_REQUIRED)
+    const refusal = taxClassificationRefused
+      ? TAX_CLASSIFICATION_REFUSAL
+      : await readMonthlyLimit()
     interactiveAllowed.value = inPage && !hostedTax.value
     const event =
-      capabilityStop(allowed) ??
-      limitFailure ??
-      (await quoteEvent(quoted, saved))
+      capabilityStop(allowed) ?? refusal ?? (await quoteEvent(quoted, saved))
     await latest
     refuseMismatchedRecovery()
     if (revisited(page.value)) return dispatch({ type: 'notAllowed' })
@@ -872,6 +883,21 @@ export function useFullPageTopup() {
     if (verdict.kind === 'settled') return dispatch({ type: 'paySettled' })
     if (verdict.kind !== 'outcome') return
     const { outcome } = verdict
+    if (
+      outcome.kind === 'processing_error' &&
+      'code' in outcome &&
+      outcome.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
+    ) {
+      taxClassificationRefused = true
+      if (purchaseId !== undefined || moneyInFlight.value) {
+        dispatch({ type: 'payRejectedAsPending' })
+        await reconcile()
+      }
+      return dispatch({
+        type: 'requoteStopped',
+        stop: TAX_CLASSIFICATION_REFUSAL,
+      })
+    }
     if (outcome.kind === 'reconciling') {
       dispatch({
         type: 'payRejectedAsPending',

@@ -267,6 +267,7 @@ export interface AddCreditsAmountView {
 const BLOCKING_REFUSALS: ReadonlySet<AddCreditsRefusal['kind']> = new Set([
   'rate_limited',
   'purchases_paused',
+  'tax_classification_required',
   'not_allowed',
 ])
 

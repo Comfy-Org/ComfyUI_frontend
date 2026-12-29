@@ -1116,6 +1116,53 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     return user
   }
 
+  it('holds Continue on a refused tax quote only for that workspace', async () => {
+    hoisted.quoteTopup.mockResolvedValueOnce({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    const { user } = renderDialog({ atCheckout: false })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+    expect(screen.getByRole('link', { name: 'message support' })).toBeVisible()
+    expect(continueButton()).toBeDisabled()
+    await user.click(continueButton())
+    expect(hoisted.openTopupPurchase).not.toHaveBeenCalled()
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+
+    hoisted.quoteTopup.mockResolvedValue(HOSTED_QUOTE)
+    const release = switchWorkspaceInThisTab()
+    try {
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      expect(screen.queryByText(/tax category/)).not.toBeInTheDocument()
+    } finally {
+      await release()
+    }
+  })
+
+  it('does not fall back to Stripe after a tax refusal creating the purchase', async () => {
+    vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
+    servesHostedCheckout(true)
+    hoisted.openTopupPurchase.mockResolvedValueOnce({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    const { user } = renderDialog({ atCheckout: false })
+    await screen.findByText('10,550 credits')
+    await user.click(continueButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+    expect(continueButton()).toBeDisabled()
+    expect(hoisted.cloudTabNavigate).not.toHaveBeenCalled()
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+    const release = switchWorkspaceInThisTab()
+    try {
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      expect(screen.queryByText(/tax category/)).not.toBeInTheDocument()
+    } finally {
+      await release()
+    }
+  })
+
   it('drops the previous workspace hosted quote once the new quote fails', async () => {
     servesHostedCheckout(true)
     vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
