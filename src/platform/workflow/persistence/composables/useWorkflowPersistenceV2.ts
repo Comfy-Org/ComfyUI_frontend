@@ -26,9 +26,9 @@ import {
   canCaptureCanvas,
   isCanvasCaptureBlocked,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import {
   ComfyWorkflow,
   useWorkflowStore,
