@@ -273,6 +273,50 @@ describe('SingleSelect', () => {
     unmount()
   })
 
+  describe('empty-string option value', () => {
+    const optionsWithEmpty = [
+      { name: 'None', value: '' },
+      { name: 'Option A', value: 'a' },
+    ]
+
+    function renderWithEmpty(initial: string) {
+      const selection = ref<string | number | undefined>(initial)
+      const Parent = {
+        template:
+          '<SingleSelect v-model="selection" :options="options" label="Pick" accessible-label="Pick" />',
+        components: { SingleSelect },
+        setup: () => ({ selection, options: optionsWithEmpty }),
+      }
+      const { unmount } = render(Parent, {
+        container: document.body.appendChild(document.createElement('div')),
+      })
+      return { selection, unmount }
+    }
+
+    it('renders an option whose value is an empty string', async () => {
+      const user = userEvent.setup()
+      const { unmount } = renderWithEmpty('a')
+
+      await user.click(screen.getByRole('combobox'))
+      expect(await screen.findByRole('option', { name: 'None' })).toBeVisible()
+
+      unmount()
+    })
+
+    it('emits an empty string when the empty option is picked', async () => {
+      const user = userEvent.setup()
+      const { selection, unmount } = renderWithEmpty('a')
+
+      await user.click(screen.getByRole('combobox'))
+      await user.click(await screen.findByRole('option', { name: 'None' }))
+
+      expect(selection.value).toBe('')
+      expect(screen.getByRole('combobox')).toHaveTextContent('None')
+
+      unmount()
+    })
+  })
+
   it('lets a consumer class override the trigger variant it conflicts with', () => {
     const { unmount } = render(SingleSelect, {
       props: {
