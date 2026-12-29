@@ -57,7 +57,7 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
 
         await expect(
           dialog.root.getByTestId('add-credits-auto-top-up-on'),
-        ).toBeVisible()
+        ).toContainText('Up to $60,000 a month.')
       },
     )
 

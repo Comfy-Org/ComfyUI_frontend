@@ -1528,7 +1528,7 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     const checkbox = await confirm()
     expect(checkbox).not.toBeChecked()
     expect(checkbox).toHaveAccessibleDescription(
-      /1,055 credits.*5,275 credits.*existing default card.*monthly limit is \$50\.00, including tax.*Turn off auto top-up anytime in Billing/,
+      /1,055 credits.*5,275 credits.*existing default card.*monthly limit is \$50\.00, including tax\. Today’s purchase doesn’t count toward that limit\. Turn off auto top-up anytime in Billing/,
     )
     expect(checkout()).toBeDisabled()
     await userEvent.click(checkbox)
@@ -1575,8 +1575,9 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
         reader,
       )
       const checkbox = await confirm()
+      expect(checkbox).not.toBeChecked()
       expect(checkbox).toHaveAccessibleDescription(
-        /save the card you pay with as your default.*workspace maximum of \$75\.00, including tax/,
+        /save the card you pay with as your default.*workspace maximum of \$75\.00, including tax\. Today’s purchase doesn’t count toward that limit\./,
       )
       await userEvent.click(checkbox)
       await userEvent.click(checkout())

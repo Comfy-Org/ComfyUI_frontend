@@ -408,6 +408,36 @@ describe('AddCreditsDialogContent auto top-up with the purchase', () => {
     ).toBeVisible()
   })
 
+  it.for([
+    {
+      name: 'the default maximum',
+      stored: '"monthly_budget_cents":6000000,"monthly_budget_is_default":true',
+      expected: 'Up to $60,000 a month.',
+    },
+    {
+      name: 'a custom limit with cents',
+      stored: '"monthly_budget_cents":12345,"monthly_budget_is_default":false',
+      expected: 'Up to $123.45 a month.',
+    },
+    {
+      name: 'a missing limit',
+      stored: '"monthly_budget_is_default":true',
+      expected: 'Check your monthly limit in Billing.',
+    },
+  ])('shows $name on the hosted receipt', async ({ stored, expected }) => {
+    await payWithAutoTopUp({
+      ...ACTIVATED_CHECKOUT,
+      auto_top_up: JSON.parse(
+        `{"threshold_credits":1000,"target_credits":11550,${stored}}`,
+      ),
+    })
+    await hoisted.balanceIncreased!()
+
+    expect(
+      await screen.findByTestId('add-credits-auto-top-up-on'),
+    ).toHaveTextContent(expected)
+  })
+
   it('lands the hosted payment while billing status is still loading', async () => {
     vi.mocked(watchForTopupBalanceUpdate).mockReset()
     const status = deferred<void>()
