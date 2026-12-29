@@ -12,14 +12,16 @@ import {
 
 import {
   definitionsObserverRoot,
-  ioNamesOf,
+  ioOf,
   readInteriorLink,
   readSubgraphInteriorTypes,
   readSubgraphInteriorLinks,
 } from './agentSubgraphDefinitions'
-import type { InteriorLink } from './agentSubgraphDefinitions'
 import type {
   DefinitionIoNames,
+  InteriorLink,
+} from './agentSubgraphDefinitions'
+import type {
   DroppedInteriorLink,
   FrameChanges,
   NodeChange,
@@ -429,8 +431,10 @@ export class DocChangeCollector {
   ): void {
     for (const key of after.nodes)
       if (!before.nodes.has(key)) addKeyed(this.interiorAdds, id, key)
-    for (const key of after.links.keys())
-      if (!before.links.has(key)) addKeyed(this.interiorLinkAdds, id, key)
+    const io = { before: before.io, after: after.io }
+    for (const [key, link] of after.links)
+      if (!before.links.has(key) || movedLink(before.links.get(key)!, link, io))
+        addKeyed(this.interiorLinkAdds, id, key)
   }
 
   private collectInteriorKeys(
@@ -592,9 +596,9 @@ interface InteriorKeys {
 
 /**
  * Whether a key's replacement record joins other endpoints or slots. A
- * boundary slot is the same slot when its name is, or when it sits at the
- * same index and its old name is gone (renamed in place), so a reorder or
- * rename alone does not move a link.
+ * boundary slot is the same slot when its stable id is; without ids, when its
+ * name is, or when it sits at the same index and its old name is gone
+ * (renamed in place). A reorder or rename alone does not move a link.
  */
 function movedLink(
   before: InteriorLink | null,
@@ -609,6 +613,9 @@ function movedLink(
     const from = end === 'origin' ? before.originSlot : before.targetSlot
     const to = end === 'origin' ? after.originSlot : after.targetSlot
     if (before[end] !== boundary) return from === to
+    const oldId = io.before.ids?.[kind].at(from)
+    const nextId = io.after.ids?.[kind].at(to)
+    if (oldId !== undefined && nextId !== undefined) return oldId === nextId
     const old = io.before[kind].at(from)
     const next = io.after[kind].at(to)
     if (old === undefined || next === undefined) return from === to
@@ -637,10 +644,7 @@ function definitionKeys(
           ])
         : [],
     ),
-    io: {
-      inputs: ioNamesOf(definition, 'inputs'),
-      outputs: ioNamesOf(definition, 'outputs'),
-    },
+    io: ioOf(definition),
   }
 }
 

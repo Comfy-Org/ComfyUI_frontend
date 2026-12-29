@@ -3,12 +3,22 @@
 // them. Each dropped boundary record carries a slot index from its own
 // snapshot, so it must be read against that snapshot's slot names.
 import { mint } from '@comfyorg/comfy-multi-player'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
+import {
+  LGraph,
+  LGraphNode,
+  LiteGraph,
+  LLink,
+} from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -324,7 +334,10 @@ describe('LiveGraphApplier over a renamed output whose survivor key moves', () =
       replace(f.host, renamedWithMovedSurvivor(f.base, f.firstId, f.secondId)),
     )
     const changes = f.collector.take()
-    expect(changes.interiorLinkAdds?.get(f.subgraph.id)).toBeUndefined()
+    // The moved key is rebuilt; its join already holds the kept cable.
+    expect(changes.interiorLinkAdds?.get(f.subgraph.id)).toEqual(
+      new Set([String(f.secondId)]),
+    )
 
     f.applier.applyChanges(f.doc, changes, PEER, 'merge')
 
@@ -385,6 +398,236 @@ describe('LiveGraphApplier over a renamed output whose survivor key moves', () =
     f.applier.applyChanges(f.doc, recordless, PEER, 'merge')
 
     expect(f.subgraph.links.has(f.firstId)).toBe(true)
+    f.dispose()
+  })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6543113473
+// A replacement can move a surviving key, reorder and rename outputs, or build
+// a host wire over a local pass-through. Each case must leave the canvas
+// holding exactly the cables the document holds.
+describe('LiveGraphApplier over boundary output replacements', () => {
+  beforeEach(() => {
+    LiteGraph.registerNodeType('Pipe', PipeNode)
+  })
+
+  type SerializedLink = {
+    id: number
+    origin_id: number | string
+    origin_slot: number
+    target_id: number | string
+    target_slot: number
+  }
+  type SerializedOutput = { id: string; name: string; linkIds?: number[] }
+
+  function follower(
+    outputs: string[],
+    wire: (subgraph: Subgraph, pipe: LGraphNode, other: LGraphNode) => void,
+  ) {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+    const pipe = LiteGraph.createNode('Pipe')!
+    pipe.id = toNodeId(1)
+    subgraph.add(pipe)
+    const other = LiteGraph.createNode('Pipe')!
+    other.id = toNodeId(2)
+    subgraph.add(other)
+    for (const name of outputs) subgraph.addOutput(name, 'INT')
+    wire(subgraph, pipe, other)
+    const base = subgraph.asSerialisable()
+    const host = mint(
+      {
+        nodes: [{ id: 10, type: subgraph.id }],
+        links: [],
+        definitions: { subgraphs: [base] },
+      },
+      { types: {} },
+    )
+    const doc = new Y.Doc()
+    const collector = new DocChangeCollector(doc)
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(host))
+    applier.applyChanges(doc, collector.take(), PEER, 'merge')
+    const apply = (reshape: (next: ExportedSubgraph) => void) => {
+      const next = structuredClone(base)
+      reshape(next)
+      Y.applyUpdate(doc, replace(host, next))
+      applier.applyChanges(doc, collector.take(), PEER, 'merge')
+    }
+    const dispose = () => {
+      collector.destroy()
+      doc.destroy()
+      host.destroy()
+    }
+    return { graph, subgraph, pipe, other, base, apply, dispose }
+  }
+
+  const linksOf = (next: ExportedSubgraph) =>
+    (next.links ?? []) as unknown as SerializedLink[]
+  const outputsOf = (next: ExportedSubgraph) =>
+    (next.outputs ?? []) as unknown as SerializedOutput[]
+  const linkInto = (next: ExportedSubgraph, slot: number) =>
+    linksOf(next).find((link) => link.target_slot === slot)!
+
+  /** Each live output by name, with the origin node and slot of every cable. */
+  const sinks = (g: Subgraph) =>
+    Object.fromEntries(
+      g.outputs.map((output) => [
+        output.name,
+        output.linkIds.map((id) => {
+          const link = g.links.get(id)
+          return link && [link.origin_id, link.origin_slot]
+        }),
+      ]),
+    )
+
+  function expectSinksAfterReload(
+    graph: LGraph,
+    expected: ReturnType<typeof sinks>,
+  ) {
+    const reloaded = new LGraph()
+    reloaded.configure(structuredClone(graph.serialize()))
+    const [reloadedSubgraph] = reloaded.subgraphs.values()
+    expect(sinks(reloadedSubgraph)).toEqual(expected)
+  }
+
+  it('rebuilds a moved survivor key onto a renamed output fed by another node', () => {
+    const f = follower(['first', 'second'], (subgraph, pipe, other) => {
+      subgraph.outputs[0].connect(other.outputs[0], other)
+      subgraph.outputs[1].connect(pipe.outputs[0], pipe)
+    })
+    f.apply((next) => {
+      const dropped = linkInto(next, 0)
+      const moved = linkInto(next, 1)
+      next.links = linksOf(next).filter(
+        (link) => link !== dropped,
+      ) as unknown as ExportedSubgraph['links']
+      moved.target_slot = 0
+      const outputs = outputsOf(next)
+      outputs[0].name = 'renamed'
+      outputs[0].linkIds = [moved.id]
+      outputs[1].linkIds = []
+    })
+
+    const expected = { first: [[f.pipe.id, 0]], second: [] }
+    expect(sinks(f.subgraph)).toEqual(expected)
+    expectSinksAfterReload(f.graph, expected)
+    f.dispose()
+  })
+
+  it('rebuilds a survivor key moved onto an unconnected output', () => {
+    const f = follower(['first', 'second'], (subgraph, pipe) => {
+      subgraph.outputs[1].connect(pipe.outputs[0], pipe)
+    })
+    f.apply((next) => {
+      const moved = linkInto(next, 1)
+      moved.target_slot = 0
+      const outputs = outputsOf(next)
+      outputs[0].linkIds = [moved.id]
+      outputs[1].linkIds = []
+    })
+
+    const expected = { first: [[f.pipe.id, 0]], second: [] }
+    expect(sinks(f.subgraph)).toEqual(expected)
+    expectSinksAfterReload(f.graph, expected)
+    f.dispose()
+  })
+
+  it('rebuilds a retained key whose source node changes', () => {
+    const f = follower(['first'], (subgraph, pipe) => {
+      subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+    })
+    f.apply((next) => {
+      linkInto(next, 0).origin_id = Number(f.other.id)
+    })
+
+    const expected = { first: [[f.other.id, 0]] }
+    expect(sinks(f.subgraph)).toEqual(expected)
+    expectSinksAfterReload(f.graph, expected)
+    f.dispose()
+  })
+
+  it('matches outputs by id when one is removed and the next renamed', () => {
+    const f = follower(['first', 'second', 'third'], (subgraph, pipe) => {
+      for (const output of subgraph.outputs)
+        output.connect(pipe.outputs[0], pipe)
+    })
+    f.apply((next) => {
+      const third = linkInto(next, 2)
+      next.links = [third] as unknown as ExportedSubgraph['links']
+      third.target_slot = 0
+      const [, second, rest] = outputsOf(next)
+      second.name = 'fresh'
+      second.linkIds = [third.id]
+      rest.linkIds = []
+      next.outputs = [second, rest] as unknown as ExportedSubgraph['outputs']
+    })
+
+    const expected = { first: [], second: [[f.pipe.id, 0]], third: [] }
+    expect(sinks(f.subgraph)).toEqual(expected)
+    expectSinksAfterReload(f.graph, expected)
+    f.dispose()
+  })
+
+  it('keeps both cables when two outputs are renamed and swapped', () => {
+    const f = follower(['first', 'second'], (subgraph, pipe, other) => {
+      subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+      subgraph.outputs[1].connect(other.outputs[0], other)
+    })
+    f.apply((next) => {
+      const intoFirst = linkInto(next, 0)
+      const intoSecond = linkInto(next, 1)
+      intoFirst.target_slot = 1
+      intoSecond.target_slot = 0
+      const [first, second] = outputsOf(next)
+      first.name = 'a'
+      second.name = 'b'
+      next.outputs = [second, first] as unknown as ExportedSubgraph['outputs']
+    })
+
+    const expected = { first: [[f.pipe.id, 0]], second: [[f.other.id, 0]] }
+    expect(sinks(f.subgraph)).toEqual(expected)
+    expectSinksAfterReload(f.graph, expected)
+    f.dispose()
+  })
+
+  it('clears a local pass-through a host output wire displaces', () => {
+    const f = follower(['out'], () => {})
+    f.subgraph.addInput('in', 'INT')
+    const input = f.subgraph.inputs[0]
+    const output = f.subgraph.outputs[0]
+    const passThrough = new LLink(
+      toLinkId(32),
+      'INT',
+      SUBGRAPH_INPUT_ID,
+      0,
+      SUBGRAPH_OUTPUT_ID,
+      0,
+    )
+    f.subgraph._addLink(passThrough)
+    input.linkIds.push(passThrough.id)
+    output.linkIds.push(passThrough.id)
+
+    f.apply((next) => {
+      next.links = [
+        {
+          id: 40,
+          type: 'INT',
+          origin_id: Number(f.pipe.id),
+          origin_slot: 0,
+          target_id: SUBGRAPH_OUTPUT_ID,
+          target_slot: 0,
+        },
+      ]
+      outputsOf(next)[0].linkIds = [40]
+    })
+
+    expect(f.subgraph.links.has(passThrough.id)).toBe(false)
+    expect(sinks(f.subgraph)).toEqual({ out: [[f.pipe.id, 0]] })
+    expect(input.linkIds).toEqual([])
+    expect(f.subgraph.asSerialisable().inputs?.[0].linkIds ?? []).toEqual([])
     f.dispose()
   })
 })

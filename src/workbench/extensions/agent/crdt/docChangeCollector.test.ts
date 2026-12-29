@@ -357,13 +357,19 @@ describe('DocChangeCollector', () => {
     expect(dropped?.get('30')).toEqual([
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['first', 'second'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['first', 'second'],
+        }),
       },
     ])
     expect(dropped?.get('31')).toEqual([
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['second', 'first'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'first'],
+        }),
       },
     ])
     expect(collector.take().interiorLinkDeleteRecords).toEqual(new Map())
@@ -434,11 +440,18 @@ describe('DocChangeCollector', () => {
     expect(changes.interiorLinkDeletes).toEqual(
       new Map([['def', new Set(['30', '31'])]]),
     )
-    expect(changes.interiorLinkAdds).toEqual(new Map())
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6543113473
+    // The moved key is rebuilt too, since its new join may hold no cable.
+    expect(changes.interiorLinkAdds).toEqual(
+      new Map([['def', new Set(['31'])]]),
+    )
     expect(changes.interiorLinkDeleteRecords?.get('def')?.get('31')).toEqual([
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['second', 'renamed'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'renamed'],
+        }),
       },
     ])
   })
@@ -482,11 +495,17 @@ describe('DocChangeCollector', () => {
     expect(dropped?.get('30')).toEqual([
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['first', 'second'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['first', 'second'],
+        }),
       },
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['second', 'first'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'first'],
+        }),
       },
     ])
   })

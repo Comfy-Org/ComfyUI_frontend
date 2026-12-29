@@ -996,19 +996,45 @@ function nestedSubgraphs(definition: Y.Map<unknown>): Y.Map<unknown> | null {
   return subgraphs instanceof Y.Map ? subgraphs : null
 }
 
+/** Boundary input and output names of one definition, in document order. */
+export interface DefinitionIoNames {
+  inputs: readonly string[]
+  outputs: readonly string[]
+  /** Each slot's stable id, at the same index as its name. */
+  ids?: {
+    inputs: readonly (string | undefined)[]
+    outputs: readonly (string | undefined)[]
+  }
+}
+
 /**
- * Input or output names a subgraph definition declares in the document,
- * nested definitions included, in document order.
+ * Boundary input and output names and stable ids `definition` declares, in
+ * document order. An entry without an id has `undefined` at its index.
  */
-export function definitionIoNames(
+export function ioOf(definition: Y.Map<unknown>): DefinitionIoNames {
+  const idsOf = (kind: 'inputs' | 'outputs') =>
+    namedInputs(definition.get(kind))?.map(([, input]) => {
+      const id = readField(input, 'id')
+      return typeof id === 'string' ? id : undefined
+    }) ?? []
+  return {
+    inputs: ioNamesOf(definition, 'inputs'),
+    outputs: ioNamesOf(definition, 'outputs'),
+    ids: { inputs: idsOf('inputs'), outputs: idsOf('outputs') },
+  }
+}
+
+/** {@link ioOf} for definition `definitionId` of `doc`, nested ones included. */
+export function definitionIo(
   doc: Y.Doc,
   definitionId: string,
-  kind: 'inputs' | 'outputs',
-): string[] {
+): DefinitionIoNames {
   const definition =
     definitionsMap(doc)?.get(definitionId) ??
     findDefinitionInDoc(doc, definitionId)
-  return definition instanceof Y.Map ? ioNamesOf(definition, kind) : []
+  return definition instanceof Y.Map
+    ? ioOf(definition)
+    : { inputs: [], outputs: [], ids: { inputs: [], outputs: [] } }
 }
 
 /** Input or output names `definition` declares, in document order. */
